@@ -2691,6 +2691,10 @@ dialog.nt-pop-legend .nt-legend-items {
   background: var(--nt-text);
   color: var(--nt-on-fill);
 }
+.nt-subject-kind[data-kind="sheet"] {
+  background: #fff4cc;
+  color: #7a5200;
+}
 .nt-subject-kind[data-kind="rubric"] {
   background: #f6ecfc;
   color: var(--nt-rubric);
@@ -3205,6 +3209,9 @@ span.nt-lessons-row {
 .nt-dots i[data-state="ready-to-start"] {
   border: 1.5px dashed var(--nt-accent);
   background: transparent;
+}
+.nt-dots i[data-state="solved"] {
+  background: var(--nt-state-mastered);
 }
 .nt-dots i[data-state="feedback-by-criteria"] {
   background: #d9b3f0;

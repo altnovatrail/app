@@ -5,7 +5,7 @@
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
 // no way in.
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inLanguage } from "../test/language.tsx";
@@ -178,13 +178,41 @@ describe("a module's card on Home", () => {
   });
 
   it("has the tile of its tasks alone with no lessons, and no choice on the sheet", () => {
-    card({ ...MATH, lesson: null, sheet: true, taskSkill: `${M}/skill/pairs` });
+    card({
+      ...MATH,
+      lesson: null,
+      sheet: true,
+      taskSkill: `${M}/skill/pairs`,
+      sheetSolved: [true, true, false, true, false],
+    });
     expect(screen.queryByRole("region", { name: "Lesson" })).toBeNull();
-    expect(screen.getByText(/^The tutor picks the skill/)).toBeVisible();
+    expect(screen.getByText("Ready-made tasks, in order")).toBeVisible();
+    expect(screen.getByText("Solved 3 of 5 · next, task 3")).toBeVisible();
     expect(screen.queryByRole("button", { description: "Choose which tasks to solve" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
     ).toBeVisible();
+  });
+
+  it("counts the tasks of a module on the sheet, not its skills", () => {
+    const article = card({ ...MATH, sheet: true, sheetSolved: [true, false, false] });
+    // Its kind is the fixed set, in yellow, never Adaptive, and its line names no skill mastered.
+    const kind = within(article).getByText("Fixed set");
+    expect(getComputedStyle(kind).backgroundColor).toBe("rgb(255, 244, 204)");
+    expect(within(article).queryByText("Adaptive")).toBeNull();
+    expect(within(article).getByText("3 tasks · checked by AI")).toBeVisible();
+    expect(within(article).queryByText(/mastered/)).toBeNull();
+    // A square for each task, in the page's order: solved green, the rest not yet.
+    const dots = within(article).getByRole("img", { name: "Tasks: 1 solved, 2 not yet" });
+    expect([...dots.children].map((i) => i.getAttribute("data-state"))).toEqual([
+      "solved",
+      "not-yet",
+      "not-yet",
+    ]);
+    // Every task solved: nothing is next.
+    cleanup();
+    card({ ...MATH, sheet: true, sheetSolved: [true, true] });
+    expect(screen.getByText("Solved 2 of 2")).toBeVisible();
   });
 
   it("shapes its tiles while its lessons come", () => {

@@ -139,6 +139,7 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // A module's card on Home: the buttons of its tiles, and its kind, adaptive or in a chain.
   play: { base: "play-arrow", filled: false, mirrored: true },
   engine: { base: "autorenew", filled: false, mirrored: false },
+  sheet: { base: "description", filled: false, mirrored: false },
   chain: { base: "keyboard-double-arrow-right", filled: false, mirrored: true },
   // Grown-up mode of the tutor on a task from paper: a key in the panel's head, filled while the
   // mode is on; the grown-ups' PIN it asks, a padlock over its keypad, whose delete key is a

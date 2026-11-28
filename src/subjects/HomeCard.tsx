@@ -1,15 +1,18 @@
 // A module's card on Home (the mockup's `home`): each module connected a card of
 // its own — its tile, its title in its own explanation language, its kind, how many of its skills
 // are mastered, the way to its skill map —, under them a square for each skill in the colour of its
-// state, and the module's two ways in. The kind is "Sequential" where its skills go in a chain,
-// "Feedback by criteria" where no skill has a verdict, and "Adaptive" otherwise; the line
+// state, and the module's two ways in. The kind is "Fixed set" for a module solved on the sheet,
+// "Sequential" where its skills go in a chain, "Feedback by criteria" where no skill has a
+// verdict, and "Adaptive" otherwise; the line
 // under the title names the explanation language when it is not the screen's, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, shut while the lessons are remade — grey under "Lesson · Soon", its row and Continue
 // disabled —; a module with no lessons has none. The tile of its tasks, green, names the skill they train — the tutor's
 // choice, or the learner's own, the module's task skill —, its row opens the choice of it, where
 // the tutor's gives the choice back, and Solve gives a task of the module alone. A module solved on
-// the sheet has the tile of its tasks alone, with no choice: Solve opens its page of tasks. While
+// the sheet counts its tasks, not its skills: the line names how many its page holds, a square
+// stands for each, solved or not yet, and it has the tile of its tasks alone, with no choice, which
+// names how many are solved and which is next: Solve opens its page of tasks. While
 // its map or its lessons are on their way, the card's kind, counts, squares and tiles are shapes.
 import { type ReactNode, useId } from "react";
 import { Icon } from "../app/Icon.tsx";
@@ -53,6 +56,25 @@ export function SkillDots({ counts }: { readonly counts: SkillCounts }) {
   return (
     <div className="nt-dots" role="img" aria-label={words.text("subjects.skills", { list: named })}>
       {squaresOf(counts)}
+    </div>
+  );
+}
+
+/** A square for each task of a module solved on the sheet, in the page's order: solved or not yet. */
+function TaskDots({ solved }: { readonly solved: readonly boolean[] }) {
+  const { words } = useLanguage();
+  const done = solved.filter(Boolean).length;
+  return (
+    <div
+      className="nt-dots"
+      role="img"
+      aria-label={words.text("home.sheet-dots", { solved: done, left: solved.length - done })}
+    >
+      {solved.map((yes, n) => (
+        // The squares stand in the page's order and never move: the place is the key.
+        // biome-ignore lint/suspicious/noArrayIndexKey: the place is the task
+        <i key={n} data-state={yes ? "solved" : "not-yet"} />
+      ))}
     </div>
   );
 }
@@ -127,7 +149,21 @@ function TasksMode({
   const own = card.sheet === true ? undefined : card.taskSkill;
   // A module solved on the sheet begins its tasks all at once: there is no skill to choose.
   const picks = card.sheet === true ? undefined : card.picks;
-  const title = skillTitle(card, own);
+  const title = card.sheet === true ? words.text("home.sheet-tasks") : skillTitle(card, own);
+  const solved = card.sheet === true ? card.sheetSolved : undefined;
+  const next = solved?.indexOf(false) ?? -1;
+  const note =
+    card.sheet === true
+      ? solved === undefined || solved.length === 0
+        ? undefined
+        : [
+            words.text("home.sheet-solved", {
+              solved: solved.filter(Boolean).length,
+              count: solved.length,
+            }),
+            ...(next < 0 ? [] : [words.text("home.sheet-next", { next: next + 1 })]),
+          ].join(" · ")
+      : words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own");
   const row = (
     <>
       <span className="nt-way-sign" aria-hidden="true">
@@ -137,7 +173,10 @@ function TasksMode({
         <span className="nt-way-eyebrow">
           {words.text(own === undefined ? "home.tasks" : "home.tasks-own")}
         </span>
-        <span className="nt-way-title" {...(title === undefined ? {} : langOf(card.language))}>
+        <span
+          className="nt-way-title"
+          {...(title === undefined || card.sheet === true ? {} : langOf(card.language))}
+        >
           {title ?? words.text("home.tasks-tutor")}
         </span>
       </span>
@@ -180,9 +219,7 @@ function TasksMode({
         </span>
       )}
       <div className="nt-way-foot">
-        <div className="nt-way-note">
-          {words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own")}
-        </div>
+        <div className="nt-way-note">{note}</div>
         <button type="button" className="nt-way-go" aria-describedby={titleId} onClick={onSolve}>
           <span className="nt-go-sign" aria-hidden="true">
             <Icon value="play" />
@@ -231,18 +268,26 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
   const counts = card.skills;
   const all = counts === undefined ? 0 : judged(counts);
   const kind =
-    counts !== undefined && all === 0
-      ? "rubric"
-      : card.sequential === true
-        ? "sequential"
-        : "adaptive";
+    card.sheet === true
+      ? "sheet"
+      : counts !== undefined && all === 0
+        ? "rubric"
+        : card.sequential === true
+          ? "sequential"
+          : "adaptive";
+  // A module solved on the sheet counts its tasks, not its skills: its solved tasks master none.
+  const tasks = card.sheet === true ? card.sheetSolved : undefined;
   const explanation = card.language;
   const stat = [
-    ...(counts === undefined
-      ? []
-      : all === 0
-        ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
-        : [words.text("subjects.mastered", { mastered: counts.mastered, count: all })]),
+    ...(card.sheet === true
+      ? tasks === undefined || tasks.length === 0
+        ? []
+        : [words.text("home.sheet-stat", { count: tasks.length })]
+      : counts === undefined
+        ? []
+        : all === 0
+          ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
+          : [words.text("subjects.mastered", { mastered: counts.mastered, count: all })]),
     ...(explanation === undefined || isScreenLanguage(explanation, language)
       ? []
       : [
@@ -269,7 +314,9 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
               ) : (
                 <span className="nt-subject-kind" data-kind={kind}>
                   {kind === "rubric" ? null : (
-                    <Icon value={kind === "adaptive" ? "engine" : "chain"} />
+                    <Icon
+                      value={kind === "adaptive" ? "engine" : kind === "sheet" ? "sheet" : "chain"}
+                    />
                   )}
                   {words.text(
                     kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`,
@@ -302,7 +349,11 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
             <Sk width="9.375rem" height="8px" radius="2px" />
           </Loading>
         ) : null}
-        {counts === undefined || Object.values(counts).every((n) => n === 0) ? null : (
+        {card.sheet === true ? (
+          tasks === undefined || tasks.length === 0 ? null : (
+            <TaskDots solved={tasks} />
+          )
+        ) : counts === undefined || Object.values(counts).every((n) => n === 0) ? null : (
           <SkillDots counts={counts} />
         )}
         {card.digest === undefined ? null : waiting ? (

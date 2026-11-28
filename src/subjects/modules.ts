@@ -40,6 +40,11 @@ export interface ModuleCard {
   readonly lesson?: LessonTile | null;
   /** It is solved on the sheet of a task from paper: Solve opens its page of tasks. */
   readonly sheet?: true;
+  /**
+   * Of a module solved on the sheet with a current version: for each task its page holds, in the
+   * page's order, whether the learner has solved it. Their number is the page's tasks.
+   */
+  readonly sheetSolved?: readonly boolean[];
   /** What the manifest of its current version says of it; none without a current version. */
   readonly about?: ModuleAbout;
   /** Its current version's skills by tier, once its graph has come; none for a module without one. */
@@ -160,6 +165,8 @@ export interface ModuleRef {
   readonly onSheet?: boolean;
   /** The list of connected modules names its task skill, empty while the tutor chooses. */
   readonly taskSkill?: string;
+  /** The list of connected modules gives, of a module on the sheet, which of its page's tasks are solved. */
+  readonly sheetSolved?: readonly boolean[];
 }
 
 /**
@@ -237,6 +244,9 @@ export async function cardOf(
     ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
     ...(unnamed ? { unnamed: true as const } : {}),
     ...(module.onSheet === true ? { sheet: true as const } : {}),
+    ...(module.onSheet === true && packageDigest !== "" && module.sheetSolved !== undefined
+      ? { sheetSolved: module.sheetSolved }
+      : {}),
     ...(module.taskSkill === undefined || module.taskSkill === ""
       ? {}
       : { taskSkill: module.taskSkill }),

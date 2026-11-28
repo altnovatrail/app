@@ -776,6 +776,11 @@ export const VALUES = {
     filled: "autorenew-outline-rounded",
     mirrored: false,
   },
+  sheet: {
+    outline: "description-outline-rounded",
+    filled: "description-outline-rounded",
+    mirrored: false,
+  },
   chain: {
     outline: "keyboard-double-arrow-right-outline-rounded",
     filled: "keyboard-double-arrow-right-outline-rounded",

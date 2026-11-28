@@ -425,6 +425,19 @@ export const en = {
   /** A module's kind on Home: the engine leads, or its skills go in a chain. */
   "home.adaptive": "Adaptive",
   "home.sequential": "Sequential",
+  /** The kind of a module solved on the sheet: its tasks are made in advance and never change. */
+  "home.sheet": "Fixed set",
+  /** Under its title: how many tasks its page holds; AI checks them. */
+  "home.sheet-stat": plural({
+    one: "{count} task · checked by AI",
+    other: "{count} tasks · checked by AI",
+  }),
+  /** The name of its squares, one for each task, in the page's order. */
+  "home.sheet-dots": "Tasks: {solved} solved, {left} not yet",
+  /** The tile of its tasks: its title, and under it how many are solved and which is next. */
+  "home.sheet-tasks": "Ready-made tasks, in order",
+  "home.sheet-solved": "Solved {solved} of {count}",
+  "home.sheet-next": "next, task {next}",
   /** The tile of a module's lesson on its card, its name, and its button, shut while the lessons are remade. */
   "home.lesson": "Lesson",
   "home.continue": "Continue",
