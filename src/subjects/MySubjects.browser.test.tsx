@@ -1,6 +1,6 @@
 // Home and Subjects in the browser: on Home a card for each module connected with the states of
 // its skills, the tile of its lesson and the tile of its tasks — Solve, the task in progress and the
-// question before another closes, the choice of the task skill and its way back —, the legend, the
+// question before another closes, the choice of the task skill and its way back —, the
 // task from paper and from a file, and no line of the tutor time, which is the frame's ring; on
 // Subjects the cards by role and name, connecting and disconnecting, a module with no current
 // version, an empty catalog and the refusals; with api on connect-es's router and the open views on
@@ -985,45 +985,23 @@ describe("the tile of a module's tasks", () => {
   });
 });
 
-describe("the legend and the task from paper", () => {
-  it("stand below the modules from 600 CSS px, and on a phone open from a button in the middle as a sheet", async () => {
-    await page.viewport(1194, 834);
-    const { unmount } = await renderSubjects({
-      connected: [{ moduleId: MATH, packageDigest: D1 }],
-    });
-    const legend = within(await screen.findByRole("region", { name: "What the marks mean" }));
-    expect(legend.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Mastered",
-      "Time to review",
-      "In progress",
-      "Ready to start",
-      "Locked",
-      "Feedback by criteria",
-      "Not assessed",
-    ]);
-    expect(screen.queryByRole("button", { name: "What the marks mean" })).toBeNull();
-    unmount();
-    await page.viewport(390, 844);
-    try {
-      await renderSubjects({ connected: [{ moduleId: MATH, packageDigest: D1 }] });
+describe("the foot of Home and the task from paper", () => {
+  it("has no legend of the marks below the modules, nor its button on a phone: each card's squares open their own", async () => {
+    for (const [width, height] of [
+      [1194, 834],
+      [390, 844],
+    ] as const) {
+      await page.viewport(width, height);
+      const { unmount } = await renderSubjects({
+        connected: [{ moduleId: MATH, packageDigest: D1 }],
+      });
       await card("Olympiad maths");
       expect(screen.queryByRole("region", { name: "What the marks mean" })).toBeNull();
-      const open = screen.getByRole("button", { name: "What the marks mean" });
-      const middle = (box: DOMRect) => box.left + box.width / 2;
-      const row = (open.closest(".nt-legend-open") as HTMLElement).getBoundingClientRect();
-      expect(Math.abs(middle(open.getBoundingClientRect()) - middle(row))).toBeLessThan(1);
-      await userEvent.click(open);
-      const sheet = within(await screen.findByRole("dialog", { name: "What the marks mean" }));
-      expect(sheet.getAllByRole("listitem")).toHaveLength(7);
-    } finally {
-      await page.viewport(1194, 834);
+      expect(screen.queryByRole("button", { name: "What the marks mean" })).toBeNull();
+      expect(screen.queryByText("Not assessed")).toBeNull();
+      unmount();
     }
-  });
-
-  it("is no legend with no module connected", async () => {
-    await renderSubjects({ connected: [] });
-    await screen.findByText("No subjects are connected yet");
-    expect(screen.queryByRole("region", { name: "What the marks mean" })).toBeNull();
+    await page.viewport(1194, 834);
   });
 
   it("opens the camera of a new page from Tasks from my paper", async () => {

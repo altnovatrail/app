@@ -166,11 +166,15 @@ export function PopOver({
       before.focus({ preventScroll: true });
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     place(shown, button.current, { anchor, fitAnchor, centred, gap });
+    const grown = placedOnResize(shown, () =>
+      place(shown, button.current, { anchor, fitAnchor, centred, gap }),
+    );
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", dismiss);
     return () => {
+      grown.disconnect();
       window.removeEventListener("keydown", dismiss);
       if (shown.matches(":popover-open")) shown.hidePopover();
     };
@@ -186,6 +190,7 @@ export function PopOver({
       place(shown, button.current, { anchor, fitAnchor, centred, gap });
     };
     again();
+    const grown = placedOnResize(shown, () => again());
     // A tap outside is a press and a release both outside the dialog's box, on its backdrop: not a
     // drag from inside that ends outside, nor a press on its own edge or scroll bar. The keyboard
     // closes it by Escape, the dialog's own cancel.
@@ -217,6 +222,7 @@ export function PopOver({
     window.addEventListener("resize", again);
     window.addEventListener("scroll", again, true);
     return () => {
+      grown.disconnect();
       shown.removeEventListener("pointerdown", press);
       shown.removeEventListener("click", outside);
       window.removeEventListener("resize", again);
@@ -305,6 +311,16 @@ export function PopOver({
 }
 
 /** Where a pop-over hangs: from its button, or from the anchor that holds it, by hang.ts. */
+/**
+ * Places a pop-over again each time its size changes: one hung above its button grows upward, its
+ * bottom where it was, and does not come down over the button as what it holds grows.
+ */
+function placedOnResize(shown: HTMLDialogElement, again: () => void): ResizeObserver {
+  const watch = new ResizeObserver(() => again());
+  watch.observe(shown);
+  return watch;
+}
+
 function place(
   shown: HTMLDialogElement,
   own: HTMLButtonElement | null,

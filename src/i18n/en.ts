@@ -602,8 +602,6 @@ export const en = {
   "subjects.in-progress": "{count} in progress",
   /** Beside Connect: how many skills the module has. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),
-  /** The legend of the marks of the cards: below the modules, and on a phone a button that opens it. */
-  "subjects.legend": "What the marks mean",
   /**
    * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
    * that spec holds for every package, which the skill map shows too.

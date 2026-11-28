@@ -8,8 +8,8 @@
 // There is no card of what comes next: each module starts on its own. Solve with an attempt of the module open goes on with it; with an
 // attempt of another open, which a choice closes, a question says so first. The tutor time is the
 // frame's, its ring at the top right (TutorTime.tsx). The catalog, connecting and the licenses
-// are Subjects' (SubjectsPage.tsx), which "All subjects" opens. The legend of the marks stands below
-// the cards, on a phone behind a button; that the tutor is an AI is Help's and the tutor's panel's
+// are Subjects' (SubjectsPage.tsx), which "All subjects" opens. A card's squares open their own
+// legend; that the tutor is an AI is Help's and the tutor's panel's
 // of the top right (Shell.tsx). It is drawn as the mockup's `home`.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -34,7 +34,6 @@ import { YourPages } from "../paper/YourPages.tsx";
 import type { Device } from "../storage/device.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { HomeCard, ModeShapes } from "./HomeCard.tsx";
-import { Legend } from "./Legend.tsx";
 import { byTitle, type ModuleCard } from "./modules.ts";
 import { openModuleOf } from "./openModule.ts";
 import { useLessonTiles } from "./useLessonTiles.ts";
@@ -179,7 +178,6 @@ export function HomeScreen({
           </ul>
         )}
       </section>
-      {mine === undefined || mine.length === 0 ? null : <Legend />}
     </Screen>
   );
 }

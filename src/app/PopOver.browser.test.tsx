@@ -3,7 +3,7 @@
 // into it and comes back to its button; and at 320 px — a zoom of 400 % of 1280 — the page does not
 // scroll sideways.
 import { render } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../theme/theme.css";
@@ -289,6 +289,21 @@ describe("a pop-over's focus ring", () => {
   });
 });
 
+/** A mark low in the window, whose pop-over hangs above it, and grows on a press inside. */
+function Low() {
+  const [more, setMore] = useState(false);
+  return (
+    <div style={{ position: "fixed", left: 16, bottom: 16 }}>
+      <PopOver label="Adaptive" hover>
+        <button type="button" onClick={() => setMore(true)}>
+          Grow
+        </button>
+        {more ? <p style={{ blockSize: 120, margin: 0 }}>More</p> : null}
+      </PopOver>
+    </div>
+  );
+}
+
 /** A mark whose pop-over opens on hover, with something beside it to hover instead. */
 function Mark() {
   return (
@@ -345,6 +360,20 @@ describe("a pop-over that opens on hover", () => {
     expect(dialog()?.open).toBe(true);
     await page.getByRole("button", { name: "Got it" }).click();
     await expect.poll(dialog).toBeNull();
+  });
+
+  it("hung above its button, grows upward when what it holds grows, its button in sight", async () => {
+    render(inLanguage(<Low />));
+    await userEvent.hover(mark());
+    await expect.poll(() => dialog()?.matches(":popover-open")).toBe(true);
+    const from = mark().element().getBoundingClientRect();
+    const bottom = () => Math.round((dialog() as HTMLDialogElement).getBoundingClientRect().bottom);
+    const before = bottom();
+    expect(before).toBeLessThanOrEqual(Math.round(from.top));
+    await userEvent.hover(page.getByRole("button", { name: "Grow" }));
+    await page.getByRole("button", { name: "Grow" }).click();
+    await expect.element(page.getByText("More")).toBeVisible();
+    await expect.poll(bottom).toBe(before);
   });
 
   it("opens modal on a click with no hover, and a finger's touch opens nothing", async () => {

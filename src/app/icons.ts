@@ -178,12 +178,6 @@ export const ICONS = {
       "M12 17.5q1.875 0 3.188-1.312T16.5 13t-1.312-3.187T12 8.5T8.813 9.813T7.5 13t1.313 3.188T12 17.5m0-2q-1.05 0-1.775-.725T9.5 13t.725-1.775T12 10.5t1.775.725T14.5 13t-.725 1.775T12 15.5M4 21q-.825 0-1.412-.587T2 19V7q0-.825.588-1.412T4 5h3.15L8.4 3.65q.275-.3.663-.475T9.875 3h4.25q.425 0 .813.175t.662.475L16.85 5H20q.825 0 1.413.588T22 7v12q0 .825-.587 1.413T20 21zm0-2h16V7h-4.05l-1.825-2h-4.25L8.05 7H4zm8-6",
     ],
   },
-  "info-outline-rounded": {
-    viewBox: "0 0 24 24",
-    paths: [
-      "M12.713 16.713Q13 16.425 13 16v-4q0-.425-.288-.712T12 11t-.712.288T11 12v4q0 .425.288.713T12 17t.713-.288m0-8Q13 8.425 13 8t-.288-.712T12 7t-.712.288T11 8t.288.713T12 9t.713-.288M12 22q-2.075 0-3.9-.788t-3.175-2.137T2.788 15.9T2 12t.788-3.9t2.137-3.175T8.1 2.788T12 2t3.9.788t3.175 2.137T21.213 8.1T22 12t-.788 3.9t-2.137 3.175t-3.175 2.138T12 22m0-2q3.35 0 5.675-2.325T20 12t-2.325-5.675T12 4T6.325 6.325T4 12t2.325 5.675T12 20m0-8",
-    ],
-  },
   "keyboard-arrow-down-outline-rounded": {
     viewBox: "0 0 24 24",
     paths: [
@@ -654,7 +648,6 @@ export const VALUES = {
     filled: "photo-camera-outline-rounded",
     mirrored: false,
   },
-  legend: { outline: "info-outline-rounded", filled: "info-outline-rounded", mirrored: false },
   "menu-open": {
     outline: "keyboard-arrow-down-outline-rounded",
     filled: "keyboard-arrow-down-outline-rounded",

@@ -2299,97 +2299,6 @@ p.nt-pages-kept {
   padding-inline: 0.625rem;
   font-size: var(--nt-size-body);
 }
-.nt-legend-swatch {
-  flex: none;
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  border-radius: 0.1875rem;
-}
-.nt-legend-swatch {
-  background: var(--nt-state-locked);
-}
-[data-state="mastered"] > .nt-legend-swatch {
-  background: var(--nt-state-mastered);
-}
-[data-state="time-to-review"] > .nt-legend-swatch {
-  background: var(--nt-state-review);
-}
-[data-state="in-progress"] > .nt-legend-swatch {
-  background: var(--nt-state-progress);
-}
-[data-state="ready-to-start"] > .nt-legend-swatch {
-  background: var(--nt-state-ready);
-}
-/* In forced colours a swatch keeps its edge, which the colours lose. */
-@media (forced-colors: active) {
-  .nt-legend-swatch {
-    border: 0.0625rem solid CanvasText;
-  }
-}
-/* The legend: a row below the modules from 600, and on a phone the sheet its button opens. */
-.nt-legend-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  margin: 0;
-  padding: 0;
-  font-size: 0.9375rem;
-  list-style: none;
-}
-.nt-legend-items > li {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-}
-.nt-legend .nt-legend-items > li > svg,
-.nt-pop .nt-legend-items > li > svg {
-  flex: none;
-}
-.nt-pop-title {
-  margin: -0.5rem 0 0.875rem;
-  font-size: var(--nt-size-emphasis);
-  line-height: normal;
-}
-/* On a phone the sheet of the legend, as the mockup's: 15 px in the colour of a segmented control. */
-dialog.nt-pop-legend {
-  color: var(--nt-segmented);
-  font-size: 0.9375rem;
-}
-dialog.nt-pop-legend .nt-legend-items {
-  line-height: normal;
-}
-/* On a phone the link stands in the middle, below the modules. */
-.nt-legend-open {
-  display: flex;
-  justify-content: center;
-  margin: -0.5rem 0 0.5rem;
-}
-.nt-legend-open > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-@media (width < 600px) {
-  .nt-legend {
-    display: none;
-  }
-}
-@media (width >= 600px) {
-  .nt-legend-open {
-    display: none;
-  }
-  .nt-legend {
-    margin: 2rem 0 1.5rem;
-    color: var(--nt-segmented);
-    font-size: 0.78125rem;
-  }
-  .nt-legend .nt-legend-items {
-    flex-flow: row wrap;
-    gap: 0.5rem 1rem;
-    font-size: inherit;
-    line-height: 1.12;
-  }
-}
 /*
  * The frame of Home, Subjects and the skill map (the mockup's `home`, `subjects` and `map`): a
  * column of 1120 at most in the window's middle, 32 from its edges, on the page's colour with a
@@ -7520,38 +7429,6 @@ nav.nt-nav button.nt-nav-item[aria-disabled="true"] {
   }
   dialog.nt-pop.nt-pop-quota {
     inline-size: 20rem;
-  }
-  .nt-shell section.nt-legend {
-    margin: 0.375rem 0 0;
-    padding-inline: 0.25rem;
-    color: var(--nt-text-muted);
-    font-size: 0.75rem;
-  }
-  /* Under the cards, in the middle of the column, as the mockup has it. */
-  .nt-shell .nt-legend .nt-legend-items {
-    justify-content: center;
-    gap: 1rem;
-  }
-  .nt-shell .nt-legend .nt-legend-items > li:has(> .nt-legend-swatch) > svg {
-    display: none;
-  }
-  .nt-shell .nt-legend .nt-legend-swatch {
-    inline-size: 0.5625rem;
-    block-size: 0.5625rem;
-    border-radius: 0.125rem;
-  }
-  .nt-shell .nt-legend [data-state="time-to-review"] > .nt-legend-swatch {
-    background: #ff9500;
-  }
-  .nt-shell .nt-legend [data-state="in-progress"] > .nt-legend-swatch {
-    background: var(--nt-accent);
-  }
-  .nt-shell .nt-legend [data-state="ready-to-start"] > .nt-legend-swatch {
-    border: 1.5px dashed var(--nt-accent);
-    background: transparent;
-  }
-  .nt-shell .nt-legend [data-state="locked"] > .nt-legend-swatch {
-    background: #e5e5ea;
   }
 }
 /* A module's card in the frame: its title beside its tile, the catalog's buttons at the foot's right. */

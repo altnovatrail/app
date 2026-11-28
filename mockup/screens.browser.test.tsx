@@ -1469,13 +1469,6 @@ const HOME: readonly Region[] = [
   ...TILES,
 ];
 
-/** The legend standing below the modules, from 600 CSS px. */
-const LEGEND: Region = {
-  name: "the legend",
-  mockup: { css: ".nt-legend" },
-  app: { css: ".nt-legend" },
-};
-
 /** The profile's pill, whose width follows the pseudonym; on a phone its avatar alone. */
 const PILL: Region = {
   name: "the profile's pill",
@@ -2950,7 +2943,7 @@ const SCREENS: readonly Compared[] = [
       state: "home",
       devices: [device],
       draw: home,
-      regions: [...frameOf(device), ...HOME, ...(device === "ipad" ? [LEGEND] : [])],
+      regions: [...frameOf(device), ...HOME],
     }),
   ),
   ...DEVICES.map(
@@ -2992,14 +2985,6 @@ const SCREENS: readonly Compared[] = [
     draw: lessonsPage,
     settle: () => screen.findByRole("button", { name: /Pigeonhole principle/ }),
     regions: LESSONS,
-  },
-  { state: "home-legend", devices: ["ipad"], draw: home, regions: [LEGEND] },
-  {
-    state: "home-legend",
-    devices: ["phone"],
-    draw: home,
-    settle: () => userEvent.click(screen.getByRole("button", { name: "What the marks mean" })),
-    regions: [popOver("the sheet of the legend", "What the marks mean")],
   },
   {
     state: "home-switch",

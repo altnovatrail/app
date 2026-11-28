@@ -424,7 +424,6 @@ export const ru = {
     many: "{count} навыков",
     other: "{count} навыка",
   }),
-  "subjects.legend": "Что значат отметки",
   "skill-state.mastered": "Освоено",
   "skill-state.time-to-review": "Пора повторить",
   "skill-state.in-progress": "В работе",
