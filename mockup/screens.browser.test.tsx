@@ -2282,6 +2282,9 @@ const MONTHS: open.Task = {
   items: [{ answer_slots: [{ binding: "choice", options: ["October", "December", "January"] }] }],
 };
 
+/** The options api gives with the task of dots, in the mockup's order: its key 29, and its trap 32. */
+const DOTS_OPTIONS = ["30", "32", "26", "29", "28"];
+
 /** How api answers a module's task as the mockup's states draw it. */
 interface ModuleDrawn {
   readonly task?: open.Task;
@@ -2344,7 +2347,14 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
   const taskSkill =
     own === undefined ? "" : `${OLYMPIAD}/skill/${own.toLowerCase().replaceAll(" ", "-")}`;
   const verdict = answer === "correct" ? "correct" : "not_yet";
-  const value = task === MONTHS ? (answer === "correct" ? "December" : "October") : "32";
+  const value =
+    task === MONTHS
+      ? answer === "correct"
+        ? "December"
+        : "October"
+      : answer === "correct"
+        ? "29"
+        : "32";
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
@@ -2356,6 +2366,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             attemptId: request.attemptId,
             task: { json: encode(task), moduleFormatVersion: "0.4" },
             packageDigest: MODULE_DIGEST,
+            answerOptions: task === MONTHS ? ["October", "December", "January"] : DOTS_OPTIONS,
           },
         },
       }),
@@ -2484,11 +2495,17 @@ function optionTapped(option: number) {
     );
 }
 
-/** The work written, then Check pressed: the card that comes. */
+/** The work written, then Check pressed, or with `choose` that option tapped: the card that comes. */
 async function checked(choose?: number) {
   await moduleDrawn();
-  if (choose === undefined) strokeOn();
-  else optionTapped(choose);
+  if (choose !== undefined) {
+    // An option tapped is the answer at once, with no Check; the screen's effects run first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    optionTapped(choose);
+    await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+    return;
+  }
+  strokeOn();
   await waitFor(() =>
     expect(document.querySelector("button.nt-check-button")).toHaveAttribute(
       "aria-disabled",
@@ -2613,6 +2630,18 @@ const MODULE_TASKS: readonly Compared[] = [
       );
     },
     regions: [SKILL_PILL],
+  },
+  {
+    state: "module-task-option-wrong",
+    draw: aModule({ answer: "not-yet" }),
+    settle: () => checked(DOTS_OPTIONS.indexOf("32")),
+    regions: [card(), CARD_TITLE, TRY_AGAIN],
+  },
+  {
+    state: "module-task-option-correct",
+    draw: aModule({ answer: "correct" }),
+    settle: () => checked(DOTS_OPTIONS.indexOf("29")),
+    regions: [card(), CARD_TITLE, ROW_NEXT],
   },
   ...DEVICES.map(
     (device): Compared => ({

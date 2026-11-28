@@ -328,7 +328,7 @@ export const ru = {
   "subjects.disconnect": "Отключить",
   "subjects.sequential": "По порядку",
   "subjects.paper": "Задачи с моей бумаги",
-  "subjects.paper-sub": "Снимок страницы из книги, выбор задач и решение каждой здесь",
+  "subjects.paper-sub": "Сфотографируйте страницу, выберите задачи и начните решать",
   "subjects.paper-open": "Открыть камеру",
   "subjects.mastered": "Освоено {mastered} из {count}",
   "subjects.rubric": plural({
@@ -798,13 +798,11 @@ export const ru = {
   "paper.write-first": "Сначала нужно написать решение",
   "paper.write-first-line": "Ручкой на листе или на задаче, потом «Проверить».",
   "paper.choose-first": "Сначала нужно выбрать ответ",
-  "paper.choose-first-line": "Нажмите на один из ответов на задаче, потом «Проверить».",
+  "paper.choose-first-line": "Откройте «Варианты ответа» на задаче и нажмите на один.",
   "paper.essay-first": "Сначала нужно написать сочинение",
   "paper.essay-first-line": "Ручкой здесь, потом «Проверить».",
   "paper.chose": "Выбран ответ: {text}",
   "paper.module-task": "Задача модуля",
-  "paper.module-hello":
-    "Возьмите подсказку: наставник отвечает вопросом, а не ответом. Каждый ответ проверяет программа.",
   "paper.essay-hello":
     "Возьмите подсказку или нажмите «Проверить»: наставник даёт отзыв по критериям сочинения и никогда не пишет его за вас.",
   "paper.skill-tutor": "Выбирает наставник",

@@ -1,13 +1,13 @@
 // A task of a module the engine gave, solved on the sheet of a task from paper — the screen of
 // solving itself, with one task and no counter: its statement the module's text and its items'
 // drawn as a picture, its pictures from the module's media under it, and on the tracing paper the options of
-// its slot bound `choice`, of which the screen holds the one tapped. Its history and each Check's
+// its answer api gave, behind "Answer options", with the one tapped and what each came to. Its history and each Check's
 // context go to the profile's database as the attempt's, and to the server by `PutWork` while the
 // storage of works is on; a Check after Correct begins the same task anew on the same sheet. Once
 // it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
 // module's task skill; the pill at the top right chooses that skill. An essay, a task with a
 // rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
-import type { Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -23,14 +23,13 @@ import { givenOf } from "../next/choice.ts";
 import { useEngine } from "../next/useEngine.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
-import { slotKey } from "../solving/attempt.ts";
 import type { Device } from "../storage/device.ts";
 import { attemptOver, type Profile } from "../storage/profile.ts";
 import { SkillPill } from "../subjects/SkillPick.tsx";
 import { useModules } from "../subjects/useModules.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { rowFrame } from "./module.ts";
-import { choiceSlotOf, chosenOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
+import { answerOptionsOf, judgedOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
 import { SheetLoading } from "./PaperScreen.tsx";
 import type { PageTask } from "./page.ts";
 import { Solve } from "./Solve.tsx";
@@ -46,8 +45,10 @@ export interface Opened {
   readonly profile: Profile | undefined;
   /** The history of writing this device keeps of the attempt. */
   readonly history: readonly HistoryEvent[];
-  /** The options its last submission tapped, by slot key, as api keeps them. */
-  readonly choices: Readonly<Record<string, string>>;
+  /** The options of its answer api gave with it, `AttemptStart.answer_options`. */
+  readonly options: readonly string[];
+  /** The verdicts of its last submission, as api keeps them. */
+  readonly answers: readonly ItemVerdict[];
   /** Its wrong answers, as api counts them. */
   readonly wrongAnswers: number;
   /** Of an essay: how many submissions api counts. */
@@ -85,7 +86,7 @@ export function ModuleSheet({
   const modules = useModules(profileId, false);
   const { task, manifest, profile } = opened;
   const moduleId = manifest?.id;
-  const choice = useMemo(() => choiceSlotOf(task), [task]);
+  const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
   const [next, setNext] = useState<EngineChoice | undefined>(undefined);
   const [nexting, setNexting] = useState(false);
@@ -101,9 +102,6 @@ export function ModuleSheet({
       .then(statementPictureOf)
       .then((crop) => {
         if (!live) return;
-        const tapped =
-          choice === undefined ? undefined : opened.choices[slotKey(choice.item, choice.slot)];
-        const chosen = chosenOf(choice, tapped);
         setBegun([
           {
             attemptId,
@@ -113,7 +111,7 @@ export function ModuleSheet({
             crop,
             history: opened.history,
             wrongAnswers: opened.wrongAnswers,
-            ...(chosen === undefined ? {} : { chosen }),
+            ...judgedOf(options, opened.answers),
           },
         ]);
       });
@@ -253,7 +251,7 @@ export function ModuleSheet({
       onHistory={onHistory}
       module={{
         task,
-        ...(choice === undefined ? {} : { choice }),
+        ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,

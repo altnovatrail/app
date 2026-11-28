@@ -54,6 +54,7 @@ export interface CanvasProps
       | "marks"
       | "pens"
       | "chosen"
+      | "optionVerdicts"
     >
   > {
   readonly key?: Key;

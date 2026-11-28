@@ -1,6 +1,6 @@
 // The tutor's panel, the one of every screen: on the sheet of a task of a module, over the canvas
 // on a tablet, a sheet over the canvas's bar of tools on a phone, its grabber, its ×, Ask that
-// opens it, and no field; alone with its field, Enter and Shift+Enter, its growing,
+// opens it, and the field of a task from paper; alone with its field, Enter and Shift+Enter, its growing,
 // and its microphone by a fake of the browser's recognition.
 import "@altnovatrail/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -125,10 +125,9 @@ describe("the tutor's panel on a tablet", () => {
     expect(document.activeElement).toBe(panel().getByRole("heading", { name: "Tutor" }));
   });
 
-  it("has no field on a task of a module: it asks the tutor by its buttons alone", async () => {
+  it("has the field of a task from paper on a task of a module", async () => {
     await opened();
-    expect(panel().queryByRole("textbox")).toBeNull();
-    expect(panel().queryByRole("button", { name: "Dictate" })).toBeNull();
+    expect(panel().getByRole("textbox", { name: "Your question about the task" })).toBeVisible();
   });
 });
 

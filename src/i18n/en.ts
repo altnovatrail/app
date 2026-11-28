@@ -497,7 +497,7 @@ export const en = {
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
   "subjects.paper": "Tasks from my paper",
   /** Under its heading: what the card does, the mockup's line. */
-  "subjects.paper-sub": "Snap a page from your book, pick the tasks, and solve each one here",
+  "subjects.paper-sub": "Take a photo of a page, pick the tasks, and start solving",
   /** The button of "Tasks from my paper": it opens the camera. */
   "subjects.paper-open": "Open camera",
   /** On a module's card under its bar: of its skills with a verdict, how many are mastered. */
@@ -1165,15 +1165,13 @@ export const en = {
   "paper.write-first-line": "Write it with the pen on the sheet or on the task, then Check.",
   /** A task of a module with options on its tracing paper: Check with none chosen, and the one chosen. */
   "paper.choose-first": "Choose an answer first",
-  "paper.choose-first-line": "Tap one of the answers on the task, then Check.",
+  "paper.choose-first-line": "Open Answer options on the task and tap one.",
   "paper.chose": "You chose {text}",
   /** An essay on the sheet: Check pressed with nothing written. */
   "paper.essay-first": "Write your essay first",
   "paper.essay-first-line": "Write it here with the pen, then Check.",
-  /** A task of a module on the sheet: its name, the tutor's first line, the pill of its task skill. */
+  /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",
-  "paper.module-hello":
-    "Take a hint: the tutor answers with a question, never with the answer. A program checks every answer.",
   /** The tutor's first line on an essay of a module. */
   "paper.essay-hello":
     "Take a hint, or Check: the tutor gives feedback by the essay's criteria, and never writes it for you.",
