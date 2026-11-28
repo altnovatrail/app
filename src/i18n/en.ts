@@ -438,6 +438,23 @@ export const en = {
   "home.sheet-tasks": "Ready-made tasks, in order",
   "home.sheet-solved": "Solved {solved} of {count}",
   "home.sheet-next": "next, task {next}",
+  /** What a module's kind means, in the pop-over of its mark: the button's name, then its lines. */
+  "home.kind-what": "{kind}: what it means",
+  "home.kind-ok": "Got it",
+  "home.adaptive-sub": "The module adapts to the learner",
+  "home.adaptive-pick":
+    "The tutor picks the next task by how the last ones went: not too easy and not too hard",
+  "home.adaptive-dots":
+    "The squares under the title are the module's skills: green mastered, orange time to review, blue in progress",
+  "home.adaptive-review":
+    "A mastered skill comes back for review in time, so that it is not forgotten",
+  "home.adaptive-check": "Whether a solution is right, a program checks",
+  "home.sheet-sub": "The tasks of this module are the same for everyone and never change",
+  "home.sheet-order":
+    "The tasks are made in advance and go in order: they do not adapt to the learner and do not grow by themselves",
+  "home.sheet-squares": "The squares under the title are tasks: green solved, grey not yet",
+  "home.sheet-ai": "AI checks the solution",
+  "home.sheet-skills": "Solved tasks mark no skill mastered",
   /** The tile of a module's lesson on its card, its name, and its button, shut while the lessons are remade. */
   "home.lesson": "Lesson",
   "home.continue": "Continue",

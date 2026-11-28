@@ -215,6 +215,39 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Solved 2 of 2")).toBeVisible();
   });
 
+  it("explains its kind in a pop-over on hover and on a click, Adaptive and the fixed set", async () => {
+    card(MATH);
+    const adaptive = screen.getByRole("button", { name: "Adaptive: what it means" });
+    await userEvent.hover(adaptive);
+    const shown = await screen.findByRole("dialog", { name: "Adaptive" });
+    expect(within(shown).getByText("The module adapts to the learner")).toBeVisible();
+    expect(within(shown).getByText(/^The tutor picks the next task/)).toBeVisible();
+    expect(within(shown).getByText(/^Whether a solution is right, a program checks/)).toBeVisible();
+    // On hover it is not modal: the rest of the page is not inert.
+    expect(shown.matches(":modal")).toBe(false);
+    await userEvent.unhover(adaptive);
+    await userEvent.hover(document.body);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+
+    card({ ...MATH, sheet: true, sheetSolved: [true, false] });
+    await userEvent.click(screen.getByRole("button", { name: "Fixed set: what it means" }));
+    const fixed = await screen.findByRole("dialog", { name: "Fixed set" });
+    expect(fixed.matches(":modal")).toBe(true);
+    for (const line of [
+      "The tasks of this module are the same for everyone and never change",
+      "The squares under the title are tasks: green solved, grey not yet",
+      "AI checks the solution",
+      "Solved tasks mark no skill mastered",
+    ]) {
+      expect(within(fixed).getByText(line)).toBeVisible();
+    }
+    // The pop-over names no number of tasks.
+    expect(within(fixed).queryByText(/\d/)).toBeNull();
+    await userEvent.click(within(fixed).getByRole("button", { name: "Got it" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("shapes its tiles while its lessons come", () => {
     const { lesson: _, ...coming } = MATH;
     card(coming);

@@ -288,3 +288,73 @@ describe("a pop-over's focus ring", () => {
     expect(ring()).toBe("solid");
   });
 });
+
+/** A mark whose pop-over opens on hover, with something beside it to hover instead. */
+function Mark() {
+  return (
+    <div style={{ padding: "2rem" }}>
+      <PopOver label="Adaptive" hover>
+        {(close) => (
+          <button type="button" onClick={close}>
+            Got it
+          </button>
+        )}
+      </PopOver>
+      <p>Elsewhere</p>
+    </div>
+  );
+}
+
+describe("a pop-over that opens on hover", () => {
+  const mark = () => page.getByRole("button", { name: "Adaptive" });
+  const dialog = () => document.querySelector<HTMLDialogElement>("dialog.nt-pop");
+
+  afterEach(async () => {
+    await userEvent.unhover(document.body);
+  });
+
+  it("opens, not modal, on a stay of the pointer, the focus where it was, and closes once it leaves both", async () => {
+    render(inLanguage(<Mark />));
+    await userEvent.hover(mark());
+    await expect.poll(() => dialog()?.matches(":popover-open")).toBe(true);
+    expect(dialog()?.matches(":modal")).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    await expect.element(mark()).toHaveAttribute("aria-expanded", "true");
+    // The pointer that goes from the button onto the pop-over keeps it.
+    await userEvent.hover(page.getByRole("button", { name: "Got it" }));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(dialog()).not.toBeNull();
+    await userEvent.hover(page.getByText("Elsewhere"));
+    await expect.poll(dialog).toBeNull();
+  });
+
+  it("closes on Escape, and a click on its button makes it modal", async () => {
+    render(inLanguage(<Mark />));
+    await userEvent.hover(mark());
+    await expect.poll(() => dialog()?.matches(":popover-open")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(dialog).toBeNull();
+    await userEvent.hover(page.getByText("Elsewhere"));
+    await userEvent.hover(mark());
+    await expect.poll(() => dialog()?.matches(":popover-open")).toBe(true);
+    await mark().click();
+    await expect.poll(() => dialog()?.matches(":modal")).toBe(true);
+    // Modal now, it stays when the pointer leaves, and Got it closes it.
+    await userEvent.hover(page.getByText("Elsewhere"), { force: true });
+    await new Promise((done) => setTimeout(done, 400));
+    expect(dialog()?.open).toBe(true);
+    await page.getByRole("button", { name: "Got it" }).click();
+    await expect.poll(dialog).toBeNull();
+  });
+
+  it("opens modal on a click with no hover, and a finger's touch opens nothing", async () => {
+    render(inLanguage(<Mark />));
+    const button = mark().element();
+    button.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(dialog()).toBeNull();
+    button.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "touch" }));
+    (button as HTMLButtonElement).click();
+    await expect.poll(() => dialog()?.matches(":modal")).toBe(true);
+  });
+});

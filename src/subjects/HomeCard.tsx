@@ -17,11 +17,13 @@
 import { type ReactNode, useId } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
+import type { IconValue } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { navigate } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import type { Key } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
@@ -76,6 +78,99 @@ function TaskDots({ solved }: { readonly solved: readonly boolean[] }) {
         <i key={n} data-state={yes ? "solved" : "not-yet"} />
       ))}
     </div>
+  );
+}
+
+/** The lines of the pop-over of a kind's mark: an icon or squares, and the words. */
+type KindLine = readonly [icon: IconValue | readonly string[], key: Key];
+
+/** What a kind means, the pop-over of its mark: its subtitle and four lines, as the course's canvas. */
+const KIND_LINES = {
+  adaptive: {
+    sub: "home.adaptive-sub",
+    lines: [
+      ["engine", "home.adaptive-pick"],
+      [["mastered", "time-to-review", "in-progress"], "home.adaptive-dots"],
+      ["state-time-to-review", "home.adaptive-review"],
+      ["state-mastered", "home.adaptive-check"],
+    ],
+  },
+  sheet: {
+    sub: "home.sheet-sub",
+    lines: [
+      ["sheet", "home.sheet-order"],
+      [["solved", "solved", "not-yet"], "home.sheet-squares"],
+      ["quota-fresh", "home.sheet-ai"],
+      ["state-not-assessed", "home.sheet-skills"],
+    ],
+  },
+} as const satisfies Record<string, { readonly sub: Key; readonly lines: readonly KindLine[] }>;
+
+/**
+ * A kind's mark that explains itself: a button whose pop-over, on the hover of a mouse or a stylus
+ * and on a click or a tap, says what the kind means, with "Got it".
+ */
+function KindMark({
+  kind,
+  icon,
+}: {
+  readonly kind: keyof typeof KIND_LINES;
+  readonly icon: IconValue;
+}) {
+  const { words } = useLanguage();
+  const name = words.text(`home.${kind}`);
+  const { sub, lines } = KIND_LINES[kind];
+  return (
+    <PopOver
+      label={name}
+      buttonLabel={words.text("home.kind-what", { kind: name })}
+      caption={
+        <>
+          <Icon value={icon} />
+          {name}
+        </>
+      }
+      className="nt-subject-kind"
+      buttonData={{ "data-kind": kind }}
+      popClassName="nt-kind-pop"
+      hover
+    >
+      {(close) => (
+        <>
+          <div className="nt-kind-top">
+            <span className="nt-kind-badge" data-kind={kind} aria-hidden="true">
+              <Icon value={icon} />
+            </span>
+            <div>
+              <h2 className="nt-kind-name">{name}</h2>
+              <p className="nt-kind-sub">{words.text(sub)}</p>
+            </div>
+          </div>
+          <ul className="nt-kind-lines">
+            {lines.map(([sign, key]) => (
+              <li key={key}>
+                {typeof sign === "string" ? (
+                  <span className="nt-kind-sign" aria-hidden="true">
+                    <Icon value={sign} />
+                  </span>
+                ) : (
+                  <span className="nt-dots nt-kind-dots" aria-hidden="true">
+                    {sign.map((state, n) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the squares of a line never move
+                      <i key={n} data-state={state} />
+                    ))}
+                  </span>
+                )}
+                {words.text(key)}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="nt-kind-ok" onClick={close}>
+            {words.text("home.kind-ok")}
+          </button>
+        </>
+      )}
+    </PopOver>
   );
 }
 
@@ -311,13 +406,11 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
               </h3>
               {card.counting === true ? (
                 <Sk width="6.5rem" height="1.5rem" radius="999px" />
+              ) : kind === "adaptive" || kind === "sheet" ? (
+                <KindMark kind={kind} icon={kind === "adaptive" ? "engine" : "sheet"} />
               ) : (
                 <span className="nt-subject-kind" data-kind={kind}>
-                  {kind === "rubric" ? null : (
-                    <Icon
-                      value={kind === "adaptive" ? "engine" : kind === "sheet" ? "sheet" : "chain"}
-                    />
-                  )}
+                  {kind === "rubric" ? null : <Icon value="chain" />}
                   {words.text(
                     kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`,
                   )}
