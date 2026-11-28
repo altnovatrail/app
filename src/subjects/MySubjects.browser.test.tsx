@@ -769,9 +769,10 @@ describe("the states of the skills", () => {
     };
     const { asked, unmount } = await renderSubjects(setup);
     const math = await card("Olympiad maths");
-    const dots = await math.findByRole("img", { name: ALL_STATES });
+    // On Home the squares are the button of their legend.
+    const dots = await math.findByRole("button", { name: ALL_STATES });
     // A square for each skill in the colour of its state, in the order of the legend.
-    const squares = [...dots.children] as HTMLElement[];
+    const squares = [...dots.querySelectorAll("i")] as HTMLElement[];
     expect(squares.map((square) => square.dataset.state)).toEqual([
       "mastered",
       "time-to-review",
@@ -781,7 +782,7 @@ describe("the states of the skills", () => {
       "feedback-by-criteria",
     ]);
     expect(getComputedStyle(squares[0] as HTMLElement).backgroundColor).toBe("rgb(48, 161, 78)");
-    expect(getComputedStyle(dots).columnGap).toBe("2px");
+    expect(getComputedStyle(dots.querySelector(".nt-dots") as Element).columnGap).toBe("2px");
     expect(math.getByText("Adaptive")).toBeVisible();
     expect(math.getByText("1 of 5 mastered")).toBeVisible();
     expect(asked).toContain(`map ${MATH} 1`);
@@ -855,7 +856,9 @@ describe("the states of the skills", () => {
     expect(
       math.getByText("2 навыка, у каждого — критерии · Язык объяснений: английский"),
     ).toBeVisible();
-    const squares = [...math.getByRole("img").children] as HTMLElement[];
+    const squares = [
+      ...math.getByRole("button", { name: /^Все навыки/ }).querySelectorAll("i"),
+    ] as HTMLElement[];
     expect(squares.map((square) => square.dataset.state)).toEqual([
       "feedback-by-criteria",
       "feedback-by-criteria",
@@ -872,7 +875,7 @@ describe("the states of the skills", () => {
     });
     const math = await card("Olympiad maths");
     await waitFor(() => expect(asked).toContain(`map ${MATH} 1`));
-    expect(math.queryByRole("img")).toBeNull();
+    expect(math.queryByRole("button", { name: /^All the skills/ })).toBeNull();
     expect(math.queryByText("Not assessed")).toBeNull();
   });
 
@@ -880,7 +883,7 @@ describe("the states of the skills", () => {
     const { asked } = await renderSubjects({ connected: [{ moduleId: MATH, packageDigest: D1 }] });
     const math = await card("Olympiad maths");
     await waitFor(() => expect(asked).toContain(`map ${MATH} 1`));
-    expect(math.queryByRole("img")).toBeNull();
+    expect(math.queryByRole("button", { name: /^All the skills/ })).toBeNull();
     const map = math.getByRole("button", { name: "Skill map" });
     expect(map).toHaveAccessibleDescription("Olympiad maths");
     await userEvent.click(map);
@@ -900,7 +903,7 @@ describe("the tile of a module's tasks", () => {
   /** The card of olympiad maths once its squares are drawn, and the tile of its tasks. */
   async function tasksOf() {
     const math = await card("Olympiad maths");
-    await math.findByRole("img", { name: ALL_STATES });
+    await math.findByRole("button", { name: ALL_STATES });
     return { math, tasks: within(math.getByRole("region", { name: "Tasks" })) };
   }
 

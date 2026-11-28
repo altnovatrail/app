@@ -76,7 +76,11 @@ describe("a module's card on Home", () => {
     const article = card(MATH, { onSolve });
     expect(within(article).getByText("Adaptive")).toBeVisible();
     expect(within(article).getByText("3 of 10 mastered")).toBeVisible();
-    expect(within(article).getByRole("img").querySelectorAll("i")).toHaveLength(10);
+    expect(
+      within(article)
+        .getByRole("button", { name: "All the skills: Mastered: 3, Time to review: 2, Locked: 5" })
+        .querySelectorAll("i"),
+    ).toHaveLength(10);
     const lesson = within(article).getByRole("region", { name: "Lesson" });
     expect(within(lesson).getByText(/^Patterns that grow/)).toHaveAttribute("lang", "en");
     expect(lesson).toHaveAttribute("data-locked", "true");
@@ -203,8 +207,8 @@ describe("a module's card on Home", () => {
     expect(within(article).getByText("3 tasks · checked by AI")).toBeVisible();
     expect(within(article).queryByText(/mastered/)).toBeNull();
     // A square for each task, in the page's order: solved green, the rest not yet.
-    const dots = within(article).getByRole("img", { name: "Tasks: 1 solved, 2 not yet" });
-    expect([...dots.children].map((i) => i.getAttribute("data-state"))).toEqual([
+    const dots = within(article).getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
+    expect([...dots.querySelectorAll("i")].map((i) => i.getAttribute("data-state"))).toEqual([
       "solved",
       "not-yet",
       "not-yet",
@@ -245,6 +249,74 @@ describe("a module's card on Home", () => {
     // The pop-over names no number of tasks.
     expect(within(fixed).queryByText(/\d/)).toBeNull();
     await userEvent.click(within(fixed).getByRole("button", { name: "Got it" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("tells its squares of skills on hover, the skill under the pointer, and opens the map", async () => {
+    card({
+      ...MATH,
+      skills: { ...NONE, mastered: 1, "in-progress": 1, locked: 1, "not-assessed": 1 },
+      skillDots: [
+        { title: "Pairs", status: "mastered" },
+        { title: "Counting gaps", status: "in-progress" },
+        { title: "Towers", status: "locked" },
+        { title: "A proof", status: "not-assessed" },
+      ],
+    });
+    const squares = screen.getByRole("button", { name: /^All the skills: / });
+    await userEvent.hover(squares.querySelectorAll("i")[1] as Element);
+    const legend = await screen.findByRole("dialog", { name: "The module's skills" });
+    expect(legend.matches(":modal")).toBe(false);
+    expect(within(legend).getByText("Each square is one skill, 4 in all")).toBeVisible();
+    // The skill under the pointer, by its title and state, and no count of its tasks.
+    expect(within(legend).getByText("Counting gaps")).toBeVisible();
+    await userEvent.hover(squares.querySelectorAll("i")[2] as Element);
+    await vi.waitFor(() => expect(within(legend).getByText("Towers")).toBeVisible());
+    expect(within(legend).queryByText("Counting gaps")).toBeNull();
+    // Each of the five states with its count and what it means; a mark only when a skill has it.
+    const rows = within(legend).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector(".nt-key-word")?.textContent)).toEqual([
+      "Mastered",
+      "Time to review",
+      "In progress",
+      "Ready to start",
+      "Locked",
+      "Not assessed",
+    ]);
+    expect(within(rows[0] as HTMLElement).getByText("1")).toBeVisible();
+    expect(within(rows[3] as HTMLElement).getByText("0")).toBeVisible();
+    expect(
+      within(rows[4] as HTMLElement).getByText("The skills it builds on come first"),
+    ).toBeVisible();
+    expect(within(legend).getByText("The squares go from mastered to locked.")).toBeVisible();
+    await userEvent.click(within(legend).getByRole("button", { name: "Skill map" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.hash).toContain("novatrail");
+  });
+
+  it("tells its squares of tasks, the next task by the keyboard, the one tapped, and solves", async () => {
+    const onSolve = vi.fn();
+    card({ ...MATH, sheet: true, sheetSolved: [true, false, false] }, { onSolve });
+    const squares = screen.getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
+    squares.focus();
+    await userEvent.keyboard("{Enter}");
+    const legend = await screen.findByRole("dialog", { name: "The module's tasks" });
+    expect(legend.matches(":modal")).toBe(true);
+    expect(within(legend).getByText("Each square is one task, 3 in order")).toBeVisible();
+    // With no square under the pointer, the task named is the next one.
+    expect(within(legend).getByText("Task 2 · next")).toBeVisible();
+    const rows = within(legend).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector(".nt-key-count")?.textContent)).toEqual(["1", "2"]);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // A tap on a square names that task.
+    await userEvent.click(squares.querySelectorAll("i")[0] as Element);
+    const tapped = await screen.findByRole("dialog", { name: "The module's tasks" });
+    expect(within(tapped).getByText("Task 1")).toBeVisible();
+    // The button is Solve alone, with no number of a task.
+    expect(within(tapped).queryByRole("button", { name: /Solve task/ })).toBeNull();
+    await userEvent.click(within(tapped).getByRole("button", { name: "Solve" }));
+    expect(onSolve).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

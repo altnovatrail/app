@@ -455,6 +455,32 @@ export const en = {
   "home.sheet-squares": "The squares under the title are tasks: green solved, grey not yet",
   "home.sheet-ai": "AI checks the solution",
   "home.sheet-skills": "Solved tasks mark no skill mastered",
+  /** The legend of a card's squares, opened from them: of its skills, then of the tasks on the sheet. */
+  "home.dots-skills": "The module's skills",
+  "home.dots-skills-sub": plural({
+    one: "Each square is one skill, {count} in all",
+    other: "Each square is one skill, {count} in all",
+  }),
+  "home.dots-mastered": "The learner solves such tasks with confidence",
+  "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
+  "home.dots-in-progress": "The tutor gives tasks on these skills now",
+  "home.dots-ready-to-start": "Everything the skill builds on is mastered",
+  "home.dots-locked": "The skills it builds on come first",
+  "home.dots-skills-hint": "The squares go from mastered to locked.",
+  "home.dots-tasks": "The module's tasks",
+  "home.dots-tasks-sub": plural({
+    one: "Each square is one task, {count} in order",
+    other: "Each square is one task, {count} in order",
+  }),
+  /** The task under the pointer: its number, and whether it is the next one. */
+  "home.dots-task": "Task {n}",
+  "home.dots-task-next": "Task {n} · next",
+  "home.dots-solved": "Solved",
+  "home.dots-solved-line": "AI checked the solution on the sheet and accepted the answer",
+  "home.dots-not-yet": "Not solved yet",
+  "home.dots-not-yet-line": "Not begun, or its answer not accepted yet",
+  "home.dots-tasks-hint":
+    "The tasks go left to right in the order of the sheet. Solved tasks mark no skill mastered.",
   /** The tile of a module's lesson on its card, its name, and its button, shut while the lessons are remade. */
   "home.lesson": "Lesson",
   "home.continue": "Continue",

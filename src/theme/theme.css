@@ -4137,6 +4137,87 @@ dialog.nt-kind-pop {
   cursor: pointer;
 }
 /*
+ * The squares of a card as the button of their legend: no fill and no frame of its own, its
+ * squares as they stand, a target 44 high that takes 24 of the card's height; the legend's rows each a square of 12, its word, its count at the end and
+ * what it means below, as the course's canvas.
+ */
+.nt-dots-open {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--nt-target);
+  margin-block: -0.625rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nt-key {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-key li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 0.625rem;
+  font-size: 0.875rem;
+}
+.nt-key-word {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-key-count {
+  color: var(--nt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.nt-key-line {
+  grid-column: 2 / 4;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.nt-key-here {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.625rem;
+  background: var(--nt-page);
+  font-size: 0.875rem;
+}
+.nt-key-here div {
+  display: flex;
+  flex-direction: column;
+}
+.nt-key-here span {
+  color: var(--nt-text-muted-on-grey);
+  font-size: 0.8125rem;
+}
+.nt-kind-pop .nt-dots.nt-key-sw i {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 3px;
+  background: #e5e5ea;
+}
+.nt-key-hint {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-key-acts {
+  display: flex;
+  gap: 0.5rem;
+}
+.nt-kind-ok.nt-key-quiet {
+  background: transparent;
+}
+/*
  * A disabled button: grey on a grey fill, as an inactive control may be (1.4.3); last, so that it
  * holds over each kind of button above. In forced colours GrayText, which the browser gives only to
  * :disabled, marks one that is aria-disabled too.

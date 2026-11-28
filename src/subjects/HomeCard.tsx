@@ -14,7 +14,7 @@
 // stands for each, solved or not yet, and it has the tile of its tasks alone, with no choice, which
 // names how many are solved and which is next: Solve opens its page of tasks. While
 // its map or its lessons are on their way, the card's kind, counts, squares and tiles are shapes.
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
@@ -30,6 +30,13 @@ import { ModuleTile } from "./ModuleTile.tsx";
 import type { LessonTile, ModuleCard } from "./modules.ts";
 import { Picker, skillTitle } from "./SkillPick.tsx";
 import { judged, MARKS, type SkillCounts, STATES } from "./states.ts";
+
+/** The state of each square of a module's skills, in the order of the legend's states and marks. */
+function statesOf(counts: SkillCounts): string[] {
+  return [...STATES, ...MARKS].flatMap((status) =>
+    Array.from({ length: counts[status] }, () => status),
+  );
+}
 
 /** The squares of a module's skills, in the order of the legend's states and marks. */
 function squaresOf(counts: SkillCounts): ReactNode[] {
@@ -62,22 +69,273 @@ export function SkillDots({ counts }: { readonly counts: SkillCounts }) {
   );
 }
 
-/** A square for each task of a module solved on the sheet, in the page's order: solved or not yet. */
-function TaskDots({ solved }: { readonly solved: readonly boolean[] }) {
+/** The place of the square under the pointer, by its `data-n`, or none off the squares. */
+function squareAt(target: EventTarget): number | undefined {
+  const square = target instanceof Element ? target.closest<HTMLElement>("i[data-n]") : null;
+  return square === null ? undefined : Number(square.dataset.n);
+}
+
+/**
+ * The squares of a card as a button whose pop-over, on hover and on a click or a tap, is their
+ * legend: `name` names the button by what the squares hold, and the content is given the place of
+ * the square last under the pointer.
+ */
+function SquaresLegend({
+  name,
+  label,
+  squares,
+  children,
+}: {
+  readonly name: string;
+  readonly label: string;
+  readonly squares: readonly string[];
+  readonly children: (at: number | undefined, close: () => void) => ReactNode;
+}) {
+  const [at, setAt] = useState<number | undefined>(undefined);
+  const point = (event: { readonly target: EventTarget }) => {
+    const n = squareAt(event.target);
+    if (n !== undefined) setAt(n);
+  };
+  return (
+    <PopOver
+      label={label}
+      buttonLabel={name}
+      caption={
+        <span className="nt-dots" onPointerMove={point} onPointerDown={point}>
+          {squares.map((state, n) => (
+            // The squares stand in their order and never move: the place is the key.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the place is the square
+            <i key={n} data-n={n} data-state={state} />
+          ))}
+        </span>
+      }
+      className="nt-dots-open"
+      popClassName="nt-kind-pop nt-dots-pop"
+      hover
+      onClosed={() => setAt(undefined)}
+    >
+      {(close) => children(at, close)}
+    </PopOver>
+  );
+}
+
+/** A row of the legend of the squares: its square, its word, its count and what it means. */
+function KeyRow({
+  state,
+  word,
+  count,
+  line,
+}: {
+  readonly state: string;
+  readonly word: string;
+  readonly count: number;
+  readonly line?: string;
+}) {
+  return (
+    <li>
+      <span className="nt-dots nt-key-sw" aria-hidden="true">
+        <i data-state={state} />
+      </span>
+      <span className="nt-key-word">{word}</span>
+      <span className="nt-key-count">{count}</span>
+      {line === undefined ? null : <span className="nt-key-line">{line}</span>}
+    </li>
+  );
+}
+
+/** What is under the pointer: its square, its name and its state. */
+function KeyHere({
+  state,
+  name,
+  word,
+}: {
+  readonly state: string;
+  readonly name: string;
+  readonly word: string;
+}) {
+  return (
+    <div className="nt-key-here">
+      <span className="nt-dots nt-key-sw" aria-hidden="true">
+        <i data-state={state} />
+      </span>
+      <div>
+        <b>{name}</b>
+        <span>{word}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The squares of a module's skills on Home, and their legend: how many skills, the skill under the
+ * pointer by its title and state, each state and mark with its count and what it means, the skill
+ * map and "Got it".
+ */
+function SkillLegend({
+  card,
+  counts,
+}: {
+  readonly card: ModuleCard;
+  readonly counts: SkillCounts;
+}) {
+  const { language, words } = useLanguage();
+  const dots = card.skillDots;
+  const squares = dots?.map((dot) => dot.status) ?? statesOf(counts);
+  const named = listFormat(language, { type: "unit" }).format(
+    [...STATES, ...MARKS]
+      .filter((status) => counts[status] > 0)
+      .map((status) =>
+        words.text("subjects.skill-count", {
+          state: words.text(`skill-state.${status}`),
+          count: counts[status],
+        }),
+      ),
+  );
+  const title = words.text("home.dots-skills");
+  return (
+    <SquaresLegend
+      name={words.text("subjects.skills", { list: named })}
+      label={title}
+      squares={squares}
+    >
+      {(at, close) => {
+        const here = at === undefined ? undefined : dots?.[at];
+        return (
+          <>
+            <div className="nt-kind-top">
+              <div>
+                <h2 className="nt-kind-name">{title}</h2>
+                <p className="nt-kind-sub">
+                  {words.text("home.dots-skills-sub", { count: squares.length })}
+                </p>
+              </div>
+            </div>
+            {here === undefined ? null : (
+              <KeyHere
+                state={here.status}
+                name={here.title}
+                word={words.text(`skill-state.${here.status}`)}
+              />
+            )}
+            <ul className="nt-key">
+              {STATES.map((status) => (
+                <KeyRow
+                  key={status}
+                  state={status}
+                  word={words.text(`skill-state.${status}`)}
+                  count={counts[status]}
+                  line={words.text(`home.dots-${status}`)}
+                />
+              ))}
+              {MARKS.filter((status) => counts[status] > 0).map((status) => (
+                <KeyRow
+                  key={status}
+                  state={status}
+                  word={words.text(`skill-state.${status}`)}
+                  count={counts[status]}
+                />
+              ))}
+            </ul>
+            <p className="nt-key-hint">{words.text("home.dots-skills-hint")}</p>
+            <div className="nt-key-acts">
+              <button
+                type="button"
+                className="nt-kind-ok"
+                onClick={() => {
+                  close();
+                  navigate(moduleMapRoute(card.moduleId));
+                }}
+              >
+                {words.text("skillmap.title")}
+              </button>
+              <button type="button" className="nt-kind-ok nt-key-quiet" onClick={close}>
+                {words.text("home.kind-ok")}
+              </button>
+            </div>
+          </>
+        );
+      }}
+    </SquaresLegend>
+  );
+}
+
+/**
+ * A square for each task of a module solved on the sheet, in the page's order, solved or not yet,
+ * and their legend: how many tasks, the task under the pointer — the next one until the pointer is
+ * on another —, the two states with their counts, Solve and "Got it".
+ */
+function TaskLegend({
+  solved,
+  onSolve,
+}: {
+  readonly solved: readonly boolean[];
+  readonly onSolve: () => void;
+}) {
   const { words } = useLanguage();
   const done = solved.filter(Boolean).length;
+  const next = solved.indexOf(false);
+  const title = words.text("home.dots-tasks");
   return (
-    <div
-      className="nt-dots"
-      role="img"
-      aria-label={words.text("home.sheet-dots", { solved: done, left: solved.length - done })}
+    <SquaresLegend
+      name={words.text("home.sheet-dots", { solved: done, left: solved.length - done })}
+      label={title}
+      squares={solved.map((yes) => (yes ? "solved" : "not-yet"))}
     >
-      {solved.map((yes, n) => (
-        // The squares stand in the page's order and never move: the place is the key.
-        // biome-ignore lint/suspicious/noArrayIndexKey: the place is the task
-        <i key={n} data-state={yes ? "solved" : "not-yet"} />
-      ))}
-    </div>
+      {(at, close) => {
+        const n = at ?? (next < 0 ? undefined : next);
+        return (
+          <>
+            <div className="nt-kind-top">
+              <div>
+                <h2 className="nt-kind-name">{title}</h2>
+                <p className="nt-kind-sub">
+                  {words.text("home.dots-tasks-sub", { count: solved.length })}
+                </p>
+              </div>
+            </div>
+            {n === undefined ? null : (
+              <KeyHere
+                state={solved[n] === true ? "solved" : "not-yet"}
+                name={words.text(n === next ? "home.dots-task-next" : "home.dots-task", {
+                  n: n + 1,
+                })}
+                word={words.text(solved[n] === true ? "home.dots-solved" : "home.dots-not-yet")}
+              />
+            )}
+            <ul className="nt-key">
+              <KeyRow
+                state="solved"
+                word={words.text("home.dots-solved")}
+                count={done}
+                line={words.text("home.dots-solved-line")}
+              />
+              <KeyRow
+                state="not-yet"
+                word={words.text("home.dots-not-yet")}
+                count={solved.length - done}
+                line={words.text("home.dots-not-yet-line")}
+              />
+            </ul>
+            <p className="nt-key-hint">{words.text("home.dots-tasks-hint")}</p>
+            <div className="nt-key-acts">
+              <button
+                type="button"
+                className="nt-kind-ok"
+                onClick={() => {
+                  close();
+                  onSolve();
+                }}
+              >
+                {words.text("home.solve")}
+              </button>
+              <button type="button" className="nt-kind-ok nt-key-quiet" onClick={close}>
+                {words.text("home.kind-ok")}
+              </button>
+            </div>
+          </>
+        );
+      }}
+    </SquaresLegend>
   );
 }
 
@@ -444,10 +702,14 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
         ) : null}
         {card.sheet === true ? (
           tasks === undefined || tasks.length === 0 ? null : (
-            <TaskDots solved={tasks} />
+            <TaskLegend solved={tasks} onSolve={onSolve} />
           )
-        ) : counts === undefined || Object.values(counts).every((n) => n === 0) ? null : (
+        ) : counts === undefined ||
+          Object.values(counts).every((n) => n === 0) ? null : card.digest === undefined ? (
+          // With no current version there is no map to open: the squares stand alone.
           <SkillDots counts={counts} />
+        ) : (
+          <SkillLegend card={card} counts={counts} />
         )}
         {card.digest === undefined ? null : waiting ? (
           <Loading className="nt-ways">
