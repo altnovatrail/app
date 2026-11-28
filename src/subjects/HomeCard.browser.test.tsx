@@ -246,6 +246,12 @@ describe("a module's card on Home", () => {
     ]) {
       expect(within(fixed).getByText(line)).toBeVisible();
     }
+    // Its squares in the colours of their states, as the card's.
+    expect(
+      [...fixed.querySelectorAll(".nt-kind-dots i")].map(
+        (i) => getComputedStyle(i).backgroundColor,
+      ),
+    ).toEqual(["rgb(48, 161, 78)", "rgb(48, 161, 78)", "rgb(229, 229, 234)"]);
     // The pop-over names no number of tasks.
     expect(within(fixed).queryByText(/\d/)).toBeNull();
     await userEvent.click(within(fixed).getByRole("button", { name: "Got it" }));
@@ -307,6 +313,10 @@ describe("a module's card on Home", () => {
     expect(within(legend).getByText("Task 2 · next")).toBeVisible();
     const rows = within(legend).getAllByRole("listitem");
     expect(rows.map((row) => row.querySelector(".nt-key-count")?.textContent)).toEqual(["1", "2"]);
+    // Each row's square in the colour of its state, as the card's: solved green, not yet grey.
+    expect(
+      rows.map((row) => getComputedStyle(row.querySelector("i") as Element).backgroundColor),
+    ).toEqual(["rgb(48, 161, 78)", "rgb(229, 229, 234)"]);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // A tap on a square names that task.

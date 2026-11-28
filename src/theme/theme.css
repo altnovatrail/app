@@ -3203,6 +3203,11 @@ span.nt-lessons-row {
   border-radius: 2px;
   background: #e5e5ea;
 }
+/* Grey wherever a square stands, in a pop-over too, where its size is set more closely. */
+.nt-dots i[data-state="locked"],
+.nt-dots i[data-state="not-yet"] {
+  background: #e5e5ea;
+}
 .nt-dots i[data-state="mastered"] {
   background: var(--nt-state-mastered);
 }
@@ -4121,7 +4126,6 @@ dialog.nt-kind-pop {
   inline-size: 6px;
   block-size: 6px;
   border-radius: 1.5px;
-  background: #e5e5ea;
 }
 .nt-kind-ok {
   align-self: flex-start;
@@ -4203,7 +4207,6 @@ dialog.nt-kind-pop {
   inline-size: 12px;
   block-size: 12px;
   border-radius: 3px;
-  background: #e5e5ea;
 }
 .nt-key-hint {
   margin: 0;
