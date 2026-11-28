@@ -1,11 +1,14 @@
 // A task of a module solved on the sheet of a task from paper, one at a time, as the engine gives
 // them: its statement in pieces for the picture of statement.ts — its paragraphs and its pictures
-// from the module's media, in their order —, the answer slot bound `choice` whose options canvas
-// draws on the tracing paper, the option tapped as `SubmitWork` takes it, and the handwriting as
-// the crop of the strokes without the tracing paper, an essay's too. A module's task gives one
-// choice at most to the tracing paper: the first slot bound `choice`, in the task's order. No DOM.
-import type { WorkSchema } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { ExportedWork, Media } from "@altnovatrail/spec/canvas";
+// from the module's media, in their order —, the options of the answer api gives with the attempt,
+// which canvas keeps behind "Answer options" on the tracing paper, the option tapped as
+// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper,
+// an essay's too. Options stand on a task of one answer slot alone. No DOM.
+import type {
+  ItemVerdict,
+  WorkSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import type { ExportedWork, Media, OptionVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Tapped } from "../solving/attempt.ts";
@@ -16,23 +19,36 @@ export type StatementPiece =
   | { readonly text: string }
   | { readonly picture: Blob; readonly width?: number };
 
-/** The answer slot bound `choice` whose options stand on the tracing paper. */
-export interface ChoiceSlot {
+/**
+ * The one answer slot of a task and the options of its answer, which stand behind "Answer options"
+ * on the tracing paper; `bound` when the slot is bound `choice`, whose answer is an option alone.
+ */
+export interface AnswerOptions {
   readonly item: number;
   readonly slot: number;
   readonly options: readonly string[];
+  readonly bound: boolean;
 }
 
-/** The first answer slot bound `choice` with options, in the task's order; none on another task. */
-export function choiceSlotOf(task: open.Task): ChoiceSlot | undefined {
-  for (const [i, item] of task.items.entries()) {
-    for (const [s, slot] of (item.answer_slots ?? []).entries()) {
-      const options = (slot.options ?? []).filter((option) => option.trim() !== "");
-      if (slot.binding === "choice" && options.length > 0)
-        return { item: i + 1, slot: s + 1, options };
-    }
-  }
-  return undefined;
+/**
+ * The options api gave with the attempt, on the task's one answer slot: none with fewer than two,
+ * or on a task of another number of slots.
+ */
+export function answerOptionsOf(
+  task: open.Task,
+  options: readonly string[],
+): AnswerOptions | undefined {
+  const slots = task.items.flatMap((item, i) =>
+    (item.answer_slots ?? []).map((slot, s) => ({
+      item: i + 1,
+      slot: s + 1,
+      bound: slot.binding === "choice",
+    })),
+  );
+  const [one] = slots;
+  return slots.length !== 1 || one === undefined || options.length < 2
+    ? undefined
+    : { ...one, options };
 }
 
 /** Whether the task asks for writing too: an answer slot not bound `choice`. */
@@ -44,32 +60,59 @@ export function writesOn(task: open.Task): boolean {
   );
 }
 
-/** The option chosen, by its index, of the option an attempt's last submission tapped. */
-export function chosenOf(choice: ChoiceSlot | undefined, tapped: string | undefined) {
-  if (choice === undefined || tapped === undefined) return undefined;
-  const at = choice.options.indexOf(tapped);
-  return at < 0 ? undefined : at;
-}
-
-/** The option chosen as `SubmitWork` takes it: none with no option chosen. */
-export function tappedOf(choice: ChoiceSlot | undefined, chosen: number | undefined): Tapped[] {
-  const value = chosen === undefined ? undefined : choice?.options[chosen];
-  return choice === undefined || value === undefined
-    ? []
-    : [{ answerSlot: { item: choice.item, slot: choice.slot }, value }];
-}
-
 /**
- * The verdict of a task whose answer is an option alone: what the card says was read is the option
- * chosen.
+ * The options as the attempt left them, by the verdicts of its last submission: the option its one
+ * slot was answered with, by its index, and what it came to; nothing when that answer is none of
+ * the options.
  */
-export function choseOf(
-  verdict: PaperVerdict,
-  side: { readonly choice?: ChoiceSlot | undefined; readonly writes: boolean },
-  chosen: number | undefined,
-): PaperVerdict {
-  const option = chosen === undefined ? undefined : side.choice?.options[chosen];
-  if (side.writes || option === undefined) return verdict;
+export function judgedOf(
+  options: AnswerOptions | undefined,
+  items: readonly ItemVerdict[],
+): { chosen?: number; optionVerdicts?: readonly (OptionVerdict | null)[] } {
+  if (options === undefined) return {};
+  const slot = items
+    .flatMap((item) => item.answerSlots)
+    .find((one) => one.answerSlot?.item === options.item && one.answerSlot.slot === options.slot);
+  const at = slot?.value === undefined ? -1 : options.options.indexOf(slot.value);
+  if (at < 0) return {};
+  const came = optionVerdictOf(slot?.verdict);
+  return {
+    chosen: at,
+    ...(came === null
+      ? {}
+      : { optionVerdicts: options.options.map((_, i) => (i === at ? came : null)) }),
+  };
+}
+
+/** What an option came to, by the verdict of its slot: none but correct and not yet. */
+export function optionVerdictOf(verdict: string | undefined): OptionVerdict | null {
+  return verdict === "correct" ? "correct" : verdict === "not_yet" ? "not_yet" : null;
+}
+
+/** The options with what the one tapped came to: the others as they were. */
+export function withVerdict(
+  verdicts: readonly (OptionVerdict | null)[] | undefined,
+  count: number,
+  at: number,
+  came: OptionVerdict | null,
+): readonly (OptionVerdict | null)[] {
+  const all =
+    verdicts?.length === count ? [...verdicts] : Array.from({ length: count }, () => null);
+  if (came !== null) all[at] = came;
+  return all;
+}
+
+/** The option tapped as `SubmitWork` takes it: none with no option. */
+export function tappedOf(options: AnswerOptions | undefined, at: number | undefined): Tapped[] {
+  const value = at === undefined ? undefined : options?.options[at];
+  return options === undefined || value === undefined
+    ? []
+    : [{ answerSlot: { item: options.item, slot: options.slot }, value }];
+}
+
+/** The verdict of an option tapped: what the card says was read is the option. */
+export function choseOf(verdict: PaperVerdict, option: string | undefined): PaperVerdict {
+  if (option === undefined) return verdict;
   if (verdict.kind !== "correct" && verdict.kind !== "not-yet" && verdict.kind !== "so-far")
     return verdict;
   return { ...verdict, read: option, chose: true };

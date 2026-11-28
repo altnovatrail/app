@@ -29,7 +29,6 @@ import { usePackages } from "../packages/PackagesContext.tsx";
 import { isEssay } from "../paper/essay.ts";
 import { ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
-import { choicesOf } from "../solving/attempt.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { addProfile, attemptOver, openProfile } from "../storage/profile.ts";
@@ -165,7 +164,8 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         catalog: catalog?.view,
         profile,
         history: kept?.history ?? [],
-        choices: choicesOf(task, answer.items),
+        options: start.answerOptions,
+        answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
         ...(isEssay(task) ? { essay: { submissions: answer.essaySubmissions.length } } : {}),
       };

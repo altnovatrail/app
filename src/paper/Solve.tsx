@@ -39,9 +39,11 @@
 // photo again each time it is mounted. A module solved on the sheet is solved here too, each task's
 // picture the module's text drawn, which needs no Recognise, and with no "Add": its page is the
 // module's tasks. A task the engine gave, `module`, is one task with no counter: the pill of its
-// task skill in the counter's place, its options on the tracing paper, a Check of its strokes alone
-// and the option chosen — "Choose an answer first" with none —, no ticks and no wavy line, the field
-// only in grown-up mode, and Next task, once it is solved, the engine's. An essay of a module is
+// task skill in the counter's place, the options of its answer behind "Answer options" on the
+// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI, and
+// what it came to drawn on the option; a Check of its strokes alone — "Choose an answer first" on a
+// slot bound `choice`, whose answer is an option alone —, no ticks and no wavy line, and Next task,
+// once it is solved, the engine's. An essay of a module is
 // written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
 // in the panel, where it stands marked, and Done, between Hint and Check, open once the attempt has
 // a submission, ends it by `Done`: the panel opens on the criteria of its rubric, and Next task.
@@ -106,7 +108,14 @@ import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { essaySentOf } from "./essay.ts";
-import { type ChoiceSlot, choseOf, sheetWorkOf, strokesCropOf, tappedOf } from "./moduleTask.ts";
+import {
+  type AnswerOptions,
+  choseOf,
+  sheetWorkOf,
+  strokesCropOf,
+  tappedOf,
+  withVerdict,
+} from "./moduleTask.ts";
 import { numbers, type PageTask } from "./page.ts";
 import { trackNames, watchProgress } from "./progress.ts";
 import { SolveTutor } from "./SolveTutor.tsx";
@@ -188,9 +197,9 @@ interface RungAsk {
 export interface ModuleSide {
   /** Its open view: its slots, the givens and the unknown a hint shows. */
   readonly task: open.Task;
-  /** The slot bound `choice` whose options stand on the tracing paper. */
-  readonly choice?: ChoiceSlot;
-  /** Its answer is written: with no choice, Check needs a stroke. */
+  /** The options of its answer, behind "Answer options" on the tracing paper: a tap answers. */
+  readonly options?: AnswerOptions;
+  /** Its answer is written: a slot not bound `choice`, which Check reads from its strokes. */
   readonly writes: boolean;
   /** The module's explanation language: its hints and the tutor's words on it. */
   readonly language: string | undefined;
@@ -421,19 +430,6 @@ export function Solve({
       onHistory?.(event);
     },
     [taskId, onKeep, onHistory],
-  );
-  // An option tapped is chosen, the same one again changing nothing; another puts a verdict away.
-  const onOptionTap = useCallback(
-    (event: OptionTapEvent) => {
-      if (taskId === undefined) return;
-      const { option } = event.detail;
-      onKeep(taskId, (was) =>
-        was.chosen === option ? was : withoutVerdict({ ...was, chosen: option }),
-      );
-      setMissing(undefined);
-      setTold("");
-    },
-    [taskId, onKeep],
   );
   const onGridChange = useCallback((event: GridChangeEvent) => setGrid(event.detail.grid), []);
   const onTracingChange = useCallback(
@@ -1047,22 +1043,28 @@ export function Solve({
       }));
   };
 
-  // What Check finds missing: a task from paper's stroke, a module's option, or with none its stroke.
-  // A module's Check stays open all the same, as the mockup draws it, and says so on its press.
+  // What Check finds missing: a stroke, or on a slot bound `choice` an option tapped, which is
+  // its answer alone. A module's Check stays open all the same, as the mockup draws it, and says so
+  // on its press.
   const lacking: "write" | "choose" | "essay" | undefined =
-    module?.choice !== undefined
-      ? task.chosen === undefined
-        ? "choose"
-        : undefined
+    module?.options?.bound === true
+      ? "choose"
       : written
         ? undefined
         : essay === undefined
           ? "write"
           : "essay";
 
-  const check = () => {
+  // An option tapped is the answer at once: a submission of it alone, as Check's.
+  const onOptionTap = (event: OptionTapEvent) => {
+    setMissing(undefined);
+    check(event.detail.option);
+  };
+
+  /** Check, or with `tap` the option tapped sent as the answer, with no work. */
+  const check = (tap?: number) => {
     if (pending) return;
-    if (lacking !== undefined) {
+    if (tap === undefined && lacking !== undefined) {
       setMissing(lacking);
       return;
     }
@@ -1082,8 +1084,8 @@ export function Solve({
     setTold("");
     epoch.current += 1;
     unasked.current = undefined;
-    onKeep(taskId, withoutVerdict);
-    const chosen = task.chosen;
+    onKeep(taskId, (was) => withoutVerdict(tap === undefined ? was : { ...was, chosen: tap }));
+    const option = tap === undefined ? undefined : module?.options?.options[tap];
     const wrongBefore = task.wrongAnswers ?? 0;
     // Other work is another action, with a key of its own: the history, and where the paper lay,
     // as they are at the press, before the work is read.
@@ -1109,14 +1111,11 @@ export function Solve({
     stopProgress.current = stopThis;
     void (async () => {
       try {
-        const work = await sheet.exportWork();
-        // A module's task sends its strokes alone, none beside an option chosen.
-        const sheetWork = module === undefined ? undefined : await sheetWorkOf(work);
-        if (
-          module === undefined
-            ? work === null
-            : module.choice === undefined && sheetWork === undefined
-        ) {
+        // An option tapped goes alone; a module's Check sends its strokes alone.
+        const work = tap === undefined ? await sheet.exportWork() : null;
+        const sheetWork =
+          module === undefined || tap !== undefined ? undefined : await sheetWorkOf(work);
+        if (module === undefined ? work === null : tap === undefined && sheetWork === undefined) {
           setMissing("write");
           return;
         }
@@ -1125,7 +1124,7 @@ export function Solve({
           module === undefined && work !== null ? await workOf(work, task.instruction) : undefined;
         const surface = paperWork?.surface;
         const sentWork = surface?.case === "paper" ? surface.value : undefined;
-        const tapped = tappedOf(module?.choice, chosen);
+        const tapped = tappedOf(module?.options, tap);
         // A work AI reads goes with the key, or the clock's offset; an option alone names the
         // provider of the key, and never beside a work.
         const fields =
@@ -1135,7 +1134,7 @@ export function Solve({
               ? holder.routeFields(profileId)
               : { work: sheetWork, ...ai };
         const { answer, key, now } = await inAttempt(async (now) => {
-          const of = JSON.stringify([now, length, tracing, chosen]);
+          const of = JSON.stringify([now, length, tracing, tap]);
           if (sent.current?.of !== of) sent.current = { of, key: idempotencyKey() };
           const key = sent.current.key;
           checkingOn.current = now;
@@ -1174,7 +1173,9 @@ export function Solve({
         // work would get it back with no call; the next press is a new action.
         if (read?.cause === Cause.AI_FAILURE) sent.current = undefined;
         const judged = paperVerdictOf(answer.items, read, answer.solved !== undefined);
-        const verdict = module === undefined ? judged : choseOf(judged, module, chosen);
+        const verdict = choseOf(judged, option);
+        const came =
+          verdict.kind === "correct" ? "correct" : verdict.kind === "not-yet" ? "not_yet" : null;
         const context =
           work === null || "cells" in work || work.statement === undefined
             ? undefined
@@ -1185,6 +1186,16 @@ export function Solve({
           ...was,
           verdict,
           wrongAnswers: answer.wrongAnswers,
+          ...(tap === undefined || module?.options === undefined
+            ? {}
+            : {
+                optionVerdicts: withVerdict(
+                  was.optionVerdicts,
+                  module.options.options.length,
+                  tap,
+                  came,
+                ),
+              }),
           // The ticks stand on a task from paper's work: a module's went as the strokes alone.
           ...(context === undefined || module !== undefined ? {} : { checked: context }),
           ...(context === undefined || !first
@@ -1499,10 +1510,14 @@ export function Solve({
             ref={element}
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
-            paper={paperOf(task.crop, from, module?.choice?.options)}
-            {...(module?.choice === undefined
+            paper={paperOf(task.crop, from, module?.options?.options)}
+            {...(module?.options === undefined
               ? {}
-              : { chosen: task.chosen, onoptiontap: onOptionTap })}
+              : {
+                  chosen: task.chosen,
+                  optionVerdicts: task.optionVerdicts ?? module.options.options.map(() => null),
+                  onoptiontap: onOptionTap,
+                })}
             history={task.history}
             {...(task.tracing === undefined ? {} : { tracing: task.tracing })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
@@ -1651,7 +1666,7 @@ export function Solve({
             {...(lacking === undefined || module !== undefined
               ? {}
               : { "aria-describedby": writeId })}
-            onClick={check}
+            onClick={() => check()}
           >
             {words.text("task.check")}
           </button>

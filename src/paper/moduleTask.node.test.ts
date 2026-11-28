@@ -1,17 +1,31 @@
-// A task of a module on the sheet, with no DOM: its slot bound `choice` and its options, whether it
-// asks for writing, the option chosen as api takes it and gives it back, the verdict of an option
-// alone, the strokes as `SheetWork`, and the statement's pieces with the module's pictures.
+// A task of a module on the sheet, with no DOM: the options of its answer on its one slot, whether
+// it asks for writing, the option tapped as api takes it and as the attempt left it, what each
+// option came to, the verdict of an option, the strokes as `SheetWork`, and the statement's pieces
+// with the module's pictures.
+import {
+  type ItemVerdict,
+  ItemVerdictSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
-  choiceSlotOf,
-  chosenOf,
+  answerOptionsOf,
   choseOf,
+  judgedOf,
+  optionVerdictOf,
   sheetWorkOf,
   statementPiecesOf,
   tappedOf,
+  withVerdict,
   writesOn,
 } from "./moduleTask.ts";
+
+const FIVE = ["12", "9", "10", "13", "11"];
+
+function item(init: MessageInitShape<typeof ItemVerdictSchema>): ItemVerdict {
+  return create(ItemVerdictSchema, init);
+}
 
 const MONTHS: open.Task = {
   id: "months",
@@ -31,15 +45,20 @@ const MONTHS: open.Task = {
 };
 
 describe("a task of a module on the sheet", () => {
-  it("takes its first slot bound choice with options, without the blank ones", () => {
-    expect(choiceSlotOf(MONTHS)).toEqual({ item: 2, slot: 1, options: ["October", "December"] });
-    expect(
-      choiceSlotOf({
-        ...MONTHS,
-        items: [{ answer_slots: [{ binding: "choice", options: [""] }] }],
-      }),
-    ).toBeUndefined();
-    expect(choiceSlotOf({ ...MONTHS, items: [{ text: "x" }] })).toBeUndefined();
+  it("puts the options api gave on the task's one slot, bound choice or not", () => {
+    const one = { ...MONTHS, items: [{ answer_slots: [{ binding: "anywhere" }] }] } as open.Task;
+    expect(answerOptionsOf(one, FIVE)).toEqual({ item: 1, slot: 1, options: FIVE, bound: false });
+    const chosen = { ...MONTHS, items: [MONTHS.items[1] as open.Item] };
+    expect(answerOptionsOf(chosen, ["October", "December"])).toEqual({
+      item: 1,
+      slot: 1,
+      options: ["October", "December"],
+      bound: true,
+    });
+    expect(answerOptionsOf(one, ["10"])).toBeUndefined();
+    expect(answerOptionsOf(one, [])).toBeUndefined();
+    expect(answerOptionsOf(MONTHS, FIVE)).toBeUndefined();
+    expect(answerOptionsOf({ ...MONTHS, items: [{ text: "x" }] }, FIVE)).toBeUndefined();
   });
 
   it("asks for writing by a slot not bound choice, or a line of boxes", () => {
@@ -50,31 +69,58 @@ describe("a task of a module on the sheet", () => {
     ).toBe(true);
   });
 
-  it("gives the option chosen as SubmitWork takes it, and back by its text", () => {
-    const choice = choiceSlotOf(MONTHS);
-    expect(tappedOf(choice, 1)).toEqual([{ answerSlot: { item: 2, slot: 1 }, value: "December" }]);
-    expect(tappedOf(choice, undefined)).toEqual([]);
-    expect(tappedOf(choice, 7)).toEqual([]);
+  it("gives the option tapped as SubmitWork takes it", () => {
+    const options = { item: 2, slot: 1, options: ["October", "December"], bound: true };
+    expect(tappedOf(options, 1)).toEqual([{ answerSlot: { item: 2, slot: 1 }, value: "December" }]);
+    expect(tappedOf(options, undefined)).toEqual([]);
+    expect(tappedOf(options, 7)).toEqual([]);
     expect(tappedOf(undefined, 0)).toEqual([]);
-    expect(chosenOf(choice, "December")).toBe(1);
-    expect(chosenOf(choice, "May")).toBeUndefined();
-    expect(chosenOf(choice, undefined)).toBeUndefined();
-    expect(chosenOf(undefined, "December")).toBeUndefined();
   });
 
-  it("says the option chosen on the verdict of a task answered by an option alone", () => {
-    const choice = { item: 1, slot: 1, options: ["October", "December"] };
+  it("opens the options as the attempt's last submission left them", () => {
+    const options = { item: 1, slot: 1, options: FIVE, bound: false };
+    const answered = (value: string, verdict: string) => [
+      item({ verdict, answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict, value }] }),
+    ];
+    expect(judgedOf(options, answered("12", "not_yet"))).toEqual({
+      chosen: 0,
+      optionVerdicts: ["not_yet", null, null, null, null],
+    });
+    expect(judgedOf(options, answered("10", "correct"))).toEqual({
+      chosen: 2,
+      optionVerdicts: [null, null, "correct", null, null],
+    });
+    expect(judgedOf(options, answered("13", "unreadable"))).toEqual({ chosen: 3 });
+    expect(judgedOf(options, answered("14", "not_yet"))).toEqual({});
+    expect(judgedOf(options, [])).toEqual({});
+    expect(judgedOf(undefined, answered("12", "not_yet"))).toEqual({});
+  });
+
+  it("keeps what each option came to, the one tapped as its verdict says", () => {
+    expect(optionVerdictOf("correct")).toBe("correct");
+    expect(optionVerdictOf("not_yet")).toBe("not_yet");
+    expect(optionVerdictOf("unreadable")).toBeNull();
+    expect(optionVerdictOf(undefined)).toBeNull();
+    expect(withVerdict(undefined, 3, 1, "not_yet")).toEqual([null, "not_yet", null]);
+    expect(withVerdict(["not_yet", null, null], 3, 2, "correct")).toEqual([
+      "not_yet",
+      null,
+      "correct",
+    ]);
+    expect(withVerdict(["not_yet"], 3, 0, null)).toEqual([null, null, null]);
+  });
+
+  it("says the option tapped on its verdict", () => {
     const read = { kind: "not-yet", read: "x", parts: [] } as const;
-    expect(choseOf(read, { choice, writes: false }, 0)).toEqual({
+    expect(choseOf(read, "October")).toEqual({
       kind: "not-yet",
       read: "October",
       parts: [],
       chose: true,
     });
-    expect(choseOf(read, { choice, writes: true }, 0)).toBe(read);
-    expect(choseOf(read, { choice, writes: false }, undefined)).toBe(read);
+    expect(choseOf(read, undefined)).toBe(read);
     const nokey = { kind: "nokey" } as const;
-    expect(choseOf(nokey, { choice, writes: false }, 0)).toBe(nokey);
+    expect(choseOf(nokey, "October")).toBe(nokey);
   });
 
   it("sends the strokes alone as SheetWork, and nothing with no stroke", async () => {

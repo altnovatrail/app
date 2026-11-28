@@ -1,59 +1,16 @@
-// What the sheet sends and reads of an attempt: the options a last submission tapped, the words of
-// a verdict and of a reason, a code the build does not know among them, and the work as the
-// contract carries it.
-import {
-  type ItemVerdict,
-  ItemVerdictSchema,
-} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+// What the sheet sends and reads of an attempt: an answer slot's key, the words of a verdict and of
+// a reason, a code the build does not know among them, and the work as the contract carries it.
 import type {
   PaperSubmission,
   SheetSubmission,
   WorkbookSubmission,
 } from "@altnovatrail/spec/canvas";
-import type * as open from "@altnovatrail/spec/formatv0/open";
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { choicesOf, reasonKey, slotKey, verdictKey, workOf } from "./attempt.ts";
-
-const TASK: open.Task = {
-  id: "pick",
-  statement: [{ text: "Pick." }],
-  canvas: { kind: "handwriting_sheet" },
-  items: [
-    { answer_slots: [{ binding: "choice", options: ["4", "5"] }] },
-    {
-      answer_slots: [{ binding: "anywhere" }, { binding: "choice", options: ["yes", "no"] }],
-    },
-  ],
-};
-
-function item(init: MessageInitShape<typeof ItemVerdictSchema>): ItemVerdict {
-  return create(ItemVerdictSchema, init);
-}
-
-const ITEMS = [
-  item({
-    verdict: "correct",
-    answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict: "correct", value: "5" }],
-  }),
-  item({
-    verdict: "not_yet",
-    answerSlots: [
-      { answerSlot: { item: 2, slot: 1 }, verdict: "not_yet", value: "6" },
-      { answerSlot: { item: 2, slot: 2 }, verdict: "not_yet", value: "yes" },
-    ],
-  }),
-];
+import { reasonKey, slotKey, verdictKey, workOf } from "./attempt.ts";
 
 describe("an attempt on the sheet", () => {
-  it("reads the options a last submission tapped, and nothing of a slot written by hand", () => {
+  it("keys an answer slot by its item and its slot", () => {
     expect(slotKey(2, 1)).toBe("2.1");
-    expect(choicesOf(TASK, ITEMS)).toEqual({ "1.1": "5", "2.2": "yes" });
-    const unplaced = item({
-      verdict: "correct",
-      answerSlots: [{ verdict: "correct", value: "5" }],
-    });
-    expect(choicesOf(TASK, [unplaced])).toEqual({});
   });
 
   it("words a verdict the build does not know with the common string", () => {

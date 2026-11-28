@@ -20,6 +20,7 @@ import type {
   HistoryChange,
   HistoryEvent,
   Marks,
+  OptionVerdict,
   PaperSubmission,
   TracingState,
   VerdictMark,
@@ -71,8 +72,10 @@ export interface BegunTask {
   readonly over?: boolean;
   /** Its Check came to Correct, here or in a tab before: the list marks it, which the page keeps. */
   readonly solved?: true;
-  /** On a task of a module, the option of its tracing paper chosen, by its index: the tab's alone. */
+  /** On a task of a module, the option of its tracing paper tapped last, by its index. */
   readonly chosen?: number;
+  /** On a task of a module, what each option of its tracing paper came to, by its index. */
+  readonly optionVerdicts?: readonly (OptionVerdict | null)[];
 }
 
 /**
