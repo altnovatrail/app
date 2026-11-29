@@ -644,6 +644,58 @@ export const en = {
   "subjects.connect-made": "Version {version} · {authors} · {license}",
   "subjects.not-now": "Not now",
   /**
+   * The module page, from "About the module" of a module's card in Subjects: its header, the strip
+   * of facts — each a name, a value and a line under it —, its blocks and Disconnect.
+   */
+  "module.continue": "Continue",
+  "module.progress": "Mastered {mastered} of {count}",
+  "module.progress-going": "Mastered {mastered} of {count} · in progress: {going}",
+  /** The name of the strip of facts under the header. */
+  "module.facts": "The module in short",
+  "module.fact-bands": "Bands",
+  "module.fact-skills": "Skills",
+  "module.fact-tiers": plural({ one: "in {count} tier", other: "in {count} tiers" }),
+  "module.fact-tasks": "Tasks",
+  "module.fact-difficulty": "difficulty 1–5",
+  "module.fact-in-order": "in order",
+  "module.fact-lessons": "Lessons",
+  "module.fact-lessons-sub": plural({
+    one: "with a worked example",
+    other: "with worked examples",
+  }),
+  "module.fact-for": "For",
+  /** Under the youngest age group a module is for: the others. */
+  "module.also-teen": "and 13–17",
+  "module.also-adult": "and grown-ups",
+  "module.also-teen-adult": "13–17 and grown-ups",
+  /** Under "Grown-ups", for a module of grown-ups alone. */
+  "module.for-adult": "18 and up",
+  "module.fact-language": "Language",
+  "module.techniques": "Techniques",
+  "module.examples": "Example tasks",
+  "module.examples-sub": "one for each band",
+  "module.difficulty": "Difficulty {difficulty} of 5",
+  "module.skills-head": plural({
+    one: "What it teaches · {count} skill",
+    other: "What it teaches · {count} skills",
+  }),
+  /** The skills without a tier, after the tiers. */
+  "module.tier-none": "Other skills",
+  /** After a skill's name, for a screen reader: the number shown beside it. */
+  "module.skill-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "module.tasks-number": "The number is the skill’s count of tasks",
+  "module.info": "Information",
+  "module.builds-on": "Builds on",
+  "module.disconnect": "Disconnect the module",
+  /**
+   * The anchor skills of the shared taxonomy, by ID: what other modules build on, named in
+   * Information of a module page. Each ID of the vocabulary has its word.
+   */
+  "anchor.core.multiplication-table": "Multiplication table",
+  "anchor.core.division-with-remainder": "Division with a remainder",
+  "anchor.core.fractions-of-a-whole": "Fractions of a whole",
+  "anchor.core.linear-equations": "Linear equations",
+  /**
    * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
    * that spec holds for every package, which the skill map shows too.
    */

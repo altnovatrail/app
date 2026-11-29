@@ -3,6 +3,7 @@
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   CheckPackagesResponseSchema,
+  GetExamplesResponseSchema,
   GetManifestResponseSchema,
   GetSkillGraphResponseSchema,
   GetSolvingStepsResponseSchema,
@@ -30,6 +31,8 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 const MANIFEST = { module_format_version: "0.5", id: "probe", version: "1.0.0" };
+/** The manifest as a package with no tasks gives it: its counts beside it. */
+const READ = { view: MANIFEST, skillTiers: {}, counts: { tasks: 0, bySkill: {} } };
 const TASK = {
   id: "probe",
   statement: [{ text: "Write the answer." }],
@@ -89,8 +92,8 @@ describe("OpenViews", () => {
         },
       }),
     );
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
+    expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
     expect(FORMATS).toEqual(["0.5"]);
   });
@@ -167,7 +170,7 @@ describe("OpenViews", () => {
       cause: Cause.VERSION_NOT_GIVEN,
     });
     expect(withdrawn).toHaveBeenCalledOnce();
-    expect(await views.get(D2, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D2, "manifest")).toEqual(READ);
     expect(sleeps).toEqual([500, 1000]);
   });
 
@@ -196,8 +199,69 @@ describe("OpenViews", () => {
       }),
     );
     const signedOut = new OpenViews({ api, device: bare.device, stale: () => {} });
-    expect(await signedOut.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await signedOut.get(D1, "manifest")).toEqual(READ);
     expect(bare.backend.databases.size).toBe(0);
+  });
+});
+
+describe("OpenViews of the module page", () => {
+  it("gives the manifest with the counts of its tasks, and asks anew for one kept without them", async () => {
+    let calls = 0;
+    const { views, device } = await harness(({ service }) =>
+      service(PackageService, {
+        getManifest() {
+          calls += 1;
+          return create(GetManifestResponseSchema, {
+            manifest: view(MANIFEST),
+            taskCount: 7,
+            skillTaskCounts: { adding: 4, zero: 3 },
+          });
+        },
+      }),
+    );
+    const cache = await openCache(device);
+    await cache?.put(D1, "manifest", {
+      json: new TextEncoder().encode(JSON.stringify(MANIFEST)),
+      version: "0.5",
+    });
+    // A manifest kept without counts is read as it is, and the page asks for it again.
+    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(calls).toBe(0);
+    const counted = {
+      view: MANIFEST,
+      skillTiers: {},
+      counts: { tasks: 7, bySkill: { adding: 4, zero: 3 } },
+    };
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(1);
+    expect((await cache?.get(D1, "manifest"))?.taskCount).toBe(7);
+    // Kept with them, it is not asked again.
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(1);
+  });
+
+  it("gives the example tasks in their order, each read by the window of versions", async () => {
+    let version = "0.5";
+    const { views, stale } = await harness(({ service }) =>
+      service(PackageService, {
+        getExamples(request) {
+          expect(request.packageDigest).toBe(D1);
+          return create(GetExamplesResponseSchema, {
+            examples: [
+              { task: view(TASK, version), bandId: "easy", difficulty: 2, skillIds: ["adding"] },
+              { bandId: "easy", difficulty: 1, skillIds: [] },
+            ],
+          });
+        },
+      }),
+    );
+    expect(await views.examples(D1)).toEqual([
+      { task: TASK, bandId: "easy", difficulty: 2, skillIds: ["adding"] },
+    ]);
+    version = "0.9";
+    const error = await views.examples(D1).catch((reason: unknown) => reason);
+    expect((error as ApiError).failure).toEqual({ kind: "stale" });
+    expect(stale).toHaveBeenCalledOnce();
   });
 });
 
@@ -253,7 +317,7 @@ describe("OpenViews and what the cache keeps", () => {
     );
     const cache = await openCache(device);
     await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.3" });
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
     expect((await cache?.get(D1, "manifest"))?.version).toBe("0.5");
   });
 
@@ -265,7 +329,7 @@ describe("OpenViews and what the cache keeps", () => {
       }),
     );
     gone.add(D1);
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "techniques")).toBeUndefined();
     expect(await (await openCache(device))?.digests()).toEqual([]);
   });

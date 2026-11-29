@@ -119,6 +119,8 @@ export interface ScreenProps {
    * the top bar's pill holds its way back alone: the two screens of a task from paper.
    */
   readonly unseen?: boolean;
+  /** Another screen stands over this one: nothing of it takes a press, the focus or a reader. */
+  readonly inert?: boolean;
 }
 
 export function Screen({
@@ -134,6 +136,7 @@ export function Screen({
   above,
   beside,
   unseen = false,
+  inert = false,
 }: ScreenProps) {
   const { language, words } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -215,7 +218,7 @@ export function Screen({
   const framed =
     before !== undefined || lead !== undefined || after !== undefined || CARDS.has(layout);
   return (
-    <main lang={language} className={LAYOUT_CLASS[layout]}>
+    <main lang={language} className={LAYOUT_CLASS[layout]} inert={inert}>
       {framed ? (
         <>
           {before}

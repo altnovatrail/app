@@ -1428,7 +1428,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
           },
         ]}
         onConnect={() => {}}
-        onDisconnect={() => {}}
       />
     ),
   ],
@@ -1488,7 +1487,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         ]}
         courses={[A11Y_COURSE]}
         onConnect={() => {}}
-        onDisconnect={() => {}}
       />
     ),
     async () => {
@@ -1498,9 +1496,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ],
   [
     "Subjects with none connected and an empty catalog",
-    () => (
-      <CatalogScreen connected={[]} catalog={[]} onConnect={() => {}} onDisconnect={() => {}} />
-    ),
+    () => <CatalogScreen connected={[]} catalog={[]} onConnect={() => {}} />,
   ],
 ];
 

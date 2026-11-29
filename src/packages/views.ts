@@ -3,7 +3,9 @@
 // format, read by the types of @altnovatrail/spec, in a version of the format the build reads,
 // `FORMATS`; a view in another version is the build's to give up on: a reload is offered,
 // and the cache keeps none of it. A part the module does not have is no view, and the
-// cache keeps that too. A call waits 30 s at most, by its own signal: a deadline in a header would
+// cache keeps that too. Beside a manifest come the counts of the package's tasks, all and by skill;
+// where they are wanted, a manifest kept without them is asked for again. The example tasks of a package are no view the
+// cache keeps: each is the open view of a task with its band, difficulty and skills, asked anew. A call waits 30 s at most, by its own signal: a deadline in a header would
 // make the request one with a preflight. No DOM.
 import type { OpenView } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -24,10 +26,32 @@ export interface Views {
   readonly "solving-steps": open.SolvingSteps;
 }
 
-/** A view read, and beside a skill graph the tier of each skill, by its local ID. */
+/** How many tasks a package holds, all and by the local ID of each skill they train. */
+export interface TaskCounts {
+  readonly tasks: number;
+  /** A skill that no task trains is no key. */
+  readonly bySkill: Readonly<Record<string, number>>;
+}
+
+/**
+ * A view read, and beside a skill graph the tier of each skill, by its local ID; beside a manifest
+ * the counts of the package's tasks.
+ */
 export interface Opened<K extends ViewKind> {
   readonly view: Views[K];
   readonly skillTiers: Readonly<Record<string, number>>;
+  readonly counts?: TaskCounts;
+}
+
+/** An example task of a package, as its module's page shows it: neither an attempt nor its task. */
+export interface ExampleTask {
+  readonly task: open.Task;
+  /** The ID of its band, one of the manifest's. */
+  readonly bandId: string;
+  /** How hard it is within its band, 1 to 5. */
+  readonly difficulty: number;
+  /** The local IDs of its primary skills, each once. */
+  readonly skillIds: readonly string[];
 }
 
 export interface OpenViewsOptions {
@@ -46,21 +70,23 @@ async function ask(
   packageDigest: string,
   signal: AbortSignal,
 ): Promise<CachedView> {
-  const kept = (view: OpenView | undefined, skillTiers?: Readonly<Record<string, number>>) =>
-    view === undefined
-      ? {}
-      : {
-          json: view.json,
-          version: view.moduleFormatVersion,
-          ...(skillTiers ? { skillTiers } : {}),
-        };
+  const kept = (
+    view: OpenView | undefined,
+    beside: Omit<CachedView, "json" | "version"> = {},
+  ): CachedView =>
+    view === undefined ? {} : { json: view.json, version: view.moduleFormatVersion, ...beside };
   const options = { signal };
   switch (kind) {
-    case "manifest":
-      return kept((await api.views.getManifest({ packageDigest }, options)).manifest);
+    case "manifest": {
+      const answer = await api.views.getManifest({ packageDigest }, options);
+      return kept(answer.manifest, {
+        taskCount: answer.taskCount,
+        skillTaskCounts: answer.skillTaskCounts,
+      });
+    }
     case "skill-graph": {
       const answer = await api.views.getSkillGraph({ packageDigest }, options);
-      return kept(answer.skillGraph, answer.skillTiers);
+      return kept(answer.skillGraph, { skillTiers: answer.skillTiers });
     }
     case "techniques":
       return kept((await api.views.getTechniques({ packageDigest }, options)).techniques);
@@ -70,14 +96,14 @@ async function ask(
 }
 
 /** Asks api with a deadline of its own, which no header names. */
-async function askInTime(api: Api, kind: ViewKind, digest: string, ms: number) {
+async function inTime<T>(ms: number, call: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(new ConnectError("no answer in time", Code.DeadlineExceeded)),
     ms,
   );
   try {
-    return await ask(api, kind, digest, controller.signal);
+    return await call(controller.signal);
   } finally {
     clearTimeout(timer);
   }
@@ -144,14 +170,56 @@ export class OpenViews {
       view = undefined;
     }
     const kept = view !== undefined;
-    if (view === undefined) view = await askInTime(this.options.api, kind, digest, this.timeoutMs);
+    if (view === undefined) {
+      view = await inTime(this.timeoutMs, (signal) => ask(this.options.api, kind, digest, signal));
+    }
     if (view.json === undefined) {
       if (!kept) await this.keep(cache, digest, kind, view);
       return undefined;
     }
     const read = this.parseView(view.json, view.version ?? "");
     if (!kept) await this.keep(cache, digest, kind, view);
-    return { view: read as Views[K], skillTiers: view.skillTiers ?? {} };
+    return {
+      view: read as Views[K],
+      skillTiers: view.skillTiers ?? {},
+      ...(view.taskCount === undefined
+        ? {}
+        : { counts: { tasks: view.taskCount, bySkill: view.skillTaskCounts ?? {} } }),
+    };
+  }
+
+  /** The manifest of a package with the counts of its tasks: one kept without them is asked anew. */
+  async countedManifest(digest: string): Promise<Opened<"manifest"> | undefined> {
+    const read = await this.get(digest, "manifest");
+    if (read === undefined || read.counts !== undefined) return read;
+    const cache = await this.opened();
+    await cache?.forget(digest, "manifest");
+    return this.get(digest, "manifest");
+  }
+
+  /**
+   * The example tasks of a package, in the order of its manifest's: none where it names none. Each
+   * task's view is read by the window of versions, as an attempt's.
+   */
+  async examples(digest: string): Promise<ExampleTask[]> {
+    const answer = await inTime(this.timeoutMs, (signal) =>
+      this.options.api.views.getExamples({ packageDigest: digest }, { signal }),
+    );
+    return answer.examples.flatMap((example) =>
+      example.task === undefined
+        ? []
+        : [
+            {
+              task: this.parseView(
+                example.task.json,
+                example.task.moduleFormatVersion,
+              ) as open.Task,
+              bandId: example.bandId,
+              difficulty: example.difficulty,
+              skillIds: example.skillIds,
+            },
+          ],
+    );
   }
 
   /**

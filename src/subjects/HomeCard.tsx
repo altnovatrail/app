@@ -685,7 +685,10 @@ export interface CourseFrame {
 }
 
 /** How many of a module's skills are mastered, those to review among them, of those with a verdict. */
-export function masteredOf(counts: SkillCounts): { readonly mastered: number; readonly count: number } {
+export function masteredOf(counts: SkillCounts): {
+  readonly mastered: number;
+  readonly count: number;
+} {
   return { mastered: counts.mastered + counts["time-to-review"], count: judged(counts) };
 }
 

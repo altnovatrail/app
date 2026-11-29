@@ -42,8 +42,9 @@ export const CAPTIONLESS = {
   "ask-stop": { icon: "stop", word: "tutor.stop" },
   // On a module's card on Home: its skill map, described by the module's title.
   "skill-map": { icon: "skill-map", word: "skillmap.title" },
-  // On a module's card of Subjects: About the module, described by the module's title.
-  "about-module": { icon: "dots", word: "subjects.about" },
+  // On a grade's row of a course's card in Subjects: About the module, described by the grade, to
+  // the grade's module page.
+  "about-module": { icon: "about-course", word: "subjects.about" },
   // On a course's card of Subjects: About the course, described by the course's title.
   "about-course": { icon: "about-course", word: "subjects.course-about" },
   // In the head of the tutor's panel on a task from paper: grown-up mode's key, pressed while it

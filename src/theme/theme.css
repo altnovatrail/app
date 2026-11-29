@@ -3367,9 +3367,10 @@ h2.nt-caps {
 }
 /*
  * What a card of Subjects says of its module: the line of its subject, audience and kind under its
- * title; ⋯ at the top right, 44 round, its dots grey; its skills — a small heading in capitals, then
+ * title; its skills — a small heading in capitals, then
  * chips of 28, grey, and the chip of the rest in the accent —; a connected one's squares and counts;
- * and the foot at the card's bottom, so the cards of a row end alike.
+ * and the foot at the card's bottom, so the cards of a row end alike, About the module and the
+ * map at its end.
  */
 .nt-catalog-card .nt-module-head {
   align-items: flex-start;
@@ -3384,17 +3385,18 @@ h2.nt-caps {
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
 }
-.nt-catalog-about {
-  flex: none;
-  margin-block-start: -0.375rem;
-}
-.nt-catalog-about > button {
-  color: var(--nt-text-muted);
+/* The card's ways at the end of its bottom row: About the module, and a connected one's map. */
+.nt-catalog-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 /*
  * A course's card of Subjects, across the grid: its head as a module's, what it is, and a row a
  * grade — its number in a tile of 40, dashed while not connected, its version and skills,
- * Connected or Connect, and ⋯ —; Connect asks first in a pop-over above the row.
+ * Connected or Connect, and ⓘ, grey —; Connect asks first in a pop-over above the row.
  */
 .nt-reference .nt-card.nt-course {
   grid-column: 1 / -1;
@@ -3538,8 +3540,9 @@ h2.nt-caps {
   display: inline-flex;
   font-size: 1.0625rem;
 }
-.nt-course-row .nt-catalog-about {
-  margin-block-start: 0;
+button.nt-course-about {
+  flex: none;
+  color: var(--nt-text-muted);
 }
 .nt-connect-acts {
   display: flex;
@@ -3650,17 +3653,6 @@ button.nt-skill-more {
 .nt-facts dd {
   margin: 0;
   text-align: end;
-}
-/* Disconnect, a row of the pop-over in the colour of what cannot be undone at once, with no fill. */
-.nt-about-pop .nt-danger {
-  justify-content: flex-start;
-  inline-size: 100%;
-  margin-block-start: 0.375rem;
-  padding-inline: 0.625rem;
-  border-radius: 0.75rem;
-  background: none;
-  color: var(--nt-error);
-  font-weight: var(--nt-weight-bold);
 }
 /* Every skill by its tier: each tier's name small and in capitals above its chips. */
 .nt-pop .nt-skill-tier h3 {
@@ -8421,4 +8413,512 @@ dialog.nt-pin > p.nt-pin-note {
   border-block-start: 0.5px solid rgba(0, 0, 0, 0.06);
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+/*
+ * The module page (the mockup's `module-page`): over Subjects and the row of places, a screen of
+ * its own that scrolls, on the page's grey; its top row of two pills stays as it scrolls; a column
+ * of 1194 px at most, the header's tile of 120 beside its words, the facts in a row between
+ * hairlines, the blocks under their headings, the examples and the tiers white cards — an
+ * example a squared sheet over its foot —, Information three to a row, and Disconnect in red with
+ * no fill. Below 600 CSS px one column: the tile of 72 above the words, the facts three to a row
+ * and two where there are four, the examples, the tiers and the facts of Information one under
+ * another. It comes in from the right where motion is wanted.
+ */
+.nt-mp {
+  --nt-mp-tile: 7.5rem;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: var(--nt-page);
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-mp {
+    animation: nt-push var(--nt-slow) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes nt-push {
+  from {
+    transform: translateX(100%);
+  }
+}
+.nt-mp-tagline,
+.nt-mp-line,
+.nt-mp-progress,
+.nt-mp-on,
+.nt-mp-desc,
+.nt-mp-text {
+  margin: 0;
+}
+.nt-mp-title {
+  margin: 0;
+  font-size: 2.125rem;
+  font-weight: var(--nt-weight-heading);
+  line-height: 1.15;
+  letter-spacing: -0.025rem;
+}
+.nt-mp-h {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: var(--nt-weight-heading);
+  line-height: 1.2;
+  letter-spacing: -0.0125rem;
+}
+.nt-mp-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.875rem 2rem;
+  background: rgba(242, 242, 247, 0.86);
+  backdrop-filter: blur(20px);
+}
+button.nt-mp-pill {
+  gap: 0.375rem;
+  padding: 0 1rem 0 0.75rem;
+  background: var(--nt-card);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--nt-accent-text);
+  font-size: 0.9375rem;
+}
+.nt-mp-col {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  max-inline-size: 74.625rem;
+  margin: 0 auto;
+  padding: 0.5rem 4.5rem 3.5rem;
+}
+.nt-mp-col.nt-mp-wait {
+  gap: 1.75rem;
+}
+.nt-mp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.75rem;
+}
+.nt-mp-head .nt-module-tile.nt-mp-tile,
+.nt-sk.nt-mp-tile {
+  flex: none;
+  inline-size: var(--nt-mp-tile);
+  block-size: var(--nt-mp-tile);
+  margin: 0;
+  border-radius: 1.75rem;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+.nt-sk.nt-mp-tile {
+  box-shadow: none;
+}
+.nt-mp-head .nt-module-tile.nt-mp-tile::before {
+  font-size: 3rem;
+}
+.nt-mp-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.nt-mp-tagline {
+  color: var(--nt-segmented);
+  font-size: 1.1875rem;
+}
+.nt-mp-line,
+.nt-mp-progress {
+  color: var(--nt-text-muted);
+}
+.nt-mp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+  margin-block-start: 0.875rem;
+}
+button.nt-mp-go {
+  gap: 0.5rem;
+  padding: 0 1.625rem;
+  font-size: 1.0625rem;
+}
+.nt-mp-on {
+  gap: 0.375rem;
+  color: var(--nt-correct);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-facts {
+  display: grid;
+  grid-template-columns: repeat(var(--nt-mp-facts, 6), minmax(0, 1fr));
+  margin: 0;
+  padding: 0.875rem 0;
+  list-style: none;
+  border-block: 1px solid #d8d8de;
+}
+.nt-mp-facts[data-count="1"] {
+  --nt-mp-facts: 1;
+}
+.nt-mp-facts[data-count="2"] {
+  --nt-mp-facts: 2;
+}
+.nt-mp-facts[data-count="3"] {
+  --nt-mp-facts: 3;
+}
+.nt-mp-facts[data-count="4"] {
+  --nt-mp-facts: 4;
+}
+.nt-mp-facts[data-count="5"] {
+  --nt-mp-facts: 5;
+}
+.nt-mp-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+.nt-mp-fact + .nt-mp-fact {
+  border-inline-start: 1px solid #d8d8de;
+}
+.nt-mp-fact-value {
+  color: var(--nt-segmented);
+  font-size: 1.5rem;
+  font-weight: var(--nt-weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+.nt-mp-fact-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-cap {
+  color: var(--nt-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0.0375rem;
+  text-transform: uppercase;
+}
+.nt-mp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.nt-mp-h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.nt-mp-h2 > span {
+  color: var(--nt-text-muted);
+}
+.nt-mp-desc {
+  max-inline-size: 62ch;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.nt-mp-chips,
+.nt-mp-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-mp-chips {
+  margin-block-start: 0.25rem;
+}
+.nt-mp-chip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-chips-k {
+  margin-inline-end: 0.125rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-chip {
+  display: inline-flex;
+  align-items: center;
+  block-size: 1.875rem;
+  padding: 0 0.75rem;
+  border-radius: 0.9375rem;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--nt-segmented);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+button.nt-mp-more {
+  min-inline-size: 0;
+  margin-block: -0.4375rem;
+  padding: 0;
+  background: transparent;
+}
+button.nt-mp-more > .nt-mp-chip {
+  background: var(--nt-accent-tint);
+  color: #0058b8;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--nt-mp-cols, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-grid[data-count="1"] {
+  --nt-mp-cols: 1;
+}
+.nt-mp-grid[data-count="2"] {
+  --nt-mp-cols: 2;
+}
+.nt-mp-tiers[data-count="4"] {
+  --nt-mp-cols: 4;
+}
+.nt-mp-card {
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--nt-card);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.06);
+}
+.nt-mp-ex {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.nt-mp-paper {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-block-size: 11.875rem;
+  padding: 1.25rem 1.375rem;
+  background-color: var(--nt-card);
+  background-image:
+    linear-gradient(rgba(0, 113, 227, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 113, 227, 0.08) 1px, transparent 1px);
+  background-position: -1px -1px;
+  background-size: 18px 18px;
+}
+.nt-mp-text {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a picture of an example is in no explanation. */
+.nt-mp-paper img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.nt-mp-ex-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.125rem 0.875rem;
+  border-block-start: 1px solid #efeff4;
+}
+.nt-mp-ex-words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-mp-ex-words b {
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-ex-words span {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-diff {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.nt-mp-dot {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1.5px solid #8e8e93;
+  border-radius: 50%;
+}
+.nt-mp-dot[data-on="true"] {
+  border-color: var(--nt-accent);
+  background: var(--nt-accent);
+}
+.nt-mp-tier {
+  padding: 1.125rem 1.25rem 0.625rem;
+}
+.nt-mp-tier-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.375rem;
+}
+.nt-mp-tier-head b {
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-mp-tier-head span,
+.nt-mp-n {
+  flex: none;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.nt-mp-tier ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.5rem 0;
+  border-block-start: 1px solid #efeff4;
+}
+.nt-mp-skill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.nt-mp-sq {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+}
+.nt-mp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-key {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+button.nt-mp-link {
+  gap: 0.125rem;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  padding: 0 0.25rem;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font-size: 0.9375rem;
+}
+.nt-mp-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 2.5rem;
+  margin: 0;
+}
+.nt-mp-info div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0;
+  border-block-start: 1px solid #d8d8de;
+}
+.nt-mp-info dt {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-info dd {
+  margin: 0;
+}
+button.nt-mp-off {
+  align-self: flex-start;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0 0.25rem;
+  border-radius: 0;
+  background: transparent;
+  color: #d70015;
+  font-size: 0.9375rem;
+}
+@media (width < 600px) {
+  .nt-mp-bar {
+    padding: 0.625rem 1rem;
+  }
+  .nt-mp-col,
+  .nt-mp-col.nt-mp-wait {
+    gap: 1.875rem;
+    padding: 0.25rem 1rem 2.5rem;
+  }
+  .nt-mp-head {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .nt-mp {
+    --nt-mp-tile: 4.5rem;
+  }
+  .nt-mp-head .nt-module-tile.nt-mp-tile,
+  .nt-sk.nt-mp-tile {
+    border-radius: 1.125rem;
+  }
+  .nt-mp-head .nt-module-tile.nt-mp-tile::before {
+    font-size: 1.875rem;
+  }
+  .nt-mp-title {
+    font-size: 1.625rem;
+  }
+  .nt-mp-h {
+    font-size: 1.3125rem;
+  }
+  .nt-mp-tagline {
+    font-size: 1.0625rem;
+  }
+  .nt-mp-desc {
+    font-size: 1rem;
+  }
+  .nt-mp-facts,
+  .nt-mp-facts[data-count] {
+    --nt-mp-facts: 3;
+    row-gap: 0.875rem;
+  }
+  .nt-mp-facts[data-count="4"],
+  .nt-mp-facts[data-count="2"] {
+    --nt-mp-facts: 2;
+  }
+  .nt-mp-facts[data-count="1"] {
+    --nt-mp-facts: 1;
+  }
+  .nt-mp-fact + .nt-mp-fact {
+    border-inline-start: 0;
+  }
+  .nt-mp-grid,
+  .nt-mp-grid[data-count],
+  .nt-mp-info {
+    --nt-mp-cols: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .nt-mp-dot[data-on="true"] {
+    background: CanvasText;
+  }
 }

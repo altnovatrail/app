@@ -130,9 +130,7 @@ export const TABLE: Readonly<Record<string, Value>> = {
   notifications: { base: "notifications", filled: true, mirrored: false },
   settings: { base: "settings", filled: false, mirrored: false },
   "skill-map": { base: "account-tree", filled: false, mirrored: false },
-  // A card of Subjects: About the module, three dots, filled while its pop-over is open; and
-  // Disconnect in it, a circle struck through.
-  dots: { base: "more-horiz", filled: true, mirrored: false },
+  // The module page: Disconnect the module, a circle struck through.
   disconnect: { base: "do-not-disturb-on", filled: false, mirrored: false },
   // A module's card on Home: the buttons of its tiles, and its kind, adaptive or in a chain.
   play: { base: "play-arrow", filled: false, mirrored: true },
@@ -140,7 +138,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   sheet: { base: "description", filled: false, mirrored: false },
   chain: { base: "keyboard-double-arrow-right", filled: false, mirrored: true },
   // A course: the sparkle of its mark Evolving, drawn filled in the mark's gradient; in its
-  // pop-overs, the course improving itself and what a grade teaches; About the course in Subjects.
+  // pop-overs, the course improving itself and what a grade teaches; About the course, and a
+  // module's way to its page, in Subjects.
   evolving: { base: "auto-awesome", filled: true, mirrored: false },
   improves: { base: "upgrade", filled: false, mirrored: false },
   "grade-teaches": { base: "school", filled: false, mirrored: false },
