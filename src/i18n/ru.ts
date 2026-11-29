@@ -399,7 +399,6 @@ export const ru = {
   "subjects.explanation-language": "Язык объяснений: {language}",
   "subjects.unavailable": "Сейчас недоступен",
   "subjects.connect": "Подключить",
-  "subjects.disconnect": "Отключить",
   "subjects.sequential": "По порядку",
   "subjects.paper": "Задачи с моей бумаги",
   "subjects.paper-sub": "Сфотографируйте страницу, выберите задачи и начните решать",

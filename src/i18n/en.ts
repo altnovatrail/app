@@ -568,7 +568,6 @@ export const en = {
   /** A module connected that has no current version for the learner. */
   "subjects.unavailable": "Not available now",
   "subjects.connect": "Connect",
-  "subjects.disconnect": "Disconnect",
   /** On a module's card: its skill graph is a chain, so its lessons go one after another. */
   "subjects.sequential": "In order",
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
