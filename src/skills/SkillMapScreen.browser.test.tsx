@@ -123,6 +123,8 @@ interface Setup {
   readonly catalog?: { moduleId: string; packageDigest: string }[];
   /** What ListCourses gives; none by default. */
   readonly courses?: MessageInitShape<typeof CourseSchema>[];
+  /** ListCourses refuses, as an api without it would. */
+  readonly noCourses?: true;
   /** What GetSkillMap, ListConnectedModules and ListCatalog answer only once each is given. */
   readonly held?: {
     readonly map?: Promise<void>;
@@ -179,7 +181,10 @@ async function renderMap(
         await setup.held?.catalog;
         return { modules: setup.catalog ?? [{ moduleId: TABLES, packageDigest: D2 }] };
       },
-      listCourses: () => ({ courses: setup.courses ?? [] }),
+      listCourses: () => {
+        if (setup.noCourses) throw new ConnectError("unimplemented", Code.Unimplemented);
+        return { courses: setup.courses ?? [] };
+      },
       setTaskSkill(request) {
         asked.push(`skill ${request.moduleId} ${request.skill}`);
         return {};
@@ -717,6 +722,52 @@ describe("a module's map", () => {
       expect(document.querySelector("novatrail-skill-map")?.skillMap).not.toBeNull(),
     );
     expect(screen.queryByText(off)).toBeNull();
+  });
+
+  it("draws the map of a module not connected and of no course, and says a Connect that failed", async () => {
+    let fail = true;
+    const { maps } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+        () => ({ packageDigest: D1 }),
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      noCourses: true,
+      connect: () => {
+        if (fail) throw new ConnectError("down", Code.Internal);
+      },
+    });
+    const off = "Not connected yet: the map shows what it teaches. Connect it to practise";
+    expect(await screen.findByText(off)).toBeVisible();
+    // ListCourses refused: the map stands with no grade to connect, and says no failure of it.
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This version of the app doesn't know this yet",
+    );
+    expect(maps).toHaveLength(1);
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await vi.waitFor(() => expect(maps).toHaveLength(2));
+    await vi.waitFor(() => expect(screen.queryByText(off)).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says a map that did not come, with no map of the catalog's in its place", async () => {
+    const { asked } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("down", Code.Unavailable);
+        },
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(asked).not.toContain("catalog");
+    expect(document.querySelector("novatrail-skill-map")).toBeNull();
   });
 
   it("says what a refusal came to, and reads the map again on Try again", async () => {

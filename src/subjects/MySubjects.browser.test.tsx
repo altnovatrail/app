@@ -137,6 +137,8 @@ interface Setup {
   connect?: (moduleId: string) => void | Promise<void>;
   /** Called on each manifest asked for; throwing makes it fail. */
   manifest?: (digest: string) => void;
+  /** Called on GetExamples, which gives no examples; throwing makes it fail. */
+  examples?: () => void;
   /** How many lessons GetManifest counts in a package, by its digest; without it, none. */
   lessonCounts?: Record<string, number>;
   /** The attempt the learner has open. */
@@ -278,6 +280,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
         return {};
       },
       getExamples() {
+        setup.examples?.();
         return {};
       },
       getSkillGraph(request) {
@@ -554,6 +557,39 @@ describe("Subjects", () => {
     await userEvent.click(await physics.findByRole("button", { name: "Connect" }));
     const go = await physics.findByRole("button", { name: "Continue" });
     await vi.waitFor(() => expect(document.activeElement).toBe(go));
+  });
+
+  it("fails a module's page while its manifest does not come, reads it again on Try again, and goes on from it", async () => {
+    let fail = true;
+    const choose = vi.fn();
+    const examples = vi.fn(() => {
+      throw new ConnectError("down", Code.Unavailable);
+    });
+    await renderSubjects({
+      page: "subjects",
+      connected: [{ moduleId: MATH, packageDigest: D1 }],
+      manifest: () => {
+        if (fail) throw new ConnectError("down", Code.Unavailable);
+      },
+      examples,
+      choose,
+    });
+    // Named by its ID, as its card is while the manifest does not come.
+    const math = await card(MATH);
+    await userEvent.click(math.getByRole("button", { name: "About the module" }));
+    const page = within(await screen.findByRole("region", { name: MATH }));
+    expect(await page.findByRole("alert")).toHaveTextContent("No connection");
+    fail = false;
+    await userEvent.click(page.getByRole("button", { name: "Try again" }));
+    expect(await page.findByRole("list", { name: "The module in short" })).toBeVisible();
+    // Examples that do not come leave their block out, and the page stands.
+    await waitFor(() => expect(examples).toHaveBeenCalled());
+    expect(page.queryByText("Example tasks")).toBeNull();
+    expect(page.queryByRole("alert")).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
+    await userEvent.click(page.getAllByRole("button", { name: /skill map/i })[0] as HTMLElement);
+    expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(MATH)}`);
   });
 
   it("counts the lessons of a module connected or not by its package, and leaves out a count of none", async () => {
@@ -1278,6 +1314,34 @@ describe("a course", () => {
         name: "Grade 1: choose the grade",
       }),
     ).toBeVisible();
+  });
+
+  it("stands among other courses by its title, on Home and on Subjects, and solves its grade by Solve", async () => {
+    const choose = vi.fn();
+    const physics = {
+      ...COURSE,
+      courseId: "novatrail/physics-course",
+      title: "A physics course",
+      grades: [{ grade: 7, moduleId: PHYSICS }],
+    };
+    const setup: Setup = {
+      connected: [...grades([G1]), { moduleId: PHYSICS, packageDigest: D2 }],
+      courses: [COURSE, physics],
+      choose,
+    };
+    const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    const home = await renderSubjects(setup);
+    const course = await card("Olympiad tasks");
+    await card("A physics course");
+    expect(titles()).toEqual(["A physics course", "Olympiad tasks"]);
+    await userEvent.click(await course.findByRole("button", { name: "Solve" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(GRADES[0]));
+    home.unmount();
+
+    await renderSubjects({ ...setup, page: "subjects", catalog: grades([G1, G2, G3]) });
+    await card("Olympiad tasks");
+    await card("A physics course");
+    expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad tasks"));
   });
 
   it("is one card on Subjects, a tile a grade, which connects a grade at once and disconnects one", async () => {

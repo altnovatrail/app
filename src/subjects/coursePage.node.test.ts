@@ -84,3 +84,56 @@ describe("the course's page", () => {
     expect(view.description).toBe("Tasks of olympiads, a module a grade.");
   });
 });
+
+describe("the course's page of a course of another kind", () => {
+  const one: CourseInfo = {
+    ...COURSE,
+    grades: [{ grade: 4, moduleId: "novatrail/olympiad-tasks-4" }],
+  };
+  const of = (more: Partial<ModuleCard>, course: CourseInfo = one) =>
+    coursePageOf(
+      {
+        course,
+        grades: course.grades.map(({ grade: n, moduleId }) => ({
+          grade: n,
+          moduleId,
+          card: { ...grade(n, 5), ...more },
+          connected: false,
+        })),
+      },
+      WORDS.en,
+      "en",
+    );
+
+  it("says one grade as a grade, and the kind of its first grade's module", () => {
+    expect(of({ sheet: true }).line).toBe("Mathematics · Grade 4 · Fixed set · Evolving · English");
+    const list = { tiers: [], count: 5, rubric: true };
+    expect(of({ skillList: list }).line).toContain("Feedback by criteria");
+    expect(of({ sequential: true }).line).toContain("Sequential");
+    // A course of grades of two kinds says its first grade's.
+    const two: CourseInfo = {
+      ...one,
+      grades: [...one.grades, { grade: 5, moduleId: "novatrail/olympiad-tasks-5" }],
+    };
+    const mixed = coursePageOf(
+      {
+        course: two,
+        grades: two.grades.map(({ grade: n, moduleId }, i) => ({
+          grade: n,
+          moduleId,
+          card: { ...grade(n, 5), ...(i === 0 ? { sequential: true } : { sheet: true }) },
+          connected: false,
+        })),
+      },
+      WORDS.en,
+      "en",
+    );
+    expect(mixed.line).toBe("Mathematics · Grades 4–5 · Sequential · Evolving · English");
+  });
+
+  it("names a language tag Intl cannot read by itself", () => {
+    const view = of({}, { ...one, language: "zz-not-a-tag-!" });
+    expect(view.line).toMatch(/ · zz-not-a-tag-!$/);
+    expect(view.facts.at(-1)).toEqual({ name: "Language", value: "ZZ", sub: "zz-not-a-tag-!" });
+  });
+});

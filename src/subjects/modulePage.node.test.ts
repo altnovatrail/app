@@ -251,3 +251,29 @@ describe("the module page", () => {
     expect(view.info.at(-1)).toEqual({ name: "Explanation language", value: "zz-not-a-tag-!" });
   });
 });
+
+describe("the module page of a module that says less", () => {
+  // The format requires an audience with an age category: these are manifests outside it.
+  it("leaves whom it is for out of the header, the facts and Information where it has no audience", () => {
+    const { audience: _none, ...bare } = manifest();
+    const view = page({ manifest: bare as open.Manifest });
+    expect(view.line).toBe("Mathematics · English");
+    expect(view.facts.map((fact) => fact.name)).toEqual(["Language"]);
+    expect(view.info.some((each) => each.name === "For")).toBe(false);
+    const ageless = page({
+      manifest: manifest({ audience: { age_categories: [] } as open.Manifest["audience"] }),
+    });
+    expect(ageless.facts.map((fact) => fact.name)).toEqual(["Language"]);
+  });
+
+  it("names its kind by a rubric or in order, once its graph has come", () => {
+    const list = (rubric: boolean) =>
+      ({ rubric, tiers: [], count: 0 }) as NonNullable<ModuleCard["skillList"]>;
+    expect(page({ card: { ...CARD, skillList: list(true) } }).line).toContain(
+      "Feedback by criteria",
+    );
+    expect(page({ card: { ...CARD, skillList: list(false), sequential: true } }).line).toContain(
+      "Sequential",
+    );
+  });
+});
