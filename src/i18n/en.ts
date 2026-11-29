@@ -682,6 +682,19 @@ export const en = {
   /** After a skill's name, for a screen reader: the number shown beside it. */
   "module.skill-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
   "module.tasks-number": "The number is the skill’s count of tasks",
+  /**
+   * The course's page, from About the course: how many of its grades are connected, its facts, and
+   * the heading of its grades.
+   */
+  "course.connected": plural({
+    one: "{connected} of {count} grade connected",
+    other: "{connected} of {count} grades connected",
+  }),
+  "course.facts": "The course in short",
+  "course.fact-grades": "Grades",
+  "course.fact-grades-sub": "a module each",
+  "course.fact-skills-sub": plural({ one: "in {count} grade", other: "in {count} grades" }),
+  "course.grades": "Grades · {count}",
   "module.info": "Information",
   "module.disconnect": "Disconnect the module",
   /**

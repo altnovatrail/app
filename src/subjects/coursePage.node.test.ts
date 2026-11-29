@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { WORDS } from "../i18n/words.ts";
+import { coursePageOf } from "./coursePage.ts";
+import type { CourseCard, CourseInfo } from "./courses.ts";
+import type { ModuleCard } from "./modules.ts";
+
+const COURSE: CourseInfo = {
+  courseId: "novatrail/olympiad-tasks",
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description: "Tasks of olympiads, a module a grade.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: [1, 2, 3].map((grade) => ({ grade, moduleId: `novatrail/olympiad-tasks-${grade}` })),
+};
+
+/** A grade's module card: its skills counted once its list has come. */
+function grade(n: number, skills?: number): ModuleCard {
+  return {
+    moduleId: `novatrail/olympiad-tasks-${n}`,
+    digest: `sha256:${String(n).repeat(64)}`,
+    title: `Olympiad tasks, grade ${n}`,
+    about: {
+      subject: "mathematics",
+      ageCategories: ["under_13"],
+      grades: [n],
+      version: "1.0.0",
+      authors: ["The NovaTrail authors"],
+      license: "Apache-2.0",
+    },
+    ...(skills === undefined ? {} : { skillList: { tiers: [], count: skills, rubric: false } }),
+  };
+}
+
+function cardOf(skills: readonly (number | undefined)[], connected: readonly number[]): CourseCard {
+  return {
+    course: COURSE,
+    grades: COURSE.grades.map(({ grade: n, moduleId }, i) => ({
+      grade: n,
+      moduleId,
+      card: grade(n, skills[i]),
+      connected: connected.includes(n),
+    })),
+  };
+}
+
+describe("the course's page", () => {
+  it("says the course's subject, grades, kinds and language, and how many grades are connected", () => {
+    const view = coursePageOf(cardOf([14, 16, 18], [1, 2]), WORDS.en, "en");
+    expect(view.title).toBe("Olympiad tasks");
+    expect(view.line).toBe("Mathematics · Grades 1–3 · Adaptive · Evolving · English");
+    expect(view.progress).toBe("2 of 3 grades connected");
+    expect(view.facts).toEqual([
+      { name: "Grades", value: "3", sub: "a module each" },
+      { name: "Skills", value: "48", sub: "in 3 grades" },
+      { name: "For", value: "Under 13", sub: "Grades 1–3" },
+      { name: "Language", value: "EN", sub: "English" },
+    ]);
+    expect(view.info).toEqual([
+      { name: "Course", value: "novatrail/olympiad-tasks", lang: "en" },
+      { name: "Version", value: "1.0.0" },
+      { name: "Grades", value: "Grades 1–3" },
+      { name: "Explanation language", value: "English" },
+    ]);
+  });
+
+  it("counts the skills only once every grade's list has come, and names no kind before one has", () => {
+    const view = coursePageOf(cardOf([14, undefined, 18], []), WORDS.en, "en");
+    expect(view.facts.map((fact) => fact.name)).toEqual(["Grades", "For", "Language"]);
+    expect(view.progress).toBe("0 of 3 grades connected");
+    const none = coursePageOf(
+      { course: { ...COURSE, evolving: false }, grades: [] },
+      WORDS.ru,
+      "ru",
+    );
+    expect(none.line).not.toMatch(/Адаптивный|Эволюционирует/);
+  });
+
+  it("says itself in the screen's words, the course's own texts as they are", () => {
+    const view = coursePageOf(cardOf([14, 16, 18], [1]), WORDS.ru, "ru");
+    expect(view.line).toBe("Математика · 1–3 класс · Адаптивный · Эволюционирует · английский");
+    expect(view.progress).toBe("подключено 1 из 3");
+    expect(view.description).toBe("Tasks of olympiads, a module a grade.");
+  });
+});

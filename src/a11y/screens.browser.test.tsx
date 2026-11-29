@@ -74,7 +74,8 @@ import { moduleMapRoute, SkillMapRoute } from "../skills/SkillMapScreen.tsx";
 import { addProfile } from "../storage/profile.ts";
 import { addDatabase, setAccount } from "../storage/registry.ts";
 import { PROFILE_SCHEMA, profileDatabase } from "../storage/schema.ts";
-import type { CourseInfo } from "../subjects/courses.ts";
+import { CoursePage } from "../subjects/CoursePage.tsx";
+import { type CourseInfo, grouped } from "../subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../subjects/LessonsScreen.tsx";
 import { HomeScreen } from "../subjects/MySubjects.tsx";
 import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts";
@@ -1492,6 +1493,14 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     async () => {
       await userEvent.click(document.querySelector("button.nt-course-connect") as HTMLElement);
       await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
+  [
+    "the course's page, its grades as tiles",
+    () => {
+      const card = grouped([A11Y_COURSE], COURSE_CARDS, COURSE_CARDS).courses[0];
+      if (card === undefined) throw new Error("no course");
+      return <CoursePage card={card} onBack={() => {}} />;
     },
   ],
   [

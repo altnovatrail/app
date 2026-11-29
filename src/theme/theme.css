@@ -3502,7 +3502,8 @@ div.nt-map-off > p {
   border-block: 0.5625rem solid transparent;
   background-clip: padding-box;
 }
-.nt-course .nt-course-connect {
+.nt-course .nt-course-connect,
+.nt-mp-grades .nt-course-connect {
   flex: none;
   margin-block: -0.25rem;
   padding-inline: 0.875rem;
@@ -3593,7 +3594,8 @@ div.nt-map-off > p {
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
 }
-.nt-course article p.nt-grade-tag {
+.nt-course article p.nt-grade-tag,
+.nt-mp-grades li p.nt-grade-tag {
   margin: 0;
   color: #3a3a3c;
   font-size: 0.875rem;
@@ -3609,7 +3611,8 @@ div.nt-map-off > p {
   block-size: 0.5rem;
   border-radius: 0.125rem;
 }
-.nt-course article .nt-grade-progress > p {
+.nt-course article .nt-grade-progress > p,
+.nt-mp-grades li .nt-grade-progress > p {
   margin: 0;
   color: #3a3a3c;
   font-size: 0.8125rem;
@@ -3626,6 +3629,7 @@ div.nt-map-off > p {
   margin-inline-start: -0.625rem;
 }
 .nt-course .nt-grade-foot > button.nt-link,
+.nt-mp-grades .nt-grade-foot > button.nt-link,
 .nt-course button.nt-link.nt-course-about {
   padding-inline: 0.625rem;
   font-size: var(--nt-size-body);
@@ -3645,7 +3649,8 @@ div.nt-map-off > p {
   .nt-course .nt-course-head {
     padding-inline-end: 10rem;
   }
-  .nt-course article p.nt-grade-tag {
+  .nt-course article p.nt-grade-tag,
+  .nt-mp-grades li p.nt-grade-tag {
     min-block-size: 2.5rem;
   }
 }
@@ -3659,7 +3664,8 @@ div.nt-map-off > p {
     border-radius: 1.125rem;
   }
 }
-.nt-course article p.nt-course-on {
+.nt-course article p.nt-course-on,
+.nt-mp-grades li p.nt-course-on {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -3668,6 +3674,13 @@ div.nt-map-off > p {
   color: var(--nt-correct);
   font-size: 0.8125rem;
   font-weight: var(--nt-weight-bold);
+}
+/* On the course's page a grade's tile is a white card on the page's grey, as a block of a module's page. */
+.nt-mp-grades > .nt-grade {
+  background: var(--nt-card);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.06);
 }
 .nt-course-on-sign {
   display: inline-flex;

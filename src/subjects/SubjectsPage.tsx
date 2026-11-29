@@ -10,11 +10,12 @@
 // and nothing else on the card does: the page is where a module is disconnected. A course is one
 // card across the width, first in the list of its grades connected, or else among the others: its
 // kind, its mark Evolving where AI runs it, its subject, grades and how many are connected, About
-// the course, a link with its words, what it is, and a tile a grade — its number and skills,
+// the course, a link with its words, which opens the course's page (CoursePage.tsx) at
+// `#/subjects/<course ID>`, what it is, and a tile a grade (GradeTile.tsx) — its number and skills,
 // "Connected" on a connected one, Connect on another, which asks first in a pop-over of what the
 // grade teaches, its module's tagline, a connected one's progress, "About the module", which opens
 // the grade's module page, and its skill map, of a grade not connected too.
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
@@ -30,15 +31,16 @@ import type { Words } from "../i18n/words.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Device } from "../storage/device.ts";
-import { audienceOf, type Kind, kindOf, subjectOf } from "./audience.ts";
+import { audienceOf, kindOf, subjectOf } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
-import { ConnectGrade } from "./ConnectGrade.tsx";
-import { type CourseCard, type CourseInfo, type GradeCard, gradeSpan, grouped } from "./courses.ts";
+import { CoursePage } from "./CoursePage.tsx";
+import { type CourseCard, type CourseInfo, grouped } from "./courses.ts";
+import { courseGrades, courseKind, GradeTile } from "./GradeTile.tsx";
 import { KindMark, KindPill, masteredOf, SkillDots, useTightMarks } from "./HomeCard.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
-import { closeModulePage, forgetOpener, openModulePage } from "./pageRoute.ts";
+import { closeModulePage, forgetOpener, openedFromPage, openModulePage } from "./pageRoute.ts";
 import { judged } from "./states.ts";
 import { useModulePage } from "./useModulePage.ts";
 import { type CardAction, useModules } from "./useModules.ts";
@@ -286,196 +288,6 @@ function Card({
   );
 }
 
-/** The kind of a course, by the module of its first grade with a card: none until it is known. */
-function courseKind(card: CourseCard): Kind | undefined {
-  const first = card.grades.find((grade) => grade.card !== undefined)?.card;
-  return first === undefined ? undefined : kindOf(first);
-}
-
-/** About the course, a link with its words: its ID, version, grades and explanation language. */
-function CourseAbout({
-  card,
-  describedBy,
-}: {
-  readonly card: CourseCard;
-  readonly describedBy: string;
-}) {
-  const { language, words } = useLanguage();
-  const { course } = card;
-  const facts: [string, ReactNode][] = [
-    [
-      words.text("subjects.about-course"),
-      <span key="id" lang="en">
-        {course.courseId}
-      </span>,
-    ],
-    [words.text("subjects.about-version"), course.version],
-    [words.text("subjects.about-grades"), gradesOf(card, words)],
-    [words.text("subjects.about-language"), nameOf(course.language, language)],
-  ];
-  return (
-    <PopOver
-      label={words.text("subjects.course-about")}
-      caption={
-        <>
-          <Icon value="about-course" />
-          {words.text("subjects.course-about")}
-        </>
-      }
-      className="nt-link nt-icon-text nt-course-about"
-      describedBy={describedBy}
-      popClassName="nt-about-pop"
-    >
-      <h2 className="nt-pop-heading">{words.text("subjects.course-about")}</h2>
-      <dl className="nt-facts">
-        {facts.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </PopOver>
-  );
-}
-
-/** The grades of a course, from the lowest to the highest. */
-function gradesOf(card: CourseCard, words: Words): string {
-  const { from, to } = gradeSpan(card.course);
-  return from === to
-    ? words.text("subjects.grade", { grade: from })
-    : words.text("subjects.grades", { from, to });
-}
-
-/**
- * A connected grade's progress on its tile: a square for each skill, and how many are mastered and
- * in progress, as the module page says it; shapes while they come.
- */
-function GradeProgress({ card }: { readonly card: ModuleCard }) {
-  const { words } = useLanguage();
-  if (card.counting === true) {
-    return (
-      <Loading>
-        <div className="nt-grade-progress" aria-hidden="true">
-          <Sk width="10rem" height="0.5rem" radius="0.125rem" />
-          <Sk width="12rem" height="0.8125rem" radius="0.25rem" />
-        </div>
-      </Loading>
-    );
-  }
-  const counts = card.skills;
-  if (counts === undefined || judged(counts) === 0) return null;
-  const { mastered, count } = masteredOf(counts);
-  const going = counts["in-progress"];
-  return (
-    <div className="nt-grade-progress">
-      <SkillDots counts={counts} />
-      <p>
-        {going > 0
-          ? words.text("module.progress-going", { mastered, count, going })
-          : words.text("module.progress", { mastered, count })}
-      </p>
-    </div>
-  );
-}
-
-/**
- * A grade's tile of a course's card: its number, its count of skills, Connected or Connect, the
- * tagline of its module, a connected grade's progress, and at its foot About the module, to the
- * grade's module page, and its skill map — of a grade not connected, its graph with no state.
- */
-function GradeTile({
-  course,
-  grade,
-  pending,
-  onConnect,
-}: {
-  readonly course: CourseInfo;
-  readonly grade: GradeCard;
-  readonly pending: boolean;
-  readonly onConnect: (moduleId: string) => void;
-}) {
-  const { words } = useLanguage();
-  const id = useId();
-  const card = grade.card;
-  const list = card?.skillList;
-  const sub =
-    card !== undefined && card.digest === undefined
-      ? words.text("subjects.unavailable")
-      : list === undefined
-        ? ""
-        : words.text("subjects.skill-total", { count: list.count });
-  const tagline = card?.about?.tagline;
-  return (
-    <li className="nt-grade">
-      <div className="nt-grade-top">
-        <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
-          {grade.grade}
-        </span>
-        <span className="nt-grade-words">
-          <span id={id} className="nt-grade-name">
-            {words.text("subjects.grade", { grade: grade.grade })}
-          </span>
-          {sub === "" ? null : <span className="nt-grade-sub">{sub}</span>}
-        </span>
-        {grade.connected ? (
-          <p className="nt-connected-mark nt-course-on">
-            <span className="nt-course-on-sign">
-              <Icon value="state-mastered" />
-            </span>
-            {words.text("catalog.is-connected")}
-          </p>
-        ) : (
-          <ConnectGrade
-            course={course}
-            grade={grade}
-            pending={pending}
-            describedBy={id}
-            onConnect={onConnect}
-          />
-        )}
-      </div>
-      {tagline === undefined ? null : (
-        <p
-          className="nt-grade-tag"
-          {...(card?.language === undefined ? {} : { lang: card.language })}
-        >
-          {tagline}
-        </p>
-      )}
-      {grade.connected && card !== undefined ? <GradeProgress card={card} /> : null}
-      {card === undefined ? null : (
-        <div className="nt-grade-foot">
-          {/* The tile's focus comes back here: from its grade's page, and once it is connected. */}
-          <button
-            type="button"
-            className="nt-link nt-icon-text"
-            aria-describedby={id}
-            data-module={grade.moduleId}
-            data-about=""
-            {...(grade.connected ? { "data-action": "disconnect" } : {})}
-            onClick={() => openModulePage(grade.moduleId)}
-          >
-            <Icon value="about-course" />
-            {words.text("subjects.about")}
-          </button>
-          {card.digest === undefined ? null : (
-            <button
-              type="button"
-              className="nt-link nt-icon-text"
-              aria-describedby={id}
-              onClick={() => navigate(moduleMapRoute(grade.moduleId))}
-            >
-              <Icon value="skill-map" />
-              {words.text("skillmap.title")}
-            </button>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
 /** A course's card of Subjects, across the width. */
 function CourseItem({
   card,
@@ -493,7 +305,7 @@ function CourseItem({
   const nameRow = useTightMarks<HTMLDivElement>();
   const line = words.text("subjects.course-line", {
     subject: subjectOf(course.subject, words),
-    grades: gradesOf(card, words),
+    grades: courseGrades(card, words),
     connected: grades.filter((grade) => grade.connected).length,
     count: grades.length,
   });
@@ -518,8 +330,18 @@ function CourseItem({
         <p className="nt-course-desc" lang={course.language}>
           {course.description}
         </p>
-        {/* After what it teaches; from 600 CSS px it stands at the head's end. */}
-        <CourseAbout card={card} describedBy={id} />
+        {/* After what it teaches; from 600 CSS px it stands at the head's end. It opens the course's
+            page, whose focus comes back here. */}
+        <button
+          type="button"
+          className="nt-link nt-icon-text nt-course-about"
+          aria-describedby={id}
+          data-course={course.courseId}
+          onClick={() => openModulePage(course.courseId)}
+        >
+          <Icon value="about-course" />
+          {words.text("subjects.course-about")}
+        </button>
         <ul className="nt-course-tiles">
           {grades.map((grade) => (
             <GradeTile
@@ -688,6 +510,35 @@ export function CatalogScreen({
 }
 
 /**
+ * The course's page over Subjects: its card with its grades' cards, as Subjects has them. Its link
+ * takes the focus back as it goes, now that Subjects is no longer inert.
+ */
+function CourseOver({
+  course,
+  modules,
+}: {
+  readonly course: CourseInfo;
+  readonly modules: ReturnType<typeof useModules>;
+}) {
+  const { connected, catalog } = modules;
+  const card = useMemo(
+    () => grouped([course], connected ?? [], catalog ?? []).courses[0],
+    [course, connected, catalog],
+  );
+  useEffect(
+    () => () => {
+      forgetOpener();
+      document
+        .querySelector<HTMLElement>(`[data-course="${CSS.escape(course.courseId)}"]`)
+        ?.focus();
+    },
+    [course.courseId],
+  );
+  if (card === undefined) return null;
+  return <CoursePage card={card} onBack={closeModulePage} />;
+}
+
+/**
  * The module page of a module of the lists, over Subjects: its card, connected or in the catalog, a
  * grade of a course its course's too; shapes while the lists come, and Subjects in its place for a
  * module neither lists.
@@ -731,8 +582,10 @@ function PageOver({
       const at = disconnecting.current
         ? document.querySelector<HTMLElement>(`${module}[data-action="connect"]`)
         : null;
+      // The link on the course's page it was opened from, where that page stands again.
       (
         (at instanceof HTMLButtonElement ? at : at?.querySelector("button")) ??
+        document.querySelector<HTMLElement>(`.nt-mp ${module}[data-about]`) ??
         document.querySelector<HTMLElement>(`${module}[data-about]`)
       )?.focus();
     },
@@ -740,6 +593,9 @@ function PageOver({
   );
   const course = courses?.find((each) => each.grades.some((grade) => grade.moduleId === moduleId));
   const grade = course?.grades.find((each) => each.moduleId === moduleId);
+  const from = openedFromPage();
+  const fromCourse =
+    from === undefined ? undefined : courses?.find((each) => each.courseId === from);
   return (
     <ModulePage
       card={card ?? { moduleId, title: "" }}
@@ -753,6 +609,7 @@ function PageOver({
       pending={modules.pending}
       failure={pressed ? modules.failure : undefined}
       note={card === undefined ? null : solve.noteOf(card)}
+      {...(fromCourse === undefined ? {} : { back: fromCourse.title })}
       onBack={closeModulePage}
       onMap={() => navigate(moduleMapRoute(moduleId))}
       onContinue={() => {
@@ -782,12 +639,16 @@ export function SubjectsPage({
   device,
 }: {
   readonly profileId: string;
-  /** The module whose page stands over Subjects. */
+  /** The module or the course whose page stands over Subjects. */
   readonly moduleId?: string;
   /** The device, whose database the attempt closed goes from; none in a screen's own test. */
   readonly device?: Device;
 }) {
   const modules = useModules(profileId, true, true);
+  const course =
+    moduleId === undefined
+      ? undefined
+      : modules.courses?.find((each) => each.courseId === moduleId);
   if (modules.failed !== undefined) {
     return <ReadFailed failure={modules.failed} onRetry={modules.retry} />;
   }
@@ -803,7 +664,9 @@ export function SubjectsPage({
         onConnect={modules.connect}
         inert={moduleId !== undefined}
       />
-      {moduleId === undefined ? null : (
+      {moduleId === undefined ? null : course !== undefined ? (
+        <CourseOver key={moduleId} course={course} modules={modules} />
+      ) : (
         <PageOver
           key={moduleId}
           profileId={profileId}

@@ -1,8 +1,9 @@
 // The module page, as the mockup's `module-page`: from "About the module" of a module's card in
-// Subjects, or ⓘ of a course's grade, it comes in from the right over Subjects and the row of
-// places, which it makes inert, at `#/subjects/<module ID>`. Its top row holds "‹ Subjects" and, on
-// a connected module with a map of its own, the skill map; a swipe from the left edge goes back
-// too. Under it the module's header — its tile, title, tagline and line, Continue and "Connected" or
+// Subjects, or of a grade's tile of a course, it comes in from the right over Subjects and the row of
+// places, which it makes inert, at `#/subjects/<module ID>`, in the frame of PageFrame.tsx. Its top
+// row holds "‹ Subjects" — "‹" and the course, for a grade's page opened from its course's page —
+// and, on a connected module with a map of its own, the skill map; a swipe from the left edge goes
+// back too. Under it the module's header — its tile, title, tagline and line, Continue and "Connected" or
 // Connect, and the profile's progress —, the facts, About the module with its techniques, the
 // example tasks on their squared sheets with no answer, the skills by tier, Information, and on a
 // connected module "Disconnect the module", the one place a module is disconnected. A block the
@@ -10,7 +11,7 @@
 // module's own texts are in its explanation language, the rest in the screen's. The focus comes to
 // the page's heading as it opens, and goes back to the link that opened it as it closes.
 import type { Media } from "@altnovatrail/spec/canvas";
-import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
@@ -21,11 +22,8 @@ import { Picture } from "../packages/Picture.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { type ModulePageView, pageOf, TECHNIQUES_SHOWN } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
+import { PageFrame } from "./PageFrame.tsx";
 import type { PageRead } from "./useModulePage.ts";
-
-/** How near the left edge a swipe back starts, and how far right it goes, CSS px. */
-const EDGE = 24;
-const SWIPE = 72;
 
 export interface ModulePageProps {
   /** The module's card, of Subjects. */
@@ -44,6 +42,8 @@ export interface ModulePageProps {
   readonly failure?: Failure | undefined;
   /** What Continue came to: the question before another task closes, nothing, a failure. */
   readonly note?: ReactNode;
+  /** Where its way back goes, when not to Subjects: the course its grade's page was opened from. */
+  readonly back?: string;
   readonly onBack: () => void;
   readonly onMap?: () => void;
   readonly onContinue: () => void;
@@ -389,8 +389,6 @@ function PageBody({
 export function ModulePage(props: ModulePageProps) {
   const { language, words } = useLanguage();
   const { card, own, page, onBack } = props;
-  const root = useRef<HTMLElement>(null);
-  const edge = useRef<number | undefined>(undefined);
   const view =
     page.status === "done"
       ? pageOf({ ...page.read, card, own }, words, language, collator(language).compare)
@@ -399,58 +397,21 @@ export function ModulePage(props: ModulePageProps) {
   // The way to the skill map stands while the module is read, as it does once it is.
   const hasMap = own && card.digest !== undefined && card.sheet !== true;
 
-  useEffect(() => {
-    const before = document.title;
-    document.title = words.text("app.document-title", { screen: title });
-    return () => {
-      document.title = before;
-    };
-  }, [title, words]);
-
-  // The heading takes the focus as the page opens — from its opener, inert beneath it —, and again
-  // as the page's content takes the place of its shapes, while the focus is not on the page's own
-  // controls.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the focus moves as the read ends.
-  useEffect(() => {
-    const at = document.activeElement;
-    const page = root.current;
-    if (page === null) return;
-    if (at === null || !page.contains(at) || at === page || at.tagName === "H1") {
-      page.querySelector<HTMLHeadingElement>("h1")?.focus();
-    }
-  }, [page.status]);
-
   return (
-    <section
-      ref={root}
-      className="nt-mp"
-      aria-label={title}
-      lang={language}
-      onPointerDown={(event: PointerEvent<HTMLElement>) => {
-        const left = event.currentTarget.getBoundingClientRect().left;
-        edge.current = event.clientX - left < EDGE ? event.clientX : undefined;
-      }}
-      onPointerUp={(event: PointerEvent<HTMLElement>) => {
-        const from = edge.current;
-        edge.current = undefined;
-        if (from !== undefined && event.clientX - from > SWIPE) onBack();
-      }}
-      onPointerCancel={() => {
-        edge.current = undefined;
-      }}
-    >
-      <div className="nt-mp-bar">
-        <button type="button" className="nt-mp-pill nt-icon-text" onClick={onBack}>
-          <Icon value="back" />
-          {words.text("nav.subjects")}
-        </button>
-        {hasMap && page.status !== "failed" && props.onMap !== undefined ? (
+    <PageFrame
+      title={title}
+      back={props.back ?? words.text("nav.subjects")}
+      onBack={onBack}
+      read={page.status}
+      bar={
+        hasMap && page.status !== "failed" && props.onMap !== undefined ? (
           <button type="button" className="nt-mp-pill nt-icon-text" onClick={props.onMap}>
             <Icon value="skill-map" />
             {words.text("skillmap.title")}
           </button>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {props.reading === true ? (
         <PageShapes title={title} />
       ) : card.digest === undefined ? (
@@ -500,6 +461,6 @@ export function ModulePage(props: ModulePageProps) {
       ) : view === undefined ? null : (
         <PageBody view={view} props={props} />
       )}
-    </section>
+    </PageFrame>
   );
 }

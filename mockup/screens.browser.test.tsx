@@ -62,7 +62,8 @@ import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
 import type { KeptKey } from "../src/storage/profile.ts";
-import type { CourseInfo } from "../src/subjects/courses.ts";
+import { CoursePage } from "../src/subjects/CoursePage.tsx";
+import { type CourseInfo, grouped } from "../src/subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
 import { ModulePage } from "../src/subjects/ModulePage.tsx";
 import { HomeScreen } from "../src/subjects/MySubjects.tsx";
@@ -2262,7 +2263,13 @@ const GRADE_PAGE: PageParts = {
 };
 
 /** The module page over Subjects, inert beneath it with the row of places. */
-function modulePage(card: ModuleCard, read: PageParts | "loading", own: boolean, grade?: number) {
+function modulePage(
+  card: ModuleCard,
+  read: PageParts | "loading",
+  own: boolean,
+  grade?: number,
+  back?: string,
+) {
   return () => {
     const connected = MODULES.filter((each) => own || each.moduleId !== card.moduleId);
     return inLanguage(
@@ -2281,6 +2288,7 @@ function modulePage(card: ModuleCard, read: PageParts | "loading", own: boolean,
               own={own}
               page={read === "loading" ? { status: "loading" } : { status: "done", read }}
               {...(grade === undefined ? {} : { grade: { courseId: COURSE_ID, grade } })}
+              {...(back === undefined ? {} : { back })}
               onBack={() => {}}
               onMap={() => {}}
               onContinue={() => {}}
@@ -2294,6 +2302,78 @@ function modulePage(card: ModuleCard, read: PageParts | "loading", own: boolean,
     );
   };
 }
+
+/**
+ * Why a tile's letter reads otherwise: app draws it by CSS from the tile's data-glyph, as on every
+ * tile of a module, decoration hidden from assistive technology; a shape holds no letter.
+ */
+const GLYPH = "the tile's letter drawn by CSS from its data-glyph, and none in a shape";
+
+/** The course's page over Subjects, inert beneath it with the row of places: grades 1 to 5 connected. */
+function coursePage() {
+  const connected = [...COURSE_CONNECTED, ...MODULES];
+  const catalog = [...COURSE_MODULES, ...MODULES];
+  const card = grouped([COURSE], connected, catalog).courses[0];
+  if (card === undefined) throw new Error("no course");
+  return inLanguage(
+    <ApiProvider value={LEGAL_API}>
+      <LearnerProvider value={SAM}>
+        <div className="nt-shell">
+          <ShellBar place="subjects" inert />
+          <CatalogScreen
+            connected={connected}
+            catalog={catalog}
+            courses={[COURSE]}
+            onConnect={() => {}}
+            inert
+          />
+          <CoursePage card={card} onBack={() => {}} />
+        </div>
+      </LearnerProvider>
+    </ApiProvider>,
+  );
+}
+
+/** The course's page: its top row, header and facts, a tile of its grades, and Information. */
+const COURSE_PAGE: readonly Region[] = [
+  {
+    name: "Subjects, back",
+    mockup: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+    app: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+    followsText: "start",
+  },
+  {
+    name: "the course's tile",
+    mockup: { css: ".nt-mp-head .nt-mp-tile" },
+    app: { css: ".nt-mp-head .nt-mp-tile" },
+    differs: { what: ["colour", "font-size", "font-weight"], by: GLYPH },
+  },
+  {
+    name: "the title",
+    mockup: { css: ".nt-mp-head h1" },
+    app: { css: ".nt-mp-head h1" },
+    followsText: "start",
+  },
+  {
+    name: "the line",
+    mockup: { css: ".nt-mp-line" },
+    app: { css: ".nt-mp-line" },
+    followsText: "start",
+  },
+  {
+    name: "the grades connected",
+    mockup: { css: ".nt-mp-progress" },
+    app: { css: ".nt-mp-progress" },
+    followsText: "start",
+  },
+  { name: "the facts", mockup: { css: "ul.nt-mp-facts" }, app: { css: "ul.nt-mp-facts" } },
+  {
+    name: "the tile of grade 1",
+    mockup: { css: ".nt-mp-grades .nt-grade:first-child" },
+    app: { css: ".nt-mp-grades .nt-grade:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+];
 
 /** The page in place, once it has come in from the right. */
 async function pageIn() {
@@ -2346,12 +2426,6 @@ function pageHead(map: boolean, read: boolean): Region[] {
     { name: "the facts", mockup: { css: "ul.nt-mp-facts" }, app: { css: "ul.nt-mp-facts" } },
   ];
 }
-
-/**
- * Why a tile's letter reads otherwise: app draws it by CSS from the tile's data-glyph, as on every
- * tile of a module, decoration hidden from assistive technology; a shape holds no letter.
- */
-const GLYPH = "the tile's letter drawn by CSS from its data-glyph, and none in a shape";
 
 /** Why the foot of a page stands elsewhere: what is above it holds the test's own module. */
 const PAGE_TEXTS =
@@ -3765,6 +3839,13 @@ const SCREENS: readonly Compared[] = [
     draw: modulePage(BOARD_CARD, BOARD_PAGE, true),
     settle: pageIn,
     regions: [...pageHead(false, true), PAGE_OFF],
+  },
+  { state: "course-page", draw: coursePage, settle: pageIn, regions: COURSE_PAGE },
+  {
+    state: "course-page-grade",
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad tasks"),
+    settle: pageIn,
+    regions: pageHead(false, true),
   },
   {
     state: "module-page-grade",

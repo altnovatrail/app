@@ -1318,13 +1318,42 @@ describe("a course", () => {
     expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(GRADES[1])}`);
     window.location.hash = "";
 
-    // About the course: its ID, version, grades and language.
-    await userEvent.click(course.getByRole("button", { name: "About the course" }));
-    const about = screen.getByRole("dialog", { name: "About the course" });
+    // About the course: the course's page over Subjects — its ID, version, grades and language, no
+    // authors, and its grades with no Connect —; a grade's page from it goes back to it, and it to Subjects, the
+    // focus back on the link that opened each.
+    const toCourse = course.getByRole("button", { name: "About the course" });
+    await userEvent.click(toCourse);
+    expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
+    let coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
+    const heading = coursePage.getByRole("heading", { level: 1, name: "Olympiad tasks" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(coursePage.getByText("1 of 3 grades connected")).toBeVisible();
+    const info = within(coursePage.getByRole("region", { name: "Information" }));
     for (const fact of [COURSE_ID, "1.0.0", "Grades 1–3", "English"]) {
-      expect(within(about).getByText(fact)).toBeVisible();
+      expect(info.getByText(fact)).toBeVisible();
     }
-    await userEvent.keyboard("{Escape}");
+    expect(info.queryByText("Authors")).toBeNull();
+    const onPage = within(coursePage.getByRole("region", { name: "Grades · 3" }));
+    // The page tells of the course: its grades are connected in Subjects or on their own pages.
+    expect(onPage.getAllByRole("listitem")).toHaveLength(3);
+    expect(onPage.queryByRole("button", { name: "Connect" })).toBeNull();
+    await userEvent.click(
+      onPage.getAllByRole("button", { name: "About the module" })[1] as HTMLElement,
+    );
+    const gradePage = within(
+      await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }),
+    );
+    await userEvent.click(gradePage.getByRole("button", { name: "Olympiad tasks" }));
+    coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
+    expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toHaveAttribute("data-module", GRADES[1]),
+    );
+    await userEvent.click(coursePage.getByRole("button", { name: "Subjects" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Olympiad tasks" })).toBeNull(),
+    );
+    await vi.waitFor(() => expect(document.activeElement).toBe(toCourse));
 
     // Connect asks first, and Not now connects nothing.
     const connect = course.getByRole("button", { name: "Connect", description: "Grade 2" });
