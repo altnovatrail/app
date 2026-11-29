@@ -35,12 +35,14 @@ export interface TaskCounts {
 
 /**
  * A view read, and beside a skill graph the tier of each skill, by its local ID; beside a manifest
- * the counts of the package's tasks.
+ * the counts of the package's tasks and its lessons.
  */
 export interface Opened<K extends ViewKind> {
   readonly view: Views[K];
   readonly skillTiers: Readonly<Record<string, number>>;
   readonly counts?: TaskCounts;
+  /** Each lesson of the module once, the same for every viewer; 0 for a module without lessons. */
+  readonly lessons?: number;
 }
 
 /** An example task of a package, as its module's page shows it: neither an attempt nor its task. */
@@ -82,6 +84,7 @@ async function ask(
       return kept(answer.manifest, {
         taskCount: answer.taskCount,
         skillTaskCounts: answer.skillTaskCounts,
+        lessonCount: answer.lessonCount,
       });
     }
     case "skill-graph": {
@@ -185,13 +188,18 @@ export class OpenViews {
       ...(view.taskCount === undefined
         ? {}
         : { counts: { tasks: view.taskCount, bySkill: view.skillTaskCounts ?? {} } }),
+      ...(view.lessonCount === undefined ? {} : { lessons: view.lessonCount }),
     };
   }
 
-  /** The manifest of a package with the counts of its tasks: one kept without them is asked anew. */
+  /**
+   * The manifest of a package with the counts of its tasks and its lessons: one kept without either
+   * is asked anew.
+   */
   async countedManifest(digest: string): Promise<Opened<"manifest"> | undefined> {
     const read = await this.get(digest, "manifest");
-    if (read === undefined || read.counts !== undefined) return read;
+    if (read === undefined || (read.counts !== undefined && read.lessons !== undefined))
+      return read;
     const cache = await this.opened();
     await cache?.forget(digest, "manifest");
     return this.get(digest, "manifest");

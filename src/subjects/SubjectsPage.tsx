@@ -758,12 +758,7 @@ function PageOver({
   const card = mine ?? catalog?.find((each) => each.moduleId === moduleId);
   const own = mine !== undefined;
   const known = connected !== undefined && catalog !== undefined;
-  const { page, retry } = useModulePage(
-    profileId,
-    moduleId,
-    card?.digest,
-    own && card?.sheet !== true,
-  );
+  const { page, retry } = useModulePage(card?.digest);
   const solve = useSolve(profileId, device);
   const media = useMemo(
     () => (card?.digest === undefined ? undefined : files.media(card.digest)),

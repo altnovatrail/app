@@ -34,7 +34,7 @@ export interface PageInput {
   readonly graph?: Opened<"skill-graph">;
   readonly techniques?: open.Techniques;
   readonly examples: readonly ExampleTask[];
-  /** How many lessons it has for the profile; none for a module not connected or on the sheet. */
+  /** How many lessons its package holds; 0 or none, no fact. */
   readonly lessons?: number;
 }
 

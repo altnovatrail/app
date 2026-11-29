@@ -2209,7 +2209,7 @@ const GRADE_PAGE: PageParts = {
     ],
     (n) => 6 + ((n * 7) % 11),
   ),
-  lessons: undefined,
+  lessons: 1,
 };
 
 /** The module page over Subjects, inert beneath it with the row of places. */
@@ -2311,10 +2311,6 @@ const PAGE_TEXTS =
 /** Why the facts of short essays are lower on the phone. */
 const AGE_WORD =
   'app names the age group 13–17, as Subjects does, which does not wrap where the mockup\'s "13 and up" does';
-
-/** Why the facts of a grade not connected are lower on the phone. */
-const NO_LESSONS =
-  "no Lessons on a module not connected: ListLessons lists a connected module's alone (a row «В реестр spec» of run/QUESTIONS.md)";
 
 /** Disconnect the module, at the foot of a connected module's page. */
 const PAGE_OFF: Region = {
@@ -3721,15 +3717,12 @@ const SCREENS: readonly Compared[] = [
     settle: pageIn,
     regions: [...pageHead(false, true), PAGE_OFF],
   },
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "module-page-grade",
-      devices: [device],
-      draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6),
-      settle: pageIn,
-      regions: onPhone(device, pageHead(false, true), "the facts", ["height"], NO_LESSONS),
-    }),
-  ),
+  {
+    state: "module-page-grade",
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6),
+    settle: pageIn,
+    regions: pageHead(false, true),
+  },
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.

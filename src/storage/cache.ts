@@ -2,7 +2,7 @@
 // modules, not a learner's data, written with relaxed durability. A view untouched for 30 days
 // goes, and a withdrawn version goes at once. A view is kept as api gave it — the bytes of its JSON
 // and the version of the module format they are in, beside a skill graph its tiers and beside a
-// manifest the counts of the package's tasks — or as a part the module does not have.
+// manifest the counts of the package's tasks and lessons — or as a part the module does not have.
 import { type Connection, within } from "./backend.ts";
 import type { Device } from "./device.ts";
 import { addDatabase, readRegistry } from "./registry.ts";
@@ -22,6 +22,8 @@ export interface CachedView {
   readonly taskCount?: number;
   /** Beside a manifest: how many tasks train each skill, by its local ID; a skill with none is no key. */
   readonly skillTaskCounts?: Readonly<Record<string, number>>;
+  /** Beside a manifest: how many lessons the package holds. */
+  readonly lessonCount?: number;
 }
 
 interface View extends CachedView {

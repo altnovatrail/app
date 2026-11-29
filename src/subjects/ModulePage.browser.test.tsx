@@ -120,7 +120,7 @@ function Unconnected() {
     <ModulePage
       card={CARD}
       own={own}
-      page={{ status: "done", read: { ...READ, lessons: undefined } as PageParts }}
+      page={{ status: "done", read: READ }}
       onBack={() => {}}
       onMap={() => {}}
       onContinue={() => {}}
@@ -198,7 +198,8 @@ describe("the module page", () => {
     expect(at.queryByRole("button", { name: "Disconnect the module" })).toBeNull();
     expect(at.queryByText(/^Mastered \d/)).toBeNull();
     expect(at.queryByText("Mastered")).toBeNull();
-    expect(at.queryByText("Lessons")).toBeNull();
+    // The lessons are the package's, the same for every viewer.
+    expect(at.getByText("Lessons")).toBeVisible();
     await userEvent.click(at.getByRole("button", { name: "Connect" }));
     const go = at.getByRole("button", { name: "Continue" });
     await vi.waitFor(() => expect(document.activeElement).toBe(go));

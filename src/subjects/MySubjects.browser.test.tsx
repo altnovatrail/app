@@ -136,6 +136,8 @@ interface Setup {
   connect?: (moduleId: string) => void | Promise<void>;
   /** Called on each manifest asked for; throwing makes it fail. */
   manifest?: (digest: string) => void;
+  /** How many lessons GetManifest counts in a package, by its digest; without it, none. */
+  lessonCounts?: Record<string, number>;
   /** The attempt the learner has open. */
   attempt?: string;
   /** What the cache keeps before the screen opens. */
@@ -268,6 +270,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
           ...(MANIFESTS[request.packageDigest]
             ? { manifest: MANIFESTS[request.packageDigest] }
             : {}),
+          lessonCount: setup.lessonCounts?.[request.packageDigest] ?? 0,
         });
       },
       getTechniques() {
@@ -552,6 +555,28 @@ describe("Subjects", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(go));
   });
 
+  it("counts the lessons of a module connected or not by its package, and leaves out a count of none", async () => {
+    const { asked } = await renderSubjects({
+      page: "subjects",
+      connected: [{ moduleId: MATH, packageDigest: D1 }],
+      catalog: [{ moduleId: PHYSICS, packageDigest: D2 }],
+      lessonCounts: { [D2]: 3 },
+    });
+    await userEvent.click((await card("Физика")).getByRole("button", { name: "About the module" }));
+    const physics = within(await screen.findByRole("region", { name: "Физика" }));
+    const facts = within(await physics.findByRole("list", { name: "The module in short" }));
+    expect(facts.getByText("Lessons").nextElementSibling?.textContent).toBe("3");
+    expect(asked).not.toContain(`lessons ${PHYSICS}`);
+    await userEvent.click(physics.getByRole("button", { name: "Subjects" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Физика" })).toBeNull());
+    await userEvent.click(
+      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+    );
+    const maths = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    await maths.findByRole("button", { name: "Continue" });
+    expect(maths.queryByText("Lessons")).toBeNull();
+  });
+
   it("goes back to Subjects from a page opened by its address, after one opened from Subjects went", async () => {
     await renderSubjects({ page: "subjects", catalog: [{ moduleId: MATH, packageDigest: D1 }] });
     await userEvent.click(
@@ -655,14 +680,12 @@ describe("Subjects", () => {
       await more.findByRole("article", { name: "Olympiad maths" }),
     ).findByRole("button", { name: "Connect" });
     await vi.waitFor(() => expect(document.activeElement).toBe(back));
-    // The lists are not read again; the map of the module connected is read for its squares, its
-    // lessons for its page.
+    // The lists are not read again; the map of the module connected is read for its squares.
     expect(asked.filter((call) => !call.startsWith("map "))).toEqual([
       "list p1",
       "catalog p1",
       "courses p1",
       `connect ${MATH}`,
-      `lessons ${MATH}`,
       `disconnect ${MATH}`,
     ]);
   });

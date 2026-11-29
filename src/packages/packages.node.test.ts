@@ -31,8 +31,8 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 const MANIFEST = { module_format_version: "0.5", id: "probe", version: "1.0.0" };
-/** The manifest as a package with no tasks gives it: its counts beside it. */
-const READ = { view: MANIFEST, skillTiers: {}, counts: { tasks: 0, bySkill: {} } };
+/** The manifest as a package with no tasks and no lessons gives it: its counts beside it. */
+const READ = { view: MANIFEST, skillTiers: {}, counts: { tasks: 0, bySkill: {} }, lessons: 0 };
 const TASK = {
   id: "probe",
   statement: [{ text: "Write the answer." }],
@@ -205,7 +205,7 @@ describe("OpenViews", () => {
 });
 
 describe("OpenViews of the module page", () => {
-  it("gives the manifest with the counts of its tasks, and asks anew for one kept without them", async () => {
+  it("gives the manifest with the counts of its tasks and lessons, and asks anew for one kept without them", async () => {
     let calls = 0;
     const { views, device } = await harness(({ service }) =>
       service(PackageService, {
@@ -215,15 +215,14 @@ describe("OpenViews of the module page", () => {
             manifest: view(MANIFEST),
             taskCount: 7,
             skillTaskCounts: { adding: 4, zero: 3 },
+            lessonCount: 2,
           });
         },
       }),
     );
     const cache = await openCache(device);
-    await cache?.put(D1, "manifest", {
-      json: new TextEncoder().encode(JSON.stringify(MANIFEST)),
-      version: "0.5",
-    });
+    const json = new TextEncoder().encode(JSON.stringify(MANIFEST));
+    await cache?.put(D1, "manifest", { json, version: "0.5" });
     // A manifest kept without counts is read as it is, and the page asks for it again.
     expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
     expect(calls).toBe(0);
@@ -231,13 +230,18 @@ describe("OpenViews of the module page", () => {
       view: MANIFEST,
       skillTiers: {},
       counts: { tasks: 7, bySkill: { adding: 4, zero: 3 } },
+      lessons: 2,
     };
     expect(await views.countedManifest(D1)).toEqual(counted);
     expect(calls).toBe(1);
-    expect((await cache?.get(D1, "manifest"))?.taskCount).toBe(7);
+    expect(await cache?.get(D1, "manifest")).toMatchObject({ taskCount: 7, lessonCount: 2 });
     // Kept with them, it is not asked again.
     expect(await views.countedManifest(D1)).toEqual(counted);
     expect(calls).toBe(1);
+    // Kept with the counts of its tasks alone, it is asked again for its lessons.
+    await cache?.put(D1, "manifest", { json, version: "0.5", taskCount: 7, skillTaskCounts: {} });
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(2);
   });
 
   it("gives the example tasks in their order, each read by the window of versions", async () => {
