@@ -109,7 +109,8 @@ function draw(props: Partial<ModulePageProps> = {}) {
       <ModulePage card={CARD} own page={{ status: "done", read: READ }} {...on} {...props} />,
     ),
   );
-  return { on, page: screen.getByRole("region", { name: props.card?.title ?? CARD.title }) };
+  const card = props.card ?? CARD;
+  return { on, page: screen.getByRole("region", { name: card.title || card.moduleId }) };
 }
 
 /** A module not connected, which Connect connects. */
@@ -260,6 +261,36 @@ describe("the module page", () => {
     expect(within(again).getByRole("alert")).toBeVisible();
     await userEvent.click(within(again).getByRole("button", { name: "Try again" }));
     expect(on.onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("stands as shapes, named by the ID, while the module's card has not come", () => {
+    const { page } = draw({
+      card: { moduleId: M, title: "" },
+      page: { status: "loading" },
+      reading: true,
+    });
+    expect(screen.getByRole("region", { name: M })).toBe(page);
+    expectLoading(page, 3);
+    expect(within(page).queryByText("Not available now")).toBeNull();
+  });
+
+  it("says a picture of an example by its words where the package's media are not there", () => {
+    const pictured: PageParts = {
+      ...READ,
+      examples: [
+        {
+          task: {
+            ...task("p1", ""),
+            statement: [{ picture: "rows.png", alt: "Три ряда точек" }],
+          } as unknown as open.Task,
+          bandId: "easy",
+          difficulty: 1,
+          skillIds: [],
+        },
+      ],
+    };
+    const { page } = draw({ page: { status: "done", read: pictured } });
+    expect(within(page).getByText("Три ряда точек")).toBeVisible();
   });
 
   it("names a module with no current version, and disconnects a connected one", async () => {

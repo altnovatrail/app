@@ -165,6 +165,17 @@ describe("the module page", () => {
     ]);
   });
 
+  it("counts no tasks where api counted none, as one that does not count them yet answers", () => {
+    const view = page({ graph: GRAPH, counts: { tasks: 0, bySkill: {} } });
+    expect(view.counted).toBe(false);
+    expect(view.tiers.flatMap((tier) => tier.skills.map((skill) => skill.tasks))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(view.facts.some((fact) => fact.name === "Tasks")).toBe(false);
+  });
+
   it("puts a skill outside every tier in a tier of its own, last", () => {
     const graph = { ...GRAPH, skillTiers: { a: 1 } } as NonNullable<PageInput["graph"]>;
     const view = page({ graph });

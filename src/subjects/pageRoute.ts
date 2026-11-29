@@ -2,7 +2,7 @@
 // content, never the learner's. The page opened from Subjects goes back by the browser's history,
 // so that "back" and "‹ Subjects" leave one entry; one opened by its address, as after a reload,
 // takes Subjects' place instead.
-import { formatHash } from "../app/hash.ts";
+import { formatHash, parseHash } from "../app/hash.ts";
 import { navigate, type Route, redirect, SUBJECTS } from "../app/router.ts";
 
 /** The route of a module's page. */
@@ -15,8 +15,13 @@ let openedFrom: string | undefined;
 
 /** Opens a module's page from the screen shown. */
 export function openModulePage(moduleId: string): void {
-  openedFrom = window.location.hash;
+  openedFrom = formatHash(parseHash(window.location.hash));
   navigate(modulePageRoute(moduleId));
+}
+
+/** The page is gone, by whatever way: a page opened later by its address goes back to no screen. */
+export function forgetOpener(): void {
+  openedFrom = undefined;
 }
 
 /** Goes back from a module's page to Subjects. */

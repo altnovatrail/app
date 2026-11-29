@@ -337,6 +337,11 @@ export function pageOf(
   compare: (a: string, b: string) => number,
 ): ModulePageView {
   const { card, own, manifest } = input;
+  // An api that does not count the tasks yet answers 0, as a package with none: neither is counted.
+  if (input.counts !== undefined && input.counts.tasks === 0) {
+    const { counts: _none, ...rest } = input;
+    return pageOf(rest, words, language, compare);
+  }
   const statuses = own && card.sheet !== true ? statusesOf(card) : undefined;
   const tiers = tiersOf(input, statuses, words, compare);
   const skillCount = tiers.reduce((sum, tier) => sum + tier.skills.length, 0);

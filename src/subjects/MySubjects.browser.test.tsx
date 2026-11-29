@@ -552,6 +552,50 @@ describe("Subjects", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(go));
   });
 
+  it("goes back to Subjects from a page opened by its address, after one opened from Subjects went", async () => {
+    await renderSubjects({ page: "subjects", catalog: [{ moduleId: MATH, packageDigest: D1 }] });
+    await userEvent.click(
+      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+    );
+    await screen.findByRole("region", { name: "Olympiad maths" });
+    // Left by the browser's Back, then another screen, then the page by its address.
+    window.history.back();
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Olympiad maths" })).toBeNull(),
+    );
+    window.location.hash = "#/home";
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
+    window.location.hash = `#/subjects/${encodeURIComponent(MATH)}`;
+    const page = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    await userEvent.click(page.getByRole("button", { name: "Subjects" }));
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/subjects"));
+  });
+
+  it("says a failed Connect on its own page alone", async () => {
+    await renderSubjects({
+      page: "subjects",
+      catalog: [
+        { moduleId: MATH, packageDigest: D1 },
+        { moduleId: PHYSICS, packageDigest: D2 },
+      ],
+      connect: () => {
+        throw new ConnectError("down", Code.Internal);
+      },
+    });
+    await userEvent.click((await card("Физика")).getByRole("button", { name: "About the module" }));
+    const physics = within(await screen.findByRole("region", { name: "Физика" }));
+    await userEvent.click(await physics.findByRole("button", { name: "Connect" }));
+    expect(await physics.findByRole("alert")).toBeVisible();
+    await userEvent.click(physics.getByRole("button", { name: "Subjects" }));
+    await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Физика" })).toBeNull());
+    await userEvent.click(
+      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+    );
+    const maths = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    await maths.findByRole("button", { name: "Connect" });
+    expect(maths.queryByRole("alert")).toBeNull();
+  });
+
   it("gives Subjects back for a module neither connected nor in the catalog", async () => {
     await renderSubjects({ page: "subjects", catalog: [{ moduleId: MATH, packageDigest: D1 }] });
     window.location.hash = "#/subjects/novatrail%2Fnowhere";

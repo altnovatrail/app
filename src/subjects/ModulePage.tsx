@@ -36,7 +36,7 @@ export interface ModulePageProps {
   readonly page: PageRead;
   /** A grade of a course: its tile is its number on the course's. */
   readonly grade?: { readonly courseId: string; readonly grade: number };
-  /** The pictures of the module's package, for its examples; none draws their `alt`. */
+  /** The pictures of the module's package, for its examples; none draws their `alt` alone. */
   readonly media?: Media;
   /** A connection or disconnection under way. */
   readonly pending?: boolean;
@@ -50,6 +50,8 @@ export interface ModulePageProps {
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
   readonly onRetry: () => void;
+  /** The module's card has not come yet, as after a reload on the page: its shapes stand. */
+  readonly reading?: boolean;
 }
 
 /** The shapes of the page while the module is read: its header, facts and blocks. */
@@ -146,17 +148,18 @@ function Examples({ view, media }: { readonly view: ModulePageView; readonly med
         {view.examples.map((example) => (
           <li key={example.task.id} className="nt-mp-card nt-mp-ex">
             <div className="nt-mp-paper" lang={view.language}>
-              {example.task.statement.map((part, n) =>
-                part.picture !== undefined && media !== undefined ? (
+              {example.task.statement.map((part, n) => {
+                const said = part.text ?? (media === undefined ? part.alt : undefined);
+                return part.picture !== undefined && media !== undefined ? (
                   // biome-ignore lint/suspicious/noArrayIndexKey: a statement's parts keep their order.
                   <Picture key={n} part={part} media={media} />
-                ) : part.text === undefined ? null : (
+                ) : said === undefined ? null : (
                   // biome-ignore lint/suspicious/noArrayIndexKey: a statement's parts keep their order.
                   <p key={n} className="nt-mp-text">
-                    {part.text}
+                    {said}
                   </p>
-                ),
-              )}
+                );
+              })}
             </div>
             <div className="nt-mp-ex-foot">
               <span className="nt-mp-ex-words">
@@ -387,7 +390,7 @@ export function ModulePage(props: ModulePageProps) {
     page.status === "done"
       ? pageOf({ ...page.read, card, own }, words, language, collator(language).compare)
       : undefined;
-  const title = view?.title ?? card.title;
+  const title = view?.title ?? (card.title === "" ? card.moduleId : card.title);
   // The way to the skill map stands while the module is read, as it does once it is.
   const hasMap = own && card.digest !== undefined && card.sheet !== true;
 
@@ -443,7 +446,9 @@ export function ModulePage(props: ModulePageProps) {
           </button>
         ) : null}
       </div>
-      {card.digest === undefined ? (
+      {props.reading === true ? (
+        <PageShapes title={title} />
+      ) : card.digest === undefined ? (
         // No current version for the learner: nothing to read but its name, and on a connected
         // module the one way to disconnect it.
         <div className="nt-mp-col">

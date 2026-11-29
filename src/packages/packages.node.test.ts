@@ -77,7 +77,7 @@ async function harness(routes: (router: ConnectRouter) => void) {
     stale,
     withdrawn: (digest) => gone.has(digest),
   });
-  return { ...setup, api, views, withdrawn: on.withdrawn, stale, sleeps, gone };
+  return { ...setup, api, views, withdrawn: on.withdrawn, stale, apiStale: on.stale, sleeps, gone };
 }
 
 describe("OpenViews", () => {
@@ -262,6 +262,19 @@ describe("OpenViews of the module page", () => {
     const error = await views.examples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
+  });
+
+  it("gives no examples, and offers no reload, where api has not GetExamples yet", async () => {
+    const { views, stale, apiStale } = await harness(({ service }) =>
+      service(PackageService, {
+        getExamples() {
+          throw new ConnectError("unimplemented", Code.Unimplemented);
+        },
+      }),
+    );
+    await expect(views.examples(D1)).rejects.toBeInstanceOf(ApiError);
+    expect(apiStale).not.toHaveBeenCalled();
+    expect(stale).not.toHaveBeenCalled();
   });
 });
 

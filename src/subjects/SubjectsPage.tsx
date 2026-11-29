@@ -13,7 +13,7 @@
 // the course, what it is, and a row a grade — its version and skills, "Connected" on a connected
 // one, Connect on another, which asks first in a pop-over of what the grade teaches, and ⓘ, which
 // opens the grade's module page.
-import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
@@ -38,7 +38,7 @@ import { KindMark, masteredOf, SkillDots, Sparkle } from "./HomeCard.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
-import { closeModulePage, openModulePage } from "./pageRoute.ts";
+import { closeModulePage, forgetOpener, openModulePage } from "./pageRoute.ts";
 import { judged } from "./states.ts";
 import { useModulePage } from "./useModulePage.ts";
 import { type CardAction, useModules } from "./useModules.ts";
@@ -773,18 +773,22 @@ function PageOver({
     if (known && card === undefined) redirect(SUBJECTS);
   }, [known, card]);
   // Its opener takes the focus back as the page goes, now that Subjects is no longer inert; after
-  // Disconnect, the module's Connect, once the change has moved its card — else the change moves the
-  // focus there itself when it comes.
+  // Disconnect, the module's Connect once the change has moved its card — until then its link,
+  // from which the change moves the focus to Connect when it comes.
   const disconnecting = useRef(false);
+  // A failure of a press on this page, not another's.
+  const [pressed, setPressed] = useState(false);
   useEffect(
     () => () => {
+      forgetOpener();
       const module = `[data-module="${CSS.escape(moduleId)}"]`;
-      if (!disconnecting.current) {
-        document.querySelector<HTMLElement>(`${module}[data-about]`)?.focus();
-        return;
-      }
-      const at = document.querySelector<HTMLElement>(`${module}[data-action="connect"]`);
-      (at instanceof HTMLButtonElement ? at : at?.querySelector("button"))?.focus();
+      const at = disconnecting.current
+        ? document.querySelector<HTMLElement>(`${module}[data-action="connect"]`)
+        : null;
+      (
+        (at instanceof HTMLButtonElement ? at : at?.querySelector("button")) ??
+        document.querySelector<HTMLElement>(`${module}[data-about]`)
+      )?.focus();
     },
     [moduleId],
   );
@@ -794,20 +798,24 @@ function PageOver({
     <ModulePage
       card={card ?? { moduleId, title: "" }}
       own={own}
-      page={card === undefined ? { status: "loading" } : page}
+      page={page}
+      reading={card === undefined}
       {...(course === undefined || grade === undefined
         ? {}
         : { grade: { courseId: course.courseId, grade: grade.grade } })}
       {...(media === undefined ? {} : { media })}
       pending={modules.pending}
-      failure={modules.failure}
+      failure={pressed ? modules.failure : undefined}
       note={card === undefined ? null : solve.noteOf(card)}
       onBack={closeModulePage}
       onMap={() => navigate(moduleMapRoute(moduleId))}
       onContinue={() => {
         if (card !== undefined) solve.onSolve(card);
       }}
-      onConnect={() => modules.connect(moduleId)}
+      onConnect={() => {
+        setPressed(true);
+        modules.connect(moduleId);
+      }}
       onDisconnect={() => {
         disconnecting.current = true;
         modules.disconnect(moduleId);
@@ -850,7 +858,13 @@ export function SubjectsPage({
         inert={moduleId !== undefined}
       />
       {moduleId === undefined ? null : (
-        <PageOver profileId={profileId} moduleId={moduleId} device={device} modules={modules} />
+        <PageOver
+          key={moduleId}
+          profileId={profileId}
+          moduleId={moduleId}
+          device={device}
+          modules={modules}
+        />
       )}
     </>
   );
