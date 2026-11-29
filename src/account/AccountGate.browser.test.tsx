@@ -412,9 +412,9 @@ describe("the way in", () => {
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
     // Each request of the way in, then the learner's home — the bell's texts, the share of the
-    // quota for the ring of the frame's bar, then the modules connected —, and no other: the catalog
-    // is Subjects', the choice of the learner reads no text, and CheckPackages has no package to ask
-    // about.
+    // quota for the ring of the frame's bar, then the modules connected and the courses —, and no
+    // other: the catalog is Subjects', the choice of the learner reads no text, and CheckPackages
+    // has no package to ask about.
     expect(asked).toEqual([
       "GetAccount",
       "GetLegalTexts",
@@ -426,6 +426,7 @@ describe("the way in", () => {
       "GetLegalTexts",
       "GetQuota",
       "ListConnectedModules",
+      "ListCourses",
     ]);
     // Some twenty steps of the way in: under the load of the whole suite they outlast 15 s.
   }, 30_000);

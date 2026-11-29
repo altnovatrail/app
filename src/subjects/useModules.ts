@@ -1,6 +1,6 @@
 // The modules of a profile as Home and Subjects show them: the ones connected, each a
 // card — on Home with the states of its skills —, and — on Subjects — the catalog of the server, read together
-// and each module's manifest once. Connecting and disconnecting are a press away; api's answer is
+// with the courses that join modules of grades, and each module's manifest once. Connecting and disconnecting are a press away; api's answer is
 // the list of connected modules, the catalog stays, and the focus goes with the card to its new
 // place, its button found by `data-module` and `data-action`, or the button in what they mark.
 // The task skill of a module is set in place too, the cards keeping their counts.
@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { type CourseInfo, courseOf } from "./courses.ts";
 import { cardsOf, type ModuleCard, type ModuleRef } from "./modules.ts";
 import { useSequential } from "./useSequential.ts";
 import { useSkillCounts } from "./useSkillCounts.ts";
@@ -19,13 +20,21 @@ export type CardAction = "connect" | "disconnect";
 type Read =
   | { readonly status: "loading" }
   | { readonly status: "failed"; readonly failure: Failure }
-  | { readonly status: "done"; readonly connected: ModuleCard[]; readonly catalog: ModuleCard[] };
+  | {
+      readonly status: "done";
+      readonly connected: ModuleCard[];
+      readonly catalog: ModuleCard[];
+      readonly courses: CourseInfo[];
+    };
 
 /** The key of a module at a version: a module in both lists is one card. */
 const keyOf = (module: ModuleRef) => `${module.moduleId} ${module.packageDigest}`;
 
-/** The modules of the profile; the catalog read too where `withCatalog` says so. */
-export function useModules(profileId: string, withCatalog: boolean) {
+/**
+ * The modules of the profile; the catalog read too where `withCatalog` says so, and the courses
+ * where `withCourses` does.
+ */
+export function useModules(profileId: string, withCatalog: boolean, withCourses = false) {
   const api = useApi();
   const { views } = usePackages();
   const [read, setRead] = useState<Read>({ status: "loading" });
@@ -42,8 +51,9 @@ export function useModules(profileId: string, withCatalog: boolean) {
     void Promise.all([
       api.module.listConnectedModules({ profileId }),
       withCatalog ? api.module.listCatalog({ profileId }) : { modules: [] },
+      withCourses ? api.module.listCourses({ profileId }) : { courses: [] },
     ])
-      .then(async ([own, catalog]) => {
+      .then(async ([own, catalog, courses]) => {
         // One card for a module in both lists: its manifest is read once.
         const all = new Map<string, ModuleRef>();
         // The connected list's own, which says whether the module is solved on the sheet.
@@ -54,11 +64,15 @@ export function useModules(profileId: string, withCatalog: boolean) {
         const byKey = new Map([...all.keys()].map((key, i) => [key, cards[i] as ModuleCard]));
         const pick = (modules: readonly ModuleRef[]) =>
           modules.map((module) => byKey.get(keyOf(module)) as ModuleCard);
-        return { connected: pick(own.modules), catalog: pick(catalog.modules) };
+        return {
+          connected: pick(own.modules),
+          catalog: pick(catalog.modules),
+          courses: courses.courses.map(courseOf),
+        };
       })
       .then(
-        ({ connected, catalog }) => {
-          if (current) setRead({ status: "done", connected, catalog });
+        ({ connected, catalog, courses }) => {
+          if (current) setRead({ status: "done", connected, catalog, courses });
         },
         (reason: unknown) => {
           if (current) setRead({ status: "failed", failure: parseFailure(reason) });
@@ -67,7 +81,7 @@ export function useModules(profileId: string, withCatalog: boolean) {
     return () => {
       current = false;
     };
-  }, [api, views, profileId, withCatalog, attempt]);
+  }, [api, views, profileId, withCatalog, withCourses, attempt]);
 
   // Once a card has moved, its button in the new list takes the focus the old one had.
   useEffect(() => {
@@ -139,6 +153,8 @@ export function useModules(profileId: string, withCatalog: boolean) {
     failed: read.status === "failed" ? read.failure : undefined,
     connected,
     catalog,
+    /** The courses of the profile's catalog, once the lists have come. */
+    courses: done ? read.courses : undefined,
     failure,
     pending,
     connect,

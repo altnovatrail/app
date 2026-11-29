@@ -14,18 +14,25 @@
 // stands for each, solved or not yet, and it has the tile of its tasks alone, with no choice, which
 // names how many are solved and which is next: Solve opens its page of tasks. While
 // its map or its lessons are on their way, the card's kind, counts, squares and tiles are shapes.
+// A course's card is the card of the module of one grade under the course's title: the pill of
+// the grade beside it opens the course's grades — those connected, each with how much of it is
+// mastered, and those not, which lead to Subjects —, the mark Evolving of a course AI runs says
+// what that means, and the line counts the grade's mastered skills, those to review among them,
+// and how many more grades are connected.
 import { type ReactNode, useId, useState } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
+import { ICONS, VALUES } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
-import { navigate } from "../app/router.ts";
+import { navigate, SUBJECTS } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
+import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import type { LessonTile, ModuleCard } from "./modules.ts";
 import { Picker, skillTitle } from "./SkillPick.tsx";
@@ -174,9 +181,12 @@ function KeyHere({
 function SkillLegend({
   card,
   counts,
+  grade,
 }: {
   readonly card: ModuleCard;
   readonly counts: SkillCounts;
+  /** The grade of a course the card shows: the legend names its skills. */
+  readonly grade?: number;
 }) {
   const { language, words } = useLanguage();
   const dots = card.skillDots;
@@ -191,7 +201,8 @@ function SkillLegend({
         }),
       ),
   );
-  const title = words.text("home.dots-skills");
+  const title =
+    grade === undefined ? words.text("home.dots-skills") : words.text("home.dots-grade", { grade });
   return (
     <SquaresLegend
       name={words.text("subjects.skills", { list: named })}
@@ -342,6 +353,41 @@ function TaskLegend({
 /** The lines of the pop-over of a kind's mark: an icon or squares, and the words. */
 type KindLine = readonly [icon: IconValue | readonly string[], key: Key];
 
+/**
+ * The sparkle of the mark Evolving, filled in the mark's gradient, whose stops theme.css colours;
+ * in forced colours, the text's colour.
+ */
+export function Sparkle() {
+  // An ID of React's is no plain name, and url(#…) takes one.
+  const id = `nt-evo-${useId().replace(/[^\w-]/g, "")}`;
+  const { viewBox, paths } = ICONS[VALUES.evolving.filled];
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox={viewBox}
+      width="1em"
+      height="1em"
+      className="nt-sparkle"
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" className="nt-evo-from" />
+          <stop offset="1" className="nt-evo-to" />
+        </linearGradient>
+      </defs>
+      {paths.map((d) => (
+        <path key={d} d={d} fill={`url(#${id})`} />
+      ))}
+    </svg>
+  );
+}
+
+/** The sign of a line or a badge: the sparkle of Evolving, or an icon. */
+function Sign({ value }: { readonly value: IconValue }) {
+  return value === "evolving" ? <Sparkle /> : <Icon value={value} />;
+}
+
 /** What a kind means, the pop-over of its mark: its subtitle and four lines, as the course's canvas. */
 const KIND_LINES = {
   adaptive: {
@@ -362,13 +408,26 @@ const KIND_LINES = {
       ["state-not-assessed", "home.sheet-skills"],
     ],
   },
-} as const satisfies Record<string, { readonly sub: Key; readonly lines: readonly KindLine[] }>;
+  // What changed in a grade has no place yet, so no line names it.
+  evolving: {
+    sub: "home.evolving-sub",
+    what: "home.evolving-what",
+    lines: [
+      ["evolving", "home.evolving-tasks"],
+      ["improves", "home.evolving-improves"],
+      ["state-mastered", "home.evolving-check"],
+    ],
+  },
+} as const satisfies Record<
+  string,
+  { readonly sub: Key; readonly what?: Key; readonly lines: readonly KindLine[] }
+>;
 
 /**
  * A kind's mark that explains itself: a button whose pop-over, on the hover of a mouse or a stylus
  * and on a click or a tap, says what the kind means, with "Got it".
  */
-function KindMark({
+export function KindMark({
   kind,
   icon,
 }: {
@@ -377,14 +436,15 @@ function KindMark({
 }) {
   const { words } = useLanguage();
   const name = words.text(`home.${kind}`);
-  const { sub, lines } = KIND_LINES[kind];
+  const entry = KIND_LINES[kind];
+  const { sub, lines } = entry;
   return (
     <PopOver
       label={name}
-      buttonLabel={words.text("home.kind-what", { kind: name })}
+      buttonLabel={words.text("what" in entry ? entry.what : "home.kind-what", { kind: name })}
       caption={
         <>
-          <Icon value={icon} />
+          <Sign value={icon} />
           {name}
         </>
       }
@@ -397,7 +457,7 @@ function KindMark({
         <>
           <div className="nt-kind-top">
             <span className="nt-kind-badge" data-kind={kind} aria-hidden="true">
-              <Icon value={icon} />
+              <Sign value={icon} />
             </span>
             <div>
               <h2 className="nt-kind-name">{name}</h2>
@@ -408,8 +468,12 @@ function KindMark({
             {lines.map(([sign, key]) => (
               <li key={key}>
                 {typeof sign === "string" ? (
-                  <span className="nt-kind-sign" aria-hidden="true">
-                    <Icon value={sign} />
+                  <span
+                    className="nt-kind-sign"
+                    aria-hidden="true"
+                    {...(sign === "evolving" ? { "data-kind": "evolving" } : {})}
+                  >
+                    <Sign value={sign} />
                   </span>
                 ) : (
                   <span className="nt-dots nt-kind-dots" aria-hidden="true">
@@ -605,8 +669,141 @@ export function ModeShapes() {
   ));
 }
 
+/** The course whose card shows one grade: its grades, the one shown, and the choice of another. */
+export interface CourseFrame {
+  readonly course: CourseInfo;
+  /** The grade shown: the card is its module's. */
+  readonly grade: number;
+  /** The grades connected, each with its module's card, from the lowest. */
+  readonly connected: readonly { readonly grade: number; readonly card: ModuleCard }[];
+  /** The grades not connected, from the lowest: Subjects connects them. */
+  readonly offered: readonly number[];
+  /** The profile's own grade, which its row names. */
+  readonly profileGrade?: number;
+  /** Another grade chosen to be shown. */
+  readonly onGrade: (grade: number) => void;
+}
+
+/** How many of a grade's skills are mastered, those to review among them, of those with a verdict. */
+function masteredOf(counts: SkillCounts): { readonly mastered: number; readonly count: number } {
+  return { mastered: counts.mastered + counts["time-to-review"], count: judged(counts) };
+}
+
+/**
+ * The pill of the grade a course's card shows, and its pop-over: the grades connected, each with
+ * how much of it is mastered and the profile's own named, the one shown ticked; the others, which
+ * lead to Subjects, where they connect; and the way to Subjects.
+ */
+function GradePill({ frame }: { readonly frame: CourseFrame }) {
+  const { words } = useLanguage();
+  // The button's name begins with its caption.
+  const name = words.text("subjects.grade", { grade: frame.grade });
+  // A grade not connected is described by where it leads: Subjects, which connects it.
+  const linkId = useId();
+  const toSubjects = (close: () => void) => {
+    close();
+    navigate(SUBJECTS);
+  };
+  return (
+    <PopOver
+      label={words.text("home.grades", { course: frame.course.title })}
+      buttonLabel={words.text("home.grade-pick", { grade: name })}
+      caption={
+        <>
+          {name}
+          <span className="nt-grade-chev">
+            <Icon value="menu-open" />
+          </span>
+        </>
+      }
+      className="nt-grade-pill"
+      popClassName="nt-grades"
+    >
+      {(close) => (
+        <>
+          <div className="nt-grades-list">
+            {frame.connected.map(({ grade, card }) => {
+              const counts = card.skills;
+              const shown = grade === frame.grade;
+              const sub = [
+                ...(counts === undefined
+                  ? []
+                  : [words.text("subjects.mastered", masteredOf(counts))]),
+                ...(grade === frame.profileGrade ? [words.text("home.grade-yours")] : []),
+              ].join(" · ");
+              return (
+                <button
+                  key={grade}
+                  type="button"
+                  className="nt-grade-opt"
+                  aria-pressed={shown}
+                  onClick={() => {
+                    close();
+                    if (!shown) frame.onGrade(grade);
+                  }}
+                >
+                  <span className="nt-grade-num">{grade}</span>
+                  <span className="nt-grade-words">
+                    <span className="nt-grade-name">{words.text("subjects.grade", { grade })}</span>
+                    {sub === "" ? null : <span className="nt-grade-sub">{sub}</span>}
+                  </span>
+                  {shown ? (
+                    <span className="nt-grade-tick">
+                      <Icon value="ticked" />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {frame.offered.length === 0 ? null : (
+            <>
+              <hr className="nt-grades-sep" />
+              <div className="nt-grades-list">
+                {frame.offered.map((grade) => (
+                  <button
+                    key={grade}
+                    type="button"
+                    className="nt-grade-opt"
+                    aria-describedby={linkId}
+                    onClick={() => toSubjects(close)}
+                  >
+                    <span className="nt-grade-num" data-off="true">
+                      {grade}
+                    </span>
+                    <span className="nt-grade-words">
+                      <span className="nt-grade-name">
+                        {words.text("subjects.grade", { grade })}
+                      </span>
+                      <span className="nt-grade-sub">{words.text("home.grade-off")}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <hr className="nt-grades-sep" />
+          <button
+            id={linkId}
+            type="button"
+            className="nt-grades-link"
+            onClick={() => toSubjects(close)}
+          >
+            {words.text("home.grades-link")}
+            <span className="nt-grades-chev">
+              <Icon value="more" />
+            </span>
+          </button>
+        </>
+      )}
+    </PopOver>
+  );
+}
+
 export interface HomeCardProps {
   readonly card: ModuleCard;
+  /** The course the card is of, which shows its module as one of its grades. */
+  readonly course?: CourseFrame;
   /** Solve: a task of the module alone, or its page of tasks on the sheet. */
   readonly onSolve: () => void;
   /** Sets the module's task skill, "" giving the choice back to the tutor. */
@@ -615,7 +812,7 @@ export interface HomeCardProps {
   readonly note?: ReactNode;
 }
 
-export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
+export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardProps) {
   const { language, words } = useLanguage();
   const id = useId();
   const counts = card.skills;
@@ -631,6 +828,7 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
   // A module solved on the sheet counts its tasks, not its skills: its solved tasks master none.
   const tasks = card.sheet === true ? card.sheetSolved : undefined;
   const explanation = card.language;
+  const more = course === undefined ? 0 : course.connected.length - 1;
   const stat = [
     ...(card.sheet === true
       ? tasks === undefined || tasks.length === 0
@@ -640,7 +838,10 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
         ? []
         : all === 0
           ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
-          : [words.text("subjects.mastered", { mastered: counts.mastered, count: all })]),
+          : course === undefined
+            ? [words.text("subjects.mastered", { mastered: counts.mastered, count: all })]
+            : [words.text("subjects.mastered", masteredOf(counts))]),
+    ...(more > 0 ? [words.text("home.course-more", { count: more })] : []),
     ...(explanation === undefined || isScreenLanguage(explanation, language)
       ? []
       : [
@@ -656,12 +857,16 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
     <li className="nt-subject">
       <article aria-labelledby={id}>
         <div className="nt-subject-head">
-          <ModuleTile moduleId={card.moduleId} title={card.title} />
+          <ModuleTile
+            moduleId={course?.course.courseId ?? card.moduleId}
+            title={course?.course.title ?? card.title}
+          />
           <div className="nt-subject-words">
             <div className="nt-subject-name">
-              <h3 id={id} {...langOf(explanation)}>
-                {card.title}
+              <h3 id={id} {...langOf(course === undefined ? explanation : course.course.language)}>
+                {course?.course.title ?? card.title}
               </h3>
+              {course === undefined ? null : <GradePill frame={course} />}
               {card.counting === true ? (
                 <Sk width="6.5rem" height="1.5rem" radius="999px" />
               ) : kind === "adaptive" || kind === "sheet" ? (
@@ -674,6 +879,9 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
                   )}
                 </span>
               )}
+              {course?.course.evolving === true ? (
+                <KindMark kind="evolving" icon="evolving" />
+              ) : null}
             </div>
             {card.counting === true && stat.length === 0 ? (
               <p className="nt-subject-stat">
@@ -709,7 +917,11 @@ export function HomeCard({ card, onSolve, onTaskSkill, note }: HomeCardProps) {
           // With no current version there is no map to open: the squares stand alone.
           <SkillDots counts={counts} />
         ) : (
-          <SkillLegend card={card} counts={counts} />
+          <SkillLegend
+            card={card}
+            counts={counts}
+            {...(course === undefined ? {} : { grade: course.grade })}
+          />
         )}
         {card.digest === undefined ? null : waiting ? (
           <Loading className="nt-ways">

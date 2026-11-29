@@ -4,13 +4,15 @@
 // tutor's, the skills suggested and each tier's, a locked one shut, and the learner's own, given
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
-// no way in.
+// no way in. A course's card shows one grade under the course's title, its other grades behind the
+// pill of the grade, and explains its mark Evolving.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
-import { HomeCard, type HomeCardProps } from "./HomeCard.tsx";
+import type { CourseInfo } from "./courses.ts";
+import { type CourseFrame, HomeCard, type HomeCardProps } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
 
@@ -343,5 +345,189 @@ describe("a module's card on Home", () => {
     expect(within(article).getByText("Feedback by criteria")).toBeVisible();
     expect(within(article).getByText(/Not available now/)).toBeVisible();
     expect(within(article).queryByRole("button")).toBeNull();
+  });
+});
+
+const COURSE: CourseInfo = {
+  courseId: "novatrail/olympiad-tasks",
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description: "Tasks of olympiads, a module a grade.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: [1, 2, 3].map((grade) => ({ grade, moduleId: `novatrail/olympiad-tasks-${grade}` })),
+};
+const GRADE = (grade: number, skills: Partial<SkillCounts>): ModuleCard => ({
+  moduleId: `novatrail/olympiad-tasks-${grade}`,
+  digest: D1,
+  title: `Olympiad tasks, grade ${grade}`,
+  language: "en",
+  skills: { ...NONE, ...skills },
+  lesson: null,
+});
+const ONE = GRADE(1, { mastered: 14 });
+const THREE = GRADE(3, { mastered: 2, "time-to-review": 1, "in-progress": 4, locked: 11 });
+
+function course(frame: Partial<CourseFrame> = {}) {
+  const onGrade = vi.fn();
+  const value: CourseFrame = {
+    course: COURSE,
+    grade: 3,
+    connected: [
+      { grade: 1, card: ONE },
+      { grade: 3, card: THREE },
+    ],
+    offered: [2],
+    onGrade,
+    ...frame,
+  };
+  const shown = value.connected.find((each) => each.grade === value.grade)?.card ?? THREE;
+  render(
+    inLanguage(
+      <ul>
+        <HomeCard card={shown} course={value} onSolve={() => {}} onTaskSkill={() => {}} />
+      </ul>,
+    ),
+  );
+  return { article: screen.getByRole("article", { name: "Olympiad tasks" }), onGrade };
+}
+
+describe("a course's card on Home", () => {
+  it("shows one grade under the course's title: its pill, its kind, Evolving, its mastered and the grades beside it", () => {
+    const { article } = course();
+    expect(within(article).getByRole("heading", { name: "Olympiad tasks" })).toHaveAttribute(
+      "lang",
+      "en",
+    );
+    expect(
+      within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+    ).toBeVisible();
+    expect(within(article).getByRole("button", { name: "Adaptive: what it means" })).toBeVisible();
+    expect(
+      within(article).getByRole("button", {
+        name: "Evolving: AI runs this course. What it means",
+      }),
+    ).toBeVisible();
+    // Those to review are mastered too; the other grade connected is counted.
+    expect(within(article).getByText("3 of 18 mastered · 1 more grade")).toBeVisible();
+    expect(within(article).getByRole("button", { name: /^All the skills/ })).toBeVisible();
+    // A grade alone has no line of more grades, and a course AI does not run no mark Evolving.
+    cleanup();
+    const alone = course({
+      course: { ...COURSE, evolving: false },
+      connected: [{ grade: 3, card: THREE }],
+    }).article;
+    expect(within(alone).getByText("3 of 18 mastered")).toBeVisible();
+    expect(within(alone).queryByRole("button", { name: /^Evolving/ })).toBeNull();
+  });
+
+  it("lists the grades connected under its pill, the one shown ticked and the profile's named, and shows another", async () => {
+    const { article, onGrade } = course({ profileGrade: 1 });
+    await userEvent.click(
+      within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+    );
+    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+    const one = within(grades).getByRole("button", { name: /^1 Grade 1/ });
+    const three = within(grades).getByRole("button", { name: /^3 Grade 3/ });
+    expect(within(one).getByText("14 of 14 mastered · your grade")).toBeVisible();
+    expect(within(three).getByText("3 of 18 mastered")).toBeVisible();
+    expect(three).toHaveAttribute("aria-pressed", "true");
+    expect(one).toHaveAttribute("aria-pressed", "false");
+    // The grade shown again closes the list and changes nothing.
+    await userEvent.click(three);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onGrade).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: /^1 Grade 1/ }),
+    );
+    expect(onGrade).toHaveBeenCalledWith(1);
+  });
+
+  it("leads from a grade not connected and from its link to Subjects", async () => {
+    const { article } = course();
+    for (const name of [/Grade 2/, "Connect grades in Subjects"]) {
+      window.location.hash = "";
+      await userEvent.click(
+        within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+      );
+      const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+      await userEvent.click(within(grades).getByRole("button", { name }));
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(window.location.hash).toBe("#/subjects");
+    }
+    cleanup();
+    course({ offered: [] });
+    await userEvent.click(screen.getByRole("button", { name: "Grade 3: choose the grade" }));
+    const grades = await screen.findByRole("dialog");
+    expect(within(grades).queryByText("Not connected")).toBeNull();
+    expect(within(grades).getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("explains Evolving in a pop-over, its sparkle in the gradient, and names its grade's skills", async () => {
+    const { article } = course();
+    const mark = within(article).getByRole("button", {
+      name: "Evolving: AI runs this course. What it means",
+    });
+    expect(getComputedStyle(mark).color).toBe("rgb(91, 47, 176)");
+    expect(getComputedStyle(mark).backgroundColor).toBe("rgb(241, 235, 253)");
+    const stops = [...mark.querySelectorAll("stop")].map(
+      (stop) => getComputedStyle(stop).stopColor,
+    );
+    expect(stops).toEqual(["rgb(139, 92, 246)", "rgb(47, 123, 246)"]);
+    const fill = mark.querySelector("path")?.getAttribute("fill");
+    expect(fill).toBe(`url(#${mark.querySelector("linearGradient")?.id})`);
+    await userEvent.click(mark);
+    const shown = await screen.findByRole("dialog", { name: "Evolving" });
+    for (const line of [
+      "AI runs this course, and it changes over time",
+      "AI writes the tasks from the idea of each topic, so they do not repeat",
+      /^The course improves itself: from how learners solve/,
+      "Whether a solution is right, a program checks, not AI",
+    ]) {
+      expect(within(shown).getByText(line)).toBeVisible();
+    }
+    // What changed in a grade has no place yet.
+    expect(within(shown).queryByText(/What's new/)).toBeNull();
+    await userEvent.click(within(shown).getByRole("button", { name: "Got it" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(within(article).getByRole("button", { name: /^All the skills/ }));
+    const legend = await screen.findByRole("dialog", { name: "Skills of grade 3" });
+    expect(within(legend).getByText("Each square is one skill, 18 in all")).toBeVisible();
+  });
+
+  it("speaks Russian: the grade, the grades beside it, and Evolving", async () => {
+    render(
+      inLanguage(
+        <ul>
+          <HomeCard
+            card={THREE}
+            course={{
+              course: COURSE,
+              grade: 3,
+              connected: [1, 2, 3, 4, 5].map((grade) => ({ grade, card: { ...THREE } })),
+              offered: [],
+              onGrade: () => {},
+            }}
+            onSolve={() => {}}
+            onTaskSkill={() => {}}
+          />
+        </ul>,
+        "ru",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "3 класс: выбрать класс" })).toHaveTextContent(
+      "3 класс",
+    );
+    // The course's grade is in English, which its line names after the grades.
+    expect(
+      screen.getByText("Освоено 3 из 18 · ещё 4 класса · Язык объяснений: английский"),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Эволюционирует/ })).toHaveTextContent(
+      "Эволюционирует",
+    );
   });
 });

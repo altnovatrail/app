@@ -62,6 +62,7 @@ import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
 import type { KeptKey } from "../src/storage/profile.ts";
+import type { CourseInfo } from "../src/subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
 import { HomeScreen } from "../src/subjects/MySubjects.tsx";
 import type {
@@ -1730,6 +1731,228 @@ const SUBJECTS_REGIONS: readonly Region[] = [
   },
 ];
 
+/** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
+const COURSE_ID = "novatrail/olympiad-tasks";
+
+const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string])[] = [
+  [1, "1.2.0", [14, 0, 0, 0, 0], "Counting in order"],
+  [2, "1.4.0", [8, 1, 3, 2, 2], "Even and odd"],
+  [3, "1.1.0", [2, 1, 4, 5, 6], "Enumeration: first steps"],
+  [4, "1.0.0", [0, 0, 0, 4, 14], "Working backwards"],
+  [5, "1.0.0", [0, 0, 0, 3, 16], "Pigeonholes"],
+  [6, "1.0.0", [0, 0, 0, 3, 17], "Invariants"],
+];
+
+const COURSE: CourseInfo = {
+  courseId: COURSE_ID,
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description:
+    "Olympiad tasks by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: COURSE_GRADES.map(([grade]) => ({ grade, moduleId: `${COURSE_ID}/grade-${grade}` })),
+};
+
+/** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
+const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
+  ([grade, version, states, lesson]) => {
+    const moduleId = `${COURSE_ID}/grade-${grade}`;
+    const total = states.reduce((sum, each) => sum + each, 0);
+    return {
+      moduleId,
+      title: `Olympiad tasks, grade ${grade}`,
+      digest: `sha256:${String(grade).repeat(64)}`,
+      language: "en",
+      skills: counts(states),
+      picks: picksOf(moduleId, [["Tier 1", "Number patterns:r|Enumeration:p|Parity:s"]]),
+      lesson: {
+        lesson: `${moduleId}/lesson/first`,
+        title: lesson,
+        step: 1,
+        segments: 3,
+        open: true,
+      },
+      about: { ...aboutOf("mathematics", [grade]), version },
+      skillList: skillsOf([], total),
+    };
+  },
+);
+
+const COURSE_CONNECTED = COURSE_MODULES.slice(0, 5);
+
+/** Home with the course connected, grades 1 to 5, showing grade 3, and the mockup's modules after it. */
+function homeCourse() {
+  return framed(
+    "home",
+    <HomeScreen
+      connected={[...COURSE_CONNECTED, ...MODULES]}
+      courses={[COURSE]}
+      grades={new Map([[COURSE_ID, 3]])}
+      onGrade={() => {}}
+      onFile={() => {}}
+      pages={
+        <button type="button" className="nt-paper-pages nt-icon-text">
+          <Icon value="history" />
+          History
+        </button>
+      }
+    />,
+  );
+}
+
+/** Subjects with the course, its grades 1 to 5 connected and grade 6 to connect, before the modules. */
+function subjectsCourse() {
+  return framed(
+    "subjects",
+    <CatalogScreen
+      connected={[...COURSE_CONNECTED, ...MODULES]}
+      catalog={[...COURSE_MODULES, ...MODULES]}
+      courses={[COURSE]}
+      onConnect={() => {}}
+      onDisconnect={() => {}}
+    />,
+  );
+}
+
+/** Why a button of a course is taller than the mockup's: app gives every button a target of 44. */
+const TARGET_44 =
+  "a target of 44 px, as every button of app's, its pill drawn inside a transparent edge where the mockup's button is smaller";
+
+/**
+ * Why a pop-over of the course stands elsewhere on the iPad: app's hangs from its button's start and
+ * keeps in the window, as each of its pop-overs; the mockup's stands where its demo puts it.
+ */
+const HUNG = "a pop-over hung from its button's start and kept in the window";
+
+/** The regions in a pop-over, on the iPad standing where app hangs it. */
+function placed(device: Device, regions: readonly Region[]): readonly Region[] {
+  return device === "ipad" ? regions.map((region) => differing(region, ["x", "y"], HUNG)) : regions;
+}
+
+/** The course's card on Home, showing grade 3, and the list of its grades open from its pill. */
+const HOME_COURSE = (device: Device): readonly Region[] => [
+  {
+    name: "the course's card",
+    mockup: { css: ".nt-subject:first-child" },
+    app: { css: ".nt-subject:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+  {
+    name: "the pill of its grade",
+    mockup: { css: "button.nt-grade-pill" },
+    app: { css: "button.nt-grade-pill" },
+    followsText: "start",
+    differs: { what: ["height", "y", "radius"], by: TARGET_44 },
+  },
+  ...placed(device, [
+    popOver("the grades of the course", "Grades of Olympiad tasks"),
+    {
+      name: "the grade shown, ticked",
+      mockup: { css: 'button.nt-grade-opt[aria-selected="true"]' },
+      app: { css: 'button.nt-grade-opt[aria-pressed="true"]' },
+    },
+    {
+      name: "the number of the grade not connected",
+      mockup: { css: '.nt-grade-num[data-off="true"]' },
+      app: { css: '.nt-grade-num[data-off="true"]' },
+    },
+    {
+      name: "Connect grades in Subjects",
+      mockup: { css: "button.nt-grades-link" },
+      app: { css: "button.nt-grades-link" },
+    },
+  ]),
+];
+
+/** The course's mark Evolving on Home, and what it means, open from it. */
+const HOME_EVOLVING = (device: Device): readonly Region[] => [
+  {
+    name: "the mark Evolving",
+    mockup: { css: 'button.nt-subject-kind[data-kind="evolving"]' },
+    app: { css: 'button.nt-subject-kind[data-kind="evolving"]' },
+    followsText: "start",
+  },
+  ...placed(device, [
+    differing(popOver("what Evolving means", "Evolving"), ["height"], `Got it is ${TARGET_44}`),
+    {
+      name: "its badge, the sparkle",
+      mockup: { css: '.nt-kind-badge[data-kind="evolving"]' },
+      app: { css: '.nt-kind-badge[data-kind="evolving"]' },
+    },
+    {
+      name: "Got it",
+      mockup: { css: "button.nt-kind-ok" },
+      app: { css: "button.nt-kind-ok" },
+      differs: { what: ["y", "height", "radius"], by: TARGET_44 },
+    },
+  ]),
+];
+
+/** The course's card in Subjects, across the width, a row a grade. */
+const SUBJECTS_COURSE: readonly Region[] = [
+  {
+    name: "the heading",
+    mockup: { css: 'h1:text-is("Subjects")' },
+    app: { role: "heading", name: "Subjects" },
+    followsText: "start",
+  },
+  {
+    name: "the course's card",
+    mockup: { css: "article.nt-course" },
+    app: { css: "li.nt-course" },
+    differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
+  },
+  {
+    name: "its line",
+    mockup: { css: ".nt-course-line" },
+    app: { css: ".nt-course-line" },
+    followsText: "start",
+  },
+  {
+    name: "the row of grade 1",
+    mockup: { css: ".nt-course-row:first-child" },
+    app: { css: ".nt-course-row:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+  {
+    name: "its Connected",
+    mockup: { css: ".nt-course-row:first-child .nt-course-on" },
+    app: { css: ".nt-course-row:first-child .nt-course-on" },
+    followsText: "end",
+    differs: { what: ["x"], by: `its About beside it is ${TARGET_44}` },
+  },
+  {
+    name: "Connect of grade 6",
+    mockup: { css: "button.nt-course-btn.nt-course-sm" },
+    app: { css: "button.nt-course-connect" },
+    followsText: "end",
+    differs: {
+      what: ["x", "y", "height", "radius"],
+      by: `${TARGET_44}, and so are the rows above it`,
+    },
+  },
+];
+
+/** Connect of grade 6, open from its row: what it brings, then Connect and Not now. */
+const COURSE_CONNECT = (device: Device): readonly Region[] =>
+  placed(device, [
+    popOver("connecting grade 6", "Connect Grade 6", "Connect grade 6"),
+    {
+      name: "Connect",
+      mockup: { css: ".nt-course-pop button.nt-course-btn:not(.nt-course-ghost)" },
+      app: { css: ".nt-connect-acts button:first-child" },
+      followsText: "start",
+    },
+    {
+      name: "Not now",
+      mockup: { css: ".nt-course-pop button.nt-course-ghost" },
+      app: { css: ".nt-connect-acts button:last-child" },
+      followsText: "start",
+    },
+  ]);
+
 /** A module's skill map in the mockup's frame, the map itself a line: skill-map draws it. */
 function skillMap(title: string) {
   return () =>
@@ -3025,6 +3248,35 @@ const SCREENS: readonly Compared[] = [
       ],
     }),
   ),
+  ...DEVICES.flatMap((device): Compared[] => [
+    {
+      state: "home-course",
+      devices: [device],
+      draw: homeCourse,
+      settle: () =>
+        userEvent.click(screen.getByRole("button", { name: "Grade 3: choose the grade" })),
+      regions: HOME_COURSE(device),
+    },
+    {
+      state: "home-evolving",
+      devices: [device],
+      draw: homeCourse,
+      settle: () =>
+        userEvent.click(
+          screen.getByRole("button", { name: "Evolving: AI runs this course. What it means" }),
+        ),
+      regions: HOME_EVOLVING(device),
+    },
+    {
+      state: "subjects-course-connect",
+      devices: [device],
+      draw: subjectsCourse,
+      settle: () =>
+        userEvent.click(screen.getByRole("button", { name: "Connect", description: "Grade 6" })),
+      regions: COURSE_CONNECT(device),
+    },
+  ]),
+  { state: "subjects-course", draw: subjectsCourse, regions: SUBJECTS_COURSE },
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.

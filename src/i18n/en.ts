@@ -455,6 +455,27 @@ export const en = {
   "home.sheet-squares": "The squares under the title are tasks: green solved, grey not yet",
   "home.sheet-ai": "AI checks the solution",
   "home.sheet-skills": "Solved tasks mark no skill mastered",
+  /**
+   * A course on Home: the pill of the grade shown and its pop-over, the course's grades — those
+   * connected, how much of each is mastered, the profile's own; those not, which lead to Subjects.
+   */
+  "home.grade-pick": "{grade}: choose the grade",
+  "home.grades": "Grades of {course}",
+  "home.grade-yours": "your grade",
+  "home.grade-off": "Not connected",
+  "home.grades-link": "Connect grades in Subjects",
+  /** Under a course's title, after how much of the grade shown is mastered. */
+  "home.course-more": plural({ one: "{count} more grade", other: "{count} more grades" }),
+  /** The legend of a course's squares: the skills of the grade shown. */
+  "home.dots-grade": "Skills of grade {grade}",
+  /** The mark of a course AI runs, the name of its button, and its pop-over. */
+  "home.evolving": "Evolving",
+  "home.evolving-what": "{kind}: AI runs this course. What it means",
+  "home.evolving-sub": "AI runs this course, and it changes over time",
+  "home.evolving-tasks": "AI writes the tasks from the idea of each topic, so they do not repeat",
+  "home.evolving-improves":
+    "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
+  "home.evolving-check": "Whether a solution is right, a program checks, not AI",
   /** The legend of a card's squares, opened from them: of its skills, then of the tasks on the sheet. */
   "home.dots-skills": "The module's skills",
   "home.dots-skills-sub": plural({
@@ -602,6 +623,27 @@ export const en = {
   "subjects.in-progress": "{count} in progress",
   /** Beside Connect: how many skills the module has. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),
+  /**
+   * A course in Subjects: the line under its title, About the course, a row a grade — its version
+   * and skills —, and the pop-over that connects a grade: what it teaches, that AI writes its tasks,
+   * its version, authors and license, Connect and Not now.
+   */
+  "subjects.course-line": "{subject} · {grades} · {connected} of {count} connected",
+  "subjects.course-about": "About the course",
+  "subjects.about-course": "Course",
+  "subjects.about-grades": "Grades",
+  "subjects.grade-row": "Version {version} · {skills}",
+  "subjects.grade-version": "Version {version}",
+  "subjects.connect-grade": "Connect grade {grade}",
+  "subjects.connect-sub": "{course} · not connected",
+  "subjects.connect-teaches": plural({
+    one: "{count} skill, lessons and tasks for grade {grade}",
+    other: "{count} skills, lessons and tasks for grade {grade}",
+  }),
+  "subjects.connect-lessons": "Lessons and tasks for grade {grade}",
+  "subjects.connect-ai": "AI writes the tasks, and the course improves itself",
+  "subjects.connect-made": "Version {version} · {authors} · {license}",
+  "subjects.not-now": "Not now",
   /**
    * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
    * that spec holds for every package, which the skill map shows too.

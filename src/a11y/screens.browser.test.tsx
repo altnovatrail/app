@@ -74,9 +74,10 @@ import { moduleMapRoute, SkillMapRoute } from "../skills/SkillMapScreen.tsx";
 import { addProfile } from "../storage/profile.ts";
 import { addDatabase, setAccount } from "../storage/registry.ts";
 import { PROFILE_SCHEMA, profileDatabase } from "../storage/schema.ts";
+import type { CourseInfo } from "../subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../subjects/LessonsScreen.tsx";
 import { HomeScreen } from "../subjects/MySubjects.tsx";
-import type { ModuleAbout, SkillList } from "../subjects/modules.ts";
+import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts";
 import { CatalogScreen } from "../subjects/SubjectsPage.tsx";
 import type { SkillCounts } from "../subjects/states.ts";
 import {
@@ -100,6 +101,44 @@ const OWNER = create(ProfileSchema, {
   pseudonym: "Ёжик",
   ageCategory: "adult",
 });
+
+/** A course of two grades, the first connected, and the card of its module. */
+const A11Y_COURSE: CourseInfo = {
+  courseId: "novatrail/olympiad-tasks",
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description: "Tasks of olympiads, a module a grade.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: [1, 2].map((grade) => ({ grade, moduleId: `novatrail/olympiad-tasks-${grade}` })),
+};
+const COURSE_CARDS: ModuleCard[] = [
+  {
+    moduleId: "novatrail/olympiad-tasks-1",
+    digest: "sha256:1",
+    title: "Olympiad tasks, grade 1",
+    language: "en",
+    skills: {
+      mastered: 3,
+      "time-to-review": 1,
+      "in-progress": 2,
+      "ready-to-start": 1,
+      locked: 4,
+      "feedback-by-criteria": 0,
+      "not-assessed": 0,
+    },
+    about: {
+      subject: "mathematics",
+      ageCategories: ["under_13"],
+      grades: [1],
+      version: "1.0.0",
+      authors: ["The NovaTrail authors"],
+      license: "Apache-2.0",
+    },
+    lesson: null,
+  },
+];
 
 /** The owner chosen, as the gate gives the learner's screens. */
 const CHOSEN = {
@@ -906,6 +945,26 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       await expect.element(page.getByRole("dialog")).toBeVisible();
     },
   ],
+  [
+    "Home with a course, the list of its grades open",
+    () => (
+      <LearnerProvider value={CHOSEN}>
+        <HomeScreen connected={COURSE_CARDS} courses={[A11Y_COURSE]} />
+      </LearnerProvider>
+    ),
+    async () => {
+      await pressByKey("button.nt-grade-pill");
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
+  [
+    "Home with a course, its mark Evolving open",
+    () => <HomeScreen connected={COURSE_CARDS} courses={[A11Y_COURSE]} />,
+    async () => {
+      await pressByKey('button.nt-subject-kind[data-kind="evolving"]');
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
   ["the camera of a task from paper", () => <Camera onPhoto={() => {}} onClose={() => {}} />],
   [
     "the pick of a task from paper, a frame found and one drawn, the tutor's button in its bar",
@@ -1413,6 +1472,31 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
+    "Subjects with a course, the Connect of a grade open",
+    () => (
+      <CatalogScreen
+        connected={COURSE_CARDS}
+        catalog={[
+          ...COURSE_CARDS,
+          {
+            moduleId: "novatrail/olympiad-tasks-2",
+            digest: D2,
+            title: "Olympiad tasks, grade 2",
+            about: CATALOG_ABOUT,
+            skillList: CATALOG_SKILLS,
+          },
+        ]}
+        courses={[A11Y_COURSE]}
+        onConnect={() => {}}
+        onDisconnect={() => {}}
+      />
+    ),
+    async () => {
+      await userEvent.click(document.querySelector("button.nt-course-connect") as HTMLElement);
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
+  [
     "Subjects with none connected and an empty catalog",
     () => (
       <CatalogScreen connected={[]} catalog={[]} onConnect={() => {}} onDisconnect={() => {}} />
@@ -1429,6 +1513,15 @@ const LANGUAGES: readonly [string, Language, typeof WORDS.en][] = [
 afterEach(async () => {
   await page.viewport(1024, 768);
 });
+
+/**
+ * Presses a button by the keyboard: a click would move the pointer, and a pointer left over a card's
+ * squares opens their legend on hover, which Firefox does even while the pointer stands still.
+ */
+async function pressByKey(selector: string): Promise<void> {
+  (document.querySelector(selector) as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+}
 
 /** A pattern of the words of a text, any space or none between its letters. */
 function spaced(text: string): string {

@@ -5,6 +5,8 @@
 // connected, each a card with its title in its own explanation language, the states of its skills
 // counted by the rule of skill-map's map, the mark "in order" of a chain, the way to its map, and
 // its two ways in (HomeCard.tsx): its lesson, shut while the lessons are remade, and its tasks.
+// A course comes first, one card for its grades connected, showing one: the grade chosen last on
+// this device, which the profile's database keeps, else the profile's own grade, else the lowest.
 // There is no card of what comes next: each module starts on its own. Solve with an attempt of the module open goes on with it; with an
 // attempt of another open, which a choice closes, a question says so first. The tutor time is the
 // frame's, its ring at the top right (TutorTime.tsx). The catalog, connecting and the licenses
@@ -13,6 +15,7 @@
 // of the top right (Shell.tsx). It is drawn as the mockup's `home`.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLearner } from "../account/AccountGate.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
@@ -32,7 +35,9 @@ import { paperModuleRoute } from "../paper/module.ts";
 import { usePaper } from "../paper/PaperContext.tsx";
 import { YourPages } from "../paper/YourPages.tsx";
 import type { Device } from "../storage/device.ts";
+import { addProfile, openProfile } from "../storage/profile.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
+import { type CourseInfo, connectedGrades, gradeShown, grouped } from "./courses.ts";
 import { HomeCard, ModeShapes } from "./HomeCard.tsx";
 import { byTitle, type ModuleCard } from "./modules.ts";
 import { openModuleOf } from "./openModule.ts";
@@ -42,6 +47,12 @@ import { useModules } from "./useModules.ts";
 export interface HomeScreenProps {
   /** The modules connected, as cards; none while they come. */
   readonly connected: readonly ModuleCard[] | undefined;
+  /** The courses of the profile's catalog: a course with a grade connected is one card. */
+  readonly courses?: readonly CourseInfo[] | undefined;
+  /** The grade of each course chosen last on this device, by course ID. */
+  readonly grades?: ReadonlyMap<string, number>;
+  /** Another grade of a course chosen to be shown. */
+  readonly onGrade?: (courseId: string, grade: number) => void;
   /** What the lists came to, when they did not answer. */
   readonly failure?: Failure;
   /** Asks for the lists again: offered when the names of some modules did not come. */
@@ -63,6 +74,9 @@ export interface HomeScreenProps {
 /** The screen itself, from what its container has read. */
 export function HomeScreen({
   connected,
+  courses,
+  grades,
+  onGrade,
   failure,
   onRetry,
   onSolve,
@@ -78,7 +92,38 @@ export function HomeScreen({
   const connectedId = useId();
   const picker = useRef<HTMLInputElement>(null);
   const compare = useMemo(() => collator(language).compare, [language]);
-  const mine = connected === undefined ? undefined : byTitle(connected, compare);
+  const profileGrade = useLearner()?.learner.grade;
+  const groups = connected === undefined ? undefined : grouped(courses ?? [], connected);
+  const mine = groups === undefined ? undefined : byTitle(groups.connected, compare);
+  // A course with a grade connected, one card showing one grade, by the courses' titles.
+  const own = [...(groups?.courses ?? [])]
+    .sort((a, b) => compare(a.course.title, b.course.title))
+    .flatMap(({ course, grades: all }) => {
+      const on = connectedGrades({ course, grades: all }).flatMap(({ grade, card }) =>
+        card === undefined ? [] : [{ grade, card }],
+      );
+      const grade = gradeShown(
+        on.map((each) => each.grade),
+        grades?.get(course.courseId),
+        profileGrade,
+      );
+      const shown = on.find((each) => each.grade === grade);
+      if (grade === undefined || shown === undefined) return [];
+      const offered = all.filter((each) => !each.connected).map((each) => each.grade);
+      return [
+        {
+          card: shown.card,
+          frame: {
+            course,
+            grade,
+            connected: on,
+            offered,
+            ...(profileGrade === undefined ? {} : { profileGrade }),
+            onGrade: (chosen: number) => onGrade?.(course.courseId, chosen),
+          },
+        },
+      ];
+    });
   const unnamed = connected?.some((card) => card.unnamed === true) === true;
   return (
     <Screen title={words.text("home.screen")} layout="reference" unseen>
@@ -162,10 +207,20 @@ export function HomeScreen({
           failure === undefined ? (
             <CardsLoading />
           ) : null
-        ) : mine.length === 0 ? (
+        ) : mine.length === 0 && own.length === 0 ? (
           <p>{words.text("subjects.none")}</p>
         ) : (
           <ul className="nt-subjects">
+            {own.map(({ card, frame }) => (
+              <HomeCard
+                key={frame.course.courseId}
+                card={card}
+                course={frame}
+                onSolve={() => onSolve?.(card)}
+                onTaskSkill={(skill) => onTaskSkill?.(card, skill)}
+                note={noteOf?.(card)}
+              />
+            ))}
             {mine.map((card) => (
               <HomeCard
                 key={card.moduleId}
@@ -273,8 +328,9 @@ export function MySubjects({
   const { words } = useLanguage();
   const open = useAttempt()?.attemptId;
   const paper = usePaper();
-  const modules = useModules(profileId, false);
+  const modules = useModules(profileId, false, true);
   const connected = useLessonTiles(api, profileId, modules.connected);
+  const [grades, onGrade] = useCourseGrades(profileId, device);
   // The module of the attempt open, by which Solve on its card goes on with it.
   const [openModule, setOpenModule] = useState<string | undefined>(undefined);
   useEffect(() => {
@@ -382,6 +438,9 @@ export function MySubjects({
   return (
     <HomeScreen
       connected={connected}
+      courses={modules.courses}
+      grades={grades}
+      onGrade={onGrade}
       onRetry={modules.retry}
       onSolve={onSolve}
       onTaskSkill={onTaskSkill}
@@ -393,4 +452,46 @@ export function MySubjects({
         : { pages: <YourPages profileId={profileId} device={device} /> })}
     />
   );
+}
+
+/**
+ * The grade of each course chosen last, as the profile's database on this device keeps it; with no
+ * device, the screen's own. A choice made shows at once and is kept after.
+ */
+function useCourseGrades(
+  profileId: string,
+  device: Device | undefined,
+): [ReadonlyMap<string, number>, (courseId: string, grade: number) => void] {
+  const [grades, setGrades] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    setGrades(new Map());
+    if (device === undefined) return;
+    let current = true;
+    openProfile(device, profileId)
+      .then((profile) => profile?.courseGrades())
+      .then(
+        (kept) => {
+          // A choice made while the database was read stands over what it kept.
+          if (current && kept !== undefined) setGrades((held) => new Map([...kept, ...held]));
+        },
+        () => {},
+      );
+    return () => {
+      current = false;
+    };
+  }, [device, profileId]);
+  const choose = useCallback(
+    (courseId: string, grade: number) => {
+      setGrades((held) => new Map(held).set(courseId, grade));
+      if (device === undefined) return;
+      void (async () => {
+        const profile =
+          (await openProfile(device, profileId).catch(() => undefined)) ??
+          (await addProfile(device, profileId).catch(() => undefined));
+        await profile?.chooseGrade(courseId, grade);
+      })();
+    },
+    [device, profileId],
+  );
+  return [grades, choose];
 }

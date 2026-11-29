@@ -22,6 +22,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import {
   type ConnectedModuleSchema,
+  type CourseSchema,
   ModuleService,
 } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import {
@@ -38,6 +39,7 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
@@ -46,6 +48,7 @@ import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
 import { openCache } from "../storage/cache.ts";
+import { openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { memoryDevice } from "../test/device.ts";
@@ -59,6 +62,28 @@ const PHYSICS = "novatrail/physics";
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D0 = `sha256:${"0".repeat(64)}`;
+/** The course of three grades, and the packages of their modules. */
+const COURSE_ID = "novatrail/olympiad-tasks";
+const GRADES = [1, 2, 3].map((grade) => `novatrail/olympiad-tasks-${grade}`) as [
+  string,
+  string,
+  string,
+];
+const [G1, G2, G3] = [3, 4, 5].map((n) => `sha256:${String(n).repeat(64)}`) as [
+  string,
+  string,
+  string,
+];
+const COURSE = {
+  courseId: COURSE_ID,
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description: "Tasks of olympiads, a module a grade.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: GRADES.map((moduleId, n) => ({ grade: n + 1, moduleId })),
+};
 
 const LEARNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
 
@@ -80,6 +105,9 @@ function manifest(id: string, title: string, explanation: string) {
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
   [D1]: manifest(MATH, "Olympiad maths", "en"),
   [D2]: manifest(PHYSICS, "Физика", "ru"),
+  [G1]: manifest(GRADES[0], "Olympiad tasks, grade 1", "en"),
+  [G2]: manifest(GRADES[1], "Olympiad tasks, grade 2", "en"),
+  [G3]: manifest(GRADES[2], "Olympiad tasks, grade 3", "en"),
 };
 
 function refused(code: Code, cause: Cause): ConnectError {
@@ -93,8 +121,14 @@ type Connected = MessageInitShape<typeof ConnectedModuleSchema>;
 interface Setup {
   /** Subjects, the catalog's page, in place of Home. */
   page?: "subjects";
+  /** The device Home keeps its choices on; none gives Home none. */
+  device?: ReturnType<typeof memoryDevice>["device"];
+  /** The profile's own grade. */
+  grade?: number;
   connected?: Connected[];
   catalog?: { moduleId: string; packageDigest: string }[];
+  /** What ListCourses gives. */
+  courses?: MessageInitShape<typeof CourseSchema>[];
   list?: () => void;
   connect?: (moduleId: string) => void | Promise<void>;
   /** Called on each manifest asked for; throwing makes it fail. */
@@ -124,7 +158,7 @@ interface Setup {
 }
 
 async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
-  const { device } = memoryDevice();
+  const device = setup.device ?? memoryDevice().device;
   await setAccount(device, "account-1");
   await setup.seed?.(device);
   let connected = setup.connected ?? [];
@@ -140,6 +174,10 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
       listCatalog(request) {
         asked.push(`catalog ${request.profileId}`);
         return { modules: setup.catalog ?? [] };
+      },
+      listCourses(request) {
+        asked.push(`courses ${request.profileId}`);
+        return { courses: setup.courses ?? [] };
       },
       async connectModule(request) {
         asked.push(`connect ${request.moduleId}`);
@@ -264,6 +302,22 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
           >
             {setup.page === "subjects" ? (
               <SubjectsPage profileId={LEARNER.profileId} />
+            ) : setup.device !== undefined ? (
+              <LearnerProvider
+                value={{
+                  learner: create(ProfileSchema, {
+                    ...LEARNER,
+                    ...(setup.grade === undefined ? {} : { grade: setup.grade }),
+                  }),
+                  switchLearner: () => {},
+                  signOut: () => {},
+                  openLegal: () => {},
+                  onSaved: () => {},
+                  onFailed: () => {},
+                }}
+              >
+                <MySubjects profileId={LEARNER.profileId} device={device} />
+              </LearnerProvider>
             ) : setup.runs === undefined ? (
               <MySubjects profileId={LEARNER.profileId} />
             ) : (
@@ -339,7 +393,7 @@ describe("Home", () => {
   it("drops the list of a screen gone before it came, and reads no catalog", async () => {
     const { unmount, asked } = await renderSubjects({});
     unmount();
-    await vi.waitFor(() => expect(asked).toEqual(["list p1"]));
+    await vi.waitFor(() => expect(asked).toEqual(["list p1", "courses p1"]));
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
@@ -401,7 +455,9 @@ describe("Subjects", () => {
     // A press the browser lets through, as a screen reader's would: aria-disabled does not stop it.
     (await card("Физика")).getByRole("button", { name: "Connect" }).click();
     answer();
-    await vi.waitFor(() => expect(asked).toEqual(["list p1", "catalog p1", `connect ${MATH}`]));
+    await vi.waitFor(() =>
+      expect(asked).toEqual(["list p1", "catalog p1", "courses p1", `connect ${MATH}`]),
+    );
   });
 
   it("names a module by its ID when its manifest did not come, and asks again on a retry", async () => {
@@ -498,6 +554,7 @@ describe("Subjects", () => {
     expect(asked.filter((call) => !call.startsWith("map "))).toEqual([
       "list p1",
       "catalog p1",
+      "courses p1",
       `connect ${MATH}`,
       `disconnect ${MATH}`,
     ]);
@@ -1060,5 +1117,162 @@ describe("Subjects while its lists are read", () => {
     rerender(screenOf({ connected: [], catalog: [] }));
     expect(screen.getByRole("heading", { level: 2, name: "Connected · 0" })).toBeTruthy();
     expectLoaded(document);
+  });
+});
+
+describe("a course", () => {
+  const grades = (catalog: string[]) =>
+    catalog.map((digest) => ({
+      moduleId: GRADES[[G1, G2, G3].indexOf(digest)] as string,
+      packageDigest: digest,
+    }));
+
+  it("is one card on Home for its grades connected: the profile's grade, then the one chosen, kept on the device", async () => {
+    const { device } = memoryDevice();
+    const setup: Setup = {
+      device,
+      grade: 3,
+      connected: [...grades([G1, G3]), { moduleId: MATH, packageDigest: D1 }],
+      courses: [COURSE],
+    };
+    const first = await renderSubjects(setup);
+    const course = await card("Olympiad tasks");
+    // The course comes first, and its grades have no card of their own.
+    const titles = () =>
+      screen.getAllByRole("article").map((article) => article.getAttribute("aria-labelledby"));
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Olympiad tasks",
+      "Olympiad maths",
+    ]);
+    expect(titles()).toHaveLength(2);
+    await userEvent.click(course.getByRole("button", { name: "Grade 3: choose the grade" }));
+    const list = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+    expect(within(list).getByRole("button", { name: /^3 Grade 3/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      within(list).getByRole("button", {
+        name: /Grade 2.*Not connected/,
+        description: "Connect grades in Subjects",
+      }),
+    ).toBeVisible();
+    await userEvent.click(within(list).getByRole("button", { name: /^1 Grade 1/ }));
+    expect(await course.findByRole("button", { name: "Grade 1: choose the grade" })).toBeVisible();
+    await vi.waitFor(async () =>
+      expect(await (await openProfile(device, "p1"))?.courseGrades()).toEqual(
+        new Map([[COURSE_ID, 1]]),
+      ),
+    );
+    // Nothing of the choice goes to api.
+    expect(first.asked.filter((call) => !/^(map|lessons) /.test(call))).toEqual([
+      "list p1",
+      "courses p1",
+    ]);
+    first.unmount();
+
+    // Home again on the same device: the grade chosen, not the profile's.
+    await renderSubjects(setup);
+    expect(
+      await (await card("Olympiad tasks")).findByRole("button", {
+        name: "Grade 1: choose the grade",
+      }),
+    ).toBeVisible();
+  });
+
+  it("is one card on Subjects, a row a grade, which connects a grade after asking and disconnects one", async () => {
+    const { asked } = await renderSubjects({
+      page: "subjects",
+      connected: grades([G1]),
+      catalog: [...grades([G1, G2, G3]), { moduleId: MATH, packageDigest: D1 }],
+      courses: [COURSE],
+      tiers: { [G2]: { a: 1 } },
+      graphs: { [G2]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
+    });
+    const mine = within(await screen.findByRole("region", { name: "Connected · 1" }));
+    const course = within(await mine.findByRole("article", { name: "Olympiad tasks" }));
+    expect(course.getByText("Mathematics · Grades 1–3 · 1 of 3 connected")).toBeVisible();
+    expect(course.getByText("Tasks of olympiads, a module a grade.")).toHaveAttribute("lang", "en");
+    expect(course.getByRole("button", { name: /^Evolving/ })).toBeVisible();
+    // The grades are rows of the course, not cards of the catalog.
+    const more = within(screen.getByRole("region", { name: "More on this server" }));
+    expect(more.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Olympiad maths",
+    ]);
+    const rows = course.getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector(".nt-course-row-name")?.textContent)).toEqual([
+      "Grade 1",
+      "Grade 2",
+      "Grade 3",
+    ]);
+    expect(within(rows[0] as HTMLElement).getByText("Connected")).toBeVisible();
+    expect(
+      await within(rows[1] as HTMLElement).findByText("Version 1.0.0 · 1 skill"),
+    ).toBeVisible();
+    expect(within(rows[2] as HTMLElement).getByText("Version 1.0.0")).toBeVisible();
+
+    // About the course: its ID, version, grades and language.
+    await userEvent.click(course.getByRole("button", { name: "About the course" }));
+    const about = screen.getByRole("dialog", { name: "About the course" });
+    for (const fact of [COURSE_ID, "1.0.0", "Grades 1–3", "English"]) {
+      expect(within(about).getByText(fact)).toBeVisible();
+    }
+    await userEvent.keyboard("{Escape}");
+
+    // Connect asks first, and Not now connects nothing.
+    const connect = course.getByRole("button", { name: "Connect", description: "Grade 2" });
+    await userEvent.click(connect);
+    let ask = screen.getByRole("dialog", { name: "Connect grade 2" });
+    for (const line of [
+      "Olympiad tasks · not connected",
+      "1 skill, lessons and tasks for grade 2",
+      "AI writes the tasks, and the course improves itself",
+      "Version 1.0.0 · The NovaTrail authors · Apache-2.0",
+    ]) {
+      expect(within(ask).getByText(line)).toBeVisible();
+    }
+    await userEvent.click(within(ask).getByRole("button", { name: "Not now" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(asked.some((call) => call.startsWith("connect"))).toBe(false);
+    await userEvent.click(connect);
+    ask = screen.getByRole("dialog", { name: "Connect grade 2" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Connect" }));
+    await vi.waitFor(() => expect(asked).toContain(`connect ${GRADES[1]}`));
+    // The course is still one of the connected, and the focus is on the grade's ⋯.
+    expect(await screen.findByText("Mathematics · Grades 1–3 · 2 of 3 connected")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Connected · 1" })).toBeTruthy();
+    const second = course.getAllByRole("listitem")[1] as HTMLElement;
+    const dots = within(second).getByRole("button", { name: "About the module" });
+    expect(dots).toHaveAccessibleDescription("Grade 2");
+    await vi.waitFor(() => expect(document.activeElement).toBe(dots));
+
+    await userEvent.click(dots);
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "About the module" })).getByRole("button", {
+        name: "Disconnect",
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toContain(`disconnect ${GRADES[1]}`));
+    const again = await course.findByRole("button", { name: "Connect", description: "Grade 2" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("stands among the others on Subjects with no grade connected, and is no card on Home", async () => {
+    // api gives the grades whose module is in the catalog.
+    const two = { ...COURSE, grades: COURSE.grades.slice(0, 2) };
+    await renderSubjects({ page: "subjects", catalog: grades([G1, G2]), courses: [two] });
+    expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
+    const more = within(screen.getByRole("region", { name: "More on this server" }));
+    expect(
+      within(await more.findByRole("article", { name: "Olympiad tasks" })).getByText(
+        "Mathematics · Grades 1–2 · 0 of 2 connected",
+      ),
+    ).toBeVisible();
+  });
+
+  it("is no card on Home with no grade connected", async () => {
+    await renderSubjects({ device: memoryDevice().device, courses: [COURSE] });
+    expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
+    expect(screen.queryByRole("article", { name: "Olympiad tasks" })).toBeNull();
   });
 });

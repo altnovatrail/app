@@ -139,6 +139,12 @@ export const TABLE: Readonly<Record<string, Value>> = {
   engine: { base: "autorenew", filled: false, mirrored: false },
   sheet: { base: "description", filled: false, mirrored: false },
   chain: { base: "keyboard-double-arrow-right", filled: false, mirrored: true },
+  // A course: the sparkle of its mark Evolving, drawn filled in the mark's gradient; in its
+  // pop-overs, the course improving itself and what a grade teaches; About the course in Subjects.
+  evolving: { base: "auto-awesome", filled: true, mirrored: false },
+  improves: { base: "upgrade", filled: false, mirrored: false },
+  "grade-teaches": { base: "school", filled: false, mirrored: false },
+  "about-course": { base: "info", filled: false, mirrored: false },
   // Grown-up mode of the tutor on a task from paper: a key in the panel's head, filled while the
   // mode is on; the grown-ups' PIN it asks, a padlock over its keypad, whose delete key is a
   // backspace that points the way the line runs back.

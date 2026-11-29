@@ -107,6 +107,16 @@
   /* A skill with a rubric, and the sign of an essay's feedback: 6.76:1 on its tint #f7f0fc. */
   --nt-rubric: #7a2ea8;
   /*
+   * A course AI runs, the mark Evolving: purple text on its tint, apart from the blue of
+   * Adaptive, the stops of its sparkle's gradient, a mark against the tint and a card, and the
+   * ring of the mark while its pop-over is open.
+   */
+  --nt-evolving: #5b2fb0;
+  --nt-evolving-tint: #f1ebfd;
+  --nt-evo-from: #8b5cf6;
+  --nt-evo-to: #2f7bf6;
+  --nt-evolving-ring: #7c4ddb;
+  /*
    * The card of tasks from paper: the mockup's gradient #ff9f0a → #ff5e3a → #ff375f, as bright as
    * white on it allows, since white on the mockup's misses 4.5:1 — 2.06 at its start; white holds
    * 4.53 at the least.
@@ -2614,6 +2624,167 @@ button.nt-subject-kind {
   background: #f6ecfc;
   color: var(--nt-rubric);
 }
+/*
+ * A course: its mark Evolving, purple beside the blue Adaptive, its sparkle in a gradient; on
+ * Home the grade it shows behind a grey pill, and the pop-over of its grades.
+ */
+.nt-subject-kind[data-kind="evolving"],
+.nt-kind-badge[data-kind="evolving"] {
+  background: var(--nt-evolving-tint);
+  color: var(--nt-evolving);
+}
+.nt-kind-sign[data-kind="evolving"] {
+  color: var(--nt-evolving);
+}
+button.nt-subject-kind[data-kind="evolving"][aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--nt-evolving-ring);
+}
+.nt-evo-from {
+  stop-color: var(--nt-evo-from);
+}
+.nt-evo-to {
+  stop-color: var(--nt-evo-to);
+}
+@media (forced-colors: active) {
+  .nt-sparkle path {
+    fill: currentColor;
+  }
+}
+/*
+ * A small button of a course — the pill of the grade, Got it, a grade's Connect — draws the mockup's
+ * pill and keeps a target of 44: a transparent border above and below makes up the height, and a
+ * margin as deep gives that room back to the line.
+ */
+button.nt-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: -0.4375rem;
+  padding: 0 0.5rem 0 0.75rem;
+  border: 0;
+  border-block: 0.4375rem solid transparent;
+  border-radius: var(--nt-radius-round);
+  background: #f2f2f7;
+  background-clip: padding-box;
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  cursor: pointer;
+}
+.nt-grade-chev {
+  display: inline-flex;
+  font-size: 1.125rem;
+}
+button.nt-grade-pill[aria-expanded="true"] {
+  background-color: rgba(0, 113, 227, 0.1);
+  color: var(--nt-accent-text);
+}
+@media (width >= 600px) {
+  dialog.nt-grades {
+    inline-size: min(21.25rem, calc(100vw - 2rem));
+  }
+}
+@media (width >= 600px) {
+  dialog.nt-grades .nt-pop-body {
+    padding: 0.5625rem;
+  }
+}
+.nt-grades .nt-pop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.nt-grades-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+button.nt-grade-opt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+/* The grade shown is told by its tick, not by the underline of a button pressed. */
+button.nt-grade-opt[aria-pressed="true"] {
+  background: #f2f7ff;
+  text-decoration: none;
+}
+.nt-grade-num {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.5625rem;
+  background: linear-gradient(135deg, #64d2ff 0%, #0a84ff 100%);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-grade-num[data-off="true"] {
+  border: 2px dashed #8bb8ee;
+  background: transparent;
+  color: var(--nt-accent-text);
+}
+.nt-grade-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-grade-name {
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-grade-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+}
+.nt-grade-tick {
+  display: inline-flex;
+  color: var(--nt-accent-text);
+  font-size: 1.125rem;
+}
+hr.nt-grades-sep {
+  block-size: 1px;
+  margin: 0.125rem 0.625rem;
+  border: 0;
+  background: #f2f2f7;
+}
+button.nt-grades-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.625rem 0.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  cursor: pointer;
+}
+.nt-grades-chev {
+  display: inline-flex;
+  font-size: 1.25rem;
+}
 p.nt-subject-stat {
   margin: 0;
   color: var(--nt-text-muted);
@@ -3219,6 +3390,169 @@ h2.nt-caps {
 }
 .nt-catalog-about > button {
   color: var(--nt-text-muted);
+}
+/*
+ * A course's card of Subjects, across the grid: its head as a module's, what it is, and a row a
+ * grade — its number in a tile of 40, dashed while not connected, its version and skills,
+ * Connected or Connect, and ⋯ —; Connect asks first in a pop-over above the row.
+ */
+.nt-reference .nt-card.nt-course {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1.25rem 0.625rem;
+  border-radius: 1.375rem;
+}
+.nt-course > article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.nt-course-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+.nt-course .nt-course-head .nt-module-tile {
+  flex: none;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  margin: 0;
+  border-radius: 0.9375rem;
+}
+.nt-course .nt-course-head .nt-module-tile::before {
+  font-size: 1.375rem;
+}
+.nt-course-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding-block-start: 0.125rem;
+}
+.nt-course-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+/*
+ * The mark Evolving of a course in Subjects is the small pill of the kind beside it, and its target
+ * still 44: the transparent border above and below gives the height, and takes no room of the line.
+ */
+.nt-course-name > button.nt-subject-kind {
+  min-block-size: var(--nt-target);
+  margin-block: -0.5625rem;
+  border-block: 0.5625rem solid transparent;
+  background-clip: padding-box;
+}
+.nt-course .nt-course-connect {
+  flex: none;
+  margin-block: -0.25rem;
+  padding-inline: 0.875rem;
+  border-block: 0.25rem solid transparent;
+  border-radius: var(--nt-radius-round);
+  background-clip: padding-box;
+  white-space: nowrap;
+}
+.nt-card .nt-course-name > h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.nt-course p.nt-course-line {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-course p.nt-course-desc {
+  max-inline-size: 47.5rem;
+  margin: 0;
+  color: #3a3a3c;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.nt-course-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* On a narrow screen what a row takes wraps under its words before they get too narrow to read. */
+.nt-course-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0 0.625rem 0.25rem;
+  border-block-start: 1px solid #f2f2f7;
+}
+.nt-course-row:first-child {
+  border-block-start: 0;
+}
+.nt-course-num {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.6875rem;
+  background: linear-gradient(135deg, #64d2ff 0%, #0a84ff 100%);
+  color: var(--nt-on-fill);
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-course-num[data-off="true"] {
+  border: 2px dashed #8bb8ee;
+  background: transparent;
+  color: var(--nt-accent-text);
+}
+.nt-course-row-words {
+  display: flex;
+  flex: 1 1 5rem;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-course-row-name {
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-course-row-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+}
+.nt-course article p.nt-course-on {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--nt-correct);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-course-on-sign {
+  display: inline-flex;
+  font-size: 1.0625rem;
+}
+.nt-course-row .nt-catalog-about {
+  margin-block-start: 0;
+}
+.nt-connect-acts {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-connect-acts button {
+  font-size: 0.9375rem;
+}
+@media (width >= 600px) {
+  dialog.nt-kind-pop.nt-connect-pop {
+    inline-size: min(24rem, calc(100vw - 2rem));
+  }
 }
 .nt-module article p.nt-catalog-caps {
   margin: 0.875rem 0 0;
@@ -3962,14 +4296,21 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
  * The pop-over of a kind's mark, as the course's canvas: its badge of 40 in the kind's colours
  * beside its name and subtitle, four lines each with an icon or squares of 6, and "Got it".
  */
-dialog.nt-kind-pop {
-  max-inline-size: min(26.25rem, calc(100vw - 2rem));
+/* Below 600 it is the sheet of every pop-over, the whole width. */
+@media (width >= 600px) {
+  dialog.nt-kind-pop {
+    max-inline-size: min(26.25rem, calc(100vw - 2rem));
+  }
 }
 .nt-kind-pop .nt-pop-content {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  padding: 0.375rem;
+}
+@media (width >= 600px) {
+  .nt-kind-pop .nt-pop-content {
+    padding: 0.375rem;
+  }
 }
 .nt-kind-top {
   display: flex;
@@ -4038,11 +4379,13 @@ dialog.nt-kind-pop {
 }
 .nt-kind-ok {
   align-self: flex-start;
-  min-block-size: 2.25rem;
+  margin-block: -0.25rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 1.125rem;
+  border-block: 0.25rem solid transparent;
+  border-radius: var(--nt-radius-round);
   background: #e5f0ff;
+  background-clip: padding-box;
   color: #0066cc;
   font: inherit;
   font-size: 0.875rem;

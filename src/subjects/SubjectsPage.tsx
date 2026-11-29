@@ -8,7 +8,11 @@
 // mark "Connected" and its skill map; on another, Connect and how many skills it has. ⋯ at its top
 // right opens the rest of its manifest — the version, the authors, whom it is for, the explanation
 // language and the license, a fact and not a button — and Disconnect. The manifest has no words of
-// what a module teaches, so a card has none: its skills say it.
+// what a module teaches, so a card has none: its skills say it. A course is one card across the
+// width, first in the list of its grades connected, or else among the others: its kind, its mark
+// Evolving where AI runs it, its subject, grades and how many are connected, About the course,
+// what it is, and a row a grade — its version and skills, "Connected" and ⋯ on a connected one,
+// Connect on another, which asks first in a pop-over of what the grade teaches.
 import { type ReactNode, useId, useMemo } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
@@ -24,7 +28,9 @@ import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
-import { SkillDots } from "./HomeCard.tsx";
+import type { CourseInfo } from "./courses.ts";
+import { type CourseCard, gradeSpan, grouped } from "./courses.ts";
+import { KindMark, SkillDots, Sparkle } from "./HomeCard.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleAbout, type ModuleCard, type SkillList } from "./modules.ts";
 import { judged } from "./states.ts";
@@ -396,6 +402,309 @@ function Card({
   );
 }
 
+/** The kind of a course, by the module of its first grade with a card: none until it is known. */
+function courseKind(card: CourseCard): "sheet" | "rubric" | "sequential" | "adaptive" | undefined {
+  const first = card.grades.find((grade) => grade.card !== undefined)?.card;
+  if (first === undefined) return undefined;
+  if (first.sheet === true) return "sheet";
+  if (first.skillList === undefined) return undefined;
+  if (first.skillList.rubric) return "rubric";
+  return first.sequential === true ? "sequential" : "adaptive";
+}
+
+/** About the course: its ID, version, grades and explanation language. */
+function CourseAbout({
+  card,
+  describedBy,
+}: {
+  readonly card: CourseCard;
+  readonly describedBy: string;
+}) {
+  const { language, words } = useLanguage();
+  const { course } = card;
+  const facts: [string, ReactNode][] = [
+    [
+      words.text("subjects.about-course"),
+      <span key="id" lang="en">
+        {course.courseId}
+      </span>,
+    ],
+    [words.text("subjects.about-version"), course.version],
+    [words.text("subjects.about-grades"), gradesOf(card, words)],
+    [words.text("subjects.about-language"), nameOf(course.language, language)],
+  ];
+  return (
+    <PopOver
+      label={words.text("subjects.course-about")}
+      icon="about-course"
+      describedBy={describedBy}
+      popClassName="nt-about-pop"
+    >
+      <h2 className="nt-pop-heading">{words.text("subjects.course-about")}</h2>
+      <dl className="nt-facts">
+        {facts.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </PopOver>
+  );
+}
+
+/** The grades of a course, from the lowest to the highest. */
+function gradesOf(card: CourseCard, words: Words): string {
+  const { from, to } = gradeSpan(card.course);
+  return from === to
+    ? words.text("subjects.grade", { grade: from })
+    : words.text("subjects.grades", { from, to });
+}
+
+/**
+ * Connect of a grade not connected, and its pop-over: the grade, the course, what it teaches, that
+ * AI writes its tasks where it does, its version, authors and license, then Connect and Not now.
+ */
+function ConnectGrade({
+  course,
+  grade,
+  pending,
+  describedBy,
+  onConnect,
+}: {
+  /** The ID of the row's name, which describes the button. */
+  readonly describedBy: string;
+  readonly course: CourseCard["course"];
+  readonly grade: CourseCard["grades"][number];
+  readonly pending: boolean;
+  readonly onConnect: (moduleId: string) => void;
+}) {
+  const { language, words } = useLanguage();
+  const name = words.text("subjects.connect-grade", { grade: grade.grade });
+  const list = grade.card?.skillList;
+  const about = grade.card?.about;
+  return (
+    <PopOver
+      label={name}
+      describedBy={describedBy}
+      caption={
+        <>
+          <Icon value="add" />
+          {words.text("subjects.connect")}
+        </>
+      }
+      className="nt-icon-text nt-course-connect"
+      buttonData={{ "data-module": grade.moduleId, "data-action": "connect" }}
+      popClassName="nt-kind-pop nt-connect-pop"
+    >
+      {(close) => (
+        <>
+          <div className="nt-kind-top">
+            <span className="nt-course-num" aria-hidden="true">
+              {grade.grade}
+            </span>
+            <div>
+              <h2 className="nt-kind-name">
+                {words.text("subjects.grade", { grade: grade.grade })}
+              </h2>
+              <p className="nt-kind-sub">
+                {words.text("subjects.connect-sub", { course: course.title })}
+              </p>
+            </div>
+          </div>
+          <ul className="nt-kind-lines">
+            <li>
+              <span className="nt-kind-sign" aria-hidden="true">
+                <Icon value="grade-teaches" />
+              </span>
+              {list === undefined || list.count === 0
+                ? words.text("subjects.connect-lessons", { grade: grade.grade })
+                : words.text("subjects.connect-teaches", { count: list.count, grade: grade.grade })}
+            </li>
+            {course.evolving ? (
+              <li>
+                <span className="nt-kind-sign" data-kind="evolving" aria-hidden="true">
+                  <Sparkle />
+                </span>
+                {words.text("subjects.connect-ai")}
+              </li>
+            ) : null}
+            {about === undefined ? null : (
+              <li>
+                <span className="nt-kind-sign" aria-hidden="true">
+                  <Icon value="about-course" />
+                </span>
+                {words.text("subjects.connect-made", {
+                  version: about.version,
+                  authors: listFormat(language, { type: "conjunction" }).format(about.authors),
+                  license: about.license,
+                })}
+              </li>
+            )}
+          </ul>
+          <div className="nt-connect-acts">
+            {/* Not disabled while a press is under way: a disabled button would drop the focus. */}
+            <button
+              type="button"
+              className="nt-icon-text"
+              aria-disabled={pending}
+              onClick={() => {
+                if (pending) return;
+                close();
+                onConnect(grade.moduleId);
+              }}
+            >
+              <Icon value="add" />
+              {words.text("subjects.connect")}
+            </button>
+            <button type="button" className="nt-link" onClick={close}>
+              {words.text("subjects.not-now")}
+            </button>
+          </div>
+        </>
+      )}
+    </PopOver>
+  );
+}
+
+/** A grade's row of a course's card: its number, version and skills, and what it takes. */
+function GradeRow({
+  course,
+  grade,
+  pending,
+  onConnect,
+  onDisconnect,
+}: {
+  readonly course: CourseCard["course"];
+  readonly grade: CourseCard["grades"][number];
+  readonly pending: boolean;
+  readonly onConnect: (moduleId: string) => void;
+  readonly onDisconnect: (moduleId: string) => void;
+}) {
+  const { words } = useLanguage();
+  const id = useId();
+  const card = grade.card;
+  const about = card?.about;
+  const list = card?.skillList;
+  const sub =
+    about === undefined
+      ? card !== undefined && card.digest === undefined
+        ? words.text("subjects.unavailable")
+        : ""
+      : list === undefined
+        ? words.text("subjects.grade-version", { version: about.version })
+        : words.text("subjects.grade-row", {
+            version: about.version,
+            skills: words.text("subjects.skill-total", { count: list.count }),
+          });
+  return (
+    <li className="nt-course-row">
+      <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
+        {grade.grade}
+      </span>
+      <span className="nt-course-row-words">
+        <span id={id} className="nt-course-row-name">
+          {words.text("subjects.grade", { grade: grade.grade })}
+        </span>
+        {sub === "" ? null : <span className="nt-course-row-sub">{sub}</span>}
+      </span>
+      {grade.connected ? (
+        <p className="nt-connected-mark nt-course-on">
+          <span className="nt-course-on-sign">
+            <Icon value="state-mastered" />
+          </span>
+          {words.text("catalog.is-connected")}
+        </p>
+      ) : (
+        <ConnectGrade
+          course={course}
+          grade={grade}
+          pending={pending}
+          describedBy={id}
+          onConnect={onConnect}
+        />
+      )}
+      {card !== undefined && (grade.connected || about !== undefined) ? (
+        <About
+          card={card}
+          own={grade.connected}
+          pending={pending}
+          describedBy={id}
+          onDisconnect={onDisconnect}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/** A course's card of Subjects, across the width. */
+function CourseItem({
+  card,
+  pending,
+  onConnect,
+  onDisconnect,
+}: {
+  readonly card: CourseCard;
+  readonly pending: boolean;
+  readonly onConnect: (moduleId: string) => void;
+  readonly onDisconnect: (moduleId: string) => void;
+}) {
+  const { words } = useLanguage();
+  const id = useId();
+  const { course, grades } = card;
+  const kind = courseKind(card);
+  const line = words.text("subjects.course-line", {
+    subject: subjectOf(course.subject, words),
+    grades: gradesOf(card, words),
+    connected: grades.filter((grade) => grade.connected).length,
+    count: grades.length,
+  });
+  return (
+    <li className="nt-card nt-course">
+      <article aria-labelledby={id}>
+        <div className="nt-course-head">
+          <ModuleTile moduleId={course.courseId} title={course.title} />
+          <div className="nt-course-words">
+            <div className="nt-course-name">
+              <h3 id={id} lang={course.language}>
+                {course.title}
+              </h3>
+              {kind === undefined ? null : (
+                <span className="nt-subject-kind" data-kind={kind}>
+                  {kind === "adaptive" ? <Icon value="engine" /> : null}
+                  {kind === "sheet" ? <Icon value="sheet" /> : null}
+                  {kind === "sequential" ? <Icon value="chain" /> : null}
+                  {words.text(
+                    kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`,
+                  )}
+                </span>
+              )}
+              {course.evolving ? <KindMark kind="evolving" icon="evolving" /> : null}
+            </div>
+            <p className="nt-course-line">{line}</p>
+          </div>
+          <CourseAbout card={card} describedBy={id} />
+        </div>
+        <p className="nt-course-desc" lang={course.language}>
+          {course.description}
+        </p>
+        <ul className="nt-course-rows">
+          {grades.map((grade) => (
+            <GradeRow
+              key={grade.grade}
+              course={course}
+              grade={grade}
+              pending={pending}
+              onConnect={onConnect}
+              onDisconnect={onDisconnect}
+            />
+          ))}
+        </ul>
+      </article>
+    </li>
+  );
+}
+
 /** Two cards of the catalog while its lists are read, in the cards' own frame. */
 function CardsLoading() {
   return (
@@ -426,6 +735,8 @@ export interface CatalogScreenProps {
   readonly connected: readonly ModuleCard[] | undefined;
   /** The catalog's modules, connected ones too; none while they come. */
   readonly catalog: readonly ModuleCard[] | undefined;
+  /** The courses of the catalog: each one card, its grades its rows. */
+  readonly courses?: readonly CourseInfo[] | undefined;
   /** What the last connection or disconnection came to, when it did not answer. */
   readonly failure?: Failure | undefined;
   /** A connection or disconnection under way. */
@@ -440,6 +751,7 @@ export interface CatalogScreenProps {
 export function CatalogScreen({
   connected,
   catalog,
+  courses,
   failure,
   pending = false,
   onConnect,
@@ -450,15 +762,36 @@ export function CatalogScreen({
   const connectedId = useId();
   const moreId = useId();
   const compare = useMemo(() => collator(language).compare, [language]);
+  const groups =
+    connected === undefined || catalog === undefined
+      ? undefined
+      : grouped(courses ?? [], connected, catalog);
   const own = new Set(connected?.map((card) => card.moduleId));
-  const mine = connected === undefined ? undefined : byTitle(connected, compare);
+  const mine =
+    connected === undefined ? undefined : byTitle(groups?.connected ?? connected, compare);
   const more =
     catalog === undefined
       ? undefined
       : byTitle(
-          catalog.filter((card) => !own.has(card.moduleId)),
+          (groups?.catalog ?? catalog).filter((card) => !own.has(card.moduleId)),
           compare,
         );
+  // A course with a grade connected is first among the connected, another first among the rest.
+  const byCourse = [...(groups?.courses ?? [])].sort((a, b) =>
+    compare(a.course.title, b.course.title),
+  );
+  const ownCourses = byCourse.filter((card) => card.grades.some((grade) => grade.connected));
+  const moreCourses = byCourse.filter((card) => !card.grades.some((grade) => grade.connected));
+  const courseItems = (cards: readonly CourseCard[]) =>
+    cards.map((card) => (
+      <CourseItem
+        key={card.course.courseId}
+        card={card}
+        pending={pending}
+        onConnect={onConnect}
+        onDisconnect={onDisconnect}
+      />
+    ));
   const unnamed = [...(mine ?? []), ...(more ?? [])].some((card) => card.unnamed === true);
   return (
     <Screen title={words.text("catalog.title")} layout="reference">
@@ -484,15 +817,16 @@ export function CatalogScreen({
               <Sk width="1.25rem" height="0.75rem" radius="0.25rem" className="nt-sk-inline" />
             </>
           ) : (
-            words.text("catalog.connected", { count: mine.length })
+            words.text("catalog.connected", { count: mine.length + ownCourses.length })
           )}
         </h2>
         {mine === undefined ? (
           <CardsLoading />
-        ) : mine.length === 0 ? (
+        ) : mine.length === 0 && ownCourses.length === 0 ? (
           <p>{words.text("subjects.none")}</p>
         ) : (
           <ul className="nt-cards nt-catalog">
+            {courseItems(ownCourses)}
             {mine.map((card) => (
               <Card
                 key={card.moduleId}
@@ -511,10 +845,11 @@ export function CatalogScreen({
         </h2>
         {more === undefined ? (
           <CardsLoading />
-        ) : more.length === 0 ? (
+        ) : more.length === 0 && moreCourses.length === 0 ? (
           <p>{words.text("subjects.catalog-empty")}</p>
         ) : (
           <ul className="nt-cards nt-catalog">
+            {courseItems(moreCourses)}
             {more.map((card) => (
               <Card
                 key={card.moduleId}
@@ -533,7 +868,7 @@ export function CatalogScreen({
 
 /** Subjects of the learner chosen: what api says is connected and in the catalog. */
 export function SubjectsPage({ profileId }: { readonly profileId: string }) {
-  const modules = useModules(profileId, true);
+  const modules = useModules(profileId, true, true);
   if (modules.failed !== undefined) {
     return <ReadFailed failure={modules.failed} onRetry={modules.retry} />;
   }
@@ -541,6 +876,7 @@ export function SubjectsPage({ profileId }: { readonly profileId: string }) {
     <CatalogScreen
       connected={modules.connected}
       catalog={modules.catalog}
+      courses={modules.courses}
       failure={modules.failure}
       pending={modules.pending}
       onRetry={modules.retry}
