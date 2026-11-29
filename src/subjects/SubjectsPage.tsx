@@ -2,10 +2,10 @@
 // mockup's `subjects`. The modules connected to the profile come first, by their count, the others
 // below, "More on this server"; each list is in the order of the screen's language, and the focus
 // goes with a card to its new place. A card says what its module is: its title in its own
-// explanation language; a line of its subject, whom it is for, its kind and, when it is not the
-// screen's, its explanation language; its skills, three by name and the rest in a pop-over by tier;
+// explanation language beside the pill of its kind; a line of its subject, whom it is for and, when
+// it is not the screen's, its explanation language; its skills, three by name and the rest in a pop-over by tier;
 // on a connected one a square for each skill in its state's colour, as Home's card, its counts, the
-// mark "Connected" and its skill map; on another, Connect and how many skills it has. "About the
+// mark "Connected" and its skill map; on another, Connect. "About the
 // module" in its bottom row opens the module page (ModulePage.tsx), at `#/subjects/<module ID>`,
 // and nothing else on the card does: the page is where a module is disconnected. A course is one
 // card across the width, first in the list of its grades connected, or else among the others: its
@@ -30,11 +30,11 @@ import type { Words } from "../i18n/words.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Device } from "../storage/device.ts";
-import { audienceOf, kindOf, subjectOf } from "./audience.ts";
+import { audienceOf, type Kind, kindOf, subjectOf } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseCard, gradeSpan, grouped } from "./courses.ts";
-import { KindMark, masteredOf, SkillDots, Sparkle } from "./HomeCard.tsx";
+import { KindMark, KindPill, masteredOf, SkillDots, Sparkle, useTightMarks } from "./HomeCard.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
@@ -47,14 +47,12 @@ import { useSolve } from "./useSolve.tsx";
 /** How many skills a card names before the chip of the rest. */
 const NAMED = 3;
 
-/** The line under a card's title: its subject, whom it is for, its kind, its language. */
+/** The line under a card's title: its subject, whom it is for, its language; its kind is its pill. */
 function lineOf(card: ModuleCard, words: Words, language: Language): string {
   const parts: string[] = [];
   if (card.about !== undefined) {
     parts.push(subjectOf(card.about.subject, words), audienceOf(card.about, words, language));
   }
-  const kind = kindOf(card, words);
-  if (kind !== undefined) parts.push(kind);
   if (card.language !== undefined && !isScreenLanguage(card.language, language)) {
     parts.push(words.text("subjects.in-language", { language: nameOf(card.language, language) }));
   }
@@ -186,16 +184,25 @@ function Card({
   const own = action === "disconnect";
   const list = card.skillList;
   const line = lineOf(card, words, language);
+  const kind = kindOf(card);
   const lang = card.language === undefined ? {} : { lang: card.language };
+  const nameRow = useTightMarks<HTMLDivElement>();
   return (
     <li className="nt-card nt-module nt-catalog-card">
       <article aria-labelledby={id}>
         <div className="nt-module-head">
           <ModuleTile moduleId={card.moduleId} title={card.title} />
           <div className="nt-catalog-name">
-            <h3 id={id} {...lang}>
-              {card.title}
-            </h3>
+            <div className="nt-subject-name" ref={nameRow}>
+              <h3 id={id} {...lang}>
+                {card.title}
+              </h3>
+              {kind === undefined ? null : (
+                <span className="nt-kind-marks">
+                  <KindPill kind={kind} />
+                </span>
+              )}
+            </div>
             {line === "" ? null : <p>{line}</p>}
             {card.digest === undefined ? <p>{words.text("subjects.unavailable")}</p> : null}
           </div>
@@ -246,11 +253,6 @@ function Card({
               {words.text("subjects.connect")}
             </button>
           )}
-          {!own && list !== undefined && list.count > 0 ? (
-            <p className="nt-catalog-count">
-              {words.text("subjects.skill-total", { count: list.count })}
-            </p>
-          ) : null}
           <span className="nt-catalog-ways">
             {/* The card's focus comes back here: from its page, and once it is connected. */}
             <button
@@ -285,13 +287,9 @@ function Card({
 }
 
 /** The kind of a course, by the module of its first grade with a card: none until it is known. */
-function courseKind(card: CourseCard): "sheet" | "rubric" | "sequential" | "adaptive" | undefined {
+function courseKind(card: CourseCard): Kind | undefined {
   const first = card.grades.find((grade) => grade.card !== undefined)?.card;
-  if (first === undefined) return undefined;
-  if (first.sheet === true) return "sheet";
-  if (first.skillList === undefined) return undefined;
-  if (first.skillList.rubric) return "rubric";
-  return first.sequential === true ? "sequential" : "adaptive";
+  return first === undefined ? undefined : kindOf(first);
 }
 
 /** About the course: its ID, version, grades and explanation language. */
@@ -534,6 +532,7 @@ function CourseItem({
   const id = useId();
   const { course, grades } = card;
   const kind = courseKind(card);
+  const nameRow = useTightMarks<HTMLDivElement>();
   const line = words.text("subjects.course-line", {
     subject: subjectOf(course.subject, words),
     grades: gradesOf(card, words),
@@ -546,21 +545,14 @@ function CourseItem({
         <div className="nt-course-head">
           <ModuleTile moduleId={course.courseId} title={course.title} />
           <div className="nt-course-words">
-            <div className="nt-course-name">
+            <div className="nt-course-name" ref={nameRow}>
               <h3 id={id} lang={course.language}>
                 {course.title}
               </h3>
-              {kind === undefined ? null : (
-                <span className="nt-subject-kind" data-kind={kind}>
-                  {kind === "adaptive" ? <Icon value="engine" /> : null}
-                  {kind === "sheet" ? <Icon value="sheet" /> : null}
-                  {kind === "sequential" ? <Icon value="chain" /> : null}
-                  {words.text(
-                    kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`,
-                  )}
-                </span>
-              )}
-              {course.evolving ? <KindMark kind="evolving" icon="evolving" /> : null}
+              <span className="nt-kind-marks">
+                {kind === undefined ? null : <KindPill kind={kind} />}
+                {course.evolving ? <KindMark kind="evolving" icon="evolving" /> : null}
+              </span>
             </div>
             <p className="nt-course-line">{line}</p>
           </div>

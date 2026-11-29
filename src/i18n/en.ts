@@ -607,7 +607,6 @@ export const en = {
   "subjects.age-adult": "Grown-ups",
   "subjects.age-any": "Any age",
   /** The kind of a module solved on the sheet of a task from paper. */
-  "subjects.kind-sheet": "On a sheet",
   /** On the line under a module's title: its explanation language, when it is not the screen's. */
   "subjects.in-language": "In {language}",
   /** The heading of a module's skills on its card and in their pop-over. */
@@ -619,7 +618,7 @@ export const en = {
   "subjects.open-map": "Open the skill map",
   /** A connected module's counts beside how many are mastered. */
   "subjects.in-progress": "{count} in progress",
-  /** Beside Connect: how many skills the module has. */
+  /** How many skills a grade of a course has, in its row. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),
   /**
    * A course in Subjects: the line under its title, About the course, a row a grade — its version

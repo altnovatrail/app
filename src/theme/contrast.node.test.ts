@@ -94,8 +94,6 @@ const GROUPS: readonly [number, string, string][] = [
   // either stop of its sparkle's gradient, on the tint and on a card.
   [TEXT, "evolving", "evolving-tint card"],
   [EDGE, "evo-from evo-to", "evolving-tint card"],
-  // The ring of the mark Evolving while its pop-over is open, on a card.
-  [EDGE, "evolving-ring", "card"],
   [TEXT, "google-text", "on-fill"],
   [EDGE, "google-edge", "on-fill"],
 ];

@@ -19,7 +19,7 @@
 // mastered, and those not, which lead to Subjects —, the mark Evolving of a course AI runs says
 // what that means, and the line counts the grade's mastered skills, those to review among them,
 // and how many more grades are connected.
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, type RefCallback, useCallback, useId, useState } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
@@ -31,6 +31,7 @@ import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
+import type { Kind } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
@@ -445,7 +446,7 @@ export function KindMark({
       caption={
         <>
           <Sign value={icon} />
-          {name}
+          <span className="nt-kind-word">{name}</span>
         </>
       }
       className="nt-subject-kind"
@@ -494,6 +495,70 @@ export function KindMark({
       )}
     </PopOver>
   );
+}
+
+/**
+ * The pill of a kind beside a title: Adaptive and the fixed set explain themselves in a pop-over,
+ * a chain and feedback by criteria are words alone. Its word is `nt-kind-word`, which a row too
+ * narrow for its marks hides from the eye, never from a screen reader (`useTightMarks`).
+ */
+export function KindPill({ kind }: { readonly kind: Kind }) {
+  const { words } = useLanguage();
+  if (kind === "adaptive" || kind === "sheet") {
+    return <KindMark kind={kind} icon={kind === "adaptive" ? "engine" : "sheet"} />;
+  }
+  const name = words.text(kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`);
+  return (
+    <span className="nt-subject-kind" data-kind={kind} title={kind === "rubric" ? undefined : name}>
+      {kind === "rubric" ? null : <Icon value="chain" />}
+      <span className="nt-kind-word">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * A row of a title and its marks, `nt-kind-marks`, which go to a line of their own together, never
+ * one by one: where the marks with their words would not stand beside the title, each mark with an
+ * icon shows its icon alone, beside it where the icons fit and else on the next line. It measures
+ * the row with the words shown at each change of its size, and marks it `data-tight` where they
+ * would not fit.
+ */
+export function useTightMarks<T extends HTMLElement>(): RefCallback<T> {
+  return useCallback((row: T | null) => {
+    if (row === null) return;
+    const measure = () => {
+      row.removeAttribute("data-tight");
+      if (!oneLine(row)) row.setAttribute("data-tight", "");
+    };
+    // Measured in the next frame, not in the observer's callback: a change of the row's height
+    // there would be one more change for the observer in the same frame, which the browser reports
+    // as a loop.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    measure();
+    observer.observe(row);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+}
+
+/**
+ * Whether every child of a row stands on its first line: the middle of each above the first's
+ * bottom. By the middle, as a mark's box reaches above its line by the edge of its target.
+ */
+function oneLine(row: HTMLElement): boolean {
+  const [first, ...rest] = Array.from(row.children);
+  if (first === undefined) return true;
+  const bottom = first.getBoundingClientRect().bottom;
+  return rest.every((child) => {
+    const box = child.getBoundingClientRect();
+    return (box.top + box.bottom) / 2 < bottom;
+  });
 }
 
 /** The `lang` of a module's text, where its explanation language is known. */
@@ -854,6 +919,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
   ];
   const lesson = card.lesson;
   const waiting = card.counting === true || lesson === undefined;
+  const nameRow = useTightMarks<HTMLDivElement>();
   return (
     <li className="nt-subject">
       <article aria-labelledby={id}>
@@ -863,26 +929,21 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
             title={course?.course.title ?? card.title}
           />
           <div className="nt-subject-words">
-            <div className="nt-subject-name">
+            <div className="nt-subject-name" ref={nameRow}>
               <h3 id={id} {...langOf(course === undefined ? explanation : course.course.language)}>
                 {course?.course.title ?? card.title}
               </h3>
               {course === undefined ? null : <GradePill frame={course} />}
-              {card.counting === true ? (
-                <Sk width="6.5rem" height="1.5rem" radius="999px" />
-              ) : kind === "adaptive" || kind === "sheet" ? (
-                <KindMark kind={kind} icon={kind === "adaptive" ? "engine" : "sheet"} />
-              ) : (
-                <span className="nt-subject-kind" data-kind={kind}>
-                  {kind === "rubric" ? null : <Icon value="chain" />}
-                  {words.text(
-                    kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`,
-                  )}
-                </span>
-              )}
-              {course?.course.evolving === true ? (
-                <KindMark kind="evolving" icon="evolving" />
-              ) : null}
+              <span className="nt-kind-marks">
+                {card.counting === true ? (
+                  <Sk width="6.5rem" height="1.5rem" radius="999px" />
+                ) : (
+                  <KindPill kind={kind} />
+                )}
+                {course?.course.evolving === true ? (
+                  <KindMark kind="evolving" icon="evolving" />
+                ) : null}
+              </span>
             </div>
             {card.counting === true && stat.length === 0 ? (
               <p className="nt-subject-stat">

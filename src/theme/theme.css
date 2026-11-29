@@ -115,7 +115,6 @@
   --nt-evolving-tint: #f1ebfd;
   --nt-evo-from: #8b5cf6;
   --nt-evo-to: #2f7bf6;
-  --nt-evolving-ring: #7c4ddb;
   /*
    * The card of tasks from paper: the mockup's gradient #ff9f0a → #ff5e3a → #ff375f, as bright as
    * white on it allows, since white on the mockup's misses 4.5:1 — 2.06 at its start; white holds
@@ -2629,6 +2628,31 @@ button.nt-subject-kind {
 button.nt-subject-kind[data-kind] {
   background-clip: padding-box;
 }
+/*
+ * A row too narrow for its marks with their words beside the title: each mark with an icon shows
+ * its icon alone, its word still read by a screen reader and its pop-over still saying what it is.
+ */
+/* A title's marks, which keep one line together: they wrap under the title as one, never one by one. */
+.nt-kind-marks {
+  display: inline-flex;
+  align-items: center;
+  column-gap: inherit;
+}
+[data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) {
+  padding-inline: 0.4375rem;
+}
+/* Its target still 44 wide: the transparent edge at either side, the fill round the icon alone. */
+[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) {
+  border-inline: 0.5625rem solid transparent;
+}
+[data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) .nt-kind-word {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .nt-subject-kind[data-kind="rubric"] {
   background: #f6ecfc;
   color: var(--nt-rubric);
@@ -2644,9 +2668,6 @@ button.nt-subject-kind[data-kind] {
 }
 .nt-kind-sign[data-kind="evolving"] {
   color: var(--nt-evolving);
-}
-button.nt-subject-kind[data-kind="evolving"][aria-expanded="true"] {
-  box-shadow: inset 0 0 0 2px var(--nt-evolving-ring);
 }
 .nt-evo-from {
   stop-color: var(--nt-evo-from);
@@ -3452,7 +3473,7 @@ h2.nt-caps {
  * The mark Evolving of a course in Subjects is the small pill of the kind beside it, and its target
  * still 44: the transparent border above and below gives the height, and takes no room of the line.
  */
-.nt-course-name > button.nt-subject-kind {
+.nt-course-name .nt-kind-marks > button.nt-subject-kind {
   min-block-size: var(--nt-target);
   margin-block: -0.5625rem;
   border-block: 0.5625rem solid transparent;
@@ -3638,10 +3659,6 @@ button.nt-skill-more {
 }
 .nt-module article .nt-catalog-foot > p {
   margin: 0;
-}
-.nt-module article p.nt-catalog-count {
-  color: var(--nt-text-muted);
-  font-size: 0.8125rem;
 }
 /* About the module: its facts in rows under hairlines, the name at the start, the value at the end. */
 .nt-facts {

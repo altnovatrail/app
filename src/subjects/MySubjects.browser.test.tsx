@@ -753,11 +753,12 @@ describe("Subjects", () => {
     await userEvent.click(dialog.getByRole("button", { name: "Open the skill map" }));
     expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(MATH)}`);
     window.location.hash = "";
-    // A module of one skill names it, with no chip of the rest, and says how many beside Connect.
+    // A module of one skill names it, with no chip of the rest; its head says how many, and nothing beside Connect.
     const physics = await card("Физика");
     expect(await physics.findByText("Сила")).toHaveAttribute("lang", "ru");
     expect(physics.queryByRole("button", { name: /more/ })).toBeNull();
-    expect(physics.getByText("1 skill")).toBeVisible();
+    expect(physics.getByText("Skills · 1")).toBeVisible();
+    expect(physics.queryByText("1 skill")).toBeNull();
   });
 
   it("leads from a module connected to its skill map", async () => {
@@ -779,15 +780,14 @@ describe("Subjects", () => {
       },
       "ru",
     );
-    // The mark comes once the graph has, after the card.
-    expect(
-      await (await card("Olympiad maths")).findByText(
-        "Математика · 1–6 класс · По порядку · Язык: английский",
-      ),
-    ).toBeVisible();
-    expect(
-      await (await card("Физика")).findByText("Математика · 1–6 класс · Адаптивный"),
-    ).toBeVisible();
+    // The mark comes once the graph has, after the card: a pill beside the title, not in the line.
+    const maths = await card("Olympiad maths");
+    expect(await maths.findByText("Последовательный")).toBeVisible();
+    expect(maths.getByText("Математика · 1–6 класс · Язык: английский")).toBeVisible();
+    const physics = await card("Физика");
+    expect(await physics.findByText("Адаптивный")).toBeVisible();
+    expect(physics.getByText("Математика · 1–6 класс")).toBeVisible();
+    expect(physics.queryByText("Последовательный")).toBeNull();
   });
 
   it("tells a connection api refused, and offers to try again when it does not answer", async () => {
@@ -951,6 +951,9 @@ describe("the states of the skills", () => {
     const mine = await card("Olympiad maths");
     expect(await mine.findByRole("img", { name: ALL_STATES })).toBeVisible();
     expect(mine.getByText("2 of 5 mastered · 1 in progress")).toBeVisible();
+    // Its kind is the pill beside its title, as on Home, and no word of its line.
+    expect(mine.getByRole("button", { name: "Adaptive: what it means" })).toBeVisible();
+    expect(mine.queryByText(/· Adaptive/)).toBeNull();
     expect((await card("Физика")).queryByRole("img")).toBeNull();
     expect(subjects.asked).toContain(`map ${MATH} 1`);
     expect(subjects.asked.some((call) => call.startsWith(`map ${PHYSICS}`))).toBe(false);
@@ -1348,6 +1351,22 @@ describe("a course", () => {
     await vi.waitFor(() => expect(asked).toContain(`disconnect ${GRADES[1]}`));
     const again = await course.findByRole("button", { name: "Connect", description: "Grade 2" });
     await vi.waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it("explains its kind on Subjects in a pop-over on hover, as on Home", async () => {
+    await renderSubjects({
+      page: "subjects",
+      connected: grades([G1]),
+      catalog: grades([G1, G2]),
+      courses: [COURSE],
+      tiers: { [G1]: { a: 1 } },
+      graphs: { [G1]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
+    });
+    const course = within(await screen.findByRole("article", { name: "Olympiad tasks" }));
+    const adaptive = await course.findByRole("button", { name: "Adaptive: what it means" });
+    await userEvent.hover(adaptive);
+    const shown = await screen.findByRole("dialog", { name: "Adaptive" });
+    expect(within(shown).getByText("The module adapts to the learner")).toBeVisible();
   });
 
   it("stands among the others on Subjects with no grade connected, and is no card on Home", async () => {

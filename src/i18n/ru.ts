@@ -428,7 +428,6 @@ export const ru = {
   "subjects.age-teen": "13–17 лет",
   "subjects.age-adult": "Взрослые",
   "subjects.age-any": "Любой возраст",
-  "subjects.kind-sheet": "На листе",
   "subjects.in-language": "Язык: {language}",
   "subjects.skills-head": "Навыки · {count}",
   "subjects.skills-more": "+{count} ещё",

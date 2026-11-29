@@ -203,7 +203,7 @@ describe("a module's card on Home", () => {
   it("counts the tasks of a module on the sheet, not its skills", () => {
     const article = card({ ...MATH, sheet: true, sheetSolved: [true, false, false] });
     // Its kind is the fixed set, in yellow, never Adaptive, and its line names no skill mastered.
-    const kind = within(article).getByText("Fixed set");
+    const kind = within(article).getByText("Fixed set").closest(".nt-subject-kind") as HTMLElement;
     expect(getComputedStyle(kind).backgroundColor).toBe("rgb(255, 244, 204)");
     expect(within(article).queryByText("Adaptive")).toBeNull();
     expect(within(article).getByText("3 tasks · checked by AI")).toBeVisible();
@@ -494,6 +494,9 @@ describe("a course's card on Home", () => {
     expect(fill).toBe(`url(#${mark.querySelector("linearGradient")?.id})`);
     await userEvent.click(mark);
     const shown = await screen.findByRole("dialog", { name: "Evolving" });
+    // Open, the mark keeps its look: no ring around it.
+    expect(mark).toHaveAttribute("aria-expanded", "true");
+    expect(getComputedStyle(mark).boxShadow).toBe("none");
     for (const line of [
       "AI runs this course, and it changes over time",
       "AI writes the tasks from the idea of each topic, so they do not repeat",
@@ -509,6 +512,40 @@ describe("a course's card on Home", () => {
     await userEvent.click(within(article).getByRole("button", { name: /^All the skills/ }));
     const legend = await screen.findByRole("dialog", { name: "Skills of grade 3" });
     expect(within(legend).getByText("Each square is one skill, 18 in all")).toBeVisible();
+  });
+
+  it("shows its marks by their icons alone where the row is too narrow for their words", async () => {
+    const { article } = course();
+    const row = article.querySelector(".nt-subject-name") as HTMLElement;
+    const list = article.closest("ul") as HTMLElement;
+    const word = (name: RegExp) =>
+      within(article).getByRole("button", { name }).querySelector(".nt-kind-word") as HTMLElement;
+    list.style.inlineSize = "32rem";
+    await vi.waitFor(() => expect(row).toHaveAttribute("data-tight"));
+    for (const name of [/^Adaptive/, /^Evolving/]) {
+      expect(word(name).getBoundingClientRect().width).toBeLessThanOrEqual(1);
+      expect(within(article).getByRole("button", { name })).toBeVisible();
+    }
+    // The marks stand beside the title, on its line.
+    const title = within(article).getByRole("heading", { name: "Olympiad tasks" });
+    const mark = within(article).getByRole("button", { name: /^Evolving/ });
+    expect(mark.getBoundingClientRect().top).toBeLessThan(title.getBoundingClientRect().bottom);
+    // Narrower still, the icons go to the next line together, never one by one.
+    list.style.inlineSize = "30rem";
+    await vi.waitFor(() =>
+      expect(
+        within(article)
+          .getByRole("button", { name: /^Adaptive/ })
+          .getBoundingClientRect().top,
+      ).toBeGreaterThan(title.getBoundingClientRect().bottom - 10),
+    );
+    const adaptive = within(article).getByRole("button", { name: /^Adaptive/ });
+    expect(adaptive.getBoundingClientRect().top).toBe(mark.getBoundingClientRect().top);
+    expect(row).toHaveAttribute("data-tight");
+    expect(word(/^Evolving/).getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    list.style.inlineSize = "60rem";
+    await vi.waitFor(() => expect(row).not.toHaveAttribute("data-tight"));
+    expect(word(/^Adaptive/).getBoundingClientRect().width).toBeGreaterThan(30);
   });
 
   it("speaks Russian: the grade, the grades beside it, and Evolving", async () => {
