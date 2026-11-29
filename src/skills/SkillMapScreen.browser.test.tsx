@@ -18,6 +18,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import {
   type ConnectedModuleSchema,
+  type CourseSchema,
   ModuleService,
 } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
@@ -118,6 +119,10 @@ interface Setup {
   /** The attempt the learner has open outside a lesson. */
   readonly attempt?: string;
   readonly connect?: () => void;
+  /** What ListCatalog gives, in place of the multiplication table alone. */
+  readonly catalog?: { moduleId: string; packageDigest: string }[];
+  /** What ListCourses gives; none by default. */
+  readonly courses?: MessageInitShape<typeof CourseSchema>[];
   /** What GetSkillMap, ListConnectedModules and ListCatalog answer only once each is given. */
   readonly held?: {
     readonly map?: Promise<void>;
@@ -172,8 +177,9 @@ async function renderMap(
       async listCatalog() {
         asked.push("catalog");
         await setup.held?.catalog;
-        return { modules: [{ moduleId: TABLES, packageDigest: D2 }] };
+        return { modules: setup.catalog ?? [{ moduleId: TABLES, packageDigest: D2 }] };
       },
+      listCourses: () => ({ courses: setup.courses ?? [] }),
       setTaskSkill(request) {
         asked.push(`skill ${request.moduleId} ${request.skill}`);
         return {};
@@ -673,6 +679,47 @@ describe("a module's map", () => {
       screen.getByText("This subject has no skill map"),
     );
     expect(document.querySelector("novatrail-skill-map")).toBeNull();
+  });
+
+  it("draws the map of a grade not connected with no state, and connects it after asking", async () => {
+    const { maps, asked } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+        () => ({ packageDigest: D1 }),
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      courses: [
+        {
+          courseId: "novatrail/olympiad-tasks",
+          version: "1.0.0",
+          title: "Olympiad tasks",
+          subject: "mathematics",
+          language: "en",
+          evolving: true,
+          grades: [{ grade: 2, moduleId: SHARES }],
+        },
+      ],
+    });
+    const off = "Not connected yet: the map shows what it teaches. Connect it to practise";
+    expect(await screen.findByText(off)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Skill map: Fair shares" })).toBeTruthy();
+    const element = await drawn();
+    expect(element.skillMap).toBeNull();
+    // Connect asks first, as on the grade's tile.
+    await userEvent.click(screen.getByRole("button", { name: "Connect grade 2" }));
+    const ask = within(await screen.findByRole("dialog", { name: "Connect grade 2" }));
+    expect(ask.getByText("2 skills, lessons and tasks for grade 2")).toBeVisible();
+    expect(ask.getByText("Olympiad tasks · not connected")).toBeVisible();
+    await userEvent.click(ask.getByRole("button", { name: "Connect" }));
+    await vi.waitFor(() => expect(asked).toContain(`connect ${SHARES}`));
+    // Once it is connected, the map is read again, with its states.
+    await vi.waitFor(() => expect(maps).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(document.querySelector("novatrail-skill-map")?.skillMap).not.toBeNull(),
+    );
+    expect(screen.queryByText(off)).toBeNull();
   });
 
   it("says what a refusal came to, and reads the map again on Try again", async () => {

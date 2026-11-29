@@ -10,20 +10,20 @@
 // and nothing else on the card does: the page is where a module is disconnected. A course is one
 // card across the width, first in the list of its grades connected, or else among the others: its
 // kind, its mark Evolving where AI runs it, its subject, grades and how many are connected, About
-// the course, what it is, and a row a grade — its version and skills, "Connected" on a connected
-// one, Connect on another, which asks first in a pop-over of what the grade teaches, and ⓘ, which
-// opens the grade's module page.
+// the course, a link with its words, what it is, and a tile a grade — its number and skills,
+// "Connected" on a connected one, Connect on another, which asks first in a pop-over of what the
+// grade teaches, its module's tagline, a connected one's progress, "About the module", which opens
+// the grade's module page, and its skill map, of a grade not connected too.
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
-import { IconButton } from "../app/IconButton.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { navigate, redirect, SUBJECTS } from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
-import { collator, listFormat } from "../i18n/intl.ts";
+import { collator } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
@@ -32,9 +32,9 @@ import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { audienceOf, type Kind, kindOf, subjectOf } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
-import type { CourseInfo } from "./courses.ts";
-import { type CourseCard, gradeSpan, grouped } from "./courses.ts";
-import { KindMark, KindPill, masteredOf, SkillDots, Sparkle, useTightMarks } from "./HomeCard.tsx";
+import { ConnectGrade } from "./ConnectGrade.tsx";
+import { type CourseCard, type CourseInfo, type GradeCard, gradeSpan, grouped } from "./courses.ts";
+import { KindMark, KindPill, masteredOf, SkillDots, useTightMarks } from "./HomeCard.tsx";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
@@ -292,7 +292,7 @@ function courseKind(card: CourseCard): Kind | undefined {
   return first === undefined ? undefined : kindOf(first);
 }
 
-/** About the course: its ID, version, grades and explanation language. */
+/** About the course, a link with its words: its ID, version, grades and explanation language. */
 function CourseAbout({
   card,
   describedBy,
@@ -316,7 +316,13 @@ function CourseAbout({
   return (
     <PopOver
       label={words.text("subjects.course-about")}
-      icon="about-course"
+      caption={
+        <>
+          <Icon value="about-course" />
+          {words.text("subjects.course-about")}
+        </>
+      }
+      className="nt-link nt-icon-text nt-course-about"
       describedBy={describedBy}
       popClassName="nt-about-pop"
     >
@@ -342,177 +348,129 @@ function gradesOf(card: CourseCard, words: Words): string {
 }
 
 /**
- * Connect of a grade not connected, and its pop-over: the grade, the course, what it teaches, that
- * AI writes its tasks where it does, its version, authors and license, then Connect and Not now.
+ * A connected grade's progress on its tile: a square for each skill, and how many are mastered and
+ * in progress, as the module page says it; shapes while they come.
  */
-function ConnectGrade({
-  course,
-  grade,
-  pending,
-  describedBy,
-  onConnect,
-}: {
-  /** The ID of the row's name, which describes the button. */
-  readonly describedBy: string;
-  readonly course: CourseCard["course"];
-  readonly grade: CourseCard["grades"][number];
-  readonly pending: boolean;
-  readonly onConnect: (moduleId: string) => void;
-}) {
-  const { language, words } = useLanguage();
-  const name = words.text("subjects.connect-grade", { grade: grade.grade });
-  const list = grade.card?.skillList;
-  const about = grade.card?.about;
+function GradeProgress({ card }: { readonly card: ModuleCard }) {
+  const { words } = useLanguage();
+  if (card.counting === true) {
+    return (
+      <Loading>
+        <div className="nt-grade-progress" aria-hidden="true">
+          <Sk width="10rem" height="0.5rem" radius="0.125rem" />
+          <Sk width="12rem" height="0.8125rem" radius="0.25rem" />
+        </div>
+      </Loading>
+    );
+  }
+  const counts = card.skills;
+  if (counts === undefined || judged(counts) === 0) return null;
+  const { mastered, count } = masteredOf(counts);
+  const going = counts["in-progress"];
   return (
-    <PopOver
-      label={name}
-      describedBy={describedBy}
-      caption={
-        <>
-          <Icon value="add" />
-          {words.text("subjects.connect")}
-        </>
-      }
-      className="nt-icon-text nt-course-connect"
-      buttonData={{ "data-module": grade.moduleId, "data-action": "connect" }}
-      popClassName="nt-kind-pop nt-connect-pop"
-    >
-      {(close) => (
-        <>
-          <div className="nt-kind-top">
-            <span className="nt-course-num" aria-hidden="true">
-              {grade.grade}
-            </span>
-            <div>
-              <h2 className="nt-kind-name">
-                {words.text("subjects.grade", { grade: grade.grade })}
-              </h2>
-              <p className="nt-kind-sub">
-                {words.text("subjects.connect-sub", { course: course.title })}
-              </p>
-            </div>
-          </div>
-          <ul className="nt-kind-lines">
-            <li>
-              <span className="nt-kind-sign" aria-hidden="true">
-                <Icon value="grade-teaches" />
-              </span>
-              {list === undefined || list.count === 0
-                ? words.text("subjects.connect-lessons", { grade: grade.grade })
-                : words.text("subjects.connect-teaches", { count: list.count, grade: grade.grade })}
-            </li>
-            {course.evolving ? (
-              <li>
-                <span className="nt-kind-sign" data-kind="evolving" aria-hidden="true">
-                  <Sparkle />
-                </span>
-                {words.text("subjects.connect-ai")}
-              </li>
-            ) : null}
-            {about === undefined ? null : (
-              <li>
-                <span className="nt-kind-sign" aria-hidden="true">
-                  <Icon value="about-course" />
-                </span>
-                {words.text("subjects.connect-made", {
-                  version: about.version,
-                  authors: listFormat(language, { type: "conjunction" }).format(about.authors),
-                  license: about.license,
-                })}
-              </li>
-            )}
-          </ul>
-          <div className="nt-connect-acts">
-            {/* Not disabled while a press is under way: a disabled button would drop the focus. */}
-            <button
-              type="button"
-              className="nt-icon-text"
-              aria-disabled={pending}
-              onClick={() => {
-                if (pending) return;
-                close();
-                onConnect(grade.moduleId);
-              }}
-            >
-              <Icon value="add" />
-              {words.text("subjects.connect")}
-            </button>
-            <button type="button" className="nt-link" onClick={close}>
-              {words.text("subjects.not-now")}
-            </button>
-          </div>
-        </>
-      )}
-    </PopOver>
+    <div className="nt-grade-progress">
+      <SkillDots counts={counts} />
+      <p>
+        {going > 0
+          ? words.text("module.progress-going", { mastered, count, going })
+          : words.text("module.progress", { mastered, count })}
+      </p>
+    </div>
   );
 }
 
-/** A grade's row of a course's card: its number, version and skills, and what it takes. */
-function GradeRow({
+/**
+ * A grade's tile of a course's card: its number, its count of skills, Connected or Connect, the
+ * tagline of its module, a connected grade's progress, and at its foot About the module, to the
+ * grade's module page, and its skill map — of a grade not connected, its graph with no state.
+ */
+function GradeTile({
   course,
   grade,
   pending,
   onConnect,
 }: {
-  readonly course: CourseCard["course"];
-  readonly grade: CourseCard["grades"][number];
+  readonly course: CourseInfo;
+  readonly grade: GradeCard;
   readonly pending: boolean;
   readonly onConnect: (moduleId: string) => void;
 }) {
   const { words } = useLanguage();
   const id = useId();
   const card = grade.card;
-  const about = card?.about;
   const list = card?.skillList;
   const sub =
-    about === undefined
-      ? card !== undefined && card.digest === undefined
-        ? words.text("subjects.unavailable")
-        : ""
+    card !== undefined && card.digest === undefined
+      ? words.text("subjects.unavailable")
       : list === undefined
-        ? words.text("subjects.grade-version", { version: about.version })
-        : words.text("subjects.grade-row", {
-            version: about.version,
-            skills: words.text("subjects.skill-total", { count: list.count }),
-          });
+        ? ""
+        : words.text("subjects.skill-total", { count: list.count });
+  const tagline = card?.about?.tagline;
   return (
-    <li className="nt-course-row">
-      <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
-        {grade.grade}
-      </span>
-      <span className="nt-course-row-words">
-        <span id={id} className="nt-course-row-name">
-          {words.text("subjects.grade", { grade: grade.grade })}
+    <li className="nt-grade">
+      <div className="nt-grade-top">
+        <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
+          {grade.grade}
         </span>
-        {sub === "" ? null : <span className="nt-course-row-sub">{sub}</span>}
-      </span>
-      {grade.connected ? (
-        <p className="nt-connected-mark nt-course-on">
-          <span className="nt-course-on-sign">
-            <Icon value="state-mastered" />
+        <span className="nt-grade-words">
+          <span id={id} className="nt-grade-name">
+            {words.text("subjects.grade", { grade: grade.grade })}
           </span>
-          {words.text("catalog.is-connected")}
+          {sub === "" ? null : <span className="nt-grade-sub">{sub}</span>}
+        </span>
+        {grade.connected ? (
+          <p className="nt-connected-mark nt-course-on">
+            <span className="nt-course-on-sign">
+              <Icon value="state-mastered" />
+            </span>
+            {words.text("catalog.is-connected")}
+          </p>
+        ) : (
+          <ConnectGrade
+            course={course}
+            grade={grade}
+            pending={pending}
+            describedBy={id}
+            onConnect={onConnect}
+          />
+        )}
+      </div>
+      {tagline === undefined ? null : (
+        <p
+          className="nt-grade-tag"
+          {...(card?.language === undefined ? {} : { lang: card.language })}
+        >
+          {tagline}
         </p>
-      ) : (
-        <ConnectGrade
-          course={course}
-          grade={grade}
-          pending={pending}
-          describedBy={id}
-          onConnect={onConnect}
-        />
       )}
+      {grade.connected && card !== undefined ? <GradeProgress card={card} /> : null}
       {card === undefined ? null : (
-        // The row's focus comes back here: from its grade's page, and once it is connected.
-        <IconButton
-          value="about-module"
-          className="nt-course-about"
-          aria-describedby={id}
-          data-module={grade.moduleId}
-          data-about=""
-          {...(grade.connected ? { "data-action": "disconnect" } : {})}
-          onClick={() => openModulePage(grade.moduleId)}
-        />
+        <div className="nt-grade-foot">
+          {/* The tile's focus comes back here: from its grade's page, and once it is connected. */}
+          <button
+            type="button"
+            className="nt-link nt-icon-text"
+            aria-describedby={id}
+            data-module={grade.moduleId}
+            data-about=""
+            {...(grade.connected ? { "data-action": "disconnect" } : {})}
+            onClick={() => openModulePage(grade.moduleId)}
+          >
+            <Icon value="about-course" />
+            {words.text("subjects.about")}
+          </button>
+          {card.digest === undefined ? null : (
+            <button
+              type="button"
+              className="nt-link nt-icon-text"
+              aria-describedby={id}
+              onClick={() => navigate(moduleMapRoute(grade.moduleId))}
+            >
+              <Icon value="skill-map" />
+              {words.text("skillmap.title")}
+            </button>
+          )}
+        </div>
       )}
     </li>
   );
@@ -556,14 +514,15 @@ function CourseItem({
             </div>
             <p className="nt-course-line">{line}</p>
           </div>
-          <CourseAbout card={card} describedBy={id} />
         </div>
         <p className="nt-course-desc" lang={course.language}>
           {course.description}
         </p>
-        <ul className="nt-course-rows">
+        {/* After what it teaches; from 600 CSS px it stands at the head's end. */}
+        <CourseAbout card={card} describedBy={id} />
+        <ul className="nt-course-tiles">
           {grades.map((grade) => (
-            <GradeRow
+            <GradeTile
               key={grade.grade}
               course={course}
               grade={grade}

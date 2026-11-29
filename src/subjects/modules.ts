@@ -90,6 +90,8 @@ export interface LessonTile {
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */
 export interface ModuleAbout {
   readonly subject: string;
+  /** What it teaches in one line, in its explanation language, where the manifest says it. */
+  readonly tagline?: string;
   readonly ageCategories: readonly string[];
   readonly grades: readonly number[];
   readonly version: string;
@@ -121,6 +123,7 @@ export function aboutOf(manifest: open.Manifest): ModuleAbout | undefined {
   if (audience?.age_categories === undefined || authors === undefined) return undefined;
   return {
     subject: manifest.subject,
+    ...(manifest.tagline === undefined ? {} : { tagline: manifest.tagline }),
     ageCategories: audience.age_categories,
     grades: audience.grades ?? [],
     version: manifest.version,

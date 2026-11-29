@@ -618,19 +618,18 @@ export const en = {
   "subjects.open-map": "Open the skill map",
   /** A connected module's counts beside how many are mastered. */
   "subjects.in-progress": "{count} in progress",
-  /** How many skills a grade of a course has, in its row. */
+  /** How many skills a grade of a course has, on its tile. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),
   /**
-   * A course in Subjects: the line under its title, About the course, a row a grade — its version
+   * A course in Subjects: the line under its title, About the course, a tile a grade — its number
    * and skills —, and the pop-over that connects a grade: what it teaches, that AI writes its tasks,
-   * its version, authors and license, Connect and Not now.
+   * its version, authors and license, Connect and Not now; on the map of a grade not connected,
+   * "Connect grade N".
    */
   "subjects.course-line": "{subject} · {grades} · {connected} of {count} connected",
   "subjects.course-about": "About the course",
   "subjects.about-course": "Course",
   "subjects.about-grades": "Grades",
-  "subjects.grade-row": "Version {version} · {skills}",
-  "subjects.grade-version": "Version {version}",
   "subjects.connect-grade": "Connect grade {grade}",
   "subjects.connect-sub": "{course} · not connected",
   "subjects.connect-teaches": plural({
@@ -705,6 +704,8 @@ export const en = {
   "skillmap.hint": "Tap a skill to see what it builds on and what it opens",
   /** A module with no skill graph. */
   "skillmap.none": "This subject has no skill map",
+  /** Above the map of a module not connected, in place of the hint: its skills have no state yet. */
+  "skillmap.off": "Not connected yet: the map shows what it teaches. Connect it to practise",
   /** The modules of the catalog that teach the anchor skills whose holding is unknown. */
   "skillmap.offered-title": "Modules to connect",
   /** "Unknown" and "Skills from other modules" are skill-map's own words on the map. */

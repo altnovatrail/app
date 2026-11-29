@@ -1730,13 +1730,37 @@ const SUBJECTS_REGIONS: readonly Region[] = [
 /** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
 const COURSE_ID = "novatrail/olympiad-tasks";
 
-const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string])[] = [
-  [1, "1.2.0", [14, 0, 0, 0, 0], "Counting in order"],
-  [2, "1.4.0", [8, 1, 3, 2, 2], "Even and odd"],
-  [3, "1.1.0", [2, 1, 4, 5, 6], "Enumeration: first steps"],
-  [4, "1.0.0", [0, 0, 0, 4, 14], "Working backwards"],
-  [5, "1.0.0", [0, 0, 0, 3, 16], "Pigeonholes"],
-  [6, "1.0.0", [0, 0, 0, 3, 17], "Invariants"],
+const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string, string])[] = [
+  [
+    1,
+    "1.2.0",
+    [14, 0, 0, 0, 0],
+    "Counting in order",
+    "Counting, patterns and the first logic puzzles",
+  ],
+  [
+    2,
+    "1.4.0",
+    [8, 1, 3, 2, 2],
+    "Even and odd",
+    "Even and odd, simple logic and the first enumeration",
+  ],
+  [
+    3,
+    "1.1.0",
+    [2, 1, 4, 5, 6],
+    "Enumeration: first steps",
+    "Enumeration, clocks and calendars, figures on a grid",
+  ],
+  [
+    4,
+    "1.0.0",
+    [0, 0, 0, 4, 14],
+    "Working backwards",
+    "Working backwards, weighings and the first invariants",
+  ],
+  [5, "1.0.0", [0, 0, 0, 3, 16], "Pigeonholes", "Pigeonholes, divisibility and logic tables"],
+  [6, "1.0.0", [0, 0, 0, 3, 17], "Invariants", "Invariants, colourings and the first proofs"],
 ];
 
 const COURSE: CourseInfo = {
@@ -1753,7 +1777,7 @@ const COURSE: CourseInfo = {
 
 /** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
 const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
-  ([grade, version, states, lesson]) => {
+  ([grade, version, states, lesson, tagline]) => {
     const moduleId = `${COURSE_ID}/grade-${grade}`;
     const total = states.reduce((sum, each) => sum + each, 0);
     return {
@@ -1770,7 +1794,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
         segments: 3,
         open: true,
       },
-      about: { ...aboutOf("mathematics", [grade]), version },
+      about: { ...aboutOf("mathematics", [grade]), version, tagline },
       skillList: skillsOf([], total),
     };
   },
@@ -1897,7 +1921,7 @@ const SUBJECTS_COURSE: readonly Region[] = [
     name: "the course's card",
     mockup: { css: "article.nt-course" },
     app: { css: "li.nt-course" },
-    differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
   },
   {
     name: "its line",
@@ -1906,17 +1930,34 @@ const SUBJECTS_COURSE: readonly Region[] = [
     followsText: "start",
   },
   {
-    name: "the row of grade 1",
-    mockup: { css: ".nt-course-row:first-child" },
-    app: { css: ".nt-course-row:first-child" },
+    name: "About the course",
+    mockup: { css: "button.nt-course-about" },
+    app: { css: "button.nt-course-about" },
+    followsText: "start",
+  },
+  {
+    name: "the tile of grade 1",
+    mockup: { css: ".nt-grade:first-child" },
+    app: { css: ".nt-grade:first-child" },
     differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
   },
   {
     name: "its Connected",
-    mockup: { css: ".nt-course-row:first-child .nt-course-on" },
-    app: { css: ".nt-course-row:first-child .nt-course-on" },
+    mockup: { css: ".nt-grade:first-child .nt-course-on" },
+    app: { css: ".nt-grade:first-child .nt-course-on" },
     followsText: "end",
-    differs: { what: ["x"], by: `its About beside it is ${TARGET_44}` },
+  },
+  {
+    name: "its tagline",
+    mockup: { css: ".nt-grade:first-child .nt-grade-tag" },
+    app: { css: ".nt-grade:first-child .nt-grade-tag" },
+    followsText: "start",
+  },
+  {
+    name: "its About the module",
+    mockup: { css: '.nt-grade:first-child button[aria-label^="About the module"]' },
+    app: { css: ".nt-grade:first-child .nt-grade-foot > button:first-child" },
+    followsText: "start",
   },
   {
     name: "Connect of grade 6",
@@ -1925,12 +1966,12 @@ const SUBJECTS_COURSE: readonly Region[] = [
     followsText: "end",
     differs: {
       what: ["x", "y", "height", "radius"],
-      by: `${TARGET_44}, and so are the rows above it`,
+      by: TARGET_44,
     },
   },
 ];
 
-/** Connect of grade 6, open from its row: what it brings, then Connect and Not now. */
+/** Connect of grade 6, open from its tile: what it brings, then Connect and Not now. */
 const COURSE_CONNECT = (device: Device): readonly Region[] =>
   placed(device, [
     popOver("connecting grade 6", "Connect Grade 6", "Connect grade 6"),

@@ -88,12 +88,13 @@ const COURSE = {
 
 const LEARNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
 
-function manifest(id: string, title: string, explanation: string) {
+function manifest(id: string, title: string, explanation: string, tagline?: string) {
   const json = {
     module_format_version: "0.5",
     id,
     version: "1.0.0",
     title,
+    ...(tagline === undefined ? {} : { tagline }),
     subject: "mathematics",
     audience: { age_categories: ["under_13"], grades: [1, 2, 3, 4, 5, 6] },
     languages: { explanation },
@@ -107,7 +108,7 @@ const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
   [D1]: manifest(MATH, "Olympiad maths", "en"),
   [D2]: manifest(PHYSICS, "Физика", "ru"),
   [G1]: manifest(GRADES[0], "Olympiad tasks, grade 1", "en"),
-  [G2]: manifest(GRADES[1], "Olympiad tasks, grade 2", "en"),
+  [G2]: manifest(GRADES[1], "Olympiad tasks, grade 2", "en", "Even and odd, and simple logic"),
   [G3]: manifest(GRADES[2], "Olympiad tasks, grade 3", "en"),
 };
 
@@ -1279,7 +1280,7 @@ describe("a course", () => {
     ).toBeVisible();
   });
 
-  it("is one card on Subjects, a row a grade, which connects a grade after asking and disconnects one", async () => {
+  it("is one card on Subjects, a tile a grade, which connects a grade after asking and disconnects one", async () => {
     const { asked } = await renderSubjects({
       page: "subjects",
       connected: grades([G1]),
@@ -1293,22 +1294,29 @@ describe("a course", () => {
     expect(course.getByText("Mathematics · Grades 1–3 · 1 of 3 connected")).toBeVisible();
     expect(course.getByText("Tasks of olympiads, a module a grade.")).toHaveAttribute("lang", "en");
     expect(course.getByRole("button", { name: /^Evolving/ })).toBeVisible();
-    // The grades are rows of the course, not cards of the catalog.
+    // The grades are tiles of the course, not cards of the catalog.
     const more = within(screen.getByRole("region", { name: "More on this server" }));
     expect(more.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Olympiad maths",
     ]);
-    const rows = course.getAllByRole("listitem");
-    expect(rows.map((row) => row.querySelector(".nt-course-row-name")?.textContent)).toEqual([
+    const tiles = course.getAllByRole("listitem");
+    expect(tiles.map((tile) => tile.querySelector(".nt-grade-name")?.textContent)).toEqual([
       "Grade 1",
       "Grade 2",
       "Grade 3",
     ]);
-    expect(within(rows[0] as HTMLElement).getByText("Connected")).toBeVisible();
-    expect(
-      await within(rows[1] as HTMLElement).findByText("Version 1.0.0 · 1 skill"),
-    ).toBeVisible();
-    expect(within(rows[2] as HTMLElement).getByText("Version 1.0.0")).toBeVisible();
+    expect(within(tiles[0] as HTMLElement).getByText("Connected")).toBeVisible();
+    // A tile says its skills and its module's tagline, in its language, and no version.
+    const tile = within(tiles[1] as HTMLElement);
+    expect(await tile.findByText("1 skill")).toBeVisible();
+    expect(tile.getByText("Even and odd, and simple logic")).toHaveAttribute("lang", "en");
+    expect(course.queryByText(/Version/)).toBeNull();
+    // Each grade has its skill map, a grade not connected too.
+    const map = tile.getByRole("button", { name: "Skill map" });
+    expect(map).toHaveAccessibleDescription("Grade 2");
+    await userEvent.click(map);
+    expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(GRADES[1])}`);
+    window.location.hash = "";
 
     // About the course: its ID, version, grades and language.
     await userEvent.click(course.getByRole("button", { name: "About the course" }));
@@ -1337,15 +1345,15 @@ describe("a course", () => {
     ask = screen.getByRole("dialog", { name: "Connect grade 2" });
     await userEvent.click(within(ask).getByRole("button", { name: "Connect" }));
     await vi.waitFor(() => expect(asked).toContain(`connect ${GRADES[1]}`));
-    // The course is still one of the connected, and the focus is on the grade's ⓘ, its way to its page.
+    // The course is still one of the connected, and the focus is on the grade's About the module.
     expect(await screen.findByText("Mathematics · Grades 1–3 · 2 of 3 connected")).toBeVisible();
     expect(screen.getByRole("region", { name: "Connected · 1" })).toBeTruthy();
     const second = course.getAllByRole("listitem")[1] as HTMLElement;
-    const dots = within(second).getByRole("button", { name: "About the module" });
-    expect(dots).toHaveAccessibleDescription("Grade 2");
-    await vi.waitFor(() => expect(document.activeElement).toBe(dots));
+    const toPage = within(second).getByRole("button", { name: "About the module" });
+    expect(toPage).toHaveAccessibleDescription("Grade 2");
+    await vi.waitFor(() => expect(document.activeElement).toBe(toPage));
 
-    await userEvent.click(dots);
+    await userEvent.click(toPage);
     const page = within(await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }));
     await userEvent.click(await page.findByRole("button", { name: "Disconnect the module" }));
     await vi.waitFor(() => expect(asked).toContain(`disconnect ${GRADES[1]}`));

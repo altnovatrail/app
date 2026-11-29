@@ -444,8 +444,6 @@ export const ru = {
   "subjects.course-about": "О курсе",
   "subjects.about-course": "Курс",
   "subjects.about-grades": "Классы",
-  "subjects.grade-row": "Версия {version} · {skills}",
-  "subjects.grade-version": "Версия {version}",
   "subjects.connect-grade": "Подключить {grade} класс",
   "subjects.connect-sub": "{course} · не подключён",
   "subjects.connect-teaches": plural({
@@ -518,6 +516,7 @@ export const ru = {
   "skillmap.module-title": "Карта навыков: {module}",
   "skillmap.hint": "Нажмите на навык, чтобы увидеть, на чём он строится и что открывает",
   "skillmap.none": "У этого предмета нет карты навыков",
+  "skillmap.off": "Ещё не подключён: карта показывает, чему он учит. Подключите, чтобы заниматься",
   "skillmap.offered-title": "Модули, которые можно подключить",
   "skillmap.offered-text":
     "Этот предмет опирается на навыки других модулей, у которых на карте — «Неизвестно». Им учат эти модули",

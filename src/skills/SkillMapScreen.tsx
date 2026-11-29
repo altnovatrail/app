@@ -8,7 +8,10 @@
 // while one is open, a question says so first. Beside an anchor skill whose holding is unknown, the
 // modules of the catalog that teach it are offered with Connect, `ConnectModule`, above the map, as
 // the element shows no `teaching_modules`; once one is connected, the map's state is read again in
-// place. Above the map, "The level was set by an adult" with its day, when an adult set the
+// place. The map of a module not connected — a grade's, from its tile in Subjects — is its graph
+// with no state, by the version the catalog gives, and above it, in place of the hint, "Connect
+// grade N", which asks first as on the tile, or Connect for a module no course names; once it is
+// connected, the map is read again with its states. Above the map, "The level was set by an adult" with its day, when an adult set the
 // module's level: every learner sees it. Each screen of the map is the mockup's
 // `map`, in the frame of the row of places, a place of Subjects: "Subjects" back
 // above the heading, the module chosen beside it, which opens the modules connected to choose
@@ -16,6 +19,7 @@
 // alone goes to Subjects in place of itself, whose cards lead to each map.
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { Code } from "@connectrpc/connect";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
@@ -36,6 +40,8 @@ import { useEngine } from "../next/useEngine.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { CardHeading } from "../subjects/CardHeading.tsx";
+import { ConnectGrade } from "../subjects/ConnectGrade.tsx";
+import { type CourseInfo, courseOf, type GradeCard } from "../subjects/courses.ts";
 import {
   ModuleCardItem,
   ModuleCardList,
@@ -43,10 +49,10 @@ import {
   useConnectedCards,
 } from "../subjects/ModuleCards.tsx";
 import { ModuleTile } from "../subjects/ModuleTile.tsx";
-import { byTitle, cardsOf } from "../subjects/modules.ts";
+import { byTitle, cardOf, cardsOf, skillListOf } from "../subjects/modules.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { LevelSetBy } from "./Level.tsx";
-import { type ModuleMap, offeredModules, readModuleMap } from "./map.ts";
+import { type ModuleMap, type OpenMap, offeredModules, openMapOf, readModuleMap } from "./map.ts";
 import { MapLoading, ModuleSkillMap, mapTitle } from "./SkillMap.tsx";
 
 /** The map of a module, by its ID. */
@@ -311,8 +317,63 @@ function Offered({
   );
 }
 
+/** The map of a module not connected, and the grade whose Connect it offers, where a course names it. */
+interface OffMap {
+  readonly map: OpenMap;
+  readonly offer?: { readonly course: CourseInfo; readonly grade: GradeCard };
+}
+
+/** Whether a read failed because the module is not connected: `GetSkillMap` does not find it. */
+function notConnected(failure: Failure): boolean {
+  return (
+    (failure.kind === "unknown" || failure.kind === "refused") && failure.code === Code.NotFound
+  );
+}
+
+/**
+ * The map with no state of a module the catalog gives, and the grade of a course it is; none where
+ * the catalog gives no version of it.
+ */
+async function readOffMap(
+  api: Api,
+  views: ReturnType<typeof usePackages>["views"],
+  profileId: string,
+  moduleId: string,
+): Promise<OffMap | undefined> {
+  const [catalog, courses] = await Promise.all([
+    api.module.listCatalog({ profileId }),
+    api.module.listCourses({ profileId }).catch(() => ({ courses: [] })),
+  ]);
+  const digest = catalog.modules.find((module) => module.moduleId === moduleId)?.packageDigest;
+  if (digest === undefined || digest === "") return undefined;
+  const [map, card] = await Promise.all([
+    openMapOf(views, digest),
+    cardOf(views, { moduleId, packageDigest: digest }),
+  ]);
+  const course = courses.courses
+    .map(courseOf)
+    .find((each) => each.grades.some((grade) => grade.moduleId === moduleId));
+  const grade = course?.grades.find((each) => each.moduleId === moduleId)?.grade;
+  if (course === undefined || grade === undefined) return { map };
+  const skillList =
+    map.graph === undefined ? undefined : skillListOf(map.graph.view, map.graph.skillTiers);
+  return {
+    map,
+    offer: {
+      course,
+      grade: {
+        grade,
+        moduleId,
+        connected: false,
+        card: { ...card, ...(skillList === undefined ? {} : { skillList }) },
+      },
+    },
+  };
+}
+
 type Read =
   | { readonly status: "loading" }
+  | { readonly status: "off"; readonly off: OffMap }
   | { readonly status: "failed"; readonly failure: Failure }
   | {
       readonly status: "done";
@@ -349,7 +410,15 @@ function MapOfModule({
         if (current) setRead({ status: "done", map, offered: offeredModules(map.skillMap) });
       },
       (reason: unknown) => {
-        if (current) setRead({ status: "failed", failure: parseFailure(reason) });
+        const failure = parseFailure(reason);
+        const failed = () => {
+          if (current) setRead({ status: "failed", failure });
+        };
+        if (!notConnected(failure)) return failed();
+        readOffMap(api, views, profileId, moduleId).then((off) => {
+          if (off === undefined) failed();
+          else if (current) setRead({ status: "off", off });
+        }, failed);
       },
     );
     return () => {
@@ -414,7 +483,20 @@ function MapOfModule({
     [pending, open, run],
   );
 
-  const map = read.status === "done" ? read.map : undefined;
+  // Connect from the map of a module not connected: once it is, the map is read again, with states.
+  const connect = useCallback(
+    (id: string) => {
+      setPending(true);
+      setFailure(undefined);
+      api.module
+        .connectModule({ profileId, moduleId: id })
+        .then(retry, (reason: unknown) => setFailure(parseFailure(reason)))
+        .finally(() => setPending(false));
+    },
+    [api, profileId, retry],
+  );
+
+  const map = read.status === "done" ? read.map : read.status === "off" ? read.off.map : undefined;
   const outcome = nothing === undefined ? undefined : outcomeOf(nothing.outcome);
   const manifest = map?.manifest;
   return (
@@ -429,6 +511,41 @@ function MapOfModule({
     >
       {read.status === "failed" ? <ReadFailure failure={read.failure} onRetry={retry} /> : null}
       {read.status === "loading" ? <MapLoading /> : null}
+      {read.status === "off" ? (
+        <>
+          <div className="nt-map-off">
+            <p>{words.text("skillmap.off")}</p>
+            {read.off.offer === undefined ? (
+              // Not disabled while a press is under way: a disabled button would drop the focus.
+              <button
+                type="button"
+                className="nt-icon-text"
+                aria-disabled={pending}
+                onClick={() => {
+                  if (!pending) connect(moduleId);
+                }}
+              >
+                <Icon value="add" />
+                {words.text("subjects.connect")}
+              </button>
+            ) : (
+              <ConnectGrade
+                course={read.off.offer.course}
+                grade={read.off.offer.grade}
+                pending={pending}
+                named
+                onConnect={connect}
+              />
+            )}
+          </div>
+          {failure === undefined ? null : (
+            <p role="alert" className="nt-error">
+              {failureText(failure, words)}
+            </p>
+          )}
+          <ModuleSkillMap map={read.off.map} view="learner" headingLevel="2" />
+        </>
+      ) : null}
       {read.status === "done" ? (
         <>
           <p>{words.text("skillmap.hint")}</p>

@@ -11,10 +11,10 @@ import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
 import type { HeadingLevel } from "./jsx.ts";
-import type { ModuleMap } from "./map.ts";
+import type { ModuleMap, OpenMap } from "./map.ts";
 
 /** The title of a module's map, "Skill map: {module}", or "Skill map" while its manifest is unknown. */
-export function mapTitle(map: ModuleMap | undefined, words: Words): string {
+export function mapTitle(map: ModuleMap | OpenMap | undefined, words: Words): string {
   const manifest = map?.manifest;
   return manifest === undefined
     ? words.text("skillmap.title")
@@ -27,7 +27,8 @@ export function ModuleSkillMap({
   headingLevel,
   onChoose,
 }: {
-  readonly map: ModuleMap;
+  /** The map read, or one with no state, of a module not connected. */
+  readonly map: ModuleMap | OpenMap;
   readonly view: SkillMapView;
   readonly headingLevel: HeadingLevel;
   /** The full ID of the skill the learner chose, for ChooseNext; the learner's view alone sends it. */
