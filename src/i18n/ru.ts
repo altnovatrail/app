@@ -435,7 +435,6 @@ export const ru = {
   "subjects.skills-more": "+{count} ещё",
   "subjects.tier": "Ярус {tier}",
   "subjects.open-map": "Открыть карту навыков",
-  "subjects.to-review": "повторить: {count}",
   "subjects.in-progress": "в работе: {count}",
   "subjects.skill-total": plural({
     one: "{count} навык",

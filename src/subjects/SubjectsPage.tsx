@@ -30,7 +30,7 @@ import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseCard, gradeSpan, grouped } from "./courses.ts";
-import { KindMark, SkillDots, Sparkle } from "./HomeCard.tsx";
+import { KindMark, masteredOf, SkillDots, Sparkle } from "./HomeCard.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleAbout, type ModuleCard, type SkillList } from "./modules.ts";
 import { judged } from "./states.ts";
@@ -277,10 +277,7 @@ function Progress({ card }: { readonly card: ModuleCard }) {
     verdicts === 0
       ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
       : [
-          words.text("subjects.mastered", { mastered: counts.mastered, count: verdicts }),
-          ...(counts["time-to-review"] > 0
-            ? [words.text("subjects.to-review", { count: counts["time-to-review"] })]
-            : []),
+          words.text("subjects.mastered", masteredOf(counts)),
           ...(counts["in-progress"] > 0
             ? [words.text("subjects.in-progress", { count: counts["in-progress"] })]
             : []),

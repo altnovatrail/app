@@ -619,7 +619,6 @@ export const en = {
   "subjects.tier": "Tier {tier}",
   "subjects.open-map": "Open the skill map",
   /** A connected module's counts beside how many are mastered. */
-  "subjects.to-review": "{count} to review",
   "subjects.in-progress": "{count} in progress",
   /** Beside Connect: how many skills the module has. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),

@@ -1,6 +1,6 @@
 // A module's card on Home (the mockup's `home`): each module connected a card of
 // its own — its tile, its title in its own explanation language, its kind, how many of its skills
-// are mastered, the way to its skill map —, under them a square for each skill in the colour of its
+// are mastered, those to review among them, the way to its skill map —, under them a square for each skill in the colour of its
 // state, and the module's two ways in. The kind is "Fixed set" for a module solved on the sheet,
 // "Sequential" where its skills go in a chain, "Feedback by criteria" where no skill has a
 // verdict, and "Adaptive" otherwise; the line
@@ -684,8 +684,8 @@ export interface CourseFrame {
   readonly onGrade: (grade: number) => void;
 }
 
-/** How many of a grade's skills are mastered, those to review among them, of those with a verdict. */
-function masteredOf(counts: SkillCounts): { readonly mastered: number; readonly count: number } {
+/** How many of a module's skills are mastered, those to review among them, of those with a verdict. */
+export function masteredOf(counts: SkillCounts): { readonly mastered: number; readonly count: number } {
   return { mastered: counts.mastered + counts["time-to-review"], count: judged(counts) };
 }
 
@@ -838,9 +838,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
         ? []
         : all === 0
           ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
-          : course === undefined
-            ? [words.text("subjects.mastered", { mastered: counts.mastered, count: all })]
-            : [words.text("subjects.mastered", masteredOf(counts))]),
+          : [words.text("subjects.mastered", masteredOf(counts))]),
     ...(more > 0 ? [words.text("home.course-more", { count: more })] : []),
     ...(explanation === undefined || isScreenLanguage(explanation, language)
       ? []

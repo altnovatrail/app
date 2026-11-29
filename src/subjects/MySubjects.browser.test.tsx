@@ -844,7 +844,7 @@ describe("the states of the skills", () => {
     expect(getComputedStyle(squares[0] as HTMLElement).backgroundColor).toBe("rgb(48, 161, 78)");
     expect(getComputedStyle(dots.querySelector(".nt-dots") as Element).columnGap).toBe("2px");
     expect(math.getByText("Adaptive")).toBeVisible();
-    expect(math.getByText("1 of 5 mastered")).toBeVisible();
+    expect(math.getByText("2 of 5 mastered")).toBeVisible();
     expect(asked).toContain(`map ${MATH} 1`);
     unmount();
     // On Subjects the same squares, with the counts beside how many are mastered; none on a card
@@ -852,7 +852,7 @@ describe("the states of the skills", () => {
     const subjects = await renderSubjects({ ...setup, page: "subjects" });
     const mine = await card("Olympiad maths");
     expect(await mine.findByRole("img", { name: ALL_STATES })).toBeVisible();
-    expect(mine.getByText("1 of 5 mastered · 1 to review · 1 in progress")).toBeVisible();
+    expect(mine.getByText("2 of 5 mastered · 1 in progress")).toBeVisible();
     expect((await card("Физика")).queryByRole("img")).toBeNull();
     expect(subjects.asked).toContain(`map ${MATH} 1`);
     expect(subjects.asked.some((call) => call.startsWith(`map ${PHYSICS}`))).toBe(false);

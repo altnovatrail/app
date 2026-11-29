@@ -77,7 +77,7 @@ describe("a module's card on Home", () => {
     const onSolve = vi.fn();
     const article = card(MATH, { onSolve });
     expect(within(article).getByText("Adaptive")).toBeVisible();
-    expect(within(article).getByText("3 of 10 mastered")).toBeVisible();
+    expect(within(article).getByText("5 of 10 mastered")).toBeVisible();
     expect(
       within(article)
         .getByRole("button", { name: "All the skills: Mastered: 3, Time to review: 2, Locked: 5" })
