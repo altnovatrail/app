@@ -3435,6 +3435,14 @@ div.nt-map-off > p {
   justify-content: flex-end;
   margin-inline-start: auto;
 }
+.nt-module .nt-catalog-ways > button.nt-link {
+  padding-inline: 0.625rem;
+  font-size: 0.9375rem;
+}
+/* The last way ends its words at the card's edge, not past it. */
+.nt-module .nt-catalog-ways > button.nt-link:last-child {
+  padding-inline-end: 0;
+}
 /*
  * A course's card of Subjects, across the grid: its head as a module's, what it is, About the
  * course, and a tile a grade, grey, three to a row where they fit and one on a phone — its number

@@ -1725,6 +1725,15 @@ const SUBJECTS_REGIONS: readonly Region[] = [
     app: { css: "section:first-of-type .nt-catalog-card:first-child" },
     differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
   },
+  {
+    name: "its About the module",
+    mockup: { css: 'div[data-card="Olympiad maths 1–6"] button[aria-label^="About the module"]' },
+    app: {
+      css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-ways > button[data-about]",
+    },
+    followsText: "end",
+    differs: { what: ["y"], by: NO_ABOUT },
+  },
 ];
 
 /** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
