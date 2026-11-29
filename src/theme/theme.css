@@ -3437,7 +3437,7 @@ div.nt-map-off > p {
 }
 .nt-module .nt-catalog-ways > button.nt-link {
   padding-inline: 0.625rem;
-  font-size: 0.9375rem;
+  font-size: var(--nt-size-body);
 }
 /* The last way ends its words at the card's edge, not past it. */
 .nt-module .nt-catalog-ways > button.nt-link:last-child {
@@ -3628,7 +3628,7 @@ div.nt-map-off > p {
 .nt-course .nt-grade-foot > button.nt-link,
 .nt-course button.nt-link.nt-course-about {
   padding-inline: 0.625rem;
-  font-size: 0.9375rem;
+  font-size: var(--nt-size-body);
 }
 /* About the course, after what the course teaches on a phone; from 600 CSS px at the head's end. */
 .nt-course button.nt-course-about {
