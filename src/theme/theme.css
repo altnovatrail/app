@@ -3455,7 +3455,7 @@ div.nt-map-off > p {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  padding: 1.25rem 1.25rem 0.625rem;
+  padding: 1.25rem;
   border-radius: 1.375rem;
 }
 .nt-course > article {
@@ -3639,7 +3639,7 @@ div.nt-map-off > p {
   .nt-course button.nt-course-about {
     position: absolute;
     inset-block-start: 1rem;
-    inset-inline-end: 0.625rem;
+    inset-inline-end: 1.25rem;
     margin: 0;
   }
   .nt-course .nt-course-head {
