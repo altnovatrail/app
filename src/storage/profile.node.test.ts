@@ -70,6 +70,22 @@ describe("the profile's database", () => {
     expect(await openProfileDatabase(device, profileDatabase("p2"))).toBeUndefined();
   });
 
+  it("keeps the grade of each course chosen, the last in place of the one before, and reads no other record", async () => {
+    const { device, profile } = await setUp();
+    expect(await profile.courseGrades()).toEqual(new Map());
+    expect(await profile.chooseGrade("novatrail/olympiad-tasks", 3)).toBe("saved");
+    expect(await profile.chooseGrade("novatrail/olympiad-tasks", 1)).toBe("saved");
+    expect(await profile.chooseGrade("example/other", 2)).toBe("saved");
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["courseGrades"], (tx) => tx.put("courseGrades", "example/bad", "3"));
+    expect(await (await openProfile(device, "p1"))?.courseGrades()).toEqual(
+      new Map([
+        ["novatrail/olympiad-tasks", 1],
+        ["example/other", 2],
+      ]),
+    );
+  });
+
   it("adds what each historychange tells, as the canvas gave it, and changes the attempt", async () => {
     const { profile, state } = await setUp();
     state.time += 1000;
@@ -419,17 +435,16 @@ describe("an essay", () => {
   });
 });
 
-describe("the schema's version 5", () => {
-  const V4 = {
-    version: 4,
-    stores: { ...PROFILE_SCHEMA.stores, essays: { digest: "digest" } },
-  };
+describe("the schema's versions 5 and 6", () => {
+  const { courseGrades: _, ...V5_STORES } = PROFILE_SCHEMA.stores;
+  const V4 = { version: 4, stores: { ...V5_STORES, essays: { digest: "digest" } } };
+  const V5 = { version: 5, stores: V5_STORES };
 
   it("takes off the store `essays` with every essay in it, and keeps the rest", async () => {
     const { device, backend } = memoryDevice();
     const name = profileDatabase("p1");
     await addDatabase(device, name, { kind: "profile", profileId: "p1" });
-    // Written as a build of version 4 left it, by the backend itself: the device opens it at 5.
+    // Written as a build of version 4 left it, by the backend itself: the device opens it at 6.
     const old = await backend.open(name, V4, { create: true, onLost: () => {} });
     await old?.write(["attempts", "history", "submissions", "lessons", "essays"], async (tx) => {
       await tx.put("attempts", "a1", { attemptId: "a1", digest: "d1", task: TASK, changedAt: 1 });
@@ -440,7 +455,7 @@ describe("the schema's version 5", () => {
     });
     old?.close();
     const profile = await openProfile(device, "p1");
-    expect(backend.databases.get(name)?.version).toBe(5);
+    expect(backend.databases.get(name)?.version).toBe(6);
     expect(backend.databases.get(name)?.stores.has("essays")).toBe(false);
     const kept = await profile?.readAttempt("a1");
     expect(kept?.attempt.task).toEqual(TASK);
@@ -448,6 +463,24 @@ describe("the schema's version 5", () => {
     expect(kept?.submissions).toEqual([{ context: CONTEXT, historyLength: 1, work: undefined }]);
     expect(backend.records(name, "lessons")).toHaveLength(1);
     expect(await profile?.works()).toEqual(["a1"]);
+  });
+
+  it("adds the store of the grades chosen, and keeps the rest", async () => {
+    const { device, backend } = memoryDevice();
+    const name = profileDatabase("p1");
+    await addDatabase(device, name, { kind: "profile", profileId: "p1" });
+    const old = await backend.open(name, V5, { create: true, onLost: () => {} });
+    await old?.write(["attempts", "lessons"], async (tx) => {
+      await tx.put("attempts", "a1", { attemptId: "a1", digest: "d1", task: TASK, changedAt: 1 });
+      await tx.put("lessons", "gaps", { lessonId: "gaps", digest: "d1", changedAt: 1 });
+    });
+    old?.close();
+    const profile = await openProfile(device, "p1");
+    expect(backend.databases.get(name)?.version).toBe(6);
+    expect((await profile?.readAttempt("a1"))?.attempt.task).toEqual(TASK);
+    expect(backend.records(name, "lessons")).toHaveLength(1);
+    expect(await profile?.chooseGrade("novatrail/olympiad-tasks", 2)).toBe("saved");
+    expect(await profile?.courseGrades()).toEqual(new Map([["novatrail/olympiad-tasks", 2]]));
   });
 });
 

@@ -43,10 +43,11 @@ export const CACHE_SCHEMA: Schema = {
  * erased: `pages` by page ID, a page's frames, `photos` by page ID, its photo, and `paperTasks`
  * by attempt ID, each task begun on a page with its crop and its work. Version 5 takes off the store
  * `essays` of versions 3 and 4, with every essay in it: an essay is an attempt's work like any
- * other.
+ * other. Since version 6, `courseGrades` holds by course ID the grade of the course Home shows, as
+ * the learner chose it on this device, kept until the profile is erased.
  */
 export const PROFILE_SCHEMA: Schema = {
-  version: 5,
+  version: 6,
   stores: {
     attempts: { digest: "digest", changedAt: "changedAt" },
     history: {},
@@ -57,6 +58,7 @@ export const PROFILE_SCHEMA: Schema = {
     pages: { takenAt: "takenAt" },
     photos: {},
     paperTasks: { page: "pageId" },
+    courseGrades: {},
   },
 };
 

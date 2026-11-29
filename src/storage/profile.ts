@@ -268,6 +268,7 @@ export interface LessonState {
 
 const ATTEMPT_STORES = ["attempts", "history", "submissions"];
 const OWN_KEY_STORE = "ownKey";
+const COURSE_GRADES = "courseGrades";
 const OWN_KEY = "key";
 /** The stores of the learner's work, whose size the page This device tells: not the own key. */
 const STORES = Object.keys(PROFILE_SCHEMA.stores).filter((store) => store !== OWN_KEY_STORE);
@@ -593,6 +594,27 @@ export class Profile {
   /** The own key is no more kept on this device. */
   async dropOwnKey(): Promise<void> {
     await this.connection.write([OWN_KEY_STORE], (tx) => tx.delete(OWN_KEY_STORE, OWN_KEY));
+  }
+
+  /**
+   * The grade of each course Home shows, by course ID, as the learner chose it on this device; a
+   * record this build does not read is none.
+   */
+  async courseGrades(): Promise<ReadonlyMap<string, number>> {
+    const entries = await this.connection.read([COURSE_GRADES], (tx) => tx.entries(COURSE_GRADES));
+    return new Map(
+      entries.flatMap(({ key, value }) =>
+        typeof key === "string" && Number.isInteger(value) ? [[key, value as number]] : [],
+      ),
+    );
+  }
+
+  /** Keeps the grade of a course the learner chose for Home, in place of the one before. */
+  chooseGrade(courseId: string, grade: number): Promise<Saved> {
+    return this.save([COURSE_GRADES], async (tx) => {
+      await tx.put(COURSE_GRADES, courseId, grade);
+      return "saved";
+    });
   }
 
   /**
