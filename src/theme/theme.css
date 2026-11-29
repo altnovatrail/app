@@ -3686,19 +3686,6 @@ div.nt-map-off > p {
   display: inline-flex;
   font-size: 1.0625rem;
 }
-.nt-connect-acts {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.nt-connect-acts button {
-  font-size: 0.9375rem;
-}
-@media (width >= 600px) {
-  dialog.nt-kind-pop.nt-connect-pop {
-    inline-size: min(24rem, calc(100vw - 2rem));
-  }
-}
 .nt-module article p.nt-catalog-caps {
   margin: 0.875rem 0 0;
   color: var(--nt-text-muted);

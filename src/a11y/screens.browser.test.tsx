@@ -1472,7 +1472,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
-    "Subjects with a course, the Connect of a grade open",
+    "Subjects with a course, a grade not connected and its Connect",
     () => (
       <CatalogScreen
         connected={COURSE_CARDS}
@@ -1490,10 +1490,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         onConnect={() => {}}
       />
     ),
-    async () => {
-      await userEvent.click(document.querySelector("button.nt-course-connect") as HTMLElement);
-      await expect.element(page.getByRole("dialog")).toBeVisible();
-    },
   ],
   [
     "the course's page, its grades as tiles",

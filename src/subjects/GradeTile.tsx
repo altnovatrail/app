@@ -11,7 +11,7 @@ import type { Words } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { type Kind, kindOf } from "./audience.ts";
 import { ConnectGrade } from "./ConnectGrade.tsx";
-import { type CourseCard, type CourseInfo, type GradeCard, gradeSpan } from "./courses.ts";
+import { type CourseCard, type GradeCard, gradeSpan } from "./courses.ts";
 import { masteredOf, SkillDots } from "./HomeCard.tsx";
 import type { ModuleCard } from "./modules.ts";
 import { openModulePage } from "./pageRoute.ts";
@@ -64,17 +64,15 @@ function GradeProgress({ card }: { readonly card: ModuleCard }) {
 }
 
 /**
- * A grade's tile of a course: its number, its count of skills, Connected or, where it is given, Connect, the
- * tagline of its module, a connected grade's progress, and at its foot About the module, to the
+ * A grade's tile of a course: its number, its count of skills, Connected or, where it is given,
+ * Connect, at once, the tagline of its module, a connected grade's progress, and at its foot About the module, to the
  * grade's module page, and its skill map — of a grade not connected, its graph with no state.
  */
 export function GradeTile({
-  course,
   grade,
   pending = false,
   onConnect,
 }: {
-  readonly course: CourseInfo;
   readonly grade: GradeCard;
   readonly pending?: boolean;
   /** Connect of a grade not connected; none on the course's page, which tells of the course alone. */
@@ -111,13 +109,7 @@ export function GradeTile({
             {words.text("catalog.is-connected")}
           </p>
         ) : onConnect === undefined ? null : (
-          <ConnectGrade
-            course={course}
-            grade={grade}
-            pending={pending}
-            describedBy={id}
-            onConnect={onConnect}
-          />
+          <ConnectGrade grade={grade} pending={pending} describedBy={id} onConnect={onConnect} />
         )}
       </div>
       {tagline === undefined ? null : (

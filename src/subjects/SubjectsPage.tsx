@@ -344,13 +344,7 @@ function CourseItem({
         </button>
         <ul className="nt-course-tiles">
           {grades.map((grade) => (
-            <GradeTile
-              key={grade.grade}
-              course={course}
-              grade={grade}
-              pending={pending}
-              onConnect={onConnect}
-            />
+            <GradeTile key={grade.grade} grade={grade} pending={pending} onConnect={onConnect} />
           ))}
         </ul>
       </article>

@@ -681,7 +681,7 @@ describe("a module's map", () => {
     expect(document.querySelector("novatrail-skill-map")).toBeNull();
   });
 
-  it("draws the map of a grade not connected with no state, and connects it after asking", async () => {
+  it("draws the map of a grade not connected with no state, and connects it at once", async () => {
     const { maps, asked } = await renderMap(moduleMapRoute(SHARES), {
       maps: [
         () => {
@@ -707,12 +707,9 @@ describe("a module's map", () => {
     expect(screen.getByRole("region", { name: "Skill map: Fair shares" })).toBeTruthy();
     const element = await drawn();
     expect(element.skillMap).toBeNull();
-    // Connect asks first, as on the grade's tile.
+    // Connect connects it at once, as on the grade's tile.
     await userEvent.click(screen.getByRole("button", { name: "Connect grade 2" }));
-    const ask = within(await screen.findByRole("dialog", { name: "Connect grade 2" }));
-    expect(ask.getByText("2 skills, lessons and tasks for grade 2")).toBeVisible();
-    expect(ask.getByText("Olympiad tasks · not connected")).toBeVisible();
-    await userEvent.click(ask.getByRole("button", { name: "Connect" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     await vi.waitFor(() => expect(asked).toContain(`connect ${SHARES}`));
     // Once it is connected, the map is read again, with its states.
     await vi.waitFor(() => expect(maps).toHaveLength(2));

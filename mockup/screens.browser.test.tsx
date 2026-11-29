@@ -1981,24 +1981,6 @@ const SUBJECTS_COURSE: readonly Region[] = [
   },
 ];
 
-/** Connect of grade 6, open from its tile: what it brings, then Connect and Not now. */
-const COURSE_CONNECT = (device: Device): readonly Region[] =>
-  placed(device, [
-    popOver("connecting grade 6", "Connect Grade 6", "Connect grade 6"),
-    {
-      name: "Connect",
-      mockup: { css: ".nt-course-pop button.nt-course-btn:not(.nt-course-ghost)" },
-      app: { css: ".nt-connect-acts button:first-child" },
-      followsText: "start",
-    },
-    {
-      name: "Not now",
-      mockup: { css: ".nt-course-pop button.nt-course-ghost" },
-      app: { css: ".nt-connect-acts button:last-child" },
-      followsText: "start",
-    },
-  ]);
-
 /** The mockup's pages of modules: their manifests in format 0.5, their skills and what api counts. */
 const OLYMPIAD_PAGE_MANIFEST = {
   module_format_version: "0.5",
@@ -3786,14 +3768,6 @@ const SCREENS: readonly Compared[] = [
           screen.getByRole("button", { name: "Evolving: AI runs this course. What it means" }),
         ),
       regions: HOME_EVOLVING(device),
-    },
-    {
-      state: "subjects-course-connect",
-      devices: [device],
-      draw: subjectsCourse,
-      settle: () =>
-        userEvent.click(screen.getByRole("button", { name: "Connect", description: "Grade 6" })),
-      regions: COURSE_CONNECT(device),
     },
   ]),
   { state: "subjects-course", draw: subjectsCourse, regions: SUBJECTS_COURSE },

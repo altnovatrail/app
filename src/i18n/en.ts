@@ -631,15 +631,6 @@ export const en = {
   "subjects.about-course": "Course",
   "subjects.about-grades": "Grades",
   "subjects.connect-grade": "Connect grade {grade}",
-  "subjects.connect-sub": "{course} · not connected",
-  "subjects.connect-teaches": plural({
-    one: "{count} skill, lessons and tasks for grade {grade}",
-    other: "{count} skills, lessons and tasks for grade {grade}",
-  }),
-  "subjects.connect-lessons": "Lessons and tasks for grade {grade}",
-  "subjects.connect-ai": "AI writes the tasks, and the course improves itself",
-  "subjects.connect-made": "Version {version} · {authors} · {license}",
-  "subjects.not-now": "Not now",
   /**
    * The module page, from "About the module" of a module's card in Subjects: its header, the strip
    * of facts — each a name, a value and a line under it —, its blocks and Disconnect.

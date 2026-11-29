@@ -1280,7 +1280,7 @@ describe("a course", () => {
     ).toBeVisible();
   });
 
-  it("is one card on Subjects, a tile a grade, which connects a grade after asking and disconnects one", async () => {
+  it("is one card on Subjects, a tile a grade, which connects a grade at once and disconnects one", async () => {
     const { asked } = await renderSubjects({
       page: "subjects",
       connected: grades([G1]),
@@ -1355,24 +1355,10 @@ describe("a course", () => {
     );
     await vi.waitFor(() => expect(document.activeElement).toBe(toCourse));
 
-    // Connect asks first, and Not now connects nothing.
+    // Connect connects the grade at once, with no step between.
     const connect = course.getByRole("button", { name: "Connect", description: "Grade 2" });
     await userEvent.click(connect);
-    let ask = screen.getByRole("dialog", { name: "Connect grade 2" });
-    for (const line of [
-      "Olympiad tasks · not connected",
-      "1 skill, lessons and tasks for grade 2",
-      "AI writes the tasks, and the course improves itself",
-      "Version 1.0.0 · The NovaTrail authors · Apache-2.0",
-    ]) {
-      expect(within(ask).getByText(line)).toBeVisible();
-    }
-    await userEvent.click(within(ask).getByRole("button", { name: "Not now" }));
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(asked.some((call) => call.startsWith("connect"))).toBe(false);
-    await userEvent.click(connect);
-    ask = screen.getByRole("dialog", { name: "Connect grade 2" });
-    await userEvent.click(within(ask).getByRole("button", { name: "Connect" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     await vi.waitFor(() => expect(asked).toContain(`connect ${GRADES[1]}`));
     // The course is still one of the connected, and the focus is on the grade's About the module.
     expect(await screen.findByText("Mathematics · Grades 1–3 · 2 of 3 connected")).toBeVisible();

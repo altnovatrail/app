@@ -69,7 +69,7 @@ export function CoursePage({
           </h2>
           <ul className="nt-course-tiles nt-mp-grades">
             {card.grades.map((grade) => (
-              <GradeTile key={grade.grade} course={card.course} grade={grade} />
+              <GradeTile key={grade.grade} grade={grade} />
             ))}
           </ul>
         </section>

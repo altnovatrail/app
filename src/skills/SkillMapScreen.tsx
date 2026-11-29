@@ -41,7 +41,7 @@ import { usePackages } from "../packages/PackagesContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { CardHeading } from "../subjects/CardHeading.tsx";
 import { ConnectGrade } from "../subjects/ConnectGrade.tsx";
-import { type CourseInfo, courseOf, type GradeCard } from "../subjects/courses.ts";
+import { courseOf, type GradeCard } from "../subjects/courses.ts";
 import {
   ModuleCardItem,
   ModuleCardList,
@@ -49,7 +49,7 @@ import {
   useConnectedCards,
 } from "../subjects/ModuleCards.tsx";
 import { ModuleTile } from "../subjects/ModuleTile.tsx";
-import { byTitle, cardOf, cardsOf, skillListOf } from "../subjects/modules.ts";
+import { byTitle, cardOf, cardsOf } from "../subjects/modules.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { LevelSetBy } from "./Level.tsx";
 import { type ModuleMap, type OpenMap, offeredModules, openMapOf, readModuleMap } from "./map.ts";
@@ -320,7 +320,7 @@ function Offered({
 /** The map of a module not connected, and the grade whose Connect it offers, where a course names it. */
 interface OffMap {
   readonly map: OpenMap;
-  readonly offer?: { readonly course: CourseInfo; readonly grade: GradeCard };
+  readonly offer?: { readonly grade: GradeCard };
 }
 
 /** Whether a read failed because the module is not connected: `GetSkillMap` does not find it. */
@@ -355,19 +355,9 @@ async function readOffMap(
     .find((each) => each.grades.some((grade) => grade.moduleId === moduleId));
   const grade = course?.grades.find((each) => each.moduleId === moduleId)?.grade;
   if (course === undefined || grade === undefined) return { map };
-  const skillList =
-    map.graph === undefined ? undefined : skillListOf(map.graph.view, map.graph.skillTiers);
   return {
     map,
-    offer: {
-      course,
-      grade: {
-        grade,
-        moduleId,
-        connected: false,
-        card: { ...card, ...(skillList === undefined ? {} : { skillList }) },
-      },
-    },
+    offer: { grade: { grade, moduleId, connected: false, card } },
   };
 }
 
@@ -530,7 +520,6 @@ function MapOfModule({
               </button>
             ) : (
               <ConnectGrade
-                course={read.off.offer.course}
                 grade={read.off.offer.grade}
                 pending={pending}
                 named
