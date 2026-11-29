@@ -61,11 +61,11 @@ const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 
 function view(json: unknown) {
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.4" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
 }
 
 function manifest(id: string, title: string, explanation = "en") {
-  return { module_format_version: "0.4", id, version: "1.0.0", title, languages: { explanation } };
+  return { module_format_version: "0.5", id, version: "1.0.0", title, languages: { explanation } };
 }
 
 /** Two skills of tier 1, one of them on an anchor skill of the shared taxonomy. */

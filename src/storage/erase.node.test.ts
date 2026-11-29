@@ -236,8 +236,8 @@ describe("versions withdrawn", () => {
   it("take their open views from the cache and from every profile", async () => {
     const setup = await signedIn();
     const cache = await openCache(setup.device);
-    await cache?.put("d1", "manifest", { json: new Uint8Array([1]), version: "0.4" });
-    await cache?.put("d2", "manifest", { json: new Uint8Array([2]), version: "0.4" });
+    await cache?.put("d1", "manifest", { json: new Uint8Array([1]), version: "0.5" });
+    await cache?.put("d2", "manifest", { json: new Uint8Array([2]), version: "0.5" });
     for (const id of ["p1", "p2"]) {
       const profile = await addProfile(setup.device, id);
       await profile?.beginAttempt({ attemptId: `a-${id}`, digest: "d1", task: TASK });
@@ -246,7 +246,7 @@ describe("versions withdrawn", () => {
     expect(await cache?.get("d1", "manifest")).toBeUndefined();
     expect(await cache?.get("d2", "manifest")).toEqual({
       json: new Uint8Array([2]),
-      version: "0.4",
+      version: "0.5",
     });
     for (const id of ["p1", "p2"]) {
       const profile = await addProfile(setup.device, id);

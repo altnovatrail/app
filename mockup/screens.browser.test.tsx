@@ -1164,7 +1164,7 @@ const OLYMPIAD_PACKAGE = {
       kind === "manifest"
         ? {
             view: {
-              module_format_version: "0.4",
+              module_format_version: "0.5",
               id: OLYMPIAD,
               version: "1.0.0",
               title: "Olympiad maths 1–6",
@@ -2357,7 +2357,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.4" },
+            task: { json: encode(task), moduleFormatVersion: "0.5" },
             packageDigest: MODULE_DIGEST,
             answerOptions: task === MONTHS ? ["October", "December", "January"] : DOTS_OPTIONS,
           },
@@ -2400,7 +2400,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
       getManifest: () => ({
         manifest: {
           json: encode({
-            module_format_version: "0.4",
+            module_format_version: "0.5",
             id: OLYMPIAD,
             version: "1.0.0",
             title: "Olympiad maths 1–6",
@@ -2410,13 +2410,13 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             authors: [{ name: "The NovaTrail authors" }],
             license: "Apache-2.0",
           }),
-          moduleFormatVersion: "0.4",
+          moduleFormatVersion: "0.5",
         },
       }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
-        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.4" },
+        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.5" },
         skillTiers: tiers,
       }),
     });

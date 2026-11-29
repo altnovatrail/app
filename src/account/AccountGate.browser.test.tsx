@@ -782,13 +782,13 @@ function moduleRoutes(state?: LessonState): Record<string, Route> {
       message(GetManifestResponseSchema, {
         manifest: {
           json: encode({
-            module_format_version: "0.4",
+            module_format_version: "0.5",
             id: LESSONS_MODULE,
             version: "1.0.0",
             title: "With lessons",
             languages: { explanation: "en" },
           }),
-          moduleFormatVersion: "0.4",
+          moduleFormatVersion: "0.5",
         },
       }),
     listLessons: () =>
@@ -818,7 +818,7 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
               canvas: { kind: "handwriting_sheet" },
               items: [{ answer_slots: [{ binding: "sheet" }] }],
             }),
-            moduleFormatVersion: "0.4",
+            moduleFormatVersion: "0.5",
           },
           packageDigest: D1,
         },
@@ -828,25 +828,25 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
     message(GetManifestResponseSchema, {
       manifest: {
         json: encode({
-          module_format_version: "0.4",
+          module_format_version: "0.5",
           id: "example/choices",
           version: "1.0.0",
           title: "Choices",
           languages: { explanation: "en" },
         }),
-        moduleFormatVersion: "0.4",
+        moduleFormatVersion: "0.5",
       },
     }),
   getSolvingSteps: () =>
     message(GetSolvingStepsResponseSchema, {
       solvingSteps: {
         json: encode({ steps: [{ title: "Solve it", exit_condition: "answer_slots_filled" }] }),
-        moduleFormatVersion: "0.4",
+        moduleFormatVersion: "0.5",
       },
     }),
   getTechniques: () =>
     message(GetTechniquesResponseSchema, {
-      techniques: { json: encode({ techniques: {} }), moduleFormatVersion: "0.4" },
+      techniques: { json: encode({ techniques: {} }), moduleFormatVersion: "0.5" },
     }),
 };
 

@@ -143,7 +143,7 @@ describe("Boot and the packages", () => {
     await setAccount(device, "account-1");
     const digest = `sha256:${"1".repeat(64)}`;
     const cache = await openCache(device);
-    await cache?.put(digest, "manifest", { json: new Uint8Array([123, 125]), version: "0.4" });
+    await cache?.put(digest, "manifest", { json: new Uint8Array([123, 125]), version: "0.5" });
     const { GetAccountResponseSchema } = await import(
       "@altnovatrail/contracts/novatrail/api/v1/account_pb.js"
     );
