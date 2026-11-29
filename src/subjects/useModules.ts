@@ -51,7 +51,10 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
     void Promise.all([
       api.module.listConnectedModules({ profileId }),
       withCatalog ? api.module.listCatalog({ profileId }) : { modules: [] },
-      withCourses ? api.module.listCourses({ profileId }) : { courses: [] },
+      // A course only joins cards the other lists give: with no courses, each module is its own.
+      withCourses
+        ? api.module.listCourses({ profileId }).catch(() => ({ courses: [] }))
+        : { courses: [] },
     ])
       .then(async ([own, catalog, courses]) => {
         // One card for a module in both lists: its manifest is read once.

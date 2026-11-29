@@ -454,6 +454,8 @@ export function MySubjects({
   );
 }
 
+const EMPTY_GRADES: ReadonlyMap<string, number> = new Map();
+
 /**
  * The grade of each course chosen last, as the profile's database on this device keeps it; with no
  * device, the screen's own. A choice made shows at once and is kept after.
@@ -462,9 +464,23 @@ function useCourseGrades(
   profileId: string,
   device: Device | undefined,
 ): [ReadonlyMap<string, number>, (courseId: string, grade: number) => void] {
-  const [grades, setGrades] = useState<ReadonlyMap<string, number>>(new Map());
+  // Each profile's own, so that another profile's choices never show for a moment after a switch.
+  const [held, setHeld] = useState<{
+    readonly profileId: string;
+    readonly grades: ReadonlyMap<string, number>;
+  }>({ profileId, grades: new Map() });
+  const grades = held.profileId === profileId ? held.grades : EMPTY_GRADES;
+  const setGrades = useCallback(
+    (change: (grades: ReadonlyMap<string, number>) => ReadonlyMap<string, number>) =>
+      setHeld((now) => ({
+        profileId,
+        grades: change(now.profileId === profileId ? now.grades : EMPTY_GRADES),
+      })),
+    [profileId],
+  );
+  // The writes of one profile in the order they were made, so that the last choice is the one kept.
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
-    setGrades(new Map());
     if (device === undefined) return;
     let current = true;
     openProfile(device, profileId)
@@ -479,19 +495,19 @@ function useCourseGrades(
     return () => {
       current = false;
     };
-  }, [device, profileId]);
+  }, [device, profileId, setGrades]);
   const choose = useCallback(
     (courseId: string, grade: number) => {
-      setGrades((held) => new Map(held).set(courseId, grade));
+      setGrades((now) => new Map(now).set(courseId, grade));
       if (device === undefined) return;
-      void (async () => {
+      writes.current = writes.current.then(async () => {
         const profile =
           (await openProfile(device, profileId).catch(() => undefined)) ??
           (await addProfile(device, profileId).catch(() => undefined));
-        await profile?.chooseGrade(courseId, grade);
-      })();
+        await profile?.chooseGrade(courseId, grade).catch(() => undefined);
+      });
     },
-    [device, profileId],
+    [device, profileId, setGrades],
   );
   return [grades, choose];
 }

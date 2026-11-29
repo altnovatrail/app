@@ -129,6 +129,8 @@ interface Setup {
   catalog?: { moduleId: string; packageDigest: string }[];
   /** What ListCourses gives. */
   courses?: MessageInitShape<typeof CourseSchema>[];
+  /** ListCourses refuses, as an api without it would. */
+  noCourses?: true;
   list?: () => void;
   connect?: (moduleId: string) => void | Promise<void>;
   /** Called on each manifest asked for; throwing makes it fail. */
@@ -177,6 +179,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
       },
       listCourses(request) {
         asked.push(`courses ${request.profileId}`);
+        if (setup.noCourses) throw new ConnectError("unimplemented", Code.Unimplemented);
         return { courses: setup.courses ?? [] };
       },
       async connectModule(request) {
@@ -1268,6 +1271,31 @@ describe("a course", () => {
         "Mathematics · Grades 1–2 · 0 of 2 connected",
       ),
     ).toBeVisible();
+  });
+
+  it("leaves each module its own card where ListCourses refuses", async () => {
+    await renderSubjects({
+      connected: [...grades([G1]), { moduleId: MATH, packageDigest: D1 }],
+      courses: [COURSE],
+      noCourses: true,
+    });
+    expect(await screen.findByRole("article", { name: "Olympiad tasks, grade 1" })).toBeVisible();
+    expect(screen.getByRole("article", { name: "Olympiad maths" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says that the name of a grade's module did not come", async () => {
+    const two = { ...COURSE, grades: COURSE.grades.slice(0, 2) };
+    await renderSubjects({
+      page: "subjects",
+      catalog: grades([G1, G2]),
+      courses: [two],
+      manifest: (digest) => {
+        if (digest === G2) throw new ConnectError("down", Code.Unavailable);
+      },
+    });
+    expect(await screen.findByRole("article", { name: "Olympiad tasks" })).toBeVisible();
+    expect(screen.getByText("The names of some modules didn't come")).toBeVisible();
   });
 
   it("is no card on Home with no grade connected", async () => {

@@ -792,7 +792,8 @@ export function CatalogScreen({
         onDisconnect={onDisconnect}
       />
     ));
-  const unnamed = [...(mine ?? []), ...(more ?? [])].some((card) => card.unnamed === true);
+  // The modules of a course's grades too, which are rows and not cards.
+  const unnamed = [...(connected ?? []), ...(catalog ?? [])].some((card) => card.unnamed === true);
   return (
     <Screen title={words.text("catalog.title")} layout="reference">
       {failure === undefined ? null : (
