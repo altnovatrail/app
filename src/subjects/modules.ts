@@ -40,7 +40,10 @@ export interface ModuleCard {
    * one whose lessons could not be had: its card has the tile of its tasks alone.
    */
   readonly lesson?: LessonTile | null;
-  /** It is solved on the sheet of a task from paper: Solve opens its page of tasks. */
+  /**
+   * It is a fixed set, solved on the sheet of a task from paper, as its current version's manifest
+   * and the list of connected modules say: Solve opens its page of tasks.
+   */
   readonly sheet?: true;
   /**
    * Of a module solved on the sheet with a current version: for each task its page holds, in the
@@ -245,7 +248,9 @@ export async function cardOf(
     title: manifest?.title ?? moduleId,
     ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
     ...(unnamed ? { unnamed: true as const } : {}),
-    ...(module.onSheet === true ? { sheet: true as const } : {}),
+    ...(module.onSheet === true || (packageDigest !== "" && manifest?.selection === "fixed")
+      ? { sheet: true as const }
+      : {}),
     ...(module.onSheet === true && packageDigest !== "" && module.sheetSolved !== undefined
       ? { sheetSolved: module.sheetSolved }
       : {}),
