@@ -1,11 +1,8 @@
-import anchors from "@altnovatrail/spec/format/anchors.json";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { describe, expect, it } from "vitest";
-import { en } from "../i18n/en.ts";
-import { ru } from "../i18n/ru.ts";
 import { WORDS, type Words } from "../i18n/words.ts";
 import type { ExampleTask } from "../packages/views.ts";
-import { anchorKey, anchorName, type PageInput, pageOf } from "./modulePage.ts";
+import { type PageInput, pageOf } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
 
@@ -65,27 +62,6 @@ function page(input: Partial<PageInput>, words: Words = WORDS.en) {
     compare,
   );
 }
-
-describe("the names of anchor skills", () => {
-  const ids = (anchors as readonly { readonly id: string }[]).map((anchor) => anchor.id).sort();
-  const keys = (dictionary: object) =>
-    Object.keys(dictionary)
-      .filter((key) => key.startsWith("anchor."))
-      .map((key) => key.slice("anchor.".length))
-      .sort();
-
-  it("are a word of each dictionary for each anchor of the shared taxonomy, and for no other", () => {
-    expect(keys(en)).toEqual(ids);
-    expect(keys(ru)).toEqual(ids);
-  });
-
-  it("are the screen's, and the vocabulary's English title for an anchor without a word", () => {
-    const [first] = ids;
-    if (first === undefined) throw new Error("no anchors");
-    expect(anchorName(first, WORDS.ru)).toBe(ru[anchorKey(first) as keyof typeof ru]);
-    expect(anchorName("core.not-yet-worded", WORDS.ru)).toBe("core.not-yet-worded");
-  });
-});
 
 describe("the module page", () => {
   it("leaves out what the module has no data for, but its header and Information", () => {
@@ -265,17 +241,13 @@ describe("the module page", () => {
     expect(of(["teen_16_17"])).toEqual({ name: "For", value: WORDS.en.text("subjects.age-teen") });
   });
 
-  it("names the anchors a module builds on, and a language tag Intl cannot read by itself", () => {
+  it("names no anchor skill a module builds on, and a language tag Intl cannot read by itself", () => {
     const view = page({
       manifest: manifest({
         dependencies: ["core.multiplication-table", "core.linear-equations"],
         languages: { explanation: "zz-not-a-tag-!" } as open.Manifest["languages"],
       }),
     });
-    expect(view.info.at(-1)).toEqual({
-      name: "Builds on",
-      value: "Multiplication table and Linear equations",
-    });
-    expect(view.info.at(-2)).toEqual({ name: "Explanation language", value: "zz-not-a-tag-!" });
+    expect(view.info.at(-1)).toEqual({ name: "Explanation language", value: "zz-not-a-tag-!" });
   });
 });

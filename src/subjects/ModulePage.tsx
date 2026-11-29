@@ -168,14 +168,19 @@ function Examples({ view, media }: { readonly view: ModulePageView; readonly med
                   <span lang={view.language}>{example.band}</span>
                 )}
               </span>
-              <span
-                className="nt-mp-diff"
-                role="img"
-                aria-label={words.text("module.difficulty", { difficulty: example.difficulty })}
-              >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <i key={n} className="nt-mp-dot" data-on={String(n <= example.difficulty)} />
-                ))}
+              <span className="nt-mp-diff-at">
+                <span className="nt-mp-diff-k" aria-hidden="true">
+                  {words.text("module.difficulty-word")}
+                </span>
+                <span
+                  className="nt-mp-diff"
+                  role="img"
+                  aria-label={words.text("module.difficulty", { difficulty: example.difficulty })}
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <i key={n} className="nt-mp-dot" data-on={String(n <= example.difficulty)} />
+                  ))}
+                </span>
               </span>
             </div>
           </li>

@@ -1707,11 +1707,10 @@ function subjects() {
 }
 
 /**
- * Why a card of Subjects is shorter than the mockup's: it has neither the module's tagline nor the
- * anchor skills it builds on, which its page shows.
+ * Why a card of Subjects is shorter than the mockup's: it has no tagline of its module, which its
+ * page shows.
  */
-const NO_ABOUT =
-  "the card has neither the module's tagline nor the anchor skills it builds on, which its page has (Д63)";
+const NO_ABOUT = "the card has no tagline of its module, which its page has (Д63)";
 
 const SUBJECTS_REGIONS: readonly Region[] = [
   {

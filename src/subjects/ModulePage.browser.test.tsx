@@ -6,7 +6,7 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browser, userEvent } from "vitest/browser";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
 import "../theme/theme.css";
@@ -164,7 +164,13 @@ describe("the module page", () => {
 
     // An example on its sheet, with its skill, band and difficulty.
     expect(at.getByText("Сколько столбиков?")).toBeVisible();
-    expect(at.getByRole("img", { name: "Difficulty 2 of 5" })).toBeVisible();
+    const difficulty = at.getByRole("img", { name: "Difficulty 2 of 5" });
+    expect(difficulty).toBeVisible();
+    // The dots are named by a word beside them, which a screen reader does not say twice.
+    const word = difficulty.previousElementSibling;
+    expect(word).toHaveTextContent("Difficulty");
+    expect(word).toBeVisible();
+    expect(word).toHaveAttribute("aria-hidden", "true");
     expect(at.getByText("Лёгкие", { selector: ".nt-mp-ex-words span" })).toBeVisible();
 
     // The skills by tier, each with its state and count.
@@ -176,7 +182,7 @@ describe("the module page", () => {
     ]);
     expect(at.getByText("The number is the skill’s count of tasks")).toBeVisible();
 
-    expect(at.getByText("Multiplication table")).toBeVisible();
+    expect(at.queryByText("Multiplication table")).toBeNull();
     expect(at.getByText("Apache-2.0")).toHaveAttribute("lang", "en");
 
     await userEvent.click(at.getByRole("button", { name: "Continue" }));
@@ -219,6 +225,23 @@ describe("the module page", () => {
     const last = draw({ card: gone, pending: true, page: { status: "loading" } });
     within(last.page).getByRole("button", { name: "Disconnect the module" }).click();
     expect(last.on.onDisconnect).not.toHaveBeenCalled();
+  });
+
+  it("lays its description across the whole width of its block", async () => {
+    // On the iPad, where a measure in characters would leave the right of the block empty.
+    await browser.viewport(1194, 834);
+    try {
+      const { page } = draw();
+      const paragraph = within(page).getByText("Первый абзац.");
+      const block = paragraph.closest("section");
+      expect(block).not.toBeNull();
+      expect(paragraph.getBoundingClientRect().width).toBeCloseTo(
+        (block as HTMLElement).getBoundingClientRect().width,
+        0,
+      );
+    } finally {
+      await browser.viewport(414, 896);
+    }
   });
 
   it("draws no block the module has no data for, and one band as no scale", () => {

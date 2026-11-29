@@ -674,6 +674,7 @@ export const en = {
   "module.examples": "Example tasks",
   "module.examples-sub": "one for each band",
   "module.difficulty": "Difficulty {difficulty} of 5",
+  "module.difficulty-word": "Difficulty",
   "module.skills-head": plural({
     one: "What it teaches · {count} skill",
     other: "What it teaches · {count} skills",
@@ -684,16 +685,7 @@ export const en = {
   "module.skill-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
   "module.tasks-number": "The number is the skill’s count of tasks",
   "module.info": "Information",
-  "module.builds-on": "Builds on",
   "module.disconnect": "Disconnect the module",
-  /**
-   * The anchor skills of the shared taxonomy, by ID: what other modules build on, named in
-   * Information of a module page. Each ID of the vocabulary has its word.
-   */
-  "anchor.core.multiplication-table": "Multiplication table",
-  "anchor.core.division-with-remainder": "Division with a remainder",
-  "anchor.core.fractions-of-a-whole": "Fractions of a whole",
-  "anchor.core.linear-equations": "Linear equations",
   /**
    * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
    * that spec holds for every package, which the skill map shows too.

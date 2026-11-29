@@ -2,16 +2,13 @@
 // header — the tagline, a line of its subject, grades, kind and explanation language, and the
 // profile's progress on a connected module —, the facts, the description and the techniques of its
 // catalog, the example tasks, the skills by tier with each one's state and count of tasks, and the
-// facts of Information with the anchor skills it builds on. What the module has no data for is
-// left out, and its block with it: one band is no scale, so neither the fact of the bands nor the
+// facts of Information. What the module has no data for is left out, and its block with it: one band is no scale, so neither the fact of the bands nor the
 // band of an example stands; a module solved on the sheet has no skill map and no state on its
 // skills, as its tasks master none. No DOM.
-import anchors from "@altnovatrail/spec/format/anchors.json";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { en } from "../i18n/en.ts";
 import { languageName, listFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
-import type { Key, Words } from "../i18n/words.ts";
+import type { Words } from "../i18n/words.ts";
 import type { ExampleTask, Opened, TaskCounts } from "../packages/views.ts";
 import { agesOf, gradesOf, subjectOf } from "./audience.ts";
 import { aboutOf, type ModuleCard } from "./modules.ts";
@@ -121,26 +118,6 @@ function kindOf(card: ModuleCard, words: Words): string | undefined {
   if (card.skillList === undefined) return undefined;
   if (card.skillList.rubric) return words.text("skill-state.feedback-by-criteria");
   return words.text(card.sequential === true ? "home.sequential" : "home.adaptive");
-}
-
-/** The anchor skills in the vocabulary of the shared taxonomy, by ID: their English titles. */
-const ANCHORS: ReadonlyMap<string, string> = new Map(
-  (anchors as readonly { readonly id: string; readonly title: string }[]).map((anchor) => [
-    anchor.id,
-    anchor.title,
-  ]),
-);
-
-/** The key of an anchor's name in the dictionaries. */
-export function anchorKey(id: string): string {
-  return `anchor.${id}`;
-}
-
-/** An anchor skill's name in the screen's language; one without a word, its title in the vocabulary. */
-export function anchorName(id: string, words: Words): string {
-  const key = anchorKey(id);
-  if (Object.hasOwn(en, key)) return words.text(key as Extract<Key, `anchor.${string}`>);
-  return ANCHORS.get(id) ?? id;
 }
 
 /** Whom a module is for, as the fact of the strip: its youngest age group, and the rest under it. */
@@ -290,7 +267,7 @@ function factsOf(
   return facts;
 }
 
-/** Information: the version, authors, license, whom it is for, its language and what it builds on. */
+/** Information: the version, authors, license, whom it is for and its language. */
 function infoOf(manifest: open.Manifest, words: Words, language: Language): PageInfo[] {
   const about = aboutOf(manifest);
   const info: PageInfo[] = [
@@ -317,15 +294,6 @@ function infoOf(manifest: open.Manifest, words: Words, language: Language): Page
     name: words.text("subjects.about-language"),
     value: nameOf(manifest.languages.explanation, language),
   });
-  const builds = manifest.dependencies ?? [];
-  if (builds.length > 0) {
-    info.push({
-      name: words.text("module.builds-on"),
-      value: listFormat(language, { type: "conjunction" }).format(
-        builds.map((id) => anchorName(id, words)),
-      ),
-    });
-  }
   return info;
 }
 

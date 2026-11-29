@@ -221,6 +221,18 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Solved 2 of 2")).toBeVisible();
   });
 
+  it("draws its kind as a small pill in a target of 44", () => {
+    card(MATH);
+    const mark = screen.getByRole("button", { name: "Adaptive: what it means" });
+    const style = getComputedStyle(mark);
+    const height = mark.getBoundingClientRect().height;
+    const fill =
+      height - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(fill).toBeLessThan(30);
+    expect(style.backgroundClip).toBe("padding-box");
+  });
+
   it("explains its kind in a pop-over on hover and on a click, Adaptive and the fixed set", async () => {
     card(MATH);
     const adaptive = screen.getByRole("button", { name: "Adaptive: what it means" });
