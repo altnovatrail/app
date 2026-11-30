@@ -1,7 +1,7 @@
 // The way to what the engine chose, in the browser: each kind of choice — a lesson, a task,
 // nothing with and without why, one this build does not know —, the choice an answer gave, a task
-// begun already by its choice, the task in progress, which a task chosen closes after its question
-// and which no button of its own leaves, and one key for each action until a refusal ends it —
+// begun already by its choice, the task in progress, which a task chosen closes at once and which
+// no button of its own leaves, and one key for each action until a refusal ends it —
 // with api on connect-es's router and the storage on the device's memory.
 import {
   AccountService,
@@ -344,18 +344,17 @@ describe("the way to what the engine chose", () => {
     expect(window.location.hash).toBe("");
   });
 
-  it("asks before a task chosen closes the attempt open, and not before a lesson", async () => {
-    const { device, begun } = await renderStep({ leaving: "a1", choice: TASK });
+  it("closes the attempt open with a task chosen at once, and keeps it with a lesson", async () => {
+    const { device } = await renderStep({ leaving: "a1", choice: TASK });
     await userEvent.click(screen.getByRole("button", { name: "Next task" }));
-    expect(begun).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: "Go on" }));
+    expect(screen.queryByRole("group")).toBeNull();
     await waitFor(() => expect(probe()).toHaveTextContent("attempt a9; lesson none"));
     const profile = await openProfile(device, "p1");
     expect(await profile?.readAttempt("a1")).toBeUndefined();
     document.body.innerHTML = "";
     window.location.hash = "";
 
-    // A lesson opens with no attempt begun: the one open stays, and nothing asks.
+    // A lesson opens with no attempt begun: the one open stays.
     await renderStep({ leaving: "a1", choice: LESSON });
     await userEvent.click(screen.getByRole("button", { name: "Next lesson" }));
     await waitFor(() => expect(window.location.hash).toBe("#/lesson"));

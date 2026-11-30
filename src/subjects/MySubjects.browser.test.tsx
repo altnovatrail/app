@@ -381,7 +381,7 @@ describe("Home", () => {
     expect(screen.queryByRole("button", { name: /^Solve/ })).toBeNull();
   });
 
-  it("goes on with the task in progress by its module's Solve, and asks before another closes it", async () => {
+  it("goes on with the task in progress by its module's Solve, and another's closes it at once", async () => {
     const choose = vi.fn();
     const { asked } = await renderSubjects({
       connected: [
@@ -404,18 +404,9 @@ describe("Home", () => {
     expect(choose).not.toHaveBeenCalled();
 
     const physics = await card("Физика");
-    const solve = physics.getByRole("button", { name: "Solve", description: "Физика" });
-    await userEvent.click(solve);
-    const question = physics.getByRole("group", {
-      name: "The task in progress closes, and it can't be gone back to",
-    });
-    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Go on" }));
-    await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
-    expect(physics.queryByRole("group")).toBeNull();
-    expect(choose).not.toHaveBeenCalled();
-    await userEvent.click(solve);
-    await userEvent.click(physics.getByRole("button", { name: "Go on" }));
+    await userEvent.click(physics.getByRole("button", { name: "Solve", description: "Физика" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(PHYSICS));
+    expect(physics.queryByRole("group")).toBeNull();
     expect(await physics.findByText("There is nothing more to offer for now")).toBeVisible();
   });
 

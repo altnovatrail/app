@@ -4,8 +4,7 @@
 // the map makes the skill chosen the module's task skill, `SetTaskSkill`, and solves: `ChooseNext`
 // among the module's tasks, as Solve on its card on Home, going to what the engine gives; the skill
 // holds until the learner gives the choice back to the tutor on the card. Choosing closes the
-// attempt open outside a lesson for good:
-// while one is open, a question says so first. Beside an anchor skill whose holding is unknown, the
+// attempt open outside a lesson for good. Beside an anchor skill whose holding is unknown, the
 // modules of the catalog that teach it are offered with Connect, `ConnectModule`, above the map, as
 // the element shows no `teaching_modules`; once one is connected, the map's state is read again in
 // place. The map of a module not connected — a grade's, from its tile in Subjects — is its graph
@@ -433,14 +432,6 @@ function MapOfModule({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [nothing, setNothing] = useState<EngineChoice | undefined>(undefined);
-  /** The skill asked for while an attempt is open, and the button that asked. */
-  const [confirming, setConfirming] = useState<
-    { readonly skill: string; readonly from: HTMLElement | undefined } | undefined
-  >(undefined);
-  const goOn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (confirming !== undefined) goOn.current?.focus();
-  }, [confirming]);
 
   const run = useCallback(
     (skill: string) => {
@@ -463,14 +454,13 @@ function MapOfModule({
   );
 
   const chosen = useCallback(
-    (skill: string, from: HTMLElement | undefined) => {
+    (skill: string) => {
       if (pending) return;
       setFailure(undefined);
       setNothing(undefined);
-      if (open !== undefined) setConfirming({ skill, from });
-      else run(skill);
+      run(skill);
     },
-    [pending, open, run],
+    [pending, run],
   );
 
   // Connect from the map of a module not connected: once it is, the map is read again, with states.
@@ -553,34 +543,6 @@ function MapOfModule({
             <p role="alert" className="nt-error">
               {failureText(failure, words)}
             </p>
-          )}
-          {confirming === undefined ? null : (
-            <fieldset className="nt-buttons">
-              <legend>{words.text("next.else-confirm")}</legend>
-              <button
-                ref={goOn}
-                type="button"
-                onClick={() => {
-                  // The question goes, and the focus goes back to Practise, as on Cancel: a choice
-                  // that gives nothing or fails leaves the learner where they asked.
-                  setConfirming(undefined);
-                  if (confirming.from?.isConnected === true) confirming.from.focus();
-                  run(confirming.skill);
-                }}
-              >
-                {words.text("next.else-go")}
-              </button>
-              <button
-                type="button"
-                className="nt-secondary"
-                onClick={() => {
-                  setConfirming(undefined);
-                  if (confirming.from?.isConnected === true) confirming.from.focus();
-                }}
-              >
-                {words.text("common.cancel")}
-              </button>
-            </fieldset>
           )}
           {read.offered.length === 0 ? null : (
             <Offered profileId={profileId} moduleIds={read.offered} onConnected={refresh} />

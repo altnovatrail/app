@@ -600,8 +600,6 @@ export const ru = {
   "next.lesson": "Следующий урок",
   "next.task": "Следующая задача",
   "next.nothing": "Пока больше нечего предложить",
-  "next.else-confirm": "Начатая задача закроется, и к ней не вернуться",
-  "next.else-go": "Перейти",
   "adults.title": "Для взрослых",
   "adults.close": "Закрыть настройки",
   "adults.privacy": "Конфиденциальность",

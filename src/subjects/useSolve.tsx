@@ -1,7 +1,7 @@
 // Solve on a module's card on Home, and Continue on its module page: a module solved on the sheet
-// opens its page of tasks; the module's attempt open goes on; with an attempt of another module
-// open, which a choice closes, a question says so first; else the engine gives a task of the module
-// alone. Nothing to give and a failure are a note beside the button pressed.
+// opens its page of tasks; the module's attempt open goes on; else the engine gives a task of the
+// module alone, closing an attempt of another module open. Nothing to give and a failure are a note
+// beside the button pressed.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -19,34 +19,15 @@ import { useAttempt } from "../task/AttemptContext.tsx";
 import type { ModuleCard } from "./modules.ts";
 import { openModuleOf } from "./openModule.ts";
 
-/** What a card's way in came to: the question before Solve closes another task, nothing, a failure. */
+/** What a card's way in came to: nothing, or a failure. */
 type Said =
-  | { readonly moduleId: string; readonly kind: "confirm" }
   | { readonly moduleId: string; readonly kind: "nothing"; readonly choice: EngineChoice }
   | { readonly moduleId: string; readonly kind: "failure"; readonly failure: Failure };
-
-/** The question before Solve closes the task open: Go on, or Cancel, which gives the focus back. */
-function Confirm({ onGo, onCancel }: { readonly onGo: () => void; readonly onCancel: () => void }) {
-  const { words } = useLanguage();
-  const go = useRef<HTMLButtonElement>(null);
-  useEffect(() => go.current?.focus(), []);
-  return (
-    <fieldset className="nt-buttons nt-card-note">
-      <legend>{words.text("next.else-confirm")}</legend>
-      <button ref={go} type="button" onClick={onGo}>
-        {words.text("next.else-go")}
-      </button>
-      <button type="button" className="nt-secondary" onClick={onCancel}>
-        {words.text("common.cancel")}
-      </button>
-    </fieldset>
-  );
-}
 
 export interface Solve {
   /** Solve, or Continue, on a module. */
   readonly onSolve: (card: ModuleCard) => void;
-  /** The note beside a module's button: the question, nothing to give, a failure; none else. */
+  /** The note beside a module's button: nothing to give, a failure; none else. */
   readonly noteOf: (card: ModuleCard) => ReactNode;
   /** A failure of another press on a module, said as Solve's. */
   readonly fail: (moduleId: string, failure: Failure) => void;
@@ -106,8 +87,7 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
     (card: ModuleCard) => {
       if (card.sheet === true) navigate(paperModuleRoute(card.moduleId));
       else if (open !== undefined && openModule === card.moduleId) navigate(TASK);
-      else if (open !== undefined) setSaid({ moduleId: card.moduleId, kind: "confirm" });
-      else run(card.moduleId, undefined);
+      else run(card.moduleId, open);
     },
     [open, openModule, run],
   );
@@ -120,9 +100,6 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
 
   const noteOf = (card: ModuleCard): ReactNode => {
     if (said?.moduleId !== card.moduleId) return null;
-    if (said.kind === "confirm") {
-      return <Confirm onGo={() => run(card.moduleId, open)} onCancel={() => setSaid(undefined)} />;
-    }
     if (said.kind === "failure") {
       return (
         <p role="alert" className="nt-error nt-card-note">
