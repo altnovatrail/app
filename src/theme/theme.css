@@ -2543,8 +2543,7 @@ p.nt-pages-kept {
  * A module's card on Home: white, 24 round; its tile of 48, its title and the chip of its
  * kind, its counts in grey, the skills due for review an orange chip, and the way to the map a grey
  * pill; under them a square of 8 for each skill, 2 apart, in its state's colour — "Ready to start"
- * an edge of dashes. Nothing of a card is selected, by a long press or a drag: it is a set of ways in,
- * and a finger that misses a square would select the words around it.
+ * an edge of dashes.
  */
 .nt-subjects {
   display: flex;
@@ -2554,6 +2553,12 @@ p.nt-pages-kept {
   padding: 0;
   list-style: none;
 }
+/*
+ * Nothing of Home's cards — Tasks from my paper and each module's — is selected, by a long press or a
+ * drag: they are ways in, and a finger that misses a button or a square would select the words
+ * around it.
+ */
+.nt-paper,
 .nt-subject {
   -webkit-user-select: none;
   user-select: none;

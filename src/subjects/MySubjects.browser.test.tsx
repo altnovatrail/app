@@ -1202,12 +1202,15 @@ describe("the foot of Home and the task from paper", () => {
     await page.viewport(1194, 834);
   });
 
-  it("opens the camera of a new page from Tasks from my paper", async () => {
+  it("opens the camera of a new page from Tasks from my paper, whose words are never selected", async () => {
     await renderSubjects({}, "ru");
-    const paper = within(await screen.findByRole("region", { name: "Задачи с моей бумаги" }));
-    expect(
-      paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать"),
-    ).toBeVisible();
+    const region = await screen.findByRole("region", { name: "Задачи с моей бумаги" });
+    const paper = within(region);
+    const sub = paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать");
+    expect(sub).toBeVisible();
+    expect(getComputedStyle(region).userSelect).toBe("none");
+    await userEvent.tripleClick(sub);
+    expect(document.getSelection()?.toString()).toBe("");
     const button = paper.getByRole("button", { name: "Открыть камеру" });
     expect(button).toBeEnabled();
     await userEvent.click(button);
