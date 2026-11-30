@@ -534,6 +534,7 @@ export const ru = {
   "task.not-yet": "Пока нет",
   "task.unreadable": "Не получается прочитать",
   "task.unchecked": "Без проверки",
+  "task.opening": "Готовим задачу…",
   "task.again": "Решить ещё раз",
   "task.home": "На главную",
   "task.closed-correct": "На неё уже дан верный ответ",

@@ -733,6 +733,8 @@ export const en = {
   "task.not-yet": "Not yet",
   "task.unreadable": "Can't read this",
   "task.unchecked": "Not checked",
+  /** The window between Solve and the task on its sheet, under the spark of the name. */
+  "task.opening": "Getting the task ready…",
   /** Begins the same task again: a template may give another instance. */
   "task.again": "Try it again",
   "task.home": "Back to Home",

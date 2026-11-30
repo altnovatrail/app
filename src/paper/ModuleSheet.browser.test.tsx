@@ -46,6 +46,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
@@ -330,13 +331,15 @@ async function renderSheet(setup: Setup = {}) {
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <Task
-            profileId="p1"
-            attemptId="a1"
-            device={device}
-            adult={setup.adult ?? false}
-            onAttempt={(id) => attempts.push(id)}
-          />
+          <TaskOpeningProvider>
+            <Task
+              profileId="p1"
+              attemptId="a1"
+              device={device}
+              adult={setup.adult ?? false}
+              onAttempt={(id) => attempts.push(id)}
+            />
+          </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
     ),
@@ -615,7 +618,10 @@ it("goes on to the task the answer named on Next task, or asks the engine in the
   const next = row().getByRole("button", { name: "Next task" });
   const arrow = next.querySelector("svg");
   expect(arrow === null || getComputedStyle(arrow).display === "none").toBe(true);
+  expect(document.querySelector(".nt-opening")).toBeNull();
   await userEvent.click(next);
+  // The wait for the next task covers the sheet till that task is drawn in its place.
+  expect(document.querySelector(".nt-opening")).not.toBeNull();
   await expect.poll(() => begun.length).toBe(1);
   expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-2" });
   expect(chosen).toHaveLength(0);
@@ -642,6 +648,7 @@ it("asks the engine among the module's tasks when the answer named none, and say
   expect(chosen[0]?.moduleId).toBe(MODULE);
   expect(await screen.findByText(/^There is nothing more to offer for now/)).toBeVisible();
   expect(begun).toHaveLength(0);
+  expect(document.querySelector(".nt-opening")).toBeNull();
 });
 
 it("begins the task anew on the same sheet on a Check after Correct", async () => {
@@ -877,6 +884,7 @@ it("says why Next task failed to begin the engine's task, and why the skill was 
   expect(chosen).toHaveLength(1);
   expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-3" });
   const note = await screen.findByText(REFUSED);
+  expect(document.querySelector(".nt-opening")).toBeNull();
   expect(note).toBeVisible();
   const pill = await screen.findByRole(
     "button",

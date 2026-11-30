@@ -9,6 +9,7 @@ import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { navigate, TASK } from "../app/router.ts";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
 import { useEngine } from "../next/useEngine.ts";
@@ -59,6 +60,7 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
   }, [api, views, profileId, open]);
 
   const { choose, act } = useEngine(profileId, device);
+  const opening = useTaskOpening();
   const [said, setSaid] = useState<Said | undefined>(undefined);
   const solving = useRef(false);
   /** The engine's task among the module's alone, closing the attempt `leaving`. */
@@ -67,29 +69,35 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
       if (solving.current) return;
       solving.current = true;
       setSaid(undefined);
+      opening.begin();
       void (async () => {
         const given = await choose(moduleId, leaving);
-        if (given === undefined) return;
-        if (givenOf(given) === "nothing") setSaid({ moduleId, kind: "nothing", choice: given });
-        else await act(given, undefined);
+        if (given === undefined) return opening.end();
+        if (givenOf(given) === "nothing") {
+          opening.end();
+          setSaid({ moduleId, kind: "nothing", choice: given });
+        } else await act(given, undefined);
       })()
-        .catch((reason: unknown) =>
-          setSaid({ moduleId, kind: "failure", failure: parseFailure(reason) }),
-        )
+        .catch((reason: unknown) => {
+          opening.end();
+          setSaid({ moduleId, kind: "failure", failure: parseFailure(reason) });
+        })
         .finally(() => {
           solving.current = false;
         });
     },
-    [choose, act],
+    [choose, act, opening],
   );
 
   const onSolve = useCallback(
     (card: ModuleCard) => {
       if (card.sheet === true) navigate(paperModuleRoute(card.moduleId));
-      else if (open !== undefined && openModule === card.moduleId) navigate(TASK);
-      else run(card.moduleId, open);
+      else if (open !== undefined && openModule === card.moduleId) {
+        opening.begin();
+        navigate(TASK);
+      } else run(card.moduleId, open);
     },
-    [open, openModule, run],
+    [open, openModule, run, opening],
   );
 
   const fail = useCallback(

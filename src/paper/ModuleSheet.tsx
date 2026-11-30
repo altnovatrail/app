@@ -18,6 +18,7 @@ import { idempotencyKey } from "../api/keys.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { HOME, navigate } from "../app/router.ts";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
 import { useEngine } from "../next/useEngine.ts";
@@ -88,6 +89,12 @@ export function ModuleSheet({
   const moduleId = manifest?.id;
   const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
+  // The wait from Solve or Next task ends as the sheet is drawn.
+  const { begin, end } = useTaskOpening();
+  const drawn = begun !== undefined;
+  useEffect(() => {
+    if (drawn) end();
+  }, [drawn, end]);
   const [next, setNext] = useState<EngineChoice | undefined>(undefined);
   const [nexting, setNexting] = useState(false);
   const [nextNote, setNextNote] = useState<string | undefined>(undefined);
@@ -199,12 +206,15 @@ export function ModuleSheet({
     if (nexting || moduleId === undefined) return;
     setNexting(true);
     setNextNote(undefined);
+    // The next task takes this sheet's place: the wait shows till it is drawn.
+    begin();
     void (async () => {
       try {
         if (next !== undefined && givenOf(next) !== "nothing")
           return await engine.act(next, undefined);
         const given = await engine.choose(moduleId, undefined);
         if (given === undefined || givenOf(given) === "nothing") {
+          end();
           const outcome = given === undefined ? undefined : outcomeOf(given.outcome);
           setNext(undefined);
           setNextNote(
@@ -216,12 +226,13 @@ export function ModuleSheet({
         }
         await engine.act(given, undefined);
       } catch (reason) {
+        end();
         setNextNote(failureText(parseFailure(reason), words));
       } finally {
         setNexting(false);
       }
     })();
-  }, [nexting, moduleId, next, engine, words]);
+  }, [nexting, moduleId, next, engine, words, begin, end]);
 
   const card = modules.connected?.find((each) => each.moduleId === moduleId);
   const { setTaskSkill } = modules;
