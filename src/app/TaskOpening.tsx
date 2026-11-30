@@ -1,4 +1,5 @@
-// The wait between Solve, or Next task on a task solved, and the task on its sheet (the mockup's
+// The wait between Solve, or Next task on a task solved, and the task on its sheet, or a module
+// solved on the sheet on its page of tasks (the mockup's
 // `task-opening`): the engine choosing the task, the attempt beginning and the task screen reading
 // it may take seconds, and the button pressed must show at once that something is on its way. A
 // window over the screen, dimmed under it, holds the spark of the name pulsing in its halo, three
@@ -23,8 +24,11 @@ import { TASK, useRoute } from "./router.ts";
 import { WAIT_MS } from "./Waiting.tsx";
 
 export interface TaskOpening {
-  /** Solve pressed: the window comes once the wait passes 0.3 s. */
-  readonly begin: () => void;
+  /**
+   * Solve or Next task pressed: the window comes once the wait passes 0.3 s, and stays while the
+   * route is on the screen pressed on or on the one the press leads to, the task's by default.
+   */
+  readonly begin: (to?: string) => void;
   /** The task is drawn, or nothing comes: the window goes. */
   readonly end: () => void;
 }
@@ -32,32 +36,38 @@ export interface TaskOpening {
 const NONE: TaskOpening = { begin: () => {}, end: () => {} };
 const TaskOpeningContext = createContext<TaskOpening>(NONE);
 
-/** The wait for a task, from Solve to its sheet; nothing outside a provider. */
+/** The wait for a task, from Solve or Next task to its sheet; nothing outside a provider. */
 export function useTaskOpening(): TaskOpening {
   return useContext(TaskOpeningContext);
 }
 
 export function TaskOpeningProvider({ children }: { readonly children: ReactNode }) {
   const { screen } = useRoute();
-  // The screen Solve was pressed on, while the wait lasts; and whether the route has left it.
-  const [from, setFrom] = useState<string | undefined>(undefined);
+  // The screen pressed on and the one the press leads to, while the wait lasts; and whether the
+  // route has left the first.
+  const [wait, setWait] = useState<{ readonly from: string; readonly to: string } | undefined>(
+    undefined,
+  );
   const left = useRef(false);
-  const begin = useCallback(() => {
-    left.current = false;
-    setFrom(screen);
-  }, [screen]);
-  const end = useCallback(() => setFrom(undefined), []);
+  const begin = useCallback(
+    (to: string = TASK.screen) => {
+      left.current = false;
+      setWait({ from: screen, to });
+    },
+    [screen],
+  );
+  const end = useCallback(() => setWait(undefined), []);
   useEffect(() => {
-    if (from === undefined) return;
-    if (screen !== from) left.current = true;
-    // Gone on to a screen other than the task's, or sent back from it: nothing to wait for here.
-    if (left.current && screen !== TASK.screen) setFrom(undefined);
-  }, [from, screen]);
+    if (wait === undefined) return;
+    if (screen !== wait.from) left.current = true;
+    // Gone on to another screen than the one waited for, or sent back from it: nothing to wait for.
+    if (left.current && screen !== wait.to) setWait(undefined);
+  }, [wait, screen]);
   const value = useMemo(() => ({ begin, end }), [begin, end]);
   return (
     <TaskOpeningContext.Provider value={value}>
       {children}
-      {from === undefined ? null : <OpeningWindow />}
+      {wait === undefined ? null : <OpeningWindow />}
     </TaskOpeningContext.Provider>
   );
 }

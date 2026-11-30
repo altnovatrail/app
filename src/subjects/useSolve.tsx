@@ -8,7 +8,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
-import { navigate, TASK } from "../app/router.ts";
+import { navigate, PAPER, TASK } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
@@ -91,8 +91,10 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
 
   const onSolve = useCallback(
     (card: ModuleCard) => {
-      if (card.sheet === true) navigate(paperModuleRoute(card.moduleId));
-      else if (open !== undefined && openModule === card.moduleId) {
+      if (card.sheet === true) {
+        opening.begin(PAPER.screen);
+        navigate(paperModuleRoute(card.moduleId));
+      } else if (open !== undefined && openModule === card.moduleId) {
         opening.begin();
         navigate(TASK);
       } else run(card.moduleId, open);

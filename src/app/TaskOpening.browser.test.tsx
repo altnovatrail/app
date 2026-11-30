@@ -1,11 +1,12 @@
 // The wait between Solve and the task (the mockup's `task-opening`): a clear cover at once, the
 // window with the spark and its words once the wait passes 0.3 s, and gone as the task is drawn, as
-// the route leaves for a screen other than the task's, or as nothing comes.
+// the route leaves for a screen other than the one waited for, the task's by default, or as nothing
+// comes.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
-import { HOME, LESSON, TASK } from "./hash.ts";
+import { HOME, LESSON, PAPER, TASK } from "./hash.ts";
 import { navigate } from "./router.ts";
 import { type TaskOpening, TaskOpeningProvider, useTaskOpening } from "./TaskOpening.tsx";
 
@@ -68,6 +69,16 @@ describe("the wait between Solve and the task", () => {
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
     act(() => wait().begin());
     act(() => navigate(LESSON));
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  });
+
+  it("waits for the screen it was begun for, and goes as the route leaves for another", async () => {
+    navigate(HOME);
+    const wait = opened();
+    act(() => wait().begin(PAPER.screen));
+    act(() => navigate(PAPER));
+    await waitFor(() => expect(screen.getByRole("status")).toBeVisible());
+    act(() => navigate(TASK));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
   });
 
