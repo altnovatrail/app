@@ -244,6 +244,54 @@ describe("the module page", () => {
     }
   });
 
+  it("lays its examples and tiers as many to a row as fit, each foot and head one line under another", async () => {
+    const ids = ["a", "b", "c", "d"];
+    const read: PageParts = {
+      ...READ,
+      counts: { tasks: 12, bySkill: Object.fromEntries(ids.map((id) => [id, 3])) },
+      graph: {
+        view: {
+          tiers: ["Разминка", "Правила", "Трудные задачи", "Олимпиада"],
+          skills: Object.fromEntries(ids.map((id, n) => [id, { title: `Навык ${n + 1}` }])),
+        } as unknown as open.SkillGraph,
+        skillTiers: Object.fromEntries(ids.map((id, n) => [id, n + 1])),
+      },
+      examples: ids.slice(0, 3).map((id, n) => ({
+        task: task(`t${n}`, "Сколько столбиков?"),
+        bandId: n === 0 ? "easy" : "hard",
+        difficulty: 2,
+        skillIds: [id],
+      })),
+    };
+    const columns = (grid: Element) =>
+      getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length;
+    // The iPad in landscape, in portrait, and a phone: the examples from 280 px, the tiers from 240.
+    for (const [width, height, examples, tiers] of [
+      [1194, 834, 3, 4],
+      [834, 1194, 2, 2],
+      [414, 896, 1, 1],
+    ] as const) {
+      await browser.viewport(width, height);
+      const { page } = draw({ page: { status: "done", read } });
+      const exGrid = page.querySelector(".nt-mp-examples") as HTMLElement;
+      const tierGrid = page.querySelector(".nt-mp-tiers") as HTMLElement;
+      expect([width, columns(exGrid), columns(tierGrid)]).toEqual([width, examples, tiers]);
+      // The skill and the band above the difficulty, and a tier's number above its name.
+      const foot = exGrid.querySelector(".nt-mp-ex-foot") as HTMLElement;
+      const words = (foot.querySelector(".nt-mp-ex-words") as HTMLElement).getBoundingClientRect();
+      const difficulty = (
+        foot.querySelector(".nt-mp-diff-at") as HTMLElement
+      ).getBoundingClientRect();
+      expect(difficulty.top).toBeGreaterThanOrEqual(words.bottom);
+      const tier = within(tierGrid).getByRole("region", { name: "Трудные задачи" });
+      const number = within(tier).getByText("Tier 3").getBoundingClientRect();
+      expect(
+        within(tier).getByText("Трудные задачи").getBoundingClientRect().top,
+      ).toBeGreaterThanOrEqual(number.bottom);
+      cleanup();
+    }
+  });
+
   it("draws no block the module has no data for, and one band as no scale", () => {
     const bare: PageParts = {
       manifest: {

@@ -144,7 +144,7 @@ function Examples({ view, media }: { readonly view: ModulePageView; readonly med
         </h2>
         {view.banded ? <span>{words.text("module.examples-sub")}</span> : null}
       </div>
-      <ul className="nt-mp-grid nt-mp-examples" data-count={Math.min(view.examples.length, 3)}>
+      <ul className="nt-mp-grid nt-mp-examples">
         {view.examples.map((example) => (
           <li key={example.task.id} className="nt-mp-card nt-mp-ex">
             <div className="nt-mp-paper" lang={view.language}>
@@ -208,12 +208,12 @@ function Skills({ view, onMap }: { readonly view: ModulePageView; readonly onMap
           </button>
         ) : null}
       </div>
-      <div className="nt-mp-grid nt-mp-tiers" data-count={Math.min(view.tiers.length, 4)}>
+      <div className="nt-mp-grid nt-mp-tiers">
         {view.tiers.map((tier) => (
           <section key={tier.key} className="nt-mp-card nt-mp-tier" aria-label={tier.name}>
             <div className="nt-mp-tier-head">
-              <b {...(tier.named ? { lang: view.language } : {})}>{tier.name}</b>
               {tier.sub === undefined ? null : <span>{tier.sub}</span>}
+              <b {...(tier.named ? { lang: view.language } : {})}>{tier.name}</b>
             </div>
             <ul>
               {tier.skills.map((skill) => (
