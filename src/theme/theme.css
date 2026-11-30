@@ -5838,6 +5838,11 @@ button.nt-card-button {
   background:
     linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)) no-repeat center bottom /
     calc(100% - 1.75rem) 0.5px;
+  /* The head is the panel's label and its buttons, not words to copy: a long press or a drag that
+     misses a button selects nothing of it. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 @media (width < 600px) {
   .nt-tutor-head {
