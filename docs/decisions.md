@@ -2055,7 +2055,7 @@
 
 **R83. A module solved on the sheet, the check board, opens from Solve on its card on the screen of solving of a task from paper, whole, at `#/paper/module/<module ID>`: `BeginPaperAttempts` with the module's ID begins its tasks, and each statement's text is drawn on the device as the picture the tracing paper shows and the Check sends. The page is the tab's alone.**
 - **The route** names the module, an ID of content, never a page or an attempt; each beginning is a new page's ID, so `api` closes the attempts of any page before, and its key is kept for the try, so that a second run of the effect repeats it, and a try again after a failure is a new one.
-- **The picture** is a PNG of the statement's parts of text joined, 1200 px wide, the system's sans-serif at 44 px on lines of 1.4, dark on white with a margin of 48, left-aligned and wrapped by the words; `canvas` sizes the paper by it, as by a crop.
+- **The picture** is a PNG of the statement's parts of text joined, 1200 px wide, the system's sans-serif at 44 px on lines of 1.4, dark on white with a margin of 48, left-aligned and wrapped by the words, a module's picture under its paragraph centred across, by the author's word; `canvas` sizes the paper by it, as by a crop.
 - **The page** is a `ModulePage` of `PaperContext`: its tasks rows one under another, which `numbers` names "Task n" in the module's order, beside the tasks begun, with no photo; a photo taken, a page of the history opened or Close takes its place. Nothing of it is written to the profile's database: `keepPaperWork` and `renewPaperTask` are not called for it.
 - **The screen** is `Solve` with `source` `"module"`, which gives the element no `reading`, and with no `onAdd`, which leaves "Add" out of the list.
 

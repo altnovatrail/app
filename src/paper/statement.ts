@@ -1,9 +1,9 @@
 // The picture of a module's task solved on the sheet: its statement's text, drawn in the screen's
 // own sans-serif, dark on white, left-aligned and wrapped, as the tracing paper shows it and the
 // Check takes it — the same picture on the screen and for the model, so neither reads another
-// text —, with the module's pictures of the task under the paragraphs they follow. The open view's
-// statement is the module format's: its parts of text are the statement, in their order, and an
-// engine's task adds its items' text and lines, a box drawn as a blank.
+// text —, with the module's pictures of the task under the paragraphs they follow, each centred
+// across. The open view's statement is the module format's: its parts of text are the statement,
+// in their order, and an engine's task adds its items' text and lines, a box drawn as a blank.
 
 import type { StatementPiece } from "./moduleTask.ts";
 
@@ -109,7 +109,13 @@ export async function statementPictureOf(pieces: readonly StatementPiece[]): Pro
       for (const [i, line] of piece.lines.entries())
         context.fillText(line, PAD, top + (i + 0.5) * LINE);
     } else {
-      context.drawImage(piece.image, PAD, top + GAP, piece.width, piece.height);
+      context.drawImage(
+        piece.image,
+        (WIDTH - piece.width) / 2,
+        top + GAP,
+        piece.width,
+        piece.height,
+      );
       URL.revokeObjectURL(piece.image.src);
     }
     top += heightOf(piece);

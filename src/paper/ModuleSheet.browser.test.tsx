@@ -428,6 +428,26 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
   expect(wide.height).toBeGreaterThan(alone.height);
 });
 
+it("draws a module's picture in the middle across, under its text at the left", async () => {
+  const drawn = await createImageBitmap(
+    await statementPictureOf([{ text: TEXT }, { picture: await calendarPng() }]),
+  );
+  const canvas = new OffscreenCanvas(drawn.width, drawn.height);
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("no 2D context");
+  context.drawImage(drawn, 0, 0);
+  // A row through the calendar, a solid blue, above the bottom margin.
+  const row = context.getImageData(0, drawn.height - 60, drawn.width, 1).data;
+  const blue: number[] = [];
+  for (let x = 0; x < drawn.width; x++) {
+    if ((row[x * 4 + 2] ?? 0) > 120 && (row[x * 4] ?? 255) < 100) blue.push(x);
+  }
+  const left = blue[0] ?? 0;
+  const right = blue.at(-1) ?? 0;
+  expect(right - left).toBeGreaterThan(100);
+  expect(Math.abs(left - (drawn.width - 1 - right))).toBeLessThanOrEqual(1);
+});
+
 it("sends an option tapped at once as the answer, with no work, and draws what it came to", async () => {
   const { submitted } = await renderSheet({
     task: COUNT,
