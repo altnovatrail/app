@@ -152,7 +152,7 @@ describe("the module page", () => {
       "Skills2in 1 tier",
       "Tasks9difficulty 1–5",
       expect.stringMatching(/^Lessons3/),
-      "ForUnder 13Grades 1–2",
+      "ForGrades 1–2",
       "LanguageRURussian",
     ]);
 

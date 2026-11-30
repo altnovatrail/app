@@ -72,7 +72,7 @@ describe("the module page", () => {
     expect(view.progress).toBeUndefined();
     // No bands, no skills, no counts, no lessons: whom it is for and its language stand alone.
     expect(view.facts.map((fact) => fact.name)).toEqual(["For", "Language"]);
-    expect(view.facts[0]).toEqual({ name: "For", value: "Under 13", sub: "Grades 1–3" });
+    expect(view.facts[0]).toEqual({ name: "For", value: "Grades 1–3" });
     expect(view.facts[1]).toEqual({ name: "Language", value: "EN", sub: "English" });
     expect(view.techniques).toEqual([]);
     expect(view.examples).toEqual([]);
@@ -221,13 +221,39 @@ describe("the module page", () => {
     expect(page({ card: { ...card, sheetSolved: [] }, own: true }).progress).toBeUndefined();
   });
 
-  it("says whom it is for by the youngest age group, and the rest under it", () => {
-    const of = (age_categories: string[], grades?: number[]) =>
-      page({
-        manifest: manifest({
-          audience: { age_categories, ...(grades ? { grades } : {}) } as open.Manifest["audience"],
-        }),
-      }).facts.find((fact) => fact.name === "For");
+  it("says whom it is for by its grades, else by the youngest age group, and the rest under it", () => {
+    const of = (age_categories: string[], grades?: number[], words: Words = WORDS.en) =>
+      page(
+        {
+          manifest: manifest({
+            audience: {
+              age_categories,
+              ...(grades ? { grades } : {}),
+            } as open.Manifest["audience"],
+          }),
+        },
+        words,
+      ).facts.find((fact) => fact.name === words.text("module.fact-for"));
+    // A module of grades says its grades, not the category of consent its learners fall in.
+    expect(of(["under_13", "adult"], [1])).toEqual({
+      name: "For",
+      value: "Grade 1",
+      sub: "and grown-ups",
+    });
+    expect(of(["under_13", "adult"], [1], WORDS.ru)).toEqual({
+      name: "Для кого",
+      value: "1 класс",
+      sub: "и взрослые",
+    });
+    expect(of(["under_13"], [6, 1, 2, 3, 4, 5])).toEqual({ name: "For", value: "Grades 1–6" });
+    expect(of(["under_13", "teen_13_15"], [5, 6])).toEqual({
+      name: "For",
+      value: "Grades 5–6",
+      sub: "and 13–17",
+    });
+    expect(of(["adult"], [10])).toEqual({ name: "For", value: "Grade 10" });
+    expect(of([], [2])).toEqual({ name: "For", value: "Grade 2" });
+    expect(of([])).toBeUndefined();
     expect(of(["under_13", "teen_13_15", "adult"])).toEqual({
       name: "For",
       value: "Under 13",
