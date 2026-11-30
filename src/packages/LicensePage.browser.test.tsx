@@ -34,14 +34,14 @@ const NOTICE = "Olympiad maths\nCopyright 2026 The NovaTrail authors\n";
 
 function manifest(id: string, title: string, explanation: string) {
   const json = {
-    module_format_version: "0.4",
+    module_format_version: "0.5",
     id,
     version: "1.2.0",
     title,
     languages: { explanation },
     license: "Apache-2.0",
   };
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.4" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
 }
 
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {

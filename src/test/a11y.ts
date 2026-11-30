@@ -77,6 +77,14 @@ function aFrame(target: Element): boolean {
   return target.matches("button.nt-page-frame");
 }
 
+/**
+ * Whether a button is the squares of a module's card, the button of their legend: the squares are
+ * what it shows, each the state of a skill or a task, and its name says how many of each.
+ */
+function squares(button: Element): boolean {
+  return button.matches("button.nt-dots-open");
+}
+
 /** Whether a target is inline in a sentence: laid out as text, with more text of its block beside it. */
 function inSentence(target: HTMLElement): boolean {
   const block = target.parentElement?.textContent?.trim() ?? "";
@@ -128,7 +136,8 @@ export function overflows(root: Element = document.body): string[] {
 /**
  * The buttons that show no text but are not of the closed list, by their names: a button of
  * the list is an IconButton, named by its caption in the screen's words, and every other button
- * shows its caption, but for a frame over the photo of a page, which shows the task it frames.
+ * shows its caption, but for a frame over the photo of a page, which shows the task it frames, and
+ * the squares of a module's card, which show what they count.
  */
 export function captionlessOffList(words: Words, root: ParentNode = document): string[] {
   const listed = new Set(Object.values(CAPTIONLESS).map(({ word }) => words.text(word)));
@@ -147,7 +156,9 @@ export function captionlessOffList(words: Words, root: ParentNode = document): s
   };
   return [...root.querySelectorAll("button")]
     .filter(ours)
-    .filter((button) => (button.textContent ?? "").trim() === "" && !aFrame(button))
+    .filter(
+      (button) => (button.textContent ?? "").trim() === "" && !aFrame(button) && !squares(button),
+    )
     .filter((button) => !button.classList.contains("nt-icon-only") || !named(button))
     .map((button) => button.getAttribute("aria-label") ?? "");
 }

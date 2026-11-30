@@ -425,6 +425,83 @@ export const en = {
   /** A module's kind on Home: the engine leads, or its skills go in a chain. */
   "home.adaptive": "Adaptive",
   "home.sequential": "Sequential",
+  /** The kind of a module solved on the sheet: its tasks are made in advance and never change. */
+  "home.sheet": "Fixed set",
+  /** Under its title: how many tasks its page holds; AI checks them. */
+  "home.sheet-stat": plural({
+    one: "{count} task · checked by AI",
+    other: "{count} tasks · checked by AI",
+  }),
+  /** The name of its squares, one for each task, in the page's order. */
+  "home.sheet-dots": "Tasks: {solved} solved, {left} not yet",
+  /** The tile of its tasks: its title, and under it how many are solved and which is next. */
+  "home.sheet-tasks": "Ready-made tasks, in order",
+  "home.sheet-solved": "Solved {solved} of {count}",
+  "home.sheet-next": "next, task {next}",
+  /** What a module's kind means, in the pop-over of its mark: the button's name, then its lines. */
+  "home.kind-what": "{kind}: what it means",
+  "home.kind-ok": "Got it",
+  "home.adaptive-sub": "The module adapts to the learner",
+  "home.adaptive-pick":
+    "The tutor picks the next task by how the last ones went: not too easy and not too hard",
+  "home.adaptive-dots":
+    "The squares under the title are the module's skills: green mastered, orange time to review, blue in progress",
+  "home.adaptive-review":
+    "A mastered skill comes back for review in time, so that it is not forgotten",
+  "home.adaptive-check": "Whether a solution is right, a program checks",
+  "home.sheet-sub": "The tasks of this module are the same for everyone and never change",
+  "home.sheet-order":
+    "The tasks are made in advance and go in order: they do not adapt to the learner and do not grow by themselves",
+  "home.sheet-squares": "The squares under the title are tasks: green solved, grey not yet",
+  "home.sheet-ai": "AI checks the solution",
+  "home.sheet-skills": "Solved tasks mark no skill mastered",
+  /**
+   * A course on Home: the pill of the grade shown and its pop-over, the course's grades — those
+   * connected, how much of each is mastered, the profile's own; those not, which lead to Subjects.
+   */
+  "home.grade-pick": "{grade}: choose the grade",
+  "home.grades": "Grades of {course}",
+  "home.grade-yours": "your grade",
+  "home.grade-off": "Not connected",
+  "home.grades-link": "Connect grades in Subjects",
+  /** Under a course's title, after how much of the grade shown is mastered. */
+  "home.course-more": plural({ one: "{count} more grade", other: "{count} more grades" }),
+  /** The legend of a course's squares: the skills of the grade shown. */
+  "home.dots-grade": "Skills of grade {grade}",
+  /** The mark of a course AI runs, the name of its button, and its pop-over. */
+  "home.evolving": "Evolving",
+  "home.evolving-what": "{kind}: AI runs this course. What it means",
+  "home.evolving-sub": "AI runs this course, and it changes over time",
+  "home.evolving-tasks": "AI writes the tasks from the idea of each topic, so they do not repeat",
+  "home.evolving-improves":
+    "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
+  "home.evolving-check": "Whether a solution is right, a program checks, not AI",
+  /** The legend of a card's squares, opened from them: of its skills, then of the tasks on the sheet. */
+  "home.dots-skills": "The module's skills",
+  "home.dots-skills-sub": plural({
+    one: "Each square is one skill, {count} in all",
+    other: "Each square is one skill, {count} in all",
+  }),
+  "home.dots-mastered": "The learner solves such tasks with confidence",
+  "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
+  "home.dots-in-progress": "The tutor gives tasks on these skills now",
+  "home.dots-ready-to-start": "Everything the skill builds on is mastered",
+  "home.dots-locked": "The skills it builds on come first",
+  "home.dots-skills-hint": "The squares go from mastered to locked.",
+  "home.dots-tasks": "The module's tasks",
+  "home.dots-tasks-sub": plural({
+    one: "Each square is one task, {count} in order",
+    other: "Each square is one task, {count} in order",
+  }),
+  /** The task under the pointer: its number, and whether it is the next one. */
+  "home.dots-task": "Task {n}",
+  "home.dots-task-next": "Task {n} · next",
+  "home.dots-solved": "Solved",
+  "home.dots-solved-line": "AI checked the solution on the sheet and accepted the answer",
+  "home.dots-not-yet": "Not solved yet",
+  "home.dots-not-yet-line": "Not begun, or its answer not accepted yet",
+  "home.dots-tasks-hint":
+    "The tasks go left to right in the order of the sheet. Solved tasks mark no skill mastered.",
   /** The tile of a module's lesson on its card, its name, and its button, shut while the lessons are remade. */
   "home.lesson": "Lesson",
   "home.continue": "Continue",
@@ -491,7 +568,6 @@ export const en = {
   /** A module connected that has no current version for the learner. */
   "subjects.unavailable": "Not available now",
   "subjects.connect": "Connect",
-  "subjects.disconnect": "Disconnect",
   /** On a module's card: its skill graph is a chain, so its lessons go one after another. */
   "subjects.sequential": "In order",
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
@@ -531,7 +607,6 @@ export const en = {
   "subjects.age-adult": "Grown-ups",
   "subjects.age-any": "Any age",
   /** The kind of a module solved on the sheet of a task from paper. */
-  "subjects.kind-sheet": "On a sheet",
   /** On the line under a module's title: its explanation language, when it is not the screen's. */
   "subjects.in-language": "In {language}",
   /** The heading of a module's skills on its card and in their pop-over. */
@@ -542,12 +617,77 @@ export const en = {
   "subjects.tier": "Tier {tier}",
   "subjects.open-map": "Open the skill map",
   /** A connected module's counts beside how many are mastered. */
-  "subjects.to-review": "{count} to review",
   "subjects.in-progress": "{count} in progress",
-  /** Beside Connect: how many skills the module has. */
+  /** How many skills a grade of a course has, on its tile. */
   "subjects.skill-total": plural({ one: "{count} skill", other: "{count} skills" }),
-  /** The legend of the marks of the cards: below the modules, and on a phone a button that opens it. */
-  "subjects.legend": "What the marks mean",
+  /**
+   * A course in Subjects: the line under its title, About the course, a tile a grade — its number
+   * and skills —, and the pop-over that connects a grade: what it teaches, that AI writes its tasks,
+   * its version, authors and license, Connect and Not now; on the map of a grade not connected,
+   * "Connect grade N".
+   */
+  "subjects.course-line": "{subject} · {grades} · {connected} of {count} connected",
+  "subjects.course-about": "About the course",
+  "subjects.about-course": "Course",
+  "subjects.about-grades": "Grades",
+  "subjects.connect-grade": "Connect grade {grade}",
+  /**
+   * The module page, from "About the module" of a module's card in Subjects: its header, the strip
+   * of facts — each a name, a value and a line under it —, its blocks and Disconnect.
+   */
+  "module.continue": "Continue",
+  "module.progress": "Mastered {mastered} of {count}",
+  "module.progress-going": "Mastered {mastered} of {count} · in progress: {going}",
+  /** The name of the strip of facts under the header. */
+  "module.facts": "The module in short",
+  "module.fact-bands": "Bands",
+  "module.fact-skills": "Skills",
+  "module.fact-tiers": plural({ one: "in {count} tier", other: "in {count} tiers" }),
+  "module.fact-tasks": "Tasks",
+  "module.fact-difficulty": "difficulty 1–5",
+  "module.fact-in-order": "in order",
+  "module.fact-lessons": "Lessons",
+  "module.fact-lessons-sub": plural({
+    one: "with a worked example",
+    other: "with worked examples",
+  }),
+  "module.fact-for": "For",
+  /** Under the youngest age group a module is for: the others. */
+  "module.also-teen": "and 13–17",
+  "module.also-adult": "and grown-ups",
+  "module.also-teen-adult": "13–17 and grown-ups",
+  /** Under "Grown-ups", for a module of grown-ups alone. */
+  "module.for-adult": "18 and up",
+  "module.fact-language": "Language",
+  "module.techniques": "Techniques",
+  "module.examples": "Example tasks",
+  "module.examples-sub": "one for each band",
+  "module.difficulty": "Difficulty {difficulty} of 5",
+  "module.difficulty-word": "Difficulty",
+  "module.skills-head": plural({
+    one: "What it teaches · {count} skill",
+    other: "What it teaches · {count} skills",
+  }),
+  /** The skills without a tier, after the tiers. */
+  "module.tier-none": "Other skills",
+  /** After a skill's name, for a screen reader: the number shown beside it. */
+  "module.skill-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "module.tasks-number": "The number is the skill’s count of tasks",
+  /**
+   * The course's page, from About the course: how many of its grades are connected, its facts, and
+   * the heading of its grades.
+   */
+  "course.connected": plural({
+    one: "{connected} of {count} grade connected",
+    other: "{connected} of {count} grades connected",
+  }),
+  "course.facts": "The course in short",
+  "course.fact-grades": "Grades",
+  "course.fact-grades-sub": "a module each",
+  "course.fact-skills-sub": plural({ one: "in {count} grade", other: "in {count} grades" }),
+  "course.grades": "Grades · {count}",
+  "module.info": "Information",
+  "module.disconnect": "Disconnect the module",
   /**
    * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
    * that spec holds for every package, which the skill map shows too.
@@ -568,6 +708,8 @@ export const en = {
   "skillmap.hint": "Tap a skill to see what it builds on and what it opens",
   /** A module with no skill graph. */
   "skillmap.none": "This subject has no skill map",
+  /** Above the map of a module not connected, in place of the hint: its skills have no state yet. */
+  "skillmap.off": "Not connected yet: the map shows what it teaches. Connect it to practise",
   /** The modules of the catalog that teach the anchor skills whose holding is unknown. */
   "skillmap.offered-title": "Modules to connect",
   /** "Unknown" and "Skills from other modules" are skill-map's own words on the map. */

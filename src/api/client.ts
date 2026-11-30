@@ -1,6 +1,6 @@
 // The one client of api the screens call: connect-es over Connect, the wire binary protobuf,
-// each call with api's own limit of 30 s, behind the interceptors of the contract's rules. The four
-// open views of a package and the legal texts go by a transport of their own, Connect GET with no
+// each call with api's own limit of 30 s, behind the interceptors of the contract's rules. The open
+// views of a package, its examples and the legal texts go by a transport of their own, Connect GET with no
 // token, no deadline and no header, so that a request is simple, needs no preflight and an HTTP
 // cache may keep its answer. A call that does not answer throws an ApiError that says
 // what it came to. No DOM beyond fetch.
@@ -50,7 +50,7 @@ export interface Api {
   readonly module: Client<typeof ModuleService>;
   /** `CheckPackages`, with the token. */
   readonly package: Client<typeof PackageService>;
-  /** The four open views, by Connect GET with no token: `GetManifest` and the others. */
+  /** The open views and the examples, by Connect GET with no token: `GetManifest` and the others. */
   readonly views: Client<typeof PackageService>;
   readonly progress: Client<typeof ProgressService>;
   /** A task from paper: `FindTasks` and `BeginPaperAttempts`. */

@@ -90,6 +90,10 @@ const GROUPS: readonly [number, string, string][] = [
   [TEXT, "on-fill", "tasks"],
   [TEXT, "tasks-text", "card tasks-tint"],
   [EDGE, "tasks", "card tasks-tint"],
+  // A course's mark Evolving: its words on its tint and in its pop-over's lines on a card, and
+  // either stop of its sparkle's gradient, on the tint and on a card.
+  [TEXT, "evolving", "evolving-tint card"],
+  [EDGE, "evo-from evo-to", "evolving-tint card"],
   [TEXT, "google-text", "on-fill"],
   [EDGE, "google-edge", "on-fill"],
 ];

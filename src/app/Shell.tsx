@@ -239,10 +239,17 @@ function ShutTutor() {
 }
 
 /** The row of places, or the phone's tab bar, and the top right, for the place shown. */
-export function ShellBar({ place }: { readonly place: Place }) {
+export function ShellBar({
+  place,
+  inert = false,
+}: {
+  readonly place: Place;
+  /** A screen stands over the frame: nothing of the row takes a press, the focus or a reader. */
+  readonly inert?: boolean;
+}) {
   const { words } = useLanguage();
   return (
-    <div className="nt-shell-bar">
+    <div className="nt-shell-bar" inert={inert}>
       <nav className="nt-nav" aria-label={words.text("nav.title")}>
         <PlaceLink
           route={HOME}

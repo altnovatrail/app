@@ -21,11 +21,11 @@ import { offeredModules, readModuleMap } from "./map.ts";
 const D1 = `sha256:${"1".repeat(64)}`;
 
 function view(json: unknown) {
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.4" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
 }
 
 const MANIFEST = {
-  module_format_version: "0.4",
+  module_format_version: "0.5",
   id: "example/fair-shares",
   version: "1.0.0",
   title: "Fair shares",

@@ -107,6 +107,15 @@
   /* A skill with a rubric, and the sign of an essay's feedback: 6.76:1 on its tint #f7f0fc. */
   --nt-rubric: #7a2ea8;
   /*
+   * A course AI runs, the mark Evolving: purple text on its tint, apart from the blue of
+   * Adaptive, the stops of its sparkle's gradient, a mark against the tint and a card, and the
+   * ring of the mark while its pop-over is open.
+   */
+  --nt-evolving: #5b2fb0;
+  --nt-evolving-tint: #f1ebfd;
+  --nt-evo-from: #8b5cf6;
+  --nt-evo-to: #2f7bf6;
+  /*
    * The card of tasks from paper: the mockup's gradient #ff9f0a → #ff5e3a → #ff375f, as bright as
    * white on it allows, since white on the mockup's misses 4.5:1 — 2.06 at its start; white holds
    * 4.53 at the least.
@@ -2299,97 +2308,6 @@ p.nt-pages-kept {
   padding-inline: 0.625rem;
   font-size: var(--nt-size-body);
 }
-.nt-legend-swatch {
-  flex: none;
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  border-radius: 0.1875rem;
-}
-.nt-legend-swatch {
-  background: var(--nt-state-locked);
-}
-[data-state="mastered"] > .nt-legend-swatch {
-  background: var(--nt-state-mastered);
-}
-[data-state="time-to-review"] > .nt-legend-swatch {
-  background: var(--nt-state-review);
-}
-[data-state="in-progress"] > .nt-legend-swatch {
-  background: var(--nt-state-progress);
-}
-[data-state="ready-to-start"] > .nt-legend-swatch {
-  background: var(--nt-state-ready);
-}
-/* In forced colours a swatch keeps its edge, which the colours lose. */
-@media (forced-colors: active) {
-  .nt-legend-swatch {
-    border: 0.0625rem solid CanvasText;
-  }
-}
-/* The legend: a row below the modules from 600, and on a phone the sheet its button opens. */
-.nt-legend-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  margin: 0;
-  padding: 0;
-  font-size: 0.9375rem;
-  list-style: none;
-}
-.nt-legend-items > li {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-}
-.nt-legend .nt-legend-items > li > svg,
-.nt-pop .nt-legend-items > li > svg {
-  flex: none;
-}
-.nt-pop-title {
-  margin: -0.5rem 0 0.875rem;
-  font-size: var(--nt-size-emphasis);
-  line-height: normal;
-}
-/* On a phone the sheet of the legend, as the mockup's: 15 px in the colour of a segmented control. */
-dialog.nt-pop-legend {
-  color: var(--nt-segmented);
-  font-size: 0.9375rem;
-}
-dialog.nt-pop-legend .nt-legend-items {
-  line-height: normal;
-}
-/* On a phone the link stands in the middle, below the modules. */
-.nt-legend-open {
-  display: flex;
-  justify-content: center;
-  margin: -0.5rem 0 0.5rem;
-}
-.nt-legend-open > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-@media (width < 600px) {
-  .nt-legend {
-    display: none;
-  }
-}
-@media (width >= 600px) {
-  .nt-legend-open {
-    display: none;
-  }
-  .nt-legend {
-    margin: 2rem 0 1.5rem;
-    color: var(--nt-segmented);
-    font-size: 0.78125rem;
-  }
-  .nt-legend .nt-legend-items {
-    flex-flow: row wrap;
-    gap: 0.5rem 1rem;
-    font-size: inherit;
-    line-height: 1.12;
-  }
-}
 /*
  * The frame of Home, Subjects and the skill map (the mockup's `home`, `subjects` and `map`): a
  * column of 1120 at most in the window's middle, 32 from its edges, on the page's colour with a
@@ -2691,9 +2609,211 @@ dialog.nt-pop-legend .nt-legend-items {
   background: var(--nt-text);
   color: var(--nt-on-fill);
 }
+.nt-subject-kind[data-kind="sheet"] {
+  background: #fff4cc;
+  color: #7a5200;
+}
+/*
+ * A kind that explains itself is a button: the same small pill, its pop-over on hover and on a
+ * tap. Its target is still 44: the transparent border above and below gives the height, and the
+ * fill stays on the pill.
+ */
+button.nt-subject-kind {
+  border: 0;
+  border-block: 0.5625rem solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* Above the fill of each kind, whose shorthand would clip it to the border again. */
+button.nt-subject-kind[data-kind] {
+  background-clip: padding-box;
+}
+/*
+ * A row too narrow for its marks with their words beside the title: each mark with an icon shows
+ * its icon alone, its word still read by a screen reader and its pop-over still saying what it is.
+ */
+/* A title's marks, which keep one line together: they wrap under the title as one, never one by one. */
+.nt-kind-marks {
+  display: inline-flex;
+  align-items: center;
+  column-gap: inherit;
+}
+[data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) {
+  padding-inline: 0.4375rem;
+}
+/* Its target still 44 wide: the transparent edge at either side, the fill round the icon alone. */
+[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) {
+  border-inline: 0.5625rem solid transparent;
+}
+[data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) .nt-kind-word {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .nt-subject-kind[data-kind="rubric"] {
   background: #f6ecfc;
   color: var(--nt-rubric);
+}
+/*
+ * A course: its mark Evolving, purple beside the blue Adaptive, its sparkle in a gradient; on
+ * Home the grade it shows behind a grey pill, and the pop-over of its grades.
+ */
+.nt-subject-kind[data-kind="evolving"],
+.nt-kind-badge[data-kind="evolving"] {
+  background: var(--nt-evolving-tint);
+  color: var(--nt-evolving);
+}
+.nt-kind-sign[data-kind="evolving"] {
+  color: var(--nt-evolving);
+}
+.nt-evo-from {
+  stop-color: var(--nt-evo-from);
+}
+.nt-evo-to {
+  stop-color: var(--nt-evo-to);
+}
+@media (forced-colors: active) {
+  .nt-sparkle path {
+    fill: currentColor;
+  }
+}
+/*
+ * A small button of a course — the pill of the grade, Got it, a grade's Connect — draws the mockup's
+ * pill and keeps a target of 44: a transparent border above and below makes up the height, and a
+ * margin as deep gives that room back to the line.
+ */
+button.nt-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: -0.4375rem;
+  padding: 0 0.5rem 0 0.75rem;
+  border: 0;
+  border-block: 0.4375rem solid transparent;
+  border-radius: var(--nt-radius-round);
+  background: #f2f2f7;
+  background-clip: padding-box;
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  cursor: pointer;
+}
+.nt-grade-chev {
+  display: inline-flex;
+  font-size: 1.125rem;
+}
+button.nt-grade-pill[aria-expanded="true"] {
+  background-color: rgba(0, 113, 227, 0.1);
+  color: var(--nt-accent-text);
+}
+@media (width >= 600px) {
+  dialog.nt-grades {
+    inline-size: min(21.25rem, calc(100vw - 2rem));
+  }
+}
+@media (width >= 600px) {
+  dialog.nt-grades .nt-pop-body {
+    padding: 0.5625rem;
+  }
+}
+.nt-grades .nt-pop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.nt-grades-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+button.nt-grade-opt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+/* The grade shown is told by its tick, not by the underline of a button pressed. */
+button.nt-grade-opt[aria-pressed="true"] {
+  background: #f2f7ff;
+  text-decoration: none;
+}
+.nt-grade-num {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.5625rem;
+  background: linear-gradient(135deg, #64d2ff 0%, #0a84ff 100%);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-grade-num[data-off="true"] {
+  border: 2px dashed #8bb8ee;
+  background: transparent;
+  color: var(--nt-accent-text);
+}
+.nt-grade-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-grade-name {
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-grade-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+}
+.nt-grade-tick {
+  display: inline-flex;
+  color: var(--nt-accent-text);
+  font-size: 1.125rem;
+}
+hr.nt-grades-sep {
+  block-size: 1px;
+  margin: 0.125rem 0.625rem;
+  border: 0;
+  background: #f2f2f7;
+}
+button.nt-grades-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.625rem 0.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  cursor: pointer;
+}
+.nt-grades-chev {
+  display: inline-flex;
+  font-size: 1.25rem;
 }
 p.nt-subject-stat {
   margin: 0;
@@ -3193,6 +3313,11 @@ span.nt-lessons-row {
   border-radius: 2px;
   background: #e5e5ea;
 }
+/* Grey wherever a square stands, in a pop-over too, where its size is set more closely. */
+.nt-dots i[data-state="locked"],
+.nt-dots i[data-state="not-yet"] {
+  background: #e5e5ea;
+}
 .nt-dots i[data-state="mastered"] {
   background: var(--nt-state-mastered);
 }
@@ -3205,6 +3330,9 @@ span.nt-lessons-row {
 .nt-dots i[data-state="ready-to-start"] {
   border: 1.5px dashed var(--nt-accent);
   background: transparent;
+}
+.nt-dots i[data-state="solved"] {
+  background: var(--nt-state-mastered);
 }
 .nt-dots i[data-state="feedback-by-criteria"] {
   background: #d9b3f0;
@@ -3267,11 +3395,24 @@ h2.nt-caps {
   color: var(--nt-correct);
   font-weight: var(--nt-weight-bold);
 }
+/* Above the map of a module not connected: what it shows, and Connect, which wraps under it. */
+.nt-map-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+div.nt-map-off > p {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--nt-text-muted);
+}
 /*
  * What a card of Subjects says of its module: the line of its subject, audience and kind under its
- * title; ⋯ at the top right, 44 round, its dots grey; its skills — a small heading in capitals, then
+ * title; its skills — a small heading in capitals, then
  * chips of 28, grey, and the chip of the rest in the accent —; a connected one's squares and counts;
- * and the foot at the card's bottom, so the cards of a row end alike.
+ * and the foot at the card's bottom, so the cards of a row end alike, About the module and the
+ * map at its end.
  */
 .nt-catalog-card .nt-module-head {
   align-items: flex-start;
@@ -3286,12 +3427,264 @@ h2.nt-caps {
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
 }
-.nt-catalog-about {
-  flex: none;
-  margin-block-start: -0.375rem;
+/* The card's ways at the end of its bottom row: About the module, and a connected one's map. */
+.nt-catalog-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
-.nt-catalog-about > button {
+.nt-module .nt-catalog-ways > button.nt-link {
+  padding-inline: 0.625rem;
+  font-size: var(--nt-size-body);
+}
+/* The last way ends its words at the card's edge, not past it. */
+.nt-module .nt-catalog-ways > button.nt-link:last-child {
+  padding-inline-end: 0;
+}
+/*
+ * A course's card of Subjects, across the grid: its head as a module's, what it is, About the
+ * course, and a tile a grade, grey, three to a row where they fit and one on a phone — its number
+ * in a tile of 44, dashed while not connected, its count of skills, Connected or Connect, its
+ * module's tagline, a connected grade's squares and counts, and its foot of About the module and
+ * the skill map —; Connect asks first in a pop-over.
+ */
+.nt-reference .nt-card.nt-course {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  border-radius: 1.375rem;
+}
+.nt-course > article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.nt-course-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+}
+.nt-course .nt-course-head .nt-module-tile {
+  flex: none;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  margin: 0;
+  border-radius: 0.9375rem;
+}
+.nt-course .nt-course-head .nt-module-tile::before {
+  font-size: 1.375rem;
+}
+.nt-course-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding-block-start: 0.125rem;
+}
+.nt-course-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+/*
+ * The mark Evolving of a course in Subjects is the small pill of the kind beside it, and its target
+ * still 44: the transparent border above and below gives the height, and takes no room of the line.
+ */
+.nt-course-name .nt-kind-marks > button.nt-subject-kind {
+  min-block-size: var(--nt-target);
+  margin-block: -0.5625rem;
+  border-block: 0.5625rem solid transparent;
+  background-clip: padding-box;
+}
+.nt-course .nt-course-connect,
+.nt-mp-grades .nt-course-connect {
+  flex: none;
+  margin-block: -0.25rem;
+  padding-inline: 0.875rem;
+  border-block: 0.25rem solid transparent;
+  border-radius: var(--nt-radius-round);
+  background-clip: padding-box;
+  white-space: nowrap;
+}
+.nt-card .nt-course-name > h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.nt-course p.nt-course-line {
+  margin: 0;
   color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-course p.nt-course-desc {
+  max-inline-size: 47.5rem;
+  margin: 0;
+  color: #3a3a3c;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.nt-course-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-grade {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-inline-size: 0;
+  padding: 1rem 1.125rem 0;
+  border-radius: 1.25rem;
+  background: #f5f5f7;
+}
+.nt-grade-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nt-course-num {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.6875rem;
+  background: linear-gradient(135deg, #64d2ff 0%, #0a84ff 100%);
+  color: var(--nt-on-fill);
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-course-num[data-off="true"] {
+  border: 2px dashed #8bb8ee;
+  background: transparent;
+  color: var(--nt-accent-text);
+}
+.nt-grade-top > .nt-course-num {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+}
+.nt-grade-top > .nt-course-num[data-off="true"] {
+  background: var(--nt-card);
+}
+.nt-grade-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+.nt-grade-name {
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-grade-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-course article p.nt-grade-tag,
+.nt-mp-grades li p.nt-grade-tag {
+  margin: 0;
+  color: #3a3a3c;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.nt-grade-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.nt-grade-progress .nt-dots i {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 0.125rem;
+}
+.nt-course article .nt-grade-progress > p,
+.nt-mp-grades li .nt-grade-progress > p {
+  margin: 0;
+  color: #3a3a3c;
+  font-size: 0.8125rem;
+}
+/* The foot of a tile: its ways, their words beside their icons, the first at the tile's edge. */
+.nt-grade-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin-block-start: auto;
+  border-block-start: 1px solid #e5e5ea;
+}
+.nt-grade-foot > button:first-child {
+  margin-inline-start: -0.625rem;
+}
+.nt-course .nt-grade-foot > button.nt-link,
+.nt-mp-grades .nt-grade-foot > button.nt-link,
+.nt-course button.nt-link.nt-course-about {
+  padding-inline: 0.625rem;
+  font-size: var(--nt-size-body);
+}
+/* About the course, after what the course teaches on a phone; from 600 CSS px at the head's end. */
+.nt-course button.nt-course-about {
+  align-self: flex-start;
+  margin: -0.625rem 0 -0.25rem -0.625rem;
+}
+@media (width >= 600px) {
+  .nt-course button.nt-course-about {
+    position: absolute;
+    inset-block-start: 1rem;
+    inset-inline-end: 1.25rem;
+    margin: 0;
+  }
+  .nt-course .nt-course-head {
+    padding-inline-end: 10rem;
+  }
+  .nt-course article p.nt-grade-tag,
+  .nt-mp-grades li p.nt-grade-tag {
+    min-block-size: 2.5rem;
+  }
+}
+@media (width < 600px) {
+  .nt-course-tiles {
+    gap: 0.625rem;
+  }
+  .nt-grade {
+    gap: 0.5rem;
+    padding: 0.875rem 0.875rem 0;
+    border-radius: 1.125rem;
+  }
+}
+.nt-course article p.nt-course-on,
+.nt-mp-grades li p.nt-course-on {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--nt-correct);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* On the course's page a grade's tile is a white card on the page's grey, as a block of a module's page. */
+.nt-mp-grades > .nt-grade {
+  background: var(--nt-card);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.06);
+}
+.nt-course-on-sign {
+  display: inline-flex;
+  font-size: 1.0625rem;
 }
 .nt-module article p.nt-catalog-caps {
   margin: 0.875rem 0 0;
@@ -3366,10 +3759,6 @@ button.nt-skill-more {
 .nt-module article .nt-catalog-foot > p {
   margin: 0;
 }
-.nt-module article p.nt-catalog-count {
-  color: var(--nt-text-muted);
-  font-size: 0.8125rem;
-}
 /* About the module: its facts in rows under hairlines, the name at the start, the value at the end. */
 .nt-facts {
   margin: 0.5rem 0 0;
@@ -3389,17 +3778,6 @@ button.nt-skill-more {
 .nt-facts dd {
   margin: 0;
   text-align: end;
-}
-/* Disconnect, a row of the pop-over in the colour of what cannot be undone at once, with no fill. */
-.nt-about-pop .nt-danger {
-  justify-content: flex-start;
-  inline-size: 100%;
-  margin-block-start: 0.375rem;
-  padding-inline: 0.625rem;
-  border-radius: 0.75rem;
-  background: none;
-  color: var(--nt-error);
-  font-weight: var(--nt-weight-bold);
 }
 /* Every skill by its tier: each tier's name small and in capitals above its chips. */
 .nt-pop .nt-skill-tier h3 {
@@ -4030,6 +4408,186 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
 .nt-tasks-state[data-state="so-far"],
 .nt-tasks-state[data-state="to-do"] {
   color: #c7c7cc;
+}
+/*
+ * The pop-over of a kind's mark, as the course's canvas: its badge of 40 in the kind's colours
+ * beside its name and subtitle, four lines each with an icon or squares of 6, and "Got it".
+ */
+/* Below 600 it is the sheet of every pop-over, the whole width. */
+@media (width >= 600px) {
+  dialog.nt-kind-pop {
+    max-inline-size: min(26.25rem, calc(100vw - 2rem));
+  }
+}
+.nt-kind-pop .nt-pop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+@media (width >= 600px) {
+  .nt-kind-pop .nt-pop-content {
+    padding: 0.375rem;
+  }
+}
+.nt-kind-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nt-kind-name {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-kind-sub {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-kind-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 0.6875rem;
+  font-size: 1.375rem;
+}
+.nt-kind-badge[data-kind="adaptive"] {
+  background: #e8f3ff;
+  color: #0058b8;
+}
+.nt-kind-badge[data-kind="sheet"] {
+  background: #fff4cc;
+  color: #7a5200;
+}
+.nt-kind-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-kind-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.nt-kind-sign {
+  display: inline-flex;
+  flex: none;
+  margin-block-start: 0.0625rem;
+  color: var(--nt-text-muted);
+  font-size: 1.125rem;
+}
+.nt-dots.nt-kind-dots {
+  flex: none;
+  margin-block-start: 0.375rem;
+}
+.nt-kind-pop .nt-dots.nt-kind-dots i {
+  display: block;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 1.5px;
+}
+.nt-kind-ok {
+  align-self: flex-start;
+  margin-block: -0.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-block: 0.25rem solid transparent;
+  border-radius: var(--nt-radius-round);
+  background: #e5f0ff;
+  background-clip: padding-box;
+  color: #0066cc;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  cursor: pointer;
+}
+/*
+ * The squares of a card as the button of their legend: no fill and no frame of its own, its
+ * squares as they stand, a target 44 high that takes 24 of the card's height; the legend's rows each a square of 12, its word, its count at the end and
+ * what it means below, as the course's canvas.
+ */
+.nt-dots-open {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--nt-target);
+  margin-block: -0.625rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nt-key {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-key li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 0.625rem;
+  font-size: 0.875rem;
+}
+.nt-key-word {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-key-count {
+  color: var(--nt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.nt-key-line {
+  grid-column: 2 / 4;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.nt-key-here {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.625rem;
+  background: var(--nt-page);
+  font-size: 0.875rem;
+}
+.nt-key-here div {
+  display: flex;
+  flex-direction: column;
+}
+.nt-key-here span {
+  color: var(--nt-text-muted-on-grey);
+  font-size: 0.8125rem;
+}
+.nt-kind-pop .nt-dots.nt-key-sw i {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+  border-radius: 3px;
+}
+.nt-key-hint {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-key-acts {
+  display: flex;
+  gap: 0.5rem;
+}
+.nt-kind-ok.nt-key-quiet {
+  background: transparent;
 }
 /*
  * A disabled button: grey on a grey fill, as an inactive control may be (1.4.3); last, so that it
@@ -7332,38 +7890,6 @@ nav.nt-nav button.nt-nav-item[aria-disabled="true"] {
   dialog.nt-pop.nt-pop-quota {
     inline-size: 20rem;
   }
-  .nt-shell section.nt-legend {
-    margin: 0.375rem 0 0;
-    padding-inline: 0.25rem;
-    color: var(--nt-text-muted);
-    font-size: 0.75rem;
-  }
-  /* Under the cards, in the middle of the column, as the mockup has it. */
-  .nt-shell .nt-legend .nt-legend-items {
-    justify-content: center;
-    gap: 1rem;
-  }
-  .nt-shell .nt-legend .nt-legend-items > li:has(> .nt-legend-swatch) > svg {
-    display: none;
-  }
-  .nt-shell .nt-legend .nt-legend-swatch {
-    inline-size: 0.5625rem;
-    block-size: 0.5625rem;
-    border-radius: 0.125rem;
-  }
-  .nt-shell .nt-legend [data-state="time-to-review"] > .nt-legend-swatch {
-    background: #ff9500;
-  }
-  .nt-shell .nt-legend [data-state="in-progress"] > .nt-legend-swatch {
-    background: var(--nt-accent);
-  }
-  .nt-shell .nt-legend [data-state="ready-to-start"] > .nt-legend-swatch {
-    border: 1.5px dashed var(--nt-accent);
-    background: transparent;
-  }
-  .nt-shell .nt-legend [data-state="locked"] > .nt-legend-swatch {
-    background: #e5e5ea;
-  }
 }
 /* A module's card in the frame: its title beside its tile, the catalog's buttons at the foot's right. */
 .nt-card.nt-module .nt-module-head h3 {
@@ -8012,4 +8538,523 @@ dialog.nt-pin > p.nt-pin-note {
   border-block-start: 0.5px solid rgba(0, 0, 0, 0.06);
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+/*
+ * The module page (the mockup's `module-page`): over Subjects and the row of places, a screen of
+ * its own that scrolls, on the page's grey; its top row of two pills stays as it scrolls; a column
+ * of 1194 px at most, the header's tile of 120 beside its words, the facts in a row between
+ * hairlines, the blocks under their headings, the examples and the tiers white cards — an
+ * example a squared sheet over its foot —, Information three to a row, and Disconnect in red with
+ * no fill. Below 600 CSS px one column: the tile of 72 above the words, the facts three to a row
+ * and two where there are four, the examples, the tiers and the facts of Information one under
+ * another. It comes in from the right where motion is wanted.
+ */
+.nt-mp {
+  --nt-mp-tile: 7.5rem;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: var(--nt-page);
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-mp {
+    animation: nt-push var(--nt-slow) cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes nt-push {
+  from {
+    transform: translateX(100%);
+  }
+}
+.nt-mp-tagline,
+.nt-mp-line,
+.nt-mp-progress,
+.nt-mp-on,
+.nt-mp-desc,
+.nt-mp-text {
+  margin: 0;
+}
+.nt-mp-title {
+  margin: 0;
+  font-size: 2.125rem;
+  font-weight: var(--nt-weight-heading);
+  line-height: 1.15;
+  letter-spacing: -0.025rem;
+}
+.nt-mp-h {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: var(--nt-weight-heading);
+  line-height: 1.2;
+  letter-spacing: -0.0125rem;
+}
+.nt-mp-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.875rem 2rem;
+  background: rgba(242, 242, 247, 0.86);
+  backdrop-filter: blur(20px);
+}
+button.nt-mp-pill {
+  gap: 0.375rem;
+  padding: 0 1rem 0 0.75rem;
+  background: var(--nt-card);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--nt-accent-text);
+  font-size: 0.9375rem;
+}
+.nt-mp-col {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  max-inline-size: 74.625rem;
+  margin: 0 auto;
+  padding: 0.5rem 4.5rem 3.5rem;
+}
+.nt-mp-col.nt-mp-wait {
+  gap: 1.75rem;
+}
+.nt-mp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.75rem;
+}
+.nt-mp-head .nt-module-tile.nt-mp-tile,
+.nt-sk.nt-mp-tile {
+  flex: none;
+  inline-size: var(--nt-mp-tile);
+  block-size: var(--nt-mp-tile);
+  margin: 0;
+  border-radius: 1.75rem;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+.nt-sk.nt-mp-tile {
+  box-shadow: none;
+}
+.nt-mp-head .nt-module-tile.nt-mp-tile::before {
+  font-size: 3rem;
+}
+.nt-mp-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+.nt-mp-tagline {
+  color: var(--nt-segmented);
+  font-size: 1.1875rem;
+}
+.nt-mp-line,
+.nt-mp-progress {
+  color: var(--nt-text-muted);
+}
+.nt-mp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+  margin-block-start: 0.875rem;
+}
+button.nt-mp-go {
+  gap: 0.5rem;
+  padding: 0 1.625rem;
+  font-size: 1.0625rem;
+}
+.nt-mp-on {
+  gap: 0.375rem;
+  color: var(--nt-correct);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-facts {
+  display: grid;
+  grid-template-columns: repeat(var(--nt-mp-facts, 6), minmax(0, 1fr));
+  margin: 0;
+  padding: 0.875rem 0;
+  list-style: none;
+  border-block: 1px solid #d8d8de;
+}
+.nt-mp-facts[data-count="1"] {
+  --nt-mp-facts: 1;
+}
+.nt-mp-facts[data-count="2"] {
+  --nt-mp-facts: 2;
+}
+.nt-mp-facts[data-count="3"] {
+  --nt-mp-facts: 3;
+}
+.nt-mp-facts[data-count="4"] {
+  --nt-mp-facts: 4;
+}
+.nt-mp-facts[data-count="5"] {
+  --nt-mp-facts: 5;
+}
+.nt-mp-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0 0.5rem;
+  text-align: center;
+}
+.nt-mp-fact + .nt-mp-fact {
+  border-inline-start: 1px solid #d8d8de;
+}
+.nt-mp-fact-value {
+  color: var(--nt-segmented);
+  font-size: 1.5rem;
+  font-weight: var(--nt-weight-heading);
+  font-variant-numeric: tabular-nums;
+}
+.nt-mp-fact-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-cap {
+  color: var(--nt-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0.0375rem;
+  text-transform: uppercase;
+}
+.nt-mp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.nt-mp-h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.nt-mp-h2 > span {
+  color: var(--nt-text-muted);
+}
+/* The description takes the whole width: no column stands beside it. */
+.nt-mp-desc {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.nt-mp-chips,
+.nt-mp-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-mp-chips {
+  margin-block-start: 0.25rem;
+}
+.nt-mp-chip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-chips-k {
+  margin-inline-end: 0.125rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-chip {
+  display: inline-flex;
+  align-items: center;
+  block-size: 1.875rem;
+  padding: 0 0.75rem;
+  border-radius: 0.9375rem;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--nt-segmented);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+button.nt-mp-more {
+  min-inline-size: 0;
+  margin-block: -0.4375rem;
+  padding: 0;
+  background: transparent;
+}
+button.nt-mp-more > .nt-mp-chip {
+  background: var(--nt-accent-tint);
+  color: #0058b8;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--nt-mp-cols, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-grid[data-count="1"] {
+  --nt-mp-cols: 1;
+}
+.nt-mp-grid[data-count="2"] {
+  --nt-mp-cols: 2;
+}
+.nt-mp-tiers[data-count="4"] {
+  --nt-mp-cols: 4;
+}
+.nt-mp-card {
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--nt-card);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(17, 24, 39, 0.06);
+}
+.nt-mp-ex {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.nt-mp-paper {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-block-size: 11.875rem;
+  padding: 1.25rem 1.375rem;
+  background-color: var(--nt-card);
+  background-image:
+    linear-gradient(rgba(0, 113, 227, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 113, 227, 0.08) 1px, transparent 1px);
+  background-position: -1px -1px;
+  background-size: 18px 18px;
+}
+.nt-mp-text {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a picture of an example is in no explanation. */
+.nt-mp-paper img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.nt-mp-ex-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.125rem 0.875rem;
+  border-block-start: 1px solid #efeff4;
+}
+.nt-mp-ex-words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-mp-ex-words b {
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-mp-ex-words span {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+/* The dots of difficulty, named by the word before them: dots alone do not say what they count. */
+.nt-mp-diff-at {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.nt-mp-diff-k {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+.nt-mp-diff {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.nt-mp-dot {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1.5px solid #8e8e93;
+  border-radius: 50%;
+}
+.nt-mp-dot[data-on="true"] {
+  border-color: var(--nt-accent);
+  background: var(--nt-accent);
+}
+.nt-mp-tier {
+  padding: 1.125rem 1.25rem 0.625rem;
+}
+.nt-mp-tier-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.375rem;
+}
+.nt-mp-tier-head b {
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-mp-tier-head span,
+.nt-mp-n {
+  flex: none;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.nt-mp-tier ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-mp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.5rem 0;
+  border-block-start: 1px solid #efeff4;
+}
+.nt-mp-skill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.nt-mp-sq {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+}
+.nt-mp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-key {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+button.nt-mp-link {
+  gap: 0.125rem;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  padding: 0 0.25rem;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font-size: 0.9375rem;
+}
+.nt-mp-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 2.5rem;
+  margin: 0;
+}
+.nt-mp-info div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0;
+  border-block-start: 1px solid #d8d8de;
+}
+.nt-mp-info dt {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-mp-info dd {
+  margin: 0;
+}
+button.nt-mp-off {
+  align-self: flex-start;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  padding: 0 0.25rem;
+  border-radius: 0;
+  background: transparent;
+  color: #d70015;
+  font-size: 0.9375rem;
+}
+@media (width < 600px) {
+  .nt-mp-bar {
+    padding: 0.625rem 1rem;
+  }
+  .nt-mp-col,
+  .nt-mp-col.nt-mp-wait {
+    gap: 1.875rem;
+    padding: 0.25rem 1rem 2.5rem;
+  }
+  .nt-mp-head {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .nt-mp {
+    --nt-mp-tile: 4.5rem;
+  }
+  .nt-mp-head .nt-module-tile.nt-mp-tile,
+  .nt-sk.nt-mp-tile {
+    border-radius: 1.125rem;
+  }
+  .nt-mp-head .nt-module-tile.nt-mp-tile::before {
+    font-size: 1.875rem;
+  }
+  .nt-mp-title {
+    font-size: 1.625rem;
+  }
+  .nt-mp-h {
+    font-size: 1.3125rem;
+  }
+  .nt-mp-tagline {
+    font-size: 1.0625rem;
+  }
+  .nt-mp-desc {
+    font-size: 1rem;
+  }
+  .nt-mp-facts,
+  .nt-mp-facts[data-count] {
+    --nt-mp-facts: 3;
+    row-gap: 0.875rem;
+  }
+  .nt-mp-facts[data-count="4"],
+  .nt-mp-facts[data-count="2"] {
+    --nt-mp-facts: 2;
+  }
+  .nt-mp-facts[data-count="1"] {
+    --nt-mp-facts: 1;
+  }
+  .nt-mp-fact + .nt-mp-fact {
+    border-inline-start: 0;
+  }
+  .nt-mp-grid,
+  .nt-mp-grid[data-count],
+  .nt-mp-info {
+    --nt-mp-cols: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .nt-mp-dot[data-on="true"] {
+    background: CanvasText;
+  }
 }

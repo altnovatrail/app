@@ -2,18 +2,27 @@
 // px it hangs from its button and grows from the button's corner; below 600 it is a sheet from the
 // bottom with a button "Close", ×, which shows its icon alone. It is a modal <dialog>: the
 // rest of the page is inert while it is open, Escape and a tap outside it close it, the focus goes
-// into it, and comes back to its button when it closes.
+// into it, and comes back to its button when it closes. One that opens on hover too opens so for a
+// mouse or a stylus that stays on its button, as a tooltip does: not modal, in the top layer, the
+// focus where it was, and it closes once the pointer has left both the button and it, or on Escape;
+// a click, or a finger's tap, which has no hover, opens it modal, and a click while it is open on
+// hover makes it modal.
 import {
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { hang } from "./hang.ts";
 import { type Captionless, IconButton } from "./IconButton.tsx";
-import { useTooltip } from "./Tooltip.tsx";
+import { TIP_DELAY_MS, useTooltip } from "./Tooltip.tsx";
+
+/** How long the pointer may be off both the button and a pop-over opened on hover before it closes. */
+const LEAVE_MS = 200;
 
 /** What takes the focus in a pop-over that opens: the first of these, or the pop-over itself. */
 const FOCUSABLE =
@@ -77,6 +86,10 @@ export interface PopOverProps {
   readonly holds?: boolean;
   /** Told when it closes, by whatever closed it. */
   readonly onClosed?: () => void;
+  /** It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. */
+  readonly hover?: boolean;
+  /** The button's data attributes, as the kind a mark's style takes. */
+  readonly buttonData?: Readonly<Record<`data-${string}`, string>>;
   /** What the pop-over holds; given `close`, a choice can close it once it is made. */
   readonly children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -97,9 +110,22 @@ export function PopOver({
   popClassName,
   holds = false,
   onClosed,
+  hover = false,
+  buttonData,
   children,
 }: PopOverProps) {
   const [open, setOpen] = useState(false);
+  // Opened on hover: not modal, until a click makes it so.
+  const [hovered, setHovered] = useState(false);
+  const pointer = useHoverOpen(hover, open && hovered, (on) => {
+    if (on) {
+      setHovered(true);
+      setOpen(true);
+    } else {
+      setOpen(false);
+      closed.current?.();
+    }
+  });
   // Opened by a tap or a click, not by a key: WebKit draws the focus ring on what the pop-over then
   // focuses, which Chromium and Firefox do not, so the pop-over hides it until a key is pressed.
   const [tapped, setTapped] = useState(false);
@@ -129,33 +155,42 @@ export function PopOver({
     closed.current?.();
   }, []);
 
+  // Opened on hover, in the top layer and not modal: nothing else of the page changes.
   useLayoutEffect(() => {
     const shown = dialog.current;
-    if (!open || shown === null) return;
+    if (!open || !hovered || shown === null) return;
+    // A dialog shown as a pop-over takes the focus into itself, which a hover must not move.
+    const before = document.activeElement;
+    shown.showPopover();
+    if (before instanceof HTMLElement && before !== document.body)
+      before.focus({ preventScroll: true });
+    else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    place(shown, button.current, { anchor, fitAnchor, centred, gap });
+    const grown = placedOnResize(shown, () =>
+      place(shown, button.current, { anchor, fitAnchor, centred, gap }),
+    );
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => {
+      grown.disconnect();
+      window.removeEventListener("keydown", dismiss);
+      if (shown.matches(":popover-open")) shown.hidePopover();
+    };
+  }, [open, hovered, close, centred, gap, anchor, fitAnchor, button]);
+
+  useLayoutEffect(() => {
+    const shown = dialog.current;
+    if (!open || hovered || shown === null) return;
     shown.showModal();
     // Placed again when the window or what holds the button moves, not when the pop-over scrolls.
-    const place = (event?: Event) => {
-      const own = button.current;
-      if (own === null || (event?.target instanceof Node && shown.contains(event.target))) return;
-      const from = (anchor === undefined ? null : own.closest(anchor)) ?? own;
-      const box = from.getBoundingClientRect();
-      if (fitAnchor) shown.style.setProperty("--nt-pop-width", `${box.width}px`);
-      const at = hang(
-        box,
-        shown.offsetWidth,
-        shown.offsetHeight,
-        {
-          width: document.documentElement.clientWidth,
-          height: document.documentElement.clientHeight,
-        },
-        centred,
-        gap,
-      );
-      shown.style.setProperty("--nt-pop-left", `${at.left}px`);
-      shown.style.setProperty("--nt-pop-top", `${at.top}px`);
-      shown.style.setProperty("--nt-pop-origin", at.origin);
+    const again = (event?: Event) => {
+      if (event?.target instanceof Node && shown.contains(event.target)) return;
+      place(shown, button.current, { anchor, fitAnchor, centred, gap });
     };
-    place();
+    again();
+    const grown = placedOnResize(shown, () => again());
     // A tap outside is a press and a release both outside the dialog's box, on its backdrop: not a
     // drag from inside that ends outside, nor a press on its own edge or scroll bar. The keyboard
     // closes it by Escape, the dialog's own cancel.
@@ -184,28 +219,37 @@ export function PopOver({
     // Opened at its top: showModal focuses on its own, and that focus scrolls a pop-over that
     // scrolls to the edge of its padding, its heading cut.
     shown.scrollTop = 0;
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", again);
+    window.addEventListener("scroll", again, true);
     return () => {
+      grown.disconnect();
       shown.removeEventListener("pointerdown", press);
       shown.removeEventListener("click", outside);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", again);
+      window.removeEventListener("scroll", again, true);
       shown.close();
       // Safari does not focus a button on a click, so the dialog has no focus of its own to give
       // back: the button takes it, while it is still on the page.
       if (button.current?.isConnected === true) button.current.focus();
     };
-  }, [open, close, centred, gap, anchor, fitAnchor, button]);
+  }, [open, hovered, close, centred, gap, anchor, fitAnchor, button]);
 
   const opens = {
     className,
+    ...buttonData,
     "aria-describedby": describedBy,
     "aria-haspopup": "dialog",
     "aria-expanded": open,
+    onPointerEnter: pointer.onPointerEnter,
+    onPointerLeave: pointer.onPointerLeave,
     onClick: (event: { readonly detail: number }) => {
       setTapped(event.detail > 0);
-      setOpen((was) => !was);
+      // A click on a pop-over opened on hover keeps it, modal now.
+      if (open && hovered) setHovered(false);
+      else {
+        setHovered(false);
+        setOpen((was) => !was);
+      }
     },
   } as const;
   return (
@@ -232,10 +276,17 @@ export function PopOver({
       )}
       {open ? (
         <dialog
+          // A click makes the pop-over opened on hover modal in a dialog of its own: the close of
+          // the one before, which the engine tells later, reaches no handler.
+          key={hovered ? "hover" : "modal"}
           ref={dialog}
           className={`nt-pop nt-glass nt-glass-panel${popClassName === undefined ? "" : ` ${popClassName}`}`}
           aria-label={label}
           data-tapped={tapped ? "" : undefined}
+          data-hover={hovered ? "" : undefined}
+          popover={hovered ? "manual" : undefined}
+          onPointerEnter={pointer.stay}
+          onPointerLeave={pointer.onPointerLeave}
           onKeyDown={() => setTapped(false)}
           onCancel={(event) => {
             event.preventDefault();
@@ -257,4 +308,87 @@ export function PopOver({
       ) : null}
     </>
   );
+}
+
+/** Where a pop-over hangs: from its button, or from the anchor that holds it, by hang.ts. */
+/**
+ * Places a pop-over again each time its size changes: one hung above its button grows upward, its
+ * bottom where it was, and does not come down over the button as what it holds grows.
+ */
+function placedOnResize(shown: HTMLDialogElement, again: () => void): ResizeObserver {
+  const watch = new ResizeObserver(() => again());
+  watch.observe(shown);
+  return watch;
+}
+
+function place(
+  shown: HTMLDialogElement,
+  own: HTMLButtonElement | null,
+  {
+    anchor,
+    fitAnchor,
+    centred,
+    gap,
+  }: {
+    readonly anchor: string | undefined;
+    readonly fitAnchor: boolean;
+    readonly centred: boolean;
+    readonly gap: number | undefined;
+  },
+) {
+  if (own === null) return;
+  const from = (anchor === undefined ? null : own.closest(anchor)) ?? own;
+  const box = from.getBoundingClientRect();
+  if (fitAnchor) shown.style.setProperty("--nt-pop-width", `${box.width}px`);
+  const at = hang(
+    box,
+    shown.offsetWidth,
+    shown.offsetHeight,
+    {
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+    },
+    centred,
+    gap,
+  );
+  shown.style.setProperty("--nt-pop-left", `${at.left}px`);
+  shown.style.setProperty("--nt-pop-top", `${at.top}px`);
+  shown.style.setProperty("--nt-pop-origin", at.origin);
+}
+
+/**
+ * The hover of a pop-over that opens on it: the pointer of a mouse or a stylus that stays
+ * TIP_DELAY_MS on the button opens it, and one that has left both the button and it for LEAVE_MS
+ * closes it, while it is `shown` on hover. A finger has no hover. The button takes the enter and the
+ * leave; the pop-over takes the leave too, and `stay` for its enter, which keeps it open and opens
+ * nothing.
+ */
+function useHoverOpen(
+  on: boolean,
+  shown: boolean,
+  toggle: (open: boolean) => void,
+): {
+  readonly onPointerEnter?: (event: ReactPointerEvent) => void;
+  readonly onPointerLeave?: () => void;
+  readonly stay?: () => void;
+} {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const now = useRef(shown);
+  now.current = shown;
+  const then = useRef(toggle);
+  then.current = toggle;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!on) return {};
+  return {
+    onPointerEnter: (event) => {
+      clearTimeout(timer.current);
+      if (event.pointerType === "touch" || now.current) return;
+      timer.current = setTimeout(() => then.current(true), TIP_DELAY_MS);
+    },
+    onPointerLeave: () => {
+      clearTimeout(timer.current);
+      if (now.current) timer.current = setTimeout(() => then.current(false), LEAVE_MS);
+    },
+    stay: () => clearTimeout(timer.current),
+  };
 }

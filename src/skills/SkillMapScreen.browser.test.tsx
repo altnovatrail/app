@@ -18,6 +18,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import {
   type ConnectedModuleSchema,
+  type CourseSchema,
   ModuleService,
 } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
@@ -61,11 +62,11 @@ const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 
 function view(json: unknown) {
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.4" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
 }
 
 function manifest(id: string, title: string, explanation = "en") {
-  return { module_format_version: "0.4", id, version: "1.0.0", title, languages: { explanation } };
+  return { module_format_version: "0.5", id, version: "1.0.0", title, languages: { explanation } };
 }
 
 /** Two skills of tier 1, one of them on an anchor skill of the shared taxonomy. */
@@ -118,6 +119,12 @@ interface Setup {
   /** The attempt the learner has open outside a lesson. */
   readonly attempt?: string;
   readonly connect?: () => void;
+  /** What ListCatalog gives, in place of the multiplication table alone. */
+  readonly catalog?: { moduleId: string; packageDigest: string }[];
+  /** What ListCourses gives; none by default. */
+  readonly courses?: MessageInitShape<typeof CourseSchema>[];
+  /** ListCourses refuses, as an api without it would. */
+  readonly noCourses?: true;
   /** What GetSkillMap, ListConnectedModules and ListCatalog answer only once each is given. */
   readonly held?: {
     readonly map?: Promise<void>;
@@ -172,7 +179,11 @@ async function renderMap(
       async listCatalog() {
         asked.push("catalog");
         await setup.held?.catalog;
-        return { modules: [{ moduleId: TABLES, packageDigest: D2 }] };
+        return { modules: setup.catalog ?? [{ moduleId: TABLES, packageDigest: D2 }] };
+      },
+      listCourses: () => {
+        if (setup.noCourses) throw new ConnectError("unimplemented", Code.Unimplemented);
+        return { courses: setup.courses ?? [] };
       },
       setTaskSkill(request) {
         asked.push(`skill ${request.moduleId} ${request.skill}`);
@@ -672,6 +683,90 @@ describe("a module's map", () => {
     expect(screen.getByRole("region", { name: "Skill map: No graph" })).toContainElement(
       screen.getByText("This subject has no skill map"),
     );
+    expect(document.querySelector("novatrail-skill-map")).toBeNull();
+  });
+
+  it("draws the map of a grade not connected with no state, and connects it at once", async () => {
+    const { maps, asked } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+        () => ({ packageDigest: D1 }),
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      courses: [
+        {
+          courseId: "novatrail/olympiad-tasks",
+          version: "1.0.0",
+          title: "Olympiad tasks",
+          subject: "mathematics",
+          language: "en",
+          evolving: true,
+          grades: [{ grade: 2, moduleId: SHARES }],
+        },
+      ],
+    });
+    const off = "Not connected yet: the map shows what it teaches. Connect it to practise";
+    expect(await screen.findByText(off)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Skill map: Fair shares" })).toBeTruthy();
+    const element = await drawn();
+    expect(element.skillMap).toBeNull();
+    // Connect connects it at once, as on the grade's tile.
+    await userEvent.click(screen.getByRole("button", { name: "Connect grade 2" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => expect(asked).toContain(`connect ${SHARES}`));
+    // Once it is connected, the map is read again, with its states.
+    await vi.waitFor(() => expect(maps).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(document.querySelector("novatrail-skill-map")?.skillMap).not.toBeNull(),
+    );
+    expect(screen.queryByText(off)).toBeNull();
+  });
+
+  it("draws the map of a module not connected and of no course, and says a Connect that failed", async () => {
+    let fail = true;
+    const { maps } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+        () => ({ packageDigest: D1 }),
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      noCourses: true,
+      connect: () => {
+        if (fail) throw new ConnectError("down", Code.Internal);
+      },
+    });
+    const off = "Not connected yet: the map shows what it teaches. Connect it to practise";
+    expect(await screen.findByText(off)).toBeVisible();
+    // ListCourses refused: the map stands with no grade to connect, and says no failure of it.
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This version of the app doesn't know this yet",
+    );
+    expect(maps).toHaveLength(1);
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await vi.waitFor(() => expect(maps).toHaveLength(2));
+    await vi.waitFor(() => expect(screen.queryByText(off)).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says a map that did not come, with no map of the catalog's in its place", async () => {
+    const { asked } = await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("down", Code.Unavailable);
+        },
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(asked).not.toContain("catalog");
     expect(document.querySelector("novatrail-skill-map")).toBeNull();
   });
 

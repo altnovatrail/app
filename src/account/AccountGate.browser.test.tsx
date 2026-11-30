@@ -412,9 +412,9 @@ describe("the way in", () => {
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
     // Each request of the way in, then the learner's home — the bell's texts, the share of the
-    // quota for the ring of the frame's bar, then the modules connected —, and no other: the catalog
-    // is Subjects', the choice of the learner reads no text, and CheckPackages has no package to ask
-    // about.
+    // quota for the ring of the frame's bar, then the modules connected and the courses —, and no
+    // other: the catalog is Subjects', the choice of the learner reads no text, and CheckPackages
+    // has no package to ask about.
     expect(asked).toEqual([
       "GetAccount",
       "GetLegalTexts",
@@ -426,6 +426,7 @@ describe("the way in", () => {
       "GetLegalTexts",
       "GetQuota",
       "ListConnectedModules",
+      "ListCourses",
     ]);
     // Some twenty steps of the way in: under the load of the whole suite they outlast 15 s.
   }, 30_000);
@@ -782,13 +783,13 @@ function moduleRoutes(state?: LessonState): Record<string, Route> {
       message(GetManifestResponseSchema, {
         manifest: {
           json: encode({
-            module_format_version: "0.4",
+            module_format_version: "0.5",
             id: LESSONS_MODULE,
             version: "1.0.0",
             title: "With lessons",
             languages: { explanation: "en" },
           }),
-          moduleFormatVersion: "0.4",
+          moduleFormatVersion: "0.5",
         },
       }),
     listLessons: () =>
@@ -818,7 +819,7 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
               canvas: { kind: "handwriting_sheet" },
               items: [{ answer_slots: [{ binding: "sheet" }] }],
             }),
-            moduleFormatVersion: "0.4",
+            moduleFormatVersion: "0.5",
           },
           packageDigest: D1,
         },
@@ -828,25 +829,25 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
     message(GetManifestResponseSchema, {
       manifest: {
         json: encode({
-          module_format_version: "0.4",
+          module_format_version: "0.5",
           id: "example/choices",
           version: "1.0.0",
           title: "Choices",
           languages: { explanation: "en" },
         }),
-        moduleFormatVersion: "0.4",
+        moduleFormatVersion: "0.5",
       },
     }),
   getSolvingSteps: () =>
     message(GetSolvingStepsResponseSchema, {
       solvingSteps: {
         json: encode({ steps: [{ title: "Solve it", exit_condition: "answer_slots_filled" }] }),
-        moduleFormatVersion: "0.4",
+        moduleFormatVersion: "0.5",
       },
     }),
   getTechniques: () =>
     message(GetTechniquesResponseSchema, {
-      techniques: { json: encode({ techniques: {} }), moduleFormatVersion: "0.4" },
+      techniques: { json: encode({ techniques: {} }), moduleFormatVersion: "0.5" },
     }),
 };
 

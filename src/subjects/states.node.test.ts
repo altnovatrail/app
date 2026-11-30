@@ -4,7 +4,7 @@
 import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { countsOf, judged, picksOf, type SkillStatus, skillCounts } from "./states.ts";
+import { countsOf, dotsOf, judged, picksOf, type SkillStatus, skillCounts } from "./states.ts";
 
 describe("the states of a module's skills", () => {
   it("counts each state and mark, and leaves out one the build does not know", () => {
@@ -82,6 +82,27 @@ describe("the skills the choice of a module's task skill offers", () => {
       ["Warm-up", ["A", "B"]],
       [undefined, ["C", "E"]],
       [undefined, ["D"]],
+    ]);
+  });
+});
+
+describe("the skills in the order of their squares", () => {
+  it("names each by its title, by the legend's states and marks, one the graph has not by its ID", () => {
+    const graph = {
+      tiers: [],
+      skills: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" } },
+    } as unknown as Parameters<typeof dotsOf>[0];
+    const statuses = new Map<string, SkillStatus>([
+      ["a", "locked"],
+      ["b", "mastered"],
+      ["gone", "not-assessed"],
+      ["c", "mastered"],
+    ]);
+    expect(dotsOf(graph, statuses)).toEqual([
+      { title: "B", status: "mastered" },
+      { title: "C", status: "mastered" },
+      { title: "A", status: "locked" },
+      { title: "gone", status: "not-assessed" },
     ]);
   });
 });

@@ -11,7 +11,7 @@
 // offers for it, and the tile of its lesson. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { OpenViews } from "../packages/views.ts";
-import type { SkillCounts, SkillStatus } from "./states.ts";
+import type { SkillCounts, SkillDot, SkillStatus } from "./states.ts";
 
 export interface ModuleCard {
   readonly moduleId: string;
@@ -33,13 +33,23 @@ export interface ModuleCard {
   readonly taskSkill?: string;
   /** Its skills as the choice of the task skill offers them, once its map has come. */
   readonly picks?: SkillPicks;
+  /** Its skills in the order of their squares, once its map has come. */
+  readonly skillDots?: readonly SkillDot[];
   /**
    * The lesson its tile shows, once its lessons have come; null for a module with none, and for
    * one whose lessons could not be had: its card has the tile of its tasks alone.
    */
   readonly lesson?: LessonTile | null;
-  /** It is solved on the sheet of a task from paper: Solve opens its page of tasks. */
+  /**
+   * It is a fixed set, solved on the sheet of a task from paper, as its current version's manifest
+   * and the list of connected modules say: Solve opens its page of tasks.
+   */
   readonly sheet?: true;
+  /**
+   * Of a module solved on the sheet with a current version: for each task its page holds, in the
+   * page's order, whether the learner has solved it. Their number is the page's tasks.
+   */
+  readonly sheetSolved?: readonly boolean[];
   /** What the manifest of its current version says of it; none without a current version. */
   readonly about?: ModuleAbout;
   /** Its current version's skills by tier, once its graph has come; none for a module without one. */
@@ -80,6 +90,8 @@ export interface LessonTile {
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */
 export interface ModuleAbout {
   readonly subject: string;
+  /** What it teaches in one line, in its explanation language, where the manifest says it. */
+  readonly tagline?: string;
   readonly ageCategories: readonly string[];
   readonly grades: readonly number[];
   readonly version: string;
@@ -111,6 +123,7 @@ export function aboutOf(manifest: open.Manifest): ModuleAbout | undefined {
   if (audience?.age_categories === undefined || authors === undefined) return undefined;
   return {
     subject: manifest.subject,
+    ...(manifest.tagline === undefined ? {} : { tagline: manifest.tagline }),
     ageCategories: audience.age_categories,
     grades: audience.grades ?? [],
     version: manifest.version,
@@ -160,6 +173,8 @@ export interface ModuleRef {
   readonly onSheet?: boolean;
   /** The list of connected modules names its task skill, empty while the tutor chooses. */
   readonly taskSkill?: string;
+  /** The list of connected modules gives, of a module on the sheet, which of its page's tasks are solved. */
+  readonly sheetSolved?: readonly boolean[];
 }
 
 /**
@@ -236,7 +251,12 @@ export async function cardOf(
     title: manifest?.title ?? moduleId,
     ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
     ...(unnamed ? { unnamed: true as const } : {}),
-    ...(module.onSheet === true ? { sheet: true as const } : {}),
+    ...(module.onSheet === true || (packageDigest !== "" && manifest?.selection === "fixed")
+      ? { sheet: true as const }
+      : {}),
+    ...(module.onSheet === true && packageDigest !== "" && module.sheetSolved !== undefined
+      ? { sheetSolved: module.sheetSolved }
+      : {}),
     ...(module.taskSkill === undefined || module.taskSkill === ""
       ? {}
       : { taskSkill: module.taskSkill }),

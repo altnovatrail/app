@@ -62,7 +62,10 @@ import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
 import type { KeptKey } from "../src/storage/profile.ts";
+import { CoursePage } from "../src/subjects/CoursePage.tsx";
+import { type CourseInfo, grouped } from "../src/subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
+import { ModulePage } from "../src/subjects/ModulePage.tsx";
 import { HomeScreen } from "../src/subjects/MySubjects.tsx";
 import type {
   ModuleAbout,
@@ -73,6 +76,7 @@ import type {
 } from "../src/subjects/modules.ts";
 import { CatalogScreen } from "../src/subjects/SubjectsPage.tsx";
 import type { SkillCounts, SkillStatus } from "../src/subjects/states.ts";
+import type { PageParts } from "../src/subjects/useModulePage.ts";
 import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
@@ -1164,7 +1168,7 @@ const OLYMPIAD_PACKAGE = {
       kind === "manifest"
         ? {
             view: {
-              module_format_version: "0.4",
+              module_format_version: "0.5",
               id: OLYMPIAD,
               version: "1.0.0",
               title: "Olympiad maths 1–6",
@@ -1469,13 +1473,6 @@ const HOME: readonly Region[] = [
   ...TILES,
 ];
 
-/** The legend standing below the modules, from 600 CSS px. */
-const LEGEND: Region = {
-  name: "the legend",
-  mockup: { css: ".nt-legend" },
-  app: { css: ".nt-legend" },
-};
-
 /** The profile's pill, whose width follows the pseudonym; on a phone its avatar alone. */
 const PILL: Region = {
   name: "the profile's pill",
@@ -1706,21 +1703,15 @@ function subjects() {
   };
   return framed(
     "subjects",
-    <CatalogScreen
-      connected={connected}
-      catalog={[...connected, board]}
-      onConnect={() => {}}
-      onDisconnect={() => {}}
-    />,
+    <CatalogScreen connected={connected} catalog={[...connected, board]} onConnect={() => {}} />,
   );
 }
 
 /**
- * Why a card of Subjects is shorter than the mockup's: a module's manifest has no words of what it
- * teaches, and skill-map keeps the titles of the anchor skills it builds on to itself.
+ * Why a card of Subjects is shorter than the mockup's: it has no tagline of its module, which its
+ * page shows.
  */
-const NO_ABOUT =
-  "a manifest has no words of what a module teaches, and the anchor skills it builds on are not named";
+const NO_ABOUT = "the card has no tagline of its module, which its page has (Д63)";
 
 const SUBJECTS_REGIONS: readonly Region[] = [
   {
@@ -1734,6 +1725,733 @@ const SUBJECTS_REGIONS: readonly Region[] = [
     mockup: { css: 'div[data-card="Olympiad maths 1–6"]' },
     app: { css: "section:first-of-type .nt-catalog-card:first-child" },
     differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
+  },
+  {
+    name: "its About the module",
+    mockup: { css: 'div[data-card="Olympiad maths 1–6"] button[aria-label^="About the module"]' },
+    app: {
+      css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-ways > button[data-about]",
+    },
+    followsText: "end",
+    differs: { what: ["y"], by: NO_ABOUT },
+  },
+];
+
+/** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
+const COURSE_ID = "novatrail/olympiad-tasks";
+
+const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string, string])[] = [
+  [
+    1,
+    "1.2.0",
+    [14, 0, 0, 0, 0],
+    "Counting in order",
+    "Counting, patterns and the first logic puzzles",
+  ],
+  [
+    2,
+    "1.4.0",
+    [8, 1, 3, 2, 2],
+    "Even and odd",
+    "Even and odd, simple logic and the first enumeration",
+  ],
+  [
+    3,
+    "1.1.0",
+    [2, 1, 4, 5, 6],
+    "Enumeration: first steps",
+    "Enumeration, clocks and calendars, figures on a grid",
+  ],
+  [
+    4,
+    "1.0.0",
+    [0, 0, 0, 4, 14],
+    "Working backwards",
+    "Working backwards, weighings and the first invariants",
+  ],
+  [5, "1.0.0", [0, 0, 0, 3, 16], "Pigeonholes", "Pigeonholes, divisibility and logic tables"],
+  [6, "1.0.0", [0, 0, 0, 3, 17], "Invariants", "Invariants, colourings and the first proofs"],
+];
+
+const COURSE: CourseInfo = {
+  courseId: COURSE_ID,
+  version: "1.0.0",
+  title: "Olympiad tasks",
+  description:
+    "Olympiad tasks by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
+  subject: "mathematics",
+  language: "en",
+  evolving: true,
+  grades: COURSE_GRADES.map(([grade]) => ({ grade, moduleId: `${COURSE_ID}/grade-${grade}` })),
+};
+
+/** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
+const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
+  ([grade, version, states, lesson, tagline]) => {
+    const moduleId = `${COURSE_ID}/grade-${grade}`;
+    const total = states.reduce((sum, each) => sum + each, 0);
+    return {
+      moduleId,
+      title: `Olympiad tasks, grade ${grade}`,
+      digest: `sha256:${String(grade).repeat(64)}`,
+      language: "en",
+      skills: counts(states),
+      picks: picksOf(moduleId, [["Tier 1", "Number patterns:r|Enumeration:p|Parity:s"]]),
+      lesson: {
+        lesson: `${moduleId}/lesson/first`,
+        title: lesson,
+        step: 1,
+        segments: 3,
+        open: true,
+      },
+      about: { ...aboutOf("mathematics", [grade]), version, tagline },
+      skillList: skillsOf([], total),
+    };
+  },
+);
+
+const COURSE_CONNECTED = COURSE_MODULES.slice(0, 5);
+
+/** Home with the course connected, grades 1 to 5, showing grade 3, and the mockup's modules after it. */
+function homeCourse() {
+  return framed(
+    "home",
+    <HomeScreen
+      connected={[...COURSE_CONNECTED, ...MODULES]}
+      courses={[COURSE]}
+      grades={new Map([[COURSE_ID, 3]])}
+      onGrade={() => {}}
+      onFile={() => {}}
+      pages={
+        <button type="button" className="nt-paper-pages nt-icon-text">
+          <Icon value="history" />
+          History
+        </button>
+      }
+    />,
+  );
+}
+
+/** Subjects with the course, its grades 1 to 5 connected and grade 6 to connect, before the modules. */
+function subjectsCourse() {
+  return framed(
+    "subjects",
+    <CatalogScreen
+      connected={[...COURSE_CONNECTED, ...MODULES]}
+      catalog={[...COURSE_MODULES, ...MODULES]}
+      courses={[COURSE]}
+      onConnect={() => {}}
+    />,
+  );
+}
+
+/** Why a button of a course is taller than the mockup's: app gives every button a target of 44. */
+const TARGET_44 =
+  "a target of 44 px, as every button of app's, its pill drawn inside a transparent edge where the mockup's button is smaller";
+
+/**
+ * Why a pop-over of the course stands elsewhere on the iPad: app's hangs from its button's start and
+ * keeps in the window, as each of its pop-overs; the mockup's stands where its demo puts it.
+ */
+const HUNG = "a pop-over hung from its button's start and kept in the window";
+
+/** The regions in a pop-over, on the iPad standing where app hangs it. */
+function placed(device: Device, regions: readonly Region[]): readonly Region[] {
+  return device === "ipad" ? regions.map((region) => differing(region, ["x", "y"], HUNG)) : regions;
+}
+
+/** The course's card on Home, showing grade 3, and the list of its grades open from its pill. */
+const HOME_COURSE = (device: Device): readonly Region[] => [
+  {
+    name: "the course's card",
+    mockup: { css: ".nt-subject:first-child" },
+    app: { css: ".nt-subject:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+  {
+    name: "the pill of its grade",
+    mockup: { css: "button.nt-grade-pill" },
+    app: { css: "button.nt-grade-pill" },
+    followsText: "start",
+    differs: { what: ["height", "y", "radius"], by: TARGET_44 },
+  },
+  ...placed(device, [
+    popOver("the grades of the course", "Grades of Olympiad tasks"),
+    {
+      name: "the grade shown, ticked",
+      mockup: { css: 'button.nt-grade-opt[aria-selected="true"]' },
+      app: { css: 'button.nt-grade-opt[aria-pressed="true"]' },
+    },
+    {
+      name: "the number of the grade not connected",
+      mockup: { css: '.nt-grade-num[data-off="true"]' },
+      app: { css: '.nt-grade-num[data-off="true"]' },
+    },
+    {
+      name: "Connect grades in Subjects",
+      mockup: { css: "button.nt-grades-link" },
+      app: { css: "button.nt-grades-link" },
+    },
+  ]),
+];
+
+/** The course's mark Evolving on Home, and what it means, open from it. */
+const HOME_EVOLVING = (device: Device): readonly Region[] => [
+  {
+    name: "the mark Evolving",
+    mockup: { css: 'button.nt-subject-kind[data-kind="evolving"]' },
+    app: { css: 'button.nt-subject-kind[data-kind="evolving"]' },
+    followsText: "start",
+  },
+  ...placed(device, [
+    differing(popOver("what Evolving means", "Evolving"), ["height"], `Got it is ${TARGET_44}`),
+    {
+      name: "its badge, the sparkle",
+      mockup: { css: '.nt-kind-badge[data-kind="evolving"]' },
+      app: { css: '.nt-kind-badge[data-kind="evolving"]' },
+    },
+    {
+      name: "Got it",
+      mockup: { css: "button.nt-kind-ok" },
+      app: { css: "button.nt-kind-ok" },
+      differs: { what: ["y", "height", "radius"], by: TARGET_44 },
+    },
+  ]),
+];
+
+/** The course's card in Subjects, across the width, a row a grade. */
+const SUBJECTS_COURSE: readonly Region[] = [
+  {
+    name: "the heading",
+    mockup: { css: 'h1:text-is("Subjects")' },
+    app: { role: "heading", name: "Subjects" },
+    followsText: "start",
+  },
+  {
+    name: "the course's card",
+    mockup: { css: "article.nt-course" },
+    app: { css: "li.nt-course" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+  {
+    name: "its line",
+    mockup: { css: ".nt-course-line" },
+    app: { css: ".nt-course-line" },
+    followsText: "start",
+  },
+  {
+    name: "About the course",
+    mockup: { css: "button.nt-course-about" },
+    app: { css: "button.nt-course-about" },
+    followsText: "start",
+  },
+  {
+    name: "the tile of grade 1",
+    mockup: { css: ".nt-grade:first-child" },
+    app: { css: ".nt-grade:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+  {
+    name: "its Connected",
+    mockup: { css: ".nt-grade:first-child .nt-course-on" },
+    app: { css: ".nt-grade:first-child .nt-course-on" },
+    followsText: "end",
+  },
+  {
+    name: "its tagline",
+    mockup: { css: ".nt-grade:first-child .nt-grade-tag" },
+    app: { css: ".nt-grade:first-child .nt-grade-tag" },
+    followsText: "start",
+  },
+  {
+    name: "its About the module",
+    mockup: { css: '.nt-grade:first-child button[aria-label^="About the module"]' },
+    app: { css: ".nt-grade:first-child .nt-grade-foot > button:first-child" },
+    followsText: "start",
+  },
+  {
+    name: "Connect of grade 6",
+    mockup: { css: "button.nt-course-btn.nt-course-sm" },
+    app: { css: "button.nt-course-connect" },
+    followsText: "end",
+    differs: {
+      what: ["x", "y", "height", "radius"],
+      by: TARGET_44,
+    },
+  },
+];
+
+/** The mockup's pages of modules: their manifests in format 0.5, their skills and what api counts. */
+const OLYMPIAD_PAGE_MANIFEST = {
+  module_format_version: "0.5",
+  id: OLYMPIAD,
+  title: "Olympiad maths 1–6",
+  tagline: "Puzzles with one idea inside: find it, and the answer follows.",
+  description: [
+    "Problems that look simple and hide one idea: matches that share their sides, months that wrap round the year, rows that grow by the same step. Each task asks the learner to find that idea, not to count faster.",
+    "The tasks grow with the learner, band by band, and a skill opens once the skills it builds on are mastered. A program checks every answer; the tutor asks a question and never gives the answer away.",
+  ],
+  subject: "mathematics",
+  audience: { age_categories: ["under_13", "adult"], grades: [1, 2, 3, 4, 5, 6] },
+  version: "0.1.0",
+  languages: { explanation: "en" },
+  authors: [{ name: "The NovaTrail authors" }],
+  license: "Apache-2.0",
+  bands: [
+    { id: "b1", title: "Grades 1–2" },
+    { id: "b2", title: "3–4" },
+    { id: "b3", title: "5–6" },
+  ],
+  dependencies: ["core.division-with-remainder", "core.fractions-of-a-whole"],
+} as unknown as open.Manifest;
+
+/** A skill graph of tiers, each `[name, titles]`, and the count of each skill's tasks by its order. */
+function graphOf(
+  tiers: readonly (readonly [string, readonly string[]])[],
+  count: (n: number) => number,
+): Pick<PageParts, "graph" | "counts"> {
+  const skills: Record<string, { title: string }> = {};
+  const skillTiers: Record<string, number> = {};
+  const bySkill: Record<string, number> = {};
+  let n = 0;
+  tiers.forEach(([, titles], tier) => {
+    for (const title of titles) {
+      const id = title.toLowerCase().replaceAll(" ", "-");
+      skills[id] = { title };
+      skillTiers[id] = tier + 1;
+      bySkill[id] = count(n++);
+    }
+  });
+  const tasks = Object.values(bySkill).reduce((sum, each) => sum + each, 0);
+  return {
+    graph: {
+      view: { tiers: tiers.map(([name]) => name), skills } as unknown as open.SkillGraph,
+      skillTiers,
+    },
+    counts: { tasks, bySkill },
+  };
+}
+
+/** A task of the mockup's examples: its statement alone. */
+function exampleTask(id: string, text: string): open.Task {
+  return { ...DOTS, id, statement: [{ text }] };
+}
+
+const OLYMPIAD_SKILLS = OLYMPIAD_TIERS.map(
+  ([name, list]) =>
+    [
+      name.split(" · ")[1] ?? name,
+      list.split("|").map((each) => each.split(":")[0] ?? ""),
+    ] as const,
+);
+
+const OLYMPIAD_PAGE: PageParts = {
+  manifest: OLYMPIAD_PAGE_MANIFEST,
+  ...graphOf(OLYMPIAD_SKILLS, (n) => 6 + ((n * 7) % 11)),
+  techniques: {
+    techniques: Object.fromEntries(
+      [
+        "Draw the problem",
+        "Make a table",
+        "Start with small numbers",
+        "List systematically",
+        "Work from the end",
+        "Look for a pattern",
+        "Suppose the opposite",
+        "Watch the parity",
+        "Pigeons and pigeonholes",
+        "Mirror the moves",
+      ].map((title, n) => [`t${n}`, { title }]),
+    ),
+  } as unknown as open.Techniques,
+  examples: [
+    {
+      task: exampleTask(
+        "matches",
+        "Each line in the picture is a match. How many matches are in the picture?",
+      ),
+      bandId: "b1",
+      difficulty: 2,
+      skillIds: ["matchstick-puzzles"],
+    },
+    {
+      task: exampleTask("months", "It is November now. Which month will it be in 2 months?"),
+      bandId: "b2",
+      difficulty: 1,
+      skillIds: ["calendar-and-age"],
+    },
+    {
+      task: exampleTask("dots", DOTS.statement[0]?.text ?? ""),
+      bandId: "b3",
+      difficulty: 3,
+      skillIds: ["number-patterns"],
+    },
+  ],
+  lessons: 8,
+};
+
+const ESSAY_SKILLS = [
+  [
+    "Sentences",
+    ["Sentence ends", "Joining sentences", "First sentences", "Capital letters", "Commas in lists"],
+  ],
+  ["Paragraphs", ["Topic sentence", "Supporting details", "Paragraphs", "Examples that fit"]],
+  [
+    "Structure",
+    [
+      "Opening and ending",
+      "Order of ideas",
+      "A plan before writing",
+      "Staying on the topic",
+      "Answering the question",
+    ],
+  ],
+  ["Style", ["Linking words", "Word choice", "Varying sentences", "A voice of your own"]],
+] as const;
+
+const ESSAY_PAGE: PageParts = {
+  manifest: {
+    ...OLYMPIAD_PAGE_MANIFEST,
+    id: "novatrail/short-essays",
+    title: "Short essays",
+    tagline: "Write short essays, and see how each one meets its criteria.",
+    description: [
+      "Short essays on topics a learner can picture — a talking umbrella, a day worth remembering —, each written by hand on a lined sheet.",
+      "There is no mark out of ten: the feedback goes criterion by criterion — the structure, the ideas and the words — and says what to try next.",
+    ],
+    subject: "writing",
+    audience: { age_categories: ["teen_13_15", "adult"] },
+    bands: [
+      { id: "e1", title: "First steps" },
+      { id: "e2", title: "Whole essays" },
+    ],
+    dependencies: undefined,
+  } as unknown as open.Manifest,
+  ...graphOf(ESSAY_SKILLS, (n) => 2 + (n % 3)),
+  techniques: {
+    techniques: { a: { title: "Start in the middle" }, b: { title: "Read it aloud" } },
+  } as unknown as open.Techniques,
+  examples: [
+    {
+      task: exampleTask(
+        "umbrella",
+        "A shop sells an umbrella that can talk, but only when it rains. Write three different first sentences for an essay about it. Then put a ring round the one you would keep.",
+      ),
+      bandId: "e1",
+      difficulty: 2,
+      skillIds: ["first-sentences"],
+    },
+    {
+      task: exampleTask(
+        "day",
+        "Write a short essay about a day of your life that you remember well.",
+      ),
+      bandId: "e2",
+      difficulty: 1,
+      skillIds: ["paragraphs"],
+    },
+  ],
+  lessons: 4,
+};
+
+const ESSAY_CARD: ModuleCard = {
+  ...(MODULES[1] as ModuleCard),
+  skills: counts([], 18),
+  skillList: skillsOf([], 18, true),
+  picks: {
+    suggested: [],
+    tiers: ESSAY_SKILLS.map(([name, titles]) => ({
+      name,
+      skills: titles.map(
+        (title): SkillPick => ({
+          skill: `novatrail/short-essays/skill/${title.toLowerCase().replaceAll(" ", "-")}`,
+          title,
+          status: "feedback-by-criteria",
+        }),
+      ),
+    })),
+  },
+};
+
+const BOARD_SKILLS = [["Tasks", ["Arithmetic", "Word problems", "Equations"]]] as const;
+const BOARD_COUNTS = [4, 5, 2];
+
+const BOARD_PAGE: PageParts = {
+  manifest: {
+    ...OLYMPIAD_PAGE_MANIFEST,
+    id: "novatrail/check-board",
+    title: "Introductory block",
+    tagline: "Ready-made tasks to try the sheet and the tutor on.",
+    description: [
+      "A fixed set of tasks, the same for everyone and always in the same order — arithmetic, word problems and equations —, each solved on the sheet of a task from paper. The AI reads each solution and checks it.",
+    ],
+    selection: "fixed",
+    audience: { age_categories: ["adult"] },
+    languages: { explanation: "ru" },
+    bands: [{ id: "board", title: "Tasks of the board" }],
+    dependencies: undefined,
+  } as unknown as open.Manifest,
+  ...graphOf(BOARD_SKILLS, (n) => BOARD_COUNTS[n] ?? 0),
+  examples: [
+    {
+      task: exampleTask(
+        "albums",
+        "A notebook costs 14 roubles, and an album costs 3 times as much. How much do 2 albums and 5 notebooks cost together?",
+      ),
+      bandId: "board",
+      difficulty: 2,
+      skillIds: ["word-problems"],
+    },
+    {
+      task: exampleTask("equation", "Solve the equation 3x + 1 = 7."),
+      bandId: "board",
+      difficulty: 1,
+      skillIds: ["equations"],
+    },
+  ],
+};
+
+const BOARD_CARD: ModuleCard = {
+  moduleId: "novatrail/check-board",
+  title: "Introductory block",
+  digest: `sha256:${"4".repeat(64)}`,
+  language: "en",
+  sheet: true,
+  sheetSolved: Array.from({ length: 11 }, () => false),
+  skillList: skillsOf(["Arithmetic", "Word problems", "Equations"], 3),
+};
+
+/** Grade 6 of the course, not connected: the olympiad module's texts and its first 20 skills. */
+const GRADE_PAGE: PageParts = {
+  ...OLYMPIAD_PAGE,
+  manifest: {
+    ...OLYMPIAD_PAGE_MANIFEST,
+    id: `${COURSE_ID}/grade-6`,
+    title: "Olympiad tasks, grade 6",
+    tagline: "Olympiad tasks for grade 6, which AI writes from the idea of each topic.",
+    description: [COURSE.description],
+    audience: { age_categories: ["under_13"], grades: [6] },
+    bands: [{ id: "b1", title: "Grade 6" }],
+    dependencies: undefined,
+  } as unknown as open.Manifest,
+  ...graphOf(
+    [
+      [OLYMPIAD_SKILLS[0]?.[0] ?? "", OLYMPIAD_SKILLS[0]?.[1] ?? []],
+      [OLYMPIAD_SKILLS[1]?.[0] ?? "", (OLYMPIAD_SKILLS[1]?.[1] ?? []).slice(0, 8)],
+    ],
+    (n) => 6 + ((n * 7) % 11),
+  ),
+  lessons: 1,
+};
+
+/** The module page over Subjects, inert beneath it with the row of places. */
+function modulePage(
+  card: ModuleCard,
+  read: PageParts | "loading",
+  own: boolean,
+  grade?: number,
+  back?: string,
+) {
+  return () => {
+    const connected = MODULES.filter((each) => own || each.moduleId !== card.moduleId);
+    return inLanguage(
+      <ApiProvider value={LEGAL_API}>
+        <LearnerProvider value={SAM}>
+          <div className="nt-shell">
+            <ShellBar place="subjects" inert />
+            <CatalogScreen
+              connected={connected}
+              catalog={[...MODULES, BOARD_CARD]}
+              onConnect={() => {}}
+              inert
+            />
+            <ModulePage
+              card={card}
+              own={own}
+              page={read === "loading" ? { status: "loading" } : { status: "done", read }}
+              {...(grade === undefined ? {} : { grade: { courseId: COURSE_ID, grade } })}
+              {...(back === undefined ? {} : { back })}
+              onBack={() => {}}
+              onMap={() => {}}
+              onContinue={() => {}}
+              onConnect={() => {}}
+              onDisconnect={() => {}}
+              onRetry={() => {}}
+            />
+          </div>
+        </LearnerProvider>
+      </ApiProvider>,
+    );
+  };
+}
+
+/**
+ * Why a tile's letter reads otherwise: app draws it by CSS from the tile's data-glyph, as on every
+ * tile of a module, decoration hidden from assistive technology; a shape holds no letter.
+ */
+const GLYPH = "the tile's letter drawn by CSS from its data-glyph, and none in a shape";
+
+/** The course's page over Subjects, inert beneath it with the row of places: grades 1 to 5 connected. */
+function coursePage() {
+  const connected = [...COURSE_CONNECTED, ...MODULES];
+  const catalog = [...COURSE_MODULES, ...MODULES];
+  const card = grouped([COURSE], connected, catalog).courses[0];
+  if (card === undefined) throw new Error("no course");
+  return inLanguage(
+    <ApiProvider value={LEGAL_API}>
+      <LearnerProvider value={SAM}>
+        <div className="nt-shell">
+          <ShellBar place="subjects" inert />
+          <CatalogScreen
+            connected={connected}
+            catalog={catalog}
+            courses={[COURSE]}
+            onConnect={() => {}}
+            inert
+          />
+          <CoursePage card={card} onBack={() => {}} />
+        </div>
+      </LearnerProvider>
+    </ApiProvider>,
+  );
+}
+
+/** The course's page: its top row, header and facts, a tile of its grades, and Information. */
+const COURSE_PAGE: readonly Region[] = [
+  {
+    name: "Subjects, back",
+    mockup: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+    app: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+    followsText: "start",
+  },
+  {
+    name: "the course's tile",
+    mockup: { css: ".nt-mp-head .nt-mp-tile" },
+    app: { css: ".nt-mp-head .nt-mp-tile" },
+    differs: { what: ["colour", "font-size", "font-weight"], by: GLYPH },
+  },
+  {
+    name: "the title",
+    mockup: { css: ".nt-mp-head h1" },
+    app: { css: ".nt-mp-head h1" },
+    followsText: "start",
+  },
+  {
+    name: "the line",
+    mockup: { css: ".nt-mp-line" },
+    app: { css: ".nt-mp-line" },
+    followsText: "start",
+  },
+  {
+    name: "the grades connected",
+    mockup: { css: ".nt-mp-progress" },
+    app: { css: ".nt-mp-progress" },
+    followsText: "start",
+  },
+  { name: "the facts", mockup: { css: "ul.nt-mp-facts" }, app: { css: "ul.nt-mp-facts" } },
+  {
+    name: "the tile of grade 1",
+    mockup: { css: ".nt-mp-grades .nt-grade:first-child" },
+    app: { css: ".nt-mp-grades .nt-grade:first-child" },
+    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+  },
+];
+
+/** The page in place, once it has come in from the right. */
+async function pageIn() {
+  await waitFor(() => expect(document.querySelector(".nt-mp h1")).not.toBeNull());
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter((each) => (each as CSSAnimation).animationName === "nt-push")
+      .map((each) => each.finished),
+  );
+}
+
+/** The page's top row and header: the regions every state of the page has. */
+function pageHead(map: boolean, read: boolean): Region[] {
+  const regions: Region[] = [
+    {
+      name: "Subjects, back",
+      mockup: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+      app: { css: ".nt-mp-bar button.nt-mp-pill:first-child" },
+      followsText: "start",
+    },
+  ];
+  if (map) {
+    regions.push({
+      name: "the skill map",
+      mockup: { css: ".nt-mp-bar button.nt-mp-pill:nth-child(2)" },
+      app: { css: ".nt-mp-bar button.nt-mp-pill:nth-child(2)" },
+      followsText: "end",
+    });
+  }
+  if (!read) return regions;
+  const words = (name: string, css: string): Region => ({
+    name,
+    mockup: { css },
+    app: { css },
+    followsText: "start",
+  });
+  return [
+    ...regions,
+    {
+      name: "the module's tile",
+      mockup: { css: ".nt-mp-head .nt-mp-tile" },
+      app: { css: ".nt-mp-head .nt-mp-tile" },
+      differs: { what: ["colour", "font-size", "font-weight"], by: GLYPH },
+    },
+    words("the title", ".nt-mp-head h1"),
+    words("the tagline", ".nt-mp-tagline"),
+    words("the line", ".nt-mp-line"),
+    words("Continue or Connect", "button.nt-mp-go"),
+    { name: "the facts", mockup: { css: "ul.nt-mp-facts" }, app: { css: "ul.nt-mp-facts" } },
+  ];
+}
+
+/** Why the foot of a page stands elsewhere: what is above it holds the test's own module. */
+const PAGE_TEXTS =
+  "the blocks above hold the synthetic module's texts, and its examples no picture, which the mockup draws";
+
+/** Why the facts of short essays are lower on the phone. */
+const AGE_WORD =
+  'app names the age group 13–17, as Subjects does, which does not wrap where the mockup\'s "13 and up" does';
+
+/** Disconnect the module, at the foot of a connected module's page. */
+const PAGE_OFF: Region = {
+  name: "Disconnect the module",
+  mockup: { css: "button.nt-mp-off" },
+  app: { css: "button.nt-mp-off" },
+  followsText: "start",
+  differs: { what: ["y"], by: PAGE_TEXTS },
+};
+
+/** The regions of a page with one of them reported, not held, on the phone alone. */
+function onPhone(
+  device: Device,
+  regions: readonly Region[],
+  name: string,
+  what: NonNullable<Region["differs"]>["what"],
+  by: string,
+): Region[] {
+  return regions.map((region) =>
+    device === "phone" && region.name === name ? differing(region, what, by) : region,
+  );
+}
+
+/** The shapes of the page while the module is read. */
+const PAGE_LOADING: readonly Region[] = [
+  ...pageHead(true, false),
+  {
+    name: "the shapes of the page",
+    mockup: { css: ".nt-mp-wait" },
+    app: { css: ".nt-mp-wait" },
+  },
+  {
+    name: "the shape of the tile",
+    mockup: { css: ".nt-mp-wait .nt-mp-tile" },
+    app: { css: ".nt-mp-wait .nt-mp-tile" },
+    differs: { what: ["colour", "font-size", "font-weight"], by: GLYPH },
   },
 ];
 
@@ -2364,7 +3082,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.4" },
+            task: { json: encode(task), moduleFormatVersion: "0.5" },
             packageDigest: MODULE_DIGEST,
             answerOptions: task === MONTHS ? ["October", "December", "January"] : DOTS_OPTIONS,
           },
@@ -2407,7 +3125,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
       getManifest: () => ({
         manifest: {
           json: encode({
-            module_format_version: "0.4",
+            module_format_version: "0.5",
             id: OLYMPIAD,
             version: "1.0.0",
             title: "Olympiad maths 1–6",
@@ -2417,13 +3135,13 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             authors: [{ name: "The NovaTrail authors" }],
             license: "Apache-2.0",
           }),
-          moduleFormatVersion: "0.4",
+          moduleFormatVersion: "0.5",
         },
       }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
-        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.4" },
+        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.5" },
         skillTiers: tiers,
       }),
     });
@@ -2950,7 +3668,7 @@ const SCREENS: readonly Compared[] = [
       state: "home",
       devices: [device],
       draw: home,
-      regions: [...frameOf(device), ...HOME, ...(device === "ipad" ? [LEGEND] : [])],
+      regions: [...frameOf(device), ...HOME],
     }),
   ),
   ...DEVICES.map(
@@ -2993,14 +3711,6 @@ const SCREENS: readonly Compared[] = [
     settle: () => screen.findByRole("button", { name: /Pigeonhole principle/ }),
     regions: LESSONS,
   },
-  { state: "home-legend", devices: ["ipad"], draw: home, regions: [LEGEND] },
-  {
-    state: "home-legend",
-    devices: ["phone"],
-    draw: home,
-    settle: () => userEvent.click(screen.getByRole("button", { name: "What the marks mean" })),
-    regions: [popOver("the sheet of the legend", "What the marks mean")],
-  },
   {
     state: "home-switch",
     draw: home,
@@ -3040,6 +3750,83 @@ const SCREENS: readonly Compared[] = [
       ],
     }),
   ),
+  ...DEVICES.flatMap((device): Compared[] => [
+    {
+      state: "home-course",
+      devices: [device],
+      draw: homeCourse,
+      settle: () =>
+        userEvent.click(screen.getByRole("button", { name: "Grade 3: choose the grade" })),
+      regions: HOME_COURSE(device),
+    },
+    {
+      state: "home-evolving",
+      devices: [device],
+      draw: homeCourse,
+      settle: () =>
+        userEvent.click(
+          screen.getByRole("button", { name: "Evolving: AI runs this course. What it means" }),
+        ),
+      regions: HOME_EVOLVING(device),
+    },
+  ]),
+  { state: "subjects-course", draw: subjectsCourse, regions: SUBJECTS_COURSE },
+  {
+    state: "module-page",
+    draw: modulePage(
+      { ...(MODULES[0] as ModuleCard), skillList: skillsOf([], 45) },
+      OLYMPIAD_PAGE,
+      true,
+    ),
+    settle: pageIn,
+    regions: [...pageHead(true, true), PAGE_OFF],
+  },
+  {
+    state: "module-page-loading",
+    draw: modulePage(MODULES[0] as ModuleCard, "loading", true),
+    settle: pageIn,
+    regions: PAGE_LOADING,
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-page-essays",
+      devices: [device],
+      draw: modulePage(ESSAY_CARD, ESSAY_PAGE, true),
+      settle: pageIn,
+      regions: onPhone(
+        device,
+        [...pageHead(true, true), PAGE_OFF],
+        "the facts",
+        ["height"],
+        AGE_WORD,
+      ),
+    }),
+  ),
+  {
+    state: "module-page-connect",
+    draw: modulePage(BOARD_CARD, BOARD_PAGE, false),
+    settle: pageIn,
+    regions: pageHead(false, true),
+  },
+  {
+    state: "module-page-board",
+    draw: modulePage(BOARD_CARD, BOARD_PAGE, true),
+    settle: pageIn,
+    regions: [...pageHead(false, true), PAGE_OFF],
+  },
+  { state: "course-page", draw: coursePage, settle: pageIn, regions: COURSE_PAGE },
+  {
+    state: "course-page-grade",
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad tasks"),
+    settle: pageIn,
+    regions: pageHead(false, true),
+  },
+  {
+    state: "module-page-grade",
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6),
+    settle: pageIn,
+    regions: pageHead(false, true),
+  },
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.

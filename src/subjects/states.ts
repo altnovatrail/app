@@ -38,6 +38,28 @@ export function countsOf(statuses: ReadonlyMap<string, SkillStatus>): SkillCount
   return counts as SkillCounts;
 }
 
+/** A skill as its square on the card names it: its title and its state or mark. */
+export interface SkillDot {
+  readonly title: string;
+  readonly status: SkillStatus;
+}
+
+/**
+ * The skills in the order of their squares on the card: by the legend's states and marks, and
+ * within one in the order of the statuses; a status the build does not know left out, as countsOf
+ * does, and a skill the graph does not name by its ID.
+ */
+export function dotsOf(
+  graph: open.SkillGraph,
+  statuses: ReadonlyMap<string, SkillStatus>,
+): SkillDot[] {
+  return [...STATES, ...MARKS].flatMap((status) =>
+    [...statuses]
+      .filter(([, of]) => of === status)
+      .map(([id]) => ({ title: graph.skills[id]?.title ?? id, status })),
+  );
+}
+
 /** The counts of a module's skills by its skill graph and the answer of GetSkillMap, at a time. */
 export function skillCounts(
   graph: open.SkillGraph,

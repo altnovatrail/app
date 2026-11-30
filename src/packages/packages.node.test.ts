@@ -3,6 +3,7 @@
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   CheckPackagesResponseSchema,
+  GetExamplesResponseSchema,
   GetManifestResponseSchema,
   GetSkillGraphResponseSchema,
   GetSolvingStepsResponseSchema,
@@ -29,7 +30,9 @@ import { FORMATS, OpenViews } from "./views.ts";
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
-const MANIFEST = { module_format_version: "0.4", id: "probe", version: "1.0.0" };
+const MANIFEST = { module_format_version: "0.5", id: "probe", version: "1.0.0" };
+/** The manifest as a package with no tasks and no lessons gives it: its counts beside it. */
+const READ = { view: MANIFEST, skillTiers: {}, counts: { tasks: 0, bySkill: {} }, lessons: 0 };
 const TASK = {
   id: "probe",
   statement: [{ text: "Write the answer." }],
@@ -37,7 +40,7 @@ const TASK = {
   items: [{ answer_slots: [{ binding: "anywhere" }] }],
 } as const;
 
-function view(json: unknown, version = "0.4"): MessageInitShape<typeof OpenViewSchema> {
+function view(json: unknown, version = "0.5"): MessageInitShape<typeof OpenViewSchema> {
   return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: version };
 }
 
@@ -74,7 +77,7 @@ async function harness(routes: (router: ConnectRouter) => void) {
     stale,
     withdrawn: (digest) => gone.has(digest),
   });
-  return { ...setup, api, views, withdrawn: on.withdrawn, stale, sleeps, gone };
+  return { ...setup, api, views, withdrawn: on.withdrawn, stale, apiStale: on.stale, sleeps, gone };
 }
 
 describe("OpenViews", () => {
@@ -89,10 +92,10 @@ describe("OpenViews", () => {
         },
       }),
     );
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
+    expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.4"]);
+    expect(FORMATS).toEqual(["0.5"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -135,7 +138,7 @@ describe("OpenViews", () => {
       service(PackageService, {
         getManifest() {
           calls += 1;
-          return create(GetManifestResponseSchema, { manifest: view(MANIFEST, "0.5") });
+          return create(GetManifestResponseSchema, { manifest: view(MANIFEST, "0.4") });
         },
       }),
     );
@@ -167,7 +170,7 @@ describe("OpenViews", () => {
       cause: Cause.VERSION_NOT_GIVEN,
     });
     expect(withdrawn).toHaveBeenCalledOnce();
-    expect(await views.get(D2, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D2, "manifest")).toEqual(READ);
     expect(sleeps).toEqual([500, 1000]);
   });
 
@@ -178,7 +181,7 @@ describe("OpenViews", () => {
         getManifest() {
           calls += 1;
           return create(GetManifestResponseSchema, {
-            manifest: { json: new Uint8Array([0x7b]), moduleFormatVersion: "0.4" },
+            manifest: { json: new Uint8Array([0x7b]), moduleFormatVersion: "0.5" },
           });
         },
       }),
@@ -196,8 +199,86 @@ describe("OpenViews", () => {
       }),
     );
     const signedOut = new OpenViews({ api, device: bare.device, stale: () => {} });
-    expect(await signedOut.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await signedOut.get(D1, "manifest")).toEqual(READ);
     expect(bare.backend.databases.size).toBe(0);
+  });
+});
+
+describe("OpenViews of the module page", () => {
+  it("gives the manifest with the counts of its tasks and lessons, and asks anew for one kept without them", async () => {
+    let calls = 0;
+    const { views, device } = await harness(({ service }) =>
+      service(PackageService, {
+        getManifest() {
+          calls += 1;
+          return create(GetManifestResponseSchema, {
+            manifest: view(MANIFEST),
+            taskCount: 7,
+            skillTaskCounts: { adding: 4, zero: 3 },
+            lessonCount: 2,
+          });
+        },
+      }),
+    );
+    const cache = await openCache(device);
+    const json = new TextEncoder().encode(JSON.stringify(MANIFEST));
+    await cache?.put(D1, "manifest", { json, version: "0.5" });
+    // A manifest kept without counts is read as it is, and the page asks for it again.
+    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(calls).toBe(0);
+    const counted = {
+      view: MANIFEST,
+      skillTiers: {},
+      counts: { tasks: 7, bySkill: { adding: 4, zero: 3 } },
+      lessons: 2,
+    };
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(1);
+    expect(await cache?.get(D1, "manifest")).toMatchObject({ taskCount: 7, lessonCount: 2 });
+    // Kept with them, it is not asked again.
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(1);
+    // Kept with the counts of its tasks alone, it is asked again for its lessons.
+    await cache?.put(D1, "manifest", { json, version: "0.5", taskCount: 7, skillTaskCounts: {} });
+    expect(await views.countedManifest(D1)).toEqual(counted);
+    expect(calls).toBe(2);
+  });
+
+  it("gives the example tasks in their order, each read by the window of versions", async () => {
+    let version = "0.5";
+    const { views, stale } = await harness(({ service }) =>
+      service(PackageService, {
+        getExamples(request) {
+          expect(request.packageDigest).toBe(D1);
+          return create(GetExamplesResponseSchema, {
+            examples: [
+              { task: view(TASK, version), bandId: "easy", difficulty: 2, skillIds: ["adding"] },
+              { bandId: "easy", difficulty: 1, skillIds: [] },
+            ],
+          });
+        },
+      }),
+    );
+    expect(await views.examples(D1)).toEqual([
+      { task: TASK, bandId: "easy", difficulty: 2, skillIds: ["adding"] },
+    ]);
+    version = "0.9";
+    const error = await views.examples(D1).catch((reason: unknown) => reason);
+    expect((error as ApiError).failure).toEqual({ kind: "stale" });
+    expect(stale).toHaveBeenCalledOnce();
+  });
+
+  it("gives no examples, and offers no reload, where api has not GetExamples yet", async () => {
+    const { views, stale, apiStale } = await harness(({ service }) =>
+      service(PackageService, {
+        getExamples() {
+          throw new ConnectError("unimplemented", Code.Unimplemented);
+        },
+      }),
+    );
+    await expect(views.examples(D1)).rejects.toBeInstanceOf(ApiError);
+    expect(apiStale).not.toHaveBeenCalled();
+    expect(stale).not.toHaveBeenCalled();
   });
 });
 
@@ -205,14 +286,14 @@ describe("OpenViews.keptManifests", () => {
   it("finds the latest manifest the cache keeps of each module, with no request, in a version the build reads", async () => {
     const { views, device } = await harness(() => {});
     const cache = await openCache(device);
-    const keep = (digest: string, json: unknown, version = "0.4") =>
+    const keep = (digest: string, json: unknown, version = "0.5") =>
       cache?.put(digest, "manifest", {
         json: new TextEncoder().encode(JSON.stringify(json)),
         version,
       });
     await keep(D1, { ...MANIFEST, version: "1.2.0", title: "Older" });
     await keep(D2, { ...MANIFEST, version: "1.10.0", title: "Newer" });
-    await keep(D3, { ...MANIFEST, version: "9.0.0", title: "Unread" }, "0.5");
+    await keep(D3, { ...MANIFEST, version: "9.0.0", title: "Unread" }, "0.4");
     await keep(`sha256:${"4".repeat(64)}`, { ...MANIFEST, id: "other", version: "9.0.0" });
     await cache?.put(`sha256:${"5".repeat(64)}`, "manifest", {});
     await keep(`sha256:${"6".repeat(64)}`, { id: "probe", title: "No version" });
@@ -224,7 +305,7 @@ describe("OpenViews.keptManifests", () => {
     });
     await cache?.put(`sha256:${"7".repeat(64)}`, "manifest", {
       json: new TextEncoder().encode("null"),
-      version: "0.4",
+      version: "0.5",
     });
     const kept = await views.keptManifests();
     expect(kept.get("probe")?.title).toBe("Newer");
@@ -253,8 +334,8 @@ describe("OpenViews and what the cache keeps", () => {
     );
     const cache = await openCache(device);
     await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.3" });
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
-    expect((await cache?.get(D1, "manifest"))?.version).toBe("0.4");
+    expect(await views.get(D1, "manifest")).toEqual(READ);
+    expect((await cache?.get(D1, "manifest"))?.version).toBe("0.5");
   });
 
   it("keeps no view of a package this tab has learnt is withdrawn", async () => {
@@ -265,7 +346,7 @@ describe("OpenViews and what the cache keeps", () => {
       }),
     );
     gone.add(D1);
-    expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "techniques")).toBeUndefined();
     expect(await (await openCache(device))?.digests()).toEqual([]);
   });
@@ -303,7 +384,7 @@ describe("CheckPackages", () => {
       }),
     );
     const cache = await openCache(setup.device);
-    await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.4" });
+    await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.5" });
     const profile = await addProfile(setup.device, "p1");
     await profile?.beginAttempt({ attemptId: "a1", digest: D2, task: TASK });
     await profile?.beginAttempt({ attemptId: "gone", digest: D3 });
@@ -378,7 +459,7 @@ describe("CheckPackages", () => {
     );
     await (await openCache(device))?.put(D1, "manifest", {
       json: new Uint8Array([1]),
-      version: "0.4",
+      version: "0.5",
     });
     const set = vi.fn();
     const checks = new PackageChecks(api, device, { set, clear: () => {} });

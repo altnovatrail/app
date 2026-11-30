@@ -286,7 +286,8 @@ export function PaperScreen({
 
   /**
    * A task whose attempt closed, begun anew on its page, which, as any Start, closes the open
-   * attempts of the other pages: the new attempt, which the task holds from then on.
+   * attempts of the other pages: the new attempt, which the task holds from then on. It names the
+   * attempt it renews, so that a task of a module on the sheet solved anew counts for that task.
    */
   const renew = (pageId: string, task: BegunTask): Promise<string> => {
     const was = task.attemptId;
@@ -300,6 +301,7 @@ export function PaperScreen({
         idempotencyKey: key,
         pageId,
         tasks: 1,
+        renews: was,
         ...holder.routeFields(profileId),
       })
       .then((answer) => {

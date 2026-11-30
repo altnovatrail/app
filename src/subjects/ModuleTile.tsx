@@ -20,13 +20,16 @@ export function ModuleTile({
   moduleId,
   title,
   className,
+  glyph: given,
 }: {
   readonly moduleId: string;
   readonly title: string;
+  /** What it shows in place of the title's first letter: a grade's number on its course's tile. */
+  readonly glyph?: string;
   /** Its own size beside the card's: the end of a lesson's. */
   readonly className?: string;
 }) {
-  const glyph = Array.from(title)[0]?.toUpperCase() ?? "";
+  const glyph = given ?? Array.from(title)[0]?.toUpperCase() ?? "";
   return (
     <span
       className={className === undefined ? "nt-module-tile" : `nt-module-tile ${className}`}

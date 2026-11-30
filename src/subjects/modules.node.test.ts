@@ -94,6 +94,19 @@ describe("the cards of modules", () => {
     expect(other).not.toHaveProperty("sheet");
   });
 
+  it("mark a fixed set solved on the sheet by its current manifest, in the catalog too", async () => {
+    const views = viewsOf({
+      [D1]: { ...manifest("Tasks on a sheet"), selection: "fixed" },
+      [D2]: { ...manifest("Adaptive"), selection: "adaptive" },
+    });
+    const board = { moduleId: "novatrail/check-board", packageDigest: D1 };
+    expect((await cardOf(views, board)).sheet).toBe(true);
+    expect(await cardOf(views, { ...board, packageDigest: D2 })).not.toHaveProperty("sheet");
+    // A manifest kept of an earlier version says nothing of a module with no current version.
+    const kept = viewsOf({}, { [board.moduleId]: { ...manifest("Kept"), selection: "fixed" } });
+    expect(await cardOf(kept, { ...board, packageDigest: "" })).not.toHaveProperty("sheet");
+  });
+
   it("name one with no current version by a manifest kept of an earlier one, or by its ID", async () => {
     const views = viewsOf({}, { "novatrail/kept": manifest("Kept title", "ru") });
     expect(await cardOf(views, { moduleId: "novatrail/kept", packageDigest: "" })).toEqual({

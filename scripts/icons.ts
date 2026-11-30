@@ -74,7 +74,7 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "avatar-sun": { base: "sunny", filled: false, mirrored: false },
   "avatar-bolt": { base: "bolt", filled: false, mirrored: false },
   // The states of a skill and the marks of one with a rubric and of one not assessed, on a module's
-  // card and in its legend, the table's, as the skill map shows them.
+  // card and beside it, the table's, as the skill map shows them.
   "state-mastered": { base: "check-circle", filled: false, mirrored: false },
   "state-time-to-review": { base: "update", filled: false, mirrored: false },
   "state-in-progress": { base: "timelapse", filled: false, mirrored: false },
@@ -82,10 +82,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "state-locked": { base: "lock", filled: false, mirrored: false },
   "state-feedback-by-criteria": { base: "rate-review", filled: false, mirrored: false },
   "state-not-assessed": { base: "remove-done", filled: false, mirrored: false },
-  // The home screen's own: the camera of "A task from my paper", shown disabled; the button
-  // of the phone that opens what the marks mean, an "i".
+  // The home screen's own: the camera of "A task from my paper", shown disabled.
   camera: { base: "photo-camera", filled: false, mirrored: false },
-  legend: { base: "info", filled: false, mirrored: false },
   // The profile's menu: the chevron down of its pill; "Switch learner", two arrows that swap;
   // "Sign out", a door with an arrow out. "For grown-ups" is the group of the way in.
   "menu-open": { base: "keyboard-arrow-down", filled: false, mirrored: false },
@@ -132,14 +130,20 @@ export const TABLE: Readonly<Record<string, Value>> = {
   notifications: { base: "notifications", filled: true, mirrored: false },
   settings: { base: "settings", filled: false, mirrored: false },
   "skill-map": { base: "account-tree", filled: false, mirrored: false },
-  // A card of Subjects: About the module, three dots, filled while its pop-over is open; and
-  // Disconnect in it, a circle struck through.
-  dots: { base: "more-horiz", filled: true, mirrored: false },
+  // The module page: Disconnect the module, a circle struck through.
   disconnect: { base: "do-not-disturb-on", filled: false, mirrored: false },
   // A module's card on Home: the buttons of its tiles, and its kind, adaptive or in a chain.
   play: { base: "play-arrow", filled: false, mirrored: true },
   engine: { base: "autorenew", filled: false, mirrored: false },
+  sheet: { base: "description", filled: false, mirrored: false },
   chain: { base: "keyboard-double-arrow-right", filled: false, mirrored: true },
+  // A course: the sparkle of its mark Evolving, drawn filled in the mark's gradient; in its
+  // pop-overs, the course improving itself and what a grade teaches; About the course, and a
+  // module's way to its page, in Subjects.
+  evolving: { base: "auto-awesome", filled: true, mirrored: false },
+  improves: { base: "upgrade", filled: false, mirrored: false },
+  "grade-teaches": { base: "school", filled: false, mirrored: false },
+  "about-course": { base: "info", filled: false, mirrored: false },
   // Grown-up mode of the tutor on a task from paper: a key in the panel's head, filled while the
   // mode is on; the grown-ups' PIN it asks, a padlock over its keypad, whose delete key is a
   // backspace that points the way the line runs back.

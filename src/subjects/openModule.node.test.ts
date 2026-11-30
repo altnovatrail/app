@@ -6,7 +6,7 @@ import { openModuleOf } from "./openModule.ts";
 
 const START = {
   packageDigest: "sha256:1",
-  task: { json: new Uint8Array(), moduleFormatVersion: "0.4" },
+  task: { json: new Uint8Array(), moduleFormatVersion: "0.5" },
 };
 
 function apiGiving(getOpenAttempt: () => unknown): Api {

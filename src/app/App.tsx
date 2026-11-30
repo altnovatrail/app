@@ -1,5 +1,5 @@
 // The shell of the app: the home of the learner chosen is Home, `#/subjects` the catalog of
-// the server, `#/task` the sheet of the attempt they have open, `#/lesson` the player
+// the server, `#/subjects/<module>` a module's page over it, `#/task` the sheet of the attempt they have open, `#/lesson` the player
 // of the lesson run they chose, `#/lessons/<module>` a module's lessons, `#/skill-map/<module>` a
 // module's skill map, the second way in, and `#/paper` the camera and the tasks of a page photographed. The attempt open
 // and the lesson runs open are the learner's in memory, from what GetAccount named. The bar and the
@@ -132,13 +132,21 @@ function LearnerRoutes({
             <PaperScreen profileId={learner.profileId} adult={adult} />
           ) : (
             <div className="nt-shell">
-              <ShellBar place={place ?? "home"} />
+              {/* A module page stands over Subjects and the row of places alike. */}
+              <ShellBar
+                place={place ?? "home"}
+                inert={route.screen === SUBJECTS.screen && route.parts.length > 0}
+              />
               {route.screen === SKILL_MAP.screen ? (
                 <SkillMapRoute route={route} profileId={learner.profileId} device={device} />
               ) : route.screen === LESSONS.screen ? (
                 <LessonsRoute route={route} profileId={learner.profileId} />
               ) : route.screen === SUBJECTS.screen ? (
-                <SubjectsPage profileId={learner.profileId} />
+                <SubjectsPage
+                  profileId={learner.profileId}
+                  device={device}
+                  {...(route.parts[0] === undefined ? {} : { moduleId: route.parts[0] })}
+                />
               ) : (
                 <MySubjects profileId={learner.profileId} device={device} />
               )}

@@ -45,7 +45,7 @@ function viewOf(id: string, text: string) {
     json: new TextEncoder().encode(
       JSON.stringify({ id, canvas: { kind: "handwriting_sheet" }, statement: [{ text }] }),
     ),
-    moduleFormatVersion: "0.4",
+    moduleFormatVersion: "0.5",
   };
 }
 
@@ -205,7 +205,7 @@ it("sends the module's text drawn as the statement of Check, goes on, and marks 
   expect(await screen.findByText("2 of 2 done")).toBeVisible();
 });
 
-it("begins a task api closed anew on the same page, with no module", async () => {
+it("begins a task api closed anew on the same page, with no module, naming the attempt it renews", async () => {
   const { begins, hinted } = renderModule();
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   await userEvent.click(screen.getByRole("button", { name: "Hint" }));
@@ -213,6 +213,8 @@ it("begins a task api closed anew on the same page, with no module", async () =>
   expect(begins[1]?.moduleId).toBe("");
   expect(begins[1]?.tasks).toBe(1);
   expect(begins[1]?.pageId).toBe(begins[0]?.pageId);
+  // The attempt renewed, so that api counts a solution of the new one for the module's task.
+  expect(begins[1]?.renews).toBe("a1");
   await expect.poll(() => hinted).toEqual(["a1", "renewed-0"]);
 });
 

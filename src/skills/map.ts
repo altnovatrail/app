@@ -3,7 +3,8 @@
 // section for adults — and, by the digest of that answer, the open views of its skill graph with
 // its tiers and of its manifest, from the shared cache or api. And the modules the answer offers
 // beside an anchor skill whose holding is unknown: skill-map does not show `teaching_modules`, so
-// app does, beside the map. No DOM.
+// app does, beside the map. A module not connected has its map with no state, by the version the
+// catalog gives. No DOM.
 import type { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   AnchorSkillHolding,
@@ -19,6 +20,29 @@ export interface ModuleMap {
   /** The skill graph with its tiers; none when the module has no skill graph. */
   readonly graph?: Opened<"skill-graph">;
   readonly manifest?: open.Manifest;
+}
+
+/**
+ * A module's map with no state: the open views of its graph and manifest, of a module not
+ * connected, which `GetSkillMap` refuses. skill-map draws such a map with no Practise.
+ */
+export interface OpenMap {
+  readonly skillMap: null;
+  readonly graph?: Opened<"skill-graph">;
+  readonly manifest?: open.Manifest;
+}
+
+/** The map with no state of a version of a module, by its digest. */
+export async function openMapOf(views: OpenViews, digest: string): Promise<OpenMap> {
+  const [graph, manifest] = await Promise.all([
+    views.get(digest, "skill-graph"),
+    views.get(digest, "manifest"),
+  ]);
+  return {
+    skillMap: null,
+    ...(graph === undefined ? {} : { graph }),
+    ...(manifest === undefined ? {} : { manifest: manifest.view }),
+  };
 }
 
 /** The map of a connected module's current version, for the learner or for an adult. */

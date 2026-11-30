@@ -33,12 +33,13 @@ export interface ApiEvents {
   readonly withdrawn?: () => void;
 }
 
-/** The methods that go without a token: the four open views and the legal texts. */
+/** The methods that go without a token: the open views, the examples and the legal texts. */
 const OPEN = new Set([
   "novatrail.api.v1.PackageService/GetManifest",
   "novatrail.api.v1.PackageService/GetSkillGraph",
   "novatrail.api.v1.PackageService/GetTechniques",
   "novatrail.api.v1.PackageService/GetSolvingSteps",
+  "novatrail.api.v1.PackageService/GetExamples",
   "novatrail.api.v1.LegalService/GetLegalTexts",
 ]);
 
@@ -53,6 +54,7 @@ const MAY_BE_ABSENT = new Set([
   "novatrail.api.v1.AccountService/GetQuota",
   "novatrail.api.v1.WorkService/PutWork",
   "novatrail.api.v1.DebugService/GetDebug",
+  "novatrail.api.v1.PackageService/GetExamples",
 ]);
 
 /** The pauses before each repeat, ms: 7.5 s in all, "for a short while". */
