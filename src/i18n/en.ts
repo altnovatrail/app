@@ -1305,7 +1305,7 @@ export const en = {
   "paper.write-first-line": "Write it with the pen on the sheet or on the task, then Check.",
   /** A task of a module with options on its tracing paper: Check with none chosen, and the one chosen. */
   "paper.choose-first": "Choose an answer first",
-  "paper.choose-first-line": "Open Answer options on the task and tap one.",
+  "paper.choose-first-line": "Tap the list button on the task and choose one.",
   "paper.chose": "You chose {text}",
   /** An essay on the sheet: Check pressed with nothing written. */
   "paper.essay-first": "Write your essay first",

@@ -937,7 +937,7 @@ export const ru = {
   "paper.write-first": "Сначала нужно написать решение",
   "paper.write-first-line": "Ручкой на листе или на задаче, потом «Проверить».",
   "paper.choose-first": "Сначала нужно выбрать ответ",
-  "paper.choose-first-line": "Откройте «Варианты ответа» на задаче и нажмите на один.",
+  "paper.choose-first-line": "Нажмите кнопку со списком на задаче и выберите ответ.",
   "paper.essay-first": "Сначала нужно написать сочинение",
   "paper.essay-first-line": "Ручкой здесь, потом «Проверить».",
   "paper.chose": "Выбран ответ: {text}",

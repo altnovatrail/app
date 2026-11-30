@@ -539,12 +539,12 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(check).toHaveAttribute("aria-disabled", "false");
   writeOn(sheet());
   await userEvent.click(check);
-  const card = await screen.findByText("Open Answer options on the task and tap one.");
+  const card = await screen.findByText("Tap the list button on the task and choose one.");
   expect(
     within(card.parentElement as HTMLElement).getByText("Choose an answer first"),
   ).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "OK" }));
-  expect(screen.queryByText("Open Answer options on the task and tap one.")).toBeNull();
+  expect(screen.queryByText("Tap the list button on the task and choose one.")).toBeNull();
   expect(submitted).toHaveLength(0);
   // An option tapped goes at once, with no work.
   tap(0);
