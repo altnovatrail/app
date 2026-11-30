@@ -5,7 +5,7 @@
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
 // no way in. A course's card shows one grade under the course's title, its other grades behind the
-// pill of the grade, and explains its mark Evolving.
+// pill of the grade, its lessons still to come by a tile shut, and explains its mark Evolving.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -448,6 +448,58 @@ describe("a course's card on Home", () => {
     }).article;
     expect(within(alone).getByText("3 of 18 mastered")).toBeVisible();
     expect(within(alone).queryByRole("button", { name: /^Evolving/ })).toBeNull();
+  });
+
+  it("has the tile of a lesson to come, shut, named by its grade's first skill", () => {
+    const first: SkillPicks = {
+      suggested: [],
+      tiers: [
+        {
+          name: "Foundations",
+          skills: [
+            {
+              skill: "novatrail/olympiad-tasks-3/skill/count",
+              title: "Counting in a picture",
+              status: "ready-to-start",
+            },
+            {
+              skill: "novatrail/olympiad-tasks-3/skill/balance",
+              title: "Which is heavier",
+              status: "ready-to-start",
+            },
+          ],
+        },
+      ],
+    };
+    const { article } = course({
+      connected: [{ grade: 3, card: { ...THREE, picks: first } }],
+    });
+    const lesson = within(article).getByRole("region", { name: "Lesson" });
+    expect(lesson).toHaveAttribute("data-locked", "true");
+    expect(within(lesson).getByText("Lesson · Soon")).toBeVisible();
+    expect(within(lesson).getByText("The lessons are being remade")).toBeVisible();
+    expect(within(lesson).getByText("Counting in a picture")).toHaveAttribute("lang", "en");
+    expect(
+      within(lesson).getByRole("button", {
+        name: "Continue",
+        description: "Counting in a picture",
+      }),
+    ).toBeDisabled();
+    expect(
+      within(lesson).getByRole("button", {
+        name: "Lesson · Soon Counting in a picture",
+        description: "Every lesson of Olympiad tasks, grade 3",
+      }),
+    ).toBeDisabled();
+    expect(within(article).getByRole("region", { name: "Tasks" })).toBeVisible();
+    // Before its graph has come, the tile takes the grade's own title.
+    cleanup();
+    const bare = course().article;
+    expect(
+      within(within(bare).getByRole("region", { name: "Lesson" })).getByText(
+        "Olympiad tasks, grade 3",
+      ),
+    ).toBeVisible();
   });
 
   it("lists the grades connected under its pill, the one shown ticked and the profile's named, and shows another", async () => {

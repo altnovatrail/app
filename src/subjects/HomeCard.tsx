@@ -7,7 +7,8 @@
 // under the title names the explanation language when it is not the screen's, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, shut while the lessons are remade — grey under "Lesson · Soon", its row and Continue
-// disabled —; a module with no lessons has none. The tile of its tasks, green, names the skill they train — the tutor's
+// disabled —; a module with no lessons has none, but a course's grade, whose lessons are still to
+// come, has the same tile, shut, named by the first skill of its graph. The tile of its tasks, green, names the skill they train — the tutor's
 // choice, or the learner's own, the module's task skill —, its row opens the choice of it, where
 // the tutor's gives the choice back, and Solve gives a task of the module alone. A module solved on
 // the sheet counts its tasks, not its skills: the line names how many its page holds, a square
@@ -35,7 +36,7 @@ import type { Kind } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
-import type { LessonTile, ModuleCard } from "./modules.ts";
+import type { ModuleCard } from "./modules.ts";
 import { Picker, skillTitle } from "./SkillPick.tsx";
 import { judged, MARKS, type SkillCounts, STATES } from "./states.ts";
 
@@ -571,7 +572,7 @@ function langOf(language: string | undefined): { lang?: string } {
  * lesson's title, its row and Continue disabled, and in place of its step that the lessons are
  * being remade.
  */
-function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly lesson: LessonTile }) {
+function LessonMode({ card, title }: { readonly card: ModuleCard; readonly title: string }) {
   const { words } = useLanguage();
   const titleId = useId();
   const allId = useId();
@@ -593,7 +594,7 @@ function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly less
         <span className="nt-way-words">
           <span className="nt-way-eyebrow">{words.text("home.lesson-soon")}</span>
           <span id={titleId} className="nt-way-title" {...langOf(card.language)}>
-            {lesson.title}
+            {title}
           </span>
         </span>
         <span className="nt-way-chev" aria-hidden="true">
@@ -611,6 +612,14 @@ function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly less
       </div>
     </section>
   );
+}
+
+/**
+ * The title of the lesson still to come of a course's grade, which has none yet: its first skill
+ * by the tiers of its graph, or the grade's own title before its graph has come.
+ */
+function comingLesson(card: ModuleCard): string {
+  return card.picks?.tiers[0]?.skills[0]?.title ?? card.title;
 }
 
 /** The tile of a module's tasks: its row to the choice of their skill, the way back to the tutor's, Solve. */
@@ -918,6 +927,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
     ...(card.digest === undefined ? [words.text("subjects.unavailable")] : []),
   ];
   const lesson = card.lesson;
+  const lessonTitle = lesson ? lesson.title : course === undefined ? undefined : comingLesson(card);
   const waiting = card.counting === true || lesson === undefined;
   const nameRow = useTightMarks<HTMLDivElement>();
   return (
@@ -991,7 +1001,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
           </Loading>
         ) : (
           <div className="nt-ways">
-            {lesson === null ? null : <LessonMode card={card} lesson={lesson} />}
+            {lessonTitle === undefined ? null : <LessonMode card={card} title={lessonTitle} />}
             <TasksMode card={card} titleId={id} onSolve={onSolve} onTaskSkill={onTaskSkill} />
           </div>
         )}
