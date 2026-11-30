@@ -839,14 +839,17 @@ button.nt-icon-only:where(.nt-grabber) {
 }
 /*
  * The way in: the sign-in, the invite code and the statement in the frame of the mockup's
- * `signin` — the sky over the whole window; from 600 the name and the language 24 below the
- * window's top, at the edges of a middle of 1194 × 834, and in that middle the trail and the
- * step's card of 440 where the reference has them, the trail left out below 900; below 600 the
- * name and the language in a row, the trail drawn small above the card of the first step, and the
- * card of a later step under the name. The card is dark: the tokens of the screens it holds take
- * the sky's there. The owner's profile and "Who is learning?" in the frame of `owner` and
- * `who`: the page's colour of the owner with its two glows, the app's name at the top, a column
- * in the middle.
+ * `signin` — the sky over the whole window; the name and the language at the top, at the edges
+ * of a middle of 1194 × 834 at most, and in that middle the trail and the step's card of 440 at
+ * most where the reference has them. Nothing steps as the window's width changes: what differs
+ * between the phone's reference, 390, and the iPad's, 1194, goes from one to the other along a
+ * line just inside those widths (clamp), so that each reference has its value exactly. The
+ * trail keeps its size, the window's height at most and never its width, and a window narrower
+ * than the middle slides it out past the left edge, 82 px before the card, which stays 72 from
+ * the right until it is centred: on a phone it is out of view. The card is dark: the tokens of
+ * the screens it holds take the sky's there. The owner's profile and "Who is learning?" in the
+ * frame of `owner` and `who`: the page's colour of the owner with its two glows, the app's name
+ * at the top, a column in the middle.
  */
 .nt-hidden-label {
   position: absolute;
@@ -876,11 +879,17 @@ button.nt-link.nt-quiet {
   line-height: 1.45;
 }
 main.nt-welcome {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 74.625rem);
+  grid-template-rows: minmax(min(52.125rem, 100dvh), auto);
+  justify-content: center;
+  align-content: center;
+  box-sizing: border-box;
+  max-inline-size: none;
   min-block-size: 100dvh;
   padding: 0;
+  overflow-x: clip;
   background-color: var(--nt-sky);
   background-image:
     radial-gradient(circle at 18% 28%, #5b5fe0 0, rgba(91, 95, 224, 0) 38%),
@@ -888,20 +897,19 @@ main.nt-welcome {
     radial-gradient(circle at 8% 100%, #b8325a 0, rgba(184, 50, 90, 0) 34%),
     radial-gradient(circle at 58% 108%, #e0901e 0, rgba(224, 144, 30, 0) 44%);
 }
+:where(main.nt-welcome) > * {
+  grid-row: 1;
+  grid-column: 1;
+}
 .nt-sky {
-  grid-row: 1 / 3;
-  grid-column: 1 / -1;
-  justify-self: center;
-  align-self: end;
-  block-size: 18.75rem;
-  margin-block-end: 1.25rem;
+  justify-self: start;
+  align-self: start;
+  block-size: min(52.125rem, 100dvh);
+  margin-inline-start: calc(100% - 74.625rem);
   aspect-ratio: 600 / 834;
   color: var(--nt-on-fill);
   fill: currentColor;
   font-size: 1rem;
-}
-.nt-sky-later {
-  display: none;
 }
 .nt-sky-trail {
   fill: none;
@@ -922,23 +930,26 @@ main.nt-welcome {
 .nt-sky-spark path {
   fill: #f5a300;
 }
-.nt-welcome-brand {
-  grid-row: 1;
-  grid-column: 1;
+main.nt-welcome > .nt-welcome-brand,
+main.nt-welcome > .nt-welcome-corner {
+  position: absolute;
+  grid-area: auto / 1 / auto / 2;
+  inset-block-start: clamp(1rem, 1.005vw + 12.04px, 1.5rem);
+  margin: 0;
+}
+main.nt-welcome > .nt-welcome-corner {
+  inset-inline-end: clamp(1rem, 7.035vw - 11.72px, 4.5rem);
+}
+main.nt-welcome > .nt-welcome-brand {
+  inset-inline-start: clamp(1rem, 5.025vw - 3.799px, 3.5rem);
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  margin: 1rem;
   color: var(--nt-on-fill);
-  font-size: 1.25rem;
+  font-size: clamp(1.25rem, 1.005vw + 16.04px, 1.5rem);
   font-weight: var(--nt-weight-heading);
   letter-spacing: -0.3px;
   line-height: 2.75rem;
-}
-.nt-welcome-corner {
-  grid-row: 1;
-  grid-column: 2;
-  margin: 1rem 1rem 0 0;
 }
 button.nt-lang-pill {
   display: flex;
@@ -964,13 +975,17 @@ button.nt-lang-pill {
   --nt-edge: var(--nt-sky-edge);
   --nt-disabled: var(--nt-sky-off);
   --nt-grey-16: var(--nt-sky-off-fill);
-  grid-row: 3;
-  grid-column: 1 / -1;
+  --nt-welcome-heading: clamp(2rem, 1.005vw + 28.04px, 2.5rem);
+  justify-self: end;
+  align-self: start;
   display: flex;
   flex-direction: column;
-  margin: 0 1rem 1rem;
-  padding: 1.5rem 1.25rem;
-  border-radius: 1.75rem;
+  box-sizing: border-box;
+  inline-size: min(27.5rem, 100% - 2rem);
+  margin-block: clamp(4.4375rem, 9.925vw + 31.9px, 9.375rem) clamp(1rem, 2.01vw + 8.08px, 2rem);
+  margin-inline: 0 clamp(1rem, (100% - 27.5rem) / 2, 4.5rem);
+  padding: clamp(1.5rem, 2.01vw + 16.08px, 2.5rem) clamp(1.25rem, 2.513vw + 10.1px, 2.5rem);
+  border-radius: clamp(1.75rem, 0.5025vw + 26.02px, 2rem);
   background: var(--nt-sky-card);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.12),
@@ -979,14 +994,9 @@ button.nt-lang-pill {
   color-scheme: dark;
   font-size: 1rem;
 }
-.nt-sky-later ~ .nt-column {
-  grid-row: 2 / -1;
-  align-self: start;
-  margin-block-start: 0;
-}
 .nt-welcome h1 {
   margin: 1.25rem 0 0.75rem;
-  font-size: 2rem;
+  font-size: var(--nt-welcome-heading);
   letter-spacing: -0.8px;
   line-height: 1.1;
 }
@@ -1102,7 +1112,7 @@ button.nt-lang-pill {
 .nt-code-shown {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: clamp(0.3125rem, 0.1256vw + 4.505px, 0.375rem);
   pointer-events: none;
 }
 .nt-code-box {
@@ -1147,20 +1157,11 @@ button.nt-lang-pill {
 }
 .nt-code-sep {
   flex: none;
-  inline-size: 0.625rem;
+  inline-size: clamp(0.5rem, 0.2513vw + 7.01px, 0.625rem);
   block-size: 0.125rem;
-  margin: 0 0.125rem;
+  margin: 0 clamp(0.0625rem, 0.1256vw + 0.505px, 0.125rem);
   border-radius: 1px;
   background: var(--nt-edge);
-}
-@media (width < 600px) {
-  .nt-code-shown {
-    gap: 0.3125rem;
-  }
-  .nt-code-sep {
-    inline-size: 0.5rem;
-    margin: 0 0.0625rem;
-  }
 }
 .nt-code .nt-hint {
   margin-block-start: 0.625rem;
@@ -1326,67 +1327,18 @@ button.nt-link.nt-back {
 .nt-welcome .nt-hint {
   color: var(--nt-sky-caption);
 }
-@media (width >= 600px) {
-  main.nt-welcome {
-    max-inline-size: none;
-    grid-template-columns: minmax(0, 74.625rem);
-    grid-template-rows: minmax(52.125rem, auto);
-    justify-content: center;
-    align-content: center;
-    position: relative;
-  }
-  main.nt-welcome > * {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .nt-sky,
-  .nt-sky-later {
-    display: block;
-    justify-self: start;
-    align-self: start;
-    inline-size: min(37.5rem, 100% - 32rem);
-    block-size: auto;
-    margin: 0;
-  }
-  main.nt-welcome > .nt-welcome-brand,
-  main.nt-welcome > .nt-welcome-corner {
-    position: absolute;
-    grid-area: auto / 1 / auto / 2;
-    inset-block-start: 1.5rem;
-    margin: 0;
-  }
-  main.nt-welcome > .nt-welcome-brand {
-    inset-inline-start: 3.5rem;
-    font-size: 1.5rem;
-  }
-  main.nt-welcome > .nt-welcome-corner {
-    inset-inline-end: 4.5rem;
-  }
-  .nt-welcome .nt-column,
-  .nt-sky-later ~ .nt-column {
-    grid-row: 1;
-    justify-self: end;
-    align-self: start;
-    box-sizing: border-box;
-    inline-size: 27.5rem;
-    margin: 9.375rem 4.5rem 2rem 0;
-    padding: 2.5rem;
-    border-radius: 2rem;
-  }
-  .nt-welcome h1 {
-    font-size: 2.5rem;
-  }
-}
-@media (600px <= width < 900px) {
-  .nt-sky,
-  .nt-sky-later {
-    display: none;
-  }
-  .nt-welcome .nt-column,
-  .nt-sky-later ~ .nt-column {
-    justify-self: center;
-    margin-inline: 0;
-  }
+/*
+ * The sign-in's card keeps one look at every width — the iPad's padding, radius and heading —,
+ * and stands in the middle of the room below the name, raised a little more the wider the
+ * window, to where the reference has it on the iPad.
+ */
+.nt-sky-first ~ .nt-column {
+  --nt-welcome-heading: 2.5rem;
+  align-self: center;
+  margin-block: clamp(4.4375rem, 1.633vw + 64.57px, 5.25rem)
+    clamp(0.6875rem, 10.622vw - 30.85px, 5.972rem);
+  padding: 2.5rem;
+  border-radius: 2rem;
 }
 
 main.nt-profiles {

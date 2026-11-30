@@ -398,17 +398,12 @@ const LEGAL_WAY: Region = {
   differs: { what: ["y"], by: SHIFTED },
 };
 
-/** The sky's trail to the spark: at the left from 600, and small above the phone's first step. */
+/** The sky's trail to the spark: at the left, of its own size, and on a phone out of view past the left edge. */
 const ART: Region = {
   name: "the trail",
   mockup: { css: ".ph-sky" },
   app: { css: ".nt-sky" },
-};
-
-/** The trail on the steps after the sign-in: at the left from 600, and none on the phone. */
-const ART_LATER: Region = {
-  ...ART,
-  differs: { what: ["missing"], by: "the trail stands above the sign-in alone on a phone" },
+  differs: { what: ["missing"], by: "on a phone the trail is out of view, past the left edge" },
 };
 
 /** The card of a step on the sky. */
@@ -544,7 +539,7 @@ function agree(ticked: boolean): Region[] {
       : { what: ["font-size", "colour"], by: `${NO_WORDS}; ${RING_ALONE}` },
   };
   return [
-    ART_LATER,
+    ART,
     CARD,
     BACK,
     ...heading(
@@ -867,27 +862,13 @@ const WAY_IN: readonly Compared[] = [
   {
     state: "invite",
     draw: invite,
-    regions: [
-      ART_LATER,
-      CARD,
-      ...code(false),
-      CODE_HINT,
-      primary("Continue", "Continue"),
-      LEGAL_WAY,
-    ],
+    regions: [ART, CARD, ...code(false), CODE_HINT, primary("Continue", "Continue"), LEGAL_WAY],
   },
   {
     state: "invite-filled",
     draw: invite,
     settle: codeTyped,
-    regions: [
-      ART_LATER,
-      CARD,
-      ...code(true),
-      CODE_ACCEPTED,
-      primary("Continue", "Continue"),
-      LEGAL_WAY,
-    ],
+    regions: [ART, CARD, ...code(true), CODE_ACCEPTED, primary("Continue", "Continue"), LEGAL_WAY],
   },
   {
     state: "agree",
