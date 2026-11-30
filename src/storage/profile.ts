@@ -127,6 +127,15 @@ export interface PaperSent {
   readonly historyLength: number;
 }
 
+/**
+ * Where canvas laid a new task's tracing paper before it laid it by the window: a task kept with
+ * work and no place of its paper had it there, and its sheet's strokes were written beside it.
+ */
+export const TRACING_BEFORE: TracingState = Object.freeze({
+  at: Object.freeze([180, 60] as const),
+  hidden: false,
+});
+
 /** The work on a task from paper, which changes as the learner writes. */
 export interface PaperWork {
   readonly history: readonly HistoryEvent[];

@@ -134,6 +134,7 @@ import {
   type TaskState,
   type Turn,
   taskState,
+  tracingOf,
   turnsOf,
   tutorActs,
   verdictMarks,
@@ -1454,6 +1455,8 @@ export function Solve({
   // Hint waits while the rung's words are on their way, as for any request of its own.
   const busy = pending || wordsWaiting;
   const acts = tutorActs(task);
+  // Where the tracing paper lies: none for a new task, which the canvas lays and tells.
+  const placed = tracingOf(task);
   // A task solved, here or before: "Next task" is the row's own button, beside Check.
   const ahead = taskState(task) === "solved" ? after : undefined;
   // On a task of a module, the engine's next task once it is solved.
@@ -1519,7 +1522,7 @@ export function Solve({
                   onoptiontap: onOptionTap,
                 })}
             history={task.history}
-            {...(task.tracing === undefined ? {} : { tracing: task.tracing })}
+            {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
             onhistorychange={onHistoryChange}

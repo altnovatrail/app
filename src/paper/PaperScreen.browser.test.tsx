@@ -627,7 +627,7 @@ it("begins the tasks picked, each a sheet under its crop", async () => {
   // The page's ID, by which api closes the open tasks of another page alone.
   expect(begins[0]?.pageId).toMatch(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$/);
   expect(sheet().paper?.statement).toBeInstanceOf(Blob);
-  expect(sheet().tracing).toEqual({ at: [180, 60], hidden: false, scale: 1 });
+  expect(sheet().tracing?.hidden).toBe(false);
 });
 
 it("goes from task to task by ‹, › and the list, each with its own work", async () => {
@@ -637,6 +637,8 @@ it("goes from task to task by ‹, › and the list, each with its own work", as
     "true",
   );
   writeOn(sheet());
+  // Where the canvas laid the paper, which the work was written beside.
+  const laid = sheet().tracing;
   await userEvent.click(screen.getByRole("button", { name: "Next task" }));
   expect(await screen.findByRole("heading", { name: "Task 2" })).toBeVisible();
   expect(sheet().history).toEqual([]);
@@ -649,6 +651,7 @@ it("goes from task to task by ‹, › and the list, each with its own work", as
   await userEvent.click(screen.getByRole("button", { name: /Task 1/ }));
   expect(await screen.findByRole("heading", { name: "Task 1" })).toBeVisible();
   expect(sheet().history).toHaveLength(1);
+  expect(sheet().tracing).toEqual(laid);
 });
 
 it("gives the next task's sheet the pen and the eraser the learner set on the one before", async () => {

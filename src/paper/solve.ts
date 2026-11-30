@@ -30,7 +30,7 @@ import type { ReadOutcome } from "../api/outcome.ts";
 import { outcomeText } from "../api/words.ts";
 import type { Words } from "../i18n/words.ts";
 import { reasonKey, verdictKey } from "../solving/attempt.ts";
-import type { PaperSent } from "../storage/profile.ts";
+import { type PaperSent, TRACING_BEFORE } from "../storage/profile.ts";
 import type { Said } from "../tutor/report.ts";
 import { type Frame, pageOrder, sameFrame } from "./frame.ts";
 import { type PageTask, picked } from "./page.ts";
@@ -55,7 +55,7 @@ export interface BegunTask {
   readonly instruction?: Blob;
   /** The history of writing on its sheet and on its tracing paper. */
   readonly history: readonly HistoryEvent[];
-  /** Where its tracing paper lies and whether it is hidden; none till the learner moves it. */
+  /** Where its tracing paper lies and whether it is hidden; none till the canvas lays it. */
   readonly tracing?: TracingState;
   /** What its last Check came to, in the tab's memory: the card shown when the task is again. */
   readonly verdict?: PaperVerdict;
@@ -76,6 +76,18 @@ export interface BegunTask {
   readonly chosen?: number;
   /** On a task of a module, what each option of its tracing paper came to, by its index. */
   readonly optionVerdicts?: readonly (OptionVerdict | null)[];
+}
+
+/**
+ * The place of a task's tracing paper to give the canvas: its own; for a task kept with work or a
+ * Check and none, the place canvas laid every paper at before, where its work lies beside it; or
+ * none, for the canvas to lay a new task's by the window and tell where.
+ */
+export function tracingOf(
+  task: Pick<BegunTask, "tracing" | "history" | "checked">,
+): TracingState | undefined {
+  if (task.tracing !== undefined) return task.tracing;
+  return task.history.length > 0 || task.checked !== undefined ? TRACING_BEFORE : undefined;
 }
 
 /**
