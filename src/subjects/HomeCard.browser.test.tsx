@@ -221,6 +221,22 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Solved 2 of 2")).toBeVisible();
   });
 
+  it("selects nothing, by a long press or a drag, and its squares keep no ring once a tap's legend closes", async () => {
+    const article = card({ ...MATH, sheet: true, sheetSolved: [true, false, false] });
+    expect(getComputedStyle(article.closest("li") as Element).userSelect).toBe("none");
+    // Clicks held on the words select none of them.
+    await userEvent.tripleClick(within(article).getByText("Olympiad maths"));
+    expect(document.getSelection()?.toString()).toBe("");
+    // A tap on a square opens its legend; closed by a tap, the squares take the focus back unringed.
+    const squares = within(article).getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
+    await userEvent.click(squares.querySelectorAll("i")[1] as Element);
+    const legend = await screen.findByRole("dialog", { name: "The module's tasks" });
+    await userEvent.click(legend.querySelector(".nt-pop-close") as Element);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(squares);
+    expect(getComputedStyle(squares).outlineStyle).toBe("none");
+  });
+
   it("draws its kind as a small pill in a target of 44", () => {
     card(MATH);
     const mark = screen.getByRole("button", { name: "Adaptive: what it means" });

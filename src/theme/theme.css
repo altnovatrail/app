@@ -372,7 +372,7 @@ button[aria-pressed="true"] {
  * in 0.2 s. Below 600 it is a sheet from the bottom, the whole width: white — the mockup's 0.98 over
  * the page it dims by 0.22 —, radius 28 above, "Close" at its top right, rising in 0.3 s. Either
  * scrolls inside where it does not fit the window. Opened by a tap, it draws no focus ring until a key
- * is pressed.
+ * is pressed, nor does its button once the focus is given back to it.
  */
 dialog.nt-pop {
   box-sizing: border-box;
@@ -390,7 +390,8 @@ dialog.nt-pop {
 .nt-pop-content:focus:not(:focus-visible) {
   outline: none;
 }
-:where(dialog.nt-pop[data-tapped]) :focus-visible {
+:where(dialog.nt-pop[data-tapped]) :focus-visible,
+button[data-tapped]:focus-visible {
   outline: none;
 }
 @media (width >= 600px) {
@@ -2542,7 +2543,8 @@ p.nt-pages-kept {
  * A module's card on Home: white, 24 round; its tile of 48, its title and the chip of its
  * kind, its counts in grey, the skills due for review an orange chip, and the way to the map a grey
  * pill; under them a square of 8 for each skill, 2 apart, in its state's colour — "Ready to start"
- * an edge of dashes.
+ * an edge of dashes. Nothing of a card is selected, by a long press or a drag: it is a set of ways in,
+ * and a finger that misses a square would select the words around it.
  */
 .nt-subjects {
   display: flex;
@@ -2551,6 +2553,12 @@ p.nt-pages-kept {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.nt-subject {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .nt-subject > article {
   display: flex;

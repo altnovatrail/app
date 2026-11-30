@@ -280,6 +280,18 @@ describe("a pop-over's focus ring", () => {
     expect(ring()).toBe("solid");
   });
 
+  it("is not drawn on its button given the focus back after a tap, and is once a key is pressed", async () => {
+    render(inLanguage(<Choice />));
+    await opened();
+    await page.getByRole("button", { name: "Step by step" }).click();
+    await closedToButton();
+    expect(getComputedStyle(opener().element()).outlineStyle).toBe("none");
+    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(opener().element());
+    expect(getComputedStyle(opener().element()).outlineStyle).toBe("solid");
+  });
+
   it("is drawn when the keyboard opens it", async () => {
     render(inLanguage(<Choice />));
     opener().element().focus();

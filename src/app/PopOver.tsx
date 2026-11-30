@@ -237,11 +237,14 @@ export function PopOver({
   const opens = {
     className,
     ...buttonData,
+    // Given the focus back after a tap, it draws no ring either until a key is pressed on it.
+    "data-tapped": tapped ? "" : undefined,
     "aria-describedby": describedBy,
     "aria-haspopup": "dialog",
     "aria-expanded": open,
     onPointerEnter: pointer.onPointerEnter,
     onPointerLeave: pointer.onPointerLeave,
+    onKeyDown: () => setTapped(false),
     onClick: (event: { readonly detail: number }) => {
       setTapped(event.detail > 0);
       // A click on a pop-over opened on hover keeps it, modal now.
