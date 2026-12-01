@@ -554,6 +554,7 @@ export const ru = {
   "task.reading-line": "Снимок работы уходит на чтение.",
   "task.reading-closer": "Смотрим внимательнее…",
   "task.reading-closer-line": "С первого взгляда не вышло — смотрим ещё раз.",
+  "task.checking-option": "Проверяем ответ…",
   "task.try-again": "Попробовать ещё",
   "task.words-waiting": "Наставник пишет…",
   "task.hint": "Подсказка",

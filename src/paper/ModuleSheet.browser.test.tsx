@@ -14,6 +14,7 @@ import {
   type AskTutorRequest,
   AttemptService,
   type DoneRequest,
+  type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
   SubmissionEnd,
@@ -57,6 +58,7 @@ import { Task } from "../task/TaskRoute.tsx";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { PROGRESS_FIRST_MS } from "./progress.ts";
 import { statementPicture, statementPictureOf } from "./statement.ts";
 
 beforeEach(async () => {
@@ -148,6 +150,8 @@ interface Setup {
   readonly answer?: (
     request: SubmitWorkRequest,
   ) => MessageInitShape<typeof SubmitWorkResponseSchema>;
+  /** What a Check waits on before api answers it. */
+  readonly held?: Promise<void>;
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -173,6 +177,7 @@ async function renderSheet(setup: Setup = {}) {
   const asked: AskTutorRequest[] = [];
   const essays: SubmitEssayRequest[] = [];
   const dones: DoneRequest[] = [];
+  const progress: GetCheckProgressRequest[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
@@ -211,8 +216,9 @@ async function renderSheet(setup: Setup = {}) {
       },
     });
     router.service(AttemptService, {
-      submitWork(request) {
+      async submitWork(request) {
         submitted.push(request);
+        await setup.held;
         if (setup.answer !== undefined) {
           const given = setup.answer(request);
           wrong = given.wrongAnswers ?? wrong;
@@ -257,6 +263,10 @@ async function renderSheet(setup: Setup = {}) {
           solved: { criteria: ["Three different first sentences", "One sentence is ringed"] },
           next: { next: { case: "choice", value: { kind: ChoiceKind.TASK, choiceId: "essay-2" } } },
         };
+      },
+      getCheckProgress(request) {
+        progress.push(request);
+        return { going: false };
       },
       getRungWords(request) {
         rungs.push(request);
@@ -360,6 +370,7 @@ async function renderSheet(setup: Setup = {}) {
     attempts,
     essays,
     dones,
+    progress,
   };
 }
 
@@ -484,6 +495,37 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
   expect(await screen.findByText("Correct")).toBeVisible();
   expect(screen.getByText("You chose 10")).toBeVisible();
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, "correct", null, null]);
+});
+
+it("shows the option tapped as chosen while it is checked, with no card of reading the work", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { submitted, progress } = await renderSheet({ held });
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(1);
+  await waitFor(() => expect(sheet().chosen).toBe(0));
+  expect(screen.getByText("Checking your answer…")).toBeInTheDocument();
+  expect(screen.queryByText("Reading your work…")).toBeNull();
+  expect(screen.queryByText("A picture of the work goes to be read.")).toBeNull();
+  // No model reads an option: nobody asks how far a reading of it went.
+  await new Promise((resolve) => setTimeout(resolve, PROGRESS_FIRST_MS + 500));
+  expect(progress).toHaveLength(0);
+  release();
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  expect(screen.queryByText("Checking your answer…")).toBeNull();
+});
+
+it("says no more that an option is checked once its check failed", async () => {
+  const held = Promise.reject(new ConnectError("a refusal", Code.InvalidArgument));
+  held.catch(() => {});
+  const { submitted } = await renderSheet({ held });
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(1);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("Checking your answer…")).toBeNull();
+  expect(screen.queryByText("Reading your work…")).toBeNull();
 });
 
 it("opens the options as the attempt's last submission left them", async () => {

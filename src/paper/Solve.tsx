@@ -40,10 +40,11 @@
 // picture the module's text drawn, which needs no Recognise, and with no "Add": its page is the
 // module's tasks. A task the engine gave, `module`, is one task with no counter: the pill of its
 // task skill in the counter's place, the options of its answer behind "Answer options" on the
-// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI, and
-// what it came to drawn on the option; a Check of its strokes alone — "Choose an answer first" on a
-// slot bound `choice`, whose answer is an option alone —, no ticks and no wavy line, and Next task,
-// once it is solved, the engine's. An essay of a module is
+// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI — so no
+// card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
+// a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
+// an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's. An
+// essay of a module is
 // written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
 // in the panel, where it stands marked, and Done, between Hint and Check, open once the attempt has
 // a submission, ends it by `Done`: the panel opens on the criteria of its rubric, and Next task.
@@ -285,6 +286,8 @@ export function Solve({
   const element = useRef<CanvasElement>(null);
   const [asked, setAsked] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  // A work read by AI: its card says so. An option tapped goes with no work and no model reads it,
+  // so its wait has no card; the option shows it chosen.
   const [checking, setChecking] = useState(false);
   // The Check gone on to a later model, while it goes: the card's second step and its track.
   const [closer, setCloser] = useState<CardTrack | undefined>(undefined);
@@ -1073,7 +1076,7 @@ export function Solve({
     if (sheet === null) return;
     if (essay !== undefined) return checkEssay(sheet);
     setPending(true);
-    setChecking(true);
+    setChecking(tap === undefined);
     setCloser(undefined);
     setFailure(undefined);
     setSaid(undefined);
@@ -1082,7 +1085,7 @@ export function Solve({
     setWavy(undefined);
     setWordsWaiting(false);
     setExplaining(false);
-    setTold("");
+    setTold(tap === undefined ? "" : words.text("task.checking-option"));
     epoch.current += 1;
     unasked.current = undefined;
     onKeep(taskId, (was) => withoutVerdict(tap === undefined ? was : { ...was, chosen: tap }));
@@ -1094,17 +1097,23 @@ export function Solve({
     const tracing = sheet.tracing;
     stopProgress.current?.();
     let live = true;
-    const stop = watchProgress(
-      (request, options) => api.attempt.getCheckProgress(request, options),
-      () =>
-        checkingOn.current === undefined ? undefined : { profileId, attemptId: checkingOn.current },
-      (step) =>
-        void trackNames(step.models, narrow).then((names) => {
-          if (!live) return;
-          setCloser({ ...step, names });
-          setTold(words.text("task.reading-closer"));
-        }),
-    );
+    // An option tapped has no reading whose progress to follow.
+    const stop =
+      tap !== undefined
+        ? () => {}
+        : watchProgress(
+            (request, options) => api.attempt.getCheckProgress(request, options),
+            () =>
+              checkingOn.current === undefined
+                ? undefined
+                : { profileId, attemptId: checkingOn.current },
+            (step) =>
+              void trackNames(step.models, narrow).then((names) => {
+                if (!live) return;
+                setCloser({ ...step, names });
+                setTold(words.text("task.reading-closer"));
+              }),
+          );
     const stopThis = () => {
       live = false;
       stop();
@@ -1247,6 +1256,8 @@ export function Solve({
         }
       } catch (reason) {
         const found = parseFailure(reason);
+        // The status said a check goes on; the failure's alert says it ended.
+        setTold("");
         setFailure(found);
         closed(found);
       } finally {

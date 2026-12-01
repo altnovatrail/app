@@ -763,6 +763,8 @@ export const en = {
   "task.reading-closer": "Looking more closely…",
   /** Under "Looking more closely…". */
   "task.reading-closer-line": "The first look wasn’t sure — now a closer one.",
+  /** The screen's status, unseen, while an option tapped is checked by the key: no work is read. */
+  "task.checking-option": "Checking your answer…",
   /** Puts the card of "Not yet" away, back to the work. */
   "task.try-again": "Try again",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
