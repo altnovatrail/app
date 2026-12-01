@@ -1,7 +1,8 @@
 // Solve on a module's card on Home, and Continue on its module page: a module solved on the sheet
-// opens its page of tasks; the module's attempt open goes on; else the engine gives a task of the
-// module alone, closing an attempt of another module open. Nothing to give and a failure are a note
-// beside the button pressed.
+// opens its page of tasks; the module's attempt open goes on while the tutor chooses the skill or
+// its task trains the task skill the learner chose; else the engine gives a task of the module
+// alone, on that skill, closing the attempt open, of another module or of another skill, at once.
+// Nothing to give and a failure are a note beside the button pressed.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -18,7 +19,7 @@ import { paperModuleRoute } from "../paper/module.ts";
 import type { Device } from "../storage/device.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import type { ModuleCard } from "./modules.ts";
-import { openModuleOf } from "./openModule.ts";
+import { goesOn, type OpenModule, openModuleOf } from "./openModule.ts";
 
 /** What a card's way in came to: nothing, or a failure. */
 type Said =
@@ -42,15 +43,15 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
   const { views } = usePackages();
   const { words } = useLanguage();
   const open = useAttempt()?.attemptId;
-  // The module of the attempt open, by which Solve on its card goes on with it.
-  const [openModule, setOpenModule] = useState<string | undefined>(undefined);
+  // The module of the attempt open and its task's skills, by which Solve on its card goes on with it.
+  const [openModule, setOpenModule] = useState<OpenModule | undefined>(undefined);
   useEffect(() => {
     setOpenModule(undefined);
     if (open === undefined) return;
     let current = true;
     openModuleOf(api, views, profileId, open).then(
-      (moduleId) => {
-        if (current) setOpenModule(moduleId);
+      (found) => {
+        if (current) setOpenModule(found);
       },
       () => {},
     );
@@ -94,7 +95,7 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
       if (card.sheet === true) {
         opening.begin(PAPER.screen);
         navigate(paperModuleRoute(card.moduleId));
-      } else if (open !== undefined && openModule === card.moduleId) {
+      } else if (open !== undefined && goesOn(openModule, card.moduleId, card.taskSkill)) {
         opening.begin();
         navigate(TASK);
       } else run(card.moduleId, open);

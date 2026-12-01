@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { Api } from "../api/client.ts";
 import type { OpenViews } from "../packages/views.ts";
-import { openModuleOf } from "./openModule.ts";
+import { goesOn, openModuleOf } from "./openModule.ts";
 
 const START = {
   packageDigest: "sha256:1",
@@ -23,7 +23,15 @@ function viewsOf(manifest?: unknown): OpenViews {
 }
 
 describe("openModuleOf", () => {
-  it("gives the module of the attempt's package", async () => {
+  it("gives the module of the attempt's package and its task's skills", async () => {
+    await expect(
+      openModuleOf(
+        apiGiving(() => ({ attempt: { start: { ...START, skillIds: ["counting"] } } })),
+        viewsOf({ id: "novatrail/olympiad-math" }),
+        "p1",
+        "a1",
+      ),
+    ).resolves.toEqual({ moduleId: "novatrail/olympiad-math", skillIds: ["counting"] });
     await expect(
       openModuleOf(
         apiGiving(() => ({ attempt: { start: START } })),
@@ -31,7 +39,7 @@ describe("openModuleOf", () => {
         "p1",
         "a1",
       ),
-    ).resolves.toBe("novatrail/olympiad-math");
+    ).resolves.toEqual({ moduleId: "novatrail/olympiad-math", skillIds: [] });
   });
 
   it("gives none when the manifest does not come, nor of a task from paper", async () => {
@@ -71,5 +79,24 @@ describe("openModuleOf", () => {
         "a1",
       ),
     ).rejects.toThrow("an open attempt without its start");
+  });
+});
+
+describe("goesOn", () => {
+  const MODULE = "novatrail/olympiad-math";
+  const open = { moduleId: MODULE, skillIds: ["counting", "patterns"] };
+
+  it("goes on with the module's attempt while the tutor chooses the skill", () => {
+    expect(goesOn(open, MODULE)).toBe(true);
+    expect(goesOn(open, "novatrail/physics")).toBe(false);
+    expect(goesOn(undefined, MODULE)).toBe(false);
+  });
+
+  it("goes on with a task of the task skill alone", () => {
+    expect(goesOn(open, MODULE, `${MODULE}/skill/patterns`)).toBe(true);
+    expect(goesOn(open, MODULE, `${MODULE}/skill/halves`)).toBe(false);
+    expect(goesOn({ moduleId: MODULE, skillIds: [] }, MODULE, `${MODULE}/skill/patterns`)).toBe(
+      false,
+    );
   });
 });

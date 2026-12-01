@@ -36,7 +36,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
@@ -159,6 +159,8 @@ interface Setup {
   choose?: (moduleId: string) => void;
   /** The version of the module of the attempt open, by its digest. */
   openIn?: string;
+  /** The local IDs of the primary skills of the attempt open's task. */
+  openSkills?: string[];
   /** What ListLessons gives for a module, by its ID; without it, the module has no lessons. */
   lessons?: Record<string, MessageInitShape<typeof ListLessonsResponseSchema>>;
   /** Called on SetTaskSkill; throwing makes it fail. */
@@ -253,6 +255,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
                 moduleFormatVersion: "0.5",
               },
               packageDigest: setup.openIn,
+              skillIds: setup.openSkills ?? [],
             },
           },
         };
@@ -1147,6 +1150,54 @@ describe("the tile of a module's tasks", () => {
     );
     await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
     expect(await math.findByText("There is nothing more to offer for now")).toBeVisible();
+  });
+
+  it("closes the task in progress of another skill once one is chosen, and goes on with one of the skill", async () => {
+    const choose = vi.fn();
+    const { asked } = await renderSubjects({
+      ...setup,
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting"],
+      choose,
+    });
+    const { math, tasks } = await tasksOf();
+    await userEvent.click(
+      tasks.getByRole("button", { description: "Choose which tasks to solve" }),
+    );
+    const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+    await userEvent.click(pick.getAllByRole("button", { name: "Patterns" })[0] as HTMLElement);
+    expect(await tasks.findByText("Tasks · your skill")).toBeVisible();
+    await waitFor(() => expect(asked).toContain("attempt a1"));
+    // The module of the attempt is read from its manifest: a frame or two after its answer.
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    await userEvent.click(
+      tasks.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    // ChooseNext closes the attempt open and gives a task on the skill chosen.
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
+    expect(await math.findByText("There is nothing more to offer for now")).toBeVisible();
+    expect(window.location.hash).not.toBe("#/task");
+    cleanup();
+
+    const again = vi.fn();
+    const held = await renderSubjects({
+      ...setup,
+      connected: [{ moduleId: MATH, packageDigest: D1, taskSkill: `${MATH}/skill/patterns` }],
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting", "patterns"],
+      choose: again,
+    });
+    const same = (await tasksOf()).tasks;
+    await waitFor(() => expect(held.asked).toContain("attempt a1"));
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    await userEvent.click(
+      same.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    window.location.hash = "";
+    expect(again).not.toHaveBeenCalled();
   });
 
   it("says on its card a choice that failed", async () => {
