@@ -402,6 +402,11 @@ function writeOn(element: CanvasElement) {
     },
   };
   element.history = [write];
+  // The learner's stroke ends the element's own laying of a new task's paper, which a history
+  // given does not: without this, the paper laid once its picture is read would move after the
+  // work, and tell a place of its own over the one a test gives.
+  const tracing = element.tracing;
+  if (tracing !== undefined) element.tracing = { ...tracing };
   element.dispatchEvent(
     new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
   );

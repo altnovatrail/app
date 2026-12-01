@@ -249,8 +249,16 @@ it("stands the shapes of a sheet while it begins, says a failure, and tries agai
 
 it("covers Home from Solve till the page of tasks is drawn, or till its beginning fails", async () => {
   renderModule({ home: true });
+  // Whether the cover came at all: the press's round trip to the browser may outlast the cover,
+  // which the page drawn takes away.
+  let covered = false;
+  const watch = new MutationObserver(() => {
+    covered ||= document.querySelector(".nt-opening") !== null;
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
   await userEvent.click(screen.getByRole("button", { name: "Solve" }));
-  expect(document.querySelector(".nt-opening")).not.toBeNull();
+  watch.disconnect();
+  expect(covered).toBe(true);
   expect(await screen.findByRole("heading", { name: "Task 1" }, SLOW)).toBeVisible();
   await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
   cleanup();
