@@ -1390,6 +1390,13 @@ function lessonsPage() {
   );
 }
 
+/**
+ * The mockup opens the cognitive map in the row of places, its caption alone and in ink; app shows
+ * the place shut, grey and with its "Soon", until it builds the screen: the place is wider on the
+ * iPad, and the row with it.
+ */
+const MAP_OPEN = "The cognitive map open in the row of places";
+
 /** The row of places from 600, the tab bar on a phone, and the pills at the right: Home's frame. */
 function frameOf(device: Device): readonly Region[] {
   return [
@@ -1397,7 +1404,10 @@ function frameOf(device: Device): readonly Region[] {
       name: device === "ipad" ? "the row of places" : "the tab bar",
       mockup: { css: "nav.nt-nav" },
       app: { css: "nav.nt-nav" },
-      differs: { what: ["font-size"], by: NO_TEXT },
+      differs:
+        device === "ipad"
+          ? { what: ["font-size", "width"], by: `${NO_TEXT}; ${MAP_OPEN}` }
+          : { what: ["font-size"], by: NO_TEXT },
     },
     {
       name: "Home, the place shown",
@@ -1408,6 +1418,7 @@ function frameOf(device: Device): readonly Region[] {
       name: "the cognitive map, shut",
       mockup: { css: "nav button:has-text('Cognitive map')" },
       app: { css: "nav button:has-text('Cognitive map')" },
+      differs: { what: device === "ipad" ? ["width", "colour"] : ["colour"], by: MAP_OPEN },
     },
     {
       name: "the tutor, shut",
@@ -3099,6 +3110,14 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
+/** The dots' options, but none for a task written on the sheet, as an essay, whose answer has none. */
+function optionsOf(task: open.Task): string[] {
+  const onSheet = task.items.some((item) =>
+    (item.answer_slots ?? []).some((slot) => slot.binding === "sheet"),
+  );
+  return onSheet ? [] : [...DOTS_OPTIONS];
+}
+
 function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -3124,7 +3143,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             attemptId: request.attemptId,
             task: { json: encode(task), moduleFormatVersion: "0.5" },
             packageDigest: MODULE_DIGEST,
-            answerOptions: task === MONTHS ? ["October", "December", "January"] : DOTS_OPTIONS,
+            answerOptions: task === MONTHS ? ["October", "December", "January"] : optionsOf(task),
           },
         },
       }),
