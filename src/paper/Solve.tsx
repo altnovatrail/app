@@ -291,6 +291,8 @@ export function Solve({
   // A work read by AI: its card says so. An option tapped goes with no work and no model reads it,
   // so its wait has no card; the option shows it chosen.
   const [checking, setChecking] = useState(false);
+  // An option tapped whose answer is under way: the canvas rings it meanwhile.
+  const [tapping, setTapping] = useState(false);
   // The Check gone on to a later model, while it goes: the card's second step and its track.
   const [closer, setCloser] = useState<CardTrack | undefined>(undefined);
   // The attempt the Check under way was sent on, and what stops the questions of its progress.
@@ -1079,6 +1081,7 @@ export function Solve({
     if (essay !== undefined) return checkEssay(sheet);
     setPending(true);
     setChecking(tap === undefined);
+    setTapping(tap !== undefined);
     setCloser(undefined);
     setFailure(undefined);
     setSaid(undefined);
@@ -1271,6 +1274,7 @@ export function Solve({
         setCloser(undefined);
         setPending(false);
         setChecking(false);
+        setTapping(false);
         setSpent((n) => n + 1);
       }
     })();
@@ -1532,6 +1536,7 @@ export function Solve({
               : {
                   chosen: task.chosen,
                   optionVerdicts: task.optionVerdicts ?? module.options.options.map(() => null),
+                  optionChecking: tapping,
                   onoptiontap: onOptionTap,
                 })}
             history={task.history}

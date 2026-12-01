@@ -513,6 +513,8 @@ it("shows the option tapped as chosen while it is checked, with no card of readi
   tap(0);
   await expect.poll(() => submitted.length).toBe(1);
   await waitFor(() => expect(sheet().chosen).toBe(0));
+  // The canvas rings the option while its answer is under way.
+  expect(sheet().optionChecking).toBe(true);
   expect(screen.getByText("Checking your answer…")).toBeInTheDocument();
   expect(screen.queryByText("Reading your work…")).toBeNull();
   expect(screen.queryByText("A picture of the work goes to be read.")).toBeNull();
@@ -522,6 +524,7 @@ it("shows the option tapped as chosen while it is checked, with no card of readi
   release();
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(screen.queryByText("Checking your answer…")).toBeNull();
+  expect(sheet().optionChecking).toBe(false);
 });
 
 it("says no more that an option is checked once its check failed", async () => {
@@ -533,6 +536,8 @@ it("says no more that an option is checked once its check failed", async () => {
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(screen.queryByText("Checking your answer…")).toBeNull();
   expect(screen.queryByText("Reading your work…")).toBeNull();
+  // No verdict came to end the ring: the screen ends it.
+  expect(sheet().optionChecking).toBe(false);
 });
 
 it("opens the options as the attempt's last submission left them", async () => {
