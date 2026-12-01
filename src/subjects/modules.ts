@@ -63,6 +63,11 @@ export interface SkillPick {
   readonly title: string;
   /** Its state by the rule of skill-map's map: a locked one is not to be chosen. */
   readonly status: SkillStatus;
+  /**
+   * The deployment can give the profile none of its tasks: it is not to be chosen, mastered or
+   * not; its status is "no-tasks" unless it is mastered.
+   */
+  readonly noTasks?: true;
 }
 
 /**

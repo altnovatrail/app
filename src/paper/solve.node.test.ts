@@ -13,6 +13,7 @@ import type { HistoryEvent } from "@altnovatrail/spec/canvas";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { WORDS } from "../i18n/words.ts";
+import { TRACING_BEFORE } from "../storage/profile.ts";
 import type { Frame } from "./frame.ts";
 import type { PageTask } from "./page.ts";
 import {
@@ -30,6 +31,7 @@ import {
   shownTask,
   type Turn,
   taskState,
+  tracingOf,
   turnsOf,
   tutorActs,
   verdictMarks,
@@ -153,6 +155,17 @@ describe("the work of each task", () => {
     const after = changed([begun(1), begun(2)], "found-2", (task) => ({ ...task, tracing }));
     expect(after[0]?.tracing).toBeUndefined();
     expect(after[1]?.tracing).toBe(tracing);
+  });
+
+  it("gives the canvas a task's own place of its paper, the one before for work kept without one, and none to lay", () => {
+    const tracing = { at: [100, 200] as const, hidden: false, scale: 0.8 };
+    expect(tracingOf({ ...begun(1), tracing })).toBe(tracing);
+    expect(tracingOf({ ...begun(1), history: [write(1)], tracing })).toBe(tracing);
+    expect(tracingOf({ ...begun(1), history: [write(1)] })).toBe(TRACING_BEFORE);
+    expect(TRACING_BEFORE).toEqual({ at: [180, 60], hidden: false });
+    const checked = { tracing: TRACING_BEFORE } as unknown as BegunTask["checked"];
+    expect(tracingOf({ ...begun(1), checked })).toBe(TRACING_BEFORE);
+    expect(tracingOf(begun(1))).toBeUndefined();
   });
 
   it("begins a closed task anew with its work, open, and no wrong answer of the attempt before", () => {

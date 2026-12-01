@@ -36,7 +36,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
@@ -159,6 +159,10 @@ interface Setup {
   choose?: (moduleId: string) => void;
   /** The version of the module of the attempt open, by its digest. */
   openIn?: string;
+  /** The local IDs of the primary skills of the attempt open's task. */
+  openSkills?: string[];
+  /** Called on GetOpenAttempt before it answers; throwing makes it fail, a promise waits. */
+  openAnswer?: () => void | Promise<void>;
   /** What ListLessons gives for a module, by its ID; without it, the module has no lessons. */
   lessons?: Record<string, MessageInitShape<typeof ListLessonsResponseSchema>>;
   /** Called on SetTaskSkill; throwing makes it fail. */
@@ -240,8 +244,9 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
         asked.push(`lessons ${request.moduleId}`);
         return setup.lessons?.[request.moduleId] ?? {};
       },
-      getOpenAttempt(request) {
+      async getOpenAttempt(request) {
         asked.push(`attempt ${request.attemptId}`);
+        await setup.openAnswer?.();
         if (setup.openIn === undefined) throw new ConnectError("none", Code.NotFound);
         const task = { id: "t", statement: [{ text: "A task." }], items: [] };
         return {
@@ -253,6 +258,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
                 moduleFormatVersion: "0.5",
               },
               packageDigest: setup.openIn,
+              skillIds: setup.openSkills ?? [],
             },
           },
         };
@@ -381,7 +387,7 @@ describe("Home", () => {
     expect(screen.queryByRole("button", { name: /^Solve/ })).toBeNull();
   });
 
-  it("goes on with the task in progress by its module's Solve, and asks before another closes it", async () => {
+  it("goes on with the task in progress by its module's Solve, and another's closes it at once", async () => {
     const choose = vi.fn();
     const { asked } = await renderSubjects({
       connected: [
@@ -404,19 +410,93 @@ describe("Home", () => {
     expect(choose).not.toHaveBeenCalled();
 
     const physics = await card("Физика");
-    const solve = physics.getByRole("button", { name: "Solve", description: "Физика" });
-    await userEvent.click(solve);
-    const question = physics.getByRole("group", {
-      name: "The task in progress closes, and it can't be gone back to",
-    });
-    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Go on" }));
-    await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
-    expect(physics.queryByRole("group")).toBeNull();
-    expect(choose).not.toHaveBeenCalled();
-    await userEvent.click(solve);
-    await userEvent.click(physics.getByRole("button", { name: "Go on" }));
+    await userEvent.click(physics.getByRole("button", { name: "Solve", description: "Физика" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(PHYSICS));
+    expect(physics.queryByRole("group")).toBeNull();
     expect(await physics.findByText("There is nothing more to offer for now")).toBeVisible();
+  });
+
+  it("waits for the module of the task in progress, and closes nothing it could not read", async () => {
+    const choose = vi.fn();
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let read: () => void | Promise<void> = () => answered;
+    const { asked } = await renderSubjects({
+      connected: [{ moduleId: MATH, packageDigest: D1 }],
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting"],
+      openAnswer: () => read(),
+      choose,
+    });
+    const math = await card("Olympiad maths");
+    const solve = async () =>
+      userEvent.click(
+        await math.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      );
+    await waitFor(() => expect(asked).toContain("attempt a1"));
+    // Pressed before api has said whose the attempt is: the press waits, and closes nothing.
+    await solve();
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    expect(choose).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/home");
+    answer();
+    try {
+      await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    } finally {
+      window.location.hash = "#/home";
+    }
+    expect(choose).not.toHaveBeenCalled();
+    cleanup();
+
+    // A read that fails is said, and the next press asks again.
+    read = () => {
+      throw new ConnectError("down", Code.Unavailable);
+    };
+    const failed = await renderSubjects({
+      connected: [{ moduleId: MATH, packageDigest: D1 }],
+      attempt: "a2",
+      openIn: D1,
+      openAnswer: () => read(),
+      choose,
+    });
+    const again = await card("Olympiad maths");
+    await waitFor(() => expect(failed.asked).toContain("attempt a2"));
+    await userEvent.click(
+      await again.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    expect(await again.findByRole("alert")).toBeVisible();
+    expect(choose).not.toHaveBeenCalled();
+    read = () => {};
+    await userEvent.click(
+      await again.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    try {
+      await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    } finally {
+      window.location.hash = "#/home";
+    }
+    expect(choose).not.toHaveBeenCalled();
+    cleanup();
+
+    // An attempt api says is over has no work to lose: Solve asks the engine.
+    read = () => {
+      throw refused(Code.NotFound, Cause.NOT_FOUND);
+    };
+    await renderSubjects({
+      connected: [{ moduleId: MATH, packageDigest: D1 }],
+      attempt: "a3",
+      openIn: D1,
+      openAnswer: () => read(),
+      choose,
+    });
+    const over = await card("Olympiad maths");
+    await userEvent.click(
+      await over.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
   });
 
   it("drops the list of a screen gone before it came, and reads no catalog", async () => {
@@ -1158,6 +1238,57 @@ describe("the tile of a module's tasks", () => {
     expect(await math.findByText("There is nothing more to offer for now")).toBeVisible();
   });
 
+  it("closes the task in progress of another skill once one is chosen, and goes on with one of the skill", async () => {
+    const choose = vi.fn();
+    const { asked } = await renderSubjects({
+      ...setup,
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting"],
+      choose,
+    });
+    const { math, tasks } = await tasksOf();
+    await userEvent.click(
+      tasks.getByRole("button", { description: "Choose which tasks to solve" }),
+    );
+    const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+    await userEvent.click(pick.getAllByRole("button", { name: "Patterns" })[0] as HTMLElement);
+    expect(await tasks.findByText("Tasks · your skill")).toBeVisible();
+    await waitFor(() => expect(asked).toContain("attempt a1"));
+    // The module of the attempt is read from its manifest: a frame or two after its answer.
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    await userEvent.click(
+      tasks.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+    );
+    // ChooseNext closes the attempt open and gives a task on the skill chosen.
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
+    expect(await math.findByText("There is nothing more to offer for now")).toBeVisible();
+    expect(window.location.hash).not.toBe("#/task");
+    cleanup();
+
+    const again = vi.fn();
+    const held = await renderSubjects({
+      ...setup,
+      connected: [{ moduleId: MATH, packageDigest: D1, taskSkill: `${MATH}/skill/patterns` }],
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting", "patterns"],
+      choose: again,
+    });
+    const same = (await tasksOf()).tasks;
+    await waitFor(() => expect(held.asked).toContain("attempt a1"));
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+    try {
+      await userEvent.click(
+        same.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      );
+      await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    } finally {
+      window.location.hash = "";
+    }
+    expect(again).not.toHaveBeenCalled();
+  });
+
   it("says on its card a choice that failed", async () => {
     await renderSubjects({
       ...setup,
@@ -1202,12 +1333,15 @@ describe("the foot of Home and the task from paper", () => {
     await page.viewport(1194, 834);
   });
 
-  it("opens the camera of a new page from Tasks from my paper", async () => {
+  it("opens the camera of a new page from Tasks from my paper, whose words are never selected", async () => {
     await renderSubjects({}, "ru");
-    const paper = within(await screen.findByRole("region", { name: "Задачи с моей бумаги" }));
-    expect(
-      paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать"),
-    ).toBeVisible();
+    const region = await screen.findByRole("region", { name: "Задачи с моей бумаги" });
+    const paper = within(region);
+    const sub = paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать");
+    expect(sub).toBeVisible();
+    expect(getComputedStyle(region).userSelect).toBe("none");
+    await userEvent.tripleClick(sub);
+    expect(document.getSelection()?.toString()).toBe("");
     const button = paper.getByRole("button", { name: "Открыть камеру" });
     expect(button).toBeEnabled();
     await userEvent.click(button);

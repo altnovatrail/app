@@ -29,6 +29,7 @@ import { failureText, outcomeText } from "../api/words.ts";
 import { IconButton } from "../app/IconButton.tsx";
 import { HOME, navigate, useRoute } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { DebugSlot } from "../debug/slot.tsx";
 import { watched } from "../debug/watched.ts";
@@ -141,6 +142,13 @@ export function PaperScreen({
       current = false;
     };
   }, [api, holder, profileId, moduleId, moduleTry, beginModule, heldModule]);
+  // The wait from Solve ends as the module's page of tasks is drawn, or as beginning it fails.
+  const { end } = useTaskOpening();
+  const moduleShown =
+    moduleId !== undefined && heldModule === moduleId && paper?.begun !== undefined;
+  useEffect(() => {
+    if (moduleShown || moduleFailure !== undefined) end();
+  }, [moduleShown, moduleFailure, end]);
 
   /**
    * FindTasks on the photo; with the learner's request, with the frames of these tasks too, and

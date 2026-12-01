@@ -20,12 +20,13 @@ import {
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
-import { HOME, navigate, useRoute } from "../app/router.ts";
+import { HOME, navigate, PAPER, useRoute } from "../app/router.ts";
+import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
 import { routedApi } from "../test/api.ts";
 import { inLanguage } from "../test/language.tsx";
 import { modulePageOf, paperModuleRoute } from "./module.ts";
@@ -49,9 +50,24 @@ function viewOf(id: string, text: string) {
   };
 }
 
-/** Home, a word alone, or the screen of `#/paper`, as the app routes them. */
+/** Home, a word and Solve as Home's card has it, or the screen of `#/paper`, as the app routes them. */
 function Routed() {
-  return useRoute().screen === "paper" ? <PaperScreen profileId="p1" adult /> : <p>Home</p>;
+  const { begin } = useTaskOpening();
+  if (useRoute().screen === "paper") return <PaperScreen profileId="p1" adult />;
+  return (
+    <>
+      <p>Home</p>
+      <button
+        type="button"
+        onClick={() => {
+          begin(PAPER.screen);
+          navigate(paperModuleRoute(MODULE));
+        }}
+      >
+        Solve
+      </button>
+    </>
+  );
 }
 
 /** A refusal of an attempt closed solved, as by another tab. */
@@ -67,8 +83,11 @@ function closedSolved() {
   ]);
 }
 
-/** The screen on the module's route; `fail` refuses each beginning under the first key. */
-function renderModule({ fail = false } = {}) {
+/**
+ * The screen on the module's route, or Home with `home`; `fail` refuses each beginning under the
+ * first key.
+ */
+function renderModule({ fail = false, home = false } = {}) {
   const begins: BeginPaperAttemptsRequest[] = [];
   const submits: SubmitWorkRequest[] = [];
   const hinted: string[] = [];
@@ -115,12 +134,14 @@ function renderModule({ fail = false } = {}) {
       },
     });
   });
-  navigate(paperModuleRoute(MODULE));
+  if (!home) navigate(paperModuleRoute(MODULE));
   render(
     inLanguage(
       <ApiProvider value={api}>
         <PaperProvider>
-          <Routed />
+          <TaskOpeningProvider>
+            <Routed />
+          </TaskOpeningProvider>
         </PaperProvider>
       </ApiProvider>,
     ),
@@ -224,6 +245,36 @@ it("stands the shapes of a sheet while it begins, says a failure, and tries agai
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("heading", { name: "Task 1" }, SLOW)).toBeVisible();
   expect(begins.at(-1)?.idempotencyKey).not.toBe(begins[0]?.idempotencyKey);
+});
+
+it("covers Home from Solve till the page of tasks is drawn, or till its beginning fails", async () => {
+  renderModule({ home: true });
+  // Whether the cover came at all: the press's round trip to the browser may outlast the cover,
+  // which the page drawn takes away.
+  let covered = false;
+  const seen = (records: MutationRecord[]) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (
+          node instanceof Element &&
+          (node.matches(".nt-opening") || node.querySelector(".nt-opening"))
+        )
+          covered = true;
+  };
+  const watch = new MutationObserver(seen);
+  watch.observe(document.body, { childList: true, subtree: true });
+  await userEvent.click(screen.getByRole("button", { name: "Solve" }));
+  seen(watch.takeRecords());
+  watch.disconnect();
+  expect(covered).toBe(true);
+  expect(await screen.findByRole("heading", { name: "Task 1" }, SLOW)).toBeVisible();
+  await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  cleanup();
+  navigate(HOME);
+  renderModule({ fail: true, home: true });
+  await userEvent.click(screen.getByRole("button", { name: "Solve" }));
+  expect(await screen.findByRole("button", { name: "Try again" }, SLOW)).toBeVisible();
+  await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
 });
 
 it("shows the page held again with no request, and the route names the module alone", async () => {

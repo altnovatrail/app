@@ -24,9 +24,10 @@ import {
 /**
  * The thresholds of a difference: a box within 4 CSS px on either side, a colour within 2 of
  * 255 in each channel, a radius and a font size within half a pixel, a weight equal; across engines
- * the mockup's boxes within 2 CSS px, read to a tenth of a pixel, and its styles equal.
+ * the mockup's boxes within 2 CSS px, read to a tenth of a pixel, and its styles the same words with
+ * their numbers within a hundredth.
  */
-export const THRESHOLDS = { box: 4, colour: 2, length: 0.5, engines: 2 } as const;
+export const THRESHOLDS = { box: 4, colour: 2, length: 0.5, engines: 2, style: 0.01 } as const;
 
 /** The fontconfig file the browsers of the comparison draw by: system-ui is FreeSans. */
 export const FONTS = fileURLToPath(new URL("../mockup/fonts.conf", import.meta.url));
@@ -463,7 +464,9 @@ export interface Shape {
 
 /**
  * The shapes of the mockup's frame, in the order of its tree: each button, field and glass, and
- * each element with a fill or a radius, with a box of its own. It runs in the page.
+ * each element with a fill or a radius, with a box of its own. It runs in the page. A field that
+ * holds no text — a slider, a box to tick — is read without the colour and font of a text it does
+ * not draw: each engine gives it a default of its own there.
  */
 export function readShapes(): Shape[] {
   const frame = document.getElementById("frame");
@@ -482,25 +485,47 @@ export function readShapes(): Shape[] {
     if (!shaped || rect.width === 0 || rect.height === 0 || style.visibility === "hidden") continue;
     const label =
       element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 32) ?? "";
+    const textless =
+      element.tagName === "INPUT" &&
+      ["range", "checkbox", "radio", "color"].includes(
+        element.getAttribute("type")?.toLowerCase() ?? "",
+      );
     shapes.push({
       path: `${element.tagName.toLowerCase()} "${label.replace(/\s+/g, " ")}"`,
       box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
       style: [
         style.backgroundColor,
         style.borderTopLeftRadius,
-        style.color,
-        style.fontSize,
-        style.fontWeight,
+        ...(textless ? [] : [style.color, style.fontSize, style.fontWeight]),
       ].join(" "),
     });
   }
   return shapes;
 }
 
+/** A number in a computed style. */
+const NUMBER = /-?\d+(?:\.\d+)?/g;
+
+/**
+ * Whether two computed styles are the same: the same words, and each number within a hundredth of
+ * its pair. An engine writes a length in the units it keeps, WebKit 16.299999px where the others
+ * write 16.3px, and that noise is no difference of the mockup. Held within a tolerance rather than
+ * rounded, since two numbers a millionth apart can round to two hundredths.
+ */
+export function sameStyle(one: string, other: string): boolean {
+  const numbers = (style: string) => (style.match(NUMBER) ?? []).map(Number);
+  const [mine, theirs] = [numbers(one), numbers(other)];
+  return (
+    one.split(NUMBER).join("#") === other.split(NUMBER).join("#") &&
+    mine.length === theirs.length &&
+    mine.every((n, i) => Math.abs(n - (theirs[i] as number)) <= THRESHOLDS.style)
+  );
+}
+
 /**
  * Where the engines' shapes of one state part: a count that differs, a box beyond 2 CSS px read to
- * a tenth of a pixel, a style that is not the same. The first engine is the one the others are
- * read against.
+ * a tenth of a pixel, a style that is not the same. The first engine is the one the others are read
+ * against.
  */
 export function disagreements(byEngine: Readonly<Record<string, readonly Shape[]>>): string[] {
   const [first, ...others] = Object.entries(byEngine);
@@ -521,7 +546,7 @@ export function disagreements(byEngine: Readonly<Record<string, readonly Shape[]
         found.push(
           `${engine}: ${shape.path} ${apart.map((k) => `${k} ${round(their.box[k])}, ${base} ${round(shape.box[k])}`).join("; ")}`,
         );
-      if (their.style !== shape.style)
+      if (!sameStyle(their.style, shape.style))
         found.push(`${engine}: ${shape.path} ${their.style}, ${base} ${shape.style}`);
     });
   }

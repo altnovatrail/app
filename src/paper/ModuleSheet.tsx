@@ -13,11 +13,14 @@ import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
-import { parseFailure } from "../api/failure.ts";
+import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
+import { ProfilePill } from "../app/LearnerMenu.tsx";
 import { HOME, navigate } from "../app/router.ts";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
+import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
 import { useEngine } from "../next/useEngine.ts";
@@ -45,6 +48,8 @@ export interface Opened {
   readonly profile: Profile | undefined;
   /** The history of writing this device keeps of the attempt. */
   readonly history: readonly HistoryEvent[];
+  /** The width its statement is drawn at, px, which the attempt began with; the device's if none. */
+  readonly statementWidth?: number;
   /** The options of its answer api gave with it, `AttemptStart.answer_options`. */
   readonly options: readonly string[];
   /** The verdicts of its last submission, as api keeps them. */
@@ -88,6 +93,15 @@ export function ModuleSheet({
   const moduleId = manifest?.id;
   const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
+  // A statement whose picture could not be drawn, as its media did not come, and each try again.
+  const [unread, setUnread] = useState<Failure | undefined>(undefined);
+  const [tries, setTries] = useState(0);
+  // The wait from Solve or Next task ends as the sheet is drawn, or as it cannot be.
+  const { begin, end } = useTaskOpening();
+  const drawn = begun !== undefined || unread !== undefined;
+  useEffect(() => {
+    if (drawn) end();
+  }, [drawn, end]);
   const [next, setNext] = useState<EngineChoice | undefined>(undefined);
   const [nexting, setNexting] = useState(false);
   const [nextNote, setNextNote] = useState<string | undefined>(undefined);
@@ -95,11 +109,12 @@ export function ModuleSheet({
   const current = useRef(attemptId);
   const renewKey = useRef<string | undefined>(undefined);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
     let live = true;
-    void statementPiecesOf(task, files.media(opened.digest))
-      .then(statementPictureOf)
+    setUnread(undefined);
+    statementPiecesOf(task, files.media(opened.digest))
+      .then((pieces) => statementPictureOf(pieces, opened.statementWidth))
       .then((crop) => {
         if (!live) return;
         setBegun([
@@ -114,11 +129,14 @@ export function ModuleSheet({
             ...judgedOf(options, opened.answers),
           },
         ]);
+      })
+      .catch((reason: unknown) => {
+        if (live) setUnread(parseFailure(reason));
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
 
   /** The task changed: each Check answered sends its context once, the device keeping it too. */
   const keep = useCallback(
@@ -168,7 +186,16 @@ export function ModuleSheet({
       if (now === undefined || now === "") throw new Error("api began no attempt");
       current.current = now;
       if (profile !== undefined) {
-        await profile.beginAttempt({ attemptId: now, digest: opened.digest, task }).catch(() => {});
+        await profile
+          .beginAttempt({
+            attemptId: now,
+            digest: opened.digest,
+            task,
+            ...(opened.statementWidth === undefined
+              ? {}
+              : { statementWidth: opened.statementWidth }),
+          })
+          .catch(() => {});
         await profile.replaceHistory(now, was.history).catch(() => {});
       }
       setBegun((before) =>
@@ -179,7 +206,7 @@ export function ModuleSheet({
       onAttempt(now, true);
       return now;
     },
-    [api, holder, profileId, profile, opened.digest, task, onAttempt],
+    [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
   );
 
   /** Solved: the attempt is over, its work off the device and on the server while the storage is on. */
@@ -199,12 +226,15 @@ export function ModuleSheet({
     if (nexting || moduleId === undefined) return;
     setNexting(true);
     setNextNote(undefined);
+    // The next task takes this sheet's place: the wait shows till it is drawn.
+    begin();
     void (async () => {
       try {
         if (next !== undefined && givenOf(next) !== "nothing")
           return await engine.act(next, undefined);
         const given = await engine.choose(moduleId, undefined);
         if (given === undefined || givenOf(given) === "nothing") {
+          end();
           const outcome = given === undefined ? undefined : outcomeOf(given.outcome);
           setNext(undefined);
           setNextNote(
@@ -216,12 +246,13 @@ export function ModuleSheet({
         }
         await engine.act(given, undefined);
       } catch (reason) {
+        end();
         setNextNote(failureText(parseFailure(reason), words));
       } finally {
         setNexting(false);
       }
     })();
-  }, [nexting, moduleId, next, engine, words]);
+  }, [nexting, moduleId, next, engine, words, begin, end]);
 
   const card = modules.connected?.find((each) => each.moduleId === moduleId);
   const { setTaskSkill } = modules;
@@ -238,6 +269,14 @@ export function ModuleSheet({
     [moduleId, setTaskSkill, words],
   );
 
+  if (unread !== undefined) {
+    return (
+      <>
+        <ProfilePill className="nt-home-bar" />
+        <ReadFailed failure={unread} onRetry={() => setTries((n) => n + 1)} home />
+      </>
+    );
+  }
   if (begun === undefined) return <SheetLoading />;
   return (
     <Solve
@@ -255,6 +294,7 @@ export function ModuleSheet({
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,
+        statementWidth: opened.statementWidth,
         pill: <SkillPill card={card} onTaskSkill={onTaskSkill} />,
         essay: opened.essay,
         onSolved: solved,

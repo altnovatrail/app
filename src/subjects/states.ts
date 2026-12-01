@@ -1,6 +1,6 @@
 // The states of a module's skills on its card: the state or mark of each skill is
 // what the function ./states of skill-map gives — the very rule its map draws by —,
-// so that the card and the map never part, and the card counts them: the five states of a skill
+// so that the card and the map never part, and the card counts them: the six states of a skill
 // with a verdict on its bar, in the order of the mockup's legend, and the two marks of the rest
 // beside it; and the skills the choice of a module's task skill offers. No DOM.
 import type { GetSkillMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
@@ -17,6 +17,7 @@ export const STATES = [
   "in-progress",
   "ready-to-start",
   "locked",
+  "no-tasks",
 ] as const satisfies readonly SkillStatus[];
 
 /** The marks of a skill with a rubric and of one not assessed, after the states in the legend. */
@@ -83,15 +84,36 @@ const SUGGESTED: readonly SkillStatus[] = [
 ];
 
 /**
+ * The skills of the graph with a verdict the deployment can give the profile no task of, by the first
+ * record of each in the answer of GetSkillMap, as skill-map reads it. One mastered keeps its state,
+ * so the statuses alone do not tell it, yet it is not to be chosen either.
+ */
+export function noTasksOf(
+  graph: open.SkillGraph,
+  skillMap: GetSkillMapResponse,
+): ReadonlySet<string> {
+  const first = new Map<string, boolean>();
+  for (const record of skillMap.skills) {
+    if (!first.has(record.skill)) first.set(record.skill, record.noTasks);
+  }
+  return new Set(
+    [...first]
+      .filter(([id, noTasks]) => noTasks && graph.skills[id]?.assessability === "verdict")
+      .map(([id]) => id),
+  );
+}
+
+/**
  * The skills of a module for the choice of its task skill, by its skill graph, the skills'
- * statuses and the tiers of the graph: three suggested, and every skill by its tier, a skill with
- * no tier after them.
+ * statuses, the tiers of the graph and the skills with no tasks for the profile: three suggested,
+ * none of them without tasks, and every skill by its tier, a skill with no tier after them.
  */
 export function picksOf(
   moduleId: string,
   graph: open.SkillGraph,
   statuses: ReadonlyMap<string, SkillStatus>,
   tiers: Readonly<Record<string, number>>,
+  noTasks: ReadonlySet<string> = new Set(),
 ): SkillPicks {
   const ids = [...statuses.keys()];
   // The full ID, as skill-map's fullSkillId joins it.
@@ -99,8 +121,11 @@ export function picksOf(
     skill: `${moduleId}/skill/${id}`,
     title: graph.skills[id]?.title ?? id,
     status: statuses.get(id) as SkillStatus,
+    ...(noTasks.has(id) ? { noTasks: true } : {}),
   });
-  const suggested = SUGGESTED.flatMap((state) => ids.filter((id) => statuses.get(id) === state))
+  const suggested = SUGGESTED.flatMap((state) =>
+    ids.filter((id) => statuses.get(id) === state && !noTasks.has(id)),
+  )
     .slice(0, 3)
     .map(pick);
   const by = new Map<number, string[]>();

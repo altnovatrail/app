@@ -7,6 +7,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
+import { WORDS } from "../i18n/words.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
 import "../theme/theme.css";
@@ -23,6 +24,7 @@ const NONE: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "no-tasks": 0,
   "feedback-by-criteria": 0,
   "not-assessed": 0,
 };
@@ -152,7 +154,7 @@ describe("the module page", () => {
       "Skills2in 1 tier",
       "Tasks9difficulty 1–5",
       expect.stringMatching(/^Lessons3/),
-      "ForUnder 13Grades 1–2",
+      "ForGrades 1–2",
       "LanguageRURussian",
     ]);
 
@@ -194,6 +196,41 @@ describe("the module page", () => {
     expect(on.onDisconnect).toHaveBeenCalledOnce();
     await userEvent.click(at.getByRole("button", { name: "Subjects" }));
     expect(on.onBack).toHaveBeenCalledOnce();
+  });
+
+  it("shuts Continue, with why, while the learner's own skill has no tasks for the profile, as Home's Solve", async () => {
+    const tiers = [
+      {
+        skills: [
+          {
+            skill: `${M}/skill/gaps`,
+            title: "Промежутки",
+            status: "ready-to-start" as const,
+            noTasks: true as const,
+          },
+          { skill: `${M}/skill/pairs`, title: "Пары", status: "mastered" as const },
+        ],
+      },
+    ];
+    const shut = { ...CARD, taskSkill: `${M}/skill/gaps`, picks: { suggested: [], tiers } };
+    const { on, page } = draw({ card: shut });
+    const go = within(page).getByRole("button", { name: "Continue" });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription(WORDS.en.text("home.dots-no-tasks"));
+    expect(within(page).getByText(WORDS.en.text("home.dots-no-tasks"))).toBeVisible();
+    go.click();
+    expect(on.onContinue).not.toHaveBeenCalled();
+    cleanup();
+
+    // Another skill of the learner's own, or the tutor's choice, goes on.
+    const { taskSkill: _, ...tutor } = shut;
+    for (const card of [{ ...shut, taskSkill: `${M}/skill/pairs` }, tutor]) {
+      const { page: other } = draw({ card });
+      const open = within(other).getByRole("button", { name: "Continue" });
+      expect(open).toBeEnabled();
+      expect(open).not.toHaveAccessibleDescription();
+      cleanup();
+    }
   });
 
   it("gives a module not connected no map, no states and no Disconnect, and Connect gives way to Continue", async () => {
@@ -241,6 +278,54 @@ describe("the module page", () => {
       );
     } finally {
       await browser.viewport(414, 896);
+    }
+  });
+
+  it("lays its examples and tiers as many to a row as fit, each foot and head one line under another", async () => {
+    const ids = ["a", "b", "c", "d"];
+    const read: PageParts = {
+      ...READ,
+      counts: { tasks: 12, bySkill: Object.fromEntries(ids.map((id) => [id, 3])) },
+      graph: {
+        view: {
+          tiers: ["Разминка", "Правила", "Трудные задачи", "Олимпиада"],
+          skills: Object.fromEntries(ids.map((id, n) => [id, { title: `Навык ${n + 1}` }])),
+        } as unknown as open.SkillGraph,
+        skillTiers: Object.fromEntries(ids.map((id, n) => [id, n + 1])),
+      },
+      examples: ids.slice(0, 3).map((id, n) => ({
+        task: task(`t${n}`, "Сколько столбиков?"),
+        bandId: n === 0 ? "easy" : "hard",
+        difficulty: 2,
+        skillIds: [id],
+      })),
+    };
+    const columns = (grid: Element) =>
+      getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length;
+    // The iPad in landscape, in portrait, and a phone: the examples from 280 px, the tiers from 240.
+    for (const [width, height, examples, tiers] of [
+      [1194, 834, 3, 4],
+      [834, 1194, 2, 2],
+      [414, 896, 1, 1],
+    ] as const) {
+      await browser.viewport(width, height);
+      const { page } = draw({ page: { status: "done", read } });
+      const exGrid = page.querySelector(".nt-mp-examples") as HTMLElement;
+      const tierGrid = page.querySelector(".nt-mp-tiers") as HTMLElement;
+      expect([width, columns(exGrid), columns(tierGrid)]).toEqual([width, examples, tiers]);
+      // The skill and the band above the difficulty, and a tier's number above its name.
+      const foot = exGrid.querySelector(".nt-mp-ex-foot") as HTMLElement;
+      const words = (foot.querySelector(".nt-mp-ex-words") as HTMLElement).getBoundingClientRect();
+      const difficulty = (
+        foot.querySelector(".nt-mp-diff-at") as HTMLElement
+      ).getBoundingClientRect();
+      expect(difficulty.top).toBeGreaterThanOrEqual(words.bottom);
+      const tier = within(tierGrid).getByRole("region", { name: "Трудные задачи" });
+      const number = within(tier).getByText("Tier 3").getBoundingClientRect();
+      expect(
+        within(tier).getByText("Трудные задачи").getBoundingClientRect().top,
+      ).toBeGreaterThanOrEqual(number.bottom);
+      cleanup();
     }
   });
 

@@ -20,6 +20,18 @@ export function agesOf(about: ModuleAbout): Age[] {
   return AGES.filter((age) => ages.has(age));
 }
 
+/**
+ * The age groups beyond the youngest, as the line under whom a module is for: "and 13–17", "and
+ * grown-ups", "13–17 and grown-ups"; none where there is none. The youngest stands for itself, or
+ * the module's grades stand for it.
+ */
+export function othersOf(ages: readonly Age[], words: Words): string | undefined {
+  const rest = ages.slice(1);
+  return rest.length === 0
+    ? undefined
+    : words.text(`module.also-${rest.join("-") as "teen" | "adult" | "teen-adult"}`);
+}
+
 /** A module's grades, from the lowest: "Grade 3", "Grades 1–6", "Grades 1, 3"; none without them. */
 export function gradesOf(about: ModuleAbout, words: Words, language: Language): string | undefined {
   const grades = [...new Set(about.grades)].sort((a, b) => a - b);

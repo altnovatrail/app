@@ -485,9 +485,12 @@ export const en = {
   "home.dots-mastered": "The learner solves such tasks with confidence",
   "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
   "home.dots-in-progress": "The tutor gives tasks on these skills now",
-  "home.dots-ready-to-start": "Everything the skill builds on is mastered",
+  "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
+  "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
   "home.dots-skills-hint": "The squares go from mastered to locked.",
+  "home.dots-skills-hint-no-tasks":
+    "The squares go from mastered to locked, then those that need the tutor.",
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",
@@ -530,6 +533,7 @@ export const en = {
   "home.pick-suggested": "Suggested",
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
+  "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
   /** Above "Tasks from my paper": what the half of the card opens. */
   "home.camera": "Camera",
   /** The button of "Tasks from my paper" that takes a photo or a scan of the device. */
@@ -697,6 +701,7 @@ export const en = {
   "skill-state.in-progress": "In progress",
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
+  "skill-state.no-tasks": "Needs the tutor",
   "skill-state.feedback-by-criteria": "Feedback by criteria",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */
@@ -733,6 +738,8 @@ export const en = {
   "task.not-yet": "Not yet",
   "task.unreadable": "Can't read this",
   "task.unchecked": "Not checked",
+  /** The window between Solve and the task on its sheet, under the spark of the name. */
+  "task.opening": "Getting the task ready…",
   /** Begins the same task again: a template may give another instance. */
   "task.again": "Try it again",
   "task.home": "Back to Home",
@@ -761,6 +768,8 @@ export const en = {
   "task.reading-closer": "Looking more closely…",
   /** Under "Looking more closely…". */
   "task.reading-closer-line": "The first look wasn’t sure — now a closer one.",
+  /** The screen's status, unseen, while an option tapped is checked by the key: no work is read. */
+  "task.checking-option": "Checking your answer…",
   /** Puts the card of "Not yet" away, back to the work. */
   "task.try-again": "Try again",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
@@ -846,9 +855,6 @@ export const en = {
   "next.task": "Next task",
   /** The engine chose nothing: no module connected has more to give now. */
   "next.nothing": "There is nothing more to offer for now",
-  /** Before a task begins that closes the task in progress. */
-  "next.else-confirm": "The task in progress closes, and it can't be gone back to",
-  "next.else-go": "Go on",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */
@@ -1307,7 +1313,7 @@ export const en = {
   "paper.write-first-line": "Write it with the pen on the sheet or on the task, then Check.",
   /** A task of a module with options on its tracing paper: Check with none chosen, and the one chosen. */
   "paper.choose-first": "Choose an answer first",
-  "paper.choose-first-line": "Open Answer options on the task and tap one.",
+  "paper.choose-first-line": "Tap the list button on the task and choose one.",
   "paper.chose": "You chose {text}",
   /** An essay on the sheet: Check pressed with nothing written. */
   "paper.essay-first": "Write your essay first",

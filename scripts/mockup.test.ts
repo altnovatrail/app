@@ -32,6 +32,7 @@ import {
   ringColour,
   type Shape,
   sameColour,
+  sameStyle,
   serveMockup,
   stateUrl,
   writeOut,
@@ -321,6 +322,31 @@ describe("the engines", () => {
     expect(
       disagreements({ chromium: [shape(10)], webkit: [shape(12)], firefox: [shape(7.97)] }),
     ).toEqual([]);
+  });
+
+  it("hold a style's numbers within a hundredth, as WebKit writes 16.299999px for 16.3px", () => {
+    const style = (size: string) => `rgb(255, 255, 255) 14px rgb(29, 29, 31) ${size} 600`;
+    expect(sameStyle("rgba(0, 0, 0, 0.785) 16.3px", "rgba(0, 0, 0, 0.78499999) 16.299999px")).toBe(
+      true,
+    );
+    expect(sameStyle("rgba(0, 0, 0, 0) -0.001px", "rgba(0, 0, 0, 0) 0px")).toBe(true);
+    expect(sameStyle("16.3px 600", "16.3px 700")).toBe(false);
+    expect(sameStyle("16.3px 600", "16.3em 600")).toBe(false);
+    expect(sameStyle("16.3px 600", "16.3px 600 0")).toBe(false);
+    expect(
+      disagreements({
+        chromium: [shape(10, style("16.3px"))],
+        webkit: [shape(10, style("16.299999px"))],
+      }),
+    ).toEqual([]);
+    expect(
+      disagreements({
+        chromium: [shape(10, style("16.3px"))],
+        webkit: [shape(10, style("16.25px"))],
+      }),
+    ).toEqual([
+      'webkit: button "Continue" rgb(255, 255, 255) 14px rgb(29, 29, 31) 16.25px 600, chromium rgb(255, 255, 255) 14px rgb(29, 29, 31) 16.3px 600',
+    ]);
   });
 
   it("part by a count, a box or a style", () => {
@@ -620,13 +646,23 @@ describe("in a browser", () => {
         <span>plain text</span>
         <div style="width:0;height:10px;background:red"></div>
         <div style="visibility:hidden;width:10px;height:10px;background:red"></div>
+        <input type="range" style="font-size:13px;color:rgb(1, 2, 3)">
+        <input type="CheckBox" style="font-size:13px;color:rgb(1, 2, 3)">
+        <input type="search" style="font-size:13px;color:rgb(1, 2, 3)">
       </div>`,
       async (page) => {
-        expect((await page.evaluate(readShapes)).map((s) => s.path)).toEqual([
+        const shapes = await page.evaluate(readShapes);
+        expect(shapes.map((s) => s.path)).toEqual([
           'div ""',
           'button "Pen"',
           'span "mastered skill"',
+          'input ""',
+          'input ""',
+          'input ""',
         ]);
+        expect(shapes[3]?.style).not.toMatch(/13px|rgb\(1, 2, 3\)/);
+        expect(shapes[4]?.style).not.toMatch(/13px|rgb\(1, 2, 3\)/);
+        expect(shapes[5]?.style).toMatch(/rgb\(1, 2, 3\) 13px 400$/);
       },
     );
     await draw("<p>No frame</p>", async (page) => {

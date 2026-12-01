@@ -40,10 +40,11 @@
 // picture the module's text drawn, which needs no Recognise, and with no "Add": its page is the
 // module's tasks. A task the engine gave, `module`, is one task with no counter: the pill of its
 // task skill in the counter's place, the options of its answer behind "Answer options" on the
-// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI, and
-// what it came to drawn on the option; a Check of its strokes alone — "Choose an answer first" on a
-// slot bound `choice`, whose answer is an option alone —, no ticks and no wavy line, and Next task,
-// once it is solved, the engine's. An essay of a module is
+// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI — so no
+// card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
+// a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
+// an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's. An
+// essay of a module is
 // written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
 // in the panel, where it stands marked, and Done, between Hint and Check, open once the attempt has
 // a submission, ends it by `Done`: the panel opens on the criteria of its rubric, and Next task.
@@ -91,13 +92,15 @@ import { usePens } from "../canvas/pens.ts";
 import { DebugSlot } from "../debug/slot.tsx";
 import { watched } from "../debug/watched.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { Key } from "../i18n/words.ts";
+import type { Key, Words } from "../i18n/words.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { workOf } from "../solving/attempt.ts";
 import { Hint, type HintGiven } from "../solving/Hint.tsx";
 import {
+  CardRoom,
   type CardTrack,
   HintButton,
+  type RoomCard,
   RowLine,
   VerdictCard,
   VerdictLine,
@@ -134,6 +137,7 @@ import {
   type TaskState,
   type Turn,
   taskState,
+  tracingOf,
   turnsOf,
   tutorActs,
   verdictMarks,
@@ -141,6 +145,7 @@ import {
   withChange,
   withTurn,
 } from "./solve.ts";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
 
 /** The sign of each state in the list of the tasks, and the key of the line under the name. */
 const STATES = {
@@ -205,6 +210,8 @@ export interface ModuleSide {
   readonly language: string | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
+  /** The width its statement is drawn at, px; the device's if none. */
+  readonly statementWidth?: number | undefined;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;
   /** Its attempt closed correct: what api said comes next. */
@@ -270,6 +277,16 @@ export function Solve({
   readonly onHistory?: (event: HistoryChangeEvent) => void;
 }) {
   const from: PaperSource = module === undefined ? source : "module";
+  // How large a module's statement is drawn on its paper, so that the sheet draws the options'
+  // letters as large: at the width its attempt began with, or the device's.
+  const drawnAt = module?.statementWidth;
+  const letters = useMemo(
+    () =>
+      from === "module"
+        ? { [PAPER_LETTERS]: String(statementLetters(drawnAt ?? statementWidth())) }
+        : undefined,
+    [from, drawnAt],
+  );
   const essay = module?.essay;
   // The words of a module's task are in its language, a task from paper's in the screen's.
   const api = useApi();
@@ -284,7 +301,11 @@ export function Solve({
   const element = useRef<CanvasElement>(null);
   const [asked, setAsked] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  // A work read by AI: its card says so. An option tapped goes with no work and no model reads it,
+  // so its wait has no card; the option shows it chosen.
   const [checking, setChecking] = useState(false);
+  // An option tapped whose answer is under way: the canvas rings it meanwhile.
+  const [tapping, setTapping] = useState(false);
   // The Check gone on to a later model, while it goes: the card's second step and its track.
   const [closer, setCloser] = useState<CardTrack | undefined>(undefined);
   // The attempt the Check under way was sent on, and what stops the questions of its progress.
@@ -1072,7 +1093,8 @@ export function Solve({
     if (sheet === null) return;
     if (essay !== undefined) return checkEssay(sheet);
     setPending(true);
-    setChecking(true);
+    setChecking(tap === undefined);
+    setTapping(tap !== undefined);
     setCloser(undefined);
     setFailure(undefined);
     setSaid(undefined);
@@ -1081,7 +1103,7 @@ export function Solve({
     setWavy(undefined);
     setWordsWaiting(false);
     setExplaining(false);
-    setTold("");
+    setTold(tap === undefined ? "" : words.text("task.checking-option"));
     epoch.current += 1;
     unasked.current = undefined;
     onKeep(taskId, (was) => withoutVerdict(tap === undefined ? was : { ...was, chosen: tap }));
@@ -1093,17 +1115,23 @@ export function Solve({
     const tracing = sheet.tracing;
     stopProgress.current?.();
     let live = true;
-    const stop = watchProgress(
-      (request, options) => api.attempt.getCheckProgress(request, options),
-      () =>
-        checkingOn.current === undefined ? undefined : { profileId, attemptId: checkingOn.current },
-      (step) =>
-        void trackNames(step.models, narrow).then((names) => {
-          if (!live) return;
-          setCloser({ ...step, names });
-          setTold(words.text("task.reading-closer"));
-        }),
-    );
+    // An option tapped has no reading whose progress to follow.
+    const stop =
+      tap !== undefined
+        ? () => {}
+        : watchProgress(
+            (request, options) => api.attempt.getCheckProgress(request, options),
+            () =>
+              checkingOn.current === undefined
+                ? undefined
+                : { profileId, attemptId: checkingOn.current },
+            (step) =>
+              void trackNames(step.models, narrow).then((names) => {
+                if (!live) return;
+                setCloser({ ...step, names });
+                setTold(words.text("task.reading-closer"));
+              }),
+          );
     const stopThis = () => {
       live = false;
       stop();
@@ -1246,6 +1274,8 @@ export function Solve({
         }
       } catch (reason) {
         const found = parseFailure(reason);
+        // The status said a check goes on; the failure's alert says it ended.
+        setTold("");
         setFailure(found);
         closed(found);
       } finally {
@@ -1257,6 +1287,7 @@ export function Solve({
         setCloser(undefined);
         setPending(false);
         setChecking(false);
+        setTapping(false);
         setSpent((n) => n + 1);
       }
     })();
@@ -1454,6 +1485,8 @@ export function Solve({
   // Hint waits while the rung's words are on their way, as for any request of its own.
   const busy = pending || wordsWaiting;
   const acts = tutorActs(task);
+  // Where the tracing paper lies: none for a new task, which the canvas lays and tells.
+  const placed = tracingOf(task);
   // A task solved, here or before: "Next task" is the row's own button, beside Check.
   const ahead = taskState(task) === "solved" ? after : undefined;
   // On a task of a module, the engine's next task once it is solved.
@@ -1511,15 +1544,17 @@ export function Solve({
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
             paper={paperOf(task.crop, from, module?.options?.options)}
+            {...(letters === undefined ? {} : { style: letters })}
             {...(module?.options === undefined
               ? {}
               : {
                   chosen: task.chosen,
                   optionVerdicts: task.optionVerdicts ?? module.options.options.map(() => null),
+                  optionChecking: tapping,
                   onoptiontap: onOptionTap,
                 })}
             history={task.history}
-            {...(task.tracing === undefined ? {} : { tracing: task.tracing })}
+            {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
             onhistorychange={onHistoryChange}
@@ -1682,6 +1717,15 @@ export function Solve({
             />
           )}
         </div>
+        {/* After the row, whose place it measures from, so that the row is there when it does. */}
+        {module?.options === undefined ? null : (
+          <CardRoom
+            key={taskId}
+            sheet={element}
+            row={row}
+            cards={optionCards(module.options, words)}
+          />
+        )}
       </div>
       {open ? (
         <SolveTutor
@@ -1769,4 +1813,54 @@ export function Solve({
 function withoutVerdict(task: BegunTask): BegunTask {
   const { verdict: _, checked: __, ...rest } = task;
   return rest;
+}
+
+/**
+ * The cards that may stand above the row of a task with options, whose room the tracing paper
+ * keeps clear of: "You chose" each option, with Hint and Try again, and on a slot bound `choice`,
+ * whose Check asks for an option, "Choose an answer first"; on another, whose Check reads the
+ * strokes, a reading gone on to later models with its track, "Read:" each option, no answer or
+ * several, and "Write your solution first". A card of an outcome's words is not among them.
+ */
+function optionCards(
+  options: { readonly options: readonly string[]; readonly bound: boolean },
+  words: Words,
+): RoomCard[] {
+  const hint = { word: words.text("task.hint"), link: true };
+  const again = [hint, { word: words.text("task.try-again") }];
+  const ok = [{ word: words.text("common.ok") }];
+  const said = (key: "paper.chose" | "task.read"): RoomCard[] =>
+    options.options.map((text) => ({
+      kind: "not-yet",
+      title: words.text("task.not-yet"),
+      line: words.text(key, { text }),
+      buttons: again,
+    }));
+  const missing = (kind: keyof typeof MISSING): RoomCard => ({
+    kind: "write",
+    title: words.text(MISSING[kind].title),
+    line: words.text(MISSING[kind].line),
+    buttons: ok,
+  });
+  if (options.bound) return [...said("paper.chose"), missing("choose")];
+  return [
+    ...said("paper.chose"),
+    ...said("task.read"),
+    {
+      kind: "reading",
+      title: words.text("task.reading-closer"),
+      line: words.text("task.reading-closer-line"),
+      models: 3,
+      buttons: [],
+    },
+    ...(["paper.no-answer", "paper.several"] as const).map(
+      (key): RoomCard => ({
+        kind: "write",
+        title: words.text(key),
+        line: words.text(`${key}-line`),
+        buttons: [hint, ...ok],
+      }),
+    ),
+    missing("write"),
+  ];
 }

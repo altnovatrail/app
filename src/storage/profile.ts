@@ -43,6 +43,12 @@ export interface Attempt {
   readonly task?: open.Task;
   /** How much of its work the server keeps; none before the first `PutWork` that went through. */
   readonly stored?: Stored;
+  /**
+   * The width its module's statement is drawn at, px: the device's as it began, so that the
+   * strokes on its paper lie on the same words whenever it opens; none for one begun before it was
+   * kept, drawn at the widest.
+   */
+  readonly statementWidth?: number;
   readonly changedAt: number;
 }
 
@@ -126,6 +132,15 @@ export interface PaperSent {
   readonly context: PaperSubmission;
   readonly historyLength: number;
 }
+
+/**
+ * Where canvas laid a new task's tracing paper before it laid it by the window: a task kept with
+ * work and no place of its paper had it there, and its sheet's strokes were written beside it.
+ */
+export const TRACING_BEFORE: TracingState = Object.freeze({
+  at: Object.freeze([180, 60] as const),
+  hidden: false,
+});
 
 /** The work on a task from paper, which changes as the learner writes. */
 export interface PaperWork {
