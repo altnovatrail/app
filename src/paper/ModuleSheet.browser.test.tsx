@@ -356,7 +356,7 @@ async function renderSheet(setup: Setup = {}) {
   };
   const attempts: (string | undefined)[] = [];
   const language = setup.language ?? "en";
-  render(
+  const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
@@ -372,11 +372,13 @@ async function renderSheet(setup: Setup = {}) {
         </PackagesProvider>
       </ApiProvider>,
       language,
-    ),
-  );
+    );
+  const { rerender } = render(screenOf());
   await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
-  // The screen's effects run before a tap, which comes at once with no press of the browser.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  // A tap comes at once, with no press of the browser, and the effects of the render that drew the
+  // sheet would otherwise run after it — late under load, in WebKit — and put away what the tap
+  // began. React runs a render's effects before it starts another: the same tree drawn again.
+  rerender(screenOf());
   return {
     device,
     submitted,

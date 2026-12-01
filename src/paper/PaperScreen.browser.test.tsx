@@ -641,9 +641,15 @@ it("goes from task to task by ‹, › and the list, each with its own work", as
     "aria-disabled",
     "true",
   );
-  writeOn(sheet());
-  // Where the canvas laid the paper, which the work was written beside.
-  const laid = sheet().tracing;
+  const first = sheet();
+  writeOn(first);
+  // Where the paper lies as the learner leaves the task: where the canvas laid it, which the work
+  // was written beside, or where the canvas moved it to keep it in sight once the sheet was laid
+  // out, and told — which comes after the stroke given here, under load.
+  let laid = first.tracing;
+  first.addEventListener("tracingchange", () => {
+    if (first.isConnected) laid = first.tracing;
+  });
   await userEvent.click(screen.getByRole("button", { name: "Next task" }));
   expect(await screen.findByRole("heading", { name: "Task 2" })).toBeVisible();
   expect(sheet().history).toEqual([]);

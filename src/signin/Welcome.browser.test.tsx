@@ -105,7 +105,29 @@ async function toAgree() {
 
 const painted = () => new Promise((done) => requestAnimationFrame(done));
 
+/** The width of the frame the test's window is, as the runner set it, while a test narrows it. */
+let frameWidth: string | undefined;
+
+/**
+ * The window narrowed to `width` at once, from the width `page.viewport` gave it: the test's
+ * window is a frame of the runner's page, and its width is the frame's. `page.viewport` goes
+ * through the browser's driver, some 30 ms a call in Firefox, and a frame waited for after it some
+ * 16 more: at two hundred widths a screen's run outlasts the test's time under load. A box read
+ * after the frame's width changes is laid out at the new width, styles and media queries too, as a
+ * painted frame shows it in the three engines.
+ */
+function narrowTo(width: number) {
+  const frame = window.frameElement as HTMLElement | null;
+  if (frame === null) throw new Error("the test's window is no frame");
+  frameWidth ??= frame.style.width;
+  frame.style.width = `${width}px`;
+  expect(window.innerWidth, "the window's width").toBe(width);
+}
+
 afterEach(async () => {
+  const frame = window.frameElement as HTMLElement | null;
+  if (frame !== null && frameWidth !== undefined) frame.style.width = frameWidth;
+  frameWidth = undefined;
   await page.viewport(1024, 768);
 });
 
@@ -118,10 +140,10 @@ describe("the way in as the window narrows", () => {
   it.each(steps)("%s: nothing steps from 1300 to 320", async (_, draw, settle) => {
     render(draw());
     await settle?.();
+    await page.viewport(1300, HEIGHT);
     let before: Record<string, Seen> | undefined;
     for (let width = 1300; width >= 320; width -= 5) {
-      await page.viewport(width, HEIGHT);
-      await painted();
+      narrowTo(width);
       const now = seen();
       for (const [part, { box, font }] of Object.entries(now)) {
         const was = before?.[part];
@@ -201,8 +223,7 @@ describe("the way in as the window narrows", () => {
     const first = look();
     let widest = Number.POSITIVE_INFINITY;
     for (let width = 1300; width >= 320; width -= 10) {
-      await page.viewport(width, HEIGHT);
-      await painted();
+      narrowTo(width);
       const card = element(".nt-welcome .nt-column").getBoundingClientRect();
       expect(card.width, `the card's width at ${width}`).toBeLessThanOrEqual(widest + 0.5);
       expect(look(), `the card's look at ${width}`).toEqual(first);
