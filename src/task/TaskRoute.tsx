@@ -30,6 +30,7 @@ import { usePackages } from "../packages/PackagesContext.tsx";
 import { isEssay } from "../paper/essay.ts";
 import { ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
+import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { addProfile, attemptOver, openProfile } from "../storage/profile.ts";
@@ -155,8 +156,10 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         (await addProfile(device, profileId).catch(() => undefined));
       const stored = await profile?.readAttempt(attemptId).catch(() => undefined);
       const kept = stored?.attempt.digest === digest ? stored : undefined;
+      // The statement's width the attempt began with: its strokes lie on the words drawn so.
+      const width = kept === undefined ? statementWidth() : (kept.attempt.statementWidth ?? WIDEST);
       if (profile !== undefined && kept === undefined) {
-        await profile.beginAttempt({ attemptId, digest, task });
+        await profile.beginAttempt({ attemptId, digest, task, statementWidth: width });
       }
       return {
         task,
@@ -165,6 +168,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         catalog: catalog?.view,
         profile,
         history: kept?.history ?? [],
+        statementWidth: width,
         options: start.answerOptions,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,

@@ -44,7 +44,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
@@ -56,13 +56,19 @@ import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
+import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PROGRESS_FIRST_MS } from "./progress.ts";
-import { statementPicture, statementPictureOf } from "./statement.ts";
+import {
+  PAPER_LETTERS,
+  statementPicture,
+  statementPictureOf,
+  statementWidth,
+} from "./statement.ts";
 
 beforeEach(async () => {
   await page.viewport(1194, 834);
@@ -157,6 +163,8 @@ interface Setup {
   readonly held?: Promise<void>;
   /** The language of the interface: English. */
   readonly language?: Language;
+  /** The attempt the device already keeps, begun with this width of its statement, or none. */
+  readonly kept?: { readonly statementWidth?: number };
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -173,6 +181,11 @@ async function renderSheet(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
   const task = setup.task ?? CHOICE;
+  if (setup.kept !== undefined) {
+    const profile = await addProfile(device, "p1");
+    if (profile === undefined) throw new Error("no profile");
+    await profile.beginAttempt({ attemptId: "a1", digest: D1, task, ...setup.kept });
+  }
   const submitted: SubmitWorkRequest[] = [];
   const begun: BeginAttemptRequest[] = [];
   const chosen: ChooseNextRequest[] = [];
@@ -365,6 +378,7 @@ async function renderSheet(setup: Setup = {}) {
   // The screen's effects run before a tap, which comes at once with no press of the browser.
   await new Promise((resolve) => setTimeout(resolve, 0));
   return {
+    device,
     submitted,
     begun,
     chosen,
@@ -448,6 +462,77 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
   );
   expect(wide.height).toBeGreaterThan(alone.height);
 });
+
+/** The device's screen, `width` × `height` CSS px, till the test ends. */
+function onScreen(width: number, height: number): void {
+  const across = vi.spyOn(window.screen, "width", "get").mockReturnValue(width);
+  const down = vi.spyOn(window.screen, "height", "get").mockReturnValue(height);
+  onTestFinished(() => {
+    across.mockRestore();
+    down.mockRestore();
+  });
+}
+
+it("draws a statement on a phone in a narrower column, its letters 16 px on a paper across the screen", async () => {
+  // The narrower side less the bar of tools and the gaps, at 16 px a letter of 44 px.
+  for (const [side, width] of [
+    [390, 798],
+    [414, 864],
+    [320, 640],
+    [834, 1200],
+    [1194, 1200],
+  ] as const) {
+    expect(statementWidth(side)).toBe(width);
+  }
+  const long = `${TEXT} ${TEXT}`;
+  const narrow = await createImageBitmap(await statementPicture(long, 798));
+  const wide = await createImageBitmap(await statementPicture(long, 1200));
+  expect(narrow.width).toBe(798);
+  expect(wide.width).toBe(1200);
+  // The same letters on more lines.
+  expect(narrow.height).toBeGreaterThan(wide.height);
+  // The device's narrower side, a turn of it the same.
+  onScreen(844, 390);
+  expect((await createImageBitmap(await statementPicture(TEXT))).width).toBe(798);
+});
+
+for (const [width, height, drawn, letters] of [
+  [390, 844, 798, "22.06"],
+  [1194, 834, 1200, "14.67"],
+] as const) {
+  it(`draws a module's task ${drawn} px wide on a ${width} × ${height} screen, and tells the sheet its letters`, async () => {
+    onScreen(width, height);
+    await page.viewport(width, height);
+    await renderSheet();
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(drawn);
+    expect(sheet().style.getPropertyValue(PAPER_LETTERS)).toBe(letters);
+  });
+}
+
+it("keeps the width a module's attempt began with, so that its strokes lie on the same words", async () => {
+  onScreen(390, 844);
+  await page.viewport(390, 844);
+  const { device } = await renderSheet();
+  await expect.poll(() => sheet().paper).toBeDefined();
+  const kept = await (await openProfile(device, "p1"))?.readAttempt("a1");
+  expect(kept?.attempt.statementWidth).toBe(798);
+});
+
+for (const [kept, drawn, letters] of [
+  [{ statementWidth: 864 }, 864, "20.37"],
+  [{}, 1200, "14.67"],
+] as const) {
+  it(`draws a kept attempt's statement ${drawn} px wide on a phone, as it began`, async () => {
+    onScreen(390, 844);
+    await page.viewport(390, 844);
+    await renderSheet({ kept });
+    await expect.poll(() => sheet().paper).toBeDefined();
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(drawn);
+    expect(sheet().style.getPropertyValue(PAPER_LETTERS)).toBe(letters);
+  });
+}
 
 it("draws a module's picture in the middle across, under its text at the left", async () => {
   const drawn = await createImageBitmap(

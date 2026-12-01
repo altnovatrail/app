@@ -46,6 +46,8 @@ export interface Opened {
   readonly profile: Profile | undefined;
   /** The history of writing this device keeps of the attempt. */
   readonly history: readonly HistoryEvent[];
+  /** The width its statement is drawn at, px, which the attempt began with; the device's if none. */
+  readonly statementWidth?: number;
   /** The options of its answer api gave with it, `AttemptStart.answer_options`. */
   readonly options: readonly string[];
   /** The verdicts of its last submission, as api keeps them. */
@@ -106,7 +108,7 @@ export function ModuleSheet({
   useEffect(() => {
     let live = true;
     void statementPiecesOf(task, files.media(opened.digest))
-      .then(statementPictureOf)
+      .then((pieces) => statementPictureOf(pieces, opened.statementWidth))
       .then((crop) => {
         if (!live) return;
         setBegun([
@@ -175,7 +177,16 @@ export function ModuleSheet({
       if (now === undefined || now === "") throw new Error("api began no attempt");
       current.current = now;
       if (profile !== undefined) {
-        await profile.beginAttempt({ attemptId: now, digest: opened.digest, task }).catch(() => {});
+        await profile
+          .beginAttempt({
+            attemptId: now,
+            digest: opened.digest,
+            task,
+            ...(opened.statementWidth === undefined
+              ? {}
+              : { statementWidth: opened.statementWidth }),
+          })
+          .catch(() => {});
         await profile.replaceHistory(now, was.history).catch(() => {});
       }
       setBegun((before) =>
@@ -186,7 +197,7 @@ export function ModuleSheet({
       onAttempt(now, true);
       return now;
     },
-    [api, holder, profileId, profile, opened.digest, task, onAttempt],
+    [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
   );
 
   /** Solved: the attempt is over, its work off the device and on the server while the storage is on. */
@@ -266,6 +277,7 @@ export function ModuleSheet({
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,
+        statementWidth: opened.statementWidth,
         pill: <SkillPill card={card} onTaskSkill={onTaskSkill} />,
         essay: opened.essay,
         onSolved: solved,

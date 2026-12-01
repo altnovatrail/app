@@ -145,6 +145,7 @@ import {
   withChange,
   withTurn,
 } from "./solve.ts";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
 
 /** The sign of each state in the list of the tasks, and the key of the line under the name. */
 const STATES = {
@@ -209,6 +210,8 @@ export interface ModuleSide {
   readonly language: string | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
+  /** The width its statement is drawn at, px; the device's if none. */
+  readonly statementWidth?: number | undefined;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;
   /** Its attempt closed correct: what api said comes next. */
@@ -274,6 +277,16 @@ export function Solve({
   readonly onHistory?: (event: HistoryChangeEvent) => void;
 }) {
   const from: PaperSource = module === undefined ? source : "module";
+  // How large a module's statement is drawn on its paper, so that the sheet draws the options'
+  // letters as large: at the width its attempt began with, or the device's.
+  const drawnAt = module?.statementWidth;
+  const letters = useMemo(
+    () =>
+      from === "module"
+        ? { [PAPER_LETTERS]: String(statementLetters(drawnAt ?? statementWidth())) }
+        : undefined,
+    [from, drawnAt],
+  );
   const essay = module?.essay;
   // The words of a module's task are in its language, a task from paper's in the screen's.
   const api = useApi();
@@ -1531,6 +1544,7 @@ export function Solve({
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
             paper={paperOf(task.crop, from, module?.options?.options)}
+            {...(letters === undefined ? {} : { style: letters })}
             {...(module?.options === undefined
               ? {}
               : {

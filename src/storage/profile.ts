@@ -43,6 +43,12 @@ export interface Attempt {
   readonly task?: open.Task;
   /** How much of its work the server keeps; none before the first `PutWork` that went through. */
   readonly stored?: Stored;
+  /**
+   * The width its module's statement is drawn at, px: the device's as it began, so that the
+   * strokes on its paper lie on the same words whenever it opens; none for one begun before it was
+   * kept, drawn at the widest.
+   */
+  readonly statementWidth?: number;
   readonly changedAt: number;
 }
 
