@@ -5741,16 +5741,42 @@ button.nt-card-button {
   background: var(--nt-accent-tint);
 }
 /*
+ * The room of the cards above the row, which the sheet keeps its tracing paper out of: the cards
+ * laid out unseen as the foot lays one with the tutor's panel shut, in one cell at the foot's
+ * bottom. Its own padding at the bottom is the sheet's bars', which it resolves as the sheet does.
+ */
+.nt-card-room {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  box-sizing: border-box;
+  padding-block-end: var(--novatrail-canvas-pad-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+.nt-card-room > * {
+  grid-area: 1 / 1;
+}
+.nt-card-room [data-word]::before {
+  content: attr(data-word);
+}
+/*
  * On a phone from the row's edge to its other, as a task from paper has it; where the tutor's round
  * button stands at the right, to 72 before that edge.
  */
 @media (width < 600px) {
-  .nt-task-foot > .nt-card-verdict {
+  :is(.nt-task-foot, .nt-card-room) > .nt-card-verdict {
     inline-size: auto;
     margin-inline: 0.25rem;
   }
   .nt-task-foot[data-tutor-side] > .nt-card-verdict {
     margin-inline-end: 4.5rem;
+  }
+  .nt-card-room {
+    justify-items: stretch;
   }
 }
 /*

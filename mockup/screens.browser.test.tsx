@@ -1269,12 +1269,18 @@ function panelOf(device: Device, ...regions: readonly Region[]): readonly Region
   ];
 }
 
+/**
+ * The verdict's card above the row: the foot's own, not one its room of the cards measures, laid
+ * out unseen.
+ */
+const VERDICT_CARD = ".nt-task-foot > .nt-card-verdict";
+
 /** The verdict's card, 460 wide above the row. */
 function card(why?: string): Region {
   return {
     name: "the verdict's card",
     mockup: { css: ".ph-verdict" },
-    app: { css: ".nt-card-verdict" },
+    app: { css: VERDICT_CARD },
     differs:
       why === undefined
         ? { what: ["font-size"], by: NO_TEXT }
@@ -1286,7 +1292,7 @@ function card(why?: string): Region {
 const CARD_TITLE: Region = {
   name: "the card's title",
   mockup: { css: ".ph-vtext > span:first-child" },
-  app: { css: ".nt-card-title" },
+  app: { css: `${VERDICT_CARD} .nt-card-title` },
   followsText: "start",
 };
 
@@ -3201,7 +3207,7 @@ async function checked(choose?: number) {
     // An option tapped is the answer at once, with no Check; the screen's effects run first.
     await new Promise((resolve) => setTimeout(resolve, 0));
     optionTapped(choose);
-    await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
     return;
   }
   strokeOn();
@@ -3212,7 +3218,7 @@ async function checked(choose?: number) {
     ),
   );
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
-  await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
 
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
@@ -3384,7 +3390,7 @@ const MODULE_TASKS: readonly Compared[] = [
       await checked();
       await waitFor(
         () =>
-          expect(document.querySelector(".nt-card-title")).toHaveTextContent(
+          expect(document.querySelector(`${VERDICT_CARD} .nt-card-title`)).toHaveTextContent(
             "Looking more closely…",
           ),
         { timeout: 10_000 },
@@ -3477,7 +3483,7 @@ const MODULE_TASKS: readonly Compared[] = [
     settle: async () => {
       await moduleDrawn();
       await userEvent.click(screen.getByRole("button", { name: "Check" }));
-      await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+      await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
     },
     regions: [...SHEET_ROW, card(), CARD_TITLE],
   },
@@ -3546,7 +3552,7 @@ const ROW_DONE_OPEN: Region = { ...ROW_DONE, contrast: ACCENT_TEXT };
 const CARD_DONE: Region = {
   name: "Done on the card",
   mockup: { css: '.ph-verdict button:text-is("Done")' },
-  app: { css: '.nt-card-verdict button:text-is("Done")' },
+  app: { css: `${VERDICT_CARD} button:text-is("Done")` },
   followsText: "end",
   contrast: ACCENT_TEXT,
 };
@@ -3575,7 +3581,7 @@ const CRITERIA: Region = {
 async function essayChecked() {
   await checked();
   await waitFor(() =>
-    expect(document.querySelector(".nt-card-verdict")).toHaveAttribute("data-kind", "feedback"),
+    expect(document.querySelector(VERDICT_CARD)).toHaveAttribute("data-kind", "feedback"),
   );
 }
 
@@ -3613,7 +3619,7 @@ const ESSAY_TASKS: readonly Compared[] = [
       draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
       settle: async () => {
         await essayChecked();
-        const card = document.querySelector(".nt-card-verdict") as HTMLElement;
+        const card = document.querySelector(VERDICT_CARD) as HTMLElement;
         await userEvent.click(within(card).getByRole("button", { name: "Done" }));
         await waitFor(() => expect(document.querySelector(".nt-criteria")).toBeTruthy());
       },

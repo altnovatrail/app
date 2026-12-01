@@ -49,10 +49,13 @@ import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
+import type { Language } from "../i18n/language.ts";
+import { WORDS } from "../i18n/words.ts";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import { CARD_ROOM } from "../solving/parts.tsx";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
 import { routedApi } from "../test/api.ts";
@@ -152,6 +155,8 @@ interface Setup {
   ) => MessageInitShape<typeof SubmitWorkResponseSchema>;
   /** What a Check waits on before api answers it. */
   readonly held?: Promise<void>;
+  /** The language of the interface: English. */
+  readonly language?: Language;
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -337,6 +342,7 @@ async function renderSheet(setup: Setup = {}) {
     }),
   };
   const attempts: (string | undefined)[] = [];
+  const language = setup.language ?? "en";
   render(
     inLanguage(
       <ApiProvider value={api}>
@@ -352,9 +358,10 @@ async function renderSheet(setup: Setup = {}) {
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
+      language,
     ),
   );
-  await screen.findByRole("heading", { name: "Task of the module" }, SLOW);
+  await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
   // The screen's effects run before a tap, which comes at once with no press of the browser.
   await new Promise((resolve) => setTimeout(resolve, 0));
   return {
@@ -603,6 +610,81 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(screen.queryByText("Not yet")).toBeNull();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+});
+
+/** Where the sheet's tracing paper may reach down to, client pixels: above the card's room. */
+function paperFloor(): number {
+  const element = sheet();
+  const column = element.shadowRoot?.querySelector(".column");
+  if (column === null || column === undefined) throw new Error("no column");
+  const bars = Number.parseFloat(getComputedStyle(column).paddingBottom);
+  const room = Number.parseFloat(element.style.getPropertyValue(CARD_ROOM));
+  return element.getBoundingClientRect().bottom - bars - room;
+}
+
+/** The top of the card above the row, client pixels. */
+async function cardTop(title: string): Promise<number> {
+  const card = (await screen.findByText(title)).closest(".nt-card-verdict");
+  if (card === null) throw new Error("no card");
+  return card.getBoundingClientRect().top;
+}
+
+for (const [width, height] of [
+  [1194, 834],
+  [834, 1194],
+  [390, 844],
+  [320, 640],
+] as const)
+  for (const language of ["en", "ru"] as const)
+    it(`tells the sheet the room of a card above the row, which the card that comes keeps within, at ${width} × ${height} in ${language}`, async () => {
+      await page.viewport(width, height);
+      const words = WORDS[language];
+      await renderSheet({ language, options: ["October", "December", "January 1st"] });
+      // Check with no option tapped, then a wrong option tapped: each card stands below the floor.
+      await userEvent.click(row().getByRole("button", { name: words.text("task.check") }));
+      expect(await cardTop(words.text("paper.choose-first"))).toBeGreaterThanOrEqual(
+        paperFloor() - 0.5,
+      );
+      tap(2);
+      expect(await cardTop(words.text("task.not-yet"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+      // The room's cards are no text of the page, nor any button.
+      expect(screen.getAllByText(words.text("task.not-yet"))).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: words.text("task.try-again") })).toHaveLength(1);
+    });
+
+for (const [width, height] of [
+  [1194, 834],
+  [320, 640],
+] as const)
+  it(`keeps the cards of a written answer on a task with options within the room too, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    await renderSheet({
+      task: COUNT,
+      options: ["12", "9", "10 matches in all"],
+      answer: () => ({
+        items: [
+          {
+            verdict: "not_yet",
+            answerSlots: [
+              { answerSlot: { item: 1, slot: 1 }, verdict: "not_yet", value: "10 matches in all" },
+            ],
+          },
+        ],
+        wrongAnswers: 1,
+      }),
+    });
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+    expect(await cardTop("Write your solution first")).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    writeOn(sheet());
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+    await screen.findByText("Read: 10 matches in all");
+    expect(await cardTop("Not yet")).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+  });
+
+it("tells the sheet no room of a card on a task with no options", async () => {
+  await renderSheet({ task: COUNT, options: [] });
+  expect(sheet().style.getPropertyValue(CARD_ROOM)).toBe("");
 });
 
 it("says to write first on a task whose answer is written", async () => {

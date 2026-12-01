@@ -92,13 +92,15 @@ import { usePens } from "../canvas/pens.ts";
 import { DebugSlot } from "../debug/slot.tsx";
 import { watched } from "../debug/watched.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { Key } from "../i18n/words.ts";
+import type { Key, Words } from "../i18n/words.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { workOf } from "../solving/attempt.ts";
 import { Hint, type HintGiven } from "../solving/Hint.tsx";
 import {
+  CardRoom,
   type CardTrack,
   HintButton,
+  type RoomCard,
   RowLine,
   VerdictCard,
   VerdictLine,
@@ -1696,6 +1698,15 @@ export function Solve({
             />
           )}
         </div>
+        {/* After the row, whose place it measures from, so that the row is there when it does. */}
+        {module?.options === undefined ? null : (
+          <CardRoom
+            key={taskId}
+            sheet={element}
+            row={row}
+            cards={optionCards(module.options, words)}
+          />
+        )}
       </div>
       {open ? (
         <SolveTutor
@@ -1783,4 +1794,54 @@ export function Solve({
 function withoutVerdict(task: BegunTask): BegunTask {
   const { verdict: _, checked: __, ...rest } = task;
   return rest;
+}
+
+/**
+ * The cards that may stand above the row of a task with options, whose room the tracing paper
+ * keeps clear of: "You chose" each option, with Hint and Try again, and on a slot bound `choice`,
+ * whose Check asks for an option, "Choose an answer first"; on another, whose Check reads the
+ * strokes, a reading gone on to later models with its track, "Read:" each option, no answer or
+ * several, and "Write your solution first". A card of an outcome's words is not among them.
+ */
+function optionCards(
+  options: { readonly options: readonly string[]; readonly bound: boolean },
+  words: Words,
+): RoomCard[] {
+  const hint = { word: words.text("task.hint"), link: true };
+  const again = [hint, { word: words.text("task.try-again") }];
+  const ok = [{ word: words.text("common.ok") }];
+  const said = (key: "paper.chose" | "task.read"): RoomCard[] =>
+    options.options.map((text) => ({
+      kind: "not-yet",
+      title: words.text("task.not-yet"),
+      line: words.text(key, { text }),
+      buttons: again,
+    }));
+  const missing = (kind: keyof typeof MISSING): RoomCard => ({
+    kind: "write",
+    title: words.text(MISSING[kind].title),
+    line: words.text(MISSING[kind].line),
+    buttons: ok,
+  });
+  if (options.bound) return [...said("paper.chose"), missing("choose")];
+  return [
+    ...said("paper.chose"),
+    ...said("task.read"),
+    {
+      kind: "reading",
+      title: words.text("task.reading-closer"),
+      line: words.text("task.reading-closer-line"),
+      models: 3,
+      buttons: [],
+    },
+    ...(["paper.no-answer", "paper.several"] as const).map(
+      (key): RoomCard => ({
+        kind: "write",
+        title: words.text(key),
+        line: words.text(`${key}-line`),
+        buttons: [hint, ...ok],
+      }),
+    ),
+    missing("write"),
+  ];
 }

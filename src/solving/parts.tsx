@@ -1,7 +1,7 @@
 // The parts of the screen of solving, the sheet of a task from paper, that stand apart from it:
-// the verdict's card above the row and its line in the open panel, a reading's track of models,
-// "Hint" and the line of the row.
-import { Fragment, type ReactNode } from "react";
+// the verdict's card above the row and its line in the open panel, the room a card takes there, a
+// reading's track of models, "Hint" and the line of the row.
+import { Fragment, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { Icon } from "../app/Icon.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -174,6 +174,110 @@ export function VerdictLine({
         <span className="nt-card-title">{title}</span>
         {line === undefined || line === "" ? null : <span className="nt-card-line">{line}</span>}
       </span>
+    </div>
+  );
+}
+
+/**
+ * The style property by which the sheet learns how far above its bars at the bottom a card above
+ * the row may reach: the tracing paper the element lays keeps above it.
+ */
+export const CARD_ROOM = "--novatrail-canvas-card-room";
+
+/** A card that may stand above the row, as its room measures it. */
+export interface RoomCard {
+  readonly kind: Exclude<CardKind, "grown">;
+  readonly title: string;
+  readonly line: string;
+  /** A reading's track of models, its marks the dots of an account without the debug mode. */
+  readonly models?: number;
+  /** Each button's word, and whether it is a link, as Hint is, or a button on the accent's tint. */
+  readonly buttons: readonly { readonly word: string; readonly link?: boolean }[];
+}
+
+/**
+ * The room of the cards that may stand above the row, measured before any stands there: each card
+ * laid out as `VerdictCard` lays it, unseen, at the foot's width with the tutor's panel shut, as a
+ * card stands only then, so that the tallest, the foot's gap under it and the row — taller than the
+ * sheet's bars where it wraps — give how far above the bars a card may reach. The sheet is told
+ * it: the element lays the tracing paper before a card comes, and laid again then it would move an
+ * option from under the finger that tapped it. The words are drawn by CSS from `data-word`, so
+ * that no text of the page says them twice.
+ */
+export function CardRoom({
+  sheet,
+  row,
+  cards,
+}: {
+  /** The sheet that keeps clear of the room. */
+  readonly sheet: RefObject<HTMLElement | null>;
+  /** The row the cards stand above. */
+  readonly row: RefObject<HTMLElement | null>;
+  readonly cards: readonly RoomCard[];
+}) {
+  const room = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    const place = room.current;
+    const under = row.current;
+    const foot = place?.parentElement;
+    if (element === null || place === null || under === null || foot == null) return;
+    const tell = () => {
+      const below = under.getBoundingClientRect();
+      // A row out of sight, under the phone's tutor's sheet, has no card above it either.
+      if (below.height === 0) return;
+      const tallest = Math.max(
+        ...[...place.children].map((card) => card.getBoundingClientRect().height),
+      );
+      // The room's padding is the sheet's bars, resolved as the sheet resolves them.
+      const bars = Number.parseFloat(getComputedStyle(place).paddingBlockEnd);
+      const gap = Number.parseFloat(getComputedStyle(foot).rowGap);
+      const reach = tallest + gap + element.getBoundingClientRect().bottom - below.top - bars;
+      element.style.setProperty(CARD_ROOM, `${Math.max(0, Math.ceil(reach))}px`);
+    };
+    tell();
+    const watch = new ResizeObserver(tell);
+    watch.observe(place);
+    watch.observe(under);
+    return () => {
+      watch.disconnect();
+      element.style.removeProperty(CARD_ROOM);
+    };
+  }, [sheet, row]);
+  return (
+    <div ref={room} className="nt-card-room" aria-hidden="true" inert>
+      {cards.map((card) => (
+        <div
+          key={`${card.title} ${card.line}`}
+          className="nt-card-verdict nt-glass"
+          data-kind={card.kind}
+        >
+          <span className="nt-card-sign">
+            {card.kind === "reading" ? (
+              <span className="nt-spin" />
+            ) : (
+              <Icon value={CARD_SIGNS[card.kind]} />
+            )}
+          </span>
+          <div className="nt-card-words">
+            <span className="nt-card-title" data-word={card.title} />
+            <span className="nt-card-line" data-word={card.line} />
+            {/* Every model done: no mark pulses while nobody sees it. */}
+            {card.models === undefined ? null : (
+              <ModelTrack model={card.models} models={card.models} />
+            )}
+          </div>
+          {card.buttons.map(({ word, link }) => (
+            <button
+              key={word}
+              type="button"
+              tabIndex={-1}
+              className={link === true ? "nt-card-link" : "nt-card-button"}
+              data-word={word}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
