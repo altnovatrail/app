@@ -487,7 +487,10 @@ export const en = {
   "home.dots-in-progress": "The tutor gives tasks on these skills now",
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
+  "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
   "home.dots-skills-hint": "The squares go from mastered to locked.",
+  "home.dots-skills-hint-no-tasks":
+    "The squares go from mastered to locked, then those that need the tutor.",
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",
@@ -530,6 +533,7 @@ export const en = {
   "home.pick-suggested": "Suggested",
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
+  "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
   /** Above "Tasks from my paper": what the half of the card opens. */
   "home.camera": "Camera",
   /** The button of "Tasks from my paper" that takes a photo or a scan of the device. */
@@ -697,6 +701,7 @@ export const en = {
   "skill-state.in-progress": "In progress",
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
+  "skill-state.no-tasks": "Needs the tutor",
   "skill-state.feedback-by-criteria": "Feedback by criteria",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */

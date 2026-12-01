@@ -1017,6 +1017,7 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
     "in-progress": progress,
     "ready-to-start": ready,
     locked,
+    "no-tasks": 0,
     "feedback-by-criteria": rubric,
     "not-assessed": 0,
   };
@@ -1024,13 +1025,17 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
 
 const OLYMPIAD = "novatrail/olympiad-math";
 
-/** The states of the mockup's skills by their letters: mastered, review, in progress, start, locked. */
+/**
+ * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
+ * and no tasks for the profile.
+ */
 const STATUS: Record<string, SkillStatus> = {
   m: "mastered",
   r: "time-to-review",
   p: "in-progress",
   s: "ready-to-start",
   l: "locked",
+  n: "no-tasks",
 };
 
 /** The mockup's skills of olympiad maths, tier by tier, each `title:state`. */
@@ -1060,7 +1065,12 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
     skills: list.split("|").map((each): SkillPick => {
       const [title = "", state = "s"] = each.split(":");
       const id = title.toLowerCase().replaceAll(" ", "-");
-      return { skill: `${moduleId}/skill/${id}`, title, status: STATUS[state] ?? "ready-to-start" };
+      return {
+        skill: `${moduleId}/skill/${id}`,
+        title,
+        status: STATUS[state] ?? "ready-to-start",
+        ...(state === "n" ? { noTasks: true } : {}),
+      };
     }),
   }));
   const all = grouped.flatMap((tier) => tier.skills);
@@ -1070,6 +1080,21 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
     tiers: grouped,
   };
 }
+
+/**
+ * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
+ * whose tasks the tutor alone reads, has no tasks for her, and the skills built on it are ready to
+ * start.
+ */
+const NO_TASKS_TIERS = OLYMPIAD_TIERS.map(
+  ([name, list]) =>
+    [
+      name,
+      list
+        .replace("Enumeration:p", "Enumeration:n")
+        .replace(/(Pigeonhole principle|Knights and liars|Grid figures):l/g, "$1:s"),
+    ] as const,
+);
 
 /** The mockup's two modules of the first slice: the states of their skills, the lesson each tile names. */
 const MODULES: readonly ModuleCard[] = [
@@ -1318,9 +1343,21 @@ function home() {
   return framed("home", <OwnHome />);
 }
 
+/** Juniper's Home, where olympiad maths has a skill with no tasks for her. */
+function homeNoTasks() {
+  return framed(
+    "home",
+    <OwnHome
+      modules={MODULES.map((card, i) =>
+        i === 0 ? { ...card, picks: picksOf(OLYMPIAD, NO_TASKS_TIERS) } : card,
+      )}
+    />,
+  );
+}
+
 /** Home whose modules keep the task skill chosen on them, as MySubjects has api keep it. */
-function OwnHome() {
-  const [cards, setCards] = useState(MODULES);
+function OwnHome({ modules = MODULES }: { readonly modules?: readonly ModuleCard[] }) {
+  const [cards, setCards] = useState(modules);
   return (
     <HomeScreen
       connected={cards}
@@ -1516,6 +1553,22 @@ const PICK: readonly Region[] = [
     mockup: { css: ".nt-pick-group:first-of-type button.nt-pick-chip:first-child" },
     app: { css: ".nt-pick-group:first-of-type button.nt-pick-chip:first-child" },
     differs: { what: ["background"], by: OVER_INERT },
+  },
+];
+
+/** In which tasks to solve, a skill with no tasks for the profile: its chip shut, and why under its tier. */
+const PICK_NO_TASKS: readonly Region[] = [
+  {
+    name: "the skill with no tasks, shut",
+    mockup: { css: 'button.nt-pick-chip[aria-label^="Enumeration,"]' },
+    app: { css: 'button.nt-pick-chip[aria-label^="Enumeration,"]' },
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "why, under its tier",
+    mockup: { css: ".nt-pick-why" },
+    app: { css: ".nt-pick-why" },
+    followsText: "start",
   },
 ];
 
@@ -3673,6 +3726,23 @@ const SCREENS: readonly Compared[] = [
         device === "ipad" ? PICK.map((region) => differing(region, ["x", "y"], PICK_PLACED)) : PICK,
     }),
   ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-tasks-no-tasks",
+      devices: [device],
+      draw: homeNoTasks,
+      settle: () =>
+        userEvent.click(
+          screen.getAllByRole("button", {
+            description: "Choose which tasks to solve",
+          })[0] as HTMLElement,
+        ),
+      regions:
+        device === "ipad"
+          ? [...PICK, ...PICK_NO_TASKS].map((region) => differing(region, ["x", "y"], PICK_PLACED))
+          : [...PICK, ...PICK_NO_TASKS],
+    }),
+  ),
   {
     state: "home-tasks-own",
     draw: home,
@@ -3819,6 +3889,9 @@ const SCREENS: readonly Compared[] = [
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-skill-locked", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  // A skill with no tasks for the profile: grey, its legend's line and its card are skill-map's.
+  { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
   ...ESSAY_TASKS,
   {

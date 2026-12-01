@@ -23,6 +23,7 @@ const NONE: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "no-tasks": 0,
   "feedback-by-criteria": 0,
   "not-assessed": 0,
 };

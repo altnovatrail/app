@@ -1,9 +1,10 @@
 // The choice of a module's task skill, the one of its tile on Home and of the pill on the sheet of
 // its task: the tutor's choice first, which gives the choice back, then the skills suggested, then
-// every skill of the module by its tier, each locked one shut, as on the map. The pill stands at the
-// top right of the sheet where a page from paper has its counter: the skill named, or the tutor's
-// choice, its sign green while the skill is the learner's own; it opens the same choice, under it
-// from 600 CSS px and a sheet from the bottom below.
+// every skill of the module by its tier, each locked one shut, as on the map, and each the
+// deployment gives the profile no task of, mastered or not, shut by an hourglass, with why under
+// its tier. The pill stands at the top right of the sheet where a page from paper has its counter:
+// the skill named, or the tutor's choice, its sign green while the skill is the learner's own; it
+// opens the same choice, under it from 600 CSS px and a sheet from the bottom below.
 import { useId } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
@@ -44,19 +45,22 @@ export function Picker({
     if (skill !== (own ?? "")) onTaskSkill(skill);
   };
   const chip = (pick: SkillPick) => {
-    const locked = pick.status === "locked";
+    const shut =
+      pick.noTasks === true ? "no-tasks" : pick.status === "locked" ? "locked" : undefined;
     return (
       <button
         key={pick.skill}
         type="button"
         className="nt-pick-chip"
-        aria-pressed={pick.skill === own}
-        disabled={locked}
-        {...(locked ? { "aria-label": words.text("home.pick-locked", { skill: pick.title }) } : {})}
+        aria-pressed={shut === undefined && pick.skill === own}
+        disabled={shut !== undefined}
+        {...(shut === undefined
+          ? {}
+          : { "aria-label": words.text(`home.pick-${shut}`, { skill: pick.title }) })}
         onClick={() => choose(pick.skill)}
       >
         <span {...langOf(card.language)}>{pick.title}</span>
-        {locked ? <Icon value="state-locked" /> : null}
+        {shut === undefined ? null : <Icon value={`state-${shut}`} />}
       </button>
     );
   };
@@ -94,10 +98,24 @@ export function Picker({
             {tier.name ?? words.text("subjects.tier", { tier: n + 1 })}
           </legend>
           <div className="nt-pick-chips">{tier.skills.map(chip)}</div>
+          {tier.skills.some((pick) => pick.noTasks === true) ? (
+            <span className="nt-pick-or nt-pick-why">
+              <Icon value="state-no-tasks" />
+              {words.text("home.dots-no-tasks")}
+            </span>
+          ) : null}
         </fieldset>
       ))}
     </>
   );
+}
+
+/**
+ * Whether the skill `own` of a card, chosen before, has no tasks for the profile now: Solve has
+ * nothing to ask for on it until another is chosen.
+ */
+export function ownHasNoTasks(card: ModuleCard, own: string | undefined): boolean {
+  return own !== undefined && pickOf(card.picks, own)?.noTasks === true;
 }
 
 /** The title of the skill `own` of a card, its local ID while its title is not known; none for none. */

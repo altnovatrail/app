@@ -1,12 +1,21 @@
 // The counts of a module's skills on its card: by the function ./states of skill-map, the
-// five states with a verdict and the two marks, a status the build does not know left out; and the
-// skills the choice of a module's task skill offers; a prerequisite with its tasks passed opens the
-// skill built on it, though the model has not mastered it.
+// six states with a verdict and the two marks, a status the build does not know left out; and the
+// skills the choice of a module's task skill offers; a prerequisite with its tasks passed, or with
+// no tasks for the profile, opens the skill built on it, though the model has not mastered it, and
+// a skill with no tasks is offered shut, mastered or not, and suggested never.
 import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { skillStates } from "@altnovatrail/skill-map/states";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { countsOf, dotsOf, judged, picksOf, type SkillStatus, skillCounts } from "./states.ts";
+import {
+  countsOf,
+  dotsOf,
+  judged,
+  noTasksOf,
+  picksOf,
+  type SkillStatus,
+  skillCounts,
+} from "./states.ts";
 
 describe("the states of a module's skills", () => {
   it("counts each state and mark, and leaves out one the build does not know", () => {
@@ -17,6 +26,7 @@ describe("the states of a module's skills", () => {
         ["c", "locked"],
         ["d", "feedback-by-criteria"],
         ["e", "sleeping" as SkillStatus],
+        ["f", "no-tasks"],
       ]),
     );
     expect(counts).toEqual({
@@ -25,10 +35,11 @@ describe("the states of a module's skills", () => {
       "in-progress": 0,
       "ready-to-start": 0,
       locked: 1,
+      "no-tasks": 1,
       "feedback-by-criteria": 1,
       "not-assessed": 0,
     });
-    expect(judged(counts)).toBe(3);
+    expect(judged(counts)).toBe(4);
   });
 
   it("takes the state of each skill from skill-map's rule, on the graph and the answer", () => {
@@ -88,6 +99,90 @@ describe("the states of a module's skills", () => {
 
     it("keeps it locked while they are not", () => {
       expect(statuses(false).get("posts-and-gaps")).toBe("locked");
+    });
+  });
+
+  describe("a skill the deployment gives the profile no task of", () => {
+    const graph = {
+      skills: {
+        "count-objects": { title: "Count objects", assessability: "verdict" },
+        "posts-and-gaps": {
+          title: "Posts and gaps",
+          assessability: "verdict",
+          prerequisites: ["count-objects"],
+        },
+        "taking-turns": {
+          title: "Taking turns",
+          assessability: "verdict",
+          prerequisites: ["posts-and-gaps"],
+        },
+      },
+    } as Parameters<typeof skillStates>[0];
+    const skillMap = create(GetSkillMapResponseSchema, {
+      packageDigest: "d",
+      skills: [
+        { skill: "count-objects", masteryBand: "b2", evidenceCount: 20, noTasks: true },
+        { skill: "posts-and-gaps", noTasks: true },
+        { skill: "taking-turns" },
+      ],
+    });
+    const statuses = skillStates(graph, skillMap, new Date("2026-12-01T12:00:00Z"));
+
+    it("needs the tutor, and the skill built on it is ready to start", () => {
+      expect([...statuses]).toEqual([
+        ["count-objects", "mastered"],
+        ["posts-and-gaps", "no-tasks"],
+        ["taking-turns", "ready-to-start"],
+      ]);
+      expect(dotsOf(graph, statuses).map((dot) => dot.status)).toEqual([
+        "mastered",
+        "ready-to-start",
+        "no-tasks",
+      ]);
+    });
+
+    it("is taken, as skill-map takes it, of a skill with a verdict by its first record", () => {
+      const more = {
+        skills: { ...graph.skills, essay: { title: "Essay", assessability: "rubric" } },
+      } as Parameters<typeof skillStates>[0];
+      const answer = create(GetSkillMapResponseSchema, {
+        packageDigest: "d",
+        skills: [
+          { skill: "taking-turns" },
+          { skill: "taking-turns", noTasks: true },
+          { skill: "essay", noTasks: true },
+          { skill: "posts-and-gaps", noTasks: true },
+        ],
+      });
+      expect([...noTasksOf(more, answer)]).toEqual(["posts-and-gaps"]);
+    });
+
+    it("is offered shut, mastered or not, and never suggested", () => {
+      const noTasks = noTasksOf(graph, skillMap);
+      expect([...noTasks]).toEqual(["count-objects", "posts-and-gaps"]);
+      const picks = picksOf(
+        "m",
+        graph,
+        statuses,
+        { "count-objects": 1, "posts-and-gaps": 2 },
+        noTasks,
+      );
+      expect(picks.suggested.map((pick) => pick.title)).toEqual(["Taking turns"]);
+      expect(picks.tiers.flatMap((tier) => tier.skills)).toEqual([
+        {
+          skill: "m/skill/count-objects",
+          title: "Count objects",
+          status: "mastered",
+          noTasks: true,
+        },
+        {
+          skill: "m/skill/posts-and-gaps",
+          title: "Posts and gaps",
+          status: "no-tasks",
+          noTasks: true,
+        },
+        { skill: "m/skill/taking-turns", title: "Taking turns", status: "ready-to-start" },
+      ]);
     });
   });
 });

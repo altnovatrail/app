@@ -37,7 +37,7 @@ import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import type { ModuleCard } from "./modules.ts";
-import { Picker, skillTitle } from "./SkillPick.tsx";
+import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
 import { judged, MARKS, type SkillCounts, STATES } from "./states.ts";
 
 /** The state of each square of a module's skills, in the order of the legend's states and marks. */
@@ -177,8 +177,8 @@ function KeyHere({
 
 /**
  * The squares of a module's skills on Home, and their legend: how many skills, the skill under the
- * pointer by its title and state, each state and mark with its count and what it means, the skill
- * map and "Got it".
+ * pointer by its title and state, each state and mark with its count and what it means — "needs the
+ * tutor" and a mark only where a skill has it —, the skill map and "Got it".
  */
 function SkillLegend({
   card,
@@ -231,15 +231,17 @@ function SkillLegend({
               />
             )}
             <ul className="nt-key">
-              {STATES.map((status) => (
-                <KeyRow
-                  key={status}
-                  state={status}
-                  word={words.text(`skill-state.${status}`)}
-                  count={counts[status]}
-                  line={words.text(`home.dots-${status}`)}
-                />
-              ))}
+              {STATES.filter((status) => status !== "no-tasks" || counts[status] > 0).map(
+                (status) => (
+                  <KeyRow
+                    key={status}
+                    state={status}
+                    word={words.text(`skill-state.${status}`)}
+                    count={counts[status]}
+                    line={words.text(`home.dots-${status}`)}
+                  />
+                ),
+              )}
               {MARKS.filter((status) => counts[status] > 0).map((status) => (
                 <KeyRow
                   key={status}
@@ -249,7 +251,11 @@ function SkillLegend({
                 />
               ))}
             </ul>
-            <p className="nt-key-hint">{words.text("home.dots-skills-hint")}</p>
+            <p className="nt-key-hint">
+              {words.text(
+                counts["no-tasks"] > 0 ? "home.dots-skills-hint-no-tasks" : "home.dots-skills-hint",
+              )}
+            </p>
             <div className="nt-key-acts">
               <button
                 type="button"
@@ -643,8 +649,11 @@ function TasksMode({
   const title = card.sheet === true ? words.text("home.sheet-tasks") : skillTitle(card, own);
   const solved = card.sheet === true ? card.sheetSolved : undefined;
   const next = solved?.indexOf(false) ?? -1;
-  const note =
-    card.sheet === true
+  // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Solve.
+  const shut = ownHasNoTasks(card, own);
+  const note = shut
+    ? words.text("home.dots-no-tasks")
+    : card.sheet === true
       ? solved === undefined || solved.length === 0
         ? undefined
         : [
@@ -711,7 +720,13 @@ function TasksMode({
       )}
       <div className="nt-way-foot">
         <div className="nt-way-note">{note}</div>
-        <button type="button" className="nt-way-go" aria-describedby={titleId} onClick={onSolve}>
+        <button
+          type="button"
+          className="nt-way-go"
+          aria-describedby={titleId}
+          disabled={shut}
+          onClick={onSolve}
+        >
           <span className="nt-go-sign" aria-hidden="true">
             <Icon value="play" />
           </span>

@@ -34,6 +34,7 @@ describe("Home while its subjects are read", () => {
       "in-progress": 0,
       "ready-to-start": 2,
       locked: 0,
+      "no-tasks": 0,
       "feedback-by-criteria": 0,
       "not-assessed": 0,
     };

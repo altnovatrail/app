@@ -335,7 +335,11 @@ export const ru = {
   "home.dots-in-progress": "Наставник даёт задачи на эти навыки сейчас",
   "home.dots-ready-to-start": "Навыки, на которых держится навык, пройдены",
   "home.dots-locked": "Сначала — навыки, на которых держится навык",
+  "home.dots-no-tasks":
+    "Задачи этого навыка читает наставник — для этого профиля он пока недоступен",
   "home.dots-skills-hint": "Квадратики идут от освоенных к закрытым.",
+  "home.dots-skills-hint-no-tasks":
+    "Квадратики идут от освоенных к закрытым, затем — те, где нужен наставник.",
   "home.dots-tasks": "Задачи модуля",
   "home.dots-tasks-sub": plural({
     one: "Каждый квадратик — одна задача, {count} по порядку",
@@ -369,6 +373,8 @@ export const ru = {
   "home.pick-own": "Или свой навык: задачи будут только на него",
   "home.pick-suggested": "Предложенные",
   "home.pick-locked": "{skill}: закрыт, пока не пройдены навыки, на которых он строится",
+  "home.pick-no-tasks":
+    "{skill}: задачи этого навыка читает наставник — для этого профиля он пока недоступен",
   "home.camera": "Камера",
   "home.file": "Из файла",
   "lessons.screen": "Уроки модуля",
@@ -515,6 +521,7 @@ export const ru = {
   "skill-state.in-progress": "В работе",
   "skill-state.ready-to-start": "Можно начинать",
   "skill-state.locked": "Ещё закрыт",
+  "skill-state.no-tasks": "Нужен наставник",
   "skill-state.feedback-by-criteria": "Отзыв по критериям",
   "skill-state.not-assessed": "Без оценки",
   "skillmap.title": "Карта навыков",
