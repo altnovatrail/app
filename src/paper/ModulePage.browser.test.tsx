@@ -46,7 +46,7 @@ function viewOf(id: string, text: string) {
     json: new TextEncoder().encode(
       JSON.stringify({ id, canvas: { kind: "handwriting_sheet" }, statement: [{ text }] }),
     ),
-    moduleFormatVersion: "0.5",
+    moduleFormatVersion: "0.6",
   };
 }
 

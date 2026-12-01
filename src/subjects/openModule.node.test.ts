@@ -9,7 +9,7 @@ import { goesOn, openModuleOf, openNoMore } from "./openModule.ts";
 
 const START = {
   packageDigest: "sha256:1",
-  task: { json: new Uint8Array(), moduleFormatVersion: "0.5" },
+  task: { json: new Uint8Array(), moduleFormatVersion: "0.6" },
 };
 
 function apiGiving(getOpenAttempt: () => unknown): Api {

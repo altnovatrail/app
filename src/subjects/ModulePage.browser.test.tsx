@@ -30,7 +30,7 @@ const NONE: SkillCounts = {
 };
 
 const MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: M,
   title: "Олимпиадная математика",
   tagline: "Задачи на смекалку",

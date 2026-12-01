@@ -90,7 +90,7 @@ const LEARNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym:
 
 function manifest(id: string, title: string, explanation: string, tagline?: string) {
   const json = {
-    module_format_version: "0.5",
+    module_format_version: "0.6",
     id,
     version: "1.0.0",
     title,
@@ -101,7 +101,7 @@ function manifest(id: string, title: string, explanation: string, tagline?: stri
     authors: [{ name: "The NovaTrail authors" }],
     license: "Apache-2.0",
   };
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.6" };
 }
 
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
@@ -255,7 +255,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
               attemptId: request.attemptId,
               task: {
                 json: new TextEncoder().encode(JSON.stringify(task)),
-                moduleFormatVersion: "0.5",
+                moduleFormatVersion: "0.6",
               },
               packageDigest: setup.openIn,
               skillIds: setup.openSkills ?? [],
@@ -299,7 +299,7 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
                   json: new TextEncoder().encode(
                     JSON.stringify(setup.graphs?.[request.packageDigest] ?? { skills: {} }),
                   ),
-                  moduleFormatVersion: "0.5",
+                  moduleFormatVersion: "0.6",
                 },
                 skillTiers: tiers,
               }),
@@ -600,7 +600,7 @@ describe("Subjects", () => {
         const cache = await openCache(device);
         await cache?.put(bad, "manifest", {
           json: manifest("novatrail/odd", "Odd", "en_US").json,
-          version: "0.5",
+          version: "0.6",
         });
       },
     });
@@ -817,7 +817,7 @@ describe("Subjects", () => {
         ],
         seed: async (device) => {
           const cache = await openCache(device);
-          await cache?.put(D0, "manifest", { json: MANIFESTS[D1]?.json, version: "0.5" });
+          await cache?.put(D0, "manifest", { json: MANIFESTS[D1]?.json, version: "0.6" });
         },
       },
       "ru",
