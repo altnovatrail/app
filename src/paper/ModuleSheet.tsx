@@ -13,12 +13,14 @@ import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
-import { parseFailure } from "../api/failure.ts";
+import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
+import { ProfilePill } from "../app/LearnerMenu.tsx";
 import { HOME, navigate } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
+import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
 import { useEngine } from "../next/useEngine.ts";
@@ -91,9 +93,12 @@ export function ModuleSheet({
   const moduleId = manifest?.id;
   const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
-  // The wait from Solve or Next task ends as the sheet is drawn.
+  // A statement whose picture could not be drawn, as its media did not come, and each try again.
+  const [unread, setUnread] = useState<Failure | undefined>(undefined);
+  const [tries, setTries] = useState(0);
+  // The wait from Solve or Next task ends as the sheet is drawn, or as it cannot be.
   const { begin, end } = useTaskOpening();
-  const drawn = begun !== undefined;
+  const drawn = begun !== undefined || unread !== undefined;
   useEffect(() => {
     if (drawn) end();
   }, [drawn, end]);
@@ -104,10 +109,11 @@ export function ModuleSheet({
   const current = useRef(attemptId);
   const renewKey = useRef<string | undefined>(undefined);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
     let live = true;
-    void statementPiecesOf(task, files.media(opened.digest))
+    setUnread(undefined);
+    statementPiecesOf(task, files.media(opened.digest))
       .then((pieces) => statementPictureOf(pieces, opened.statementWidth))
       .then((crop) => {
         if (!live) return;
@@ -123,11 +129,14 @@ export function ModuleSheet({
             ...judgedOf(options, opened.answers),
           },
         ]);
+      })
+      .catch((reason: unknown) => {
+        if (live) setUnread(parseFailure(reason));
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
 
   /** The task changed: each Check answered sends its context once, the device keeping it too. */
   const keep = useCallback(
@@ -260,6 +269,14 @@ export function ModuleSheet({
     [moduleId, setTaskSkill, words],
   );
 
+  if (unread !== undefined) {
+    return (
+      <>
+        <ProfilePill className="nt-home-bar" />
+        <ReadFailed failure={unread} onRetry={() => setTries((n) => n + 1)} home />
+      </>
+    );
+  }
   if (begun === undefined) return <SheetLoading />;
   return (
     <Solve

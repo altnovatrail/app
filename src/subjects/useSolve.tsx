@@ -2,7 +2,9 @@
 // opens its page of tasks; the module's attempt open goes on while the tutor chooses the skill or
 // its task trains the task skill the learner chose; else the engine gives a task of the module
 // alone, on that skill, closing the attempt open, of another module or of another skill, at once.
-// Nothing to give and a failure are a note beside the button pressed.
+// Which it is waits for the attempt's module to be read, under the wait for the task: an attempt
+// is closed only when it is known to be another's, and one whose module could not be read stays
+// open, its failure said. Nothing to give and a failure are a note beside the button pressed.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -43,35 +45,48 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
   const { views } = usePackages();
   const { words } = useLanguage();
   const open = useAttempt()?.attemptId;
-  // The module of the attempt open and its task's skills, by which Solve on its card goes on with it.
-  const [openModule, setOpenModule] = useState<OpenModule | undefined>(undefined);
+  // The module of each attempt open and its task's skills, by which Solve on its card goes on with
+  // it: read as the attempt is known, again as another is, and again on the next press after a
+  // failure.
+  const lookups = useRef(new Map<string, Promise<OpenModule | undefined>>()).current;
+  const lookUp = useCallback(
+    (attemptId: string): Promise<OpenModule | undefined> => {
+      const held = lookups.get(attemptId);
+      if (held !== undefined) return held;
+      const found = openModuleOf(api, views, profileId, attemptId).catch((reason: unknown) => {
+        lookups.delete(attemptId);
+        throw reason;
+      });
+      lookups.set(attemptId, found);
+      return found;
+    },
+    [api, views, profileId, lookups],
+  );
   useEffect(() => {
-    setOpenModule(undefined);
-    if (open === undefined) return;
-    let current = true;
-    openModuleOf(api, views, profileId, open).then(
-      (found) => {
-        if (current) setOpenModule(found);
-      },
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, views, profileId, open]);
+    lookups.clear();
+    if (open !== undefined) lookUp(open).catch(() => {});
+  }, [open, lookUp, lookups]);
 
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
   const [said, setSaid] = useState<Said | undefined>(undefined);
   const solving = useRef(false);
-  /** The engine's task among the module's alone, closing the attempt `leaving`. */
+  /**
+   * The attempt open, when the module's goes on with it, or else the engine's task among the
+   * module's alone, closing the attempt open.
+   */
   const run = useCallback(
-    (moduleId: string, leaving: string | undefined) => {
+    (card: ModuleCard, leaving: string | undefined) => {
       if (solving.current) return;
       solving.current = true;
+      const { moduleId } = card;
       setSaid(undefined);
       opening.begin();
       void (async () => {
+        const found = leaving === undefined ? undefined : await lookUp(leaving);
+        if (leaving !== undefined && goesOn(found, moduleId, card.taskSkill)) {
+          return navigate(TASK);
+        }
         const given = await choose(moduleId, leaving);
         if (given === undefined) return opening.end();
         if (givenOf(given) === "nothing") {
@@ -87,7 +102,7 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
           solving.current = false;
         });
     },
-    [choose, act, opening],
+    [lookUp, choose, act, opening],
   );
 
   const onSolve = useCallback(
@@ -95,12 +110,9 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
       if (card.sheet === true) {
         opening.begin(PAPER.screen);
         navigate(paperModuleRoute(card.moduleId));
-      } else if (open !== undefined && goesOn(openModule, card.moduleId, card.taskSkill)) {
-        opening.begin();
-        navigate(TASK);
-      } else run(card.moduleId, open);
+      } else run(card, open);
     },
-    [open, openModule, run, opening],
+    [open, run, opening],
   );
 
   const fail = useCallback(

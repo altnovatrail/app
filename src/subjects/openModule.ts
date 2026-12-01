@@ -2,9 +2,13 @@
 // it: the module's ID from its package's manifest, by `GetOpenAttempt`, which only reads, with the
 // local IDs of the task's primary skills, by which Solve goes on only with a task of the card's
 // task skill. A task from paper, which that call refuses, since only the device that holds its
-// page goes on with it, has none, nor has an attempt whose manifest did not come. No DOM.
+// page goes on with it, has none, nor has an attempt api says is closed or does not know, nor one
+// whose package has no manifest this build can read; a call that did not answer is a failure, the
+// module unknown. No DOM.
+import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Api } from "../api/client.ts";
+import { parseFailure } from "../api/failure.ts";
 import type { OpenViews } from "../packages/views.ts";
 
 /** The module of an attempt open, and the local IDs of its task's primary skills. */
@@ -13,7 +17,10 @@ export interface OpenModule {
   readonly skillIds: readonly string[];
 }
 
-/** The module of the attempt open; refuses as `GetOpenAttempt` does, but for a task from paper. */
+/**
+ * The module of the attempt open; fails as `GetOpenAttempt` and the manifest's read do, but for
+ * their answers that there is no module to go on with.
+ */
 export async function openModuleOf(
   api: Api,
   views: OpenViews,
@@ -25,15 +32,33 @@ export async function openModuleOf(
     attempt = (await api.learning.getOpenAttempt({ profileId, attemptId })).attempt;
   } catch (reason) {
     if (reason instanceof ConnectError && reason.code === Code.InvalidArgument) return undefined;
+    if (openNoMore(reason)) return undefined;
     throw reason;
   }
   const start = attempt?.start;
   if (start === undefined || start.task === undefined) {
     throw new Error("api: an open attempt without its start");
   }
-  const moduleId = (await views.get(start.packageDigest, "manifest").catch(() => undefined))?.view
-    .id;
+  const manifest = await views.get(start.packageDigest, "manifest").catch((reason: unknown) => {
+    // A manifest api refuses, or one this build cannot read, is no module the task screen opens
+    // either: there is no work here to go on with.
+    if (["refused", "stale", "invalid"].includes(parseFailure(reason).kind)) return undefined;
+    throw reason;
+  });
+  const moduleId = manifest?.view.id;
   return moduleId === undefined ? undefined : { moduleId, skillIds: start.skillIds ?? [] };
+}
+
+/**
+ * Whether a failure of `GetOpenAttempt` is api's word that the attempt is open no more — closed, or
+ * not known —, so that no work of it is lost; any other failure leaves that unknown.
+ */
+export function openNoMore(reason: unknown): boolean {
+  const failure = parseFailure(reason);
+  return (
+    failure.kind === "refused" &&
+    (failure.cause === Cause.ATTEMPT_CLOSED || failure.cause === Cause.NOT_FOUND)
+  );
 }
 
 /**

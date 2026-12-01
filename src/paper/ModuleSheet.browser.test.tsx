@@ -44,10 +44,11 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
-import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
+import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
@@ -165,6 +166,15 @@ interface Setup {
   readonly language?: Language;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number };
+  /** Solve waits for the task, whose statement's picture is not drawn the first time. */
+  readonly undrawn?: true;
+}
+
+/** Solve pressed: the wait for the task begins as the screen opens. */
+function Pressed() {
+  const { begin } = useTaskOpening();
+  useEffect(() => begin(), [begin]);
+  return null;
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -361,6 +371,7 @@ async function renderSheet(setup: Setup = {}) {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
+            {setup.undrawn ? <Pressed /> : null}
             <Task
               profileId="p1"
               attemptId="a1"
@@ -374,7 +385,11 @@ async function renderSheet(setup: Setup = {}) {
       language,
     );
   const { rerender } = render(screenOf());
-  await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
+  if (setup.undrawn) {
+    await screen.findByRole("button", { name: WORDS[language].text("boot.retry") }, SLOW);
+  } else {
+    await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
+  }
   // A tap comes at once, with no press of the browser, and the effects of the render that drew the
   // sheet would otherwise run after it — late under load, in WebKit — and put away what the tap
   // began. React runs a render's effects before it starts another: the same tree drawn again.
@@ -698,7 +713,7 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(screen.getByText("You chose October")).toBeVisible();
   // Try again puts the card away; the option stays tapped, and what it came to.
-  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await userEvent.click(screen.getByRole("button", { name: WORDS.en.text("boot.retry") }));
   expect(screen.queryByText("Not yet")).toBeNull();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
@@ -823,6 +838,34 @@ it("asks the rung's words once the panel opens, and the words after Correct, wit
   expect(corrects).toHaveLength(1);
   expect(corrects[0]?.attemptId).toBe("a1");
   expect(corrects[0]?.work).toBeUndefined();
+});
+
+it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  const drawn = vi
+    .spyOn(HTMLCanvasElement.prototype, "toBlob")
+    .mockImplementationOnce((done) => done(null));
+  onTestFinished(() => {
+    HTMLCanvasElement.prototype.toBlob = toBlob;
+  });
+  await renderSheet({ undrawn: true });
+  expect(drawn).toHaveBeenCalled();
+  await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  expect(screen.getByRole("button", { name: WORDS.en.text("task.home") })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: WORDS.en.text("boot.retry") }));
+  expect(
+    await screen.findByRole("heading", { name: WORDS.en.text("paper.module-task") }, SLOW),
+  ).toBeVisible();
+});
+
+it("measures the room of the cards of two options with the same words, each a card of its own", async () => {
+  const errors = vi.spyOn(console, "error");
+  onTestFinished(() => errors.mockRestore());
+  await renderSheet({ options: ["May", "May", "June"] });
+  const room = document.querySelector(".nt-card-room");
+  // "You chose" each option, three, and "Choose an answer first".
+  expect(room?.children).toHaveLength(4);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
 });
 
 it("goes on to the task the answer named on Next task, or asks the engine in the task skill", async () => {

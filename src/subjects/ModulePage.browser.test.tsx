@@ -7,6 +7,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
+import { WORDS } from "../i18n/words.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
 import "../theme/theme.css";
@@ -195,6 +196,41 @@ describe("the module page", () => {
     expect(on.onDisconnect).toHaveBeenCalledOnce();
     await userEvent.click(at.getByRole("button", { name: "Subjects" }));
     expect(on.onBack).toHaveBeenCalledOnce();
+  });
+
+  it("shuts Continue, with why, while the learner's own skill has no tasks for the profile, as Home's Solve", async () => {
+    const tiers = [
+      {
+        skills: [
+          {
+            skill: `${M}/skill/gaps`,
+            title: "Промежутки",
+            status: "ready-to-start" as const,
+            noTasks: true as const,
+          },
+          { skill: `${M}/skill/pairs`, title: "Пары", status: "mastered" as const },
+        ],
+      },
+    ];
+    const shut = { ...CARD, taskSkill: `${M}/skill/gaps`, picks: { suggested: [], tiers } };
+    const { on, page } = draw({ card: shut });
+    const go = within(page).getByRole("button", { name: "Continue" });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription(WORDS.en.text("home.dots-no-tasks"));
+    expect(within(page).getByText(WORDS.en.text("home.dots-no-tasks"))).toBeVisible();
+    go.click();
+    expect(on.onContinue).not.toHaveBeenCalled();
+    cleanup();
+
+    // Another skill of the learner's own, or the tutor's choice, goes on.
+    const { taskSkill: _, ...tutor } = shut;
+    for (const card of [{ ...shut, taskSkill: `${M}/skill/pairs` }, tutor]) {
+      const { page: other } = draw({ card });
+      const open = within(other).getByRole("button", { name: "Continue" });
+      expect(open).toBeEnabled();
+      expect(open).not.toHaveAccessibleDescription();
+      cleanup();
+    }
   });
 
   it("gives a module not connected no map, no states and no Disconnect, and Connect gives way to Continue", async () => {

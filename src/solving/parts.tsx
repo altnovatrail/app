@@ -246,9 +246,11 @@ export function CardRoom({
   }, [sheet, row]);
   return (
     <div ref={room} className="nt-card-room" aria-hidden="true" inert>
-      {cards.map((card) => (
+      {/* Two options of the same words have cards alike: the list is the task's, and never reordered. */}
+      {cards.map((card, index) => (
         <div
-          key={`${card.title} ${card.line}`}
+          // biome-ignore lint/suspicious/noArrayIndexKey: cards may be alike, and the list stays as it is.
+          key={index}
           className="nt-card-verdict nt-glass"
           data-kind={card.kind}
         >

@@ -855,7 +855,6 @@ export const en = {
   "next.task": "Next task",
   /** The engine chose nothing: no module connected has more to give now. */
   "next.nothing": "There is nothing more to offer for now",
-  /** Before a task begins that closes the task in progress. */
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

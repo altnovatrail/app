@@ -72,7 +72,11 @@ export function TaskOpeningProvider({ children }: { readonly children: ReactNode
   );
 }
 
-/** The window itself, once the wait passes 0.3 s; till then a clear cover that takes no second press. */
+/**
+ * The window itself, once the wait passes 0.3 s; till then a clear cover that takes no second press.
+ * Its words go into a live region there from the cover's start, outside the busy cover: one that
+ * comes with its words, or one inside a busy part, is not read by every screen reader.
+ */
 function OpeningWindow() {
   const { words } = useLanguage();
   const [long, setLong] = useState(false);
@@ -81,24 +85,29 @@ function OpeningWindow() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <div className={long ? "nt-opening nt-opening-shown" : "nt-opening"} aria-busy="true">
-      {long ? (
-        <div className="nt-opening-card" role="status">
-          <span className="nt-opening-mark" aria-hidden="true">
-            <span className="nt-opening-orbit">
-              <span className="nt-opening-dot" />
-              <span className="nt-opening-dot" />
-              <span className="nt-opening-dot" />
-            </span>
-            <span className="nt-opening-halo">
-              <span className="nt-opening-spark">
-                <Spark />
+    <>
+      <span className="nt-hidden-label" role="status">
+        {long ? words.text("task.opening") : null}
+      </span>
+      <div className={long ? "nt-opening nt-opening-shown" : "nt-opening"} aria-busy="true">
+        {long ? (
+          <div className="nt-opening-card" aria-hidden="true">
+            <span className="nt-opening-mark" aria-hidden="true">
+              <span className="nt-opening-orbit">
+                <span className="nt-opening-dot" />
+                <span className="nt-opening-dot" />
+                <span className="nt-opening-dot" />
+              </span>
+              <span className="nt-opening-halo">
+                <span className="nt-opening-spark">
+                  <Spark />
+                </span>
               </span>
             </span>
-          </span>
-          <span className="nt-opening-words">{words.text("task.opening")}</span>
-        </div>
-      ) : null}
-    </div>
+            <span className="nt-opening-words">{words.text("task.opening")}</span>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }

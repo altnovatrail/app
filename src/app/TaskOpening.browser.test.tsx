@@ -45,8 +45,12 @@ describe("the wait between Solve and the task", () => {
     act(() => wait().begin());
     const cover = document.querySelector(".nt-opening");
     expect(cover).not.toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    // The live region is there before its words, so that a screen reader reads them as they come.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("status").closest("[aria-busy]")).toBeNull();
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Готовим задачу…"));
+    expect(document.querySelector(".nt-opening-card")).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector(".nt-opening-words")).toHaveTextContent("Готовим задачу…");
     expect(getComputedStyle(cover as Element).backgroundColor).toBe("rgba(15, 18, 40, 0.28)");
     expect(document.querySelector(".nt-opening-spark svg")).toHaveAttribute("aria-hidden", "true");
     expect(getComputedStyle(document.querySelector(".nt-opening-halo") as Element).color).toBe(
@@ -77,7 +81,7 @@ describe("the wait between Solve and the task", () => {
     const wait = opened();
     act(() => wait().begin(PAPER.screen));
     act(() => navigate(PAPER));
-    await waitFor(() => expect(screen.getByRole("status")).toBeVisible());
+    await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
     act(() => navigate(TASK));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
   });

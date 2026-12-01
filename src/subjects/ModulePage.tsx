@@ -4,7 +4,8 @@
 // row holds "‹ Subjects" — "‹" and the course, for a grade's page opened from its course's page —
 // and, on a connected module with a map of its own, the skill map; a swipe from the left edge goes
 // back too. Under it the module's header — its tile, title, tagline and line, Continue and "Connected" or
-// Connect, and the profile's progress —, the facts, About the module with its techniques, the
+// Connect, and the profile's progress; Continue shut, with why, as Home's Solve, while the learner's
+// own task skill has no tasks for the profile —, the facts, About the module with its techniques, the
 // example tasks on their squared sheets with no answer, the skills by tier, Information, and on a
 // connected module "Disconnect the module", the one place a module is disconnected. A block the
 // module has no data for is not drawn; while the module is read, the shapes of the page stand. The
@@ -23,6 +24,7 @@ import { ModuleTile } from "./ModuleTile.tsx";
 import { type ModulePageView, pageOf, TECHNIQUES_SHOWN } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
 import { PageFrame } from "./PageFrame.tsx";
+import { ownHasNoTasks } from "./SkillPick.tsx";
 import type { PageRead } from "./useModulePage.ts";
 
 export interface ModulePageProps {
@@ -272,7 +274,10 @@ function PageBody({
 }) {
   const { words } = useLanguage();
   const infoId = useId();
+  const shutId = useId();
   const { card, own, grade, pending = false } = props;
+  // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Continue.
+  const shut = own && ownHasNoTasks(card, card.sheet === true ? undefined : card.taskSkill);
   // Connect on the page gives way to Continue, which takes the focus Connect had.
   const go = useRef<HTMLButtonElement>(null);
   const was = useRef(own);
@@ -306,7 +311,14 @@ function PageBody({
           <div className="nt-mp-acts">
             {own ? (
               <>
-                <button ref={go} type="button" className="nt-mp-go" onClick={props.onContinue}>
+                <button
+                  ref={go}
+                  type="button"
+                  className="nt-mp-go"
+                  disabled={shut}
+                  {...(shut ? { "aria-describedby": shutId } : {})}
+                  onClick={props.onContinue}
+                >
                   {words.text("module.continue")}
                 </button>
                 <p className="nt-mp-on nt-icon-text">
@@ -330,6 +342,11 @@ function PageBody({
             )}
             {view.progress === undefined ? null : <p className="nt-mp-progress">{view.progress}</p>}
           </div>
+          {shut ? (
+            <p id={shutId} className="nt-hint">
+              {words.text("home.dots-no-tasks")}
+            </p>
+          ) : null}
           {props.failure === undefined ? null : (
             <p role="alert" className="nt-error">
               {failureText(props.failure, words)}
