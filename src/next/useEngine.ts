@@ -4,7 +4,7 @@
 // to what a choice gives: a lesson opens in the player by `OpenLesson`, a task begins by
 // `BeginAttempt` on the task screen, and nothing stays with the screen. Both `ChooseNext` and the
 // beginning of a task close the attempt open outside a lesson for good, and once closed its work on
-// the device goes: the screen asks first. Each action has one idempotency key, the same with its
+// the device goes, sent first to the server while its storage is on: the press asks nothing. Each action has one idempotency key, the same with its
 // repeats, and only a refusal ends it; a module other than the one asked for last is another
 // action, with a key of its own. On the owner's own key both name its provider, so that api chooses by the
 // key's route and not by platform AI's quota (the contract).

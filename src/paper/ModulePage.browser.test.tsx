@@ -252,11 +252,19 @@ it("covers Home from Solve till the page of tasks is drawn, or till its beginnin
   // Whether the cover came at all: the press's round trip to the browser may outlast the cover,
   // which the page drawn takes away.
   let covered = false;
-  const watch = new MutationObserver(() => {
-    covered ||= document.querySelector(".nt-opening") !== null;
-  });
+  const seen = (records: MutationRecord[]) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (
+          node instanceof Element &&
+          (node.matches(".nt-opening") || node.querySelector(".nt-opening"))
+        )
+          covered = true;
+  };
+  const watch = new MutationObserver(seen);
   watch.observe(document.body, { childList: true, subtree: true });
   await userEvent.click(screen.getByRole("button", { name: "Solve" }));
+  seen(watch.takeRecords());
   watch.disconnect();
   expect(covered).toBe(true);
   expect(await screen.findByRole("heading", { name: "Task 1" }, SLOW)).toBeVisible();

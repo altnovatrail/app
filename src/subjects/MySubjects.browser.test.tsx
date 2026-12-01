@@ -1192,11 +1192,14 @@ describe("the tile of a module's tasks", () => {
     const same = (await tasksOf()).tasks;
     await waitFor(() => expect(held.asked).toContain("attempt a1"));
     for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
-    await userEvent.click(
-      same.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
-    );
-    await waitFor(() => expect(window.location.hash).toBe("#/task"));
-    window.location.hash = "";
+    try {
+      await userEvent.click(
+        same.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      );
+      await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    } finally {
+      window.location.hash = "";
+    }
     expect(again).not.toHaveBeenCalled();
   });
 

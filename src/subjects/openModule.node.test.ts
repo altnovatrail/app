@@ -95,8 +95,9 @@ describe("goesOn", () => {
   it("goes on with a task of the task skill alone", () => {
     expect(goesOn(open, MODULE, `${MODULE}/skill/patterns`)).toBe(true);
     expect(goesOn(open, MODULE, `${MODULE}/skill/halves`)).toBe(false);
+    // Skills api did not name are no other skill.
     expect(goesOn({ moduleId: MODULE, skillIds: [] }, MODULE, `${MODULE}/skill/patterns`)).toBe(
-      false,
+      true,
     );
   });
 });

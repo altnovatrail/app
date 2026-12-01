@@ -38,7 +38,8 @@ export async function openModuleOf(
 
 /**
  * Whether Solve on a module goes on with the attempt open: one of that module, while the tutor
- * chooses its skill or the task trains the task skill, by the skill's full ID.
+ * chooses its skill or the task trains the task skill, by the skill's full ID. An attempt whose
+ * skills api did not name goes on, rather than lose its work to a guess.
  */
 export function goesOn(
   open: OpenModule | undefined,
@@ -46,6 +47,6 @@ export function goesOn(
   taskSkill?: string,
 ): boolean {
   if (open === undefined || open.moduleId !== moduleId) return false;
-  if (taskSkill === undefined) return true;
+  if (taskSkill === undefined || open.skillIds.length === 0) return true;
   return open.skillIds.some((local) => taskSkill === `${moduleId}/skill/${local}`);
 }
