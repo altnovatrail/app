@@ -5,16 +5,23 @@
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
 // no way in. A course's card shows one grade under the course's title, its other grades behind the
-// pill of the grade, its lessons still to come by a tile shut, and explains its mark Evolving.
+// pill of the grade, its lessons still to come by a tile shut, and explains its mark Evolving. The
+// choice on a tile, counted from a map by skill-map's rule, offers a skill whose prerequisite has
+// its tasks passed though not mastered, and keeps it shut while they are not.
+import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import { create } from "@bufbuild/protobuf";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { Api } from "../api/client.ts";
+import type { OpenViews } from "../packages/views.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseFrame, HomeCard, type HomeCardProps } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
+import { countsOfModule } from "./useSkillCounts.ts";
 
 const D1 = `sha256:${"1".repeat(64)}`;
 const NONE: SkillCounts = {
@@ -373,6 +380,72 @@ describe("a module's card on Home", () => {
     expect(within(article).getByText("Feedback by criteria")).toBeVisible();
     expect(within(article).getByText(/Not available now/)).toBeVisible();
     expect(within(article).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the choice on a module's tile, by its map", () => {
+  const GRADE_1 = "novatrail/olympiad-tasks-1";
+  /** Count objects begun and not mastered, its tasks passed or not; Posts and gaps built on it. */
+  async function counted(tasksPassed: boolean): Promise<ModuleCard> {
+    const api = {
+      progress: {
+        getSkillMap: async () =>
+          create(GetSkillMapResponseSchema, {
+            packageDigest: D1,
+            skills: [{ skill: "count-objects", evidenceCount: 43, tasksPassed }],
+          }),
+      },
+    } as unknown as Api;
+    const graph = {
+      skills: {
+        "count-objects": { title: "Count objects", assessability: "verdict" },
+        "posts-and-gaps": {
+          title: "Posts and gaps",
+          assessability: "verdict",
+          prerequisites: ["count-objects"],
+        },
+      },
+    };
+    const views = {
+      get: async (_digest: string, kind: string) =>
+        kind === "skill-graph"
+          ? { view: graph, skillTiers: { "count-objects": 1, "posts-and-gaps": 2 } }
+          : undefined,
+    } as unknown as OpenViews;
+    const got = await countsOfModule(api, views, "p1", GRADE_1);
+    if (got === undefined) throw new Error("no map counted");
+    return {
+      moduleId: GRADE_1,
+      digest: D1,
+      title: "Olympiad tasks, grade 1",
+      language: "en",
+      lesson: null,
+      skills: got.counts,
+      picks: got.picks,
+      skillDots: got.dots,
+    };
+  }
+  const openPick = async () => {
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Tasks/, description: "Choose which tasks to solve" }),
+    );
+    return within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+  };
+
+  it("offers a skill whose prerequisite has its tasks passed, though not mastered", async () => {
+    const onTaskSkill = vi.fn();
+    card(await counted(true), { onTaskSkill });
+    const pick = await openPick();
+    await userEvent.click(pick.getAllByRole("button", { name: "Posts and gaps" })[0] as Element);
+    expect(onTaskSkill).toHaveBeenCalledExactlyOnceWith(`${GRADE_1}/skill/posts-and-gaps`);
+  });
+
+  it("keeps it shut while its prerequisite's tasks are not passed", async () => {
+    card(await counted(false));
+    const pick = await openPick();
+    expect(
+      pick.getByRole("button", { name: "Posts and gaps, locked until the skills it builds on" }),
+    ).toBeDisabled();
   });
 });
 

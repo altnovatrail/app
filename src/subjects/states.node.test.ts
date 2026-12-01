@@ -1,7 +1,9 @@
 // The counts of a module's skills on its card: by the function ./states of skill-map, the
 // five states with a verdict and the two marks, a status the build does not know left out; and the
-// skills the choice of a module's task skill offers.
+// skills the choice of a module's task skill offers; a prerequisite with its tasks passed opens the
+// skill built on it, though the model has not mastered it.
 import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import { skillStates } from "@altnovatrail/skill-map/states";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { countsOf, dotsOf, judged, picksOf, type SkillStatus, skillCounts } from "./states.ts";
@@ -47,6 +49,46 @@ describe("the states of a module's skills", () => {
     expect(counts["ready-to-start"]).toBe(1);
     expect(counts.locked).toBe(1);
     expect(counts["not-assessed"]).toBe(1);
+  });
+
+  describe("a prerequisite the model has not mastered, with its tasks passed or not", () => {
+    const graph = {
+      skills: {
+        "count-objects": { title: "Count objects", assessability: "verdict" },
+        "posts-and-gaps": {
+          title: "Posts and gaps",
+          assessability: "verdict",
+          prerequisites: ["count-objects"],
+        },
+      },
+    } as Parameters<typeof skillStates>[0];
+    const statuses = (tasksPassed: boolean) =>
+      skillStates(
+        graph,
+        create(GetSkillMapResponseSchema, {
+          packageDigest: "d",
+          skills: [
+            { skill: "count-objects", evidenceCount: 43, tasksPassed },
+            { skill: "posts-and-gaps" },
+          ],
+        }),
+        new Date("2026-12-01T12:00:00Z"),
+      );
+
+    it("opens the skill built on it once its tasks are passed, the prerequisite still in progress", () => {
+      const passed = statuses(true);
+      expect(passed.get("posts-and-gaps")).toBe("ready-to-start");
+      expect(passed.get("count-objects")).toBe("in-progress");
+      const picks = picksOf("m", graph, passed, {});
+      expect(picks.suggested.map((pick) => [pick.title, pick.status])).toEqual([
+        ["Count objects", "in-progress"],
+        ["Posts and gaps", "ready-to-start"],
+      ]);
+    });
+
+    it("keeps it locked while they are not", () => {
+      expect(statuses(false).get("posts-and-gaps")).toBe("locked");
+    });
   });
 });
 

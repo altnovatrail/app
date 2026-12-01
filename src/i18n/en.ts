@@ -485,7 +485,7 @@ export const en = {
   "home.dots-mastered": "The learner solves such tasks with confidence",
   "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
   "home.dots-in-progress": "The tutor gives tasks on these skills now",
-  "home.dots-ready-to-start": "Everything the skill builds on is mastered",
+  "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
   "home.dots-skills-hint": "The squares go from mastered to locked.",
   "home.dots-tasks": "The module's tasks",
