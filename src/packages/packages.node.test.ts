@@ -30,7 +30,7 @@ import { FORMATS, OpenViews } from "./views.ts";
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
-const MANIFEST = { module_format_version: "0.5", id: "probe", version: "1.0.0" };
+const MANIFEST = { module_format_version: "0.6", id: "probe", version: "1.0.0" };
 /** The manifest as a package with no tasks and no lessons gives it: its counts beside it. */
 const READ = { view: MANIFEST, skillTiers: {}, counts: { tasks: 0, bySkill: {} }, lessons: 0 };
 const TASK = {
@@ -40,7 +40,7 @@ const TASK = {
   items: [{ answer_slots: [{ binding: "anywhere" }] }],
 } as const;
 
-function view(json: unknown, version = "0.5"): MessageInitShape<typeof OpenViewSchema> {
+function view(json: unknown, version = "0.6"): MessageInitShape<typeof OpenViewSchema> {
   return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: version };
 }
 
@@ -95,7 +95,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.5"]);
+    expect(FORMATS).toEqual(["0.6"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -181,7 +181,7 @@ describe("OpenViews", () => {
         getManifest() {
           calls += 1;
           return create(GetManifestResponseSchema, {
-            manifest: { json: new Uint8Array([0x7b]), moduleFormatVersion: "0.5" },
+            manifest: { json: new Uint8Array([0x7b]), moduleFormatVersion: "0.6" },
           });
         },
       }),
@@ -222,7 +222,7 @@ describe("OpenViews of the module page", () => {
     );
     const cache = await openCache(device);
     const json = new TextEncoder().encode(JSON.stringify(MANIFEST));
-    await cache?.put(D1, "manifest", { json, version: "0.5" });
+    await cache?.put(D1, "manifest", { json, version: "0.6" });
     // A manifest kept without counts is read as it is, and the page asks for it again.
     expect(await views.get(D1, "manifest")).toEqual({ view: MANIFEST, skillTiers: {} });
     expect(calls).toBe(0);
@@ -239,13 +239,13 @@ describe("OpenViews of the module page", () => {
     expect(await views.countedManifest(D1)).toEqual(counted);
     expect(calls).toBe(1);
     // Kept with the counts of its tasks alone, it is asked again for its lessons.
-    await cache?.put(D1, "manifest", { json, version: "0.5", taskCount: 7, skillTaskCounts: {} });
+    await cache?.put(D1, "manifest", { json, version: "0.6", taskCount: 7, skillTaskCounts: {} });
     expect(await views.countedManifest(D1)).toEqual(counted);
     expect(calls).toBe(2);
   });
 
   it("gives the example tasks in their order, each read by the window of versions", async () => {
-    let version = "0.5";
+    let version = "0.6";
     const { views, stale } = await harness(({ service }) =>
       service(PackageService, {
         getExamples(request) {
@@ -286,7 +286,7 @@ describe("OpenViews.keptManifests", () => {
   it("finds the latest manifest the cache keeps of each module, with no request, in a version the build reads", async () => {
     const { views, device } = await harness(() => {});
     const cache = await openCache(device);
-    const keep = (digest: string, json: unknown, version = "0.5") =>
+    const keep = (digest: string, json: unknown, version = "0.6") =>
       cache?.put(digest, "manifest", {
         json: new TextEncoder().encode(JSON.stringify(json)),
         version,
@@ -305,7 +305,7 @@ describe("OpenViews.keptManifests", () => {
     });
     await cache?.put(`sha256:${"7".repeat(64)}`, "manifest", {
       json: new TextEncoder().encode("null"),
-      version: "0.5",
+      version: "0.6",
     });
     const kept = await views.keptManifests();
     expect(kept.get("probe")?.title).toBe("Newer");
@@ -335,7 +335,7 @@ describe("OpenViews and what the cache keeps", () => {
     const cache = await openCache(device);
     await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.3" });
     expect(await views.get(D1, "manifest")).toEqual(READ);
-    expect((await cache?.get(D1, "manifest"))?.version).toBe("0.5");
+    expect((await cache?.get(D1, "manifest"))?.version).toBe("0.6");
   });
 
   it("keeps no view of a package this tab has learnt is withdrawn", async () => {
@@ -384,7 +384,7 @@ describe("CheckPackages", () => {
       }),
     );
     const cache = await openCache(setup.device);
-    await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.5" });
+    await cache?.put(D1, "manifest", { json: new Uint8Array([1]), version: "0.6" });
     const profile = await addProfile(setup.device, "p1");
     await profile?.beginAttempt({ attemptId: "a1", digest: D2, task: TASK });
     await profile?.beginAttempt({ attemptId: "gone", digest: D3 });
@@ -459,7 +459,7 @@ describe("CheckPackages", () => {
     );
     await (await openCache(device))?.put(D1, "manifest", {
       json: new Uint8Array([1]),
-      version: "0.5",
+      version: "0.6",
     });
     const set = vi.fn();
     const checks = new PackageChecks(api, device, { set, clear: () => {} });

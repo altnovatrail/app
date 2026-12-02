@@ -35,7 +35,7 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const BEGUN = `${MATH}/lesson/patterns`;
 
 const MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: MATH,
   version: "1.0.0",
   title: "Olympiad maths",
@@ -88,7 +88,7 @@ function show(
         create(GetManifestResponseSchema, {
           manifest: {
             json: new TextEncoder().encode(JSON.stringify(MANIFEST)),
-            moduleFormatVersion: "0.5",
+            moduleFormatVersion: "0.6",
           },
         }),
     });

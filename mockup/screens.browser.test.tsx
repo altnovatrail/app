@@ -1174,7 +1174,7 @@ const OLYMPIAD_PACKAGE = {
       kind === "manifest"
         ? {
             view: {
-              module_format_version: "0.5",
+              module_format_version: "0.6",
               id: OLYMPIAD,
               version: "1.0.0",
               title: "Olympiad maths 1–6",
@@ -2032,9 +2032,9 @@ const SUBJECTS_COURSE: readonly Region[] = [
   },
 ];
 
-/** The mockup's pages of modules: their manifests in format 0.5, their skills and what api counts. */
+/** The mockup's pages of modules: their manifests in format 0.6, their skills and what api counts. */
 const OLYMPIAD_PAGE_MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: OLYMPIAD,
   title: "Olympiad maths 1–6",
   tagline: "Puzzles with one idea inside: find it, and the answer follows.",
@@ -3141,7 +3141,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.5" },
+            task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
             answerOptions: task === MONTHS ? ["October", "December", "January"] : optionsOf(task),
           },
@@ -3184,7 +3184,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
       getManifest: () => ({
         manifest: {
           json: encode({
-            module_format_version: "0.5",
+            module_format_version: "0.6",
             id: OLYMPIAD,
             version: "1.0.0",
             title: "Olympiad maths 1–6",
@@ -3194,13 +3194,13 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             authors: [{ name: "The NovaTrail authors" }],
             license: "Apache-2.0",
           }),
-          moduleFormatVersion: "0.5",
+          moduleFormatVersion: "0.6",
         },
       }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
-        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.5" },
+        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.6" },
         skillTiers: tiers,
       }),
     });

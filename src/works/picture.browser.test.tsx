@@ -3,7 +3,7 @@
 // stored work with it has the form api checks before it keeps one — the history a JSON array and
 // each context a JSON object, in UTF-8, no history length below zero, and the picture a PNG by its
 // signature (`WorkMalformed` of api's internal/learning/works.go). A synthetic task of the module
-// format 0.5: no task of a module is in the packages.
+// format 0.6: no task of a module is in the packages.
 import "@altnovatrail/canvas";
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";

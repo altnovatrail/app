@@ -82,7 +82,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -221,7 +221,7 @@ async function renderSheet(setup: Setup = {}) {
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.5" },
+            task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: D1,
             answerOptions: [...(setup.options ?? (task === CHOICE ? MONTHS : []))],
           },
@@ -335,18 +335,18 @@ async function renderSheet(setup: Setup = {}) {
       }),
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.5" } }),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.6" } }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.5",
+          moduleFormatVersion: "0.6",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.5" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.6" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });

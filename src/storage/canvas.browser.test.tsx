@@ -14,7 +14,7 @@ import { addProfile } from "./profile.ts";
 import { setAccount } from "./registry.ts";
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: "probe",
   version: "1.0.0",
   title: "Probe",

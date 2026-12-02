@@ -674,7 +674,7 @@ const MAPPED = {
           }
         : {
             view: {
-              module_format_version: "0.5",
+              module_format_version: "0.6",
               id: digest === D1 ? "example/fair-shares" : "novatrail/tables",
               version: "1.0.0",
               title: digest === D1 ? "Fair shares" : "Таблица умножения",
