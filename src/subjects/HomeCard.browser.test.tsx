@@ -1,6 +1,7 @@
 // A module's card on Home: its kind, how many are mastered, its map described by its title, a
 // square for each skill, and its two ways in — the tile of its lesson, shut while the lessons are
-// remade, and the tile of its tasks, with Solve and the choice of their skill: the
+// remade, the choice of what its squares show with Lessons shut as well, and the tile of its
+// tasks, with Solve and the choice of their skill: the
 // tutor's, the skills suggested and each tier's, a locked one shut, and the learner's own, given
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
@@ -124,6 +125,28 @@ describe("a module's card on Home", () => {
     expect(window.location.hash).toContain("novatrail");
   });
 
+  it("shows its skills in the squares, and Lessons shut under its lock while the lessons are remade", async () => {
+    const article = card(MATH);
+    const choice = within(article).getByRole("group", { name: "What the squares show" });
+    expect(within(choice).getByRole("button", { name: "Skills", pressed: true })).toBeVisible();
+    const lessons = within(choice).getByRole("button", {
+      name: "Lessons",
+      description: "The lessons are being remade",
+      pressed: false,
+    });
+    expect(lessons).toHaveAttribute("aria-disabled", "true");
+    expect(lessons.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(lessons).color).toBe("rgb(142, 142, 147)");
+    await userEvent.hover(lessons);
+    expect(
+      await screen.findByText("The lessons are being remade", { selector: ".nt-tooltip span" }),
+    ).toBeInTheDocument();
+    // Tapped, it opens nothing: the squares still show the skills. Playwright clicks no control
+    // that is aria-disabled, so the click is the DOM's.
+    lessons.click();
+    expect(within(article).getByRole("button", { name: /^All the skills/ })).toBeVisible();
+  });
+
   it("offers the tutor's choice, the skills suggested and each tier's, a locked one shut", async () => {
     const onTaskSkill = vi.fn();
     card({ ...MATH, sequential: true }, { onTaskSkill });
@@ -222,6 +245,8 @@ describe("a module's card on Home", () => {
     expect(within(article).queryByText("Adaptive")).toBeNull();
     expect(within(article).getByText("3 tasks · checked by AI")).toBeVisible();
     expect(within(article).queryByText(/mastered/)).toBeNull();
+    // Its squares are tasks, with no choice of skills or lessons.
+    expect(within(article).queryByRole("group", { name: "What the squares show" })).toBeNull();
     // A square for each task, in the page's order: solved green, the rest not yet.
     const dots = within(article).getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
     expect([...dots.querySelectorAll("i")].map((i) => i.getAttribute("data-state"))).toEqual([
@@ -837,8 +862,9 @@ describe("a course's card on Home", () => {
     const title = within(article).getByRole("heading", { name: "Olympiad tasks" });
     const mark = within(article).getByRole("button", { name: /^Evolving/ });
     expect(mark.getBoundingClientRect().top).toBeLessThan(title.getBoundingClientRect().bottom);
-    // Narrower still, the icons go to the next line together, never one by one.
-    list.style.inlineSize = "30rem";
+    // Narrower still, the icons go to the next line together, never one by one. The choice and the
+    // map have gone to a row of their own by then, which gives the title its row whole.
+    list.style.inlineSize = "26rem";
     await vi.waitFor(() =>
       expect(
         within(article)

@@ -28,6 +28,7 @@ import { ICONS, VALUES } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { navigate, SUBJECTS } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
+import { useTooltip } from "../app/Tooltip.tsx";
 import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
@@ -593,6 +594,43 @@ function langOf(language: string | undefined): { lang?: string } {
 }
 
 /**
+ * What the cells show, the skills or the lessons, before the skill map: Skills shown, and Lessons
+ * shut under its lock while the lessons are remade — in the keyboard's order still, described and
+ * its tooltip saying why; it opens nothing.
+ */
+function CellsChoice() {
+  const { words } = useLanguage();
+  const tooltip = useTooltip<HTMLButtonElement>(words.text("home.lessons-remade"));
+  const whyId = useId();
+  return (
+    <fieldset className="nt-seg" aria-label={words.text("home.cells-choice")}>
+      <button type="button" aria-pressed="true">
+        {words.text("home.cells-skills")}
+      </button>
+      {tooltip.wrap(
+        <button
+          ref={tooltip.host}
+          type="button"
+          aria-pressed="false"
+          aria-disabled="true"
+          aria-describedby={whyId}
+          onFocus={tooltip.onFocus}
+          onBlur={tooltip.onBlur}
+        >
+          <span className="nt-seg-lock" aria-hidden="true">
+            <Icon value="state-locked" />
+          </span>
+          {words.text("home.cells-lessons")}
+        </button>,
+      )}
+      <span id={whyId} hidden>
+        {words.text("home.lessons-remade")}
+      </span>
+    </fieldset>
+  );
+}
+
+/**
  * The tile of a module's lesson, shut while the lessons are remade: grey, "Lesson · Soon" over the
  * lesson's title, its row and Continue disabled, and in place of its step that the lessons are
  * being remade.
@@ -1000,6 +1038,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
           {/* A module with a current version has its map, and its ways in. */}
           {card.digest === undefined ? null : (
             <div className="nt-subject-acts">
+              {card.sheet === true ? null : <CellsChoice />}
               <IconButton
                 value="skill-map"
                 className="nt-subject-map"

@@ -511,6 +511,9 @@ export const en = {
   "home.lessons-remade": "The lessons are being remade",
   /** What the row of the lesson leads to, said beside its name: the page of the module's lessons. */
   "home.lessons-all": "Every lesson of {module}",
+  "home.cells-choice": "What the squares show",
+  "home.cells-skills": "Skills",
+  "home.cells-lessons": "Lessons",
   /** The tile of a module's tasks: its eyebrow, while the tutor chooses their skill and once the learner has. */
   "home.tasks": "Tasks",
   "home.tasks-own": "Tasks · your skill",

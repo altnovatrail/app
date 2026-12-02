@@ -2789,8 +2789,49 @@ p.nt-subject-stat {
 .nt-subject-acts {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
+  max-inline-size: 100%;
+}
+/* The choice of what the cells show: a grey track, the segment shown white and raised; Lessons shut,
+   grey under its lock, by the rule of a disabled button below. */
+.nt-seg {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0.1875rem;
+  border-radius: 1.5625rem;
+  background: #f2f2f7;
+}
+.nt-seg .nt-tip-host {
+  display: inline-flex;
+}
+.nt-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: transparent;
+  color: #3a3a3c;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.nt-seg button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow: rgb(0 0 0 / 0.14) 0 1px 3px;
+}
+.nt-seg-lock {
+  display: inline-flex;
+  font-size: 0.8125rem;
 }
 .nt-subject-acts button.nt-icon-only.nt-subject-map {
   inline-size: 2.75rem;
@@ -4765,6 +4806,10 @@ button[aria-disabled="true"] {
   background: var(--nt-grey-16);
   color: var(--nt-disabled);
   cursor: default;
+}
+/* Lessons shut in the choice of what a card's squares show: on the track's grey, with no fill of its own. */
+.nt-seg button[aria-disabled="true"] {
+  background: transparent;
 }
 /* Check, which a learner reads before the work opens it, and an essay's Done before its first
    submission, in the muted text's grey, as the mockup has them; in forced colours GrayText, as below. */

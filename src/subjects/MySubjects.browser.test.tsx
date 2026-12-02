@@ -412,7 +412,10 @@ describe("Home", () => {
     const physics = await card("Физика");
     await userEvent.click(physics.getByRole("button", { name: "Solve", description: "Физика" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(PHYSICS));
-    expect(physics.queryByRole("group")).toBeNull();
+    // No choice of the task skill opened: its one group is the choice of what the squares show.
+    expect(
+      physics.queryAllByRole("group").map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["What the squares show"]);
     expect(await physics.findByText("There is nothing more to offer for now")).toBeVisible();
   });
 
