@@ -252,7 +252,7 @@ function CardsLoading() {
                   <Sk width="2.75rem" height="2.75rem" radius="50%" />
                 </div>
               </div>
-              <Sk width="38%" height="0.5rem" radius="0.1875rem" />
+              <Sk width="9.375rem" height="1.875rem" radius="0.5rem" />
               <div className="nt-ways">
                 <ModeShapes />
               </div>

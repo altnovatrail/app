@@ -75,7 +75,7 @@ import type {
   SkillPicks,
 } from "../src/subjects/modules.ts";
 import { CatalogScreen } from "../src/subjects/SubjectsPage.tsx";
-import type { SkillCounts, SkillStatus } from "../src/subjects/states.ts";
+import type { DotTier, SkillCounts, SkillStatus } from "../src/subjects/states.ts";
 import type { PageParts } from "../src/subjects/useModulePage.ts";
 import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
@@ -1081,6 +1081,18 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
   };
 }
 
+/** A module's cells by tier, from its tiers, each named as the mockup names it, without its number. */
+function dotsFrom(tiers: readonly (readonly [string, string])[]): DotTier[] {
+  return tiers.map(([name, list], i) => ({
+    tier: i + 1,
+    name: name.replace(/^Tier \d+ · /, ""),
+    dots: list.split("|").map((each) => {
+      const [title = "", state = "s"] = each.split(":");
+      return { title, status: STATUS[state] ?? "ready-to-start" };
+    }),
+  }));
+}
+
 /**
  * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
  * whose tasks the tutor alone reads, has no tasks for her, and the skills built on it are ready to
@@ -1103,6 +1115,7 @@ const MODULES: readonly ModuleCard[] = [
     title: "Olympiad maths 1–6",
     skills: counts([14, 3, 6, 9, 13]),
     picks: picksOf(OLYMPIAD, OLYMPIAD_TIERS),
+    skillDots: dotsFrom(OLYMPIAD_TIERS),
     lesson: {
       lesson: `${OLYMPIAD}/lesson/number-patterns`,
       title: "Number patterns",
@@ -1501,8 +1514,8 @@ const HOME: readonly Region[] = [
   },
   {
     name: "its squares",
-    mockup: { css: ".nt-subject:first-child .nt-dots" },
-    app: { css: ".nt-subject:first-child .nt-dots" },
+    mockup: { css: ".nt-subject:first-child .nt-cells" },
+    app: { css: ".nt-subject:first-child .nt-cells" },
     differs: { what: ["font-size"], by: NO_TEXT },
   },
   ...TILES,
@@ -1649,7 +1662,7 @@ const HELP: readonly Region[] = [
     mockup: { css: 'div.nt-pop span:text-is("The tutor is an AI")' },
     app: { css: ".nt-help-item:first-of-type > b" },
     followsText: "start",
-    differs: { what: ["y"], by: AI_CHECKS },
+    differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
   },
   {
     name: "Privacy Policy",
