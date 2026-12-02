@@ -3341,6 +3341,156 @@ span.nt-lessons-row {
   }
 }
 /*
+ * A skill's cell, as the cognitive map draws it: its state's fill and its state's icon in the
+ * state's ink — mastered green, to review orange, in progress blue, ready to start light blue,
+ * locked grey; one with no tasks for the profile grey by a ring, one with a rubric lilac by a frame,
+ * one not assessed only its frame. Its ink on its fill holds 3:1.
+ */
+.nt-cell {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+  border-radius: 0.5rem;
+  background: #e5e5ea;
+  color: #636366;
+  font-style: normal;
+}
+.nt-cell-icon {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.nt-cell[data-state="mastered"] {
+  background: var(--nt-state-mastered);
+  color: #fff;
+}
+.nt-cell[data-state="time-to-review"] {
+  background: #ff9f0a;
+  color: #3d2400;
+}
+.nt-cell[data-state="in-progress"] {
+  background: #0a84ff;
+  color: #fff;
+}
+.nt-cell[data-state="ready-to-start"] {
+  background: #b9d7ff;
+  color: #0a4fa8;
+}
+.nt-cell[data-state="no-tasks"] {
+  border: 1.5px solid #aeaeb2;
+}
+.nt-cell[data-state="feedback-by-criteria"] {
+  border: 1.5px solid #7a2ea8;
+  background: #f7f0fc;
+  color: #7a2ea8;
+}
+.nt-cell[data-state="not-assessed"] {
+  border: 1px solid #c7c7cc;
+  background: transparent;
+}
+/* A task of the sheet: solved as a skill mastered; not yet grey with its number; the next ringed. */
+.nt-cell[data-state="solved"] {
+  background: var(--nt-state-mastered);
+  color: #fff;
+}
+.nt-cell[data-state="not-yet"] {
+  color: #3a3a3c;
+}
+.nt-cell[data-next] {
+  box-shadow: inset 0 0 0 2px var(--nt-accent);
+}
+.nt-cell-num {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1;
+}
+@media (forced-colors: active) {
+  .nt-cell {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+  /* The ring is a shadow, which forced colours drop. */
+  .nt-cell[data-next] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/*
+ * The cells of a card by tier. In one line, each tier its cells and under them its name and count,
+ * "Foundations · 4/5"; a line a tier where one line does not fit, its name and count at its start,
+ * in a column as wide as the widest name, and its cells wrapping after them.
+ */
+.nt-cells {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  column-gap: 1.125rem;
+  align-items: flex-start;
+  text-align: start;
+}
+/* A tier's name comes first, for the column of the lines; in one line it stands under its cells. */
+.nt-cells-tier {
+  display: flex;
+  flex: none;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0.4375rem;
+}
+.nt-cells-row {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-cells-name {
+  display: flex;
+  gap: 0.25rem;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.nt-cells-count b {
+  color: var(--nt-text);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cells[data-layout="line"] .nt-cells-count::before {
+  content: "· ";
+}
+.nt-cells[data-layout="wrap"] .nt-cells-tier {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-cells[data-layout="wrap"] .nt-cells-row {
+  flex-wrap: wrap;
+}
+.nt-cells[data-layout="rows"] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.875rem;
+  row-gap: 0.5rem;
+}
+.nt-cells[data-layout="rows"] .nt-cells-tier {
+  display: contents;
+}
+.nt-cells[data-layout="rows"] .nt-cells-row {
+  flex-wrap: wrap;
+}
+.nt-cells[data-layout="rows"] .nt-cells-name {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  block-size: 1.875rem;
+  color: var(--nt-text);
+  font-size: 0.8125rem;
+}
+.nt-cells[data-layout="rows"] .nt-cells-count {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+/*
  * Subjects (the mockup's `subjects`): the headings of its lists small, grey and in capitals; each
  * card its tile of 52 beside its title, the mark "Connected" and its buttons below.
  */
@@ -4478,15 +4628,21 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   color: var(--nt-text-muted);
   font-size: 1.125rem;
 }
-.nt-dots.nt-kind-dots {
+/* The cells a line of a kind's pop-over shows, at 16 with an icon of 10. */
+.nt-kind-cells {
+  display: flex;
   flex: none;
-  margin-block-start: 0.375rem;
+  gap: 0.125rem;
+  margin-block-start: 0.125rem;
 }
-.nt-kind-pop .nt-dots.nt-kind-dots i {
-  display: block;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 1.5px;
+.nt-kind-cells .nt-cell {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 0.25rem;
+}
+.nt-kind-cells .nt-cell-icon {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
 }
 .nt-kind-ok {
   align-self: flex-start;
@@ -4519,6 +4675,21 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+/* The cells' button: as tall as its cells and their names, with no target of its own to add. */
+.nt-cells-open {
+  inline-size: 100%;
+  margin-block: 0;
+}
+/* A state in the skills' legend: its cell at 20 with an icon of 12. */
+.nt-cell-sw .nt-cell {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 0.375rem;
+}
+.nt-cell-sw .nt-cell-icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
 }
 .nt-key {
   display: flex;

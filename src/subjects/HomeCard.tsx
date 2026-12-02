@@ -37,14 +37,19 @@ import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import type { ModuleCard } from "./modules.ts";
+import { Cell, SkillCells, TaskCells } from "./SkillCells.tsx";
 import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
-import { judged, MARKS, type SkillCounts, STATES } from "./states.ts";
+import { type DotTier, judged, MARKS, type SkillCounts, STATES } from "./states.ts";
 
-/** The state of each square of a module's skills, in the order of the legend's states and marks. */
-function statesOf(counts: SkillCounts): string[] {
-  return [...STATES, ...MARKS].flatMap((status) =>
-    Array.from({ length: counts[status] }, () => status),
-  );
+/** A module's skills with no map to group them: one group, by the legend's states and marks. */
+function tiersOf(counts: SkillCounts): DotTier[] {
+  return [
+    {
+      dots: [...STATES, ...MARKS].flatMap((status) =>
+        Array.from({ length: counts[status] }, () => ({ title: "", status })),
+      ),
+    },
+  ];
 }
 
 /** The squares of a module's skills, in the order of the legend's states and marks. */
@@ -86,18 +91,21 @@ function squareAt(target: EventTarget): number | undefined {
 
 /**
  * The squares of a card as a button whose pop-over, on hover and on a click or a tap, is their
- * legend: `name` names the button by what the squares hold, and the content is given the place of
- * the square last under the pointer.
+ * legend: `name` names the button by what the squares hold, `caption` draws them, given what
+ * tells the legend the square under the pointer, and the content is given the place of the square
+ * last under the pointer.
  */
 function SquaresLegend({
   name,
   label,
-  squares,
+  caption,
+  className = "nt-dots-open",
   children,
 }: {
   readonly name: string;
   readonly label: string;
-  readonly squares: readonly string[];
+  readonly caption: (point: (event: { readonly target: EventTarget }) => void) => ReactNode;
+  readonly className?: string;
   readonly children: (at: number | undefined, close: () => void) => ReactNode;
 }) {
   const [at, setAt] = useState<number | undefined>(undefined);
@@ -109,16 +117,8 @@ function SquaresLegend({
     <PopOver
       label={label}
       buttonLabel={name}
-      caption={
-        <span className="nt-dots" onPointerMove={point} onPointerDown={point}>
-          {squares.map((state, n) => (
-            // The squares stand in their order and never move: the place is the key.
-            // biome-ignore lint/suspicious/noArrayIndexKey: the place is the square
-            <i key={n} data-n={n} data-state={state} />
-          ))}
-        </span>
-      }
-      className="nt-dots-open"
+      caption={caption(point)}
+      className={className}
       popClassName="nt-kind-pop nt-dots-pop"
       hover
       onClosed={() => setAt(undefined)}
@@ -128,23 +128,37 @@ function SquaresLegend({
   );
 }
 
+/** A state in the legend: a skill's as its cell, a task's as its square. */
+function Swatch({ state, cell }: { readonly state: string; readonly cell: boolean }) {
+  return cell ? (
+    <span className="nt-cell-sw" aria-hidden="true">
+      <Cell status={state} />
+    </span>
+  ) : (
+    <span className="nt-dots nt-key-sw" aria-hidden="true">
+      <i data-state={state} />
+    </span>
+  );
+}
+
 /** A row of the legend of the squares: its square, its word, its count and what it means. */
 function KeyRow({
   state,
   word,
   count,
   line,
+  cell = false,
 }: {
   readonly state: string;
   readonly word: string;
   readonly count: number;
   readonly line?: string;
+  /** A skill's state, drawn as its cell rather than a task's square. */
+  readonly cell?: boolean;
 }) {
   return (
     <li>
-      <span className="nt-dots nt-key-sw" aria-hidden="true">
-        <i data-state={state} />
-      </span>
+      <Swatch state={state} cell={cell} />
       <span className="nt-key-word">{word}</span>
       <span className="nt-key-count">{count}</span>
       {line === undefined ? null : <span className="nt-key-line">{line}</span>}
@@ -157,16 +171,16 @@ function KeyHere({
   state,
   name,
   word,
+  cell = false,
 }: {
   readonly state: string;
   readonly name: string;
   readonly word: string;
+  readonly cell?: boolean;
 }) {
   return (
     <div className="nt-key-here">
-      <span className="nt-dots nt-key-sw" aria-hidden="true">
-        <i data-state={state} />
-      </span>
+      <Swatch state={state} cell={cell} />
       <div>
         <b>{name}</b>
         <span>{word}</span>
@@ -191,8 +205,9 @@ function SkillLegend({
   readonly grade?: number;
 }) {
   const { language, words } = useLanguage();
-  const dots = card.skillDots;
-  const squares = dots?.map((dot) => dot.status) ?? statesOf(counts);
+  const tiers = card.skillDots ?? tiersOf(counts);
+  const dots = card.skillDots?.flatMap((tier) => tier.dots);
+  const total = tiers.reduce((sum, tier) => sum + tier.dots.length, 0);
   const named = listFormat(language, { type: "unit" }).format(
     [...STATES, ...MARKS]
       .filter((status) => counts[status] > 0)
@@ -209,7 +224,8 @@ function SkillLegend({
     <SquaresLegend
       name={words.text("subjects.skills", { list: named })}
       label={title}
-      squares={squares}
+      caption={(point) => <SkillCells tiers={tiers} onPoint={point} />}
+      className="nt-dots-open nt-cells-open"
     >
       {(at, close) => {
         const here = at === undefined ? undefined : dots?.[at];
@@ -219,7 +235,7 @@ function SkillLegend({
               <div>
                 <h2 className="nt-kind-name">{title}</h2>
                 <p className="nt-kind-sub">
-                  {words.text("home.dots-skills-sub", { count: squares.length })}
+                  {words.text("home.dots-skills-sub", { count: total })}
                 </p>
               </div>
             </div>
@@ -228,6 +244,7 @@ function SkillLegend({
                 state={here.status}
                 name={here.title}
                 word={words.text(`skill-state.${here.status}`)}
+                cell
               />
             )}
             <ul className="nt-key">
@@ -239,6 +256,7 @@ function SkillLegend({
                     word={words.text(`skill-state.${status}`)}
                     count={counts[status]}
                     line={words.text(`home.dots-${status}`)}
+                    cell
                   />
                 ),
               )}
@@ -248,14 +266,11 @@ function SkillLegend({
                   state={status}
                   word={words.text(`skill-state.${status}`)}
                   count={counts[status]}
+                  cell
                 />
               ))}
             </ul>
-            <p className="nt-key-hint">
-              {words.text(
-                counts["no-tasks"] > 0 ? "home.dots-skills-hint-no-tasks" : "home.dots-skills-hint",
-              )}
-            </p>
+            <p className="nt-key-hint">{words.text("home.dots-skills-hint")}</p>
             <div className="nt-key-acts">
               <button
                 type="button"
@@ -298,7 +313,8 @@ function TaskLegend({
     <SquaresLegend
       name={words.text("home.sheet-dots", { solved: done, left: solved.length - done })}
       label={title}
-      squares={solved.map((yes) => (yes ? "solved" : "not-yet"))}
+      caption={(point) => <TaskCells solved={solved} onPoint={point} />}
+      className="nt-dots-open nt-cells-open"
     >
       {(at, close) => {
         const n = at ?? (next < 0 ? undefined : next);
@@ -319,6 +335,7 @@ function TaskLegend({
                   n: n + 1,
                 })}
                 word={words.text(solved[n] === true ? "home.dots-solved" : "home.dots-not-yet")}
+                cell
               />
             )}
             <ul className="nt-key">
@@ -327,12 +344,14 @@ function TaskLegend({
                 word={words.text("home.dots-solved")}
                 count={done}
                 line={words.text("home.dots-solved-line")}
+                cell
               />
               <KeyRow
                 state="not-yet"
                 word={words.text("home.dots-not-yet")}
                 count={solved.length - done}
                 line={words.text("home.dots-not-yet-line")}
+                cell
               />
             </ul>
             <p className="nt-key-hint">{words.text("home.dots-tasks-hint")}</p>
@@ -484,10 +503,10 @@ export function KindMark({
                     <Sign value={sign} />
                   </span>
                 ) : (
-                  <span className="nt-dots nt-kind-dots" aria-hidden="true">
+                  <span className="nt-kind-cells" aria-hidden="true">
                     {sign.map((state, n) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the squares of a line never move
-                      <i key={n} data-state={state} />
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the cells of a line never move
+                      <Cell key={n} status={state} />
                     ))}
                   </span>
                 )}
@@ -992,7 +1011,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
         </div>
         {card.counting === true ? (
           <Loading className="nt-counting">
-            <Sk width="9.375rem" height="8px" radius="2px" />
+            <Sk width="9.375rem" height="1.875rem" radius="0.5rem" />
           </Loading>
         ) : null}
         {card.sheet === true ? (

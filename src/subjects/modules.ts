@@ -11,7 +11,7 @@
 // offers for it, and the tile of its lesson. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { OpenViews } from "../packages/views.ts";
-import type { SkillCounts, SkillDot, SkillStatus } from "./states.ts";
+import type { DotTier, SkillCounts, SkillStatus } from "./states.ts";
 
 export interface ModuleCard {
   readonly moduleId: string;
@@ -33,8 +33,8 @@ export interface ModuleCard {
   readonly taskSkill?: string;
   /** Its skills as the choice of the task skill offers them, once its map has come. */
   readonly picks?: SkillPicks;
-  /** Its skills in the order of their squares, once its map has come. */
-  readonly skillDots?: readonly SkillDot[];
+  /** Its skills by tier, in the order of their cells, once its map has come. */
+  readonly skillDots?: readonly DotTier[];
   /**
    * The lesson its tile shows, once its lessons have come; null for a module with none, and for
    * one whose lessons could not be had: its card has the tile of its tasks alone.

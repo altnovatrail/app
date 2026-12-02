@@ -39,26 +39,59 @@ export function countsOf(statuses: ReadonlyMap<string, SkillStatus>): SkillCount
   return counts as SkillCounts;
 }
 
-/** A skill as its square on the card names it: its title and its state or mark. */
+/** A skill as its cell on the card names it: its title and its state or mark. */
 export interface SkillDot {
   readonly title: string;
   readonly status: SkillStatus;
 }
 
+/** A tier of a module's skills as its card groups their cells: its number and name, and its skills. */
+export interface DotTier {
+  /** Its number from 1; none for the skills without a tier. */
+  readonly tier?: number;
+  readonly name?: string;
+  readonly dots: readonly SkillDot[];
+}
+
 /**
- * The skills in the order of their squares on the card: by the legend's states and marks, and
- * within one in the order of the statuses; a status the build does not know left out, as countsOf
- * does, and a skill the graph does not name by its ID.
+ * The skills in the order of their cells on the card: by tier, as the skill map stands them, the
+ * skills without one last; within a tier in the order of the statuses, so that a skill's cell keeps
+ * its place as its state changes. A status the build does not know is left out, as countsOf does,
+ * and a skill the graph does not name goes by its ID.
  */
 export function dotsOf(
   graph: open.SkillGraph,
   statuses: ReadonlyMap<string, SkillStatus>,
-): SkillDot[] {
-  return [...STATES, ...MARKS].flatMap((status) =>
-    [...statuses]
-      .filter(([, of]) => of === status)
-      .map(([id]) => ({ title: graph.skills[id]?.title ?? id, status })),
-  );
+  tiers: Readonly<Record<string, number>>,
+): DotTier[] {
+  const known = new Set<string>([...STATES, ...MARKS]);
+  const by = new Map<number, SkillDot[]>();
+  for (const [id, status] of statuses) {
+    if (!known.has(status)) continue;
+    const tier = tiers[id] ?? Number.MAX_SAFE_INTEGER;
+    by.set(tier, [...(by.get(tier) ?? []), { title: graph.skills[id]?.title ?? id, status }]);
+  }
+  return [...by.keys()]
+    .sort((a, b) => a - b)
+    .map((tier) => {
+      const dots = by.get(tier) as SkillDot[];
+      if (tier === Number.MAX_SAFE_INTEGER) return { dots };
+      // The format numbers the tiers from 1 and names them in that order.
+      const name = graph.tiers?.[tier - 1];
+      return name === undefined ? { tier, dots } : { tier, name, dots };
+    });
+}
+
+/** How many skills are mastered, those to review among them, of those with a verdict. */
+export function doneOf(dots: readonly SkillDot[]): {
+  readonly done: number;
+  readonly judged: number;
+} {
+  const verdict = new Set<string>(STATES);
+  return {
+    done: dots.filter((dot) => dot.status === "mastered" || dot.status === "time-to-review").length,
+    judged: dots.filter((dot) => verdict.has(dot.status)).length,
+  };
 }
 
 /** The counts of a module's skills by its skill graph and the answer of GetSkillMap, at a time. */

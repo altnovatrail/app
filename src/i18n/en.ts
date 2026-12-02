@@ -488,9 +488,7 @@ export const en = {
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
   "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
-  "home.dots-skills-hint": "The squares go from mastered to locked.",
-  "home.dots-skills-hint-no-tasks":
-    "The squares go from mastered to locked, then those that need the tutor.",
+  "home.dots-skills-hint": "The squares go by the tiers of the skill map, the first one first.",
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",

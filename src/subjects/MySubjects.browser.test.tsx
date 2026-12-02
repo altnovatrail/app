@@ -1046,18 +1046,23 @@ describe("the states of the skills", () => {
     const math = await card("Olympiad maths");
     // On Home the squares are the button of their legend.
     const dots = await math.findByRole("button", { name: ALL_STATES });
-    // A square for each skill in the colour of its state, in the order of the legend.
+    // A cell for each skill in the colour of its state, by tier: Counting, Halves, Days and
+    // cycles and Wording; Patterns; Sums of rows.
     const squares = [...dots.querySelectorAll("i")] as HTMLElement[];
     expect(squares.map((square) => square.dataset.state)).toEqual([
       "mastered",
       "time-to-review",
-      "in-progress",
       "ready-to-start",
-      "locked",
       "feedback-by-criteria",
+      "in-progress",
+      "locked",
     ]);
     expect(getComputedStyle(squares[0] as HTMLElement).backgroundColor).toBe("rgb(48, 161, 78)");
-    expect(getComputedStyle(dots.querySelector(".nt-dots") as Element).columnGap).toBe("2px");
+    expect([...dots.querySelectorAll(".nt-cells-name")].map((n) => n.textContent)).toEqual([
+      "Tier 12/3",
+      "Tier 20/1",
+      "Tier 30/1",
+    ]);
     expect(math.getByText("Adaptive")).toBeVisible();
     expect(math.getByText("2 of 5 mastered")).toBeVisible();
     expect(asked).toContain(`map ${MATH} 1`);

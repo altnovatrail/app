@@ -292,7 +292,7 @@ describe("a module's card on Home", () => {
     }
     // Its squares in the colours of their states, as the card's.
     expect(
-      [...fixed.querySelectorAll(".nt-kind-dots i")].map(
+      [...fixed.querySelectorAll(".nt-kind-cells .nt-cell")].map(
         (i) => getComputedStyle(i).backgroundColor,
       ),
     ).toEqual(["rgb(48, 161, 78)", "rgb(48, 161, 78)", "rgb(229, 229, 234)"]);
@@ -307,13 +307,35 @@ describe("a module's card on Home", () => {
       ...MATH,
       skills: { ...NONE, mastered: 1, "in-progress": 1, locked: 1, "not-assessed": 1 },
       skillDots: [
-        { title: "Pairs", status: "mastered" },
-        { title: "Counting gaps", status: "in-progress" },
-        { title: "Towers", status: "locked" },
-        { title: "A proof", status: "not-assessed" },
+        {
+          tier: 1,
+          name: "Foundations",
+          dots: [
+            { title: "Pairs", status: "mastered" },
+            { title: "Counting gaps", status: "in-progress" },
+          ],
+        },
+        {
+          tier: 2,
+          name: "Rules",
+          dots: [
+            { title: "Towers", status: "locked" },
+            { title: "A proof", status: "not-assessed" },
+          ],
+        },
       ],
     });
     const squares = screen.getByRole("button", { name: /^All the skills: / });
+    // A cell a skill, with its state's icon, by tier, each tier's name and its mastered of those
+    // with a verdict under its cells, in one line while it fits.
+    const cells = squares.querySelector(".nt-cells") as HTMLElement;
+    expect(cells.dataset.layout).toBe("line");
+    expect([...squares.querySelectorAll(".nt-cells-name")].map((n) => n.textContent)).toEqual([
+      "Foundations1/2",
+      "Rules0/1",
+    ]);
+    expect(getComputedStyle(squares.querySelector(".nt-cell") as Element).width).toBe("30px");
+    expect(squares.querySelectorAll(".nt-cell svg")).toHaveLength(3);
     await userEvent.hover(squares.querySelectorAll("i")[1] as Element);
     const legend = await screen.findByRole("dialog", { name: "The module's skills" });
     expect(legend.matches(":modal")).toBe(false);
@@ -338,7 +360,11 @@ describe("a module's card on Home", () => {
     expect(
       within(rows[4] as HTMLElement).getByText("The skills it builds on come first"),
     ).toBeVisible();
-    expect(within(legend).getByText("The squares go from mastered to locked.")).toBeVisible();
+    expect(
+      within(legend).getByText(
+        "The squares go by the tiers of the skill map, the first one first.",
+      ),
+    ).toBeVisible();
     await userEvent.click(within(legend).getByRole("button", { name: "Skill map" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.hash).toContain("novatrail");
@@ -348,6 +374,13 @@ describe("a module's card on Home", () => {
     const onSolve = vi.fn();
     card({ ...MATH, sheet: true, sheetSolved: [true, false, false] }, { onSolve });
     const squares = screen.getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
+    // A cell a task, in the page's order: solved with a tick, not yet by its number, the next ringed.
+    const cells = [...squares.querySelectorAll<HTMLElement>(".nt-cell")];
+    expect(cells.map((cell) => cell.textContent)).toEqual(["", "2", "3"]);
+    expect(getComputedStyle(cells[1] as Element).fontStyle).toBe("normal");
+    expect(cells[0]?.querySelector("svg")).not.toBeNull();
+    expect(cells.map((cell) => cell.hasAttribute("data-next"))).toEqual([false, true, false]);
+    expect(getComputedStyle(cells[1] as Element).boxShadow).toContain("rgb(0, 113, 227)");
     squares.focus();
     await userEvent.keyboard("{Enter}");
     const legend = await screen.findByRole("dialog", { name: "The module's tasks" });
@@ -500,7 +533,7 @@ describe("the choice on a module's tile, by its map", () => {
       expect(onTaskSkill).toHaveBeenCalledExactlyOnceWith(`${GRADE_1}/skill/taking-turns`);
     });
 
-    it("is a grey square with a ring, and a row of the legend after Locked that says why", async () => {
+    it("is a grey cell with a ring and an hourglass, and a row of the legend after Locked that says why", async () => {
       card(await noTasks());
       const squares = screen.getByRole("button", { name: /^All the skills: / });
       expect(squares).toHaveAccessibleName(
@@ -509,7 +542,12 @@ describe("the choice on a module's tile, by its map", () => {
       const square = squares.querySelector('i[data-state="no-tasks"]') as HTMLElement;
       const style = getComputedStyle(square);
       expect(style.backgroundColor).toBe("rgb(229, 229, 234)");
-      expect(style.boxShadow).toContain("rgb(174, 174, 178)");
+      expect(style.borderTopColor).toBe("rgb(174, 174, 178)");
+      expect(square.querySelector("svg")).not.toBeNull();
+      // By tier: Count objects, Posts and gaps, Taking turns, as the map stands them.
+      expect(
+        [...squares.querySelectorAll(".nt-cell")].map((i) => i.getAttribute("data-state")),
+      ).toEqual(["mastered", "no-tasks", "ready-to-start"]);
       await userEvent.hover(square);
       const legend = await screen.findByRole("dialog", { name: "The module's skills" });
       await vi.waitFor(() => expect(within(legend).getByText("Posts and gaps")).toBeVisible());
@@ -526,7 +564,7 @@ describe("the choice on a module's tile, by its map", () => {
       expect(within(rows[5] as HTMLElement).getByText(WHY)).toBeVisible();
       expect(
         within(legend).getByText(
-          "The squares go from mastered to locked, then those that need the tutor.",
+          "The squares go by the tiers of the skill map, the first one first.",
         ),
       ).toBeVisible();
     });
