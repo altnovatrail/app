@@ -391,7 +391,6 @@ export const ru = {
   "home.pick-locked": "{skill}: закрыт, пока не пройдены навыки, на которых он строится",
   "home.pick-no-tasks":
     "{skill}: задачи этого навыка читает наставник — для этого профиля он пока недоступен",
-  "home.camera": "Камера",
   "home.file": "Из файла",
   "lessons.screen": "Уроки модуля",
   "lessons.line": "По порядку автора, сверху вниз · пройдено {passed} из {count}",
@@ -423,7 +422,7 @@ export const ru = {
   "subjects.connect": "Подключить",
   "subjects.sequential": "По порядку",
   "subjects.paper": "Задачи с моей бумаги",
-  "subjects.paper-sub": "Сфотографируйте страницу, выберите задачи и начните решать",
+  "subjects.paper-sub": "Сфотографируйте страницу и решайте её задачи",
   "subjects.paper-open": "Открыть камеру",
   "subjects.mastered": "Освоено {mastered} из {count}",
   "subjects.rubric": plural({
@@ -939,8 +938,13 @@ export const ru = {
   "paper.task-closed": "Закрыта",
   "paper.task-to-do": "Ещё не проверена",
   "paper.tasks-open": "Задачи, {n} / {total}",
-  "paper.history": "История решений",
   "paper.pages": "История решений",
+  "paper.pages-count": plural({
+    one: "Сохранена {count} страница",
+    few: "Сохранено {count} страницы",
+    many: "Сохранено {count} страниц",
+    other: "Сохранено {count} страницы",
+  }),
   "paper.pages-here": "на этом устройстве",
   "paper.page": "{when} · {tasks}",
   "paper.page-tasks": plural({

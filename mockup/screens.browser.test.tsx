@@ -43,7 +43,7 @@ import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
 import type { Api } from "../src/api/client.ts";
-import { Icon } from "../src/app/Icon.tsx";
+import { IconButton } from "../src/app/IconButton.tsx";
 import { HOME as HOME_ROUTE, type Route, useRoute } from "../src/app/router.ts";
 import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
@@ -1354,7 +1354,7 @@ function framed(place: Place, child: ReactNode, api: Api = LEGAL_API) {
 
 /**
  * Home with the mockup's three modules, a fifth of today's tutor time used in the ring of its frame;
- * "History" stands for the solving history's pop-over, which reads the device's pages.
+ * "Solving history" stands for its pop-over, which reads the device's pages: its button and the mockup's two pages on its corner.
  */
 function home() {
   return framed("home", <OwnHome />);
@@ -1387,10 +1387,15 @@ function OwnHome({ modules = MODULES }: { readonly modules?: readonly ModuleCard
       }
       onFile={() => {}}
       pages={
-        <button type="button" className="nt-paper-pages nt-icon-text">
-          <Icon value="history" />
-          History
-        </button>
+        <IconButton
+          value="solving-history"
+          className="nt-paper-pages"
+          mark={
+            <span className="nt-paper-count" aria-hidden="true">
+              2
+            </span>
+          }
+        />
       }
     />
   );
@@ -1893,10 +1898,15 @@ function homeCourse() {
       onGrade={() => {}}
       onFile={() => {}}
       pages={
-        <button type="button" className="nt-paper-pages nt-icon-text">
-          <Icon value="history" />
-          History
-        </button>
+        <IconButton
+          value="solving-history"
+          className="nt-paper-pages"
+          mark={
+            <span className="nt-paper-count" aria-hidden="true">
+              2
+            </span>
+          }
+        />
       }
     />,
   );
@@ -3795,7 +3805,10 @@ const SCREENS: readonly Compared[] = [
       await userEvent.click(
         within(pick).getAllByRole("button", { name: "Number patterns" })[0] as HTMLElement,
       );
-      // The focus back on the row scrolls the page on a phone; the mockup's stays at its top.
+      // The focus back on the row scrolls the page on a phone; the mockup's stays at its top. The
+      // pointer leaves the chip's place first: with the page at its top, what stands under that
+      // place opens on hover in WebKit and scrolls the page back down.
+      await userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" }));
       window.scrollTo(0, 0);
     },
     regions: TILES,

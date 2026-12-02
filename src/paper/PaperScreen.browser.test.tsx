@@ -2081,7 +2081,7 @@ it("keeps the page and its work in the profile's history, and opens it again fro
   cleanup();
 
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   await waitFor(() => expect(sheet().history).toHaveLength(1));
@@ -2100,7 +2100,7 @@ it("keeps the first page of a profile that has begun nothing on this device", as
   });
   cleanup();
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   expect(await screen.findByRole("button", { name: /· 2 tasks$/ })).toBeVisible();
   history.replaceState(null, "", location.pathname);
 });
@@ -2141,7 +2141,7 @@ it("marks a task solved in the list of a page opened again, and solves it again 
     began: () => ({ attemptIds: ["b1"] }),
     checked: () => ({ items: [], solved: {} }),
   });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   expect(screen.queryByText("Read: 85")).toBeNull();
@@ -2187,7 +2187,7 @@ it("says a page of the history is gone when the device keeps it no more, and lis
 
   vi.spyOn(Profile.prototype, "page").mockResolvedValue(undefined);
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(screen.getByText("This page isn't on this device any more")).toBeVisible();

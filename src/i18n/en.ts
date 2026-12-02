@@ -546,9 +546,7 @@ export const en = {
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
   "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
-  /** Above "Tasks from my paper": what the half of the card opens. */
-  "home.camera": "Camera",
-  /** The button of "Tasks from my paper" that takes a photo or a scan of the device. */
+  /** The button of "Tasks from my paper", its icon alone, that takes a photo or a scan of the device. */
   "home.file": "From a file",
   /** The heading of a module's lessons, from the row of its lesson on Home. */
   "lessons.screen": "Lessons of the module",
@@ -589,7 +587,7 @@ export const en = {
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
   "subjects.paper": "Tasks from my paper",
   /** Under its heading: what the card does, the mockup's line. */
-  "subjects.paper-sub": "Take a photo of a page, pick the tasks, and start solving",
+  "subjects.paper-sub": "Take a photo of a page and solve its tasks",
   /** The button of "Tasks from my paper": it opens the camera. */
   "subjects.paper-open": "Open camera",
   /** On a module's card under its bar: of its skills with a verdict, how many are mastered. */
@@ -1299,9 +1297,13 @@ export const en = {
   "paper.tasks-open": "Tasks, {n} / {total}",
   /** At the list's head: back to the page, to pick more of its tasks. */
   "paper.add": "Add",
-  /** The button on the card "Tasks from my paper" that opens the profile's pages from paper kept on the device, and its pop-over's heading. */
-  "paper.history": "History",
+  /** The button on the card "Tasks from my paper", its icon alone, that opens the profile's pages from paper kept on the device, and its pop-over's heading. */
   "paper.pages": "Solving history",
+  /** The button's description: the number on its corner. */
+  "paper.pages-count": plural({
+    one: "{count} page kept",
+    other: "{count} pages kept",
+  }),
   /** Beside the heading of its pop-over. */
   "paper.pages-here": "on this device",
   /** A page in it: when it was photographed, and how many tasks were begun on it. */

@@ -1,6 +1,6 @@
 // A button that shows its icon alone: only the buttons of spec's closed list, each
 // with its caption as its accessible name and a tooltip of the same words (Tooltip.tsx).
-import type { ComponentProps, FocusEvent, Ref } from "react";
+import type { ComponentProps, FocusEvent, ReactNode, Ref } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
 import { Icon } from "./Icon.tsx";
@@ -46,6 +46,10 @@ export const CAPTIONLESS = {
   // is on; and the delete key of the grown-ups' PIN it asks.
   "grown-up": { icon: "grown-up", word: "grown.mode" },
   "pin-delete": { icon: "pin-delete", word: "grown.pin-delete" },
+  // On Home's "Tasks from my paper", beside "Open camera": a photo or a scan of the device, and the
+  // solving history, whose mark counts the pages kept.
+  "from-file": { icon: "from-file", word: "home.file" },
+  "solving-history": { icon: "history", word: "paper.pages" },
 } as const satisfies Record<string, { icon: IconValue | undefined; word: Key }>;
 
 /** A button of the closed list. */
@@ -82,12 +86,18 @@ export interface IconButtonProps<V extends Captionless = Captionless>
   readonly ref?: Ref<HTMLButtonElement>;
   /** Its caption in place of the list's, one of INSTEAD for this button. */
   readonly caption?: InsteadOf<V>;
+  /**
+   * What stands on the icon's corner, hidden from assistive technology, which hears it in the
+   * button's description instead: the number of pages the solving history keeps.
+   */
+  readonly mark?: ReactNode;
 }
 
 export function IconButton<V extends Captionless>({
   value,
   chosen = false,
   caption: named,
+  mark,
   className,
   onFocus,
   onBlur,
@@ -125,6 +135,7 @@ export function IconButton<V extends Captionless>({
       ) : (
         <Icon value={icon} chosen={chosen} />
       )}
+      {mark}
     </button>,
   );
 }

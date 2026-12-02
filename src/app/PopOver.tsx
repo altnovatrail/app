@@ -47,6 +47,8 @@ export interface PopOverProps {
    * pop-over is open, and its caption its name — Help.
    */
   readonly icon?: Captionless;
+  /** On a button of the closed list, what stands on its icon's corner (`IconButton`'s `mark`). */
+  readonly mark?: ReactNode;
   /**
    * A tooltip of these words on the button where `needed` says its caption does not show: a place
    * of the row of places, from 600 CSS px to 72em.
@@ -106,6 +108,7 @@ export function PopOver({
   caption,
   buttonLabel,
   icon,
+  mark,
   tip,
   className,
   buttonRef,
@@ -280,7 +283,7 @@ export function PopOver({
   return (
     <>
       {icon !== undefined ? (
-        <IconButton ref={button} value={icon} chosen={open} {...opens} />
+        <IconButton ref={button} value={icon} chosen={open} mark={mark} {...opens} />
       ) : tip === undefined ? (
         <button ref={button} type="button" aria-label={buttonLabel} {...opens}>
           {caption ?? label}

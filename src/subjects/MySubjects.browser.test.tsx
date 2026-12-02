@@ -1345,7 +1345,7 @@ describe("the foot of Home and the task from paper", () => {
     await renderSubjects({}, "ru");
     const region = await screen.findByRole("region", { name: "Задачи с моей бумаги" });
     const paper = within(region);
-    const sub = paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать");
+    const sub = paper.getByText("Сфотографируйте страницу и решайте её задачи");
     expect(sub).toBeVisible();
     expect(getComputedStyle(region).userSelect).toBe("none");
     await userEvent.tripleClick(sub);
@@ -1360,9 +1360,7 @@ describe("the foot of Home and the task from paper", () => {
   it("takes a picture of the device's from a file to the page to pick from, and says one it can't read", async () => {
     await renderSubjects({});
     const paper = within(await screen.findByRole("region", { name: "Tasks from my paper" }));
-    expect(
-      paper.getByText("Take a photo of a page, pick the tasks, and start solving"),
-    ).toBeVisible();
+    expect(paper.getByText("Take a photo of a page and solve its tasks")).toBeVisible();
     expect(paper.getByRole("button", { name: "From a file" })).toBeEnabled();
     const input = document.querySelector<HTMLInputElement>(
       'input[type="file"]',

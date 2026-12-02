@@ -65,7 +65,7 @@ async function openPages() {
       </PaperProvider>,
     ),
   );
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   return {
     one: await screen.findByRole("button", { name: /· 1 task$/ }),
     two: screen.getByRole("button", { name: /· 2 tasks$/ }),
@@ -75,6 +75,22 @@ async function openPages() {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+it("is a button of its icon alone, the number of pages kept on its corner and in its description", async () => {
+  const device = await keptPages();
+  render(
+    inLanguage(
+      <PaperProvider profileId="p1" device={device}>
+        <YourPages profileId="p1" device={device} />
+      </PaperProvider>,
+    ),
+  );
+  const button = await screen.findByRole("button", { name: "Solving history" });
+  await waitFor(() => expect(button).toHaveAccessibleDescription("2 pages kept"));
+  expect(button.querySelector(".nt-paper-count")?.textContent).toBe("2");
+  expect(button.querySelector(".nt-paper-count")?.getAttribute("aria-hidden")).toBe("true");
+  expect(button.classList.contains("nt-icon-only")).toBe(true);
 });
 
 it("shows each page's thumbnail beside when it was taken and how many tasks it began", async () => {
@@ -107,7 +123,7 @@ it("shows each page's thumbnail beside when it was taken and how many tasks it b
   ).toBeVisible();
   // Closed and opened again: made once, then revoked with the list.
   await userEvent.keyboard("{Escape}");
-  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await userEvent.click(screen.getByRole("button", { name: "Solving history" }));
   const again = await screen.findByRole("button", { name: /· 1 task$/ });
   expect(again.querySelector("img")?.src).toBe(thumbnails[0]?.src);
   cleanup();
