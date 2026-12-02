@@ -1,5 +1,6 @@
 // The lesson on the tile of each module's card on Home, by `ListLessons`: the lesson the answer
-// names for the tile, its title, the step to go on with and how many it has. The cards show at
+// names for the tile, its title, the step to go on with and how many it has, and how many of the
+// module's lessons are passed of how many. The cards show at
 // once; a module with a current version, not solved on the sheet, takes its lesson when its answer
 // has come, and one with no lessons, or whose answer did not come, has none: its card has the tile
 // of its tasks alone. Each module is asked once while the screen is shown; the next showing of Home
@@ -14,7 +15,8 @@ import type { LessonTile, ModuleCard } from "./modules.ts";
 
 /**
  * The lesson of a module's tile, of what `ListLessons` gave: none when it gave none. Of an open run,
- * the step after the last of its task segments that ended; else the first.
+ * the step after the last of its task segments that ended; else the first. Passed, the lessons of
+ * the answer in that state.
  */
 export function tileOf(answer: ListLessonsResponse): LessonTile | null {
   const lesson = answer.lessons.find((each) => each.lesson === answer.tileLesson);
@@ -27,6 +29,8 @@ export function tileOf(answer: ListLessonsResponse): LessonTile | null {
     step: Math.max(1, Math.min(last + 1, lesson.segments)),
     segments: lesson.segments,
     open,
+    passed: answer.lessons.filter((each) => each.state === LessonState.PASSED).length,
+    lessons: answer.lessons.length,
   };
 }
 

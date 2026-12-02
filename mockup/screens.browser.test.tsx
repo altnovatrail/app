@@ -1122,6 +1122,8 @@ const MODULES: readonly ModuleCard[] = [
       step: 2,
       segments: 4,
       open: true,
+      passed: 1,
+      lessons: 8,
     },
   },
   {
@@ -1137,6 +1139,8 @@ const MODULES: readonly ModuleCard[] = [
       step: 1,
       segments: 3,
       open: true,
+      passed: 1,
+      lessons: 8,
     },
   },
 ].map((card, i) => ({ ...card, digest: `sha256:${String(i + 1).repeat(64)}`, language: "en" }));
@@ -1867,6 +1871,8 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
         step: 1,
         segments: 3,
         open: true,
+        passed: 1,
+        lessons: 8,
       },
       about: { ...aboutOf("mathematics", [grade]), version, tagline },
       skillList: skillsOf([], total),

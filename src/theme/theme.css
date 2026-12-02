@@ -3009,6 +3009,78 @@ div.nt-way-row {
   background: var(--nt-tasks);
 }
 /*
+ * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
+ * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
+ * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one.
+ */
+.nt-way-all {
+  align-self: center;
+  margin-inline-end: 0.25rem;
+  font-size: 0.75rem;
+}
+.nt-way-prog {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.nt-lesson-ring {
+  position: relative;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+.nt-lesson-ring-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.nt-lesson-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.nt-lesson-ring-track {
+  stroke: #dbe4f0;
+}
+.nt-lesson-ring-arc {
+  stroke: #2c2c2e;
+  stroke-linecap: round;
+}
+.nt-lesson-ring b {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nt-text);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-way-prog-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+.nt-way-prog-words strong {
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-way-prog-words span {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+@media (forced-colors: active) {
+  .nt-lesson-ring-track {
+    stroke: GrayText;
+  }
+  .nt-lesson-ring-arc {
+    stroke: CanvasText;
+  }
+}
+/*
  * The lesson's tile while the lessons are remade (the mockup's `home`): shut, on grey — its sign
  * with no shadow and its eyebrow in the muted grey, no chevron, its row no target and Continue
  * grey. A disabled button's own grey fill does not reach the row; in forced colours its buttons

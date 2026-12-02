@@ -873,6 +873,8 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     step: 2,
                     segments: 6,
                     open: true,
+                    passed: 1,
+                    lessons: 8,
                   },
                 },
                 {

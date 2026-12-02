@@ -7,7 +7,7 @@
 // under the title names the explanation language when it is not the screen's, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, shut while the lessons are remade — grey under "Lesson · Soon", its row and Continue
-// disabled —; a module with no lessons has none, but a course's grade, whose lessons are still to
+// disabled —, or, open by lessonsOpen.ts, with the ring of the lessons passed, its step and Continue; a module with no lessons has none, but a course's grade, whose lessons are still to
 // come, has the same tile, shut, named by the first skill of its graph. The tile of its tasks, green, names the skill they train — the tutor's
 // choice, or the learner's own, the module's task skill —, its row opens the choice of it, where
 // the tutor's gives the choice back, and Solve gives a task of the module alone. A module solved on
@@ -27,18 +27,21 @@ import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { ICONS, VALUES } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
-import { navigate, SUBJECTS } from "../app/router.ts";
+import { LESSON, navigate, SUBJECTS } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useTooltip } from "../app/Tooltip.tsx";
 import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
+import { useLessons } from "../lesson/LessonContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Kind } from "./audience.ts";
 import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
+import { lessonsRoute } from "./LessonsScreen.tsx";
+import { lessonsOpen as lessonsOpenNow } from "./lessonsOpen.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
-import type { ModuleCard } from "./modules.ts";
+import type { LessonTile, ModuleCard } from "./modules.ts";
 import { Cell, type Pointed, SkillCells, TaskCells } from "./SkillCells.tsx";
 import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
 import { type DotTier, judged, MARKS, type SkillCounts, STATES } from "./states.ts";
@@ -659,40 +662,82 @@ function CellsChoice() {
 /**
  * The tile of a module's lesson, shut while the lessons are remade: grey, "Lesson · Soon" over the
  * lesson's title, its row and Continue disabled, and in place of its step that the lessons are
- * being remade.
+ * being remade. Open — once they are back, or on the stand by its address —, "Lesson · Next" over
+ * it, its row to the page of the module's lessons, "All lessons" before its chevron, the ring of the
+ * module's lessons passed with how many in words and the step of this one — "step N of M" in its
+ * open run, else how many steps it has —, and Continue: its open run, or a new run of it.
  */
-function LessonMode({ card, title }: { readonly card: ModuleCard; readonly title: string }) {
+function LessonMode({
+  card,
+  title,
+  lesson,
+}: {
+  readonly card: ModuleCard;
+  readonly title: string;
+  /** The lesson of an open tile; none while it is shut. */
+  readonly lesson?: LessonTile | undefined;
+}) {
   const { words } = useLanguage();
+  const lessons = useLessons();
   const titleId = useId();
   const allId = useId();
+  const go = () => {
+    if (lesson === undefined) return;
+    const held = lessons?.runs.find((each) => each.lesson === lesson.lesson);
+    lessons?.choose(
+      held === undefined ? { kind: "lesson", lesson: lesson.lesson } : { kind: "run", run: held },
+    );
+    navigate(LESSON);
+  };
   return (
     <section
       className="nt-way"
       data-mode="lesson"
-      data-locked="true"
+      data-locked={lesson === undefined ? "true" : undefined}
       aria-label={words.text("home.lesson")}
     >
-      {/* Each button is named by its words and described by what it would lead to. */}
+      {/* Each button is named by its words and described by what it leads to. */}
       <span id={allId} hidden>
         {words.text("home.lessons-all", { module: card.title })}
       </span>
-      <button type="button" className="nt-way-row" aria-describedby={allId} disabled>
+      <button
+        type="button"
+        className="nt-way-row"
+        aria-describedby={allId}
+        disabled={lesson === undefined}
+        onClick={() => navigate(lessonsRoute(card.moduleId))}
+      >
         <span className="nt-way-sign" aria-hidden="true">
           <Icon value="lesson" />
         </span>
         <span className="nt-way-words">
-          <span className="nt-way-eyebrow">{words.text("home.lesson-soon")}</span>
+          <span className="nt-way-eyebrow">
+            {words.text(lesson === undefined ? "home.lesson-soon" : "home.lesson-next")}
+          </span>
           <span id={titleId} className="nt-way-title" {...langOf(card.language)}>
             {title}
           </span>
         </span>
         <span className="nt-way-chev" aria-hidden="true">
+          {lesson === undefined ? null : (
+            <span className="nt-way-all">{words.text("home.lessons-all-short")}</span>
+          )}
           <Icon value="more" />
         </span>
       </button>
       <div className="nt-way-foot">
-        <div className="nt-way-note">{words.text("home.lessons-remade")}</div>
-        <button type="button" className="nt-way-go" aria-describedby={titleId} disabled>
+        {lesson === undefined ? (
+          <div className="nt-way-note">{words.text("home.lessons-remade")}</div>
+        ) : (
+          <LessonRing lesson={lesson} />
+        )}
+        <button
+          type="button"
+          className="nt-way-go"
+          aria-describedby={titleId}
+          disabled={lesson === undefined}
+          onClick={go}
+        >
           <span className="nt-go-sign" aria-hidden="true">
             <Icon value="play" />
           </span>
@@ -700,6 +745,48 @@ function LessonMode({ card, title }: { readonly card: ModuleCard; readonly title
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * The ring of a module's lessons passed, "3/30", an arc of the share passed, with how many in words
+ * and the step of the tile's lesson under them; the ring is named by its words.
+ */
+function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
+  const { words } = useLanguage();
+  const line = words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons });
+  // The circumference of the ring's radius of 15 in its box of 36.
+  const round = 2 * Math.PI * 15;
+  const arc = lesson.lessons === 0 ? 0 : (lesson.passed / lesson.lessons) * round;
+  return (
+    <div className="nt-way-prog">
+      <span className="nt-lesson-ring" role="img" aria-label={line}>
+        <svg className="nt-lesson-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
+          <circle className="nt-lesson-ring-track" cx="18" cy="18" r="15" />
+          {arc > 0 ? (
+            <circle
+              className="nt-lesson-ring-arc"
+              cx="18"
+              cy="18"
+              r="15"
+              strokeDasharray={`${arc.toFixed(1)} ${round.toFixed(1)}`}
+              transform="rotate(-90 18 18)"
+            />
+          ) : null}
+        </svg>
+        <b aria-hidden="true">
+          {lesson.passed}/{lesson.lessons}
+        </b>
+      </span>
+      <span className="nt-way-prog-words">
+        <strong>{line}</strong>
+        <span>
+          {lesson.open
+            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
+            : words.text("home.lesson-steps", { count: lesson.segments })}
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -985,9 +1072,18 @@ export interface HomeCardProps {
   readonly onTaskSkill: (skill: string) => void;
   /** What a way in came to, under the tiles: a question, nothing to offer, a failure. */
   readonly note?: ReactNode;
+  /** Whether the lesson's tile is open: by `lessonsOpen`, shut while the lessons are remade. */
+  readonly lessonsOpen?: boolean;
 }
 
-export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardProps) {
+export function HomeCard({
+  card,
+  course,
+  onSolve,
+  onTaskSkill,
+  note,
+  lessonsOpen = lessonsOpenNow(),
+}: HomeCardProps) {
   const { language, words } = useLanguage();
   const id = useId();
   const counts = card.skills;
@@ -1100,7 +1196,13 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
           </Loading>
         ) : (
           <div className="nt-ways">
-            {lessonTitle === undefined ? null : <LessonMode card={card} title={lessonTitle} />}
+            {lessonTitle === undefined ? null : (
+              <LessonMode
+                card={card}
+                title={lessonTitle}
+                lesson={lessonsOpen && lesson ? lesson : undefined}
+              />
+            )}
             <TasksMode card={card} titleId={id} onSolve={onSolve} onTaskSkill={onTaskSkill} />
           </div>
         )}

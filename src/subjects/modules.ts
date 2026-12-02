@@ -90,6 +90,9 @@ export interface LessonTile {
   readonly segments: number;
   /** A run of it is open: Continue goes on with that run. */
   readonly open: boolean;
+  /** How many of the module's lessons are passed, and how many it has: the tile's ring. */
+  readonly passed: number;
+  readonly lessons: number;
 }
 
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */

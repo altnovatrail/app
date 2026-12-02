@@ -508,6 +508,17 @@ export const en = {
   "home.continue": "Continue",
   /** The tile's eyebrow while it is shut, and the line in place of its step. */
   "home.lesson-soon": "Lesson · Soon",
+  "home.lesson-next": "Lesson · Next",
+  "home.lessons-all-short": "All lessons",
+  "home.lessons-passed": plural({
+    one: "{count} of {total} lessons passed",
+    other: "{count} of {total} lessons passed",
+  }),
+  "home.lesson-step-of": "This lesson: step {step} of {steps}",
+  "home.lesson-steps": plural({
+    one: "This lesson: {count} step",
+    other: "This lesson: {count} steps",
+  }),
   "home.lessons-remade": "The lessons are being remade",
   /** What the row of the lesson leads to, said beside its name: the page of the module's lessons. */
   "home.lessons-all": "Every lesson of {module}",

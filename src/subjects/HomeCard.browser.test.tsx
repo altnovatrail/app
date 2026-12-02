@@ -61,6 +61,8 @@ const LESSON: LessonTile = {
   step: 2,
   segments: 5,
   open: true,
+  passed: 3,
+  lessons: 30,
 };
 const MATH: ModuleCard = {
   moduleId: M,
@@ -123,6 +125,54 @@ describe("a module's card on Home", () => {
     expect(map).toHaveAccessibleDescription("Olympiad maths");
     await userEvent.click(map);
     expect(window.location.hash).toContain("novatrail");
+  });
+
+  it("opens its lesson's tile once the lessons are open: the ring of the lessons passed, the step, All lessons and Continue", async () => {
+    const article = card(MATH, { lessonsOpen: true });
+    const lesson = within(article).getByRole("region", { name: "Lesson" });
+    expect(lesson).not.toHaveAttribute("data-locked");
+    expect(within(lesson).getByText("Lesson · Next")).toBeVisible();
+    expect(within(lesson).queryByText("The lessons are being remade")).toBeNull();
+    // The ring of the lessons passed, named by its words, and the step of this lesson's open run.
+    const ring = within(lesson).getByRole("img", { name: "3 of 30 lessons passed" });
+    expect(ring).toHaveTextContent("3/30");
+    expect(ring.querySelector(".nt-lesson-ring-arc")).not.toBeNull();
+    expect(within(lesson).getByText("This lesson: step 2 of 5")).toBeVisible();
+    expect(within(lesson).getByText("All lessons")).toBeVisible();
+    await userEvent.click(
+      within(lesson).getByRole("button", { name: "Continue", description: "Patterns that grow" }),
+    );
+    expect(window.location.hash).toBe("#/lesson");
+    await userEvent.click(
+      within(lesson).getByRole("button", {
+        name: "Lesson · Next Patterns that grow",
+        description: "Every lesson of Olympiad maths",
+      }),
+    );
+    expect(window.location.hash).toContain("#/lessons/");
+  });
+
+  it("names a lesson not begun by its steps, with no arc while none is passed, and speaks Russian", async () => {
+    const article = card(
+      { ...MATH, lesson: { ...LESSON, open: false, step: 1, passed: 0, lessons: 30 } },
+      { lessonsOpen: true },
+    );
+    const ring = within(article).getByRole("img", { name: "0 of 30 lessons passed" });
+    expect(ring.querySelector(".nt-lesson-ring-arc")).toBeNull();
+    expect(within(article).getByText("This lesson: 5 steps")).toBeVisible();
+    cleanup();
+    render(
+      inLanguage(
+        <ul>
+          <HomeCard card={MATH} onSolve={() => {}} onTaskSkill={() => {}} lessonsOpen />
+        </ul>,
+        "ru",
+      ),
+    );
+    expect(screen.getByRole("img", { name: "Пройдено 3 урока из 30" })).toBeVisible();
+    expect(screen.getByText("Этот урок: шаг 2 из 5")).toBeVisible();
+    expect(screen.getByText("Урок · Следующий")).toBeVisible();
+    expect(screen.getByText("Все уроки")).toBeVisible();
   });
 
   it("shows its skills in the squares, and Lessons shut under its lock while the lessons are remade", async () => {
