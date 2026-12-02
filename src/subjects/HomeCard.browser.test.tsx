@@ -128,7 +128,16 @@ describe("a module's card on Home", () => {
   it("shows its skills in the squares, and Lessons shut under its lock while the lessons are remade", async () => {
     const article = card(MATH);
     const choice = within(article).getByRole("group", { name: "What the squares show" });
-    expect(within(choice).getByRole("button", { name: "Skills", pressed: true })).toBeVisible();
+    const skills = within(choice).getByRole("button", { name: "Skills", pressed: true });
+    expect(skills).toBeVisible();
+    // The segment shown is told by its white face, not underlined; the track is as tall as the map.
+    expect(getComputedStyle(skills).textDecorationLine).toBe("none");
+    expect(getComputedStyle(skills.firstElementChild as Element).backgroundColor).toBe(
+      "rgb(255, 255, 255)",
+    );
+    expect(choice.getBoundingClientRect().height).toBe(
+      within(article).getByRole("button", { name: "Skill map" }).getBoundingClientRect().height,
+    );
     const lessons = within(choice).getByRole("button", {
       name: "Lessons",
       description: "The lessons are being remade",

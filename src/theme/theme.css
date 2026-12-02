@@ -2794,8 +2794,10 @@ p.nt-subject-stat {
   gap: 0.625rem;
   max-inline-size: 100%;
 }
-/* The choice of what the cells show: a grey track, the segment shown white and raised; Lessons shut,
-   grey under its lock, by the rule of a disabled button below. */
+/* The choice of what the cells show: a grey track as tall as the map's button, each segment a target
+   of 44 whose face, inset, is white and raised when shown; Lessons shut, grey under its lock, by the
+   rule of a disabled button below. The face, not the button, is told by its fill: the underline of
+   a pressed button stays for forced colours alone. */
 .nt-seg {
   display: inline-flex;
   flex: none;
@@ -2803,8 +2805,8 @@ p.nt-subject-stat {
   min-inline-size: 0;
   margin: 0;
   border: 0;
-  padding: 0.1875rem;
-  border-radius: 1.5625rem;
+  padding: 0;
+  border-radius: 1.375rem;
   background: #f2f2f7;
 }
 .nt-seg .nt-tip-host {
@@ -2812,10 +2814,8 @@ p.nt-subject-stat {
 }
 .nt-seg button {
   display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
   min-block-size: 2.75rem;
-  padding: 0 1rem;
+  padding: 0.1875rem;
   border: 0;
   border-radius: 1.375rem;
   background: transparent;
@@ -2824,10 +2824,28 @@ p.nt-subject-stat {
   font-size: 0.875rem;
   font-weight: 500;
 }
+.nt-seg-face {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0 0.8125rem;
+  border-radius: 1.1875rem;
+}
 .nt-seg button[aria-pressed="true"] {
-  background: #ffffff;
   color: #1d1d1f;
+  text-decoration: none;
+}
+.nt-seg button[aria-pressed="true"] > .nt-seg-face {
+  background: #ffffff;
   box-shadow: rgb(0 0 0 / 0.14) 0 1px 3px;
+}
+@media (forced-colors: active) {
+  .nt-seg button[aria-pressed="true"] > .nt-seg-face {
+    text-decoration: underline;
+    text-decoration-thickness: 0.125rem;
+    text-underline-offset: 0.25rem;
+  }
 }
 .nt-seg-lock {
   display: inline-flex;

@@ -605,7 +605,7 @@ function CellsChoice() {
   return (
     <fieldset className="nt-seg" aria-label={words.text("home.cells-choice")}>
       <button type="button" aria-pressed="true">
-        {words.text("home.cells-skills")}
+        <span className="nt-seg-face">{words.text("home.cells-skills")}</span>
       </button>
       {tooltip.wrap(
         <button
@@ -617,10 +617,12 @@ function CellsChoice() {
           onFocus={tooltip.onFocus}
           onBlur={tooltip.onBlur}
         >
-          <span className="nt-seg-lock" aria-hidden="true">
-            <Icon value="state-locked" />
+          <span className="nt-seg-face">
+            <span className="nt-seg-lock" aria-hidden="true">
+              <Icon value="state-locked" />
+            </span>
+            {words.text("home.cells-lessons")}
           </span>
-          {words.text("home.cells-lessons")}
         </button>,
       )}
       <span id={whyId} hidden>
