@@ -20,7 +20,8 @@
 // mastered, and those not, which lead to Subjects —, the mark Evolving of a course AI runs says
 // what that means, and the line counts the grade's mastered skills, those to review among them,
 // and how many more grades are connected.
-import { type ReactNode, type RefCallback, useCallback, useId, useState } from "react";
+import { type ReactNode, type RefCallback, useCallback, useId, useRef, useState } from "react";
+import type { Side } from "../app/hang.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
@@ -38,7 +39,7 @@ import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import type { ModuleCard } from "./modules.ts";
-import { Cell, SkillCells, TaskCells } from "./SkillCells.tsx";
+import { Cell, type Pointed, SkillCells, TaskCells } from "./SkillCells.tsx";
 import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
 import { type DotTier, judged, MARKS, type SkillCounts, STATES } from "./states.ts";
 
@@ -84,17 +85,24 @@ export function SkillDots({ counts }: { readonly counts: SkillCounts }) {
   );
 }
 
-/** The place of the square under the pointer, by its `data-n`, or none off the squares. */
-function squareAt(target: EventTarget): number | undefined {
-  const square = target instanceof Element ? target.closest<HTMLElement>("i[data-n]") : null;
-  return square === null ? undefined : Number(square.dataset.n);
+/** The square under the pointer, by its `data-n`, or none off the squares. */
+function squareAt(target: EventTarget): HTMLElement | undefined {
+  return (target instanceof Element ? target.closest<HTMLElement>("i[data-n]") : null) ?? undefined;
 }
+
+/**
+ * How far across, CSS px, the pointer goes toward the legend before the legend moves to the other
+ * side: a hand that stays on a square does not throw it from side to side.
+ */
+const TURN = 8;
 
 /**
  * The squares of a card as a button whose pop-over, on hover and on a click or a tap, is their
  * legend: `name` names the button by what the squares hold, `caption` draws them, given what
  * tells the legend the square under the pointer, and the content is given the place of the square
- * last under the pointer.
+ * last under the pointer. From 600 CSS px the legend hangs beside that square, behind the pointer —
+ * left of it at first, on the other side once the pointer goes toward it —, or on the side that has
+ * room: the pointer passes along the squares and never meets it.
  */
 function SquaresLegend({
   name,
@@ -105,15 +113,26 @@ function SquaresLegend({
 }: {
   readonly name: string;
   readonly label: string;
-  readonly caption: (point: (event: { readonly target: EventTarget }) => void) => ReactNode;
+  readonly caption: (point: (event: Pointed) => void) => ReactNode;
   readonly className?: string;
   readonly children: (at: number | undefined, close: () => void) => ReactNode;
 }) {
-  const [at, setAt] = useState<number | undefined>(undefined);
-  const point = (event: { readonly target: EventTarget }) => {
-    const n = squareAt(event.target);
-    if (n !== undefined) setAt(n);
+  const [square, setSquare] = useState<HTMLElement | undefined>(undefined);
+  const [side, setSide] = useState<Side>("left");
+  // Where across the pointer went farthest from the legend since it last changed sides.
+  const from = useRef<number | undefined>(undefined);
+  const point = (event: Pointed) => {
+    const x = event.clientX;
+    const was = from.current;
+    if (was === undefined || (side === "left" ? x > was : x < was)) from.current = x;
+    else if (Math.abs(x - was) >= TURN) {
+      from.current = x;
+      setSide(side === "left" ? "right" : "left");
+    }
+    const under = squareAt(event.target);
+    if (under !== undefined) setSquare(under);
   };
+  const at = square === undefined ? undefined : Number(square.dataset.n);
   return (
     <PopOver
       label={label}
@@ -122,7 +141,12 @@ function SquaresLegend({
       className={className}
       popClassName="nt-kind-pop nt-dots-pop"
       hover
-      onClosed={() => setAt(undefined)}
+      beside={square === undefined ? undefined : { element: square, side }}
+      onClosed={() => {
+        setSquare(undefined);
+        setSide("left");
+        from.current = undefined;
+      }}
     >
       {(close) => children(at, close)}
     </PopOver>

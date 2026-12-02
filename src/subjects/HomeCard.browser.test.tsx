@@ -18,7 +18,7 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Api } from "../api/client.ts";
 import { ICONS } from "../app/icons.ts";
 import type { OpenViews } from "../packages/views.ts";
@@ -402,6 +402,56 @@ describe("a module's card on Home", () => {
     await userEvent.click(within(legend).getByRole("button", { name: "Skill map" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.hash).toContain("novatrail");
+  });
+
+  it("hangs its legend beside the square under the pointer, behind it, never over it", async () => {
+    await page.viewport(1194, 834);
+    card({
+      ...MATH,
+      skills: { ...NONE, "ready-to-start": 30 },
+      skillDots: [
+        {
+          tier: 1,
+          name: "Foundations",
+          dots: Array.from({ length: 30 }, (_, n) => ({
+            title: `Skill ${n + 1}`,
+            status: "ready-to-start" as const,
+          })),
+        },
+      ],
+    });
+    const squares = screen.getByRole("button", { name: /^All the skills: / });
+    const cells = [...squares.querySelectorAll<HTMLElement>("i[data-n]")];
+    // Where the legend stands against the square: left of it, right of it, or over it.
+    const against = (legend: Element, cell: Element) => {
+      const shown = legend.getBoundingClientRect();
+      const under = cell.getBoundingClientRect();
+      return shown.right <= under.left ? "left" : shown.left >= under.right ? "right" : "over";
+    };
+    // In the middle of the line the legend has room on either side.
+    await userEvent.hover(cells[14] as Element);
+    const legend = await screen.findByRole("dialog", { name: "The module's skills" });
+    await vi.waitFor(() => expect(within(legend).getByText("Skill 15")).toBeVisible());
+    // Left of the square at first.
+    expect(against(legend, cells[14] as Element)).toBe("left");
+    // Going right, it stays behind the pointer, at the left.
+    for (const n of [15, 16]) {
+      await userEvent.hover(cells[n] as Element);
+      await vi.waitFor(() => expect(against(legend, cells[n] as Element)).toBe("left"));
+    }
+    // Going back, it moves to the right, behind the pointer again.
+    for (const n of [15, 14, 13]) {
+      await userEvent.hover(cells[n] as Element);
+      await vi.waitFor(() => expect(against(legend, cells[n] as Element)).toBe("right"));
+    }
+    // At the right end, where it has no room at the right, at the left.
+    await userEvent.hover(cells[29] as Element);
+    await vi.waitFor(() => expect(within(legend).getByText("Skill 30")).toBeVisible());
+    expect(against(legend, cells[29] as Element)).toBe("left");
+    // At the left end, where it has no room at the left, at the right.
+    await userEvent.hover(cells[0] as Element);
+    await vi.waitFor(() => expect(within(legend).getByText("Skill 1")).toBeVisible());
+    expect(against(legend, cells[0] as Element)).toBe("right");
   });
 
   it("tells its squares of tasks, the next task by the keyboard, the one tapped, and solves", async () => {

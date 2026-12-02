@@ -98,6 +98,12 @@ function TierName({ tier }: { readonly tier: DotTier }) {
   );
 }
 
+/** What the cells tell of the pointer over them: what it is on, and where across. */
+export interface Pointed {
+  readonly target: EventTarget;
+  readonly clientX: number;
+}
+
 /**
  * The cells by tier, in one line while it fits the card and a line a tier where it does not: the
  * line's width is measured once in one line, then the card's width alone decides, so that a card that
@@ -108,7 +114,7 @@ export function SkillCells({
   onPoint,
 }: {
   readonly tiers: readonly DotTier[];
-  readonly onPoint?: (event: { readonly target: EventTarget }) => void;
+  readonly onPoint?: (event: Pointed) => void;
 }) {
   // With no tiers to name, the cells simply wrap.
   const named = tiers.length > 1 || tiers.some((tier) => tier.tier !== undefined);
@@ -169,7 +175,7 @@ export function TaskCells({
   onPoint,
 }: {
   readonly solved: readonly boolean[];
-  readonly onPoint?: (event: { readonly target: EventTarget }) => void;
+  readonly onPoint?: (event: Pointed) => void;
 }) {
   const next = solved.indexOf(false);
   return (
