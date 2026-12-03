@@ -50,6 +50,10 @@ export const CAPTIONLESS = {
   // solving history, whose mark counts the pages kept.
   "from-file": { icon: "from-file", word: "home.file" },
   "solving-history": { icon: "history", word: "paper.pages" },
+  // A row of the goal's sheet of the cognitive map: the item up, down, and out of the goal.
+  "goal-up": { icon: "goal-up", word: "cognitive.goal-up" },
+  "goal-down": { icon: "goal-down", word: "cognitive.goal-down" },
+  "goal-remove": { icon: "close", word: "cognitive.goal-remove" },
 } as const satisfies Record<string, { icon: IconValue | undefined; word: Key }>;
 
 /** A button of the closed list. */

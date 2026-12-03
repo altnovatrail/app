@@ -177,6 +177,10 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // Tasks from paper: a page from a file of the device, and the history of solving.
   "from-file": { base: "upload-file", filled: false, mirrored: false },
   history: { base: "history", filled: false, mirrored: false },
+  // The rows of the goal for the tutor in its sheet: an item up and down, chevrons; out of the
+  // goal, the close.
+  "goal-up": { base: "keyboard-arrow-up", filled: false, mirrored: false },
+  "goal-down": { base: "keyboard-arrow-down", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

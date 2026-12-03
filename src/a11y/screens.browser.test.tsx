@@ -55,6 +55,7 @@ import {
   Unconfigured,
 } from "../boot/Screens.tsx";
 import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
+import { areaItem, skillItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS, wordsOf } from "../i18n/words.ts";
 import { LegalPages } from "../legal/LegalPages.tsx";
@@ -763,6 +764,17 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
               windowStart: { masteredSkills: [] },
             }
           : { modules: [] },
+    },
+    learning: {
+      previewGoal: async () => ({
+        skills: [
+          {
+            skill: "example/fair-shares/skill/halves",
+            moduleId: "example/fair-shares",
+            goalItem: 2,
+          },
+        ],
+      }),
     },
   } as unknown as Api;
 }
@@ -1521,6 +1533,31 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       document.querySelector<HTMLButtonElement>("button.nt-cog-q")?.click();
       await vi.waitFor(() =>
         expect(document.querySelector("dialog.nt-cog-legend[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, its goal's sheet open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={[areaItem("numbers"), skillItem("example/fair-shares/skill/halves")]}
+            owner
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      const change = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>("button.nt-goal-change");
+        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no goal yet");
+        return found;
+      });
+      change.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector(".nt-goal-preview .nt-goal-qi-n")).not.toBeNull(),
       );
     },
   ],

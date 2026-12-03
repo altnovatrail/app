@@ -914,6 +914,75 @@ export const en = {
   "cognitive.none-title": "No skills on the map yet",
   "cognitive.none-text":
     "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
+  /**
+   * The goal for the tutor over the map: its name, an item's number for a screen reader, how far an
+   * area or a skill is, why an item leads to no skill now, the line with no goal, the button that
+   * opens the sheet, and on the phone the first skill toward the goal.
+   */
+  "cognitive.goal": "Goal for the tutor",
+  "cognitive.goal-item": "Goal {n}",
+  "cognitive.goal-of": "{mastered} of {graded}",
+  "cognitive.goal-steps": plural({ one: "{count} step", other: "{count} steps" }),
+  "cognitive.goal-no-skill": "{cause} · no skill now",
+  "cognitive.cause-mastered": "mastered",
+  "cognitive.cause-all-mastered": "all mastered",
+  "cognitive.cause-needs-tutor": "needs the tutor",
+  "cognitive.cause-out-of-reach": "nothing within reach",
+  "cognitive.goal-none": "No goal — the tutor leads every subject evenly",
+  "cognitive.goal-change": "Change",
+  "cognitive.goal-set": "Set a goal",
+  "cognitive.next": "Next:",
+  "cognitive.next-even": "Every subject evenly",
+  "cognitive.next-failed": "not loaded",
+  /** A change of the goal from a skill's window that did not go through, over the map. */
+  "cognitive.goal-failed": "The goal was not saved",
+  "cognitive.goal-saving": "Saving the goal…",
+  /**
+   * The goal's sheet: what it is for; the items of the draft, each its kind and how far, the buttons
+   * of its row and why it leads to no skill now; the areas as toggles; the search of a skill and
+   * what it found; the preview of the draft; Remove goal.
+   */
+  "cognitive.sheet-sub":
+    "What to develop first: up to three items, areas or skills. The higher, the more it counts",
+  "cognitive.sheet-count": "In the goal · {count} of 3",
+  "cognitive.sheet-empty":
+    "Empty — the tutor leads every subject evenly. Choose an area or a skill below",
+  "cognitive.sheet-area": "Area · {mastered} of {graded} mastered",
+  "cognitive.sheet-skill": "Skill · {area} · {how}",
+  "cognitive.sheet-skill-alone": "Skill · {how}",
+  "cognitive.steps-to": plural({ one: "{count} step to it", other: "{count} steps to it" }),
+  "cognitive.sheet-why": "Leads to no skill now: its turn goes to the next item",
+  "cognitive.goal-up": "Move up",
+  "cognitive.goal-down": "Move down",
+  "cognitive.goal-remove": "Remove from the goal",
+  "cognitive.sheet-areas": "Areas",
+  "cognitive.area-mastered": "mastered",
+  "cognitive.sheet-search": "A skill ★",
+  "cognitive.sheet-search-hint": "Find a skill, such as “fractions”",
+  "cognitive.found-examples": "For example — a few steps from what is mastered",
+  "cognitive.found-found": "Found",
+  "cognitive.found-nothing": "Nothing found",
+  "cognitive.found-in-goal": "Already in the goal",
+  "cognitive.found-mastered": "Mastered already",
+  "cognitive.found-needs-tutor": "Needs the tutor: no goal",
+  "cognitive.found-by-criteria": "Feedback by criteria: no goal",
+  "cognitive.found-not-assessed": "Not assessed: no goal",
+  "cognitive.offer": "{area} · {how}",
+  "cognitive.add": "Add",
+  "cognitive.add-label": "Add the skill “{skill}” to the goal",
+  "cognitive.preview": "The tutor will start with",
+  "cognitive.preview-sub": "Changes as you choose",
+  "cognitive.preview-item": "Goal {n} · {module}",
+  "cognitive.preview-empty":
+    "With no goal the tutor leads every subject evenly: no skill comes first",
+  "cognitive.preview-nothing":
+    "No skill leads to this goal now: the tutor will lead every subject evenly",
+  "cognitive.preview-skip-one": "Goal {n} leads to no skill now: its turn goes to the next item",
+  "cognitive.preview-skip-many":
+    "Goals {items} lead to no skill now: their turns go to the next item",
+  "cognitive.turns":
+    "Two tasks of three lead to the goal, the third goes to the subjects in turn; a subject new to the profile first finds its level",
+  "cognitive.remove-goal": "Remove goal",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

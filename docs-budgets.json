@@ -7,9 +7,9 @@
     "architecture 3.4": 31,
     "architecture 3.5": 29,
     "architecture 3.7": 40,
-    "architecture 3.8": 89,
+    "architecture 3.8": 90,
     "architecture 3.9": 31,
-    "architecture 3.10": 70
+    "architecture 3.10": 74
   },
   "entries": {
     "R03": 13,

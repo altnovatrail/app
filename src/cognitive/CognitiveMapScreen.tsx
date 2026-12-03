@@ -8,14 +8,20 @@
 // the key of the cells' marks; a module connected that is not on the map is not named. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
 // skill and asks the next task of that module, as the module's skill map does, after a warning
-// where an attempt is open outside a lesson, which the choice closes. The goal for the tutor is
-// drawn over the cells as the profile has it; the star that changes it is not offered here. While
-// the map is read, the areas' shapes; a failure, with Try again, in their place; with no module to
-// show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No skills on
-// the map yet".
+// where an attempt is open outside a lesson, which the choice closes. The goal for the tutor stands
+// over the map, its bar, and is drawn over the cells as the profile has it; in the owner's profile
+// Change opens the goal's sheet, and a skill's window has its star: "Make it the goal" and "Remove
+// from the goal" set the goal at once — the press taken at once, as Practise's, the window giving
+// way to the wait of the task's opening, "Saving the goal…", and back once the goal is set —, and
+// with a goal full "The goal is full — change" opens the sheet, its search on the skill. A star
+// that did not go through says so over the map, with Try again. While the map is read, the areas' shapes; a
+// failure, with Try again, in their place; with no module to show, a card that leads to Subjects,
+// "No subjects yet" or, where some are connected, "No skills on the map yet".
 import "./jsx.ts";
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice, GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { NovatrailSkillMosaic, SkillGoalEvent } from "@altnovatrail/skill-map/mosaic";
 import { type MosaicCounts, mosaicCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import {
   type KeyboardEvent,
@@ -23,16 +29,19 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { useLearner } from "../account/AccountGate.tsx";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { failureText, outcomeText } from "../api/words.ts";
+import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { COGNITIVE_MAP, navigate, type Route, redirect, SUBJECTS } from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
@@ -47,7 +56,11 @@ import type { Device } from "../storage/device.ts";
 import { Cell } from "../subjects/SkillCells.tsx";
 import { MARKS, STATES } from "../subjects/states.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
+import { GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
+import { GoalSheet } from "./GoalSheet.tsx";
+import { itemKey, itemViews, mapSkills, offers, skillItem } from "./goal.ts";
 import { type CognitiveMap, readCognitiveMap } from "./read.ts";
+import { usePreview } from "./usePreview.ts";
 
 /** The tabs of the map: Skills open, Progress and Portrait shut until they come. */
 const TABS = ["skills", "progress", "portrait"] as const;
@@ -133,9 +146,6 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
     </div>
   );
 }
-
-/** The star of a skill in the goal, in a 24 × 24 box, the mosaic's. */
-const STAR = "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
 
 /**
  * A mark of the key and the legend, as the mosaic draws it: a skill's cell, the gap before a tier,
@@ -336,12 +346,22 @@ export interface CognitiveMapScreenProps {
   readonly profileId: string;
   /** The goal for the tutor as the profile holds it, drawn over the cells. */
   readonly goal: readonly GoalItem[];
+  /** Whether the profile is the account owner's, whose goal its learner sets: Change and the star. */
+  readonly owner?: boolean;
+  /** api set the goal: the profile it answered with, for the session. */
+  readonly onSaved?: ((profile: Profile) => void) | undefined;
   /** The device, whose database an attempt closed goes from; none in a screen's own test. */
   readonly device?: Device | undefined;
 }
 
 /** The map as read, and the choice of a skill to practise from its window. */
-export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScreenProps) {
+export function CognitiveMapScreen({
+  profileId,
+  goal: held,
+  owner = false,
+  onSaved,
+  device,
+}: CognitiveMapScreenProps) {
   const api = useApi();
   const { language, words } = useLanguage();
   const { views } = usePackages();
@@ -350,7 +370,6 @@ export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScre
   );
   const panel = useId();
   const tab = useId();
-  const [selected, setSelected] = useState<string | null>(null);
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
@@ -361,18 +380,156 @@ export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScre
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [nothing, setNothing] = useState<EngineChoice | undefined>(undefined);
 
+  // The goal this screen set, until the session gives the profile it answered with.
+  const [own, setOwn] = useState<{
+    readonly over: readonly GoalItem[];
+    readonly goal: readonly GoalItem[];
+  }>();
+  const goal = own !== undefined && own.over === held ? own.goal : held;
+  const [sheet, setSheet] = useState<
+    { readonly query: string; readonly fromWindow?: boolean } | undefined
+  >(undefined);
+  // A star that did not go through, said over the map while the goal it would have changed stands.
+  const [goalFailure, setGoalFailure] = useState<
+    | {
+        readonly over: readonly GoalItem[];
+        readonly failure: Failure;
+        readonly retry: () => void;
+      }
+    | undefined
+  >(undefined);
+  const [starring, setStarring] = useState(false);
+  const settingGoal = useRef(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrow();
+
   const shown = read.status === "done" ? read.value : undefined;
+  // The skill whose window is open, with the read it was chosen on: a new read lets it go, as its
+  // cell may be gone. Held so, not let go by an effect, which may run after a tap on the map just
+  // drawn and leave the element a window the screen does not know of, and then cannot close.
+  const [selection, setSelection] = useState<{
+    readonly on: CognitiveMap | undefined;
+    readonly skill: string | null;
+  }>({ on: undefined, skill: null });
+  const selected = selection.on === shown ? selection.skill : null;
+  const mosaic = useRef<NovatrailSkillMosaic>(null);
+  const setSelected = useCallback(
+    (next: string | null | ((now: string | null) => string | null)) =>
+      setSelection((was) => {
+        const now = was.on === shown ? was.skill : null;
+        return { on: shown, skill: typeof next === "function" ? next(now) : next };
+      }),
+    [shown],
+  );
+  // The element opens a window on its own tap, and React sets the property only when its own value
+  // changes: a tap and a close drawn in one pass, or a close and the window back, would leave the
+  // element on its own. After every drawing it is told the selection.
+  useLayoutEffect(() => {
+    const element = mosaic.current;
+    if (element !== null && element.selected !== selected) element.selected = selected;
+  });
   // The time the counts are of: the read's, so that a render does not move "due for review".
-  const counts = useMemo(
+  const drawn = useMemo(() => {
+    if (shown === undefined) return undefined;
+    const now = new Date();
+    const counts = mosaicCounts(shown.modules, shown.map, goal, now);
+    const skills = mapSkills(shown, now);
+    return { now, counts, skills, views: itemViews(goal, counts, skills) };
+  }, [shown, goal]);
+  const counts = drawn?.counts;
+  const sheetOpen = sheet !== undefined;
+  const taken = useMemo(
     () =>
-      shown === undefined ? undefined : mosaicCounts(shown.modules, shown.map, goal, new Date()),
-    [shown, goal],
+      shown === undefined || drawn === undefined || !sheetOpen
+        ? []
+        : offers(shown, drawn.skills, drawn.now),
+    [shown, drawn, sheetOpen],
+  );
+  // The first skill toward the goal, the phone card's last row: the learner's own preview, asked
+  // only where that row shows.
+  const preview = usePreview({
+    profileId,
+    action: Action.LEARNING,
+    goal,
+    draft: false,
+    delay: 0,
+    enabled: narrow && shown !== undefined && shown.modules.length > 0,
+  });
+  let next: NextRow = { status: "loading" };
+  if (goal.length === 0) next = { status: "even" };
+  else if (preview.status === "failed") next = { status: "failed" };
+  else if (preview.status === "done") {
+    const first = preview.skills[0];
+    next =
+      first === undefined
+        ? { status: "even" }
+        : {
+            status: "skill",
+            title: drawn?.skills.get(first.skill)?.title ?? first.skill,
+            item: first.goalItem,
+            module:
+              shown?.modules.find((module) => module.manifest.id === first.moduleId)?.manifest
+                .title ?? first.moduleId,
+          };
+  }
+
+  const setGoal = useCallback(
+    (items: readonly GoalItem[], reopen?: string) => {
+      if (settingGoal.current) return;
+      settingGoal.current = true;
+      setStarring(true);
+      setGoalFailure(undefined);
+      // The press is taken at once, as Practise's: the window gives way to the wait, and comes back
+      // on its skill once the goal is set.
+      setSelected(null);
+      const wait = opening.begin(COGNITIVE_MAP.screen, { words: "cognitive.goal-saving" });
+      const over = held;
+      api.account
+        .setGoal({ profileId, goal: { items: [...items] } })
+        .then(
+          (answer) => {
+            setOwn({ over, goal: answer.profile?.goal?.items ?? items });
+            if (answer.profile !== undefined) onSaved?.(answer.profile);
+            // Unless another window was opened since, by the keyboard, which the cover does not stop.
+            if (reopen !== undefined) setSelected((now) => now ?? reopen);
+          },
+          (reason: unknown) => {
+            setGoalFailure({
+              over: goal,
+              failure: parseFailure(reason),
+              retry: () => setGoal(items, reopen),
+            });
+          },
+        )
+        .finally(() => {
+          settingGoal.current = false;
+          setStarring(false);
+          opening.end(wait);
+        });
+    },
+    [api, profileId, held, goal, onSaved, opening, setSelected],
   );
 
-  // A new read lets the skill chosen go: its cell may be gone.
+  const starred = (event: SkillGoalEvent) => {
+    const { skill, action } = event.detail;
+    if (action === "change") {
+      setSelected(null);
+      setSheet({ query: drawn?.skills.get(skill)?.title ?? "", fromWindow: true });
+      return;
+    }
+    const item = skillItem(skill);
+    setGoal(
+      action === "add" ? [...goal, item] : goal.filter((each) => itemKey(each) !== itemKey(item)),
+      skill,
+    );
+  };
+
+  // The words of a star that failed take the focus its window held, at Try again.
+  const failedStar = goalFailure !== undefined && goalFailure.over === goal;
   useEffect(() => {
-    if (shown !== undefined) setSelected(null);
-  }, [shown]);
+    if (failedStar) retryButton.current?.focus();
+  }, [failedStar]);
 
   const run = useCallback(
     (skill: string) => {
@@ -422,7 +579,7 @@ export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScre
       setSelected(null);
       run(skill);
     },
-    [open, run],
+    [open, run, setSelected],
   );
 
   const some = shown === undefined || shown.modules.length > 0;
@@ -467,6 +624,30 @@ export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScre
       ) : null}
       {shown !== undefined && !some ? <Empty connected={shown.connected} /> : null}
       {panelShown ? (
+        <GoalBar
+          views={drawn?.views}
+          editable={owner}
+          open={sheetOpen}
+          busy={starring}
+          buttonRef={changeButton}
+          onEdit={() => {
+            setSelected(null);
+            setSheet({ query: "" });
+          }}
+          next={narrow ? next : undefined}
+        />
+      ) : null}
+      {panelShown && failedStar ? (
+        <div className="nt-field nt-cog-goal-failed">
+          <p role="alert" className="nt-error">
+            {words.text("cognitive.goal-failed")}. {failureText(goalFailure.failure, words)}
+          </p>
+          <button ref={retryButton} type="button" onClick={goalFailure.retry}>
+            {words.text("boot.retry")}
+          </button>
+        </div>
+      ) : null}
+      {panelShown ? (
         <div id={panel} role="tabpanel" aria-labelledby={tab} className="nt-cog-panel">
           {/* The strings have no full stop of their own: two in one line are two sentences. */}
           <p role="status" className="nt-hint nt-cog-status">
@@ -481,18 +662,41 @@ export function CognitiveMapScreen({ profileId, goal, device }: CognitiveMapScre
             <AreasLoading />
           ) : (
             <novatrail-skill-mosaic
+              ref={mosaic}
               lang={language}
               heading-level="2"
               modules={shown.modules}
               cognitiveMap={shown.map}
               goal={goal}
               selected={selected}
+              {...(owner ? { "goal-edit": "open" as const } : {})}
               onskillselect={(event) => setSelected(event.detail.skill)}
               onskillchoose={(event) => chosen(event.detail.skill)}
+              onskillgoal={starred}
             />
           )}
           <Key noTasks={noTasks} />
         </div>
+      ) : null}
+      {sheet !== undefined && shown !== undefined && drawn !== undefined ? (
+        <GoalSheet
+          profileId={profileId}
+          read={shown}
+          goal={goal}
+          skills={drawn.skills}
+          offers={taken}
+          areas={drawn.counts.areas}
+          now={drawn.now}
+          query={sheet.query}
+          onClose={() => setSheet(undefined)}
+          onSaved={(saved, profile) => {
+            setGoalFailure(undefined);
+            setOwn({ over: held, goal: profile?.goal?.items ?? saved });
+            if (profile !== undefined) onSaved?.(profile);
+          }}
+          back={changeButton}
+          openerGone={sheet.fromWindow === true}
+        />
       ) : null}
       {asking === undefined ? null : (
         <CloseAttemptDialog
@@ -519,6 +723,7 @@ export function CognitiveMapRoute({
   readonly device?: Device;
 }) {
   const extra = route.parts.length > 0;
+  const session = useLearner();
   useEffect(() => {
     if (extra) redirect(COGNITIVE_MAP);
   }, [extra]);
@@ -527,6 +732,8 @@ export function CognitiveMapRoute({
     <CognitiveMapScreen
       profileId={learner.profileId}
       goal={learner.goal?.items ?? NO_GOAL}
+      owner={learner.owner}
+      onSaved={session?.onSaved}
       device={device}
     />
   );

@@ -184,3 +184,17 @@ export const BRIEF_GOAL: readonly GoalItem[] = [
     item: { case: "skill", value: `${MODULES.art.id}/skill/${slug("Perspective")}` },
   }),
 ];
+
+/** A skill of the brief by its name: its full ID, in its first module. */
+export function briefSkill(name: string): string {
+  const skill = BY_NAME.get(name);
+  if (skill === undefined) throw new Error(`no skill «${name}» in the brief`);
+  return `${MODULES[skill.module].id}/skill/${skill.id}`;
+}
+
+/** An item of the goal of the brief: an area by its code, or a skill by its name. */
+export function briefItem(kind: "area" | "skill", value: string): GoalItem {
+  return create(GoalItemSchema, {
+    item: kind === "area" ? { case: "area", value } : { case: "skill", value: briefSkill(value) },
+  });
+}

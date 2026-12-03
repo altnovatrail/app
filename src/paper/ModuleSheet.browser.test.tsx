@@ -173,7 +173,9 @@ interface Setup {
 /** Solve pressed: the wait for the task begins as the screen opens. */
 function Pressed() {
   const { begin } = useTaskOpening();
-  useEffect(() => begin(), [begin]);
+  useEffect(() => {
+    begin();
+  }, [begin]);
   return null;
 }
 
