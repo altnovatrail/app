@@ -8,7 +8,8 @@
 // keeps it there for assistive technology alone, the pill its way back alone. A screen drawn as the
 // mockup's legal text has its heading in the sheet's head instead, between its way back and its
 // close. A screen in the frame of the row of places may have a way back above its heading and what
-// stands beside it, as a module's skill map its way back to Subjects and the module chosen.
+// stands beside it, as a module's skill map its way back to Subjects and the module chosen, and a
+// line under its heading, as the cognitive map its counts beside its tabs.
 import { type ReactNode, useEffect, useRef } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 
@@ -114,6 +115,8 @@ export interface ScreenProps {
   readonly above?: ReactNode;
   /** What stands beside the heading, in its line: the module of a map. */
   readonly beside?: ReactNode;
+  /** What stands under the heading, beside what `beside` holds: the cognitive map's counts. */
+  readonly under?: ReactNode;
   /**
    * The heading for assistive technology alone, where the frame shows the place — Home — or where
    * the top bar's pill holds its way back alone: the two screens of a task from paper.
@@ -135,6 +138,7 @@ export function Screen({
   head,
   above,
   beside,
+  under,
   unseen = false,
   inert = false,
 }: ScreenProps) {
@@ -157,20 +161,27 @@ export function Screen({
       ref={heading}
       tabIndex={-1}
       aria-label={bar === undefined ? undefined : title}
-      className={unseen ? "nt-hidden-label" : undefined}
+      className={unseen ? "nt-hidden-label" : under === undefined ? undefined : "nt-screen-h1"}
     >
       {shown ?? title}
     </h1>
   );
   const top =
     head === undefined ? (
-      above === undefined && beside === undefined ? (
+      above === undefined && beside === undefined && under === undefined ? (
         h1
       ) : (
         <div className="nt-screen-head">
           {above}
           <div className="nt-screen-title">
-            {h1}
+            {under === undefined ? (
+              h1
+            ) : (
+              <div className="nt-screen-titles">
+                {h1}
+                {under}
+              </div>
+            )}
             {beside}
           </div>
         </div>

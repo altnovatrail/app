@@ -42,11 +42,13 @@ import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
+import "@altnovatrail/skill-map/mosaic";
 import type { Api } from "../src/api/client.ts";
 import { IconButton } from "../src/app/IconButton.tsx";
 import { HOME as HOME_ROUTE, type Route, useRoute } from "../src/app/router.ts";
 import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
+import { CognitiveMapScreen } from "../src/cognitive/CognitiveMapScreen.tsx";
 import { LegalPages } from "../src/legal/LegalPages.tsx";
 import { Example } from "../src/lesson/Example.tsx";
 import { Explanation } from "../src/lesson/Explanation.tsx";
@@ -83,6 +85,7 @@ import { memoryDevice } from "../src/test/device.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
+import { BRIEF_GOAL, BRIEF_MAP, BRIEF_MODULES } from "./brief.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
@@ -1412,13 +1415,6 @@ function lessonsPage() {
   );
 }
 
-/**
- * The mockup opens the cognitive map in the row of places, its caption alone and in ink; app shows
- * the place shut, grey and with its "Soon", until it builds the screen: the place is wider on the
- * iPad, and the row with it.
- */
-const MAP_OPEN = "The cognitive map open in the row of places";
-
 /** The row of places from 600, the tab bar on a phone, and the pills at the right: Home's frame. */
 function frameOf(device: Device): readonly Region[] {
   return [
@@ -1426,10 +1422,7 @@ function frameOf(device: Device): readonly Region[] {
       name: device === "ipad" ? "the row of places" : "the tab bar",
       mockup: { css: "nav.nt-nav" },
       app: { css: "nav.nt-nav" },
-      differs:
-        device === "ipad"
-          ? { what: ["font-size", "width"], by: `${NO_TEXT}; ${MAP_OPEN}` }
-          : { what: ["font-size"], by: NO_TEXT },
+      differs: { what: ["font-size"], by: NO_TEXT },
     },
     {
       name: "Home, the place shown",
@@ -1437,10 +1430,9 @@ function frameOf(device: Device): readonly Region[] {
       app: { css: 'nav a[aria-current="page"]' },
     },
     {
-      name: "the cognitive map, shut",
+      name: "the cognitive map",
       mockup: { css: "nav button:has-text('Cognitive map')" },
-      app: { css: "nav button:has-text('Cognitive map')" },
-      differs: { what: device === "ipad" ? ["width", "colour"] : ["colour"], by: MAP_OPEN },
+      app: { css: "nav a:has-text('Cognitive map')" },
     },
     {
       name: "the tutor, shut",
@@ -2549,6 +2541,267 @@ function skillMap(title: string) {
       </MapScreen>,
     );
 }
+
+/** The open views of the brief's modules, by their digests, as the shared cache gives them. */
+const BRIEF_PACKAGES = {
+  views: {
+    get: async (digest: string, kind: string) => {
+      const module = BRIEF_MODULES.find((each) => each.digest === digest);
+      if (module === undefined) return undefined;
+      return kind === "manifest"
+        ? { view: module.manifest, skillTiers: {} }
+        : { view: module.graph, skillTiers: module.tiers, skillAreas: module.areas };
+    },
+    areaGraph: async (digest: string) => {
+      const module = BRIEF_MODULES.find((each) => each.digest === digest);
+      return module === undefined
+        ? undefined
+        : { view: module.graph, skillTiers: module.tiers, skillAreas: module.areas };
+    },
+  },
+} as unknown as Packages;
+
+/**
+ * The cognitive map in the frame, the brief's learner on it: its modules, none, or its answer held
+ * while the map is read.
+ */
+function cognitiveMap(answer: "brief" | "none" | "held") {
+  const api = routedApi((router) => {
+    legalRoutes(router);
+    router.service(ProgressService, {
+      getCognitiveMap: () =>
+        answer === "held" ? new Promise<never>(() => {}) : answer === "none" ? {} : BRIEF_MAP,
+    });
+    router.service(ModuleService, {
+      listConnectedModules: () => ({
+        modules:
+          answer === "none"
+            ? []
+            : (BRIEF_MAP.modules ?? []).map(({ moduleId, packageDigest }) => ({
+                moduleId,
+                packageDigest,
+              })),
+      }),
+    });
+  });
+  return () =>
+    framed(
+      "cognitive",
+      <PackagesProvider value={BRIEF_PACKAGES}>
+        <CognitiveMapScreen profileId="p1" goal={answer === "none" ? [] : BRIEF_GOAL} />
+      </PackagesProvider>,
+      api,
+    );
+}
+
+/** The mosaic drawn, its cells in it. */
+async function mosaicDrawn() {
+  await waitFor(
+    () =>
+      expect(
+        document.querySelector("novatrail-skill-mosaic")?.shadowRoot?.querySelector("button.tap"),
+      ).toBeTruthy(),
+    { timeout: 5000 },
+  );
+}
+
+/**
+ * The goal for the tutor, its bar over the areas and Next beside the tabs, come with the goal's
+ * sheet and Next across the subjects: until then the areas and what is under them stand higher,
+ * and the tabs stand where Next is.
+ */
+const NO_GOAL_YET = "no bar of the goal and no Next until they come with the goal";
+
+/** Progress and Portrait shut with "Soon" until they come: the tabs are wider. */
+const TABS_SHUT = "Progress and Portrait shut with Soon until they come";
+
+/** The cognitive map's head: the place shown, the heading, its line, the tabs and "?". */
+function cogHead(device: Device, line: boolean): Region[] {
+  return [
+    {
+      name: "the cognitive map, the place shown",
+      mockup: { css: 'nav button[aria-current="page"]' },
+      app: { css: 'nav a[aria-current="page"]' },
+    },
+    {
+      name: "the heading",
+      mockup: { css: ".cm-h1" },
+      app: { css: ".nt-screen-titles > h1" },
+      followsText: "start",
+    },
+    ...(line
+      ? [
+          {
+            name: "the line of counts",
+            mockup: { css: ".cm-sum" },
+            app: { css: ".nt-cog-sum" },
+            followsText: "start" as const,
+          },
+        ]
+      : []),
+    {
+      name: "the tabs",
+      mockup: { css: ".cm-tabs" },
+      app: { css: ".nt-cog-tabs" },
+      ...(device === "ipad"
+        ? { differs: { what: ["x", "width"], by: `${TABS_SHUT}; ${NO_GOAL_YET}` } }
+        : {}),
+    },
+    {
+      name: "Skills, the tab shown",
+      mockup: { css: '.cm-tab[aria-selected="true"]' },
+      app: { css: '.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face' },
+      differs:
+        device === "ipad"
+          ? { what: ["x"], by: `${TABS_SHUT}; ${NO_GOAL_YET}` }
+          : { what: ["x", "width"], by: TABS_SHUT },
+    },
+    {
+      name: "?, the legend's button",
+      mockup: { css: "button.cm-q" },
+      app: { css: "button.nt-cog-q" },
+    },
+  ];
+}
+
+/** The key under the map. */
+const COG_KEY: Region = {
+  name: "the key",
+  mockup: { css: ".cm-key" },
+  app: { css: ".nt-cog-key" },
+  differs: { what: ["y"], by: NO_GOAL_YET },
+};
+
+/**
+ * skill-map's mosaic lays the brief's last area, Creativity, a row of cells shorter on the phone
+ * than the mockup's table does: the areas end higher.
+ */
+const LAST_AREA = "the mosaic's last area a row shorter on the phone";
+
+/**
+ * While the map is read app knows nothing of its areas, so its skeleton holds cells of its own
+ * number in each, where the mockup's are the brief's: on the iPad the last row of areas is shorter.
+ */
+const SKELETON_CELLS = "the skeleton's cells of its own number, the map not yet read";
+
+/** The map's areas and the first of them. */
+function cogAreas(device: Device, busy: boolean): Region[] {
+  return [
+    {
+      name: "the areas",
+      mockup: { css: busy ? '.cm-areas[aria-busy="true"]' : ".cm-areas:not([aria-busy])" },
+      app: { css: busy ? ".nt-cog-areas" : "novatrail-skill-mosaic" },
+      differs:
+        device === "phone"
+          ? busy
+            ? { what: ["y"], by: NO_GOAL_YET }
+            : { what: ["y", "height"], by: `${NO_GOAL_YET}; ${LAST_AREA}` }
+          : busy
+            ? { what: ["y", "height"], by: `${NO_GOAL_YET}; ${SKELETON_CELLS}` }
+            : { what: ["y"], by: NO_GOAL_YET },
+    },
+    {
+      name: "the first area",
+      mockup: { css: ".cm-area >> nth=0" },
+      app: { css: busy ? ".nt-cog-area >> nth=0" : "novatrail-skill-mosaic section.area >> nth=0" },
+      differs: { what: ["y"], by: NO_GOAL_YET },
+    },
+  ];
+}
+
+/** The cognitive map's states: read, being read, its legend, a skill's window, and no subject. */
+const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
+  {
+    state: "cog",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: mosaicDrawn,
+    regions: [...cogHead(device, true), ...cogAreas(device, false), COG_KEY],
+  },
+  {
+    state: "cog-loading",
+    devices: [device],
+    draw: cognitiveMap("held"),
+    settle: () => waitFor(() => expect(document.querySelector(".nt-cog-areas")).toBeTruthy()),
+    regions: [...cogHead(device, false), ...cogAreas(device, true), COG_KEY],
+  },
+  {
+    state: "cog-legend",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: async () => {
+      await mosaicDrawn();
+      await userEvent.click(
+        screen.getByRole("button", { name: "What do the colours and marks mean?" }),
+      );
+    },
+    regions: [
+      {
+        name: "the legend",
+        mockup: { css: ".cm-legend" },
+        app: { css: "dialog.nt-cog-legend" },
+      },
+      {
+        name: "the legend's title",
+        mockup: { css: ".cm-leg-title" },
+        app: { css: ".nt-cog-legend-title" },
+        followsText: "start",
+      },
+    ],
+  },
+  {
+    state: "cog-skill",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: async () => {
+      await mosaicDrawn();
+      const root = document.querySelector("novatrail-skill-mosaic")?.shadowRoot;
+      const cell = [...(root?.querySelectorAll<HTMLButtonElement>("button.tap") ?? [])].find(
+        (button) => (button.textContent ?? "").startsWith("Endgame"),
+      );
+      cell?.click();
+      await waitFor(() => expect(root?.querySelector("dialog.pop[open]")).toBeTruthy());
+    },
+    regions: [
+      {
+        name: "the skill's window",
+        mockup: { css: '.cm-area .cm-pop[role="dialog"]' },
+        app: { css: "novatrail-skill-mosaic dialog.pop" },
+        differs: { what: ["y"], by: NO_GOAL_YET },
+      },
+    ],
+  },
+  {
+    state: "cog-empty",
+    devices: [device],
+    draw: cognitiveMap("none"),
+    settle: () => screen.findByRole("heading", { name: "No subjects yet" }),
+    regions: [
+      {
+        name: "the heading",
+        mockup: { css: ".cm-h1" },
+        app: { css: ".nt-screen-titles > h1" },
+        followsText: "start",
+      },
+      {
+        name: "the card",
+        mockup: { css: "section:has(#cm-none-title)" },
+        app: { css: ".nt-cog-empty" },
+      },
+      {
+        name: "the card's title",
+        mockup: { css: "#cm-none-title" },
+        app: { css: ".nt-cog-empty-title" },
+        followsText: "centre",
+      },
+      {
+        name: "Open Subjects",
+        mockup: { css: "section:has(#cm-none-title) .cm-change" },
+        app: { css: "button.nt-cog-open" },
+      },
+    ],
+  },
+]);
 
 /** The skill map's head and its frame. */
 const MAP: readonly Region[] = [
@@ -3756,6 +4009,9 @@ const SCREENS: readonly Compared[] = [
       state: "home",
       devices: [device],
       draw: home,
+      // The pointer a state before left where the cognitive map's place now stands: it leaves
+      // for a heading, so that the place is not drawn hovered.
+      settle: () => userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" })),
       regions: [...frameOf(device), ...HOME],
     }),
   ),
@@ -3935,6 +4191,7 @@ const SCREENS: readonly Compared[] = [
     settle: pageIn,
     regions: pageHead(false, true),
   },
+  ...COGNITIVE,
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.

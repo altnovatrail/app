@@ -1,8 +1,8 @@
 // The shared cache of the open views of packages, by package digest: content of
 // modules, not a learner's data, written with relaxed durability. A view untouched for 30 days
 // goes, and a withdrawn version goes at once. A view is kept as api gave it — the bytes of its JSON
-// and the version of the module format they are in, beside a skill graph its tiers and beside a
-// manifest the counts of the package's tasks and lessons — or as a part the module does not have.
+// and the version of the module format they are in, beside a skill graph its tiers and the area of
+// each skill and beside a manifest the counts of the package's tasks and lessons — or as a part the module does not have.
 import { type Connection, within } from "./backend.ts";
 import type { Device } from "./device.ts";
 import { addDatabase, readRegistry } from "./registry.ts";
@@ -18,6 +18,11 @@ export interface CachedView {
   readonly version?: string;
   /** Beside a skill graph: the tier of each skill, by its local ID. */
   readonly skillTiers?: Readonly<Record<string, number>>;
+  /**
+   * Beside a skill graph: the area of each skill, by its local ID; none on a view kept before the
+   * areas were kept, which is asked anew where the areas are wanted.
+   */
+  readonly skillAreas?: Readonly<Record<string, string>>;
   /** Beside a manifest: how many tasks the package holds. */
   readonly taskCount?: number;
   /** Beside a manifest: how many tasks train each skill, by its local ID; a skill with none is no key. */

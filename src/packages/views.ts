@@ -34,12 +34,14 @@ export interface TaskCounts {
 }
 
 /**
- * A view read, and beside a skill graph the tier of each skill, by its local ID; beside a manifest
- * the counts of the package's tasks and its lessons.
+ * A view read, and beside a skill graph the tier and the area of each skill, by its local ID;
+ * beside a manifest the counts of the package's tasks and its lessons.
  */
 export interface Opened<K extends ViewKind> {
   readonly view: Views[K];
   readonly skillTiers: Readonly<Record<string, number>>;
+  /** Beside a skill graph: the area of each skill; none on a graph kept without the areas. */
+  readonly skillAreas?: Readonly<Record<string, string>>;
   readonly counts?: TaskCounts;
   /** Each lesson of the module once, the same for every viewer; 0 for a module without lessons. */
   readonly lessons?: number;
@@ -89,7 +91,10 @@ async function ask(
     }
     case "skill-graph": {
       const answer = await api.views.getSkillGraph({ packageDigest }, options);
-      return kept(answer.skillGraph, { skillTiers: answer.skillTiers });
+      return kept(answer.skillGraph, {
+        skillTiers: answer.skillTiers,
+        skillAreas: answer.skillAreas,
+      });
     }
     case "techniques":
       return kept((await api.views.getTechniques({ packageDigest }, options)).techniques);
@@ -164,9 +169,14 @@ export class OpenViews {
     return read;
   }
 
-  private async read<K extends ViewKind>(digest: string, kind: K): Promise<Opened<K> | undefined> {
+  /** A view, from the cache unless `fresh`, which asks `api` and keeps its answer in its place. */
+  private async read<K extends ViewKind>(
+    digest: string,
+    kind: K,
+    fresh = false,
+  ): Promise<Opened<K> | undefined> {
     const cache = await this.opened();
-    let view = await cache?.get(digest, kind).catch(() => undefined);
+    let view = fresh ? undefined : await cache?.get(digest, kind).catch(() => undefined);
     // A view kept in a version this build does not read is one api may give anew in another.
     if (view?.json !== undefined && !FORMATS.includes(view.version ?? "")) {
       await cache?.forget(digest, kind);
@@ -185,6 +195,7 @@ export class OpenViews {
     return {
       view: read as Views[K],
       skillTiers: view.skillTiers ?? {},
+      ...(view.skillAreas === undefined ? {} : { skillAreas: view.skillAreas }),
       ...(view.taskCount === undefined
         ? {}
         : { counts: { tasks: view.taskCount, bySkill: view.skillTaskCounts ?? {} } }),
@@ -203,6 +214,16 @@ export class OpenViews {
     const cache = await this.opened();
     await cache?.forget(digest, "manifest");
     return this.get(digest, "manifest");
+  }
+
+  /**
+   * The skill graph of a package with the area of each skill: one kept without the areas is asked
+   * anew, and stays kept until the new one comes in its place.
+   */
+  async areaGraph(digest: string): Promise<Opened<"skill-graph"> | undefined> {
+    const read = await this.get(digest, "skill-graph");
+    if (read === undefined || read.skillAreas !== undefined) return read;
+    return this.read(digest, "skill-graph", true);
   }
 
   /**

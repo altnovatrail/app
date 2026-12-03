@@ -9427,3 +9427,468 @@ button.nt-mp-off {
     background: CanvasText;
   }
 }
+/*
+ * The cognitive map (the mockup's `cog`): the heading and its line of counts at the left, the tabs
+ * and "?" at the right, under them where both do not fit one row; below 600 the tabs take a row of
+ * their own across, "?" beside the heading. Each size runs from the phone's at 390 to the iPad's at
+ * 1194 by the width, so that at 600 only the layout changes.
+ */
+.nt-screen-title:has(.nt-cog-sum) {
+  align-items: flex-end;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) 0.75rem;
+  min-block-size: clamp(0rem, 7.4627vw - 29.1px, 3.75rem);
+}
+.nt-screen-title:has(.nt-cog-sum) > .nt-screen-titles {
+  flex: 1 1 13.75rem;
+  min-inline-size: 0;
+}
+.nt-screen-titles > .nt-screen-h1 {
+  margin: 0;
+  font-size: clamp(1.625rem, 0.4975vw + 24.06px, 1.875rem);
+  line-height: clamp(2rem, 0.4975vw + 30.06px, 2.25rem);
+  letter-spacing: -0.3px;
+}
+.nt-cog-sum {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+  margin: 0.125rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+}
+.nt-cog-sk-sum {
+  inline-size: min(17.5rem, 70%);
+}
+.nt-cog-ctrls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+/*
+ * The tabs: a grey track of 44, each tab a target as tall whose face, inset by 3, is 38 high and
+ * white while it is shown, 2 between faces.
+ */
+.nt-cog-tabs {
+  display: flex;
+  flex: none;
+  padding: 0 0.125rem;
+  border-radius: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  background: #e3e3e8;
+}
+button.nt-cog-tab {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  /* A face of 112 on the iPad, as the mockup's tab. */
+  min-inline-size: clamp(0rem, 13.9303vw - 52.33px, 7.125rem);
+  padding: 0.1875rem 0.0625rem;
+  border: 0;
+  border-radius: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  background: transparent;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+.nt-cog-tab-face {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 clamp(0.4375rem, 0.995vw + 3.12px, 0.9375rem);
+  border-radius: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+}
+.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
+  background: var(--nt-card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+/* A tab that comes later: the grey of a place that waits, its "Soon" beside its word. */
+button.nt-cog-tab[aria-disabled="true"] {
+  background: transparent;
+  color: #8e8e93;
+}
+button.nt-cog-q {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--nt-card);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  color: #3a3a3c;
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+button.nt-cog-q[aria-expanded="true"] {
+  background: #e8f1fd;
+  box-shadow: none;
+  color: #0066cc;
+}
+@media (width < 600px) {
+  .nt-screen-title:has(> .nt-cog-ctrls) {
+    align-items: flex-start;
+  }
+  .nt-cog-ctrls {
+    display: contents;
+  }
+  .nt-cog-tabs {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  /* Each tab as wide as its words, and the rest of the row shared: a shut one has its "Soon" too. */
+  button.nt-cog-tab {
+    flex: 1 1 auto;
+    min-inline-size: min-content;
+  }
+  /* Where a row of 320 has no room for a word and its "Soon", the "Soon" goes under the word. */
+  .nt-cog-tab-face {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0.125rem 0.25rem;
+    padding: 0 0.3125rem;
+    line-height: 1.2;
+  }
+}
+.nt-cog-panel {
+  margin-block-start: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-cog-status:empty {
+  display: none;
+}
+/* The areas' shapes while the map is read, as the mosaic draws its areas: two columns from 45.75rem. */
+.nt-cog-areas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  --nt-cog-ini: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
+  --nt-cog-bar: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem);
+  --nt-cog-sq: clamp(2.125rem, 0.7463vw + 31.09px, 2.5rem);
+}
+@container (width >= 45.75rem) {
+  .nt-cog-areas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.nt-cog-area {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  padding: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem) clamp(0.75rem, 0.4975vw + 10.06px, 1rem)
+    clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  background: var(--nt-card);
+}
+.nt-cog-area-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  min-block-size: var(--nt-cog-ini);
+}
+.nt-cog-sk-ini {
+  inline-size: var(--nt-cog-ini);
+  border-radius: clamp(0.4375rem, 0.1244vw + 6.51px, 0.5rem);
+}
+.nt-cog-sk-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-cog-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0rem, 0.4975vw - 1.94px, 0.25rem);
+  margin: clamp(-0.3125rem, 0.3731vw - 6.46px, -0.125rem);
+}
+.nt-cog-cell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+.nt-cog-cell[data-gap] {
+  margin-inline-start: 0.5rem;
+}
+.nt-cog-sk-cell {
+  inline-size: var(--nt-cog-sq);
+  border-radius: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+}
+/* The key under the map: the marks of the cells, a word each. */
+.nt-cog-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem clamp(1rem, 0.7463vw + 13.09px, 1.375rem);
+  margin: 0.875rem 0 0;
+  padding: 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  list-style: none;
+}
+.nt-cog-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-cog-key-item.nt-cog-key-why {
+  flex-basis: 100%;
+  justify-content: center;
+}
+.nt-cog-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.nt-cog-mark .nt-cell,
+.nt-cog-key .nt-cell-sw .nt-cell {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 0.3125rem;
+}
+.nt-cog-mark .nt-cell-icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+.nt-cog-mark > .nt-cog-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+}
+.nt-cog-mark[data-mark="gap"] {
+  gap: 0.1875rem;
+}
+.nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 0.1875rem;
+  background: #c7c7cc;
+}
+.nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
+  margin-inline-start: 0.1875rem;
+}
+/* An area in the goal by its number, as the mosaic numbers it: the first. */
+.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot::before {
+  content: "1";
+}
+.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-mark[data-mark="goal-skill"] {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 0.3125rem;
+  background: #e5e5ea;
+}
+.nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
+  position: absolute;
+  inset-block-start: -0.3125rem;
+  inset-inline-end: -0.3125rem;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  box-shadow: 0 0 0 1.5px var(--nt-page, #f2f2f7);
+}
+.nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  fill: #ffffff;
+}
+.nt-cog-mark[data-mark="path"] > .nt-cog-dot {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0 0.0625rem;
+  border-radius: 0.25rem;
+  background: #e5e5ea;
+  box-shadow:
+    0 0 0 2px var(--nt-page, #f2f2f7),
+    0 0 0 3.5px var(--nt-accent);
+}
+.nt-cog-mark[data-mark="anchor"] > .nt-cog-dot {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin: 0 0.25rem;
+  background: #1d1d1f;
+  transform: rotate(45deg);
+}
+/*
+ * The legend, 300 wide from 600, as the map's own pop-overs are drawn: the states as cells of 26,
+ * then the marks of the goal and the anchor. On the phone's sheet its title stands beside the
+ * close, as high as it, and not under it.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-cog-legend {
+    inline-size: 18.75rem;
+    border-radius: 1.125rem;
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.2),
+      0 0 0 1px rgba(0, 0, 0, 0.05);
+  }
+  .nt-cog-legend .nt-pop-body {
+    padding: 0.6875rem 0.9375rem;
+  }
+}
+.nt-cog-legend-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  .nt-cog-legend .nt-pop-body {
+    padding: 1rem 0.9375rem 1.75rem;
+  }
+  /* The rows begin under the close, 38 below the body's top. */
+  .nt-cog-legend-title {
+    margin-block-end: calc(2.375rem - 1.5em);
+    padding-inline-end: 2.75rem;
+  }
+}
+.nt-cog-legend-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-cog-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.25rem;
+  font-size: 0.875rem;
+}
+.nt-cog-legend-rows.nt-cog-legend-marks {
+  margin-block-start: 0.375rem;
+  padding-block-start: 0.375rem;
+  border-block-start: 1px solid #f2f2f7;
+}
+.nt-cog-legend-rows .nt-cell-sw,
+.nt-cog-legend-rows .nt-cog-mark {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+}
+.nt-cog-legend-rows .nt-cell-sw .nt-cell {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: 0.4375rem;
+}
+.nt-cog-legend-rows .nt-cell-sw .nt-cell-icon {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  font-size: 0.8125rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] {
+  background: none;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  background: none;
+  box-shadow: none;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  fill: var(--nt-accent);
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="path"] > .nt-cog-dot {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px var(--nt-accent);
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] {
+  justify-content: flex-start;
+  gap: 0.125rem;
+  inline-size: 1.875rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
+  margin-inline-start: 0.25rem;
+}
+.nt-cog-legend-sub {
+  display: block;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+/* The map with nothing to show: one card, its icon, its words and the way to Subjects. */
+.nt-cog-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-block-size: clamp(17.5rem, 4.9751vw + 260.6px, 20rem);
+  margin-block-start: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
+  box-sizing: border-box;
+  border-radius: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
+  background: var(--nt-card);
+  text-align: center;
+}
+.nt-cog-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: 1rem;
+  background: #e8f1fd;
+  color: #0066cc;
+}
+.nt-cog-empty-svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+.nt-cog-empty-title {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem);
+  line-height: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-empty-text {
+  max-inline-size: 27.5rem;
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+button.nt-cog-open {
+  margin-block-start: 0.375rem;
+  block-size: 2.75rem;
+  padding: 0 clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  background: #e8f1fd;
+  color: #0066cc;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (forced-colors: active) {
+  .nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
+    outline: 2px solid CanvasText;
+  }
+  .nt-cog-mark > .nt-cog-dot,
+  .nt-cog-mark[data-mark="goal-skill"] {
+    border: 1px solid CanvasText;
+  }
+}

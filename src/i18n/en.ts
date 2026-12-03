@@ -381,16 +381,14 @@ export const en = {
   "icon.remove-frame": "Remove the frame",
   "icon.resize-frame": "Resize the frame",
   /**
-   * The row of places of Home, Subjects and the skill map, and the phone's tab bar: its
-   * name, its places, the cognitive map shut until it comes with its "Soon" and its tooltip, and
+   * The row of places of Home, Subjects, the skill map and the cognitive map, and the phone's tab
+   * bar: its name and its places, and
    * For grown-ups; Help is the bar's.
    */
   "nav.title": "Main",
   "nav.home": "Home",
   "nav.subjects": "Subjects",
   "nav.cognitive": "Cognitive map",
-  "nav.soon": "Soon",
-  "nav.cognitive-later": "Cognitive map — comes later",
   /** Home: its title and heading, no pseudonym — the profile's menu has it. */
   "home.screen": "Home",
   /**
@@ -865,6 +863,57 @@ export const en = {
   "next.task": "Next task",
   /** The engine chose nothing: no module connected has more to give now. */
   "next.nothing": "There is nothing more to offer for now",
+  /**
+   * The warning before a choice of the engine while a task is open outside a lesson: the choice
+   * closes it for good. Its question, its line and the button that goes on.
+   */
+  "next.leave-title": "Start a new task?",
+  "next.leave-line": "The task you began closes, and you can't go back to it",
+  "next.leave-start": "Start",
+  /**
+   * The cognitive map (its heading is the place's name): the name of its tabs and each tab, the
+   * two that come later shut with "Soon".
+   */
+  "cognitive.tabs": "The map's view",
+  "cognitive.tab-skills": "Skills",
+  "cognitive.tab-progress": "Progress",
+  "cognitive.tab-portrait": "Portrait",
+  "cognitive.soon": "Soon",
+  /**
+   * The line under the heading, its parts joined by " · ": the skills with a verdict mastered of
+   * all of them, those mastered this month, those whose review is due.
+   */
+  "cognitive.mastered": "{mastered} of {graded} mastered",
+  "cognitive.gain": "+{count} this month",
+  "cognitive.due": plural({ one: "{count} due for review", other: "{count} due for review" }),
+  /**
+   * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
+   * button shows (WCAG 2.5.3); then the marks after the states of the skills.
+   */
+  "cognitive.legend": "What the colours and marks mean",
+  "cognitive.legend-open": "What do the colours and marks mean?",
+  "cognitive.legend-goal-area": "An area in the goal, and its place",
+  "cognitive.legend-goal-skill": "A skill in the goal",
+  "cognitive.legend-path": "To master on the way to the goal",
+  "cognitive.legend-anchor": "An anchor skill, shared by subjects",
+  "cognitive.legend-gap": "A gap — the next tier: the skills after it build on those before",
+  /** The key under the map: its name and each mark's word. */
+  "cognitive.key": "Key",
+  "cognitive.key-skill": "a skill",
+  "cognitive.key-gap": "a gap — the next tier",
+  "cognitive.key-goal-area": "an area in the goal",
+  "cognitive.key-goal-skill": "a skill in the goal",
+  "cognitive.key-path": "the path to the goal",
+  "cognitive.key-anchor": "an anchor skill",
+  /** The map of a profile with no subject connected, and the way to Subjects. */
+  "cognitive.empty-title": "No subjects yet",
+  "cognitive.empty-text":
+    "The map gathers the skills of every subject this profile learns, by areas — logic, numbers, words and more —, and shows how they grow week by week. Connect a subject in Subjects, and its skills come here",
+  "cognitive.empty-open": "Open Subjects",
+  /** The map of a profile whose subjects connected have nothing on it, none of them named. */
+  "cognitive.none-title": "No skills on the map yet",
+  "cognitive.none-text":
+    "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */
