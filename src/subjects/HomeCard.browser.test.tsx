@@ -17,18 +17,21 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Api } from "../api/client.ts";
 import { ICONS } from "../app/icons.ts";
 import type { OpenViews } from "../packages/views.ts";
 import { inLanguage } from "../test/language.tsx";
+import { restPointer } from "../test/pointer.ts";
 import "../theme/theme.css";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseFrame, HomeCard, type HomeCardProps } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
 import { countsOfModule } from "./useSkillCounts.ts";
+
+beforeEach(restPointer);
 
 const D1 = `sha256:${"1".repeat(64)}`;
 const NONE: SkillCounts = {

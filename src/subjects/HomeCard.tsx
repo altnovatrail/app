@@ -100,12 +100,22 @@ function squareAt(target: EventTarget): HTMLElement | undefined {
 const TURN = 8;
 
 /**
+ * The room of a square and the space after it in its row, CSS px: what the legend keeps clear on
+ * either side of the square under the pointer, so that the next square is never under it.
+ */
+function pitchOf(square: HTMLElement): number {
+  const row = square.parentElement;
+  const space = row === null ? 0 : Number.parseFloat(getComputedStyle(row).columnGap);
+  return square.getBoundingClientRect().width + (Number.isNaN(space) ? 0 : space);
+}
+
+/**
  * The squares of a card as a button whose pop-over, on hover and on a click or a tap, is their
  * legend: `name` names the button by what the squares hold, `caption` draws them, given what
  * tells the legend the square under the pointer, and the content is given the place of the square
  * last under the pointer. From 600 CSS px the legend hangs beside that square, behind the pointer —
  * left of it at first, on the other side once the pointer goes toward it —, or on the side that has
- * room: the pointer passes along the squares and never meets it.
+ * room, the next square clear: the pointer passes along the squares and never meets it.
  */
 function SquaresLegend({
   name,
@@ -144,7 +154,7 @@ function SquaresLegend({
       className={className}
       popClassName="nt-kind-pop nt-dots-pop"
       hover
-      beside={square === undefined ? undefined : { element: square, side }}
+      beside={square === undefined ? undefined : { element: square, side, clear: pitchOf(square) }}
       onClosed={() => {
         setSquare(undefined);
         setSide("left");

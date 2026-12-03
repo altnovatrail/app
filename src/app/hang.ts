@@ -65,7 +65,9 @@ export type Side = "left" | "right";
  * The place of a pop-over of `width` × `height` beside `box`, GAP from it: on the `side` asked where
  * it fits the window, else on the other, else none — the caller hangs it from its button then. Its
  * top is at the box's top, inside the window by its margin; it grows from its corner nearest the
- * box. A legend so placed beside the square under the pointer never covers that square.
+ * box. A legend so placed beside the square under the pointer never covers that square; given
+ * `clear`, the room of a square and the space between two, it keeps the next square on either side
+ * clear too, which a pointer that jumps one square toward it lands on, not on the legend.
  */
 export function beside(
   box: Box,
@@ -73,16 +75,19 @@ export function beside(
   height: number,
   view: { readonly width: number; readonly height: number },
   side: Side,
+  clear = 0,
 ): Hung | undefined {
+  const start = box.left - clear - GAP;
+  const end = box.right + clear + GAP;
   const fits = {
-    left: box.left - GAP - width >= MARGIN,
-    right: box.right + GAP + width <= view.width - MARGIN,
+    left: start - width >= MARGIN,
+    right: end + width <= view.width - MARGIN,
   };
   const other: Side = side === "left" ? "right" : "left";
   const taken = fits[side] ? side : fits[other] ? other : undefined;
   if (taken === undefined) return undefined;
   return {
-    left: taken === "left" ? box.left - GAP - width : box.right + GAP,
+    left: taken === "left" ? start - width : end,
     top: Math.max(MARGIN, Math.min(box.top, view.height - MARGIN - height)),
     origin: `top ${taken === "left" ? "right" : "left"}`,
   };

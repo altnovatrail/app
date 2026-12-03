@@ -8,11 +8,12 @@
 // ./wait.ts: Testing Library's here, vi.waitFor's here as its default, since Vitest has no setting
 // for it, and expect.poll's in vitest.config.ts. Each file starts with the pointer at the top left
 // corner, over nothing: the browser keeps it where the file before left it, and a part that opens on
-// hover — the legend of a card's squares in Firefox — would open under it.
+// hover — the legend of a card's squares in Firefox — would open under it. A file whose tests draw
+// such parts moves it there before each test too.
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeAll, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 import { forgetPens } from "../canvas/pens.ts";
+import { restPointer } from "./pointer.ts";
 import { WAIT_LIMIT_MS } from "./wait.ts";
 
 declare global {
@@ -30,17 +31,7 @@ vi.waitFor = ((callback, options) =>
     typeof options === "number" ? options : { timeout: WAIT_LIMIT_MS, ...options },
   )) as typeof vi.waitFor;
 
-beforeAll(async () => {
-  const corner = document.createElement("div");
-  corner.style.cssText =
-    "position: fixed; inset: 0 auto auto 0; inline-size: 2px; block-size: 2px; z-index: 2147483647";
-  document.body.append(corner);
-  try {
-    await userEvent.hover(corner);
-  } finally {
-    corner.remove();
-  }
-});
+beforeAll(restPointer);
 
 afterEach(() => {
   cleanup();

@@ -101,6 +101,15 @@ describe("beside", () => {
     });
   });
 
+  it("keeps the next square on either side clear by the room it is given", () => {
+    expect(beside(cell(600, 200), 400, 300, VIEW, "left", 34)?.left).toBe(600 - 34 - GAP - 400);
+    expect(beside(cell(600, 200), 400, 300, VIEW, "right", 34)?.left).toBe(630 + 34 + GAP);
+    expect(beside(cell(450, 200), 400, 300, VIEW, "left", 34)).toMatchObject({
+      left: 480 + 34 + GAP,
+      origin: "top left",
+    });
+  });
+
   it("is none where neither side has room", () => {
     expect(beside(cell(500, 200), 800, 300, VIEW, "left")).toBeUndefined();
   });

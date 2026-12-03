@@ -82,10 +82,13 @@ export interface PopOverProps {
   readonly fitAnchor?: boolean;
   /**
    * What it hangs beside, from 600 CSS px, in place of below its button, and the side asked: the
-   * square under the pointer, whose legend is never over it. It moves when this changes; where
-   * neither side has room, it hangs from its button.
+   * square under the pointer, whose legend is never over it, and `clear`, CSS px it keeps clear
+   * beyond the square on either side — the next square. It moves when this changes; where neither
+   * side has room, it hangs from its button.
    */
-  readonly beside?: { readonly element: Element; readonly side: Side } | undefined;
+  readonly beside?:
+    | { readonly element: Element; readonly side: Side; readonly clear?: number }
+    | undefined;
   /** The pop-over's own class, beside `nt-pop`: a look of its own, as the avatars'. */
   readonly popClassName?: string;
   /**
@@ -382,6 +385,7 @@ function place(
           shown.offsetHeight,
           view,
           by.side,
+          by.clear,
         );
   if (side !== undefined) {
     shown.style.setProperty("--nt-pop-left", `${side.left}px`);

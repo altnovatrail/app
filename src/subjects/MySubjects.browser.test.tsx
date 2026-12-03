@@ -37,7 +37,7 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
@@ -55,8 +55,11 @@ import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
+import { restPointer } from "../test/pointer.ts";
 import { MySubjects } from "./MySubjects.tsx";
 import { CatalogScreen, SubjectsPage } from "./SubjectsPage.tsx";
+
+beforeEach(restPointer);
 
 const MATH = "novatrail/olympiad-math";
 const PHYSICS = "novatrail/physics";
