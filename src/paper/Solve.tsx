@@ -915,7 +915,7 @@ export function Solve({
       try {
         // The part of the sheet in sight that the screen's controls leave free, with room to write
         // in, a blank sheet's too: the drawing acts where the grown-up looks, and nowhere a control
-        // hides.
+        // hides, and writes what has no room there on the free sheet below it or to its right.
         const controls = Array.from(
           document.querySelectorAll(".nt-tutor-panel, .nt-top .nt-glass, .nt-task-row"),
           (control) => control.getBoundingClientRect(),
@@ -943,6 +943,8 @@ export function Solve({
                 work: paperWork,
                 strokes,
                 pixelsPerMm: pixelsPerMm(context.crop),
+                freeBelow: work.free?.below,
+                freeRight: work.free?.right,
                 wordsLanguage: language,
                 ...ai,
               },
