@@ -2657,13 +2657,23 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
   sheet().dispatchEvent(
     new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
   );
+  // The free sheet the element measured beyond the crop goes with the request.
+  const element = sheet();
+  const exported = element.exportForDrawing.bind(element);
+  element.exportForDrawing = async (cover) => ({
+    ...(await exported(cover)),
+    free: { below: { from: 900, to: 2400 } },
+  });
   await userEvent.click(screen.getByRole("button", { name: "Ask" }));
   await grownOn();
   const field = tutorPanel().getByRole("textbox", { name: "Your question about the task" });
   await userEvent.type(field, "Strike out the first line{Enter}");
-  expect(await tutorPanel().findByText("Done: line 1 struck out in red.", {}, SLOW)).toBeVisible();
+  await waitFor(() => expect(grownAsks).toHaveLength(1), SLOW);
   expect(grownAsks[0]?.strokes.map((stroke) => stroke.id)).toEqual([1]);
   expect(grownAsks[0]?.pixelsPerMm).toBeGreaterThan(0);
+  expect(grownAsks[0]?.freeBelow).toMatchObject({ from: 900, to: 2400 });
+  expect(grownAsks[0]?.freeRight).toBeUndefined();
+  expect(await tutorPanel().findByText("Done: line 1 struck out in red.", {}, SLOW)).toBeVisible();
   const last = sheet().history.at(-1);
   expect(last?.kind).toBe("tutor");
   if (last?.kind !== "tutor") throw new Error("no act of the tutor");
