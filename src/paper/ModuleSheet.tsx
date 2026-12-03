@@ -5,24 +5,29 @@
 // context go to the profile's database as the attempt's, and to the server by `PutWork` while the
 // storage of works is on; a Check after Correct begins the same task anew on the same sheet. Once
 // it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
-// module's task skill; the pill at the top right chooses that skill. An essay, a task with a
-// rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
+// module's task skill — across all the modules after a task the engine chose so, until the pill
+// chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
+// leads Back to the map, and one chosen toward the goal for the tutor has the words of its item,
+// "Goal 1 · Logic and reasoning", the item alone once the goal holds it no more. An essay, a task
+// with a rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLearner } from "../account/AccountGate.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { ProfilePill } from "../app/LearnerMenu.tsx";
-import { HOME, navigate } from "../app/router.ts";
+import { COGNITIVE_MAP, HOME, navigate } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
+import { type AttemptOrigin, attemptGoalOf, goalSign, noteOrigin } from "../next/origin.ts";
 import { useEngine } from "../next/useEngine.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -58,6 +63,8 @@ export interface Opened {
   readonly wrongAnswers: number;
   /** Of an essay: how many submissions api counts. */
   readonly essay?: { readonly submissions: number };
+  /** How it began, where this device began it. */
+  readonly origin?: AttemptOrigin;
 }
 
 /** The one task of the sheet, by the key the screen of solving knows it by. */
@@ -84,13 +91,20 @@ export function ModuleSheet({
 }) {
   const api = useApi();
   const holder = useKeyHolder();
-  const { files } = usePackages();
-  const { words } = useLanguage();
+  const { files, views } = usePackages();
+  const { language, words } = useLanguage();
   const works = useWorks(profileId);
   const engine = useEngine(profileId, device);
   const modules = useModules(profileId, false);
-  const { task, manifest, profile } = opened;
+  const { task, manifest, profile, origin } = opened;
   const moduleId = manifest?.id;
+  const goal = useLearner()?.learner.goal?.items;
+  const sign = useMemo(
+    () => goalSign(origin?.goal, goal ?? [], words, language),
+    [origin, goal, words, language],
+  );
+  // How the task began as it goes on now: across all the modules until a task skill is chosen.
+  const began = useRef(origin);
   const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
   // A statement whose picture could not be drawn, as its media did not come, and each try again.
@@ -194,6 +208,7 @@ export function ModuleSheet({
             ...(opened.statementWidth === undefined
               ? {}
               : { statementWidth: opened.statementWidth }),
+            ...(began.current === undefined ? {} : { origin: began.current }),
           })
           .catch(() => {});
         await profile.replaceHistory(now, was.history).catch(() => {});
@@ -221,7 +236,40 @@ export function ModuleSheet({
     [device, profileId, profile, works, onAttempt],
   );
 
-  /** Next task: the one the answer named, or the engine's again in the task skill. */
+  const connected = modules.connected;
+  /**
+   * How the next task begins: from where this one did, across the modules while this one goes so,
+   * and toward the item its choice names — a skill's title this task's own, else its module's graph's.
+   */
+  const onward = useCallback(
+    async (given: EngineChoice): Promise<AttemptOrigin> => {
+      const item = given.goalItem?.item;
+      let title: string | undefined;
+      if (item?.case === "skill") {
+        const skill = item.value;
+        if (origin?.goal?.value === skill) title = origin.goal.title;
+        const card = connected
+          ?.filter((each) => skill.startsWith(`${each.moduleId}/skill/`))
+          .sort((a, b) => b.moduleId.length - a.moduleId.length)[0];
+        if (title === undefined && card?.digest !== undefined) {
+          const graph = await views.get(card.digest, "skill-graph").catch(() => undefined);
+          title = graph?.view.skills[skill.slice(card.moduleId.length + 7)]?.title;
+        }
+      }
+      const goalOf = attemptGoalOf(given.goalItem, () => title);
+      return {
+        ...(began.current?.map === true ? { map: true } : {}),
+        ...(began.current?.across === true ? { across: true } : {}),
+        ...(goalOf === undefined ? {} : { goal: goalOf }),
+      };
+    },
+    [origin, connected, views],
+  );
+
+  /**
+   * Next task: the one the answer named, or the engine's again — in the task skill, or across the
+   * modules after a task chosen so.
+   */
   const onNext = useCallback(() => {
     if (nexting || moduleId === undefined) return;
     setNexting(true);
@@ -231,8 +279,11 @@ export function ModuleSheet({
     void (async () => {
       try {
         if (next !== undefined && givenOf(next) !== "nothing")
-          return await engine.act(next, undefined);
-        const given = await engine.choose(moduleId, undefined);
+          return await engine.act(next, undefined, await onward(next));
+        const given = await engine.choose(
+          began.current?.across === true ? "" : moduleId,
+          undefined,
+        );
         if (given === undefined || givenOf(given) === "nothing") {
           end();
           const outcome = given === undefined ? undefined : outcomeOf(given.outcome);
@@ -244,7 +295,7 @@ export function ModuleSheet({
           );
           return;
         }
-        await engine.act(given, undefined);
+        await engine.act(given, undefined, await onward(given));
       } catch (reason) {
         end();
         setNextNote(failureText(parseFailure(reason), words));
@@ -252,7 +303,7 @@ export function ModuleSheet({
         setNexting(false);
       }
     })();
-  }, [nexting, moduleId, next, engine, words, begin, end]);
+  }, [nexting, moduleId, next, engine, words, begin, end, onward]);
 
   const card = modules.connected?.find((each) => each.moduleId === moduleId);
   const { setTaskSkill } = modules;
@@ -261,12 +312,21 @@ export function ModuleSheet({
       if (moduleId === undefined) return;
       setNextNote(undefined);
       setTaskSkill(moduleId, skill).then(
-        // The task Next task asks for is one of the skill chosen now.
-        () => setNext(undefined),
+        // The task Next task asks for is one of the skill chosen now, in this module.
+        () => {
+          if (began.current?.across === true) {
+            const { across: _, ...rest } = began.current;
+            began.current = rest;
+            // A reload reads it so, not across again.
+            noteOrigin(current.current, rest);
+            void profile?.keepOrigin(current.current, rest);
+          }
+          setNext(undefined);
+        },
         (reason: unknown) => setNextNote(failureText(parseFailure(reason), words)),
       );
     },
-    [moduleId, setTaskSkill, words],
+    [moduleId, setTaskSkill, words, profile],
   );
 
   if (unread !== undefined) {
@@ -286,10 +346,12 @@ export function ModuleSheet({
       begun={begun}
       onKeep={keep}
       onRenew={renew}
-      onHome={() => navigate(HOME)}
+      onHome={() => navigate(origin?.map === true ? COGNITIVE_MAP : HOME)}
       onHistory={onHistory}
       module={{
         task,
+        ...(origin?.map === true ? { back: "map" as const } : {}),
+        ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
         language: manifest?.languages.explanation,

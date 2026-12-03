@@ -18,8 +18,10 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { type AttemptOrigin, originOf } from "../next/origin.ts";
 import type { Packages } from "../packages/PackagesContext.tsx";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
+import { type Attempt, addProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
@@ -52,11 +54,22 @@ interface Setup {
   readonly read: (reads: number) => "no start" | undefined;
   /** Throws in place of the attempt begun again, by the count of the calls before. */
   readonly begin?: (calls: number) => void;
+  /** How the attempt began, as the device keeps it. */
+  readonly origin?: AttemptOrigin;
 }
 
 async function renderTask(setup: Setup) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
+  if (setup.origin !== undefined) {
+    const profile = await addProfile(device, "p1");
+    await profile?.beginAttempt({
+      attemptId: "a1",
+      digest: "d",
+      task: {} as Attempt["task"],
+      origin: setup.origin,
+    });
+  }
   const begun: BeginAttemptRequest[] = [];
   const check = vi.fn(async () => {});
   let reads = 0;
@@ -118,6 +131,19 @@ describe("the attempt of the task screen", () => {
     expect(begun.every((request) => request.start.case === "previousAttemptId")).toBe(true);
     expect(new Set(begun.map((request) => request.idempotencyKey)).size).toBe(1);
     expect(screen.getByRole("button", { name: "Back to Home" })).toBeVisible();
+  });
+
+  it("begins it again from where the attempt closed began", async () => {
+    const origin: AttemptOrigin = { map: true, goal: { kind: "area", value: "logic" } };
+    const { attempts } = await renderTask({
+      read: () => {
+        throw closed(CloseReason.LEFT);
+      },
+      origin,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
+    await waitFor(() => expect(attempts).toEqual([undefined, "a2"]));
+    expect(originOf("a2")).toEqual(origin);
   });
 
   it("names the reason a task was left", async () => {

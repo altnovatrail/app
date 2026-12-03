@@ -3,12 +3,16 @@
 // screens. Its heading, "Cognitive map", has under it the line of counts — "m of n mastered", "+N
 // this month" where the answer gives the start of the month, and "k due for review" where any is
 // due —, the same counts skill-map's mosaic draws, and beside it the tabs Skills, Progress and
-// Portrait, the last two shut with "Soon" until they come, and "?", the legend in a pop-over. The
+// Portrait, the last two shut with "Soon" until they come, Next (NextButton.tsx) — on the phone the
+// goal card's last row —, and "?", the legend in a pop-over. The
 // tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
 // the key of the cells' marks; a module connected that is not on the map is not named. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
 // skill and asks the next task of that module, as the module's skill map does, after a warning
-// where an attempt is open outside a lesson, which the choice closes. The goal for the tutor stands
+// where an attempt is open outside a lesson, which the choice closes; Next's Start asks the
+// engine's choice across all the modules after the same warning, its press taken at once as
+// Practise's, and a task either begins leads Back to the map. The preview of the goal, Next's,
+// is asked once the map is drawn and again only when the goal changes. The goal for the tutor stands
 // over the map, its bar, and is drawn over the cells as the profile has it; in the owner's profile
 // Change opens the goal's sheet, and a skill's window has its star: "Make it the goal" and "Remove
 // from the goal" set the goal at once — the press taken at once, as Practise's, the window giving
@@ -50,6 +54,7 @@ import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { CloseAttemptDialog } from "../next/CloseAttemptDialog.tsx";
 import { givenOf } from "../next/choice.ts";
+import { attemptGoalOf } from "../next/origin.ts";
 import { useEngine } from "../next/useEngine.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import type { Device } from "../storage/device.ts";
@@ -58,9 +63,14 @@ import { MARKS, STATES } from "../subjects/states.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
 import { GoalSheet } from "./GoalSheet.tsx";
-import { itemKey, itemViews, mapSkills, offers, skillItem } from "./goal.ts";
+import { itemKey, itemViews, type MapSkill, mapSkills, offers, skillItem } from "./goal.ts";
+import { NextButton } from "./NextButton.tsx";
+import { moduleTitle, previewTitle } from "./PreviewList.tsx";
 import { type CognitiveMap, readCognitiveMap } from "./read.ts";
-import { usePreview } from "./usePreview.ts";
+import { type Preview, usePreview } from "./usePreview.ts";
+
+/** What a press asks the engine for: a task of a skill's module on it, or one across all the modules. */
+type Target = { readonly skill: string } | { readonly across: true };
 
 /** The tabs of the map: Skills open, Progress and Portrait shut until they come. */
 const TABS = ["skills", "progress", "portrait"] as const;
@@ -337,6 +347,26 @@ function Empty({ connected }: { readonly connected: boolean }) {
   );
 }
 
+/** The first skill toward the goal, as the phone card's Next names it, by the preview. */
+function nextRow(
+  goal: readonly GoalItem[],
+  preview: Preview,
+  shown: CognitiveMap,
+  skills: ReadonlyMap<string, MapSkill>,
+): NextRow {
+  if (goal.length === 0) return { status: "even" };
+  if (preview.status === "failed") return { status: "failed" };
+  if (preview.status === "loading") return { status: "loading" };
+  const first = preview.skills[0];
+  if (first === undefined) return { status: "even" };
+  return {
+    status: "skill",
+    title: previewTitle(shown, skills, first.skill, first.moduleId),
+    item: first.goalItem,
+    module: moduleTitle(shown, first.moduleId),
+  };
+}
+
 /** Whether the map has a skill whose tasks the profile is given none of. */
 function anyNoTasks(read: CognitiveMap): boolean {
   return read.map.modules.some((module) => module.skills.some((skill) => skill.noTasks));
@@ -373,7 +403,7 @@ export function CognitiveMapScreen({
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
-  const [asking, setAsking] = useState<string | undefined>(undefined);
+  const [asking, setAsking] = useState<Target | undefined>(undefined);
   // A choice under way, set at the press itself, so that a second press before the next render
   // starts none.
   const running = useRef(false);
@@ -446,33 +476,20 @@ export function CognitiveMapScreen({
         : offers(shown, drawn.skills, drawn.now),
     [shown, drawn, sheetOpen],
   );
-  // The first skill toward the goal, the phone card's last row: the learner's own preview, asked
-  // only where that row shows.
+  // The first skills toward the goal, Next's and the phone card's last row: the learner's own
+  // preview, asked once the map is drawn and again only when the goal changes.
   const preview = usePreview({
     profileId,
     action: Action.LEARNING,
     goal,
     draft: false,
     delay: 0,
-    enabled: narrow && shown !== undefined && shown.modules.length > 0,
+    enabled: shown !== undefined && shown.modules.length > 0,
   });
-  let next: NextRow = { status: "loading" };
-  if (goal.length === 0) next = { status: "even" };
-  else if (preview.status === "failed") next = { status: "failed" };
-  else if (preview.status === "done") {
-    const first = preview.skills[0];
-    next =
-      first === undefined
-        ? { status: "even" }
-        : {
-            status: "skill",
-            title: drawn?.skills.get(first.skill)?.title ?? first.skill,
-            item: first.goalItem,
-            module:
-              shown?.modules.find((module) => module.manifest.id === first.moduleId)?.manifest
-                .title ?? first.moduleId,
-          };
-  }
+  const next: NextRow =
+    shown === undefined || drawn === undefined
+      ? { status: "loading" }
+      : nextRow(goal, preview, shown, drawn.skills);
 
   const setGoal = useCallback(
     (items: readonly GoalItem[], reopen?: string) => {
@@ -531,13 +548,17 @@ export function CognitiveMapScreen({
     if (failedStar) retryButton.current?.focus();
   }, [failedStar]);
 
+  const titleOf = useCallback((skill: string) => drawn?.skills.get(skill)?.title, [drawn]);
   const run = useCallback(
-    (skill: string) => {
+    (target: Target) => {
       // The skill's full ID begins with its module's; of two modules that could be, the longer.
-      const moduleId = shown?.modules
-        .map((module) => module.manifest.id)
-        .filter((id) => skill.startsWith(`${id}/`))
-        .sort((a, b) => b.length - a.length)[0];
+      const moduleId =
+        "skill" in target
+          ? shown?.modules
+              .map((module) => module.manifest.id)
+              .filter((id) => target.skill.startsWith(`${id}/`))
+              .sort((a, b) => b.length - a.length)[0]
+          : "";
       if (moduleId === undefined || running.current) return;
       running.current = true;
       setFailure(undefined);
@@ -549,13 +570,22 @@ export function CognitiveMapScreen({
       const leaving = open;
       void (async () => {
         try {
-          await api.module.setTaskSkill({ profileId, moduleId, skill });
+          if ("skill" in target) {
+            await api.module.setTaskSkill({ profileId, moduleId, skill: target.skill });
+          }
           const given = await choose(moduleId, leaving);
           if (given === undefined) return opening.end();
           if (givenOf(given) === "nothing") {
             opening.end();
             setNothing(given);
-          } else await act(given, undefined);
+            return;
+          }
+          const goalOf = attemptGoalOf(given.goalItem, titleOf);
+          await act(given, undefined, {
+            map: true,
+            ...("skill" in target ? {} : { across: true }),
+            ...(goalOf === undefined ? {} : { goal: goalOf }),
+          });
         } catch (reason) {
           opening.end();
           setFailure(parseFailure(reason));
@@ -564,20 +594,20 @@ export function CognitiveMapScreen({
         running.current = false;
       });
     },
-    [shown, open, choose, act, api, profileId, opening],
+    [shown, open, choose, act, api, profileId, opening, titleOf],
   );
 
   // While the warning asks, the skill's window stays open under it, so that Cancel gives the focus
-  // back to its Practise.
+  // back to its Practise; Next's pop-over has closed, and Cancel gives it back to Next.
   const chosen = useCallback(
-    (skill: string) => {
+    (target: Target) => {
       if (running.current) return;
       if (open !== undefined) {
-        setAsking(skill);
+        setAsking(target);
         return;
       }
       setSelected(null);
-      run(skill);
+      run(target);
     },
     [open, run, setSelected],
   );
@@ -593,6 +623,27 @@ export function CognitiveMapScreen({
   ]
     .filter((sentence) => sentence !== "")
     .join(". ");
+
+  // Next: on the phone the goal card's row, else a button of the head.
+  const nextButton = (row: NextRow | undefined) => (
+    <NextButton
+      row={row}
+      shown={
+        shown === undefined || drawn === undefined
+          ? undefined
+          : { read: shown, skills: drawn.skills, views: drawn.views }
+      }
+      goal={goal}
+      preview={preview}
+      editable={owner}
+      onStart={() => chosen({ across: true })}
+      onSetGoal={() => {
+        setSelected(null);
+        setSheet({ query: "" });
+      }}
+      onPick={(skill) => setSelected(skill)}
+    />
+  );
 
   return (
     <Screen
@@ -614,6 +665,7 @@ export function CognitiveMapScreen({
         panelShown ? (
           <div className="nt-cog-ctrls">
             <Tabs panel={panel} tab={tab} />
+            {narrow ? null : nextButton(undefined)}
             <Legend noTasks={noTasks} notAssessed={(counts?.notAssessed ?? 0) > 0} />
           </div>
         ) : undefined
@@ -634,7 +686,7 @@ export function CognitiveMapScreen({
             setSelected(null);
             setSheet({ query: "" });
           }}
-          next={narrow ? next : undefined}
+          next={narrow ? nextButton(next) : undefined}
         />
       ) : null}
       {panelShown && failedStar ? (
@@ -671,7 +723,7 @@ export function CognitiveMapScreen({
               selected={selected}
               {...(owner ? { "goal-edit": "open" as const } : {})}
               onskillselect={(event) => setSelected(event.detail.skill)}
-              onskillchoose={(event) => chosen(event.detail.skill)}
+              onskillchoose={(event) => chosen({ skill: event.detail.skill })}
               onskillgoal={starred}
             />
           )}

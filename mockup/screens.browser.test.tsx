@@ -14,6 +14,7 @@ import {
 import {
   Cause,
   type GoalItem,
+  GoalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { DebugService } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
@@ -59,6 +60,7 @@ import { Explanation } from "../src/lesson/Explanation.tsx";
 import { LessonEnd } from "../src/lesson/Lesson.tsx";
 import { LessonNext } from "../src/lesson/LessonNext.tsx";
 import { ContinueButton, LessonScreen } from "../src/lesson/LessonScreen.tsx";
+import { type AttemptOrigin, noteOrigin } from "../src/next/origin.ts";
 import { KeyHolder } from "../src/ownkey/holder.ts";
 import { KeyHolderProvider } from "../src/ownkey/OwnKeyContext.tsx";
 import { DeviceFiles } from "../src/packages/files.ts";
@@ -2685,9 +2687,6 @@ async function sheetOpen() {
   );
 }
 
-/** Next across the subjects comes later: on the iPad the tabs stand where Next is. */
-const NO_NEXT_YET = "no Next until it comes with Next across the subjects";
-
 /** Progress and Portrait shut with "Soon" until they come: the tabs are wider. */
 const TABS_SHUT = "Progress and Portrait shut with Soon until they come";
 
@@ -2719,9 +2718,7 @@ function cogHead(device: Device, line: boolean): Region[] {
       name: "the tabs",
       mockup: { css: ".cm-tabs" },
       app: { css: ".nt-cog-tabs" },
-      ...(device === "ipad"
-        ? { differs: { what: ["x", "width"], by: `${TABS_SHUT}; ${NO_NEXT_YET}` } }
-        : {}),
+      ...(device === "ipad" ? { differs: { what: ["x", "width"], by: TABS_SHUT } } : {}),
     },
     {
       name: "Skills, the tab shown",
@@ -2729,9 +2726,19 @@ function cogHead(device: Device, line: boolean): Region[] {
       app: { css: '.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face' },
       differs:
         device === "ipad"
-          ? { what: ["x"], by: `${TABS_SHUT}; ${NO_NEXT_YET}` }
+          ? { what: ["x"], by: TABS_SHUT }
           : { what: ["x", "width"], by: TABS_SHUT },
     },
+    ...(device === "ipad"
+      ? [
+          {
+            name: "Next",
+            mockup: { css: "button.cm-next" },
+            app: { css: "button.nt-cog-next" },
+            followsText: "start" as const,
+          },
+        ]
+      : []),
     {
       name: "?, the legend's button",
       mockup: { css: "button.cm-q" },
@@ -2903,6 +2910,93 @@ function goalSheet(device: Device, items: boolean): Region[] {
  */
 const WINDOW_BUTTONS = "skill-map's window with its two buttons one under the other on the phone";
 
+/** What Next is by names each area by its full title, the format having no short one. */
+const GOAL_BY_NAMES = "the areas' full titles in what Next is by, the format having no short ones";
+
+/** Next pressed, once the map is drawn, and its pop-over's preview read. */
+async function nextOpen() {
+  await goalDrawn();
+  const next = document.querySelector<HTMLButtonElement>("button.nt-cog-next, button.nt-goal-next");
+  if (next === null) throw new Error("no Next");
+  await userEvent.click(next);
+  await waitFor(
+    () => {
+      const pop = document.querySelector("dialog.nt-cog-queue[open]");
+      expect(pop?.querySelector(".nt-sk")).toBeNull();
+      expect(pop?.querySelector(".nt-goal-qi, .nt-goal-empty")).toBeTruthy();
+    },
+    { timeout: 5000 },
+  );
+}
+
+/**
+ * Next's pop-over: its frame and title, then its first skill, the line under the list, or no goal,
+ * and Start; with no goal Set a goal beside it.
+ */
+function nextPop(device: Device, kind: "list" | "skip" | "none"): Region[] {
+  // The goal of three items on the phone: what Next is by takes a second line, rising the sheet.
+  const higher =
+    device === "phone" && kind === "skip"
+      ? { differs: { what: ["y", "height"] as const, by: GOAL_BY_NAMES } }
+      : {};
+  return [
+    {
+      name: "Next's pop-over",
+      mockup: { css: ".cm-queue" },
+      app: { css: "dialog.nt-cog-queue" },
+      ...higher,
+    },
+    {
+      name: "its title",
+      mockup: { css: "#cm-queue-title" },
+      app: { css: ".nt-cog-queue-title" },
+      followsText: "start",
+      ...higher,
+    },
+    ...(kind === "none"
+      ? [
+          {
+            name: "no goal",
+            mockup: { css: ".cm-queue .cm-empty" },
+            app: { css: ".nt-cog-queue .nt-goal-empty" },
+          },
+          {
+            name: "Set a goal",
+            mockup: { css: ".cm-q-acts .cm-go-2" },
+            app: { css: "button.nt-cog-go-2" },
+          },
+        ]
+      : [
+          {
+            name: "what Next is by",
+            mockup: { css: ".cm-queue .cm-pop-sub" },
+            app: { css: ".nt-cog-queue-sub" },
+            ...higher,
+          },
+          {
+            name: "the first skill",
+            mockup: { css: ".cm-qi >> nth=0" },
+            app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
+          },
+          ...(kind === "skip"
+            ? [
+                {
+                  name: "the item that leads to no skill now",
+                  mockup: { css: ".cm-queue .cm-fine >> nth=0" },
+                  app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
+                  followsText: "start" as const,
+                },
+              ]
+            : []),
+        ]),
+    {
+      name: "Start",
+      mockup: { css: ".cm-q-acts .cm-go >> nth=0" },
+      app: { css: "button.nt-cog-go >> nth=0" },
+    },
+  ];
+}
+
 /** The brief's goal of three: its two items and the area Language. */
 const GOAL_OF_THREE = [...BRIEF_GOAL, briefItem("area", "language")];
 
@@ -3036,6 +3130,27 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
         ...(device === "phone" ? { differs: { what: ["y", "height"], by: WINDOW_BUTTONS } } : {}),
       },
     ],
+  },
+  {
+    state: "cog-next",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: nextOpen,
+    regions: nextPop(device, "list"),
+  },
+  {
+    state: "cog-next-none",
+    devices: [device],
+    draw: cognitiveMap("brief", []),
+    settle: nextOpen,
+    regions: nextPop(device, "none"),
+  },
+  {
+    state: "cog-goal-mastered-next",
+    devices: [device],
+    draw: cognitiveMap("brief", GOAL_MASTERED),
+    settle: nextOpen,
+    regions: nextPop(device, "skip"),
   },
   {
     state: "cog-empty",
@@ -3613,6 +3728,10 @@ interface ModuleDrawn {
   readonly closer?: boolean;
   /** An essay's feedback to its submission, and the criteria Done gives. */
   readonly essay?: { readonly feedback: string; readonly criteria: readonly string[] };
+  /** The goal of the learner's profile, as the session holds it. */
+  readonly goal?: readonly GoalItem[];
+  /** How this tab began the attempt: from the map, across the modules, toward an item. */
+  readonly origin?: AttemptOrigin;
 }
 
 /** The skills of the olympiad module as api gives them: its graph, its tiers and the learner's map. */
@@ -3758,6 +3877,14 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
 /** The task of a module on the sheet of a task from paper, for Sam, an adult, with api as drawn. */
 function aModule(drawn: ModuleDrawn = {}) {
   return () => {
+    if (drawn.origin !== undefined) noteOrigin("a1", drawn.origin);
+    const learner =
+      drawn.goal === undefined
+        ? SAM
+        : {
+            ...SAM,
+            learner: { ...SAM.learner, goal: create(GoalSchema, { items: [...drawn.goal] }) },
+          };
     const api = moduleApi(drawn);
     const { device } = memoryDevice();
     const packages = {
@@ -3772,7 +3899,7 @@ function aModule(drawn: ModuleDrawn = {}) {
     return inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <LearnerProvider value={SAM}>
+          <LearnerProvider value={learner}>
             <Task profileId="p1" attemptId="a1" device={device} adult onAttempt={() => {}} />
           </LearnerProvider>
         </PackagesProvider>
@@ -3917,6 +4044,27 @@ const TRACK_DOTS =
 const QUOTA_CARD =
   "the card of a task from paper: its line says when the tutor's time comes back, and Hint stands in it";
 
+/** The task the cognitive map's Start began across the modules, toward the area Logic. */
+const GOAL_TASK: AttemptOrigin = {
+  map: true,
+  across: true,
+  goal: { kind: "area", value: "logic" },
+};
+
+/** canvas draws "Task of the module" on its sign alone, with no words of the goal's item after it. */
+const SIGN_WORDS = "canvas's sign with no words of the goal's item yet";
+
+/** canvas lays the tracing paper, and the sign above its corner, by its own rule. */
+const PAPER_AT = "canvas lays the tracing paper 12 px right of the mockup's on the iPad";
+
+/** The sign over the task, as canvas draws it on the tracing paper. */
+const SIGN: Region = {
+  name: "the sign over the task",
+  mockup: { css: ".ph-tsign" },
+  app: { css: ".tracing-sign" },
+  differs: { what: ["x", "width"], by: `${SIGN_WORDS}; ${PAPER_AT}` },
+};
+
 /** The states of the mockup's task of a module, on the sheet of a task from paper. */
 const MODULE_TASKS: readonly Compared[] = [
   {
@@ -3924,6 +4072,18 @@ const MODULE_TASKS: readonly Compared[] = [
     draw: aModule(),
     settle: moduleDrawn,
     regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL],
+  },
+  {
+    state: "goal-task",
+    draw: aModule({ goal: [briefItem("area", "logic")], origin: GOAL_TASK }),
+    settle: moduleDrawn,
+    regions: [...SHEET_BAR, SIGN, SKILL_PILL],
+  },
+  {
+    state: "goal-task-gone",
+    draw: aModule({ goal: [], origin: GOAL_TASK }),
+    settle: moduleDrawn,
+    regions: [...SHEET_BAR, SIGN, SKILL_PILL],
   },
   {
     state: "module-task-skill",

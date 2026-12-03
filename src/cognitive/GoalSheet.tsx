@@ -17,7 +17,6 @@ import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { AreaCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import {
-  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -29,11 +28,9 @@ import {
 import { createPortal } from "react-dom";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
-import { ReadFailure } from "../api/ReadFailure.tsx";
 import { failureText } from "../api/words.ts";
 import { IconButton } from "../app/IconButton.tsx";
 import { COGNITIVE_MAP } from "../app/router.ts";
-import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { GoalStar, itemName } from "./GoalBar.tsx";
@@ -52,14 +49,12 @@ import {
   search,
   skillItem,
 } from "./goal.ts";
+import { PreviewList } from "./PreviewList.tsx";
 import type { CognitiveMap } from "./read.ts";
 import { usePreview } from "./usePreview.ts";
 
 /** How long after the draft's last change its preview is asked, in ms. */
 export const PREVIEW_DELAY_MS = 300;
-
-/** The skills of a preview while it is read, before any count of them is known. */
-const PREVIEW_ROWS = 5;
 
 export interface GoalSheetProps {
   readonly profileId: string;
@@ -82,25 +77,6 @@ export interface GoalSheetProps {
   readonly back?: RefObject<HTMLElement | null>;
   /** What opened the sheet closes with its opening, a skill's window: the focus goes to `back`. */
   readonly openerGone?: boolean;
-}
-
-/** The title of a skill of the preview: by the map, else by its module's graph, else its ID. */
-function previewTitle(
-  read: CognitiveMap,
-  skills: ReadonlyMap<string, MapSkill>,
-  skill: string,
-  moduleId: string,
-) {
-  const known = skills.get(skill);
-  if (known !== undefined) return known.title;
-  const module = read.modules.find((each) => each.manifest.id === moduleId);
-  const id = skill.startsWith(`${moduleId}/skill/`) ? skill.slice(moduleId.length + 7) : skill;
-  return module?.graph.skills[id]?.title ?? skill;
-}
-
-/** A module's title by its current version on the map, else its ID. */
-function moduleTitle(read: CognitiveMap, moduleId: string): string {
-  return read.modules.find((each) => each.manifest.id === moduleId)?.manifest.title ?? moduleId;
 }
 
 export function GoalSheet({
@@ -197,11 +173,6 @@ export function GoalSheet({
     draft: true,
     delay: PREVIEW_DELAY_MS,
   });
-  // As many shapes while the preview is read as it last held, so that the sheet holds its height.
-  const lastCount = useRef(PREVIEW_ROWS);
-  if (preview.status === "done" && preview.skills.length > 0) {
-    lastCount.current = preview.skills.length;
-  }
   const titles = useMemo(
     () => initials(areas.map((area) => areaTitle(area.code, language))),
     [areas, language],
@@ -263,73 +234,6 @@ export function GoalSheet({
       },
     );
   };
-
-  const skips = views.filter((view) => view.none !== null).map((view) => view.at + 1);
-  const skipNote =
-    skips.length === 0
-      ? ""
-      : skips.length === 1
-        ? words.text("cognitive.preview-skip-one", { n: skips[0] as number })
-        : words.text("cognitive.preview-skip-many", {
-            items: new Intl.ListFormat(language, { type: "conjunction" }).format(skips.map(String)),
-          });
-
-  let previewBody: ReactNode;
-  if (draft.length === 0) {
-    previewBody = <p className="nt-goal-empty">{words.text("cognitive.preview-empty")}</p>;
-  } else if (preview.status === "loading") {
-    previewBody = (
-      <Loading className="nt-goal-qs">
-        {Array.from({ length: lastCount.current }, (_, n) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
-          <div key={n} className="nt-goal-qi">
-            <Sk width="0.75rem" height="0.8125rem" />
-            <Sk className="nt-goal-qi-sw" height="var(--nt-goal-qi-sw)" />
-            <span className="nt-goal-qi-w">
-              <Sk width={`${50 + ((n * 17) % 35)}%`} height="0.875rem" />
-              <Sk width="45%" height="0.75rem" style={{ marginBlockStart: "0.25rem" }} />
-            </span>
-          </div>
-        ))}
-      </Loading>
-    );
-  } else if (preview.status === "failed") {
-    previewBody = <ReadFailure failure={preview.failure} onRetry={preview.retry} />;
-  } else if (preview.skills.length === 0) {
-    previewBody = <p className="nt-goal-empty">{words.text("cognitive.preview-nothing")}</p>;
-  } else {
-    previewBody = (
-      <>
-        <ol className="nt-goal-qs">
-          {preview.skills.map((each, n) => (
-            <li key={each.skill} className="nt-goal-qi">
-              <span className="nt-goal-qi-i" aria-hidden="true">
-                {n + 1}
-              </span>
-              <i
-                className="nt-cell nt-goal-qi-sw"
-                data-state={skills.get(each.skill)?.status ?? "locked"}
-                aria-hidden="true"
-              />
-              <span className="nt-goal-qi-w">
-                <span className="nt-goal-qi-n">
-                  {previewTitle(read, skills, each.skill, each.moduleId)}
-                </span>{" "}
-                <span className="nt-goal-qi-why">
-                  {words.text("cognitive.preview-item", {
-                    n: each.goalItem,
-                    module: moduleTitle(read, each.moduleId),
-                  })}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        {skipNote === "" ? null : <p className="nt-goal-fine">{skipNote}</p>}
-        <p className="nt-goal-fine">{words.text("cognitive.turns")}</p>
-      </>
-    );
-  }
 
   const row = (view: ItemView) => {
     const name = itemName(view, language);
@@ -556,7 +460,14 @@ export function GoalSheet({
             {words.text("cognitive.preview")}
           </h3>
           <p className="nt-goal-preview-sub">{words.text("cognitive.preview-sub")}</p>
-          {previewBody}
+          <PreviewList
+            read={read}
+            skills={skills}
+            preview={preview}
+            views={views}
+            nothing="cognitive.preview-nothing"
+            empty={draft.length === 0 ? "cognitive.preview-empty" : undefined}
+          />
         </section>
       </div>
       <div className="nt-goal-sheet-foot">

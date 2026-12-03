@@ -22,6 +22,7 @@ import { attemptOver } from "../storage/profile.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { useWorks } from "../works/useWorks.ts";
 import { givenOf } from "./choice.ts";
+import { type AttemptOrigin, noteOrigin } from "./origin.ts";
 
 export interface Engine {
   /**
@@ -33,8 +34,15 @@ export interface Engine {
     moduleId: string,
     leaving: string | undefined,
   ) => Promise<EngineChoice | undefined>;
-  /** Goes to what a choice gives, closing the attempt `leaving` once a task of it has begun. */
-  readonly act: (given: EngineChoice, leaving: string | undefined) => Promise<void>;
+  /**
+   * Goes to what a choice gives, closing the attempt `leaving` once a task of it has begun; a task
+   * begun so is noted as begun by `origin`.
+   */
+  readonly act: (
+    given: EngineChoice,
+    leaving: string | undefined,
+    origin?: AttemptOrigin,
+  ) => Promise<void>;
 }
 
 export function useEngine(profileId: string, device: Device | undefined): Engine {
@@ -88,7 +96,7 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
 
   /** A task chosen begins; one begun already by this choice is the profile's open attempt. */
   const begin = useCallback(
-    async (choiceId: string, leaving: string | undefined) => {
+    async (choiceId: string, leaving: string | undefined, origin?: AttemptOrigin) => {
       beginKey.current ??= idempotencyKey();
       let attemptId: string | undefined;
       try {
@@ -107,6 +115,7 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
         const account = (await api.account.getAccount({})).account;
         const held = account?.profiles.find((each) => each.profileId === profileId)?.openAttempt;
         if (held === undefined || held.segment !== undefined) throw reason;
+        if (origin !== undefined) noteOrigin(held.attemptId, origin);
         setAttempt?.(held.attemptId);
         navigate(TASK);
         return;
@@ -114,6 +123,7 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
       if (attemptId === undefined || attemptId === "") {
         throw new ApiError({ kind: "unknown", code: Code.Internal });
       }
+      if (origin !== undefined) noteOrigin(attemptId, origin);
       if (leaving !== attemptId) await left(leaving);
       setAttempt?.(attemptId);
       navigate(TASK);
@@ -122,12 +132,12 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
   );
 
   const act = useCallback(
-    async (given: EngineChoice, leaving: string | undefined) => {
+    async (given: EngineChoice, leaving: string | undefined, origin?: AttemptOrigin) => {
       const what = givenOf(given);
       if (what === "lesson") {
         lessons?.choose({ kind: "choice", choiceId: given.choiceId });
         navigate(LESSON);
-      } else if (what === "task") await begin(given.choiceId, leaving);
+      } else if (what === "task") await begin(given.choiceId, leaving, origin);
     },
     [lessons, begin],
   );

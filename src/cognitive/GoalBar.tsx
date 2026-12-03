@@ -2,11 +2,11 @@
 // mark and name, each item a chip — its number, a skill's star, its name and how far it is, or, an
 // item that leads to no skill now, a dashed chip that says why —, "No goal — …" with none, and at
 // the right Change or Set a goal, which open the goal's sheet, for a profile whose goal its viewer
-// may change. Below 600 CSS px a card, its chips one under another and its last row the first
-// skill toward the goal, which the preview gives. While the map is read its chips and that skill
+// may change. Below 600 CSS px a card, its chips one under another and its last row Next, which
+// names the first skill toward the goal the preview gives. While the map is read its chips and that skill
 // are shapes, its button stands and takes no press, as it does while a change of the goal is on
 // its way.
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useId } from "react";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -25,7 +25,7 @@ export function GoalStar({ className }: { readonly className: string }) {
   );
 }
 
-/** The first skill toward the goal, on the phone's card: as its preview stands. */
+/** The first skill toward the goal, Next on the phone's card: as its preview stands. */
 export type NextRow =
   | { readonly status: "loading" }
   | { readonly status: "even" }
@@ -36,6 +36,33 @@ export type NextRow =
       readonly item: number;
       readonly module: string;
     };
+
+/** The words of Next on the phone's card: "Next:", and the first skill toward the goal, or none. */
+export function NextCaption({ next }: { readonly next: NextRow }) {
+  const { words } = useLanguage();
+  return (
+    <>
+      <span className="nt-goal-next-k">{words.text("cognitive.next")}</span>{" "}
+      <span className="nt-goal-next-what">
+        {next.status === "loading" ? (
+          <Sk width="60%" height="0.8125rem" />
+        ) : next.status === "even" ? (
+          <b>{words.text("cognitive.next-even")}</b>
+        ) : next.status === "failed" ? (
+          words.text("cognitive.next-failed")
+        ) : (
+          <>
+            <b>{next.title}</b>
+            <span className="nt-goal-next-why">
+              {" · "}
+              {words.text("cognitive.preview-item", { n: next.item, module: next.module })}
+            </span>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
 
 /** An item's name: an area's title, a skill's by the map, else its full ID. */
 export function itemName(view: ItemView, language: Parameters<typeof areaTitle>[1]): string {
@@ -64,8 +91,8 @@ export interface GoalBarProps {
   /** Whether a change of the goal is on its way: Change waits for it. */
   readonly busy?: boolean;
   readonly onEdit: () => void;
-  /** The first skill toward the goal, on the phone alone: none drawn from 600 CSS px. */
-  readonly next?: NextRow | undefined;
+  /** Next, the phone card's last row, which names the first skill toward the goal: none from 600 CSS px. */
+  readonly next?: ReactNode;
   /** The button that opens the sheet, which the focus comes back to. */
   readonly buttonRef?: Ref<HTMLButtonElement>;
 }
@@ -149,28 +176,7 @@ export function GoalBar({
           )}
         </button>
       ) : null}
-      {next === undefined ? null : (
-        <p className="nt-goal-next">
-          <span className="nt-goal-next-k">{words.text("cognitive.next")}</span>{" "}
-          <span className="nt-goal-next-what">
-            {loading || next.status === "loading" ? (
-              <Sk width="60%" height="0.8125rem" />
-            ) : next.status === "even" ? (
-              <b>{words.text("cognitive.next-even")}</b>
-            ) : next.status === "failed" ? (
-              words.text("cognitive.next-failed")
-            ) : (
-              <>
-                <b>{next.title}</b>
-                <span className="nt-goal-next-why">
-                  {" · "}
-                  {words.text("cognitive.preview-item", { n: next.item, module: next.module })}
-                </span>
-              </>
-            )}
-          </span>
-        </p>
-      )}
+      {next}
     </section>
   );
 }

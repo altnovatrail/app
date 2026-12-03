@@ -43,7 +43,9 @@
 // tracing paper, a tap of one its answer at once, judged by the key with no work and no AI — so no
 // card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
 // a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
-// an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's. An
+// an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's; its
+// unseen heading has the item of the goal it leads to after "Task of the module", and its Back leads
+// to the cognitive map where the map began it. An
 // essay of a module is
 // written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
 // in the panel, where it stands marked, and Done, between Hint and Check, open once the attempt has
@@ -212,6 +214,10 @@ export interface ModuleSide {
   readonly catalog: open.Techniques | undefined;
   /** The width its statement is drawn at, px; the device's if none. */
   readonly statementWidth?: number | undefined;
+  /** Back leads to the cognitive map, which began it, not Home. */
+  readonly back?: "map";
+  /** The item of the goal for the tutor it leads to, "Goal 1 · Logic and reasoning" (origin.ts). */
+  readonly goalSign?: string;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;
   /** Its attempt closed correct: what api said comes next. */
@@ -1507,11 +1513,21 @@ export function Solve({
   const beside = open ? { "data-beside": "panel" } : {};
   return (
     <Screen
-      title={module === undefined ? nameOf(task) : words.text("paper.module-task")}
+      title={
+        module === undefined
+          ? nameOf(task)
+          : [words.text("paper.module-task"), module.goalSign].filter(Boolean).join(" · ")
+      }
       layout="task"
       unseen
       bar={{
-        back: <IconButton value="back" caption="task.home" onClick={onHome} />,
+        back: (
+          <IconButton
+            value="back"
+            caption={module?.back === "map" ? "task.map" : "task.home"}
+            onClick={onHome}
+          />
+        ),
         end: (
           <div className="nt-top-end">
             {module === undefined ? (

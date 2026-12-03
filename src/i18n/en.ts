@@ -751,6 +751,10 @@ export const en = {
   /** Begins the same task again: a template may give another instance. */
   "task.again": "Try it again",
   "task.home": "Back to Home",
+  /** Back from a task the cognitive map began: it leads to the map. */
+  "task.map": "Back to the map",
+  /** The item of the goal for the tutor a task leads to, after "Task of the module". */
+  "task.goal-sign": "Goal {n} · {item}",
   /** Why the task is over, below "This task is already over". */
   "task.closed-correct": "It was answered correctly",
   "task.closed-solution-shown": "Its solution was shown",
@@ -934,6 +938,19 @@ export const en = {
   "cognitive.next": "Next:",
   "cognitive.next-even": "Every subject evenly",
   "cognitive.next-failed": "not loaded",
+  /**
+   * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
+   * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
+   */
+  "cognitive.next-button": "Next",
+  "cognitive.next-title": "Next from the tutor",
+  "cognitive.next-by": "By the goal: {items}",
+  "cognitive.next-nothing": "No skill leads to the goal now: the tutor leads every subject evenly",
+  "cognitive.next-start": "Start",
+  "cognitive.next-note-goal":
+    "Start chooses across all subjects and may begin with another skill. Reviews and probes come in their own time",
+  "cognitive.next-note-even":
+    "Start chooses across all subjects. Reviews and probes come in their own time",
   /** A change of the goal from a skill's window that did not go through, over the map. */
   "cognitive.goal-failed": "The goal was not saved",
   "cognitive.goal-saving": "Saving the goal…",

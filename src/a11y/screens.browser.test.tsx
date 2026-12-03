@@ -1561,6 +1561,31 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       );
     },
   ],
+  ...[[areaItem("numbers")], []].map((goal): [string, () => ReactNode, () => Promise<void>] => [
+    `the cognitive map, its Next open ${goal.length === 0 ? "with no goal" : "with a goal"}`,
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={goal} owner />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      const next = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(
+          "button.nt-cog-next, button.nt-goal-next",
+        );
+        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no Next yet");
+        return found;
+      });
+      next.click();
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector("dialog.nt-cog-queue[open] :is(.nt-goal-qi-n, .nt-goal-empty)"),
+        ).not.toBeNull(),
+      );
+    },
+  ]),
   [
     "the cognitive map with no subject connected",
     () => (

@@ -303,7 +303,7 @@ describe("the goal's bar", () => {
     await renderGoal({ child: true, goal: [areaItem("logic")] });
     const region = await bar();
     expect(chips(region)).toHaveLength(1);
-    expect(within(region).queryByRole("button")).toBeNull();
+    expect(within(region).queryByRole("button", { name: /^(Change|Set a goal)$/ })).toBeNull();
     const element = await mosaic();
     expect(element.hasAttribute("goal-edit")).toBe(false);
   });

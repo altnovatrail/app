@@ -557,6 +557,8 @@ export const ru = {
   "task.opening": "Готовим задачу…",
   "task.again": "Решить ещё раз",
   "task.home": "На главную",
+  "task.map": "Назад к карте",
+  "task.goal-sign": "Цель {n} · {item}",
   "task.closed-correct": "На неё уже дан верный ответ",
   "task.closed-solution-shown": "Её решение уже показано",
   "task.closed-left": "Начата другая задача",
@@ -680,6 +682,16 @@ export const ru = {
   "cognitive.next": "Дальше:",
   "cognitive.next-even": "Все предметы поровну",
   "cognitive.next-failed": "не загрузилось",
+  "cognitive.next-button": "Дальше",
+  "cognitive.next-title": "Дальше от наставника",
+  "cognitive.next-by": "По цели: {items}",
+  "cognitive.next-nothing":
+    "Сейчас ни один навык не ведёт к цели: наставник ведёт все предметы поровну",
+  "cognitive.next-start": "Начать",
+  "cognitive.next-note-goal":
+    "«Начать» выбирает по всем предметам и может начать с другого навыка. Повторения и пробы приходят в своё время",
+  "cognitive.next-note-even":
+    "«Начать» выбирает по всем предметам. Повторения и пробы приходят в своё время",
   "cognitive.goal-failed": "Цель не сохранилась",
   "cognitive.goal-saving": "Сохраняем цель…",
   "cognitive.sheet-sub":
