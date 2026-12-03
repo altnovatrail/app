@@ -32,7 +32,7 @@ export function ModuleSkillMap({
   readonly view: SkillMapView;
   readonly headingLevel: HeadingLevel;
   /** The full ID of the skill the learner chose, for ChooseNext; the learner's view alone sends it. */
-  readonly onChoose?: (skill: string, from: HTMLElement | undefined) => void;
+  readonly onChoose?: (skill: string) => void;
 }) {
   const { language, words } = useLanguage();
   const { graph, manifest, skillMap } = map;
@@ -49,13 +49,7 @@ export function ModuleSkillMap({
       {...(onChoose === undefined
         ? {}
         : {
-            // The element sends the event from itself; the button pressed, Practise, is the focus in
-            // its open shadow tree, if a press focused it — Safari's tap does not.
-            onskillchoose: (event) => {
-              const host = event.target instanceof Element ? event.target : undefined;
-              const focused = host?.shadowRoot?.activeElement;
-              onChoose(event.detail.skill, focused instanceof HTMLElement ? focused : undefined);
-            },
+            onskillchoose: (event) => onChoose(event.detail.skill),
           })}
     />
   );

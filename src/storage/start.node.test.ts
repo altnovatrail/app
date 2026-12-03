@@ -100,12 +100,12 @@ describe("startStorage", () => {
     await setAccount(device, "account-1");
     const profile = await addProfile(device, "p1");
     const cache = await openCache(device);
-    await cache?.put("d-old", "manifest", { json: new Uint8Array([1]), version: "0.5" });
+    await cache?.put("d-old", "manifest", { json: new Uint8Array([1]), version: "0.6" });
     await profile?.beginAttempt({ attemptId: "old", digest: "d1", task: TASK });
     const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
     await connection?.write(["correctWork"], (tx) => tx.put("correctWork", "done", { png: "old" }));
     state.time += KEEP_MS - DAY;
-    await cache?.put("d-new", "manifest", { json: new Uint8Array([2]), version: "0.5" });
+    await cache?.put("d-new", "manifest", { json: new Uint8Array([2]), version: "0.6" });
     await profile?.beginAttempt({ attemptId: "new", digest: "d1", task: TASK });
     state.time += DAY;
     await startStorage(device, SIGN_IN);
@@ -115,7 +115,7 @@ describe("startStorage", () => {
     expect(await cache?.get("d-old", "manifest")).toBeUndefined();
     expect(await cache?.get("d-new", "manifest")).toEqual({
       json: new Uint8Array([2]),
-      version: "0.5",
+      version: "0.6",
     });
   });
 

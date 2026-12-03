@@ -3,12 +3,11 @@
 // AI that checks the tasks is closed to the learner — useEngine goes there. The choice an answer
 // gave — the end of an attempt outside a lesson, or of a lesson run — is a press away; with none,
 // the press asks `ChooseNext`, among the tasks of the module the screen is of, or else among all
-// the modules. The beginning of a task closes the attempt open outside a lesson for good: while
-// one is open, a question says so first. With no choice in hand and an attempt open there is no
-// button: what comes after the task comes with its end. The reason of the choice is never shown
-// here.
+// the modules. The beginning of a task closes the attempt open outside a lesson for good. With no
+// choice in hand and an attempt open there is no button: what comes after the task comes with its
+// end. The reason of the choice is never shown here.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
@@ -43,16 +42,6 @@ export function NextStep({
   const [known, setKnown] = useState(choice);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
-  const [confirming, setConfirming] = useState(false);
-  // The question takes the focus, and gives it back on Cancel.
-  const button = useRef<HTMLButtonElement>(null);
-  const goOn = useRef<HTMLButtonElement>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if (confirming) goOn.current?.focus();
-    else if (asked.current) button.current?.focus();
-    asked.current = confirming;
-  }, [confirming]);
 
   const press = useCallback(() => {
     setPending(true);
@@ -82,8 +71,6 @@ export function NextStep({
   const asks = known === undefined || nothing;
   const offer =
     !(nothing && choice !== undefined && known === choice) && !(asks && open !== undefined);
-  // What closes the attempt open: beginning the task the engine chose.
-  const closes = open !== undefined && !asks && givenOf(known) === "task";
   const label = asks ? "next.what" : NEXT_KEYS[givenOf(known) as "lesson" | "task"];
 
   return (
@@ -99,42 +86,21 @@ export function NextStep({
           {failureText(failure, words)}
         </p>
       )}
-      {!offer || confirming ? null : (
+      {!offer ? null : (
         <div className="nt-buttons">
           {/* Not disabled while it is under way: a disabled button would drop the focus. */}
           <button
-            ref={button}
             type="button"
             {...(secondary ? { className: "nt-secondary" } : {})}
             aria-disabled={pending}
             onClick={() => {
-              if (pending) return;
-              if (closes) setConfirming(true);
-              else press();
+              if (!pending) press();
             }}
           >
             {words.text(label)}
           </button>
         </div>
       )}
-      {confirming ? (
-        <fieldset className="nt-buttons">
-          <legend>{words.text("next.else-confirm")}</legend>
-          <button
-            ref={goOn}
-            type="button"
-            onClick={() => {
-              setConfirming(false);
-              press();
-            }}
-          >
-            {words.text("next.else-go")}
-          </button>
-          <button type="button" className="nt-secondary" onClick={() => setConfirming(false)}>
-            {words.text("common.cancel")}
-          </button>
-        </fieldset>
-      ) : null}
     </div>
   );
 }

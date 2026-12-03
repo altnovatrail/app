@@ -42,6 +42,7 @@ import {
 } from "./router.ts";
 import { Screen } from "./Screen.tsx";
 import { type Place, ShellBar } from "./Shell.tsx";
+import { TaskOpeningProvider } from "./TaskOpening.tsx";
 
 /** The place of the row of places a screen stands in; none for a screen outside the frame. */
 function placeOf(screen: string): Place | undefined {
@@ -124,34 +125,36 @@ function LearnerRoutes({
     <AttemptProvider learner={learner}>
       <LessonProvider learner={learner}>
         <PaperProvider profileId={learner.profileId} device={device}>
-          {route.screen === "task" ? (
-            <TaskRoute profileId={learner.profileId} adult={adult} />
-          ) : route.screen === "lesson" ? (
-            <LessonRoute profileId={learner.profileId} />
-          ) : route.screen === PAPER.screen ? (
-            <PaperScreen profileId={learner.profileId} adult={adult} />
-          ) : (
-            <div className="nt-shell">
-              {/* A module page stands over Subjects and the row of places alike. */}
-              <ShellBar
-                place={place ?? "home"}
-                inert={route.screen === SUBJECTS.screen && route.parts.length > 0}
-              />
-              {route.screen === SKILL_MAP.screen ? (
-                <SkillMapRoute route={route} profileId={learner.profileId} device={device} />
-              ) : route.screen === LESSONS.screen ? (
-                <LessonsRoute route={route} profileId={learner.profileId} />
-              ) : route.screen === SUBJECTS.screen ? (
-                <SubjectsPage
-                  profileId={learner.profileId}
-                  device={device}
-                  {...(route.parts[0] === undefined ? {} : { moduleId: route.parts[0] })}
+          <TaskOpeningProvider>
+            {route.screen === "task" ? (
+              <TaskRoute profileId={learner.profileId} adult={adult} />
+            ) : route.screen === "lesson" ? (
+              <LessonRoute profileId={learner.profileId} />
+            ) : route.screen === PAPER.screen ? (
+              <PaperScreen profileId={learner.profileId} adult={adult} />
+            ) : (
+              <div className="nt-shell">
+                {/* A module page stands over Subjects and the row of places alike. */}
+                <ShellBar
+                  place={place ?? "home"}
+                  inert={route.screen === SUBJECTS.screen && route.parts.length > 0}
                 />
-              ) : (
-                <MySubjects profileId={learner.profileId} device={device} />
-              )}
-            </div>
-          )}
+                {route.screen === SKILL_MAP.screen ? (
+                  <SkillMapRoute route={route} profileId={learner.profileId} device={device} />
+                ) : route.screen === LESSONS.screen ? (
+                  <LessonsRoute route={route} profileId={learner.profileId} />
+                ) : route.screen === SUBJECTS.screen ? (
+                  <SubjectsPage
+                    profileId={learner.profileId}
+                    device={device}
+                    {...(route.parts[0] === undefined ? {} : { moduleId: route.parts[0] })}
+                  />
+                ) : (
+                  <MySubjects profileId={learner.profileId} device={device} />
+                )}
+              </div>
+            )}
+          </TaskOpeningProvider>
         </PaperProvider>
       </LessonProvider>
     </AttemptProvider>

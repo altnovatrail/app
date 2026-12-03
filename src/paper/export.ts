@@ -4,14 +4,17 @@
 // each Check answered —, by `@altnovatrail/spec/exportv7`. Of the export, only this file is written
 // here: not its manifest or the device's other files. No DOM.
 import type { Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv7";
-import type { KeptFrame, KeptPage, KeptPaperTask, KeptPhoto } from "../storage/profile.ts";
+import {
+  type KeptFrame,
+  type KeptPage,
+  type KeptPaperTask,
+  type KeptPhoto,
+  TRACING_BEFORE,
+} from "../storage/profile.ts";
 import { pageOrder, sameFrame } from "./frame.ts";
 
 /** The version of the part export/ this file is of. */
 export const PAPER_FORMAT = 5;
-
-/** Where canvas starts the tracing paper, shown, when the learner has not moved it. */
-const TRACING_START = { at: [180, 60], hidden: false } as const;
 
 /** Bytes in base64 (RFC 4648), a chunk at a time, so that no call takes too many arguments. */
 export function base64(bytes: Uint8Array): string {
@@ -57,7 +60,7 @@ export async function paperFile(
       frame: placeOf(task),
       statement: { media_type: "image/png", data: base64(crop) },
       history: task.history,
-      tracing: task.tracing ?? TRACING_START,
+      tracing: task.tracing ?? TRACING_BEFORE,
       submissions: task.sent.map(({ context, historyLength }) => ({
         context,
         history_length: historyLength,

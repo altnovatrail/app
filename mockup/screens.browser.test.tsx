@@ -398,17 +398,12 @@ const LEGAL_WAY: Region = {
   differs: { what: ["y"], by: SHIFTED },
 };
 
-/** The sky's trail to the spark: at the left from 600, and small above the phone's first step. */
+/** The sky's trail to the spark: at the left, of its own size, and on a phone out of view past the left edge. */
 const ART: Region = {
   name: "the trail",
   mockup: { css: ".ph-sky" },
   app: { css: ".nt-sky" },
-};
-
-/** The trail on the steps after the sign-in: at the left from 600, and none on the phone. */
-const ART_LATER: Region = {
-  ...ART,
-  differs: { what: ["missing"], by: "the trail stands above the sign-in alone on a phone" },
+  differs: { what: ["missing"], by: "on a phone the trail is out of view, past the left edge" },
 };
 
 /** The card of a step on the sky. */
@@ -544,7 +539,7 @@ function agree(ticked: boolean): Region[] {
       : { what: ["font-size", "colour"], by: `${NO_WORDS}; ${RING_ALONE}` },
   };
   return [
-    ART_LATER,
+    ART,
     CARD,
     BACK,
     ...heading(
@@ -867,27 +862,13 @@ const WAY_IN: readonly Compared[] = [
   {
     state: "invite",
     draw: invite,
-    regions: [
-      ART_LATER,
-      CARD,
-      ...code(false),
-      CODE_HINT,
-      primary("Continue", "Continue"),
-      LEGAL_WAY,
-    ],
+    regions: [ART, CARD, ...code(false), CODE_HINT, primary("Continue", "Continue"), LEGAL_WAY],
   },
   {
     state: "invite-filled",
     draw: invite,
     settle: codeTyped,
-    regions: [
-      ART_LATER,
-      CARD,
-      ...code(true),
-      CODE_ACCEPTED,
-      primary("Continue", "Continue"),
-      LEGAL_WAY,
-    ],
+    regions: [ART, CARD, ...code(true), CODE_ACCEPTED, primary("Continue", "Continue"), LEGAL_WAY],
   },
   {
     state: "agree",
@@ -1036,6 +1017,7 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
     "in-progress": progress,
     "ready-to-start": ready,
     locked,
+    "no-tasks": 0,
     "feedback-by-criteria": rubric,
     "not-assessed": 0,
   };
@@ -1043,13 +1025,17 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
 
 const OLYMPIAD = "novatrail/olympiad-math";
 
-/** The states of the mockup's skills by their letters: mastered, review, in progress, start, locked. */
+/**
+ * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
+ * and no tasks for the profile.
+ */
 const STATUS: Record<string, SkillStatus> = {
   m: "mastered",
   r: "time-to-review",
   p: "in-progress",
   s: "ready-to-start",
   l: "locked",
+  n: "no-tasks",
 };
 
 /** The mockup's skills of olympiad maths, tier by tier, each `title:state`. */
@@ -1079,7 +1065,12 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
     skills: list.split("|").map((each): SkillPick => {
       const [title = "", state = "s"] = each.split(":");
       const id = title.toLowerCase().replaceAll(" ", "-");
-      return { skill: `${moduleId}/skill/${id}`, title, status: STATUS[state] ?? "ready-to-start" };
+      return {
+        skill: `${moduleId}/skill/${id}`,
+        title,
+        status: STATUS[state] ?? "ready-to-start",
+        ...(state === "n" ? { noTasks: true } : {}),
+      };
     }),
   }));
   const all = grouped.flatMap((tier) => tier.skills);
@@ -1089,6 +1080,21 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
     tiers: grouped,
   };
 }
+
+/**
+ * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
+ * whose tasks the tutor alone reads, has no tasks for her, and the skills built on it are ready to
+ * start.
+ */
+const NO_TASKS_TIERS = OLYMPIAD_TIERS.map(
+  ([name, list]) =>
+    [
+      name,
+      list
+        .replace("Enumeration:p", "Enumeration:n")
+        .replace(/(Pigeonhole principle|Knights and liars|Grid figures):l/g, "$1:s"),
+    ] as const,
+);
 
 /** The mockup's two modules of the first slice: the states of their skills, the lesson each tile names. */
 const MODULES: readonly ModuleCard[] = [
@@ -1168,7 +1174,7 @@ const OLYMPIAD_PACKAGE = {
       kind === "manifest"
         ? {
             view: {
-              module_format_version: "0.5",
+              module_format_version: "0.6",
               id: OLYMPIAD,
               version: "1.0.0",
               title: "Olympiad maths 1–6",
@@ -1288,12 +1294,18 @@ function panelOf(device: Device, ...regions: readonly Region[]): readonly Region
   ];
 }
 
+/**
+ * The verdict's card above the row: the foot's own, not one its room of the cards measures, laid
+ * out unseen.
+ */
+const VERDICT_CARD = ".nt-task-foot > .nt-card-verdict";
+
 /** The verdict's card, 460 wide above the row. */
 function card(why?: string): Region {
   return {
     name: "the verdict's card",
     mockup: { css: ".ph-verdict" },
-    app: { css: ".nt-card-verdict" },
+    app: { css: VERDICT_CARD },
     differs:
       why === undefined
         ? { what: ["font-size"], by: NO_TEXT }
@@ -1305,7 +1317,7 @@ function card(why?: string): Region {
 const CARD_TITLE: Region = {
   name: "the card's title",
   mockup: { css: ".ph-vtext > span:first-child" },
-  app: { css: ".nt-card-title" },
+  app: { css: `${VERDICT_CARD} .nt-card-title` },
   followsText: "start",
 };
 
@@ -1331,9 +1343,21 @@ function home() {
   return framed("home", <OwnHome />);
 }
 
+/** Juniper's Home, where olympiad maths has a skill with no tasks for her. */
+function homeNoTasks() {
+  return framed(
+    "home",
+    <OwnHome
+      modules={MODULES.map((card, i) =>
+        i === 0 ? { ...card, picks: picksOf(OLYMPIAD, NO_TASKS_TIERS) } : card,
+      )}
+    />,
+  );
+}
+
 /** Home whose modules keep the task skill chosen on them, as MySubjects has api keep it. */
-function OwnHome() {
-  const [cards, setCards] = useState(MODULES);
+function OwnHome({ modules = MODULES }: { readonly modules?: readonly ModuleCard[] }) {
+  const [cards, setCards] = useState(modules);
   return (
     <HomeScreen
       connected={cards}
@@ -1366,6 +1390,13 @@ function lessonsPage() {
   );
 }
 
+/**
+ * The mockup opens the cognitive map in the row of places, its caption alone and in ink; app shows
+ * the place shut, grey and with its "Soon", until it builds the screen: the place is wider on the
+ * iPad, and the row with it.
+ */
+const MAP_OPEN = "The cognitive map open in the row of places";
+
 /** The row of places from 600, the tab bar on a phone, and the pills at the right: Home's frame. */
 function frameOf(device: Device): readonly Region[] {
   return [
@@ -1373,7 +1404,10 @@ function frameOf(device: Device): readonly Region[] {
       name: device === "ipad" ? "the row of places" : "the tab bar",
       mockup: { css: "nav.nt-nav" },
       app: { css: "nav.nt-nav" },
-      differs: { what: ["font-size"], by: NO_TEXT },
+      differs:
+        device === "ipad"
+          ? { what: ["font-size", "width"], by: `${NO_TEXT}; ${MAP_OPEN}` }
+          : { what: ["font-size"], by: NO_TEXT },
     },
     {
       name: "Home, the place shown",
@@ -1384,6 +1418,7 @@ function frameOf(device: Device): readonly Region[] {
       name: "the cognitive map, shut",
       mockup: { css: "nav button:has-text('Cognitive map')" },
       app: { css: "nav button:has-text('Cognitive map')" },
+      differs: { what: device === "ipad" ? ["width", "colour"] : ["colour"], by: MAP_OPEN },
     },
     {
       name: "the tutor, shut",
@@ -1529,6 +1564,22 @@ const PICK: readonly Region[] = [
     mockup: { css: ".nt-pick-group:first-of-type button.nt-pick-chip:first-child" },
     app: { css: ".nt-pick-group:first-of-type button.nt-pick-chip:first-child" },
     differs: { what: ["background"], by: OVER_INERT },
+  },
+];
+
+/** In which tasks to solve, a skill with no tasks for the profile: its chip shut, and why under its tier. */
+const PICK_NO_TASKS: readonly Region[] = [
+  {
+    name: "the skill with no tasks, shut",
+    mockup: { css: 'button.nt-pick-chip[aria-label^="Enumeration,"]' },
+    app: { css: 'button.nt-pick-chip[aria-label^="Enumeration,"]' },
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "why, under its tier",
+    mockup: { css: ".nt-pick-why" },
+    app: { css: ".nt-pick-why" },
+    followsText: "start",
   },
 ];
 
@@ -1981,9 +2032,9 @@ const SUBJECTS_COURSE: readonly Region[] = [
   },
 ];
 
-/** The mockup's pages of modules: their manifests in format 0.5, their skills and what api counts. */
+/** The mockup's pages of modules: their manifests in format 0.6, their skills and what api counts. */
 const OLYMPIAD_PAGE_MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: OLYMPIAD,
   title: "Olympiad maths 1–6",
   tagline: "Puzzles with one idea inside: find it, and the answer follows.",
@@ -3059,6 +3110,14 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
+/** The dots' options, but none for a task written on the sheet, as an essay, whose answer has none. */
+function optionsOf(task: open.Task): string[] {
+  const onSheet = task.items.some((item) =>
+    (item.answer_slots ?? []).some((slot) => slot.binding === "sheet"),
+  );
+  return onSheet ? [] : [...DOTS_OPTIONS];
+}
+
 function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -3082,9 +3141,9 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.5" },
+            task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
-            answerOptions: task === MONTHS ? ["October", "December", "January"] : DOTS_OPTIONS,
+            answerOptions: task === MONTHS ? ["October", "December", "January"] : optionsOf(task),
           },
         },
       }),
@@ -3125,7 +3184,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
       getManifest: () => ({
         manifest: {
           json: encode({
-            module_format_version: "0.5",
+            module_format_version: "0.6",
             id: OLYMPIAD,
             version: "1.0.0",
             title: "Olympiad maths 1–6",
@@ -3135,13 +3194,13 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             authors: [{ name: "The NovaTrail authors" }],
             license: "Apache-2.0",
           }),
-          moduleFormatVersion: "0.5",
+          moduleFormatVersion: "0.6",
         },
       }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
-        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.5" },
+        skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.6" },
         skillTiers: tiers,
       }),
     });
@@ -3220,7 +3279,7 @@ async function checked(choose?: number) {
     // An option tapped is the answer at once, with no Check; the screen's effects run first.
     await new Promise((resolve) => setTimeout(resolve, 0));
     optionTapped(choose);
-    await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
     return;
   }
   strokeOn();
@@ -3231,7 +3290,7 @@ async function checked(choose?: number) {
     ),
   );
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
-  await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
 
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
@@ -3403,7 +3462,7 @@ const MODULE_TASKS: readonly Compared[] = [
       await checked();
       await waitFor(
         () =>
-          expect(document.querySelector(".nt-card-title")).toHaveTextContent(
+          expect(document.querySelector(`${VERDICT_CARD} .nt-card-title`)).toHaveTextContent(
             "Looking more closely…",
           ),
         { timeout: 10_000 },
@@ -3496,7 +3555,7 @@ const MODULE_TASKS: readonly Compared[] = [
     settle: async () => {
       await moduleDrawn();
       await userEvent.click(screen.getByRole("button", { name: "Check" }));
-      await waitFor(() => expect(document.querySelector(".nt-card-verdict")).toBeTruthy());
+      await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
     },
     regions: [...SHEET_ROW, card(), CARD_TITLE],
   },
@@ -3565,7 +3624,7 @@ const ROW_DONE_OPEN: Region = { ...ROW_DONE, contrast: ACCENT_TEXT };
 const CARD_DONE: Region = {
   name: "Done on the card",
   mockup: { css: '.ph-verdict button:text-is("Done")' },
-  app: { css: '.nt-card-verdict button:text-is("Done")' },
+  app: { css: `${VERDICT_CARD} button:text-is("Done")` },
   followsText: "end",
   contrast: ACCENT_TEXT,
 };
@@ -3594,7 +3653,7 @@ const CRITERIA: Region = {
 async function essayChecked() {
   await checked();
   await waitFor(() =>
-    expect(document.querySelector(".nt-card-verdict")).toHaveAttribute("data-kind", "feedback"),
+    expect(document.querySelector(VERDICT_CARD)).toHaveAttribute("data-kind", "feedback"),
   );
 }
 
@@ -3632,7 +3691,7 @@ const ESSAY_TASKS: readonly Compared[] = [
       draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
       settle: async () => {
         await essayChecked();
-        const card = document.querySelector(".nt-card-verdict") as HTMLElement;
+        const card = document.querySelector(VERDICT_CARD) as HTMLElement;
         await userEvent.click(within(card).getByRole("button", { name: "Done" }));
         await waitFor(() => expect(document.querySelector(".nt-criteria")).toBeTruthy());
       },
@@ -3684,6 +3743,23 @@ const SCREENS: readonly Compared[] = [
         ),
       regions:
         device === "ipad" ? PICK.map((region) => differing(region, ["x", "y"], PICK_PLACED)) : PICK,
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-tasks-no-tasks",
+      devices: [device],
+      draw: homeNoTasks,
+      settle: () =>
+        userEvent.click(
+          screen.getAllByRole("button", {
+            description: "Choose which tasks to solve",
+          })[0] as HTMLElement,
+        ),
+      regions:
+        device === "ipad"
+          ? [...PICK, ...PICK_NO_TASKS].map((region) => differing(region, ["x", "y"], PICK_PLACED))
+          : [...PICK, ...PICK_NO_TASKS],
     }),
   ),
   {
@@ -3832,6 +3908,9 @@ const SCREENS: readonly Compared[] = [
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-skill-locked", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  // A skill with no tasks for the profile: grey, its legend's line and its card are skill-map's.
+  { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
   ...ESSAY_TASKS,
   {

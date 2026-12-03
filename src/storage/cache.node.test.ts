@@ -5,7 +5,7 @@ import { eraseDatabases, readRegistry, setAccount } from "./registry.ts";
 import { CACHE } from "./schema.ts";
 
 /** A view of the module format whose JSON is the text given. */
-const bytes = (text: string) => ({ json: new TextEncoder().encode(text), version: "0.5" });
+const bytes = (text: string) => ({ json: new TextEncoder().encode(text), version: "0.6" });
 
 async function setUp() {
   const setup = memoryDevice();

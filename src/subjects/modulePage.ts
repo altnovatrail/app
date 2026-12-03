@@ -10,7 +10,7 @@ import { languageName, listFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import type { ExampleTask, Opened, TaskCounts } from "../packages/views.ts";
-import { agesOf, gradesOf, subjectOf } from "./audience.ts";
+import { agesOf, gradesOf, othersOf, subjectOf } from "./audience.ts";
 import { aboutOf, type ModuleCard } from "./modules.ts";
 import { judged, MARKS, type SkillStatus, STATES } from "./states.ts";
 
@@ -120,24 +120,25 @@ function kindOf(card: ModuleCard, words: Words): string | undefined {
   return words.text(card.sequential === true ? "home.sequential" : "home.adaptive");
 }
 
-/** Whom a module is for, as the fact of the strip: its youngest age group, and the rest under it. */
+/**
+ * Whom a module is for, as the fact of the strip: its grades where it names them, else its youngest
+ * age group, and the other age groups under it. An age group is a category of consent and of
+ * admission to AI, not the learners' age: a module of grade 1 is for "Grade 1", not "Under 13".
+ */
 function forFact(manifest: open.Manifest, words: Words, language: Language): PageFact | undefined {
   const about = aboutOf(manifest);
   if (about === undefined) return undefined;
-  const [first, ...rest] = agesOf(about);
-  if (first === undefined) return undefined;
+  const ages = agesOf(about);
+  const first = ages[0];
   const grades = gradesOf(about, words, language);
+  const value = grades ?? (first === undefined ? undefined : words.text(`subjects.age-${first}`));
+  if (value === undefined) return undefined;
   const sub =
-    rest.length > 0
-      ? words.text(`module.also-${rest.join("-") as "teen" | "adult" | "teen-adult"}`)
-      : grades !== undefined
-        ? grades
-        : first === "adult"
-          ? words.text("module.for-adult")
-          : undefined;
+    othersOf(ages, words) ??
+    (grades === undefined && first === "adult" ? words.text("module.for-adult") : undefined);
   return {
     name: words.text("module.fact-for"),
-    value: words.text(`subjects.age-${first}`),
+    value,
     ...(sub === undefined ? {} : { sub }),
   };
 }

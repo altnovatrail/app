@@ -7,8 +7,9 @@
 // its two ways in (HomeCard.tsx): its lesson, shut while the lessons are remade, and its tasks.
 // A course comes first, one card for its grades connected, showing one: the grade chosen last on
 // this device, which the profile's database keeps, else the profile's own grade, else the lowest.
-// There is no card of what comes next: each module starts on its own. Solve with an attempt of the module open goes on with it; with an
-// attempt of another open, which a choice closes, a question says so first. The tutor time is the
+// There is no card of what comes next: each module starts on its own. Solve with an attempt of the
+// module open goes on with it, and one of another module, or of another skill than the learner's
+// own, it closes at once, asking nothing (useSolve.tsx). The tutor time is the
 // frame's, its ring at the top right (TutorTime.tsx). The catalog, connecting and the licenses
 // are Subjects' (SubjectsPage.tsx), which "All subjects" opens. A card's squares open their own
 // legend; that the tutor is an AI is Help's and the tutor's panel's

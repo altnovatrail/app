@@ -55,6 +55,7 @@ export interface CanvasProps
       | "pens"
       | "chosen"
       | "optionVerdicts"
+      | "optionChecking"
     >
   > {
   readonly key?: Key;
@@ -62,6 +63,8 @@ export interface CanvasProps
   /** The language of the element's own buttons: the screen's. */
   readonly lang: Language;
   readonly className?: string;
+  /** The element's style: the properties `--novatrail-canvas-*` it reads from its consumer. */
+  readonly style?: { readonly [property: `--novatrail-canvas-${string}`]: string };
   /** A worked example's buttons of app, each `slot="actions"`, in the element's row. */
   readonly children?: ReactNode;
   readonly onhistorychange?: (event: HistoryChangeEvent) => void;

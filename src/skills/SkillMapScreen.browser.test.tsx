@@ -1,7 +1,7 @@
 // The skill map in the browser: the element of skill-map in JSX, a route of no module going
 // to Subjects, a module's map with the learner's view in the learner's language, Practise to
 // SetTaskSkill with the skill, ChooseNext among the module's tasks and what the engine gives, the
-// question while an attempt is open, nothing to give, the modules that teach an anchor skill whose
+// attempt open closed at once, nothing to give, the modules that teach an anchor skill whose
 // holding is unknown with Connect, a module with no skill graph and a refusal — with api on
 // connect-es's router and the open views on the device's memory.
 import "@altnovatrail/skill-map";
@@ -62,17 +62,20 @@ const D2 = `sha256:${"2".repeat(64)}`;
 const D3 = `sha256:${"3".repeat(64)}`;
 
 function view(json: unknown) {
-  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.5" };
+  return { json: new TextEncoder().encode(JSON.stringify(json)), moduleFormatVersion: "0.6" };
 }
 
 function manifest(id: string, title: string, explanation = "en") {
-  return { module_format_version: "0.5", id, version: "1.0.0", title, languages: { explanation } };
+  return { module_format_version: "0.6", id, version: "1.0.0", title, languages: { explanation } };
 }
 
-/** Two skills of tier 1, one of them on an anchor skill of the shared taxonomy. */
+/**
+ * Two skills of tier 1, one of them on an anchor skill of the shared taxonomy, the other with its
+ * area of the cognitive map, as a graph's open view may give it.
+ */
 const GRAPH = {
   skills: {
-    counting: { title: "Counting", assessability: "verdict" },
+    counting: { title: "Counting", assessability: "verdict", area: "logic" },
     halves: {
       title: "Halves",
       assessability: "verdict",
@@ -433,39 +436,15 @@ describe("a module's map", () => {
     expect(chosen).toHaveLength(1);
   });
 
-  it("gives the focus back to Practise on Go on, when the choice leaves the learner on the map", async () => {
-    await renderMap(moduleMapRoute(SHARES), { attempt: "a1" });
-    const element = await drawn();
-    const button = await practise(element, "Counting");
-    await userEvent.click(await screen.findByRole("button", { name: "Go on" }));
-    await screen.findByText("There is nothing more to offer for now", {
-      selector: "[role=status]",
-    });
-    expect(element.shadowRoot?.activeElement).toBe(button);
-    expect(element).toHaveFocus();
-  });
-
-  it("asks first while an attempt is open, gives the focus back on Cancel, and closes it on Go on", async () => {
+  it("closes the attempt open at once, with no question", async () => {
     const { chosen, device } = await renderMap(moduleMapRoute(SHARES), {
       attempt: "a1",
       choice: () => ({ kind: ChoiceKind.LESSON, choiceId: "c2" }),
     });
-    const element = await drawn();
-    const button = await practise(element, "Counting");
-    const goOn = await screen.findByRole("button", { name: "Go on" });
-    await waitFor(() => expect(goOn).toHaveFocus());
-    expect(
-      screen.getByRole("group", {
-        name: "The task in progress closes, and it can't be gone back to",
-      }),
-    ).toBeVisible();
-    expect(chosen).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("button", { name: "Go on" })).toBeNull();
-    expect(element.shadowRoot?.activeElement).toBe(button);
-    button.click();
-    await userEvent.click(await screen.findByRole("button", { name: "Go on" }));
+    await practise(await drawn(), "Counting");
     await waitFor(() => expect(window.location.hash).toBe("#/lesson"));
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(chosen).toHaveLength(1);
     expect(chosen[0]?.moduleId).toBe(SHARES);
     expect(screen.getByTestId("probe")).toHaveTextContent("attempt none");
     // The attempt closed, its work on the device went with it.

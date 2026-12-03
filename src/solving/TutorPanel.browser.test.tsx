@@ -129,6 +129,18 @@ describe("the tutor's panel on a tablet", () => {
     await opened();
     expect(panel().getByRole("textbox", { name: "Your question about the task" })).toBeVisible();
   });
+
+  it("selects nothing of its head by a long press or a drag, and its conversation still can be", async () => {
+    const aside = await opened();
+    const head = aside.querySelector(".nt-tutor-head") as HTMLElement;
+    expect(getComputedStyle(head).userSelect).toBe("none");
+    // Clicks held on the tutor's name select none of the head.
+    await userEvent.tripleClick(panel().getByRole("heading", { name: "Tutor" }));
+    expect(document.getSelection()?.toString()).toBe("");
+    expect(getComputedStyle(aside.querySelector(".nt-talk") as HTMLElement).userSelect).not.toBe(
+      "none",
+    );
+  });
 });
 
 describe("the tutor's sheet on a phone", () => {

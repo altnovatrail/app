@@ -1,9 +1,11 @@
 // The frame of the way in before the account (the mockup's `signin`, `invite` and `agree`): the
 // sky over the whole window — the app's name at its top, the trail of maths to the spark,
-// and what the step puts in the corner at its top right —, and the step on a dark card. From 600
-// CSS px the trail and the card stand where the mockup's iPad has them, in a middle of 1194 × 834,
-// on a computer too; below 600 the trail drawn small above the card of the first step alone, and
-// the card of a later step right under the name. At the card's foot, the way to the legal pages.
+// and what the step puts in the corner at its top right —, and the step on a dark card. The trail
+// and the card stand where the mockup's iPad has them, in a middle of 1194 × 834 at most, on a
+// computer too, and as the window narrows nothing steps: what the phone's reference has otherwise
+// it reaches along a line, the trail of its own size sliding out past the left edge, the first
+// step's card in the middle below the name and a later step's right under it. At the card's
+// foot, the way to the legal pages.
 import type { ReactNode } from "react";
 import { Brand } from "../app/Brand.tsx";
 import { Screen } from "../app/Screen.tsx";
@@ -89,7 +91,7 @@ const STARS: readonly (readonly [number, number, number, number])[] = [
 function Sky({ first }: { readonly first: boolean }) {
   return (
     <svg
-      className={first ? "nt-sky" : "nt-sky nt-sky-later"}
+      className={first ? "nt-sky nt-sky-first" : "nt-sky"}
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 600 834"
@@ -136,7 +138,7 @@ function Sky({ first }: { readonly first: boolean }) {
 
 export interface WelcomeScreenProps {
   readonly title: string;
-  /** The first step, the sign-in: the trail stands above its card on a phone too. */
+  /** The first step, the sign-in: its card of one look at every width, in the middle. */
   readonly first?: boolean;
   /** What stands above the heading: the mark, or the way back to the step before. */
   readonly lead?: ReactNode;

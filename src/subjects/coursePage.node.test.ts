@@ -54,7 +54,7 @@ describe("the course's page", () => {
     expect(view.facts).toEqual([
       { name: "Grades", value: "3", sub: "a module each" },
       { name: "Skills", value: "48", sub: "in 3 grades" },
-      { name: "For", value: "Under 13", sub: "Grades 1–3" },
+      { name: "For", value: "Grades 1–3" },
       { name: "Language", value: "EN", sub: "English" },
     ]);
     expect(view.info).toEqual([
@@ -75,6 +75,11 @@ describe("the course's page", () => {
       "ru",
     );
     expect(none.line).not.toMatch(/Адаптивный|Эволюционирует/);
+    // Whom it is for is its grades, before any grade's card has come.
+    expect(none.facts.find((fact) => fact.name === "Для кого")).toEqual({
+      name: "Для кого",
+      value: "1–3 класс",
+    });
   });
 
   it("says itself in the screen's words, the course's own texts as they are", () => {
@@ -129,6 +134,22 @@ describe("the course's page of a course of another kind", () => {
       "en",
     );
     expect(mixed.line).toBe("Mathematics · Grades 4–5 · Sequential · Evolving · English");
+  });
+
+  it("says whom it is for by its grades, and under them the age groups beyond the youngest", () => {
+    const about = (ageCategories: string[]) =>
+      ({ ...grade(4).about, ageCategories }) as ModuleCard["about"];
+    expect(of({ about: about(["under_13", "adult"]) }).facts.find((f) => f.name === "For")).toEqual(
+      {
+        name: "For",
+        value: "Grade 4",
+        sub: "and grown-ups",
+      },
+    );
+    expect(of({ about: about(["under_13"]) }).facts.find((f) => f.name === "For")).toEqual({
+      name: "For",
+      value: "Grade 4",
+    });
   });
 
   it("names a language tag Intl cannot read by itself", () => {

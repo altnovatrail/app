@@ -14,6 +14,7 @@ import {
   type AskTutorRequest,
   AttemptService,
   type DoneRequest,
+  type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
   SubmissionEnd,
@@ -43,20 +44,32 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useEffect } from "react";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
+import type { Language } from "../i18n/language.ts";
+import { WORDS } from "../i18n/words.ts";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import { CARD_ROOM } from "../solving/parts.tsx";
+import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
-import { statementPicture, statementPictureOf } from "./statement.ts";
+import { PROGRESS_FIRST_MS } from "./progress.ts";
+import {
+  PAPER_LETTERS,
+  statementPicture,
+  statementPictureOf,
+  statementWidth,
+} from "./statement.ts";
 
 beforeEach(async () => {
   await page.viewport(1194, 834);
@@ -69,7 +82,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.5",
+  module_format_version: "0.6",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -147,6 +160,21 @@ interface Setup {
   readonly answer?: (
     request: SubmitWorkRequest,
   ) => MessageInitShape<typeof SubmitWorkResponseSchema>;
+  /** What a Check waits on before api answers it. */
+  readonly held?: Promise<void>;
+  /** The language of the interface: English. */
+  readonly language?: Language;
+  /** The attempt the device already keeps, begun with this width of its statement, or none. */
+  readonly kept?: { readonly statementWidth?: number };
+  /** Solve waits for the task, whose statement's picture is not drawn the first time. */
+  readonly undrawn?: true;
+}
+
+/** Solve pressed: the wait for the task begins as the screen opens. */
+function Pressed() {
+  const { begin } = useTaskOpening();
+  useEffect(() => begin(), [begin]);
+  return null;
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -163,6 +191,11 @@ async function renderSheet(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
   const task = setup.task ?? CHOICE;
+  if (setup.kept !== undefined) {
+    const profile = await addProfile(device, "p1");
+    if (profile === undefined) throw new Error("no profile");
+    await profile.beginAttempt({ attemptId: "a1", digest: D1, task, ...setup.kept });
+  }
   const submitted: SubmitWorkRequest[] = [];
   const begun: BeginAttemptRequest[] = [];
   const chosen: ChooseNextRequest[] = [];
@@ -172,6 +205,7 @@ async function renderSheet(setup: Setup = {}) {
   const asked: AskTutorRequest[] = [];
   const essays: SubmitEssayRequest[] = [];
   const dones: DoneRequest[] = [];
+  const progress: GetCheckProgressRequest[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
@@ -187,7 +221,7 @@ async function renderSheet(setup: Setup = {}) {
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.5" },
+            task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: D1,
             answerOptions: [...(setup.options ?? (task === CHOICE ? MONTHS : []))],
           },
@@ -210,8 +244,9 @@ async function renderSheet(setup: Setup = {}) {
       },
     });
     router.service(AttemptService, {
-      submitWork(request) {
+      async submitWork(request) {
         submitted.push(request);
+        await setup.held;
         if (setup.answer !== undefined) {
           const given = setup.answer(request);
           wrong = given.wrongAnswers ?? wrong;
@@ -257,6 +292,10 @@ async function renderSheet(setup: Setup = {}) {
           next: { next: { case: "choice", value: { kind: ChoiceKind.TASK, choiceId: "essay-2" } } },
         };
       },
+      getCheckProgress(request) {
+        progress.push(request);
+        return { going: false };
+      },
       getRungWords(request) {
         rungs.push(request);
         return { rung: request.wrongAnswers ?? 1, words: "Count the months from January." };
@@ -296,18 +335,18 @@ async function renderSheet(setup: Setup = {}) {
       }),
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.5" } }),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.6" } }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.5",
+          moduleFormatVersion: "0.6",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.5" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.6" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });
@@ -326,25 +365,37 @@ async function renderSheet(setup: Setup = {}) {
     }),
   };
   const attempts: (string | undefined)[] = [];
-  render(
+  const language = setup.language ?? "en";
+  const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <Task
-            profileId="p1"
-            attemptId="a1"
-            device={device}
-            adult={setup.adult ?? false}
-            onAttempt={(id) => attempts.push(id)}
-          />
+          <TaskOpeningProvider>
+            {setup.undrawn ? <Pressed /> : null}
+            <Task
+              profileId="p1"
+              attemptId="a1"
+              device={device}
+              adult={setup.adult ?? false}
+              onAttempt={(id) => attempts.push(id)}
+            />
+          </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
-    ),
-  );
-  await screen.findByRole("heading", { name: "Task of the module" }, SLOW);
-  // The screen's effects run before a tap, which comes at once with no press of the browser.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+      language,
+    );
+  const { rerender } = render(screenOf());
+  if (setup.undrawn) {
+    await screen.findByRole("button", { name: WORDS[language].text("boot.retry") }, SLOW);
+  } else {
+    await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
+  }
+  // A tap comes at once, with no press of the browser, and the effects of the render that drew the
+  // sheet would otherwise run after it — late under load, in WebKit — and put away what the tap
+  // began. React runs a render's effects before it starts another: the same tree drawn again.
+  rerender(screenOf());
   return {
+    device,
     submitted,
     begun,
     chosen,
@@ -357,6 +408,7 @@ async function renderSheet(setup: Setup = {}) {
     attempts,
     essays,
     dones,
+    progress,
   };
 }
 
@@ -428,6 +480,97 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
   expect(wide.height).toBeGreaterThan(alone.height);
 });
 
+/** The device's screen, `width` × `height` CSS px, till the test ends. */
+function onScreen(width: number, height: number): void {
+  const across = vi.spyOn(window.screen, "width", "get").mockReturnValue(width);
+  const down = vi.spyOn(window.screen, "height", "get").mockReturnValue(height);
+  onTestFinished(() => {
+    across.mockRestore();
+    down.mockRestore();
+  });
+}
+
+it("draws a statement on a phone in a narrower column, its letters 16 px on a paper across the screen", async () => {
+  // The narrower side less the bar of tools and the gaps, at 16 px a letter of 44 px.
+  for (const [side, width] of [
+    [390, 798],
+    [414, 864],
+    [320, 640],
+    [834, 1200],
+    [1194, 1200],
+  ] as const) {
+    expect(statementWidth(side)).toBe(width);
+  }
+  const long = `${TEXT} ${TEXT}`;
+  const narrow = await createImageBitmap(await statementPicture(long, 798));
+  const wide = await createImageBitmap(await statementPicture(long, 1200));
+  expect(narrow.width).toBe(798);
+  expect(wide.width).toBe(1200);
+  // The same letters on more lines.
+  expect(narrow.height).toBeGreaterThan(wide.height);
+  // The device's narrower side, a turn of it the same.
+  onScreen(844, 390);
+  expect((await createImageBitmap(await statementPicture(TEXT))).width).toBe(798);
+});
+
+for (const [width, height, drawn, letters] of [
+  [390, 844, 798, "22.06"],
+  [1194, 834, 1200, "14.67"],
+] as const) {
+  it(`draws a module's task ${drawn} px wide on a ${width} × ${height} screen, and tells the sheet its letters`, async () => {
+    onScreen(width, height);
+    await page.viewport(width, height);
+    await renderSheet();
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(drawn);
+    expect(sheet().style.getPropertyValue(PAPER_LETTERS)).toBe(letters);
+  });
+}
+
+it("keeps the width a module's attempt began with, so that its strokes lie on the same words", async () => {
+  onScreen(390, 844);
+  await page.viewport(390, 844);
+  const { device } = await renderSheet();
+  await expect.poll(() => sheet().paper).toBeDefined();
+  const kept = await (await openProfile(device, "p1"))?.readAttempt("a1");
+  expect(kept?.attempt.statementWidth).toBe(798);
+});
+
+for (const [kept, drawn, letters] of [
+  [{ statementWidth: 864 }, 864, "20.37"],
+  [{}, 1200, "14.67"],
+] as const) {
+  it(`draws a kept attempt's statement ${drawn} px wide on a phone, as it began`, async () => {
+    onScreen(390, 844);
+    await page.viewport(390, 844);
+    await renderSheet({ kept });
+    await expect.poll(() => sheet().paper).toBeDefined();
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(drawn);
+    expect(sheet().style.getPropertyValue(PAPER_LETTERS)).toBe(letters);
+  });
+}
+
+it("draws a module's picture in the middle across, under its text at the left", async () => {
+  const drawn = await createImageBitmap(
+    await statementPictureOf([{ text: TEXT }, { picture: await calendarPng() }]),
+  );
+  const canvas = new OffscreenCanvas(drawn.width, drawn.height);
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("no 2D context");
+  context.drawImage(drawn, 0, 0);
+  // A row through the calendar, a solid blue, above the bottom margin.
+  const row = context.getImageData(0, drawn.height - 60, drawn.width, 1).data;
+  const blue: number[] = [];
+  for (let x = 0; x < drawn.width; x++) {
+    if ((row[x * 4 + 2] ?? 0) > 120 && (row[x * 4] ?? 255) < 100) blue.push(x);
+  }
+  const left = blue[0] ?? 0;
+  const right = blue.at(-1) ?? 0;
+  expect(right - left).toBeGreaterThan(100);
+  expect(Math.abs(left - (drawn.width - 1 - right))).toBeLessThanOrEqual(1);
+});
+
 it("sends an option tapped at once as the answer, with no work, and draws what it came to", async () => {
   const { submitted } = await renderSheet({
     task: COUNT,
@@ -461,6 +604,42 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
   expect(await screen.findByText("Correct")).toBeVisible();
   expect(screen.getByText("You chose 10")).toBeVisible();
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, "correct", null, null]);
+});
+
+it("shows the option tapped as chosen while it is checked, with no card of reading the work", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { submitted, progress } = await renderSheet({ held });
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(1);
+  await waitFor(() => expect(sheet().chosen).toBe(0));
+  // The canvas rings the option while its answer is under way.
+  expect(sheet().optionChecking).toBe(true);
+  expect(screen.getByText("Checking your answer…")).toBeInTheDocument();
+  expect(screen.queryByText("Reading your work…")).toBeNull();
+  expect(screen.queryByText("A picture of the work goes to be read.")).toBeNull();
+  // No model reads an option: nobody asks how far a reading of it went.
+  await new Promise((resolve) => setTimeout(resolve, PROGRESS_FIRST_MS + 500));
+  expect(progress).toHaveLength(0);
+  release();
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  expect(screen.queryByText("Checking your answer…")).toBeNull();
+  expect(sheet().optionChecking).toBe(false);
+});
+
+it("says no more that an option is checked once its check failed", async () => {
+  const held = Promise.reject(new ConnectError("a refusal", Code.InvalidArgument));
+  held.catch(() => {});
+  const { submitted } = await renderSheet({ held });
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(1);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("Checking your answer…")).toBeNull();
+  expect(screen.queryByText("Reading your work…")).toBeNull();
+  // No verdict came to end the ring: the screen ends it.
+  expect(sheet().optionChecking).toBe(false);
 });
 
 it("opens the options as the attempt's last submission left them", async () => {
@@ -519,12 +698,12 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(check).toHaveAttribute("aria-disabled", "false");
   writeOn(sheet());
   await userEvent.click(check);
-  const card = await screen.findByText("Open Answer options on the task and tap one.");
+  const card = await screen.findByText("Tap the list button on the task and choose one.");
   expect(
     within(card.parentElement as HTMLElement).getByText("Choose an answer first"),
   ).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "OK" }));
-  expect(screen.queryByText("Open Answer options on the task and tap one.")).toBeNull();
+  expect(screen.queryByText("Tap the list button on the task and choose one.")).toBeNull();
   expect(submitted).toHaveLength(0);
   // An option tapped goes at once, with no work.
   tap(0);
@@ -534,10 +713,85 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(screen.getByText("You chose October")).toBeVisible();
   // Try again puts the card away; the option stays tapped, and what it came to.
-  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await userEvent.click(screen.getByRole("button", { name: WORDS.en.text("boot.retry") }));
   expect(screen.queryByText("Not yet")).toBeNull();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+});
+
+/** Where the sheet's tracing paper may reach down to, client pixels: above the card's room. */
+function paperFloor(): number {
+  const element = sheet();
+  const column = element.shadowRoot?.querySelector(".column");
+  if (column === null || column === undefined) throw new Error("no column");
+  const bars = Number.parseFloat(getComputedStyle(column).paddingBottom);
+  const room = Number.parseFloat(element.style.getPropertyValue(CARD_ROOM));
+  return element.getBoundingClientRect().bottom - bars - room;
+}
+
+/** The top of the card above the row, client pixels. */
+async function cardTop(title: string): Promise<number> {
+  const card = (await screen.findByText(title)).closest(".nt-card-verdict");
+  if (card === null) throw new Error("no card");
+  return card.getBoundingClientRect().top;
+}
+
+for (const [width, height] of [
+  [1194, 834],
+  [834, 1194],
+  [390, 844],
+  [320, 640],
+] as const)
+  for (const language of ["en", "ru"] as const)
+    it(`tells the sheet the room of a card above the row, which the card that comes keeps within, at ${width} × ${height} in ${language}`, async () => {
+      await page.viewport(width, height);
+      const words = WORDS[language];
+      await renderSheet({ language, options: ["October", "December", "January 1st"] });
+      // Check with no option tapped, then a wrong option tapped: each card stands below the floor.
+      await userEvent.click(row().getByRole("button", { name: words.text("task.check") }));
+      expect(await cardTop(words.text("paper.choose-first"))).toBeGreaterThanOrEqual(
+        paperFloor() - 0.5,
+      );
+      tap(2);
+      expect(await cardTop(words.text("task.not-yet"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+      // The room's cards are no text of the page, nor any button.
+      expect(screen.getAllByText(words.text("task.not-yet"))).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: words.text("task.try-again") })).toHaveLength(1);
+    });
+
+for (const [width, height] of [
+  [1194, 834],
+  [320, 640],
+] as const)
+  it(`keeps the cards of a written answer on a task with options within the room too, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    await renderSheet({
+      task: COUNT,
+      options: ["12", "9", "10 matches in all"],
+      answer: () => ({
+        items: [
+          {
+            verdict: "not_yet",
+            answerSlots: [
+              { answerSlot: { item: 1, slot: 1 }, verdict: "not_yet", value: "10 matches in all" },
+            ],
+          },
+        ],
+        wrongAnswers: 1,
+      }),
+    });
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+    expect(await cardTop("Write your solution first")).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    writeOn(sheet());
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+    await screen.findByText("Read: 10 matches in all");
+    expect(await cardTop("Not yet")).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+  });
+
+it("tells the sheet no room of a card on a task with no options", async () => {
+  await renderSheet({ task: COUNT, options: [] });
+  expect(sheet().style.getPropertyValue(CARD_ROOM)).toBe("");
 });
 
 it("says to write first on a task whose answer is written", async () => {
@@ -586,6 +840,34 @@ it("asks the rung's words once the panel opens, and the words after Correct, wit
   expect(corrects[0]?.work).toBeUndefined();
 });
 
+it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  const drawn = vi
+    .spyOn(HTMLCanvasElement.prototype, "toBlob")
+    .mockImplementationOnce((done) => done(null));
+  onTestFinished(() => {
+    HTMLCanvasElement.prototype.toBlob = toBlob;
+  });
+  await renderSheet({ undrawn: true });
+  expect(drawn).toHaveBeenCalled();
+  await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  expect(screen.getByRole("button", { name: WORDS.en.text("task.home") })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: WORDS.en.text("boot.retry") }));
+  expect(
+    await screen.findByRole("heading", { name: WORDS.en.text("paper.module-task") }, SLOW),
+  ).toBeVisible();
+});
+
+it("measures the room of the cards of two options with the same words, each a card of its own", async () => {
+  const errors = vi.spyOn(console, "error");
+  onTestFinished(() => errors.mockRestore());
+  await renderSheet({ options: ["May", "May", "June"] });
+  const room = document.querySelector(".nt-card-room");
+  // "You chose" each option, three, and "Choose an answer first".
+  expect(room?.children).toHaveLength(4);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+});
+
 it("goes on to the task the answer named on Next task, or asks the engine in the task skill", async () => {
   const { begun, chosen, attempts } = await renderSheet();
   tap(1);
@@ -595,7 +877,10 @@ it("goes on to the task the answer named on Next task, or asks the engine in the
   const next = row().getByRole("button", { name: "Next task" });
   const arrow = next.querySelector("svg");
   expect(arrow === null || getComputedStyle(arrow).display === "none").toBe(true);
+  expect(document.querySelector(".nt-opening")).toBeNull();
   await userEvent.click(next);
+  // The wait for the next task covers the sheet till that task is drawn in its place.
+  expect(document.querySelector(".nt-opening")).not.toBeNull();
   await expect.poll(() => begun.length).toBe(1);
   expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-2" });
   expect(chosen).toHaveLength(0);
@@ -622,6 +907,7 @@ it("asks the engine among the module's tasks when the answer named none, and say
   expect(chosen[0]?.moduleId).toBe(MODULE);
   expect(await screen.findByText(/^There is nothing more to offer for now/)).toBeVisible();
   expect(begun).toHaveLength(0);
+  expect(document.querySelector(".nt-opening")).toBeNull();
 });
 
 it("begins the task anew on the same sheet on a Check after Correct", async () => {
@@ -857,6 +1143,7 @@ it("says why Next task failed to begin the engine's task, and why the skill was 
   expect(chosen).toHaveLength(1);
   expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-3" });
   const note = await screen.findByText(REFUSED);
+  expect(document.querySelector(".nt-opening")).toBeNull();
   expect(note).toBeVisible();
   const pill = await screen.findByRole(
     "button",

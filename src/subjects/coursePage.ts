@@ -7,7 +7,7 @@
 import { languageName } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
-import { agesOf, kindOf, subjectOf } from "./audience.ts";
+import { agesOf, kindOf, othersOf, subjectOf } from "./audience.ts";
 import { type CourseCard, gradeSpan } from "./courses.ts";
 import type { PageFact, PageInfo } from "./modulePage.ts";
 
@@ -73,14 +73,14 @@ export function coursePageOf(card: CourseCard, words: Words, language: Language)
       sub: words.text("course.fact-skills-sub", { count: grades.length }),
     });
   }
-  const age = first?.about === undefined ? undefined : agesOf(first.about)[0];
-  if (age !== undefined) {
-    facts.push({
-      name: words.text("module.fact-for"),
-      value: words.text(`subjects.age-${age}`),
-      sub: span,
-    });
-  }
+  // Whom it is for: its grades, as a module that names them says it, and under them the age groups
+  // beyond the youngest, once a grade's card has come.
+  const others = first?.about === undefined ? undefined : othersOf(agesOf(first.about), words);
+  facts.push({
+    name: words.text("module.fact-for"),
+    value: span,
+    ...(others === undefined ? {} : { sub: others }),
+  });
   facts.push({
     name: words.text("module.fact-language"),
     value: (course.language.split("-")[0] ?? course.language).toUpperCase(),

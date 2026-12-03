@@ -53,7 +53,7 @@ import {
   type FindTasksResponseSchema,
   PaperService,
 } from "@altnovatrail/contracts/novatrail/api/v1/paper_pb.js";
-import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent, TracingState } from "@altnovatrail/spec/canvas";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -402,8 +402,27 @@ function writeOn(element: CanvasElement) {
     },
   };
   element.history = [write];
+  // The learner's stroke ends the element's own laying of a new task's paper, which a history
+  // given does not: without this, the paper laid once its picture is read would move after the
+  // work, and tell a place of its own over the one a test gives.
+  const tracing = element.tracing;
+  if (tracing !== undefined) element.tracing = { ...tracing };
   element.dispatchEvent(
     new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
+  );
+}
+
+/**
+ * The tracing paper moved, as the learner moves it: the element takes its new state first and then
+ * tells it. A state only told would leave the element at its own, which a frame the element asked
+ * for — to bring the paper into sight by a sight it has not been laid by — would tell over the
+ * test's before the screen gives the test's back. The element shows a task from paper, and the
+ * state lies on its sheet: else the element refuses it, a TypeError.
+ */
+function moveTracing(element: CanvasElement, state: TracingState) {
+  element.tracing = state;
+  element.dispatchEvent(
+    new CustomEvent("tracingchange", { detail: element.tracing, bubbles: true, composed: true }),
   );
 }
 
@@ -627,7 +646,7 @@ it("begins the tasks picked, each a sheet under its crop", async () => {
   // The page's ID, by which api closes the open tasks of another page alone.
   expect(begins[0]?.pageId).toMatch(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$/);
   expect(sheet().paper?.statement).toBeInstanceOf(Blob);
-  expect(sheet().tracing).toEqual({ at: [180, 60], hidden: false, scale: 1 });
+  expect(sheet().tracing?.hidden).toBe(false);
 });
 
 it("goes from task to task by ‹, › and the list, each with its own work", async () => {
@@ -636,7 +655,15 @@ it("goes from task to task by ‹, › and the list, each with its own work", as
     "aria-disabled",
     "true",
   );
-  writeOn(sheet());
+  const first = sheet();
+  writeOn(first);
+  // Where the paper lies as the learner leaves the task: where the canvas laid it, which the work
+  // was written beside, or where the canvas moved it to keep it in sight once the sheet was laid
+  // out, and told — which comes after the stroke given here, under load.
+  let laid = first.tracing;
+  first.addEventListener("tracingchange", () => {
+    if (first.isConnected) laid = first.tracing;
+  });
   await userEvent.click(screen.getByRole("button", { name: "Next task" }));
   expect(await screen.findByRole("heading", { name: "Task 2" })).toBeVisible();
   expect(sheet().history).toEqual([]);
@@ -649,6 +676,7 @@ it("goes from task to task by ‹, › and the list, each with its own work", as
   await userEvent.click(screen.getByRole("button", { name: /Task 1/ }));
   expect(await screen.findByRole("heading", { name: "Task 1" })).toBeVisible();
   expect(sheet().history).toHaveLength(1);
+  expect(sheet().tracing).toEqual(laid);
 });
 
 it("gives the next task's sheet the pen and the eraser the learner set on the one before", async () => {
@@ -2035,9 +2063,7 @@ it("keeps the page and its work in the profile's history, and opens it again fro
   await addProfile(device, "p1");
   await solving({ device });
   writeOn(sheet());
-  sheet().dispatchEvent(
-    new CustomEvent("tracingchange", { detail: { at: [200, 90], hidden: true }, bubbles: true }),
-  );
+  moveTracing(sheet(), { at: [200, 90], hidden: true });
   // The work is written a moment after it changes, and at once when the tab is hidden.
   const profile = await openProfile(device, "p1");
   await waitFor(async () => {
@@ -2050,7 +2076,7 @@ it("keeps the page and its work in the profile's history, and opens it again fro
     const [kept] = (await profile?.pages()) ?? [];
     const tasks = (await profile?.page(kept?.pageId ?? ""))?.tasks ?? [];
     expect(tasks.map((task) => task.history.length)).toEqual([1, 0]);
-    expect(tasks[0]?.tracing).toEqual({ at: [200, 90], hidden: true });
+    expect(tasks[0]?.tracing).toEqual({ at: [200, 90], hidden: true, scale: 1 });
   });
   cleanup();
 
