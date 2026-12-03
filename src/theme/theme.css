@@ -9519,7 +9519,7 @@ button.nt-cog-tab {
   background: var(--nt-card);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
-/* A tab that comes later: the grey of a place that waits, its "Soon" beside its word. */
+/* A tab that waits for the map to be read: the grey of a place that waits. */
 button.nt-cog-tab[aria-disabled="true"] {
   background: transparent;
   color: #8e8e93;
@@ -9575,16 +9575,12 @@ button.nt-cog-next[aria-disabled="true"] {
     flex: 1 1 100%;
     order: 3;
   }
-  /* Each tab as wide as its words, and the rest of the row shared: a shut one has its "Soon" too. */
+  /* The row shared by the three alike. */
   button.nt-cog-tab {
-    flex: 1 1 auto;
-    min-inline-size: min-content;
+    flex: 1 1 0;
+    min-inline-size: 0;
   }
-  /* Where a row of 320 has no room for a word and its "Soon", the "Soon" goes under the word. */
   .nt-cog-tab-face {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 0.125rem 0.25rem;
     padding: 0 0.3125rem;
     line-height: 1.2;
   }
@@ -11184,7 +11180,7 @@ button.nt-prog-step[aria-disabled="true"] {
   padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
   text-align: center;
 }
-/* The failure: "No connection." in the cognitive map's red, 5.38:1 on the card, and Try again. */
+/* The failure of Progress or Portrait: "No connection." in the map's red, 5.38:1 on the card, and Try again. */
 .nt-prog-fail > .nt-field {
   display: flex;
   flex-direction: column;
@@ -11356,6 +11352,146 @@ button.nt-prog-step[aria-disabled="true"] {
   .nt-prog-card,
   .nt-prog-row {
     border: 1px solid CanvasText;
+  }
+}
+/*
+ * Portrait of the cognitive map (the mockup's `cog-portrait`): five indicators and nothing under
+ * them, from 600 as many to a row as fit 11rem wide — all five on the iPad —, below 600 two to a
+ * row, the first across. Each its name, its value with its words, a sparkline at its right and a
+ * line under them, its change in green for the better, grey as it was, brown of what is due; the
+ * sparklines each the colour of what it counts. On the card the lines' green, grey and brown hold
+ * 6.55, 5.07 and 6.80:1; the sparklines' green, blue, grey and orange 3.32, 4.70, 3.26 and 3.46:1,
+ * a graphic's 3:1. Each size runs from the phone's at 390 to the
+ * iPad's at 1194 by the width. A name or a value's words too long for the tile wrap, the tile
+ * growing: no word is cut.
+ */
+.nt-port-tiles {
+  --nt-port-sk: clamp(1.25rem, 0.4975vw + 18.06px, 1.5rem);
+  --nt-port-spark-w: clamp(3rem, 1.99vw + 40.24px, 4rem);
+  --nt-port-spark-h: clamp(1.25rem, 0.7463vw + 17.09px, 1.625rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-port-tile {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: clamp(6rem, 0.995vw + 92.12px, 6.5rem);
+  padding: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  border-radius: 1rem;
+  background: var(--nt-card);
+}
+.nt-port-name {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-port-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+.nt-port-value {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25rem;
+  min-inline-size: 0;
+  min-block-size: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  font-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  line-height: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.nt-port-unit {
+  color: var(--nt-text-muted);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.nt-port-spark {
+  flex: none;
+  inline-size: var(--nt-port-spark-w);
+  block-size: var(--nt-port-spark-h);
+}
+.nt-port-tile[data-kind="mastered"] .nt-port-spark > path {
+  stroke: #30a14e;
+}
+.nt-port-tile[data-kind="first-try"] .nt-port-spark > path,
+.nt-port-tile[data-kind="hint"] .nt-port-spark > path {
+  stroke: #0071e3;
+}
+.nt-port-tile[data-kind="practice"] .nt-port-spark > path {
+  stroke: #8e8e93;
+}
+.nt-port-tile[data-kind="due"] .nt-port-spark > path {
+  stroke: #c77700;
+}
+.nt-port-line {
+  margin-block-start: auto;
+  min-block-size: 1rem;
+  font-size: clamp(0.71875rem, 0.0622vw + 11.26px, 0.75rem);
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-port-line[data-tone="flat"] {
+  color: #6e6e73;
+}
+.nt-port-line[data-tone="up"] {
+  color: #1e6b33;
+}
+.nt-port-line[data-tone="due"] {
+  color: #8a4b00;
+}
+.nt-port-sk-value {
+  margin-block-start: 0.25rem;
+}
+.nt-port-sk-line {
+  margin-block-start: 0.1875rem;
+}
+/* Not read: the tiles kept, unseen, so that the card over them is as large as their rows. */
+.nt-port-failed {
+  position: relative;
+}
+.nt-port-failed > .nt-port-tile {
+  visibility: hidden;
+}
+.nt-port-fail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  background: var(--nt-card);
+}
+@media (width < 600px) {
+  .nt-port-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nt-port-tiles > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (forced-colors: active) {
+  .nt-port-tile,
+  .nt-port-fail {
+    border: 1px solid CanvasText;
+  }
+  .nt-port-tile .nt-port-spark > path {
+    stroke: CanvasText;
   }
 }
 @media (forced-colors: active) {

@@ -875,14 +875,12 @@ export const en = {
   "next.leave-line": "The task you began closes, and you can't go back to it",
   "next.leave-start": "Start",
   /**
-   * The cognitive map (its heading is the place's name): the name of its tabs and each tab, the
-   * two that come later shut with "Soon".
+   * The cognitive map (its heading is the place's name): the name of its tabs and each tab.
    */
   "cognitive.tabs": "The map's view",
   "cognitive.tab-skills": "Skills",
   "cognitive.tab-progress": "Progress",
   "cognitive.tab-portrait": "Portrait",
-  "cognitive.soon": "Soon",
   /**
    * The line under the heading, its parts joined by " · ": the skills with a verdict mastered of
    * all of them, those mastered this month, those whose review is due.
@@ -1081,6 +1079,57 @@ export const en = {
   "cognitive.history-none-text":
     "The history shows the map week by week once the profile is a week old: each Monday it adds the week before. Until then, Skills shows the map as it stands.",
   "cognitive.history-open": "Open Skills",
+  /**
+   * Portrait: the name of its indicators, the wait, and each indicator's name — its value, its
+   * words after it and its line under it follow.
+   */
+  "cognitive.portrait": "Indicators",
+  "cognitive.portrait-loading": "Reading the portrait",
+  "cognitive.ind-mastered": "Skills mastered",
+  "cognitive.ind-first-try": "Right at the first try",
+  "cognitive.ind-hint": "Needed a hint",
+  "cognitive.ind-practice": "Practice",
+  "cognitive.ind-due": "Due for review",
+  /** After the skills mastered, 23: of the skills of the map that can be mastered. */
+  "cognitive.ind-of": "of {graded}",
+  /** The change over the month, {change} with its sign: "+4", "−1". */
+  "cognitive.ind-change": "{change} this month",
+  /** The same of a share in percent, {change} with its sign, {count} its size. */
+  "cognitive.ind-points": plural({
+    one: "{change} point this month",
+    other: "{change} points this month",
+  }),
+  /** After the hints, 1 (or 0): in {count} tasks. */
+  "cognitive.ind-in-tasks": plural({ one: "in {count} task", other: "in {count} tasks" }),
+  /** The hints a month before: "was 1 in 4". */
+  "cognitive.ind-was": "was {hinted} in {of}",
+  /** After the days of practice, 4. */
+  "cognitive.ind-days-week": plural({ one: "day a week", other: "days a week" }),
+  /** The same while the profile is younger than a week: the days themselves. */
+  "cognitive.ind-days-now": plural({ one: "day this week", other: "days this week" }),
+  /** Under the days: the minutes of practice on each day practised. */
+  "cognitive.ind-minutes": plural({
+    one: "about {count} minute a day",
+    other: "about {count} minutes a day",
+  }),
+  /** After the skills due for review, 5. */
+  "cognitive.ind-skills": plural({ one: "skill", other: "skills" }),
+  /** Under them: since the one practised longest ago was practised. */
+  "cognitive.ind-longest": plural({
+    one: "the longest for {count} week",
+    other: "the longest for {count} weeks",
+  }),
+  "cognitive.ind-none-due": "none due yet",
+  /** In place of the change, for a profile younger than the month: the day it was created on. */
+  "cognitive.ind-since": "since {date}",
+  /** The same for a profile younger than a week. */
+  "cognitive.ind-first-week": "in the first week",
+  /** In place of a share of the tasks, while there was none. */
+  "cognitive.ind-no-tasks": "no tasks yet",
+  /** An indicator for a screen reader: its name, its value with its words, and its line. */
+  "cognitive.ind-said": "{name}: {value}, {line}",
+  /** The same with no line. */
+  "cognitive.ind-said-alone": "{name}: {value}",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

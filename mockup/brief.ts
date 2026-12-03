@@ -4,7 +4,8 @@
 // its cells, and its state as the brief has it: mastered, mastered and due for review, begun, or
 // with a rubric; the rest the mosaic finds ready or locked by what they build on. Built from the
 // brief's own table, so that the areas hold the mockup's cells. Its history, Progress's, replays the
-// same map over twelve weeks as the mockup does, and a profile younger than a week has the first.
+// same map over twelve weeks as the mockup does, and a profile younger than a week has the first;
+// its indicators, Portrait's, are counted from it as the mockup counts them.
 // No DOM.
 import {
   type GoalItem,
@@ -12,6 +13,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   GetCognitiveMapResponseSchema,
+  GetIndicatorsResponseSchema,
   GetMapHistoryResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -327,4 +329,121 @@ export const FRESH_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
 
 export const FRESH_HISTORY: MessageInitShape<typeof GetMapHistoryResponseSchema> = {
   weeks: [{ beginsAt: timestampFromDate(mondayOf(WEEKS)), modules: modulesAt(1) }],
+};
+
+/** The skills of the map mastered, and those due for review, at the end of week `week`. */
+function countsAt(week: number): { readonly mastered: number; readonly due: number } {
+  const states = SKILLS.map((skill) => stateAt(skill, week));
+  return {
+    mastered: states.filter((state) => state === "M" || state === "R").length,
+    due: states.filter((state) => state === "R").length,
+  };
+}
+
+/** The attempts and practice of each week of the history, as the mockup's sparklines draw them. */
+const WEEK_PRACTICE: readonly (readonly [number, number, number, number])[] = [
+  // answered, right at the first try, needed a hint, days practised
+  [10, 5, 4, 3],
+  [12, 6, 4, 4],
+  [10, 5, 4, 3],
+  [12, 7, 4, 4],
+  [11, 7, 3, 4],
+  [12, 8, 3, 4],
+  [10, 6, 3, 3],
+  [12, 8, 3, 4],
+  [12, 8, 3, 4],
+  [13, 9, 3, 4],
+  [12, 9, 2, 4],
+  [13, 10, 2, 4],
+];
+
+/** Week `week` of the history counted, its skills and its attempts. */
+function weekCounts(week: number) {
+  const [answered = 0, first = 0, hinted = 0, days = 0] = WEEK_PRACTICE[week - 1] ?? [];
+  const { mastered, due } = countsAt(week);
+  return {
+    mastered,
+    dueForReview: due,
+    answeredAttempts: answered,
+    firstTryAttempts: first,
+    hintedAttempts: hinted,
+    practiceDays: days,
+    practiceMinutes: days * 25,
+  };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The brief's answer of GetIndicators read at `now`, as the mockup's Portrait: over 28 days, 23 of
+ * the map mastered, +4 this month, 74% right at the first try, +8 points, 1 in 5 tasks with a hint,
+ * was 1 in 4, 16 days practised and 400 minutes, 5 skills due, the longest for 6 weeks; of a
+ * profile of 17 days, the window 17 days, no previous and the history's last three weeks; of a
+ * profile younger than a week, 3 days and its one week.
+ */
+export function briefIndicators(
+  profile: "brief" | "young" | "fresh",
+  now: Date = new Date(),
+): MessageInitShape<typeof GetIndicatorsResponseSchema> {
+  const { mastered, due } = countsAt(WEEKS);
+  if (profile === "fresh") {
+    return {
+      windowDays: 3,
+      current: {
+        mastered: countsAt(1).mastered,
+        dueForReview: 0,
+        answeredAttempts: 6,
+        firstTryAttempts: 4,
+        hintedAttempts: 2,
+        practiceDays: 3,
+        practiceMinutes: 60,
+      },
+      weeks: [weekCounts(1)],
+    };
+  }
+  if (profile === "young") {
+    return {
+      windowDays: 17,
+      current: {
+        mastered,
+        dueForReview: due,
+        answeredAttempts: 28,
+        firstTryAttempts: 20,
+        hintedAttempts: 7,
+        practiceDays: 8,
+        practiceMinutes: 176,
+      },
+      weeks: [10, 11, 12].map(weekCounts),
+      longestDuePracticedAt: timestampFromDate(new Date(now.getTime() - 16 * DAY_MS)),
+    };
+  }
+  return {
+    windowDays: 28,
+    current: {
+      mastered,
+      dueForReview: due,
+      answeredAttempts: 50,
+      firstTryAttempts: 37,
+      hintedAttempts: 10,
+      practiceDays: 16,
+      practiceMinutes: 400,
+    },
+    previous: {
+      mastered: mastered - NEW_THIS_MONTH.size,
+      dueForReview: 3,
+      answeredAttempts: 50,
+      firstTryAttempts: 33,
+      hintedAttempts: 12,
+      practiceDays: 14,
+      practiceMinutes: 330,
+    },
+    weeks: Array.from({ length: WEEKS }, (_, at) => weekCounts(at + 1)),
+    longestDuePracticedAt: timestampFromDate(new Date(now.getTime() - 44 * DAY_MS)),
+  };
+}
+
+/** The brief's map of a profile of 17 days: created inside the window, it has no start of a month. */
+export const YOUNG_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> = {
+  ...BRIEF_MAP,
+  windowStart: undefined,
 };

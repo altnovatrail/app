@@ -1,6 +1,6 @@
 // The tab Progress of the cognitive map in the browser: its history read the first time it opens,
 // by the learner's action in the device's zone and once more in "UTC" where api does not know it,
-// kept while Skills is shown and read again for a new goal, Skills shown for another profile; the
+// kept while another tab is shown and read again for a new goal, Skills shown for another profile; the
 // week bar — the last week chosen, what a week gave or that it gave nothing, a week back and
 // forward, the slider —; Play stepping a week every 0.8 s to the last and stopping there, paused by
 // its button, the slider, a week's step, an area's row and leaving the tab; the map of the week
@@ -199,14 +199,14 @@ afterEach(() => {
 });
 
 describe("the tab Progress", () => {
-  it("is open beside Skills, Portrait shut with Soon, and takes no press while the map is read", async () => {
+  it("is open beside Skills and Portrait, and takes no press while the map is read", async () => {
     renderMap();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((each) => each.textContent)).toEqual(["Skills", "Progress", "Portrait Soon"]);
+    expect(tabs.map((each) => each.textContent)).toEqual(["Skills", "Progress", "Portrait"]);
     expect(tabs[0]).not.toHaveAttribute("aria-disabled");
     expect(tabs[1]).toHaveAttribute("aria-disabled", "true");
     await tab("Progress");
-    expect(tabs[2]).toHaveAttribute("aria-disabled", "true");
+    expect(tabs[2]).not.toHaveAttribute("aria-disabled");
   });
 
   it("reads the history when it first opens, by the learner's action in the device's zone, and keeps it", async () => {

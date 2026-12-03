@@ -97,10 +97,12 @@ import {
   BRIEF_HISTORY,
   BRIEF_MAP,
   BRIEF_MODULES,
+  briefIndicators,
   briefItem,
   briefSkill,
   FRESH_HISTORY,
   FRESH_MAP,
+  YOUNG_MAP,
 } from "./brief.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
@@ -2620,15 +2622,17 @@ function briefPreview(goal: readonly GoalItem[]) {
 
 /**
  * The cognitive map in the frame, the brief's learner on it, the account's owner: its modules,
- * none, its answer held while the map is read, or a profile younger than a week, with no goal; its
- * goal, the brief's unless another is given; its history, the brief's twelve weeks, held while it is
- * worked out, or not read; the preview of the goal by the brief's Next, and SetGoal answering with
- * the goal it was given.
+ * none, its answer held while the map is read, a profile younger than a week, with no goal, or one
+ * of 17 days, with no start of a month; its goal, the brief's unless another is given; its history,
+ * the brief's twelve weeks, held while it is worked out, or not read; its indicators, the profile's,
+ * held while they are read, or not read; the preview of the goal by the brief's Next, and SetGoal
+ * answering with the goal it was given.
  */
 function cognitiveMap(
-  answer: "brief" | "none" | "held" | "fresh",
+  answer: "brief" | "none" | "held" | "fresh" | "young",
   goal: readonly GoalItem[] = BRIEF_GOAL,
   history: "brief" | "held" | "failed" = "brief",
+  indicators: "brief" | "held" | "failed" = "brief",
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -2640,11 +2644,18 @@ function cognitiveMap(
             ? {}
             : answer === "fresh"
               ? FRESH_MAP
-              : BRIEF_MAP,
+              : answer === "young"
+                ? YOUNG_MAP
+                : BRIEF_MAP,
       getMapHistory: () => {
         if (history === "failed") throw new ConnectError("down", Code.Unavailable);
         if (history === "held") return new Promise<never>(() => {});
         return answer === "fresh" ? FRESH_HISTORY : BRIEF_HISTORY;
+      },
+      getIndicators: () => {
+        if (indicators === "failed") throw new ConnectError("down", Code.Unavailable);
+        if (indicators === "held") return new Promise<never>(() => {});
+        return briefIndicators(answer === "fresh" || answer === "young" ? answer : "brief");
       },
     });
     router.service(ModuleService, {
@@ -2718,9 +2729,6 @@ async function sheetOpen() {
   );
 }
 
-/** Portrait shut with "Soon" until it comes: the tabs are wider. */
-const TABS_SHUT = "Portrait shut with Soon until it comes";
-
 /** The cognitive map's head: the place shown, the heading, its line, the tabs and "?". */
 function cogHead(device: Device, line: boolean): Region[] {
   return [
@@ -2749,16 +2757,11 @@ function cogHead(device: Device, line: boolean): Region[] {
       name: "the tabs",
       mockup: { css: ".cm-tabs" },
       app: { css: ".nt-cog-tabs" },
-      ...(device === "ipad" ? { differs: { what: ["x", "width"], by: TABS_SHUT } } : {}),
     },
     {
       name: "the tab shown",
       mockup: { css: '.cm-tab[aria-selected="true"]' },
       app: { css: '.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face' },
-      differs:
-        device === "ipad"
-          ? { what: ["x"], by: TABS_SHUT }
-          : { what: ["x", "width"], by: TABS_SHUT },
     },
     ...(device === "ipad"
       ? [
@@ -3196,6 +3199,113 @@ function progress(device: Device, busy = false): Region[] {
   ];
 }
 
+/** The map's Portrait opened by its tab, and its indicators read. */
+async function portraitOpen() {
+  await goalDrawn();
+  await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
+  await waitFor(
+    () => expect(document.querySelector(".nt-port-tile .nt-hidden-label")).toBeTruthy(),
+    {
+      timeout: 5000,
+    },
+  );
+}
+
+/**
+ * Portrait: the indicators' grid, the first, the second and the last — on the phone the first
+ * across, the second under it —, and of the first and the last their name, value, sparkline and
+ * line. Busy, the names and the shapes of the values, sparklines and lines.
+ */
+function portrait(busy = false): Region[] {
+  const parts = (n: number, which: string): Region[] => [
+    {
+      name: `the ${which} indicator's name`,
+      mockup: { css: `.cm-kpi-t >> nth=${n}` },
+      app: { css: `.nt-port-name >> nth=${n}` },
+      followsText: "start",
+    },
+    ...(busy
+      ? [
+          {
+            name: `the shape of the ${which} indicator's value`,
+            mockup: { css: `.cm-kpi-v .cm-sk >> nth=${n}` },
+            app: { css: `.nt-port-sk-value >> nth=${n}` },
+          },
+          {
+            name: `the shape of the ${which} sparkline`,
+            mockup: { css: `.cm-sk.cm-spark >> nth=${n}` },
+            app: { css: `.nt-sk.nt-port-spark >> nth=${n}` },
+          },
+          {
+            name: `the shape of the ${which} indicator's line`,
+            mockup: { css: `.cm-kpi-d .cm-sk >> nth=${n}` },
+            app: { css: `.nt-port-sk-line >> nth=${n}` },
+          },
+        ]
+      : [
+          {
+            name: `the ${which} indicator's value`,
+            mockup: { css: `.cm-kpi-v >> nth=${n}` },
+            app: { css: `.nt-port-value >> nth=${n}` },
+            followsText: "start" as const,
+          },
+          {
+            name: `the ${which} sparkline`,
+            mockup: { css: `svg.cm-spark >> nth=${n}` },
+            app: { css: `svg.nt-port-spark >> nth=${n}` },
+          },
+          {
+            name: `the ${which} indicator's line`,
+            mockup: { css: `.cm-kpi-d >> nth=${n}` },
+            app: { css: `.nt-port-line >> nth=${n}` },
+            followsText: "start" as const,
+          },
+        ]),
+  ];
+  return [
+    { name: "the indicators", mockup: { css: ".cm-kpis" }, app: { css: ".nt-port-tiles" } },
+    {
+      name: "the first indicator",
+      mockup: { css: ".cm-kpi >> nth=0" },
+      app: { css: ".nt-port-tile >> nth=0" },
+    },
+    {
+      name: "the second indicator",
+      mockup: { css: ".cm-kpi >> nth=1" },
+      app: { css: ".nt-port-tile >> nth=1" },
+    },
+    {
+      name: "the last indicator",
+      mockup: { css: ".cm-kpi >> nth=4" },
+      app: { css: ".nt-port-tile >> nth=4" },
+    },
+    ...parts(0, "first"),
+    ...parts(4, "last"),
+  ];
+}
+
+/** The card in place of the indicators not read: as large as their rows, its words and Try again. */
+function portraitFailed(device: Device): Region[] {
+  const shrunk =
+    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+  return [
+    { name: "the card", mockup: { css: ".cm-kpi-fail" }, app: { css: ".nt-port-fail" } },
+    {
+      name: "No connection.",
+      mockup: { css: ".cm-kpi-fail .cm-err" },
+      app: { css: ".nt-port-fail .nt-error" },
+      followsText: "centre",
+      ...shrunk,
+    },
+    {
+      name: "Try again",
+      mockup: { css: ".cm-kpi-fail button" },
+      app: { css: ".nt-port-fail button" },
+      ...shrunk,
+    },
+  ];
+}
+
 /**
  * The mockup's Try again on the phone is a button of a row, flex 1 1 0, in the column of its card's
  * failure, which shrinks it to 24 high: app keeps it a target of 48, and its words over it rise.
@@ -3480,6 +3590,49 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await screen.findByRole("heading", { name: "No history yet" });
     },
     regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(device, false)],
+  },
+  {
+    state: "cog-portrait",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: portraitOpen,
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portrait()],
+  },
+  {
+    state: "cog-portrait-loading",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "held"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
+      await waitFor(() => expect(document.querySelector(".nt-port-sk-value")).toBeTruthy());
+    },
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portrait(true)],
+  },
+  {
+    state: "cog-portrait-empty",
+    devices: [device],
+    draw: cognitiveMap("fresh"),
+    settle: portraitOpen,
+    regions: [...cogHead(device, true), ...cogGoal(device, false), ...portrait()],
+  },
+  {
+    state: "cog-portrait-young",
+    devices: [device],
+    draw: cognitiveMap("young"),
+    settle: portraitOpen,
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portrait()],
+  },
+  {
+    state: "cog-portrait-error",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "failed"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
+      await screen.findByRole("alert");
+    },
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portraitFailed(device)],
   },
   {
     state: "cog-fresh",

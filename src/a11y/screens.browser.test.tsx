@@ -741,7 +741,7 @@ const AREAS_MAPPED = {
 
 /**
  * An api of a profile with one module on the cognitive map, with none connected, or with one
- * connected and none on the map.
+ * connected and none on the map; the indicators of Portrait, the Russian words longest.
  */
 function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
   return {
@@ -764,6 +764,19 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
               windowStart: { masteredSkills: [] },
             }
           : { modules: [] },
+      getIndicators: async () => ({
+        windowDays: 3,
+        current: {
+          mastered: 1,
+          dueForReview: 1,
+          answeredAttempts: 5,
+          firstTryAttempts: 4,
+          hintedAttempts: 1,
+          practiceDays: 3,
+          practiceMinutes: 75,
+        },
+        weeks: [{ mastered: 1 }],
+      }),
     },
     learning: {
       previewGoal: async () => ({
@@ -1533,6 +1546,27 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       document.querySelector<HTMLButtonElement>("button.nt-cog-q")?.click();
       await vi.waitFor(() =>
         expect(document.querySelector("dialog.nt-cog-legend[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, its Portrait",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      const tab = await vi.waitFor(() => {
+        const found = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].at(-1);
+        expect(found).not.toHaveAttribute("aria-disabled");
+        return found as HTMLButtonElement;
+      });
+      tab.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector(".nt-port-tile .nt-hidden-label")).not.toBeNull(),
       );
     },
   ],
