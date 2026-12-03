@@ -3,13 +3,19 @@
 // A1, Short essays and Drawing —, its tier by the depth of what it builds on, as the mockup lays
 // its cells, and its state as the brief has it: mastered, mastered and due for review, begun, or
 // with a rubric; the rest the mosaic finds ready or locked by what they build on. Built from the
-// brief's own table, so that the areas hold the mockup's cells. No DOM.
+// brief's own table, so that the areas hold the mockup's cells. Its history, Progress's, replays the
+// same map over twelve weeks as the mockup does, and a profile younger than a week has the first.
+// No DOM.
 import {
   type GoalItem,
   GoalItemSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { GetCognitiveMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import type {
+  GetCognitiveMapResponseSchema,
+  GetMapHistoryResponseSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 
 /** Each area: its code, and its skills as name:state:modules[:A]:prerequisites, as the brief. */
 const RAW: readonly (readonly [string, string])[] = [
@@ -198,3 +204,127 @@ export function briefItem(kind: "area" | "skill", value: string): GoalItem {
     item: kind === "area" ? { case: "area", value } : { case: "skill", value: briefSkill(value) },
   });
 }
+
+/**
+ * The history of the brief, as the mockup works it out: twelve weeks from Monday 14 September 2026,
+ * the last the current one; the week each skill was mastered in, by the mockup's own table, and a
+ * skill in progress begun after what it builds on, from week 8 on. Week 11 masters nothing.
+ */
+const WEEKS = 12;
+
+/** The week, of twelve, each skill mastered now was mastered in; 1 for the rest. */
+const MASTERED_IN: Readonly<Record<string, number>> = {
+  "Counting to 1000": 1,
+  Shapes: 1,
+  "Full sentences": 1,
+  "New words": 2,
+  "One move ahead": 2,
+  Addition: 2,
+  "Place value": 3,
+  Ordering: 3,
+  Symmetry: 3,
+  "Even and odd": 4,
+  "Main idea": 4,
+  Routes: 4,
+  Subtraction: 5,
+  Spelling: 5,
+  "Times tables": 6,
+  "Shapes into objects": 6,
+  "Mental arithmetic": 7,
+  "Mirror images": 7,
+  "Odd one out": 8,
+  Grouping: 9,
+  Proportions: 9,
+  Patterns: 10,
+  "If — then": 12,
+};
+
+const known = (skill: Skill) => skill.state === "M" || skill.state === "R";
+
+/** The week each skill mastered now was mastered in. */
+const MASTERED_WEEK = new Map(
+  SKILLS.filter(known).map((skill) => [skill.name, MASTERED_IN[skill.name] ?? 1]),
+);
+
+/** The week each skill in progress was begun, after what it builds on: the shallower first. */
+const BEGUN_WEEK = new Map<string, number>();
+for (const skill of SKILLS.map((each, at) => ({ each, at }))
+  .filter(({ each }) => each.state === "P")
+  .sort((a, b) => tierOf(a.each) - tierOf(b.each))) {
+  const before = skill.each.prerequisites.map(
+    (name) => MASTERED_WEEK.get(name) ?? BEGUN_WEEK.get(name) ?? 0,
+  );
+  BEGUN_WEEK.set(
+    skill.each.name,
+    Math.min(WEEKS, Math.max(1 + Math.max(0, ...before), 8 + (skill.at % 4))),
+  );
+}
+
+/** A skill's state at the end of week `week`, as the mockup replays it. */
+function stateAt(skill: Skill, week: number): string {
+  const ready = skill.prerequisites.every((name) => {
+    const mastered = MASTERED_WEEK.get(name);
+    return mastered !== undefined && week >= mastered;
+  });
+  const mastered = MASTERED_WEEK.get(skill.name);
+  if (mastered !== undefined) {
+    if (week >= mastered) {
+      return skill.state === "R" && week >= Math.max(11, mastered + 3) ? "R" : "M";
+    }
+    return !ready ? "L" : week >= mastered - 2 ? "P" : "O";
+  }
+  if (skill.state === "P") {
+    return week >= (BEGUN_WEEK.get(skill.name) ?? WEEKS) ? "P" : ready ? "O" : "L";
+  }
+  if (skill.state === "O") return ready ? "O" : "L";
+  return skill.state;
+}
+
+/** The skills of each module at the end of a week, as GetCognitiveMap's modules hold them. */
+function modulesAt(week: number) {
+  return (Object.keys(MODULES) as Code[])
+    .map((code) => ({
+      moduleId: MODULES[code].id,
+      packageDigest: digestOf(code),
+      skills: SKILLS.filter((skill) => skill.module === code && skill.state !== "C").flatMap(
+        (skill) => {
+          const state = stateAt(skill, week);
+          return state === "M" || state === "R"
+            ? [{ skill: skill.id, evidenceCount: 6, masteryBand: "b1", reviewDue: state === "R" }]
+            : state === "P"
+              ? [{ skill: skill.id, evidenceCount: 3 }]
+              : [];
+        },
+      ),
+    }))
+    .sort((a, b) => (a.moduleId < b.moduleId ? -1 : 1));
+}
+
+/** Midnight on the Monday that begins a week of the history, by the device's clock. */
+function mondayOf(week: number): Date {
+  return new Date(2026, 8, 14 + 7 * (week - 1));
+}
+
+/** The brief's answer of GetMapHistory: its twelve weeks, and its goal's items set in weeks 8 and 11. */
+export const BRIEF_HISTORY: MessageInitShape<typeof GetMapHistoryResponseSchema> = {
+  weeks: Array.from({ length: WEEKS }, (_, at) => ({
+    beginsAt: timestampFromDate(mondayOf(at + 1)),
+    modules: modulesAt(at + 1),
+  })),
+  goalItems: BRIEF_GOAL.map((item, at) => ({
+    item,
+    setAt: timestampFromDate(new Date(mondayOf(at === 0 ? 8 : 11).getTime() + 2 * 86_400_000)),
+  })),
+};
+
+/**
+ * A profile younger than a week, the mockup's `cog-fresh`: its map the brief's at the end of the
+ * first week, with no start of a month and no goal, and its history that week alone.
+ */
+export const FRESH_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> = {
+  modules: modulesAt(1),
+};
+
+export const FRESH_HISTORY: MessageInitShape<typeof GetMapHistoryResponseSchema> = {
+  weeks: [{ beginsAt: timestampFromDate(mondayOf(WEEKS)), modules: modulesAt(1) }],
+};

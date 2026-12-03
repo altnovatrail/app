@@ -1,7 +1,7 @@
 // The cognitive map in the browser: the element of skill-map in JSX, the shapes while it is read,
 // the line of counts with and without the start of the month, the learner's action and the device's
-// time zone in each request and "UTC" in place of a zone api does not know, the tabs that come
-// later, the legend and the key, a skill's window and its Practise — the task skill of its module
+// time zone in each request and "UTC" in place of a zone api does not know, the tabs — Portrait
+// to come later —, the legend and the key, a skill's window and its Practise — the task skill of its module
 // and the next task of that module, with a warning while an attempt is open —, the map of a
 // profile with no module, the modules it leaves out, and a failure with Try again — with api on
 // connect-es's router and the open views on the device's memory.
@@ -409,21 +409,17 @@ describe("the cognitive map", () => {
     expect(screen.queryByText(/this month/)).toBeNull();
   });
 
-  it("shows Progress and Portrait shut with Soon, the arrows moving among the tabs", async () => {
+  it("shows Progress open and Portrait shut with Soon, the arrows moving among the tabs", async () => {
     await renderMap();
     await drawn();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Skills",
-      "Progress Soon",
-      "Portrait Soon",
-    ]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Skills", "Progress", "Portrait Soon"]);
     expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
       "true",
       "false",
       "false",
     ]);
-    expect(tabs.map((tab) => tab.getAttribute("aria-disabled"))).toEqual([null, "true", "true"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-disabled"))).toEqual([null, null, "true"]);
     expect(screen.getByRole("tabpanel", { name: "Skills" })).toContainElement(
       document.querySelector("novatrail-skill-mosaic"),
     );
@@ -438,7 +434,7 @@ describe("the cognitive map", () => {
     expect(document.activeElement).toBe(tabs[2]);
     await userEvent.keyboard("{Home}");
     expect(document.activeElement).toBe(tabs[0]);
-    await userEvent.click(tabs[1] as HTMLElement, { force: true });
+    await userEvent.click(tabs[2] as HTMLElement, { force: true });
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
   });
 

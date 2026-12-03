@@ -1000,6 +1000,33 @@ export const en = {
   "cognitive.turns":
     "Two tasks of three lead to the goal, the third goes to the subjects in turn; a subject new to the profile first finds its level",
   "cognitive.remove-goal": "Remove goal",
+  /**
+   * Progress, the history of the map: the week bar — its name; Play, Pause while it plays; a week
+   * back and forward, buttons without a caption; the slider's label and what it reads out, of the
+   * weeks the history has; the week's title, the current one "now"; what the week gave, or that it
+   * gave nothing —, the chart's title, the map's card — its title read out while the history is
+   * worked out, and on the phone what a row does —, the wait, and a profile younger than a week.
+   */
+  "cognitive.week-bar": "Week",
+  "cognitive.play": "Play by week",
+  "cognitive.pause": "Pause",
+  "cognitive.week-back": "A week back",
+  "cognitive.week-forward": "A week forward",
+  "cognitive.week-of": "Week {n} of {count}",
+  "cognitive.week-text": "Week {n} of {count}, from {date}",
+  "cognitive.week-from": "Week from {date}",
+  "cognitive.week-now": "Week from {date} — now",
+  "cognitive.week-gain": "+{count} this week",
+  "cognitive.week-quiet": "Nothing new this week",
+  "cognitive.chart": "Skills mastered",
+  "cognitive.week-map": "The map in the week chosen",
+  "cognitive.week-areas": "Areas — tap one to show it on the chart",
+  "cognitive.history": "History",
+  "cognitive.history-loading": "Working out the history",
+  "cognitive.history-none-title": "No history yet",
+  "cognitive.history-none-text":
+    "The history shows the map week by week once the profile is a week old: each Monday it adds the week before. Until then, Skills shows the map as it stands.",
+  "cognitive.history-open": "Open Skills",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

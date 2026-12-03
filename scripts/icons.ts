@@ -181,6 +181,10 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // goal, the close.
   "goal-up": { base: "keyboard-arrow-up", filled: false, mirrored: false },
   "goal-down": { base: "keyboard-arrow-down", filled: false, mirrored: false },
+  // Progress of the cognitive map: Play by week, a triangle, and Pause while it plays, two bars, each
+  // its fill.
+  "play-week": { base: "play-arrow", filled: true, mirrored: true },
+  pause: { base: "pause", filled: true, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

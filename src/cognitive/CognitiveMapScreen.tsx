@@ -3,8 +3,9 @@
 // screens. Its heading, "Cognitive map", has under it the line of counts — "m of n mastered", "+N
 // this month" where the answer gives the start of the month, and "k due for review" where any is
 // due —, the same counts skill-map's mosaic draws, and beside it the tabs Skills, Progress and
-// Portrait, the last two shut with "Soon" until they come, Next (NextButton.tsx) — on the phone the
-// goal card's last row —, and "?", the legend in a pop-over. The
+// Portrait, the last shut with "Soon" until it comes, Next (NextButton.tsx) — on the phone the
+// goal card's last row —, and "?", the legend in a pop-over. Progress (ProgressTab.tsx) opens once
+// the map is read, and its panel stands from its first opening, hidden while Skills is shown. The
 // tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
 // the key of the cells' marks; a module connected that is not on the map is not named. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
@@ -66,14 +67,24 @@ import { GoalSheet } from "./GoalSheet.tsx";
 import { itemKey, itemViews, type MapSkill, mapSkills, offers, skillItem } from "./goal.ts";
 import { NextButton } from "./NextButton.tsx";
 import { moduleTitle, previewTitle } from "./PreviewList.tsx";
+import { ProgressTab } from "./ProgressTab.tsx";
 import { type CognitiveMap, readCognitiveMap } from "./read.ts";
 import { type Preview, usePreview } from "./usePreview.ts";
 
 /** What a press asks the engine for: a task of a skill's module on it, or one across all the modules. */
 type Target = { readonly skill: string } | { readonly across: true };
 
-/** The tabs of the map: Skills open, Progress and Portrait shut until they come. */
+/** The tabs of the map: Skills and Progress open, Portrait shut until it comes. */
 const TABS = ["skills", "progress", "portrait"] as const;
+
+/** A tab that opens: its panel shows. */
+type Tab = "skills" | "progress";
+
+/** A tab's own ID and its panel's, each tab with its own. */
+interface TabIds {
+  readonly tab: string;
+  readonly panel: string;
+}
 
 /** The line of counts under the heading: mastered, the month's gain where known, those due. */
 function Counts({ counts }: { readonly counts: MosaicCounts }) {
@@ -87,10 +98,25 @@ function Counts({ counts }: { readonly counts: MosaicCounts }) {
 }
 
 /**
- * The tabs, a tab list whose arrows move the focus among them: Skills selected, Progress and
- * Portrait shut, in the keyboard's order still, so that their "Soon" is read.
+ * The tabs, a tab list whose arrows move the focus among them and whose Enter or tap shows one:
+ * Skills and Progress, the one shown selected and in the order of Tab; Portrait shut, reached by the
+ * arrows still, so that its "Soon" is read. While the map is read, Progress takes no press.
  */
-function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) {
+function Tabs({
+  ids,
+  shown,
+  opened,
+  busy,
+  onShow,
+}: {
+  readonly ids: Readonly<Record<Tab, TabIds>>;
+  readonly shown: Tab;
+  /** The tabs whose panel stands, hidden or not: a tab controls its panel only once it does. */
+  readonly opened: readonly Tab[];
+  /** The map is read: Progress, drawn from it, waits; Skills shows the shapes meanwhile. */
+  readonly busy: boolean;
+  readonly onShow: (tab: Tab) => void;
+}) {
   const { words } = useLanguage();
   const list = useRef<HTMLDivElement>(null);
   const move = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -123,18 +149,21 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
       className="nt-cog-tabs"
     >
       {TABS.map((name) =>
-        name === "skills" ? (
+        name !== "portrait" ? (
           <button
             key={name}
-            id={tab}
+            id={ids[name].tab}
             type="button"
             role="tab"
             className="nt-cog-tab"
             onKeyDown={move}
-            aria-selected="true"
-            aria-controls={panel}
+            aria-selected={name === shown ? "true" : "false"}
+            aria-controls={opened.includes(name) ? ids[name].panel : undefined}
+            aria-disabled={busy && name === "progress" && name !== shown ? "true" : undefined}
+            tabIndex={name === shown ? 0 : -1}
+            onClick={busy && name === "progress" && name !== shown ? undefined : () => onShow(name)}
           >
-            <span className="nt-cog-tab-face">{words.text("cognitive.tab-skills")}</span>
+            <span className="nt-cog-tab-face">{words.text(`cognitive.tab-${name}`)}</span>
           </button>
         ) : (
           <button
@@ -399,8 +428,14 @@ export function CognitiveMapScreen({
   const read = useRequest(
     useCallback((api: Api) => readCognitiveMap(api, views, profileId), [views, profileId]),
   );
-  const panel = useId();
-  const tab = useId();
+  const ids: Readonly<Record<Tab, TabIds>> = {
+    skills: { tab: useId(), panel: useId() },
+    progress: { tab: useId(), panel: useId() },
+  };
+  const [tabShown, setTabShown] = useState<Tab>("skills");
+  // The profile whose Progress has opened: its panel stands from then on, hidden while Skills is
+  // shown, so that its history and the week chosen are kept; another profile's opens anew.
+  const [progressFor, setProgressFor] = useState<string | undefined>(undefined);
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
@@ -550,6 +585,18 @@ export function CognitiveMapScreen({
   }, [failedStar]);
 
   const titleOf = useCallback((skill: string) => drawn?.skills.get(skill)?.title, [drawn]);
+  // Progress stands once the map is drawn, for the profile it was opened on; till then, or for
+  // another profile, Skills is the tab shown.
+  const progressReady = progressFor === profileId && shown !== undefined && drawn !== undefined;
+  const tab: Tab = tabShown === "progress" && progressReady ? "progress" : "skills";
+  const showTab = useCallback(
+    (next: Tab) => {
+      setSelected(null);
+      setTabShown(next);
+      if (next === "progress") setProgressFor(profileId);
+    },
+    [profileId, setSelected],
+  );
   const run = useCallback(
     (target: Target) => {
       // The skill's full ID begins with its module's; of two modules that could be, the longer.
@@ -642,7 +689,11 @@ export function CognitiveMapScreen({
         setSelected(null);
         setSheet({ query: "" });
       }}
-      onPick={(skill) => setSelected(skill)}
+      onPick={(skill) => {
+        // The skill's window opens on the map: from Progress, Skills is shown first.
+        showTab("skills");
+        setSelected(skill);
+      }}
     />
   );
 
@@ -665,7 +716,13 @@ export function CognitiveMapScreen({
       beside={
         panelShown ? (
           <div className="nt-cog-ctrls">
-            <Tabs panel={panel} tab={tab} />
+            <Tabs
+              ids={ids}
+              shown={tab}
+              opened={progressReady ? ["skills", "progress"] : ["skills"]}
+              busy={shown === undefined}
+              onShow={showTab}
+            />
             {narrow ? null : nextButton(undefined)}
             <Legend noTasks={noTasks} notAssessed={(counts?.notAssessed ?? 0) > 0} />
           </div>
@@ -701,7 +758,13 @@ export function CognitiveMapScreen({
         </div>
       ) : null}
       {panelShown ? (
-        <div id={panel} role="tabpanel" aria-labelledby={tab} className="nt-cog-panel">
+        <div
+          id={ids.skills.panel}
+          role="tabpanel"
+          aria-labelledby={ids.skills.tab}
+          className="nt-cog-panel"
+          hidden={tab !== "skills"}
+        >
           {/* The strings have no full stop of their own: two in one line are two sentences. */}
           <p role="status" className="nt-hint nt-cog-status">
             {status}
@@ -729,6 +792,28 @@ export function CognitiveMapScreen({
             />
           )}
           <Key noTasks={noTasks} />
+        </div>
+      ) : null}
+      {panelShown && progressReady ? (
+        <div
+          id={ids.progress.panel}
+          role="tabpanel"
+          aria-labelledby={ids.progress.tab}
+          className="nt-cog-panel"
+          hidden={tab !== "progress"}
+        >
+          <ProgressTab
+            profileId={profileId}
+            goal={goal}
+            map={shown}
+            areas={drawn.counts.areas}
+            titleOf={titleOf}
+            shown={tab === "progress"}
+            onSkills={() => {
+              showTab("skills");
+              document.getElementById(ids.skills.tab)?.focus();
+            }}
+          />
         </div>
       ) : null}
       {sheet !== undefined && shown !== undefined && drawn !== undefined ? (

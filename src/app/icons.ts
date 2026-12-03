@@ -544,6 +544,24 @@ export const ICONS = {
       "m12 10.8l-3.9 3.9q-.275.275-.7.275t-.7-.275t-.275-.7t.275-.7l4.6-4.6q.3-.3.7-.3t.7.3l4.6 4.6q.275.275.275.7t-.275.7t-.7.275t-.7-.275z",
     ],
   },
+  "play-arrow-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M8 17.175V6.825q0-.425.3-.713t.7-.287q.125 0 .263.037t.262.113l8.15 5.175q.225.15.338.375t.112.475t-.112.475t-.338.375l-8.15 5.175q-.125.075-.262.113T9 18.175q-.4 0-.7-.288t-.3-.712",
+    ],
+  },
+  "pause-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M15 19q-.825 0-1.412-.587T13 17V7q0-.825.588-1.412T15 5h2q.825 0 1.413.588T19 7v10q0 .825-.587 1.413T17 19zm-8 0q-.825 0-1.412-.587T5 17V7q0-.825.588-1.412T7 5h2q.825 0 1.413.588T11 7v10q0 .825-.587 1.413T9 19zm8-2h2V7h-2zm-8 0h2V7H7zM7 7v10zm8 0v10z",
+    ],
+  },
+  "pause-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M16 19q-.825 0-1.412-.587T14 17V7q0-.825.588-1.412T16 5t1.413.588T18 7v10q0 .825-.587 1.413T16 19m-8 0q-.825 0-1.412-.587T6 17V7q0-.825.588-1.412T8 5t1.413.588T10 7v10q0 .825-.587 1.413T8 19",
+    ],
+  },
 } as const;
 
 /** The name of an icon of the app. */
@@ -895,6 +913,12 @@ export const VALUES = {
     filled: "keyboard-arrow-down-outline-rounded",
     mirrored: false,
   },
+  "play-week": {
+    outline: "play-arrow-outline-rounded",
+    filled: "play-arrow-rounded",
+    mirrored: true,
+  },
+  pause: { outline: "pause-outline-rounded", filled: "pause-rounded", mirrored: false },
 } as const satisfies Record<string, { outline: IconName; filled: IconName; mirrored: boolean }>;
 
 /** A value of the app. */

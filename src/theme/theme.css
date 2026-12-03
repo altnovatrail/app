@@ -10734,6 +10734,403 @@ button.nt-cog-open {
   font-size: 0.875rem;
   font-weight: var(--nt-weight-bold);
 }
+/*
+ * Progress of the cognitive map (the mockup's `cog-progress`): from 600 the map of the week and the
+ * chart side by side — the chart under the map where both do not fit — and the week bar under them;
+ * below 600 the week bar, the chart and the rows one under another, the rows on the page's ground.
+ * Each size runs from the phone's at 390 to the iPad's at 1194 by the width, so that at 600 only the
+ * layout changes. The rows' shapes while the history is worked out are those of the map of a week.
+ */
+.nt-cog-panel[hidden] {
+  display: none;
+}
+.nt-prog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-prog-card {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border-radius: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
+  background: var(--nt-card);
+}
+.nt-prog-title {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem);
+  line-height: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  font-weight: var(--nt-weight-bold);
+}
+/* The map of the week: its title over the rows of <novatrail-skill-week>. */
+.nt-prog-map {
+  display: flex;
+  flex: 999 1 35rem;
+  flex-direction: column;
+  gap: clamp(0.25rem, -0.2488vw + 6.97px, 0.375rem);
+  padding: clamp(0rem, 1.2438vw - 4.85px, 0.625rem) clamp(0rem, 1.2438vw - 4.85px, 0.625rem)
+    clamp(0rem, 0.995vw - 3.88px, 0.5rem);
+  border-radius: clamp(0rem, 2.4876vw - 9.7px, 1.25rem);
+}
+.nt-prog-map-head {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(0rem, 3.4826vw - 13.58px, 1.75rem);
+  padding: clamp(0rem, -0.7463vw + 8.91px, 0.375rem) clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem)
+    clamp(0rem, 0.4975vw - 1.94px, 0.25rem);
+}
+.nt-prog-map-head > .nt-prog-title {
+  font-size: clamp(0.8125rem, 0.4975vw + 11.06px, 1.0625rem);
+  line-height: clamp(1.125rem, 0.4975vw + 16.06px, 1.375rem);
+}
+/* The chart's card: its title, and the room of its key, its plot and the week's counts under it. */
+.nt-prog-chart {
+  flex: 1 1 24.375rem;
+  padding: 0.75rem clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+}
+.nt-prog-chart-room {
+  min-block-size: clamp(16.875rem, 1.99vw + 262.24px, 17.875rem);
+}
+/* The week bar: Play, a week back and forward, the slider and what the week gave. */
+.nt-prog-bar {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0rem, -0.4975vw + 5.94px, 0.25rem);
+  min-block-size: clamp(0rem, 9.4527vw - 36.87px, 4.75rem);
+  padding: clamp(0.5rem, -0.4975vw + 13.94px, 0.75rem) clamp(0.75rem, 0.995vw + 8.12px, 1.25rem);
+}
+.nt-prog-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-prog-bar-head > .nt-prog-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-prog-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.5rem, -0.2488vw + 10.97px, 0.625rem) clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  margin-block-start: clamp(0rem, -0.7463vw + 8.91px, 0.375rem);
+}
+button.nt-prog-play,
+button.nt-prog-play[aria-disabled="true"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  border-radius: 1.375rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+.nt-prog-play > svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+button.nt-prog-step {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+button.nt-prog-step > svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+/* At either end it keeps its focus and does nothing. */
+button.nt-prog-step[aria-disabled="true"] {
+  background: #f2f2f7;
+  color: #8e8e93;
+  cursor: default;
+}
+.nt-prog-slider {
+  display: flex;
+  flex: 1 1 16.25rem;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 0 clamp(0rem, 0.995vw - 3.88px, 0.5rem);
+}
+.nt-prog-slider > label {
+  min-block-size: 1.125rem;
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  line-height: 1.125rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* The range is a target of 44 high, drawn into the room of 28 between its label and its weeks. */
+.nt-prog-range {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  margin: -0.5rem 0;
+  accent-color: var(--nt-accent);
+  background: transparent;
+}
+.nt-prog-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+}
+.nt-prog-ticks > span {
+  flex: 0 1 1.5rem;
+  min-inline-size: 0;
+  text-align: center;
+}
+.nt-prog-sk-label,
+.nt-prog-sk-range,
+.nt-prog-sk-ticks {
+  display: flex;
+  align-items: center;
+}
+.nt-prog-sk-label {
+  block-size: 1.125rem;
+}
+.nt-prog-sk-range {
+  block-size: 1.75rem;
+}
+.nt-prog-sk-ticks {
+  block-size: 0.875rem;
+}
+.nt-prog-sk-names {
+  margin: 0.125rem 0;
+}
+.nt-prog-bar-gain {
+  display: flex;
+  flex: 0 1 18.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+/* What the week gave, a chip; nothing new, grey. */
+.nt-prog-gain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: clamp(1.375rem, 0.2488vw + 21.03px, 1.5rem);
+  padding: 0 clamp(0.4375rem, 0.2488vw + 6.03px, 0.5625rem);
+  border-radius: clamp(0.6875rem, 0.1244vw + 10.51px, 0.75rem);
+  background: #e5f6e9;
+  color: #1e6b33;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nt-prog-gain[data-none] {
+  background: #f2f2f7;
+  color: #636366;
+}
+.nt-prog-names {
+  display: -webkit-box;
+  max-inline-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* No history yet, or not read: one card in place of the three. */
+.nt-prog-empty {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-block-size: clamp(17.5rem, 4.9751vw + 260.6px, 20rem);
+  padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
+  text-align: center;
+}
+/* The failure: "No connection." in the cognitive map's red, 5.38:1 on the card, and Try again. */
+.nt-prog-fail > .nt-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.nt-prog-fail .nt-error {
+  margin: 0;
+  color: #d70015;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-prog-fail button {
+  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+  font-weight: var(--nt-weight-bold);
+}
+/* The rows' shapes, as the map of a week draws its rows: a card each below 34rem, a line from it. */
+.nt-prog-rows {
+  --nt-prog-cell: clamp(0.9375rem, 0.8706vw + 11.6px, 1.375rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.25rem, -0.2488vw + 6.97px, 0.375rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+.nt-prog-row {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  box-sizing: border-box;
+  min-block-size: clamp(0rem, 6.9652vw - 27.16px, 3.5rem);
+  padding: clamp(0.3125rem, -0.6219vw + 12.43px, 0.625rem)
+    clamp(0.5rem, -0.4975vw + 13.94px, 0.75rem);
+  border: clamp(0rem, -0.1866vw + 2.23px, 0.0938rem) solid var(--nt-card);
+  border-radius: 0.875rem;
+  background: var(--nt-card);
+}
+.nt-prog-row-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  min-inline-size: 0;
+}
+.nt-prog-ini {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  block-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  border-radius: clamp(0.375rem, 0.2488vw + 5.03px, 0.5rem);
+  background: #f2f2f7;
+  color: #3a3a3c;
+  font-size: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  font-weight: 700;
+}
+.nt-prog-ini[data-goal] {
+  border-radius: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-prog-words {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: clamp(0rem, -0.995vw + 11.88px, 0.5rem);
+  min-inline-size: 0;
+}
+.nt-prog-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-prog-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 1rem;
+  margin-block-start: clamp(0rem, 0.3731vw - 1.46px, 0.1875rem);
+}
+.nt-prog-cells {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem);
+  min-inline-size: 0;
+}
+.nt-prog-cell {
+  flex: none;
+  inline-size: var(--nt-prog-cell);
+  border-radius: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem);
+}
+/* The row of the area the chart draws, pressed as the map of a week presses it. */
+.nt-prog-row[data-on] {
+  border-color: var(--novatrail-skill-map-accent);
+  background: color-mix(
+    in srgb,
+    var(--novatrail-skill-map-accent) 10%,
+    var(--novatrail-skill-map-paper)
+  );
+}
+@container (min-width: 34rem) {
+  .nt-prog-row {
+    flex-direction: row;
+    align-items: center;
+    border-color: transparent;
+  }
+  .nt-prog-row[data-on] {
+    border-color: transparent;
+    background: color-mix(
+      in srgb,
+      var(--novatrail-skill-map-ink) 6%,
+      var(--novatrail-skill-map-paper)
+    );
+  }
+  .nt-prog-row-top {
+    flex: none;
+  }
+  .nt-prog-words {
+    display: block;
+    flex: none;
+    inline-size: 9.375rem;
+  }
+  .nt-prog-name {
+    display: block;
+  }
+}
+@media (width < 600px) {
+  .nt-prog {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .nt-prog-map,
+  .nt-prog-chart,
+  .nt-prog-bar {
+    flex: none;
+  }
+  .nt-prog-map {
+    background: transparent;
+  }
+  .nt-prog-map-head > .nt-prog-title {
+    color: var(--nt-text-muted);
+  }
+  .nt-prog-bar {
+    justify-content: flex-start;
+  }
+  .nt-prog-back {
+    margin-inline-start: auto;
+  }
+  .nt-prog-slider {
+    flex: 1 1 100%;
+  }
+  .nt-prog-names {
+    -webkit-line-clamp: 3;
+  }
+}
+@media (forced-colors: active) {
+  .nt-prog-card,
+  .nt-prog-row {
+    border: 1px solid CanvasText;
+  }
+}
 @media (forced-colors: active) {
   .nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
     outline: 2px solid CanvasText;

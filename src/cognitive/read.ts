@@ -37,15 +37,20 @@ export interface CognitiveMap {
   readonly connected: boolean;
 }
 
-/** `GetCognitiveMap` by the learner's action, in the zone given, or else once in `FALLBACK_ZONE`. */
-async function answerOf(api: Api, profileId: string, zone: string) {
-  const ask = (timeZone: string) =>
-    api.progress.getCognitiveMap({ profileId, action: Action.LEARNING, timeZone });
+/**
+ * A request of the cognitive map's — the map, its history — in the zone given, or else, where api
+ * does not know it, once in `FALLBACK_ZONE`: its answer, and the zone that answered it, by which its
+ * days and weeks are told.
+ */
+export async function inZone<T>(
+  zone: string,
+  ask: (timeZone: string) => Promise<T>,
+): Promise<{ readonly answer: T; readonly zone: string }> {
   try {
-    return await ask(zone);
+    return { answer: await ask(zone), zone };
   } catch (reason) {
     if (zone === FALLBACK_ZONE || parseFailure(reason).kind !== "invalid") throw reason;
-    return ask(FALLBACK_ZONE);
+    return { answer: await ask(FALLBACK_ZONE), zone: FALLBACK_ZONE };
   }
 }
 
@@ -71,7 +76,9 @@ export async function readCognitiveMap(
   profileId: string,
   zone: string = deviceZone(),
 ): Promise<CognitiveMap> {
-  const map = await answerOf(api, profileId, zone);
+  const { answer: map } = await inZone(zone, (timeZone) =>
+    api.progress.getCognitiveMap({ profileId, action: Action.LEARNING, timeZone }),
+  );
   const read = await Promise.all(
     map.modules.map((module) => mosaicModuleOf(views, module.packageDigest)),
   );

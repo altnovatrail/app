@@ -34,8 +34,8 @@ import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import type { ConnectRouter } from "@connectrpc/connect";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -48,6 +48,7 @@ import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
 import "@altnovatrail/skill-map/mosaic";
+import "@altnovatrail/skill-map/week";
 import type { Api } from "../src/api/client.ts";
 import { IconButton } from "../src/app/IconButton.tsx";
 import { HOME as HOME_ROUTE, type Route, useRoute } from "../src/app/router.ts";
@@ -91,7 +92,16 @@ import { memoryDevice } from "../src/test/device.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
-import { BRIEF_GOAL, BRIEF_MAP, BRIEF_MODULES, briefItem, briefSkill } from "./brief.ts";
+import {
+  BRIEF_GOAL,
+  BRIEF_HISTORY,
+  BRIEF_MAP,
+  BRIEF_MODULES,
+  briefItem,
+  briefSkill,
+  FRESH_HISTORY,
+  FRESH_MAP,
+} from "./brief.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
@@ -2610,15 +2620,32 @@ function briefPreview(goal: readonly GoalItem[]) {
 
 /**
  * The cognitive map in the frame, the brief's learner on it, the account's owner: its modules,
- * none, or its answer held while the map is read; its goal, the brief's unless another is given;
- * the preview of the goal by the brief's Next, and SetGoal answering with the goal it was given.
+ * none, its answer held while the map is read, or a profile younger than a week, with no goal; its
+ * goal, the brief's unless another is given; its history, the brief's twelve weeks, held while it is
+ * worked out, or not read; the preview of the goal by the brief's Next, and SetGoal answering with
+ * the goal it was given.
  */
-function cognitiveMap(answer: "brief" | "none" | "held", goal: readonly GoalItem[] = BRIEF_GOAL) {
+function cognitiveMap(
+  answer: "brief" | "none" | "held" | "fresh",
+  goal: readonly GoalItem[] = BRIEF_GOAL,
+  history: "brief" | "held" | "failed" = "brief",
+) {
   const api = routedApi((router) => {
     legalRoutes(router);
     router.service(ProgressService, {
       getCognitiveMap: () =>
-        answer === "held" ? new Promise<never>(() => {}) : answer === "none" ? {} : BRIEF_MAP,
+        answer === "held"
+          ? new Promise<never>(() => {})
+          : answer === "none"
+            ? {}
+            : answer === "fresh"
+              ? FRESH_MAP
+              : BRIEF_MAP,
+      getMapHistory: () => {
+        if (history === "failed") throw new ConnectError("down", Code.Unavailable);
+        if (history === "held") return new Promise<never>(() => {});
+        return answer === "fresh" ? FRESH_HISTORY : BRIEF_HISTORY;
+      },
     });
     router.service(ModuleService, {
       listConnectedModules: () => ({
@@ -2646,7 +2673,11 @@ function cognitiveMap(answer: "brief" | "none" | "held", goal: readonly GoalItem
     framed(
       "cognitive",
       <PackagesProvider value={BRIEF_PACKAGES}>
-        <CognitiveMapScreen profileId="p1" owner goal={answer === "none" ? [] : goal} />
+        <CognitiveMapScreen
+          profileId="p1"
+          owner
+          goal={answer === "none" || answer === "fresh" ? [] : goal}
+        />
       </PackagesProvider>,
       api,
     );
@@ -2687,8 +2718,8 @@ async function sheetOpen() {
   );
 }
 
-/** Progress and Portrait shut with "Soon" until they come: the tabs are wider. */
-const TABS_SHUT = "Progress and Portrait shut with Soon until they come";
+/** Portrait shut with "Soon" until it comes: the tabs are wider. */
+const TABS_SHUT = "Portrait shut with Soon until it comes";
 
 /** The cognitive map's head: the place shown, the heading, its line, the tabs and "?". */
 function cogHead(device: Device, line: boolean): Region[] {
@@ -2721,7 +2752,7 @@ function cogHead(device: Device, line: boolean): Region[] {
       ...(device === "ipad" ? { differs: { what: ["x", "width"], by: TABS_SHUT } } : {}),
     },
     {
-      name: "Skills, the tab shown",
+      name: "the tab shown",
       mockup: { css: '.cm-tab[aria-selected="true"]' },
       app: { css: '.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face' },
       differs:
@@ -2997,6 +3028,158 @@ function nextPop(device: Device, kind: "list" | "skip" | "none"): Region[] {
   ];
 }
 
+/**
+ * The chart of the skills mastered is not drawn yet: its card holds a room of its own height for
+ * it, where the mockup's has the chart, its key, the week's counts and what the goal did.
+ */
+const NO_CHART = "the chart of the skills mastered not drawn yet: its card holds a room for it";
+
+/**
+ * skill-map mixes the row pressed of the map of a week from the ink, or on the phone the accent,
+ * into the paper: a shade off the mockup's grey and blue.
+ */
+const ROW_PRESSED = "skill-map's row pressed, the ink or the accent mixed into the paper";
+
+/** The map's Progress opened by its tab, and the map of the week drawn. */
+async function progressOpen() {
+  await goalDrawn();
+  await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+  await waitFor(
+    () =>
+      expect(
+        document.querySelector("novatrail-skill-week")?.shadowRoot?.querySelector("button.row"),
+      ).toBeTruthy(),
+    { timeout: 5000 },
+  );
+}
+
+/** The slider of the week bar set to a week, as a tap on it does. */
+function weekChosen(week: number) {
+  const slider = screen.getByRole("slider");
+  fireEvent.change(slider, { target: { value: String(week) } });
+}
+
+/**
+ * Progress: the week bar — on the phone its title and what the week gave —, Play, a week back, the
+ * slider and what the week gave; the chart's card and title; the map's card, title and first row.
+ * Busy, the shapes stand where those will.
+ */
+function progress(device: Device, busy = false): Region[] {
+  const phone = device === "phone";
+  // On the phone the chart stands over the map: where it ends, the map follows it.
+  const under = phone ? { differs: { what: ["y"] as const, by: NO_CHART } } : {};
+  return [
+    { name: "the week bar", mockup: { css: ".cm-weekbar" }, app: { css: ".nt-prog-bar" } },
+    {
+      name: busy ? "Play by week, taking no press" : "Play by week",
+      mockup: { css: "button.cm-play" },
+      app: { css: "button.nt-prog-play" },
+      followsText: "start",
+    },
+    {
+      name: "a week back",
+      mockup: { css: "button.cm-back" },
+      app: { css: "button.nt-prog-back" },
+    },
+    { name: "the slider", mockup: { css: ".cm-slider" }, app: { css: ".nt-prog-slider" } },
+    ...(busy
+      ? []
+      : [
+          {
+            name: "what the week gave",
+            mockup: { css: phone ? ".cm-wb-head .cm-gain" : ".cm-wb-gain .cm-gain" },
+            app: { css: ".nt-prog-gain" },
+            followsText: "start" as const,
+          },
+          ...(phone
+            ? [
+                {
+                  name: "the week's title",
+                  mockup: { css: ".cm-wb-head .cm-card-title" },
+                  app: { css: ".nt-prog-bar-head .nt-prog-title" },
+                  followsText: "start" as const,
+                },
+              ]
+            : []),
+        ]),
+    {
+      name: "the chart's card",
+      mockup: { css: ".cm-chart" },
+      app: { css: ".nt-prog-chart" },
+      ...(phone ? { differs: { what: ["height"] as const, by: NO_CHART } } : {}),
+    },
+    {
+      name: "the chart's title",
+      mockup: { css: "#cm-chart-title" },
+      app: { css: ".nt-prog-chart .nt-prog-title" },
+      followsText: "start",
+    },
+    { name: "the map's card", mockup: { css: ".cm-wmap" }, app: { css: ".nt-prog-map" }, ...under },
+    {
+      name: "the map's title",
+      mockup: { css: phone || !busy ? "#cm-wmap-title" : "#cm-wmap-title .cm-sk" },
+      app: {
+        css: phone || !busy ? ".nt-prog-map .nt-prog-title" : ".nt-prog-map .nt-prog-title .nt-sk",
+      },
+      followsText: "start",
+      ...under,
+    },
+    {
+      name: "the first area's row",
+      mockup: { css: ".cm-row >> nth=0" },
+      app: { css: busy ? ".nt-prog-row >> nth=0" : "novatrail-skill-week button.row >> nth=0" },
+      differs: { what: [...(phone ? (["y"] as const) : []), "background"], by: ROW_PRESSED },
+    },
+  ];
+}
+
+/**
+ * The mockup's Try again on the phone is a button of a row, flex 1 1 0, in the column of its card's
+ * failure, which shrinks it to 24 high: app keeps it a target of 48, and its words over it rise.
+ */
+const TRY_SHRUNK = "the mockup's Try again shrunk to 24 high in its column on the phone";
+
+/** The card in place of Progress — no history yet, or not read — its words and its button. */
+function progressCard(device: Device, failed: boolean): Region[] {
+  const shrunk =
+    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+  return failed
+    ? [
+        { name: "the card", mockup: { css: ".cm-prog-fail" }, app: { css: ".nt-prog-fail" } },
+        {
+          name: "No connection.",
+          mockup: { css: ".cm-prog-fail .cm-err" },
+          app: { css: ".nt-prog-fail .nt-error" },
+          followsText: "centre",
+          ...shrunk,
+        },
+        {
+          name: "Try again",
+          mockup: { css: ".cm-prog-fail button" },
+          app: { css: ".nt-prog-fail button" },
+          ...shrunk,
+        },
+      ]
+    : [
+        {
+          name: "the card",
+          mockup: { css: "section:has(#cm-empty-title)" },
+          app: { css: ".nt-prog-empty" },
+        },
+        {
+          name: "the card's title",
+          mockup: { css: "#cm-empty-title" },
+          app: { css: ".nt-prog-empty .nt-prog-title" },
+          followsText: "centre",
+        },
+        {
+          name: "Open Skills",
+          mockup: { css: "section:has(#cm-empty-title) .cm-change" },
+          app: { css: "button.nt-cog-open" },
+        },
+      ];
+}
+
 /** The brief's goal of three: its two items and the area Language. */
 const GOAL_OF_THREE = [...BRIEF_GOAL, briefItem("area", "language")];
 
@@ -3151,6 +3334,103 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     draw: cognitiveMap("brief", GOAL_MASTERED),
     settle: nextOpen,
     regions: nextPop(device, "skip"),
+  },
+  {
+    state: "cog-progress",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: progressOpen,
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progress(device)],
+  },
+  {
+    state: "cog-progress-week",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: async () => {
+      await progressOpen();
+      weekChosen(9);
+      const row = [
+        ...(document
+          .querySelector("novatrail-skill-week")
+          ?.shadowRoot?.querySelectorAll<HTMLElement>("button.row") ?? []),
+      ].find((each) => each.querySelector(".name")?.textContent === "Creativity");
+      row?.click();
+      await waitFor(() => expect(row).toHaveAttribute("aria-pressed", "true"));
+    },
+    regions: progress(device),
+  },
+  {
+    state: "cog-progress-quiet",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: async () => {
+      await progressOpen();
+      await userEvent.click(screen.getByRole("button", { name: "A week back" }));
+      await screen.findByText("Nothing new this week");
+    },
+    regions: progress(device),
+  },
+  {
+    state: "cog-progress-playing",
+    devices: [device],
+    draw: cognitiveMap("brief"),
+    settle: async () => {
+      await progressOpen();
+      weekChosen(5);
+      await userEvent.click(screen.getByRole("button", { name: "Play by week" }));
+      await screen.findByRole("button", { name: "Pause" });
+    },
+    regions: progress(device),
+  },
+  {
+    state: "cog-progress-loading",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "held"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+      await waitFor(() => expect(document.querySelector(".nt-prog-rows")).toBeTruthy());
+    },
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progress(device, true)],
+  },
+  {
+    state: "cog-progress-error",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "failed"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+      await screen.findByRole("alert");
+    },
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progressCard(device, true)],
+  },
+  {
+    state: "cog-progress-empty",
+    devices: [device],
+    draw: cognitiveMap("fresh"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+      await screen.findByRole("heading", { name: "No history yet" });
+    },
+    regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(device, false)],
+  },
+  {
+    state: "cog-fresh",
+    devices: [device],
+    draw: cognitiveMap("fresh"),
+    settle: async () => {
+      await goalDrawn();
+      await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Open Skills" }));
+      await mosaicDrawn();
+    },
+    regions: [
+      ...cogHead(device, true),
+      ...cogGoal(device, false),
+      ...cogAreas(device, false),
+      cogKey(device === "phone" ? LAST_AREA : undefined),
+    ],
   },
   {
     state: "cog-empty",

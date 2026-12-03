@@ -1,4 +1,6 @@
-// The element <novatrail-skill-mosaic> in React's JSX, as skill-map types it. Its modules take the
+// The elements <novatrail-skill-mosaic> and <novatrail-skill-week> in React's JSX, as skill-map
+// types them; the map of a week takes the mosaic's modules, its `area` and `areaselect` as the
+// mosaic's selection and events, by the same rules. Its modules take the
 // open views by the types of skill-map's own copy of @altnovatrail/spec, and app gives them its
 // views by its own copy, so ElementTakesViews below holds the two copies to one type, both ways: a
 // form that drifted between them is a type error in ci-lint. React 19 sets a property the element
@@ -7,7 +9,10 @@
 // mosaic's own words have.
 
 import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { GetCognitiveMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import type {
+  GetCognitiveMapResponse,
+  HistoryWeek,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type {
   MosaicModule,
   NovatrailSkillMosaic,
@@ -15,6 +20,7 @@ import type {
   SkillGoalEvent,
   SkillSelectEvent,
 } from "@altnovatrail/skill-map/mosaic";
+import type { AreaSelectEvent, NovatrailSkillWeek } from "@altnovatrail/skill-map/week";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { Key, Ref } from "react";
 import type { Language } from "../i18n/language.ts";
@@ -54,10 +60,25 @@ export interface SkillMosaicProps {
   readonly onskillgoal?: (event: SkillGoalEvent) => void;
 }
 
+/** What app gives the map of a week of the history in JSX: the same modules as the mosaic. */
+export interface SkillWeekProps {
+  readonly key?: Key;
+  readonly ref?: Ref<NovatrailSkillWeek>;
+  readonly modules?: readonly MosaicModuleData[];
+  readonly week?: HistoryWeek | null;
+  readonly previousWeek?: HistoryWeek | null;
+  readonly goal?: readonly GoalItem[];
+  readonly area?: string | null;
+  /** The language of the counts and the areas' titles: the screen's. */
+  readonly lang: Language;
+  readonly onareaselect?: (event: AreaSelectEvent) => void;
+}
+
 declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "novatrail-skill-mosaic": SkillMosaicProps;
+      "novatrail-skill-week": SkillWeekProps;
     }
   }
 }

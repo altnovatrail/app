@@ -54,6 +54,9 @@ export const CAPTIONLESS = {
   "goal-up": { icon: "goal-up", word: "cognitive.goal-up" },
   "goal-down": { icon: "goal-down", word: "cognitive.goal-down" },
   "goal-remove": { icon: "close", word: "cognitive.goal-remove" },
+  // The week bar of the cognitive map's Progress: a week back and forward, the task's ‹ ›.
+  "week-back": { icon: "previous-task", word: "cognitive.week-back" },
+  "week-forward": { icon: "next-task", word: "cognitive.week-forward" },
 } as const satisfies Record<string, { icon: IconValue | undefined; word: Key }>;
 
 /** A button of the closed list. */

@@ -6,6 +6,7 @@
 import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
 import "@altnovatrail/skill-map/mosaic";
+import "@altnovatrail/skill-map/week";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountGate } from "./account/AccountGate.tsx";
