@@ -37,7 +37,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
@@ -3029,12 +3029,6 @@ function nextPop(device: Device, kind: "list" | "skip" | "none"): Region[] {
 }
 
 /**
- * The chart of the skills mastered is not drawn yet: its card holds a room of its own height for
- * it, where the mockup's has the chart, its key, the week's counts and what the goal did.
- */
-const NO_CHART = "the chart of the skills mastered not drawn yet: its card holds a room for it";
-
-/**
  * skill-map mixes the row pressed of the map of a week from the ink, or on the phone the accent,
  * into the paper: a shade off the mockup's grey and blue.
  */
@@ -3060,14 +3054,82 @@ function weekChosen(week: number) {
 }
 
 /**
+ * The week's counts under the chart hold two lines, so that an area's name chosen on a row that
+ * takes a line more or less moves nothing under them: the mockup's take the lines of their words,
+ * one for a short name.
+ */
+const COUNTS_HELD =
+  "the week's counts holding two lines, where the mockup's take one for a short name";
+
+/**
+ * The chart: its key, the plot, the week's counts and what the goal did under it, and in the plot
+ * the week chosen, the dot of the area chosen and the goal's first mark. Busy, the plot's shape and
+ * the counts' and the goal's.
+ */
+function chart(busy: boolean): Region[] {
+  return busy
+    ? [
+        { name: "the chart's key", mockup: { css: ".cm-chart-key" }, app: { css: ".nt-prog-key" } },
+        {
+          name: "the plot's shape",
+          mockup: { css: ".cm-plot .cm-sk" },
+          app: { css: ".nt-prog-sk-plot" },
+        },
+        {
+          name: "the counts' shape",
+          mockup: { css: ".cm-chart-sum" },
+          app: { css: ".nt-prog-sum" },
+          differs: { what: ["height"], by: COUNTS_HELD },
+        },
+        {
+          name: "the shape of what the goal did",
+          mockup: { css: ".cm-chart > .cm-sk" },
+          app: { css: ".nt-prog-sk-effect" },
+          differs: { what: ["y"], by: COUNTS_HELD },
+        },
+      ]
+    : [
+        { name: "the chart's key", mockup: { css: ".cm-chart-key" }, app: { css: ".nt-prog-key" } },
+        { name: "the plot", mockup: { css: ".cm-plot" }, app: { css: ".nt-prog-plot" } },
+        {
+          name: "the week chosen",
+          mockup: { css: ".cm-cursor" },
+          app: { css: ".nt-prog-cursor" },
+        },
+        {
+          name: "the dot of the area chosen",
+          mockup: { css: ".cm-dot >> nth=1" },
+          app: { css: '.nt-prog-dot[data-line="area"]' },
+        },
+        {
+          name: "the goal's first mark",
+          mockup: { css: ".cm-mark >> nth=0" },
+          app: { css: ".nt-prog-mark >> nth=0" },
+        },
+        {
+          name: "the week's counts",
+          mockup: { css: ".cm-chart-sum" },
+          app: { css: ".nt-prog-sum" },
+          differs: { what: ["height"], by: COUNTS_HELD },
+        },
+        {
+          name: "what the goal did",
+          mockup: { css: ".cm-effect" },
+          app: { css: ".nt-prog-effect" },
+          differs: { what: ["y"], by: COUNTS_HELD },
+        },
+      ];
+}
+
+/**
  * Progress: the week bar — on the phone its title and what the week gave —, Play, a week back, the
- * slider and what the week gave; the chart's card and title; the map's card, title and first row.
- * Busy, the shapes stand where those will.
+ * slider and what the week gave; the chart's card, title and chart; the map's card, title and first
+ * row. Busy, the shapes stand where those will.
  */
 function progress(device: Device, busy = false): Region[] {
   const phone = device === "phone";
   // On the phone the chart stands over the map: where it ends, the map follows it.
-  const under = phone ? { differs: { what: ["y"] as const, by: NO_CHART } } : {};
+  const under = phone ? { differs: { what: ["y"] as const, by: COUNTS_HELD } } : {};
   return [
     { name: "the week bar", mockup: { css: ".cm-weekbar" }, app: { css: ".nt-prog-bar" } },
     {
@@ -3106,7 +3168,7 @@ function progress(device: Device, busy = false): Region[] {
       name: "the chart's card",
       mockup: { css: ".cm-chart" },
       app: { css: ".nt-prog-chart" },
-      ...(phone ? { differs: { what: ["height"] as const, by: NO_CHART } } : {}),
+      ...(phone ? { differs: { what: ["height"] as const, by: COUNTS_HELD } } : {}),
     },
     {
       name: "the chart's title",
@@ -3114,6 +3176,7 @@ function progress(device: Device, busy = false): Region[] {
       app: { css: ".nt-prog-chart .nt-prog-title" },
       followsText: "start",
     },
+    ...chart(busy),
     { name: "the map's card", mockup: { css: ".cm-wmap" }, app: { css: ".nt-prog-map" }, ...under },
     {
       name: "the map's title",
@@ -3377,8 +3440,11 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     settle: async () => {
       await progressOpen();
       weekChosen(5);
+      // The next week's step held for the snapshot, as the mockup holds it; Testing Library's
+      // waits would hold too, on a timer of their own.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       await userEvent.click(screen.getByRole("button", { name: "Play by week" }));
-      await screen.findByRole("button", { name: "Pause" });
+      expect(screen.getByRole("button", { name: "Pause" })).toBeVisible();
     },
     regions: progress(device),
   },
@@ -4941,6 +5007,10 @@ const SCREENS: readonly Compared[] = [
   })),
   { state: "lesson-end", draw: lessonEnd, regions: LESSON_END },
 ];
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe.each(Object.keys(SIZES) as Device[])("on %s", (device) => {
   const compared = SCREENS.filter((screen) => screen.devices?.includes(device) ?? true);

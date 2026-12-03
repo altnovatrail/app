@@ -4,18 +4,19 @@
 // for since when each item has stood in the goal, and so does Try again. Three cards: the week bar —
 // Play by week, Pause while it plays, a week back and forward, the slider over the weeks of the
 // history with their numbers, and what the week gave, "+N this week" and the skills' names, or
-// "Nothing new this week", by `weekCounts` of skill-map —; the chart "Skills mastered", whose card
-// holds its room; and the map of the week chosen, <novatrail-skill-week> of skill-map, whose row
-// pressed chooses the area the chart draws. Play steps a week every 0.8 s from the week chosen — from
-// the first where the last is chosen — and stops at the last; a tap on Pause, the slider, a week
-// back or forward or an area's row pauses it where it is, and so does leaving the tab. The weeks
-// step with no transition of app's own: the map of a week holds its cells still under reduced
-// motion. On the phone the week bar comes first, a card with the week's title, then the chart, then
-// the rows; from 600 the map and the chart side by side, the week bar under them; each layout puts
-// its parts in the order it shows them. While the history is worked out, the cards stand, their
-// buttons taking no press, and what the read brings is a shape — the rows' initials and names, from
-// the map, stand —; a failure says so in their place with Try again; a profile younger than a week,
-// whose history is its current week alone, has "No history yet" and "Open Skills".
+// "Nothing new this week", by `weekCounts` of skill-map —; the chart "Skills mastered" at the
+// week chosen, the area chosen in the accent (ProgressChart.tsx); and the map of the week chosen,
+// <novatrail-skill-week> of skill-map, whose row pressed chooses the area the chart draws. Play
+// steps a week every 0.8 s from the week chosen — from the first where the last is chosen — and
+// stops at the last; a tap on Pause, the slider, a week back or forward or an area's row pauses it
+// where it is, and so does leaving the tab. The weeks step with no transition of app's own: the
+// map of a week holds its cells still under reduced motion. On the phone the week bar comes first,
+// a card with the week's title, then the chart, then the rows; from 600 the map and the chart side
+// by side, the week bar under them; each layout puts its parts in the order it shows them. While
+// the history is worked out, the cards stand, their buttons taking no press, and what the read
+// brings is a shape — the rows' initials and names, from the map, stand —; a failure says so in
+// their place with Try again; a profile younger than a week, whose history is its current week
+// alone, has "No history yet" and "Open Skills".
 import "./jsx.ts";
 import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { AreaCounts } from "@altnovatrail/skill-map/mosaic-counts";
@@ -43,6 +44,7 @@ import { dateTimeFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { areaTitle, initials, itemKey } from "./goal.ts";
 import { hasHistory, type MapHistory, readMapHistory } from "./history.ts";
+import { ProgressChart } from "./ProgressChart.tsx";
 import type { CognitiveMap } from "./read.ts";
 
 /** How long Play stays on a week before the next. */
@@ -235,20 +237,6 @@ function WeekBar({
   );
 }
 
-/** The chart's card: its title, and the room the chart takes, kept so that nothing moves for it. */
-function ChartCard() {
-  const { words } = useLanguage();
-  const title = useId();
-  return (
-    <section className="nt-prog-card nt-prog-chart" aria-labelledby={title}>
-      <h2 id={title} className="nt-prog-title">
-        {words.text("cognitive.chart")}
-      </h2>
-      <div className="nt-prog-chart-room" />
-    </section>
-  );
-}
-
 /**
  * The areas' rows while the history is worked out, as the map of a week draws them: each its
  * number in the goal or its initial and its title, from the map; its count and as many cells as
@@ -399,6 +387,7 @@ export function ProgressTab({
     if (week !== null && week.area !== area) week.area = area;
   });
 
+  const codes = useMemo(() => areas.map((each) => each.code), [areas]);
   const weeks = history?.answer.weeks ?? [];
   const index =
     history === undefined
@@ -525,7 +514,17 @@ export function ProgressTab({
       }
     />
   );
-  const chart = <ChartCard key="chart" />;
+  const chart = (
+    <ProgressChart
+      key="chart"
+      history={busy ? undefined : history}
+      index={index}
+      area={area}
+      areas={codes}
+      modules={map.modules}
+      goal={goal}
+    />
+  );
   return (
     <div className="nt-prog" aria-busy={busy ? "true" : undefined}>
       {busy ? (

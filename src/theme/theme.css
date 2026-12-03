@@ -10783,13 +10783,240 @@ button.nt-cog-open {
   font-size: clamp(0.8125rem, 0.4975vw + 11.06px, 1.0625rem);
   line-height: clamp(1.125rem, 0.4975vw + 16.06px, 1.375rem);
 }
-/* The chart's card: its title, and the room of its key, its plot and the week's counts under it. */
+/*
+ * The chart's card: its title, its key, the plot, and the week's counts and what the goal did under
+ * it. The plot's weeks run across its width from the gutter of its counts, --l, to --r; a count
+ * stands at --y0 less its share, --nt-prog-v, of the band --dy, and the lines' box is that band,
+ * 1000 by 1000 stretched over it. Its lines: the whole map in the ink, the area chosen in the
+ * accent, the other areas grey; the weeks the goal's items were set in dashed in the accent, the
+ * week chosen dashed in the ink. With forced colours each keeps a colour of the system's.
+ */
 .nt-prog-chart {
   flex: 1 1 24.375rem;
   padding: 0.75rem clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
 }
-.nt-prog-chart-room {
-  min-block-size: clamp(16.875rem, 1.99vw + 262.24px, 17.875rem);
+.nt-prog-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem) clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  margin-block-start: 0.375rem;
+  color: var(--nt-segmented);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.nt-prog-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.nt-prog-swatch {
+  flex: none;
+  inline-size: clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--nt-text);
+}
+.nt-prog-swatch[data-line="area"] {
+  background: var(--nt-accent);
+}
+.nt-prog-swatch[data-line="other"] {
+  block-size: 2px;
+  background: rgba(60, 60, 67, 0.3);
+}
+.nt-prog-swatch[data-line="goal"] {
+  inline-size: 0;
+  block-size: 0.75rem;
+  border-inline-start: 1.5px dashed var(--nt-accent);
+  border-radius: 0;
+  background: none;
+}
+.nt-prog-plot {
+  --l: clamp(1.625rem, 0.2488vw + 25.03px, 1.75rem);
+  --r: clamp(0.625rem, -0.7463vw + 18.91px, 1rem);
+  --y0: clamp(11rem, 1.2438vw + 171.15px, 11.625rem);
+  --dy: clamp(9.75rem, 0.4975vw + 154.06px, 10rem);
+  position: relative;
+  inline-size: 100%;
+  block-size: clamp(12.25rem, 1.7413vw + 189.21px, 13.125rem);
+  margin-block-start: 0.5rem;
+}
+.nt-prog-sk-plot {
+  position: absolute;
+  inset: 1.25rem 4px 1.5rem var(--l);
+}
+.nt-prog-grid,
+.nt-prog-yl,
+.nt-prog-dot {
+  position: absolute;
+  top: calc(var(--y0) - var(--nt-prog-v) * var(--dy));
+}
+.nt-prog-grid {
+  right: 4px;
+  left: var(--l);
+  block-size: 1px;
+  background: var(--nt-page);
+}
+.nt-prog-yl {
+  left: 0;
+  inline-size: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  margin-block-start: -6px;
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.75rem;
+  text-align: right;
+}
+.nt-prog-plot-in {
+  position: absolute;
+  top: 0;
+  right: var(--r);
+  left: var(--l);
+  block-size: 100%;
+}
+.nt-prog-xl {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.75rem;
+  white-space: nowrap;
+}
+.nt-prog-vline {
+  position: absolute;
+  top: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+  bottom: clamp(1.25rem, 0.4975vw + 18.06px, 1.5rem);
+  inline-size: 0;
+  border-inline-start: 1.5px dashed rgba(0, 113, 227, 0.55);
+}
+.nt-prog-cursor {
+  border-inline-start-color: rgba(29, 29, 31, 0.35);
+}
+.nt-prog-mark {
+  display: flex;
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-50%);
+  min-inline-size: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  block-size: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  padding: 0 clamp(0.25rem, 0.1244vw + 3.51px, 0.3125rem);
+  border-radius: clamp(0.5rem, 0.1244vw + 7.51px, 0.5625rem);
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: clamp(0.625rem, 0.1244vw + 9.51px, 0.6875rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nt-prog-lines {
+  position: absolute;
+  top: calc(var(--y0) - var(--dy));
+  left: 0;
+  inline-size: 100%;
+  block-size: var(--dy);
+  overflow: visible;
+}
+.nt-prog-line {
+  fill: none;
+  stroke: var(--nt-text);
+  stroke-width: clamp(0.125rem, 0.0249vw + 1.9px, 0.1375rem);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.nt-prog-line[data-line="other"] {
+  stroke: rgba(60, 60, 67, 0.3);
+  stroke-width: clamp(0.075rem, 0.0124vw + 1.15px, 0.08125rem);
+}
+.nt-prog-line[data-line="area"] {
+  stroke: var(--nt-accent);
+  stroke-width: clamp(0.15rem, 0.0249vw + 2.3px, 0.1625rem);
+}
+.nt-prog-dot {
+  inline-size: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+  block-size: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+  margin: clamp(-0.3125rem, -0.0622vw - 4.26px, -0.28125rem) 0 0
+    clamp(-0.3125rem, -0.0622vw - 4.26px, -0.28125rem);
+  border-radius: 50%;
+  background: var(--nt-text);
+  box-shadow: 0 0 0 2px var(--nt-card);
+}
+.nt-prog-dot[data-line="area"] {
+  background: var(--nt-accent);
+}
+/* The week's counts, two lines held so that an area's longer name moves nothing under them. */
+.nt-prog-sum {
+  min-block-size: calc(2 * clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem));
+  margin: 0.5rem 0 0;
+  color: var(--nt-segmented);
+  font-size: 0.8125rem;
+  line-height: clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem);
+}
+.nt-prog-sk-line {
+  margin: 3px 0;
+}
+.nt-prog-sk-line + .nt-prog-sk-line {
+  margin-block-start: 6px;
+}
+.nt-prog-effect {
+  margin: 0.5rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #e8f1fd;
+  color: #0a3d7a;
+  font-size: 0.8125rem;
+  line-height: clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem);
+}
+.nt-prog-sk-effect {
+  margin-block-start: 0.5rem;
+}
+@media (forced-colors: active) {
+  .nt-prog-swatch,
+  .nt-prog-grid,
+  .nt-prog-line,
+  .nt-prog-dot,
+  .nt-prog-vline {
+    forced-color-adjust: none;
+  }
+  .nt-prog-grid {
+    background: GrayText;
+  }
+  .nt-prog-swatch,
+  .nt-prog-dot {
+    background: CanvasText;
+  }
+  .nt-prog-swatch[data-line="area"],
+  .nt-prog-dot[data-line="area"] {
+    background: Highlight;
+  }
+  .nt-prog-swatch[data-line="other"] {
+    background: GrayText;
+  }
+  .nt-prog-swatch[data-line="goal"],
+  .nt-prog-vline {
+    border-inline-start-color: Highlight;
+    background: none;
+  }
+  .nt-prog-cursor {
+    border-inline-start-color: CanvasText;
+  }
+  .nt-prog-line {
+    stroke: CanvasText;
+  }
+  .nt-prog-line[data-line="area"] {
+    stroke: Highlight;
+  }
+  .nt-prog-line[data-line="other"] {
+    stroke: GrayText;
+  }
+  .nt-prog-dot {
+    box-shadow: 0 0 0 2px Canvas;
+  }
+  .nt-prog-mark,
+  .nt-prog-effect {
+    border: 1px solid CanvasText;
+  }
 }
 /* The week bar: Play, a week back and forward, the slider and what the week gave. */
 .nt-prog-bar {

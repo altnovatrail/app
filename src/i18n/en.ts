@@ -1019,6 +1019,60 @@ export const en = {
   "cognitive.week-gain": "+{count} this week",
   "cognitive.week-quiet": "Nothing new this week",
   "cognitive.chart": "Skills mastered",
+  /** The chart's key: the line of the whole map. */
+  "cognitive.chart-all": "All",
+  /** The chart's key: the grey lines of the areas not chosen. */
+  "cognitive.chart-others": "Other areas",
+  /** The chart's key: the dashed line of the week an item of the goal was set in. */
+  "cognitive.chart-goal-set": "A goal set",
+  /** Under the chart: the week chosen's skills mastered, {mastered} of {count}, and {inArea} in the area chosen. */
+  "cognitive.chart-week": plural({
+    one: "By this week, {mastered} of {count} skill mastered; in “{area}”, {inArea}.",
+    other: "By this week, {mastered} of {count} skills mastered; in “{area}”, {inArea}.",
+  }),
+  /** The same for a map with no area. */
+  "cognitive.chart-week-all": plural({
+    one: "By this week, {mastered} of {count} skill mastered.",
+    other: "By this week, {mastered} of {count} skills mastered.",
+  }),
+  /**
+   * The chart's name for a screen reader: its weeks, from the Monday {first} to the Monday {last},
+   * where the whole map's line starts and ends, and the area's.
+   */
+  "cognitive.chart-span":
+    "Skills mastered by week, from {first} to {last}: the whole map from {from} to {to}, “{area}” from {areaFrom} to {areaTo}.",
+  /** The same for a map with no area. */
+  "cognitive.chart-span-all":
+    "Skills mastered by week, from {first} to {last}: the whole map from {from} to {to}.",
+  /** The same, a mark of the goal: the items' numbers {items}, "1" or "2 and 3", set in a week. */
+  "cognitive.chart-goals": plural({
+    one: "Goal {items} set in the week from {date}.",
+    other: "Goals {items} set in the week from {date}.",
+  }),
+  /** The same, the week chosen, whose counts the line under the chart gives. */
+  "cognitive.chart-chosen": "The week from {date} chosen.",
+  /** What the goal's first item, an area, did: set in the current week. */
+  "cognitive.goal-now": "“{area}”, goal 1, in the goal from this week.",
+  /** The same, set in the week from {date}: {gained}, "+4", the skills of the area mastered since. */
+  "cognitive.goal-since": plural({
+    one: "“{area}”, goal 1, in the goal since {date}: {gained} skill in it.",
+    other: "“{area}”, goal 1, in the goal since {date}: {gained} skills in it.",
+  }),
+  /** After it: {before}, "+1", the skills of the area mastered in the {count} weeks before. */
+  "cognitive.goal-before": plural({
+    one: "In the week before, {before}.",
+    other: "In the {count} weeks before, {before}.",
+  }),
+  /**
+   * The same, set before the history tells what the area gained: {gained} in the weeks it tells
+   * of, {weeks}, "the last 11 weeks".
+   */
+  "cognitive.goal-long": plural({
+    one: "“{area}”, goal 1, in the goal since {date}: {gained} skill in it in {weeks}.",
+    other: "“{area}”, goal 1, in the goal since {date}: {gained} skills in it in {weeks}.",
+  }),
+  /** The weeks of the line above: of a history of twelve at most, so 11 at most. */
+  "cognitive.goal-weeks": plural({ one: "the last week", other: "the last {count} weeks" }),
   "cognitive.week-map": "The map in the week chosen",
   "cognitive.week-areas": "Areas — tap one to show it on the chart",
   "cognitive.history": "History",

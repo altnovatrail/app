@@ -18,9 +18,10 @@ import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_p
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
   type GetMapHistoryRequest,
-  type GetMapHistoryResponseSchema,
+  GetMapHistoryResponseSchema,
   ProgressService,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import type { MosaicModule } from "@altnovatrail/skill-map/mosaic-counts";
 import type { NovatrailSkillWeek } from "@altnovatrail/skill-map/week";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -41,6 +42,8 @@ import { inLanguage } from "../test/language.tsx";
 import { held } from "../test/loading.ts";
 import "../theme/theme.css";
 import { CognitiveMapScreen } from "./CognitiveMapScreen.tsx";
+import type { MapHistory } from "./history.ts";
+import { ProgressChart } from "./ProgressChart.tsx";
 import { PLAY_STEP_MS } from "./ProgressTab.tsx";
 import { deviceZone, FALLBACK_ZONE } from "./read.ts";
 
@@ -296,7 +299,7 @@ describe("the tab Progress", () => {
     fireEvent.change(slider(), { target: { value: "1" } });
     expect(slider()).toHaveValue("1");
     // The first week has no week before it in the history: nothing to say it gave.
-    expect(screen.queryByText(/this week/)).toBeNull();
+    expect(screen.queryByText(/^(\+\d+ this week|Nothing new this week)$/)).toBeNull();
     expect(element?.previousWeek).toBeNull();
     expect(screen.getByRole("button", { name: "A week back" })).toHaveAttribute(
       "aria-disabled",
@@ -323,7 +326,10 @@ describe("the tab Progress", () => {
     renderMap();
     await progress();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    await userEvent.click(play());
+    // A press of the page's own, not userEvent's: while one of its actions is under way with the
+    // timers faked, Vitest advances them 50 ms every 50 ms, and WebKit's click often takes longer,
+    // so that Play's step, set by the click, would be 50 ms along before the clock is read.
+    fireEvent.click(play());
     const pause = screen.getByRole("button", { name: "Pause" });
     expect(slider()).toHaveValue("1");
     act(() => vi.advanceTimersByTime(PLAY_STEP_MS - 1));
@@ -392,6 +398,11 @@ describe("the tab Progress", () => {
       "true",
     );
     expect(screen.getByRole("heading", { name: "Skills mastered" })).toBeVisible();
+    // The chart's key stands; its plot and the counts under it are shapes.
+    expect(textsOf(".nt-prog-key-item")).toEqual(["All", "Logic and reasoning", "Other areas"]);
+    expect(panel.querySelector(".nt-prog-sk-plot")).not.toBeNull();
+    expect(panel.querySelector(".nt-prog-sk-effect")).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
     expect(
       screen.getByRole("heading", { name: "Areas — tap one to show it on the chart" }),
     ).toBeVisible();
@@ -437,5 +448,274 @@ describe("the tab Progress", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("slider")).toHaveValue("4");
     expect(asked).toHaveLength(tries + 1);
+  });
+});
+
+/** Noon on a day of 2026 in UTC, a moment an item of the goal was set at. */
+const on = (month: number, day: number) =>
+  timestampFromDate(new Date(Date.UTC(2026, month, day, 12)));
+
+const areaItem = (value: string) => create(GoalItemSchema, { item: { case: "area", value } });
+
+/** The history of HISTORY, with the items of its goal set at those moments. */
+function withGoal(...items: [GoalItem, ReturnType<typeof on>][]): Setup {
+  return {
+    histories: [
+      () => ({ weeks: HISTORY.weeks, goalItems: items.map(([item, setAt]) => ({ item, setAt })) }),
+    ],
+  };
+}
+
+const lineOf = (kind: string) => [
+  ...document.querySelectorAll<SVGPathElement>(`.nt-prog-line[data-line="${kind}"]`),
+];
+const textsOf = (selector: string) =>
+  [...document.querySelectorAll(selector)].map((each) => each.textContent);
+const heightOf = (selector: string) =>
+  document.querySelector(selector)?.getBoundingClientRect().height;
+const share = (selector: string) =>
+  (document.querySelector(selector) as HTMLElement | null)?.style.getPropertyValue("--nt-prog-v");
+
+/** Through 0, 1, 1 and 3 of three by the weeks, of a top of 3: logic's 0, 1, 1, 2, numbers' 0, 0, 0, 1. */
+const ALL = "M0.0 1000.0 L333.3 666.7 L666.7 666.7 L1000.0 0.0";
+const LOGIC = "M0.0 1000.0 L333.3 666.7 L666.7 666.7 L1000.0 333.3";
+const NUMBERS = "M0.0 1000.0 L333.3 1000.0 L666.7 1000.0 L1000.0 666.7";
+
+describe("the chart Skills mastered", () => {
+  it("draws the whole map in the ink, the area chosen in the accent and the other areas grey, by week", async () => {
+    renderMap();
+    await progress();
+    expect(lineOf("all").map((line) => line.getAttribute("d"))).toEqual([ALL]);
+    expect(lineOf("area").map((line) => line.getAttribute("d"))).toEqual([LOGIC]);
+    expect(lineOf("other").map((line) => line.getAttribute("d"))).toEqual([NUMBERS]);
+    expect(getComputedStyle(lineOf("all")[0] as Element).stroke).toBe("rgb(29, 29, 31)");
+    expect(getComputedStyle(lineOf("area")[0] as Element).stroke).toBe("rgb(0, 113, 227)");
+    expect(getComputedStyle(lineOf("other")[0] as Element).stroke).toBe("rgba(60, 60, 67, 0.3)");
+    expect(textsOf(".nt-prog-yl")).toEqual(["0", "1", "2", "3"]);
+    expect(textsOf(".nt-prog-xl")).toEqual(["Nov 9", "Nov 16", "Nov 30"]);
+    expect(textsOf(".nt-prog-key-item")).toEqual(["All", "Logic and reasoning", "Other areas"]);
+    expect(
+      screen.getByRole("img", {
+        name: "Skills mastered by week, from November 9 to November 30: the whole map from 0 to 3, “Logic and reasoning” from 0 to 2. The week from November 30 chosen.",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("By this week, 3 of 3 skills mastered; in “Logic and reasoning”, 2."),
+    ).toBeVisible();
+    expect(document.querySelector(".nt-prog-effect")).toBeNull();
+  });
+
+  it("dashes the week chosen with a dot on each line, and draws again for the week and the area chosen", async () => {
+    renderMap();
+    const element = await progress();
+    const height = heightOf(".nt-prog-chart");
+    expect(document.querySelector<HTMLElement>(".nt-prog-cursor")?.style.left).toBe("100%");
+    expect(share('.nt-prog-dot[data-line="all"]')).toBe("1.00000");
+    expect(share('.nt-prog-dot[data-line="area"]')).toBe("0.66667");
+
+    await userEvent.click(screen.getByRole("button", { name: "A week back" }));
+    expect(document.querySelector<HTMLElement>(".nt-prog-cursor")?.style.left).toBe("66.667%");
+    expect(share('.nt-prog-dot[data-line="all"]')).toBe("0.33333");
+    expect(share('.nt-prog-dot[data-line="area"]')).toBe("0.33333");
+    expect(
+      screen.getByText("By this week, 1 of 3 skills mastered; in “Logic and reasoning”, 1."),
+    ).toBeVisible();
+    expect(screen.getByRole("img", { name: /The week from November 23 chosen\.$/ })).toBeVisible();
+
+    act(() => {
+      element.dispatchEvent(
+        new CustomEvent("areaselect", { detail: { area: "numbers" }, bubbles: true }),
+      );
+    });
+    expect(lineOf("area").map((line) => line.getAttribute("d"))).toEqual([NUMBERS]);
+    expect(lineOf("other").map((line) => line.getAttribute("d"))).toEqual([LOGIC]);
+    expect(share('.nt-prog-dot[data-line="area"]')).toBe("0.00000");
+    expect(textsOf(".nt-prog-key-item")).toEqual(["All", "Numbers and counting", "Other areas"]);
+    expect(
+      screen.getByText("By this week, 1 of 3 skills mastered; in “Numbers and counting”, 0."),
+    ).toBeVisible();
+    // Nothing under the chart moves for the week or the area.
+    expect(heightOf(".nt-prog-chart")).toBe(height);
+  });
+
+  it("marks the week each item of the goal was set, items of one week on one mark", async () => {
+    renderMap(
+      withGoal(
+        [areaItem("numbers"), on(10, 18)],
+        [
+          create(GoalItemSchema, { item: { case: "skill", value: `${SHARES}/skill/thirds` } }),
+          on(10, 24),
+        ],
+        [areaItem("logic"), on(10, 26)],
+        [areaItem("space"), on(9, 1)],
+      ),
+    );
+    await progress();
+    expect(textsOf(".nt-prog-mark")).toEqual(["1", "2 3"]);
+    expect(
+      [...document.querySelectorAll<HTMLElement>(".nt-prog-mark")].map((mark) => mark.style.left),
+    ).toEqual(["33.333%", "66.667%"]);
+    expect(document.querySelectorAll(".nt-prog-vline:not(.nt-prog-cursor)")).toHaveLength(2);
+    expect(textsOf(".nt-prog-key-item")).toContain("A goal set");
+    expect(
+      screen.getByRole("img", {
+        name: /“Logic and reasoning” from 0 to 2\. Goal 1 set in the week from November 16\. Goals 2 and 3 set in the week from November 23\. The week/,
+      }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [
+      "set in a week after the first, with weeks before it",
+      on(10, 25),
+      "“Logic and reasoning”, goal 1, in the goal since November 23: +1 skill in it. In the week before, +1.",
+    ],
+    [
+      "set in the second week",
+      on(10, 17),
+      "“Logic and reasoning”, goal 1, in the goal since November 16: +2 skills in it.",
+    ],
+    [
+      "set in the current week",
+      on(11, 1),
+      "“Logic and reasoning”, goal 1, in the goal from this week.",
+    ],
+    [
+      "set before the history",
+      on(8, 2),
+      "“Logic and reasoning”, goal 1, in the goal since September 2: +2 skills in it in the last 3 weeks.",
+    ],
+  ])("says what goal 1, an area, did: %s", async (_, setAt, said) => {
+    renderMap(withGoal([areaItem("logic"), setAt]));
+    await progress();
+    expect(document.querySelector(".nt-prog-effect")).toHaveTextContent(said);
+  });
+
+  it("has no mark, and no key of a goal set, for an item set before the history", async () => {
+    renderMap(withGoal([areaItem("logic"), on(8, 2)]));
+    await progress();
+    expect(document.querySelector(".nt-prog-mark")).toBeNull();
+    expect(textsOf(".nt-prog-key-item")).not.toContain("A goal set");
+    expect(document.querySelector(".nt-prog-effect")).not.toBeNull();
+  });
+
+  it("says nothing of what the goal did when its first item is a skill", async () => {
+    renderMap(
+      withGoal(
+        [
+          create(GoalItemSchema, { item: { case: "skill", value: `${SHARES}/skill/thirds` } }),
+          on(10, 17),
+        ],
+        [areaItem("logic"), on(10, 17)],
+      ),
+    );
+    await progress();
+    expect(textsOf(".nt-prog-mark")).toEqual(["1 2"]);
+    expect(document.querySelector(".nt-prog-effect")).toBeNull();
+  });
+});
+
+/** The module of GRAPH as the map of a week takes it. */
+const MODULES = [
+  {
+    manifest: { id: SHARES, title: "Fair shares", subject: "maths" },
+    graph: GRAPH,
+    tiers: { counting: 1, halves: 1, thirds: 2 },
+    areas: { counting: "logic", halves: "numbers", thirds: "logic" },
+  },
+] as unknown as MosaicModule[];
+
+describe("the chart in Russian", () => {
+  const chart = (history: MapHistory | undefined, goal: readonly GoalItem[] = []) =>
+    render(
+      inLanguage(
+        <ProgressChart
+          history={history}
+          index={3}
+          area="logic"
+          areas={["logic", "numbers"]}
+          modules={MODULES}
+          goal={goal}
+        />,
+        "ru",
+      ),
+    );
+
+  it("says its key, its counts and what the goal did, the forms of a number by Russian's rules", () => {
+    chart({
+      answer: create(GetMapHistoryResponseSchema, {
+        weeks: HISTORY.weeks,
+        goalItems: [{ item: areaItem("logic"), setAt: on(10, 25) }],
+      }),
+      zone: "UTC",
+      at: new Date(Date.UTC(2026, 11, 3)),
+    });
+    expect(textsOf(".nt-prog-key-item")).toEqual([
+      "Все",
+      "Логика и рассуждение",
+      "Другие области",
+      "Цель поставлена",
+    ]);
+    expect(
+      screen.getByRole("img", {
+        name: "Освоено навыков по неделям, с 9 ноября по 30 ноября: на всей карте — от 0 до 3, в области «Логика и рассуждение» — от 0 до 2. Цель 1 поставлена в неделю с 23 ноября. Выбрана неделя с 30 ноября.",
+      }),
+    ).toBeVisible();
+    expect(document.querySelector(".nt-prog-sum")).toHaveTextContent(
+      "К этой неделе освоено 3 из 3; в области «Логика и рассуждение» — 2.",
+    );
+    expect(document.querySelector(".nt-prog-effect")).toHaveTextContent(
+      "«Логика и рассуждение», цель 1, в цели с 23 ноября: +1 навык. За 1 неделю до того — +1.",
+    );
+  });
+
+  it("holds a shape for what the goal did while the history is worked out, its first item an area", () => {
+    chart(undefined, [areaItem("logic")]);
+    expect(textsOf(".nt-prog-key-item")).toEqual([
+      "Все",
+      "Логика и рассуждение",
+      "Другие области",
+      "Цель поставлена",
+    ]);
+    expect(document.querySelector(".nt-prog-sk-effect")).not.toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+    cleanup();
+    // An area no module of the map has: the goal will say nothing of it.
+    chart(undefined, [areaItem("space")]);
+    expect(document.querySelector(".nt-prog-sk-plot")).not.toBeNull();
+    expect(document.querySelector(".nt-prog-sk-effect")).toBeNull();
+  });
+});
+
+describe("the chart of a map with no area", () => {
+  it("draws and says the whole map's counts alone", () => {
+    render(
+      inLanguage(
+        <ProgressChart
+          history={{
+            answer: create(GetMapHistoryResponseSchema, { weeks: HISTORY.weeks }),
+            zone: "UTC",
+            at: new Date(Date.UTC(2026, 11, 3)),
+          }}
+          index={1}
+          area={null}
+          areas={[]}
+          modules={MODULES}
+          goal={[]}
+        />,
+      ),
+    );
+    expect(lineOf("all")).toHaveLength(1);
+    expect(lineOf("area")).toHaveLength(0);
+    expect(document.querySelectorAll(".nt-prog-dot")).toHaveLength(1);
+    expect(textsOf(".nt-prog-key-item")).toEqual(["All"]);
+    expect(
+      screen.getByRole("img", {
+        name: "Skills mastered by week, from November 9 to November 30: the whole map from 0 to 3. The week from November 16 chosen.",
+      }),
+    ).toBeVisible();
+    expect(document.querySelector(".nt-prog-sum")).toHaveTextContent(
+      "By this week, 1 of 3 skills mastered.",
+    );
   });
 });

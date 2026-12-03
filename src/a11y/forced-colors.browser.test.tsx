@@ -7,11 +7,15 @@ import { page, userEvent } from "vitest/browser";
 import "../theme/theme.css";
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { GetMapHistoryResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import type { MosaicModule } from "@altnovatrail/skill-map/mosaic-counts";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ProfilePage } from "../adults/ProfilePage.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { Offline } from "../boot/Screens.tsx";
+import { ProgressChart } from "../cognitive/ProgressChart.tsx";
 import { LanguageButtons } from "../i18n/LanguageButtons.tsx";
 import { settledViolations } from "../test/a11y.ts";
 import { memoryDevice } from "../test/device.ts";
@@ -101,5 +105,66 @@ describe("forced colours", () => {
       getComputedStyle(page.getByRole("button", { name }).element() as HTMLElement);
     expect(style("Русский").textDecorationLine).toBe("underline");
     expect(style("English").textDecorationLine).toBe("none");
+  });
+
+  it("keep the chart's lines, its marks and the week chosen in colours of the system's", () => {
+    const M = "example/m";
+    const modules = [
+      {
+        manifest: { id: M, title: "Module", subject: "maths" },
+        graph: {
+          skills: {
+            a: { title: "Counting", assessability: "verdict" },
+            c: { title: "Halves", assessability: "verdict" },
+          },
+        },
+        tiers: { a: 1, c: 1 },
+        areas: { a: "logic", c: "numbers" },
+      },
+    ] as unknown as MosaicModule[];
+    const week = (day: number, skills: readonly string[]) => ({
+      beginsAt: timestampFromDate(new Date(Date.UTC(2026, 10, day))),
+      modules: [
+        {
+          moduleId: M,
+          skills: skills.map((skill) => ({ skill, evidenceCount: 6, masteryBand: "b1" })),
+        },
+      ],
+    });
+    const answer = create(GetMapHistoryResponseSchema, {
+      weeks: [week(16, []), week(23, ["a"]), week(30, ["a", "c"])],
+      goalItems: [
+        {
+          item: { item: { case: "area", value: "logic" } },
+          setAt: timestampFromDate(new Date(Date.UTC(2026, 10, 24))),
+        },
+      ],
+    });
+    render(
+      inLanguage(
+        <ProgressChart
+          history={{ answer, zone: "UTC", at: new Date(Date.UTC(2026, 11, 3)) }}
+          index={2}
+          area="logic"
+          areas={["logic", "numbers"]}
+          modules={modules}
+          goal={[]}
+        />,
+      ),
+    );
+    const style = (selector: string) =>
+      getComputedStyle(document.querySelector(selector) as Element);
+    const all = style('.nt-prog-line[data-line="all"]');
+    const area = style('.nt-prog-line[data-line="area"]');
+    const other = style('.nt-prog-line[data-line="other"]');
+    expect(all.forcedColorAdjust).toBe("none");
+    expect(new Set([all.stroke, area.stroke, other.stroke]).size).toBe(3);
+    expect(style('.nt-prog-dot[data-line="area"]').backgroundColor).toBe(area.stroke);
+    expect(style(".nt-prog-cursor").borderLeftStyle).toBe("dashed");
+    expect(style(".nt-prog-cursor").borderLeftColor).toBe(all.stroke);
+    expect(style(".nt-prog-vline:not(.nt-prog-cursor)").borderLeftColor).toBe(area.stroke);
+    expect(style(".nt-prog-mark").borderTopStyle).toBe("solid");
+    expect(style(".nt-prog-grid").backgroundColor).toBe(other.stroke);
+    expect(style('.nt-prog-swatch[data-line="other"]').backgroundColor).toBe(other.stroke);
   });
 });
