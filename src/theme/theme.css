@@ -2536,6 +2536,10 @@ button.nt-subject-kind {
 button.nt-subject-kind[data-kind] {
   background-clip: padding-box;
 }
+/* On Home every kind's fill is as tall as the pill of a course's grade, which stands beside it. */
+.nt-subject .nt-subject-name button.nt-subject-kind {
+  border-block-width: 0.4375rem;
+}
 /*
  * A row too narrow for its marks with their words beside the title: each mark with an icon shows
  * its icon alone, its word still read by a screen reader and its pop-over still saying what it is.
@@ -2549,9 +2553,19 @@ button.nt-subject-kind[data-kind] {
 [data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) {
   padding-inline: 0.4375rem;
 }
-/* Its target still 44 wide: the transparent edge at either side, the fill round the icon alone. */
+/*
+ * Its target still 44 wide: a transparent edge at either side, the fill round the icon alone. The
+ * fills stand on the row's gap: a margin before a mark gives back the edge in front of it, which
+ * then stands in the gap, or before the line where the marks open one. A mark after another keeps
+ * no edge in front, the one before already standing in the gap, and both at its end, so that no
+ * target covers its neighbour's.
+ */
 [data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) {
+  margin-inline-start: -0.5625rem;
   border-inline: 0.5625rem solid transparent;
+}
+[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) + button.nt-subject-kind:has(svg) {
+  border-inline-width: 0 1.125rem;
 }
 [data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) .nt-kind-word {
   position: absolute;

@@ -346,7 +346,7 @@ describe("a module's card on Home", () => {
     const fill =
       height - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth);
     expect(height).toBeGreaterThanOrEqual(44);
-    expect(fill).toBeLessThan(30);
+    expect(fill).toBeLessThanOrEqual(30);
     expect(style.backgroundClip).toBe("padding-box");
   });
 
@@ -991,6 +991,52 @@ describe("a course's card on Home", () => {
     list.style.inlineSize = "60rem";
     await vi.waitFor(() => expect(row).not.toHaveAttribute("data-tight"));
     expect(word(/^Adaptive/).getBoundingClientRect().width).toBeGreaterThan(30);
+  });
+
+  it("fills its marks as tall as the pill of its grade, and keeps their icons on the row's gap", async () => {
+    const { article } = course();
+    const row = article.querySelector(".nt-subject-name") as HTMLElement;
+    const list = article.closest("ul") as HTMLElement;
+    const pill = within(article).getByRole("button", { name: "Grade 3: choose the grade" });
+    const marks = [/^Adaptive/, /^Evolving/].map((name) =>
+      within(article).getByRole("button", { name }),
+    );
+    // The fill is the box inside its transparent edge, which makes up the target of 44.
+    const fill = (element: HTMLElement) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const edge = (side: string) =>
+        Number.parseFloat(style.getPropertyValue(`border-${side}-width`));
+      return {
+        start: box.left + edge("left"),
+        end: box.right - edge("right"),
+        height: box.height - edge("top") - edge("bottom"),
+      };
+    };
+    const asTall = () => {
+      for (const mark of marks) {
+        expect(Math.abs(fill(mark).height - fill(pill).height)).toBeLessThanOrEqual(0.5);
+        expect(mark.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+    };
+    list.style.inlineSize = "60rem";
+    await vi.waitFor(() => expect(row).not.toHaveAttribute("data-tight"));
+    asTall();
+    list.style.inlineSize = "32rem";
+    await vi.waitFor(() => expect(row).toHaveAttribute("data-tight"));
+    asTall();
+    const [adaptive, evolving] = marks as [HTMLElement, HTMLElement];
+    const gap = Number.parseFloat(getComputedStyle(adaptive.parentElement as Element).columnGap);
+    expect(Math.abs(fill(evolving).start - fill(adaptive).end - gap)).toBeLessThanOrEqual(0.5);
+    // Each target is 44 wide and its own to its edges: no neighbour covers any of it.
+    for (const mark of marks) {
+      const box = mark.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      const middle = box.top + box.height / 2;
+      for (const x of [box.left + 0.5, box.right - 0.5]) {
+        expect(mark.contains(document.elementFromPoint(x, middle))).toBe(true);
+      }
+    }
   });
 
   it("speaks Russian: the grade, the grades beside it, and Evolving", async () => {
