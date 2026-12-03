@@ -173,7 +173,7 @@ export const BRIEF_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
       (skill) => (skill.state === "M" || skill.state === "R") && !NEW_THIS_MONTH.has(skill.name),
     )
       .map((skill) => `${MODULES[skill.module].id}/skill/${skill.id}`)
-      .sort(),
+      .sort((a, b) => (a < b ? -1 : 1)),
   },
 };
 

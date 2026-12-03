@@ -93,7 +93,7 @@ function Counts({ counts }: { readonly counts: MosaicCounts }) {
 function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) {
   const { words } = useLanguage();
   const list = useRef<HTMLDivElement>(null);
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+  const move = (event: KeyboardEvent<HTMLButtonElement>) => {
     const tabs = [...(list.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
     const at = tabs.indexOf(document.activeElement as HTMLElement);
     // Right and left go the way the line reads.
@@ -121,7 +121,6 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
       role="tablist"
       aria-label={words.text("cognitive.tabs")}
       className="nt-cog-tabs"
-      onKeyDown={move}
     >
       {TABS.map((name) =>
         name === "skills" ? (
@@ -131,6 +130,7 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
             type="button"
             role="tab"
             className="nt-cog-tab"
+            onKeyDown={move}
             aria-selected="true"
             aria-controls={panel}
           >
@@ -142,6 +142,7 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
             type="button"
             role="tab"
             className="nt-cog-tab"
+            onKeyDown={move}
             aria-selected="false"
             aria-disabled="true"
             tabIndex={-1}
