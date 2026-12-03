@@ -1,7 +1,7 @@
 // The wait between Solve and the task (the mockup's `task-opening`): a clear cover at once, the
 // window with the spark and its words once the wait passes 0.3 s, and gone as the task is drawn, as
 // the route leaves for a screen other than the one waited for, the task's by default, or as nothing
-// comes.
+// comes; and a change written to api, in words of its own, over the modal dialog it was pressed in.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { inLanguage } from "../test/language.tsx";
@@ -84,6 +84,45 @@ describe("the wait between Solve and the task", () => {
     await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
     act(() => navigate(TASK));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  });
+
+  it("says a change of its own in its words, over the modal dialog it was pressed in", async () => {
+    navigate(HOME);
+    const wait = opened();
+    const sheet = document.createElement("dialog");
+    document.body.append(sheet);
+    sheet.showModal();
+    try {
+      act(() => wait().begin(HOME.screen, { words: "cognitive.goal-saving", within: sheet }));
+      const cover = sheet.querySelector(".nt-opening");
+      expect(cover).not.toBeNull();
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saving the goal…"));
+      expect(sheet.querySelector(".nt-opening-words")).toHaveTextContent("Saving the goal…");
+      // The window lies over the dialog, all of the screen: the top layer holds it there.
+      const box = (cover as Element).getBoundingClientRect();
+      expect([box.left, box.top, box.width]).toEqual([0, 0, window.innerWidth]);
+      act(() => wait().end());
+      expect(sheet.querySelector(".nt-opening")).toBeNull();
+    } finally {
+      sheet.remove();
+    }
+  });
+
+  it("ends only the wait it is given, so that one ended late takes no newer one", () => {
+    navigate(HOME);
+    const wait = opened();
+    let first = 0;
+    let second = 0;
+    act(() => {
+      first = wait().begin(HOME.screen, { words: "cognitive.goal-saving" });
+    });
+    act(() => {
+      second = wait().begin();
+    });
+    act(() => wait().end(first));
+    expect(document.querySelector(".nt-opening")).not.toBeNull();
+    act(() => wait().end(second));
+    expect(document.querySelector(".nt-opening")).toBeNull();
   });
 
   it("does nothing outside a provider", () => {

@@ -1762,8 +1762,11 @@ button.nt-row > svg {
  */
 /*
  * Home's top (the mockup's `home`): one card, white at 0.85, across the width — tasks from paper
- * under "Camera", with a page of a book at a slant at its right. The words stand clear of the
- * picture, which is dropped on a phone and in forced colours.
+ * in one row: the camera in a blue tile, the words, "Open camera", and "From a file" and "Solving
+ * history" as icons alone, the history's mark counting the pages kept. Where the row has no room,
+ * the buttons wrap under the words by the flex basis alone, with no step at a width: the words take
+ * nearly all the free room while the buttons stand beside them, and "Open camera" all of it once
+ * they stand alone.
  */
 .nt-home-top {
   display: grid;
@@ -1776,24 +1779,31 @@ button.nt-row > svg {
   overflow: hidden;
 }
 .nt-paper {
-  position: relative;
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  padding: 2rem;
-  overflow: hidden;
-}
-.nt-paper > :not(.nt-deco) {
-  position: relative;
-}
-.nt-paper-eyebrow {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: var(--nt-weight-bold);
+  gap: 0.75rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+.nt-paper-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, #3d9bff, #0066cc);
+  color: #ffffff;
+  font-size: 1.75rem;
+}
+.nt-paper-words {
+  display: flex;
+  flex: 999 1 13.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
 }
 /*
  * The ring of tutor time at the frame's top right, 32 in its target of 44, and 56 in its pop-over:
@@ -1923,43 +1933,58 @@ button.nt-row > svg {
   margin: 0;
   padding: 0.625rem 0.625rem 0.25rem;
 }
-.nt-paper-eyebrow {
-  color: var(--nt-accent-text);
-}
-.nt-paper > h2 {
-  max-inline-size: 62%;
+.nt-paper-words > h2 {
   margin: 0;
-  font-size: 1.875rem;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
-main .nt-paper > p.nt-paper-sub {
-  max-inline-size: 62%;
+main .nt-paper-words > p.nt-paper-sub {
   margin: 0;
   color: var(--nt-text-muted);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 .nt-paper-acts {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 0 auto;
+  justify-content: flex-end;
   gap: 0.625rem;
-  max-inline-size: 62%;
-  margin-block-start: auto;
-  padding-block-start: 1.5rem;
 }
-.nt-paper-acts > button {
+.nt-paper-acts > button.nt-icon-text {
   display: inline-flex;
+  flex: 1 0 auto;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  max-inline-size: 20rem;
   padding-inline: 1rem 1.25rem;
   font-size: 0.9375rem;
 }
-.nt-paper-acts > button.nt-paper-file,
-.nt-paper-acts > button.nt-paper-pages {
-  border-color: transparent;
+.nt-paper-acts button.nt-icon-only {
+  position: relative;
   background: #e5f0ff;
   color: var(--nt-accent-text);
+  font-size: 1.125rem;
+}
+/* The number of pages kept, on the history's corner: white on the accent, ringed by the card. */
+.nt-paper-count {
+  position: absolute;
+  inset-block-start: -0.25rem;
+  inset-inline-end: -0.25rem;
+  box-sizing: border-box;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding-inline: 0.25rem;
+  border: 0.125rem solid #ffffff;
+  border-radius: 0.625rem;
+  background: var(--nt-accent);
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 /*
  * Its pop-over (the author's mockup `Vashi-stranicy-1a`): 400 wide from 600, the heading with
@@ -2119,88 +2144,6 @@ p.nt-pages-kept {
   .nt-pages-blank > i:first-child {
     forced-color-adjust: none;
     background: GrayText;
-  }
-}
-/* A card's drawing stands in a frame of the card's size that clips it, past the card's edge on
-   purpose: the card itself takes in nothing wider than it is (1.4.10). */
-.nt-deco {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* The page of a book drawn at the card's right. */
-.nt-paper-sheet {
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 0.25rem;
-  box-shadow: 0 8px 30px rgba(20, 40, 80, 0.1);
-}
-/* The page of a book: its lines grey, the task marked blue. */
-.nt-paper-sheet {
-  inset-block-start: 1.875rem;
-  inset-inline-end: -1.875rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  inline-size: 13.75rem;
-  block-size: 16.25rem;
-  padding: 1.625rem 1.375rem;
-  background: #fbfaf7;
-  transform: rotate(6deg);
-}
-.nt-paper-sheet i {
-  display: block;
-  block-size: 0.25rem;
-  border-radius: 0.125rem;
-  background: #e5e5ea;
-}
-.nt-paper-sheet > i:first-child {
-  inline-size: 45%;
-  block-size: 0.4375rem;
-  background: #c7ccd6;
-}
-.nt-paper-sheet > i:nth-child(3) {
-  inline-size: 80%;
-}
-.nt-paper-sheet > i:nth-last-child(2) {
-  inline-size: 60%;
-}
-.nt-paper-sheet > i:last-child {
-  inline-size: 85%;
-}
-.nt-sheet-task {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  margin: 0.125rem -0.375rem;
-  padding: 0.5rem;
-  border: 2px solid var(--nt-accent);
-  border-radius: 0.375rem;
-  background: rgba(0, 113, 227, 0.07);
-}
-.nt-paper-sheet .nt-sheet-task > i {
-  background: #b3d4f7;
-}
-.nt-paper-sheet .nt-sheet-task > i:last-child {
-  inline-size: 70%;
-}
-@media (width < 600px) {
-  .nt-paper {
-    padding: 1.5rem;
-  }
-  .nt-paper > h2,
-  main .nt-paper > p.nt-paper-sub,
-  .nt-paper-acts {
-    max-inline-size: none;
-  }
-  .nt-deco {
-    display: none;
-  }
-}
-@media (forced-colors: active) {
-  .nt-deco {
-    display: none;
   }
 }
 /* A module's card: its tile, its title, its skills at the foot, and its buttons below them. */
@@ -2789,8 +2732,67 @@ p.nt-subject-stat {
 .nt-subject-acts {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
+  max-inline-size: 100%;
+}
+/* The choice of what the cells show: a grey track as tall as the map's button, each segment a target
+   of 44 whose face, inset, is white and raised when shown; Lessons shut, grey under its lock, by the
+   rule of a disabled button below. The face, not the button, is told by its fill: the underline of
+   a pressed button stays for forced colours alone. */
+.nt-seg {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 1.375rem;
+  background: #f2f2f7;
+}
+.nt-seg .nt-tip-host {
+  display: inline-flex;
+}
+.nt-seg button {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  padding: 0.1875rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: transparent;
+  color: #3a3a3c;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.nt-seg-face {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0 0.8125rem;
+  border-radius: 1.1875rem;
+}
+.nt-seg button[aria-pressed="true"] {
+  color: #1d1d1f;
+  text-decoration: none;
+}
+.nt-seg button[aria-pressed="true"] > .nt-seg-face {
+  background: #ffffff;
+  box-shadow: rgb(0 0 0 / 0.14) 0 1px 3px;
+}
+@media (forced-colors: active) {
+  .nt-seg button[aria-pressed="true"] > .nt-seg-face {
+    text-decoration: underline;
+    text-decoration-thickness: 0.125rem;
+    text-underline-offset: 0.25rem;
+  }
+}
+.nt-seg-lock {
+  display: inline-flex;
+  font-size: 0.8125rem;
 }
 .nt-subject-acts button.nt-icon-only.nt-subject-map {
   inline-size: 2.75rem;
@@ -2948,6 +2950,78 @@ div.nt-way-row {
 }
 .nt-way[data-mode="tasks"] .nt-way-foot > button.nt-way-go {
   background: var(--nt-tasks);
+}
+/*
+ * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
+ * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
+ * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one.
+ */
+.nt-way-all {
+  align-self: center;
+  margin-inline-end: 0.25rem;
+  font-size: 0.75rem;
+}
+.nt-way-prog {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+.nt-lesson-ring {
+  position: relative;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+.nt-lesson-ring-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.nt-lesson-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.nt-lesson-ring-track {
+  stroke: #dbe4f0;
+}
+.nt-lesson-ring-arc {
+  stroke: #2c2c2e;
+  stroke-linecap: round;
+}
+.nt-lesson-ring b {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nt-text);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-way-prog-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+.nt-way-prog-words strong {
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-way-prog-words span {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+@media (forced-colors: active) {
+  .nt-lesson-ring-track {
+    stroke: GrayText;
+  }
+  .nt-lesson-ring-arc {
+    stroke: CanvasText;
+  }
 }
 /*
  * The lesson's tile while the lessons are remade (the mockup's `home`): shut, on grey — its sign
@@ -3339,6 +3413,156 @@ span.nt-lessons-row {
     outline: 1px solid CanvasText;
     outline-offset: 1px;
   }
+}
+/*
+ * A skill's cell, as the cognitive map draws it: its state's fill and its state's icon in the
+ * state's ink — mastered green, to review orange, in progress blue, ready to start light blue,
+ * locked grey; one with no tasks for the profile grey by a ring, one with a rubric lilac by a frame,
+ * one not assessed only its frame. Its ink on its fill holds 3:1.
+ */
+.nt-cell {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+  border-radius: 0.5rem;
+  background: #e5e5ea;
+  color: #636366;
+  font-style: normal;
+}
+.nt-cell-icon {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.nt-cell[data-state="mastered"] {
+  background: var(--nt-state-mastered);
+  color: #fff;
+}
+.nt-cell[data-state="time-to-review"] {
+  background: #ff9f0a;
+  color: #3d2400;
+}
+.nt-cell[data-state="in-progress"] {
+  background: #0a84ff;
+  color: #fff;
+}
+.nt-cell[data-state="ready-to-start"] {
+  background: #b9d7ff;
+  color: #0a4fa8;
+}
+.nt-cell[data-state="no-tasks"] {
+  border: 1.5px solid #aeaeb2;
+}
+.nt-cell[data-state="feedback-by-criteria"] {
+  border: 1.5px solid #7a2ea8;
+  background: #f7f0fc;
+  color: #7a2ea8;
+}
+.nt-cell[data-state="not-assessed"] {
+  border: 1px solid #c7c7cc;
+  background: transparent;
+}
+/* A task of the sheet: solved as a skill mastered; not yet grey with its number; the next ringed. */
+.nt-cell[data-state="solved"] {
+  background: var(--nt-state-mastered);
+  color: #fff;
+}
+.nt-cell[data-state="not-yet"] {
+  color: #3a3a3c;
+}
+.nt-cell[data-next] {
+  box-shadow: inset 0 0 0 2px var(--nt-accent);
+}
+.nt-cell-num {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1;
+}
+@media (forced-colors: active) {
+  .nt-cell {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+  /* The ring is a shadow, which forced colours drop. */
+  .nt-cell[data-next] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/*
+ * The cells of a card by tier. In one line, each tier its cells and under them its name and count,
+ * "Foundations · 4/5"; a line a tier where one line does not fit, its name and count at its start,
+ * in a column as wide as the widest name, and its cells wrapping after them.
+ */
+.nt-cells {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  column-gap: 1.125rem;
+  align-items: flex-start;
+  text-align: start;
+}
+/* A tier's name comes first, for the column of the lines; in one line it stands under its cells. */
+.nt-cells-tier {
+  display: flex;
+  flex: none;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0.4375rem;
+}
+.nt-cells-row {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-cells-name {
+  display: flex;
+  gap: 0.25rem;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.nt-cells-count b {
+  color: var(--nt-text);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cells[data-layout="line"] .nt-cells-count::before {
+  content: "· ";
+}
+.nt-cells[data-layout="wrap"] .nt-cells-tier {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-cells[data-layout="wrap"] .nt-cells-row {
+  flex-wrap: wrap;
+}
+.nt-cells[data-layout="rows"] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.875rem;
+  row-gap: 0.5rem;
+}
+.nt-cells[data-layout="rows"] .nt-cells-tier {
+  display: contents;
+}
+.nt-cells[data-layout="rows"] .nt-cells-row {
+  flex-wrap: wrap;
+}
+.nt-cells[data-layout="rows"] .nt-cells-name {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  block-size: 1.875rem;
+  color: var(--nt-text);
+  font-size: 0.8125rem;
+}
+.nt-cells[data-layout="rows"] .nt-cells-count {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
 }
 /*
  * Subjects (the mockup's `subjects`): the headings of its lists small, grey and in capitals; each
@@ -4478,15 +4702,21 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   color: var(--nt-text-muted);
   font-size: 1.125rem;
 }
-.nt-dots.nt-kind-dots {
+/* The cells a line of a kind's pop-over shows, at 16 with an icon of 10. */
+.nt-kind-cells {
+  display: flex;
   flex: none;
-  margin-block-start: 0.375rem;
+  gap: 0.125rem;
+  margin-block-start: 0.125rem;
 }
-.nt-kind-pop .nt-dots.nt-kind-dots i {
-  display: block;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 1.5px;
+.nt-kind-cells .nt-cell {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 0.25rem;
+}
+.nt-kind-cells .nt-cell-icon {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
 }
 .nt-kind-ok {
   align-self: flex-start;
@@ -4519,6 +4749,21 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+/* The cells' button: as tall as its cells and their names, with no target of its own to add. */
+.nt-cells-open {
+  inline-size: 100%;
+  margin-block: 0;
+}
+/* A state in the skills' legend: its cell at 20 with an icon of 12. */
+.nt-cell-sw .nt-cell {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 0.375rem;
+}
+.nt-cell-sw .nt-cell-icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
 }
 .nt-key {
   display: flex;
@@ -4594,6 +4839,10 @@ button[aria-disabled="true"] {
   background: var(--nt-grey-16);
   color: var(--nt-disabled);
   cursor: default;
+}
+/* Lessons shut in the choice of what a card's squares show: on the track's grey, with no fill of its own. */
+.nt-seg button[aria-disabled="true"] {
+  background: transparent;
 }
 /* Check, which a learner reads before the work opens it, and an essay's Done before its first
    submission, in the muted text's grey, as the mockup has them; in forced colours GrayText, as below. */
@@ -9176,5 +9425,1307 @@ button.nt-mp-off {
 @media (forced-colors: active) {
   .nt-mp-dot[data-on="true"] {
     background: CanvasText;
+  }
+}
+/*
+ * The cognitive map (the mockup's `cog`): the heading and its line of counts at the left, the tabs
+ * and "?" at the right, under them where both do not fit one row; below 600 the tabs take a row of
+ * their own across, "?" beside the heading. Each size runs from the phone's at 390 to the iPad's at
+ * 1194 by the width, so that at 600 only the layout changes.
+ */
+.nt-screen-title:has(.nt-cog-sum) {
+  align-items: flex-end;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) 0.75rem;
+  min-block-size: clamp(0rem, 7.4627vw - 29.1px, 3.75rem);
+}
+.nt-screen-title:has(.nt-cog-sum) > .nt-screen-titles {
+  flex: 1 1 13.75rem;
+  min-inline-size: 0;
+}
+.nt-screen-titles > .nt-screen-h1 {
+  margin: 0;
+  font-size: clamp(1.625rem, 0.4975vw + 24.06px, 1.875rem);
+  line-height: clamp(2rem, 0.4975vw + 30.06px, 2.25rem);
+  letter-spacing: -0.3px;
+}
+.nt-cog-sum {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+  margin: 0.125rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+}
+.nt-cog-sk-sum {
+  inline-size: min(17.5rem, 70%);
+}
+.nt-cog-ctrls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline-start: auto;
+}
+/*
+ * The tabs: a grey track of 44, each tab a target as tall whose face, inset by 3, is 38 high and
+ * white while it is shown, 2 between faces.
+ */
+.nt-cog-tabs {
+  display: flex;
+  flex: none;
+  padding: 0 0.125rem;
+  border-radius: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  background: #e3e3e8;
+}
+button.nt-cog-tab {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  /* A face of 112 on the iPad, as the mockup's tab. */
+  min-inline-size: clamp(0rem, 13.9303vw - 52.33px, 7.125rem);
+  padding: 0.1875rem 0.0625rem;
+  border: 0;
+  border-radius: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  background: transparent;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+.nt-cog-tab-face {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 clamp(0.4375rem, 0.995vw + 3.12px, 0.9375rem);
+  border-radius: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+}
+.nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
+  background: var(--nt-card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+/* A tab that comes later: the grey of a place that waits, its "Soon" beside its word. */
+button.nt-cog-tab[aria-disabled="true"] {
+  background: transparent;
+  color: #8e8e93;
+}
+button.nt-cog-q {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--nt-card);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  color: #3a3a3c;
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+button.nt-cog-q[aria-expanded="true"] {
+  background: #e8f1fd;
+  box-shadow: none;
+  color: #0066cc;
+}
+/*
+ * Next in the head, from 600: the accent's pill, 44 high, its word and a chevron down; it stands
+ * as it is while the map is read, taking no press.
+ */
+button.nt-cog-next,
+button.nt-cog-next[aria-disabled="true"] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1.375rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.nt-cog-next > .nt-cog-next-chev {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+@media (width < 600px) {
+  .nt-screen-title:has(> .nt-cog-ctrls) {
+    align-items: flex-start;
+  }
+  .nt-cog-ctrls {
+    display: contents;
+  }
+  .nt-cog-tabs {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  /* Each tab as wide as its words, and the rest of the row shared: a shut one has its "Soon" too. */
+  button.nt-cog-tab {
+    flex: 1 1 auto;
+    min-inline-size: min-content;
+  }
+  /* Where a row of 320 has no room for a word and its "Soon", the "Soon" goes under the word. */
+  .nt-cog-tab-face {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0.125rem 0.25rem;
+    padding: 0 0.3125rem;
+    line-height: 1.2;
+  }
+}
+.nt-cog-panel {
+  margin-block-start: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-cog-status:empty {
+  display: none;
+}
+/* The areas' shapes while the map is read, as the mosaic draws its areas: two columns from 45.75rem. */
+.nt-cog-areas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  --nt-cog-ini: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
+  --nt-cog-bar: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem);
+  --nt-cog-sq: clamp(2.125rem, 0.7463vw + 31.09px, 2.5rem);
+}
+@container (width >= 45.75rem) {
+  .nt-cog-areas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.nt-cog-area {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  padding: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem) clamp(0.75rem, 0.4975vw + 10.06px, 1rem)
+    clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  background: var(--nt-card);
+}
+.nt-cog-area-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  min-block-size: var(--nt-cog-ini);
+}
+.nt-cog-sk-ini {
+  inline-size: var(--nt-cog-ini);
+  border-radius: clamp(0.4375rem, 0.1244vw + 6.51px, 0.5rem);
+}
+.nt-cog-sk-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-cog-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0rem, 0.4975vw - 1.94px, 0.25rem);
+  margin: clamp(-0.3125rem, 0.3731vw - 6.46px, -0.125rem);
+}
+.nt-cog-cell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+.nt-cog-cell[data-gap] {
+  margin-inline-start: 0.5rem;
+}
+.nt-cog-sk-cell {
+  inline-size: var(--nt-cog-sq);
+  border-radius: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+}
+/*
+ * The goal for the tutor over the cognitive map (the mockup's `cog`, `cog-goal-none` and
+ * `cog-goal-mastered`): from 600 one row — its mark, its name, the chips and Change at the right —,
+ * below 600 a card whose chips go under its name and whose last row is the first skill toward the
+ * goal. Each size runs from the phone's at 390 to the iPad's at 1194 by the width.
+ */
+.nt-goal {
+  --nt-goal-chip: clamp(2rem, 0.4975vw + 30.06px, 2.25rem);
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon label chips change";
+  align-items: center;
+  gap: clamp(0.5rem, -0.2488vw + 10.97px, 0.625rem) clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  box-sizing: border-box;
+  min-block-size: 3.5rem;
+  margin-block-start: 0.625rem;
+  padding: clamp(0.375rem, -0.7463vw + 14.91px, 0.75rem) clamp(0.5rem, -0.4975vw + 13.94px, 0.75rem)
+    clamp(0.375rem, -0.7463vw + 14.91px, 0.75rem) 0.75rem;
+  border-radius: 1rem;
+  background: var(--nt-card);
+}
+.nt-goal-icon {
+  display: flex;
+  grid-area: icon;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  block-size: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  border-radius: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+  background: #e8f1fd;
+  color: #0066cc;
+}
+.nt-goal-mark {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+.nt-goal-label {
+  grid-area: label;
+  font-size: clamp(0.875rem, -0.1244vw + 15.49px, 0.9375rem);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-chips {
+  display: flex;
+  grid-area: chips;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.375rem, 0.2488vw + 5.03px, 0.5rem);
+  min-inline-size: 0;
+}
+.nt-goal-list {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.375rem, 0.1244vw + 5.51px, 0.4375rem);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: var(--nt-goal-chip);
+  padding: 0 clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) 0 0.25rem;
+  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  background: #f2f2f7;
+  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+}
+.nt-goal-sk {
+  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+}
+.nt-goal-sk:first-child {
+  inline-size: clamp(8rem, 2.7363vw + 117.33px, 9.375rem);
+}
+.nt-goal-sk:last-child {
+  inline-size: clamp(6.5rem, 2.9851vw + 92.36px, 8rem);
+}
+.nt-goal-k {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
+  block-size: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
+  border-radius: 50%;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-star {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  fill: var(--nt-accent);
+}
+.nt-goal-n {
+  min-inline-size: 0;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: break-word;
+}
+.nt-goal-meta {
+  color: var(--nt-text-muted);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+}
+/* An item that leads to no skill now: framed as an empty place, its number, star and words grey. */
+.nt-goal-chip[data-none] {
+  border: 0.09375rem dashed #c7c7cc;
+  background: var(--nt-card);
+}
+.nt-goal-chip[data-none] .nt-goal-k,
+.nt-goal-item[data-none] .nt-goal-k {
+  background: #e5e5ea;
+  color: #636366;
+}
+.nt-goal-chip[data-none] .nt-goal-meta {
+  color: #636366;
+}
+.nt-goal-item-n > .nt-goal-star {
+  inline-size: 0.8125rem;
+  block-size: 0.8125rem;
+}
+.nt-goal-chip[data-none] .nt-goal-star,
+.nt-goal-item[data-none] .nt-goal-star {
+  fill: #8e8e93;
+}
+.nt-goal-none {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+}
+button.nt-goal-change {
+  grid-area: change;
+  min-block-size: 2.75rem;
+  padding: 0 clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  background: #e8f1fd;
+  color: #0066cc;
+  font-size: 0.875rem;
+}
+button.nt-goal-change[aria-disabled="true"] {
+  background: #e8f1fd;
+  color: #0066cc;
+}
+/*
+ * Next on the phone's card: its last row, a button the card's width, "Next:" grey, the first skill
+ * toward the goal, wrapped rather than cut, and a chevron toward the end.
+ */
+button.nt-goal-next {
+  display: none;
+}
+@media (width < 600px) {
+  .nt-goal {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon label change"
+      "chips chips chips"
+      "next next next";
+  }
+  button.nt-goal-next,
+  button.nt-goal-next[aria-disabled="true"] {
+    display: flex;
+    grid-area: next;
+    align-items: center;
+    gap: 0.375rem;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-block-start: 0.0625rem solid #f2f2f7;
+    border-radius: 0;
+    background: transparent;
+    color: var(--nt-text);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    text-align: start;
+  }
+}
+.nt-goal-next-k {
+  flex: none;
+  color: var(--nt-text-muted);
+}
+.nt-goal-next-what {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.nt-goal-next-what > b {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-next-why {
+  color: #0066cc;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-next > .nt-cog-next-chev {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: #8e8e93;
+}
+/* A change of the goal from a skill's window that did not go through, over the map. */
+.nt-cog-goal-failed {
+  margin: 0.625rem 0 0;
+}
+/*
+ * The goal's sheet (the mockup's `cog-goal-sheet`): from 600 a card of 880 × 760 in the middle of
+ * the window, 24 from its edges where the window is smaller, its preview at the right — under the
+ * draft below 768, the body scrolling as one —; below 600 from the bottom, 48 below the window's
+ * top, Remove goal beside "In the goal" and Cancel and Save sharing the foot.
+ */
+dialog.nt-goal-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(55rem, calc(100vw - 3rem));
+  max-inline-size: none;
+  block-size: min(47.5rem, calc(100dvh - 3rem));
+  max-block-size: none;
+  margin: auto;
+  padding: 0;
+  border: 0.0625rem solid transparent;
+  border-radius: 1.375rem;
+  background: var(--nt-card);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+  color: var(--nt-text);
+  overflow: hidden;
+  --nt-goal-chip: clamp(2rem, 0.4975vw + 30.06px, 2.25rem);
+  --nt-goal-qi-sw: 1.375rem;
+}
+dialog.nt-goal-sheet:not([open]) {
+  display: none;
+}
+dialog.nt-goal-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.28);
+}
+.nt-goal-sheet-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: clamp(0.875rem, 0.7463vw + 11.09px, 1.25rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem)
+    clamp(0.625rem, 0.4975vw + 8.06px, 0.875rem);
+}
+.nt-goal-sheet-words {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-goal-sheet-title {
+  margin: 0;
+  font-size: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  line-height: clamp(1.625rem, 0.2488vw + 25.03px, 1.75rem);
+}
+.nt-goal-sheet-sub {
+  margin: 0.25rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+}
+button.nt-goal-sheet-close {
+  margin: -0.375rem -0.375rem 0 0;
+}
+.nt-goal-sheet-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
+  min-block-size: 0;
+  padding: 0 clamp(1rem, 0.995vw + 12.12px, 1.5rem) clamp(0rem, -1.99vw + 23.76px, 1rem);
+}
+.nt-goal-sheet-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1rem;
+  min-inline-size: 0;
+  padding-block-end: clamp(0rem, 1.4925vw - 5.82px, 0.75rem);
+  overflow-y: auto;
+}
+@media (width < 768px) {
+  .nt-goal-sheet-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .nt-goal-sheet-main {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (width < 600px) {
+  dialog.nt-goal-sheet {
+    inline-size: 100vw;
+    block-size: calc(100dvh - 3rem);
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
+  }
+}
+.nt-goal-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.nt-goal-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-goal-sub-title {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-sub-row > .nt-goal-sub-title {
+  flex: 1 1 auto;
+}
+.nt-goal-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-goal-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  padding: 0.25rem 0.125rem 0.25rem 0.625rem;
+  border-radius: 0.875rem;
+  background: #f2f2f7;
+}
+.nt-goal-item-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-goal-item-n {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: clamp(0.875rem, 0.1244vw + 13.51px, 0.9375rem);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.25rem;
+}
+.nt-goal-item-n > span {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.nt-goal-item-sub,
+.nt-goal-item-why {
+  display: block;
+  color: #636366;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.nt-goal-item-sub {
+  overflow-wrap: break-word;
+}
+.nt-goal-item button.nt-icon-only {
+  color: var(--nt-text);
+}
+.nt-goal-item button.nt-icon-only:disabled {
+  background: transparent;
+  color: #c7c7cc;
+}
+.nt-goal-item button.nt-goal-x {
+  color: var(--nt-text-muted);
+}
+.nt-goal-empty {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border: 0.09375rem dashed #c7c7cc;
+  border-radius: 0.875rem;
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-goal-tgls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.nt-goal-tgl-at {
+  --nt-tgl-pad: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  --nt-tgl-k: clamp(1.5rem, 0.2488vw + 23.03px, 1.625rem);
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+button.nt-goal-tgl {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(3rem, -0.4975vw + 53.94px, 3.25rem);
+  min-inline-size: 0;
+  padding: 0.25rem var(--nt-tgl-pad) 0.25rem
+    calc(var(--nt-tgl-pad) + var(--nt-tgl-k) + clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem));
+  border: 0.0625rem solid #e5e5ea;
+  border-radius: 0.875rem;
+  background: var(--nt-card);
+  color: var(--nt-text);
+  font-weight: inherit;
+  text-align: start;
+}
+button.nt-goal-tgl[aria-pressed="true"] {
+  border: 0.09375rem solid var(--nt-accent);
+  background: #e8f1fd;
+}
+button.nt-goal-tgl:disabled {
+  border-color: #e5e5ea;
+  background: var(--nt-card);
+  color: var(--nt-text);
+  opacity: 0.45;
+}
+.nt-goal-tgl-k {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--nt-tgl-pad) + 0.0625rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--nt-tgl-k);
+  block-size: var(--nt-tgl-k);
+  margin-block: auto;
+  pointer-events: none;
+  border-radius: clamp(0.4375rem, 0.1244vw + 6.51px, 0.5rem);
+  background: #f2f2f7;
+  color: #3a3a3c;
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-tgl:disabled + .nt-goal-tgl-k {
+  opacity: 0.45;
+}
+.nt-goal-tgl[aria-pressed="true"] + .nt-goal-tgl-k {
+  border-radius: 50%;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-goal-tgl-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-goal-tgl-n {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.125rem;
+  overflow-wrap: break-word;
+}
+.nt-goal-tgl-m {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.1875rem;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.6875rem, 0.1244vw + 10.51px, 0.75rem);
+  line-height: 0.875rem;
+}
+.nt-goal-tgl[aria-pressed="true"] .nt-goal-tgl-m {
+  color: #0a3d7a;
+}
+.nt-goal-tgl-bar {
+  flex: none;
+  inline-size: clamp(2.5rem, 1.99vw + 32.24px, 3.5rem);
+  block-size: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: #e5e5ea;
+}
+.nt-goal-tgl-bar > span {
+  display: block;
+  block-size: 0.25rem;
+  background: var(--nt-state-mastered);
+}
+.nt-goal-search {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0.0625rem solid #8e8e93;
+  border-radius: 0.75rem;
+  background: var(--nt-card);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+}
+.nt-goal-search::placeholder {
+  color: var(--nt-text-muted);
+}
+.nt-goal-res-title {
+  margin: 0.125rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+.nt-goal-res {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-goal-offer {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 3rem;
+  border-block-end: 0.0625rem solid #f2f2f7;
+}
+.nt-goal-offer > .nt-goal-offer-sw {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 0.3125rem;
+}
+.nt-goal-offer-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.nt-goal-offer-n {
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-offer-sub {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+button.nt-goal-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  color: #0066cc;
+}
+button.nt-goal-add > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  block-size: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 1rem;
+  background: #e8f1fd;
+  font-size: 0.8125rem;
+}
+.nt-goal-add-star {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  fill: currentColor;
+}
+button.nt-goal-add:disabled {
+  background: transparent;
+  color: #0066cc;
+  opacity: 0.45;
+}
+.nt-goal-preview {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  inline-size: 20.625rem;
+  padding: clamp(0.75rem, 0.4975vw + 10.06px, 1rem) clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  border-radius: 1rem;
+  background: #f7f7fa;
+}
+.nt-goal-preview-title {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.1244vw + 14.51px, 1rem);
+  line-height: 1.375rem;
+}
+@media (width < 768px) {
+  .nt-goal-preview {
+    align-self: stretch;
+    inline-size: auto;
+  }
+}
+.nt-goal-preview-sub {
+  margin: 0.25rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+}
+/* The empty list's gap stays above the note: its own and the list's. */
+.nt-goal-preview .nt-goal-empty {
+  margin-block-start: 0.875rem;
+}
+.nt-goal-qs {
+  display: flex;
+  flex-direction: column;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-goal-qi {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  min-block-size: clamp(2.875rem, 0.4975vw + 44.06px, 3.125rem);
+  padding: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem) 0;
+  border-block-start: 0.0625rem solid #e5e5ea;
+}
+.nt-goal-qi-i {
+  flex: none;
+  inline-size: 1.125rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-goal-qi > .nt-goal-qi-sw {
+  inline-size: var(--nt-goal-qi-sw);
+  block-size: var(--nt-goal-qi-sw);
+  border-radius: 0.375rem;
+}
+.nt-goal-qi-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-goal-qi-n {
+  display: block;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-goal-qi-why {
+  display: block;
+  color: #0066cc;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-goal-fine {
+  margin: 0.625rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-goal-sheet-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: clamp(0.625rem, 0.4975vw + 8.06px, 0.875rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem)
+    clamp(0.875rem, -1.7413vw + 34.79px, 1.75rem);
+  border-block-start: 0.0625rem solid #f2f2f7;
+}
+.nt-goal-save-failed {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.nt-goal-clear-wide {
+  display: flex;
+  flex: 1 1 auto;
+}
+.nt-goal-clear-phone {
+  display: none;
+}
+button.nt-goal-clear {
+  min-block-size: 2.75rem;
+  padding: 0 0.5rem;
+  border-color: transparent;
+  background: transparent;
+  color: #d70015;
+  font-size: 0.9375rem;
+}
+button.nt-goal-clear:disabled {
+  background: transparent;
+}
+button.nt-goal-cancel,
+button.nt-goal-save {
+  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
+  padding: 0 1.125rem;
+  border-radius: 0.75rem;
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+}
+button.nt-goal-cancel {
+  background: #f2f2f7;
+  color: var(--nt-text);
+}
+button.nt-goal-save {
+  padding: 0 1.375rem;
+}
+button.nt-goal-save[aria-disabled="true"] {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  opacity: 0.6;
+}
+@media (width < 600px) {
+  .nt-goal-clear-wide {
+    display: none;
+  }
+  .nt-goal-clear-phone {
+    display: flex;
+  }
+  button.nt-goal-clear {
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+  }
+  button.nt-goal-cancel,
+  button.nt-goal-save {
+    flex: 1 1 0;
+  }
+  .nt-goal-offer-w {
+    white-space: normal;
+  }
+  .nt-goal-offer-n,
+  .nt-goal-offer-sub {
+    display: block;
+  }
+  .nt-goal-qi > .nt-goal-qi-sw {
+    border-radius: 0.375rem;
+  }
+}
+/* The key under the map: the marks of the cells, a word each. */
+.nt-cog-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem clamp(1rem, 0.7463vw + 13.09px, 1.375rem);
+  margin: 0.875rem 0 0;
+  padding: 0;
+  color: var(--nt-text-muted);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  list-style: none;
+}
+.nt-cog-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-cog-key-item.nt-cog-key-why {
+  flex-basis: 100%;
+  justify-content: center;
+}
+.nt-cog-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.nt-cog-mark .nt-cell,
+.nt-cog-key .nt-cell-sw .nt-cell {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 0.3125rem;
+}
+.nt-cog-mark .nt-cell-icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+.nt-cog-mark > .nt-cog-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+}
+.nt-cog-mark[data-mark="gap"] {
+  gap: 0.1875rem;
+}
+.nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 0.1875rem;
+  background: #c7c7cc;
+}
+.nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
+  margin-inline-start: 0.1875rem;
+}
+/* An area in the goal by its number, as the mosaic numbers it: the first. */
+.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot::before {
+  content: "1";
+}
+.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-mark[data-mark="goal-skill"] {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 0.3125rem;
+  background: #e5e5ea;
+}
+.nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
+  position: absolute;
+  inset-block-start: -0.3125rem;
+  inset-inline-end: -0.3125rem;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  box-shadow: 0 0 0 1.5px var(--nt-page, #f2f2f7);
+}
+.nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  fill: #ffffff;
+}
+.nt-cog-mark[data-mark="path"] > .nt-cog-dot {
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0 0.0625rem;
+  border-radius: 0.25rem;
+  background: #e5e5ea;
+  box-shadow:
+    0 0 0 2px var(--nt-page, #f2f2f7),
+    0 0 0 3.5px var(--nt-accent);
+}
+.nt-cog-mark[data-mark="anchor"] > .nt-cog-dot {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin: 0 0.25rem;
+  background: #1d1d1f;
+  transform: rotate(45deg);
+}
+/*
+ * Next's pop-over, "Next from the tutor", 380 wide from 600 as the legend is drawn, a sheet below:
+ * its title and the goal it is by beside the close, the preview's skills as rows of 52 — 48 on the
+ * phone — each a button that opens its window, then Start, and Set a goal beside it with no goal.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-cog-queue {
+    inline-size: min(23.75rem, calc(100vw - 2rem));
+    border-radius: 1.125rem;
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.2),
+      0 0 0 1px rgba(0, 0, 0, 0.05);
+  }
+  /* 16 inside its edge, whose 1 is the dialog's border. */
+  .nt-cog-queue .nt-pop-body {
+    padding: 0.9375rem;
+  }
+}
+/*
+ * On the phone's sheet its parts stand 12 apart, as the mockup's sheet has them, its head as high
+ * as the close beside it.
+ */
+@media (width < 600px) {
+  .nt-cog-queue .nt-pop-body {
+    padding: 0.9375rem 0.9375rem 1.6875rem;
+  }
+  .nt-cog-queue .nt-pop-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .nt-cog-queue-head {
+    min-block-size: 2.375rem;
+    padding-inline-end: 2.75rem;
+  }
+}
+.nt-cog-queue-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-queue-sub {
+  margin: 0.125rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-cog-queue .nt-goal-qs {
+  margin-block-start: 0.5rem;
+}
+.nt-cog-queue .nt-goal-q {
+  display: block;
+}
+.nt-cog-queue .nt-goal-qi {
+  gap: clamp(0.625rem, 0.4975vw + 8.06px, 0.75rem);
+  min-block-size: clamp(3rem, 0.995vw + 44.12px, 3.25rem);
+  padding: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem) 0;
+  border-block-start: 0.0625rem solid #f2f2f7;
+}
+button.nt-goal-qi {
+  display: flex;
+  inline-size: 100%;
+  border: 0;
+  border-block-start: 0.0625rem solid #f2f2f7;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nt-text);
+  font-weight: 400;
+  text-align: start;
+}
+.nt-cog-queue .nt-goal-qi-n {
+  font-size: clamp(0.875rem, 0.2488vw + 13.03px, 0.9375rem);
+}
+.nt-cog-queue .nt-goal-empty {
+  margin-block-start: 0.5rem;
+}
+.nt-cog-queue-acts {
+  display: flex;
+  gap: 0.5rem;
+  margin-block-start: 0.625rem;
+}
+button.nt-cog-go {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: clamp(2.75rem, 49.94px - 0.4975vw, 3rem);
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  font-size: clamp(0.9375rem, 16.485px - 0.1244vw, 1rem);
+  white-space: nowrap;
+}
+button.nt-cog-go-2 {
+  background: #e8f1fd;
+  color: #0066cc;
+}
+/*
+ * The legend, 300 wide from 600, as the map's own pop-overs are drawn: the states as cells of 26,
+ * then the marks of the goal and the anchor. On the phone's sheet its title stands beside the
+ * close, as high as it, and not under it.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-cog-legend {
+    inline-size: 18.75rem;
+    border-radius: 1.125rem;
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.2),
+      0 0 0 1px rgba(0, 0, 0, 0.05);
+  }
+  .nt-cog-legend .nt-pop-body {
+    padding: 0.6875rem 0.9375rem;
+  }
+}
+.nt-cog-legend-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  .nt-cog-legend .nt-pop-body {
+    padding: 1rem 0.9375rem 1.75rem;
+  }
+  /* The rows begin under the close, 38 below the body's top. */
+  .nt-cog-legend-title {
+    margin-block-end: calc(2.375rem - 1.5em);
+    padding-inline-end: 2.75rem;
+  }
+}
+.nt-cog-legend-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-cog-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.25rem;
+  font-size: 0.875rem;
+}
+.nt-cog-legend-rows.nt-cog-legend-marks {
+  margin-block-start: 0.375rem;
+  padding-block-start: 0.375rem;
+  border-block-start: 1px solid #f2f2f7;
+}
+.nt-cog-legend-rows .nt-cell-sw,
+.nt-cog-legend-rows .nt-cog-mark {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+}
+.nt-cog-legend-rows .nt-cell-sw .nt-cell {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: 0.4375rem;
+}
+.nt-cog-legend-rows .nt-cell-sw .nt-cell-icon {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  font-size: 0.8125rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] {
+  background: none;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  background: none;
+  box-shadow: none;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  fill: var(--nt-accent);
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="path"] > .nt-cog-dot {
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 0 0 4px var(--nt-accent);
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] {
+  justify-content: flex-start;
+  gap: 0.125rem;
+  inline-size: 1.875rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+}
+.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
+  margin-inline-start: 0.25rem;
+}
+.nt-cog-legend-sub {
+  display: block;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+/* The map with nothing to show: one card, its icon, its words and the way to Subjects. */
+.nt-cog-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-block-size: clamp(17.5rem, 4.9751vw + 260.6px, 20rem);
+  margin-block-start: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
+  box-sizing: border-box;
+  border-radius: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
+  background: var(--nt-card);
+  text-align: center;
+}
+.nt-cog-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: 1rem;
+  background: #e8f1fd;
+  color: #0066cc;
+}
+.nt-cog-empty-svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+.nt-cog-empty-title {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem);
+  line-height: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-empty-text {
+  max-inline-size: 27.5rem;
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+button.nt-cog-open {
+  margin-block-start: 0.375rem;
+  block-size: 2.75rem;
+  padding: 0 clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  background: #e8f1fd;
+  color: #0066cc;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (forced-colors: active) {
+  .nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
+    outline: 2px solid CanvasText;
+  }
+  .nt-cog-mark > .nt-cog-dot,
+  .nt-cog-mark[data-mark="goal-skill"] {
+    border: 1px solid CanvasText;
   }
 }

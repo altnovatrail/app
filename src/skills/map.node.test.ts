@@ -70,7 +70,7 @@ describe("readModuleMap", () => {
     const request = { profileId: "p1", moduleId: "example/fair-shares", action: Action.LEARNING };
     const map = await readModuleMap(api, views, request);
     expect(map.skillMap.skills[0]?.evidenceCount).toBe(2);
-    expect(map.graph).toEqual({ view: GRAPH, skillTiers: { halves: 1 } });
+    expect(map.graph).toEqual({ view: GRAPH, skillTiers: { halves: 1 }, skillAreas: {} });
     expect(map.manifest).toEqual(MANIFEST);
     // The views come from the cache the second time; the state is asked anew, by an adult too.
     await readModuleMap(api, views, { ...request, action: Action.ADULT });

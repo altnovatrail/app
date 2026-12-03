@@ -58,6 +58,12 @@ export const SUBJECTS: Route = { screen: "subjects", parts: [] };
 export const SKILL_MAP: Route = { screen: "skill-map", parts: [] };
 
 /**
+ * The cognitive map, a place of the row of places: `#/cognitive-map`, every skill of the learner
+ * across the modules connected, by areas. It names no part.
+ */
+export const COGNITIVE_MAP: Route = { screen: "cognitive-map", parts: [] };
+
+/**
  * The lessons of a module, a place of Home: `#/lessons/<module>`, by the module's ID — an ID of
  * content —, opened from the row of its lesson on Home; `#/lessons` alone goes Home.
  */
@@ -80,6 +86,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   TUTOR.screen,
   SUBJECTS.screen,
   SKILL_MAP.screen,
+  COGNITIVE_MAP.screen,
   LESSONS.screen,
   PAPER.screen,
 ]);

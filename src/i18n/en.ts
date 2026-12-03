@@ -381,16 +381,14 @@ export const en = {
   "icon.remove-frame": "Remove the frame",
   "icon.resize-frame": "Resize the frame",
   /**
-   * The row of places of Home, Subjects and the skill map, and the phone's tab bar: its
-   * name, its places, the cognitive map shut until it comes with its "Soon" and its tooltip, and
+   * The row of places of Home, Subjects, the skill map and the cognitive map, and the phone's tab
+   * bar: its name and its places, and
    * For grown-ups; Help is the bar's.
    */
   "nav.title": "Main",
   "nav.home": "Home",
   "nav.subjects": "Subjects",
   "nav.cognitive": "Cognitive map",
-  "nav.soon": "Soon",
-  "nav.cognitive-later": "Cognitive map — comes later",
   /** Home: its title and heading, no pseudonym — the profile's menu has it. */
   "home.screen": "Home",
   /**
@@ -488,9 +486,7 @@ export const en = {
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
   "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
-  "home.dots-skills-hint": "The squares go from mastered to locked.",
-  "home.dots-skills-hint-no-tasks":
-    "The squares go from mastered to locked, then those that need the tutor.",
+  "home.dots-skills-hint": "The squares go by the tiers of the skill map, the first one first.",
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",
@@ -510,9 +506,23 @@ export const en = {
   "home.continue": "Continue",
   /** The tile's eyebrow while it is shut, and the line in place of its step. */
   "home.lesson-soon": "Lesson · Soon",
+  "home.lesson-next": "Lesson · Next",
+  "home.lessons-all-short": "All lessons",
+  "home.lessons-passed": plural({
+    one: "{count} of {total} lessons passed",
+    other: "{count} of {total} lessons passed",
+  }),
+  "home.lesson-step-of": "This lesson: step {step} of {steps}",
+  "home.lesson-steps": plural({
+    one: "This lesson: {count} step",
+    other: "This lesson: {count} steps",
+  }),
   "home.lessons-remade": "The lessons are being remade",
   /** What the row of the lesson leads to, said beside its name: the page of the module's lessons. */
   "home.lessons-all": "Every lesson of {module}",
+  "home.cells-choice": "What the squares show",
+  "home.cells-skills": "Skills",
+  "home.cells-lessons": "Lessons",
   /** The tile of a module's tasks: its eyebrow, while the tutor chooses their skill and once the learner has. */
   "home.tasks": "Tasks",
   "home.tasks-own": "Tasks · your skill",
@@ -534,9 +544,7 @@ export const en = {
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
   "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
-  /** Above "Tasks from my paper": what the half of the card opens. */
-  "home.camera": "Camera",
-  /** The button of "Tasks from my paper" that takes a photo or a scan of the device. */
+  /** The button of "Tasks from my paper", its icon alone, that takes a photo or a scan of the device. */
   "home.file": "From a file",
   /** The heading of a module's lessons, from the row of its lesson on Home. */
   "lessons.screen": "Lessons of the module",
@@ -577,7 +585,7 @@ export const en = {
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
   "subjects.paper": "Tasks from my paper",
   /** Under its heading: what the card does, the mockup's line. */
-  "subjects.paper-sub": "Take a photo of a page, pick the tasks, and start solving",
+  "subjects.paper-sub": "Take a photo of a page and solve its tasks",
   /** The button of "Tasks from my paper": it opens the camera. */
   "subjects.paper-open": "Open camera",
   /** On a module's card under its bar: of its skills with a verdict, how many are mastered. */
@@ -743,6 +751,10 @@ export const en = {
   /** Begins the same task again: a template may give another instance. */
   "task.again": "Try it again",
   "task.home": "Back to Home",
+  /** Back from a task the cognitive map began: it leads to the map. */
+  "task.map": "Back to the map",
+  /** The item of the goal for the tutor a task leads to, after "Task of the module". */
+  "task.goal-sign": "Goal {n} · {item}",
   /** Why the task is over, below "This task is already over". */
   "task.closed-correct": "It was answered correctly",
   "task.closed-solution-shown": "Its solution was shown",
@@ -855,6 +867,139 @@ export const en = {
   "next.task": "Next task",
   /** The engine chose nothing: no module connected has more to give now. */
   "next.nothing": "There is nothing more to offer for now",
+  /**
+   * The warning before a choice of the engine while a task is open outside a lesson: the choice
+   * closes it for good. Its question, its line and the button that goes on.
+   */
+  "next.leave-title": "Start a new task?",
+  "next.leave-line": "The task you began closes, and you can't go back to it",
+  "next.leave-start": "Start",
+  /**
+   * The cognitive map (its heading is the place's name): the name of its tabs and each tab, the
+   * two that come later shut with "Soon".
+   */
+  "cognitive.tabs": "The map's view",
+  "cognitive.tab-skills": "Skills",
+  "cognitive.tab-progress": "Progress",
+  "cognitive.tab-portrait": "Portrait",
+  "cognitive.soon": "Soon",
+  /**
+   * The line under the heading, its parts joined by " · ": the skills with a verdict mastered of
+   * all of them, those mastered this month, those whose review is due.
+   */
+  "cognitive.mastered": "{mastered} of {graded} mastered",
+  "cognitive.gain": "+{count} this month",
+  "cognitive.due": plural({ one: "{count} due for review", other: "{count} due for review" }),
+  /**
+   * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
+   * button shows (WCAG 2.5.3); then the marks after the states of the skills.
+   */
+  "cognitive.legend": "What the colours and marks mean",
+  "cognitive.legend-open": "What do the colours and marks mean?",
+  "cognitive.legend-goal-area": "An area in the goal, and its place",
+  "cognitive.legend-goal-skill": "A skill in the goal",
+  "cognitive.legend-path": "To master on the way to the goal",
+  "cognitive.legend-anchor": "An anchor skill, shared by subjects",
+  "cognitive.legend-gap": "A gap — the next tier: the skills after it build on those before",
+  /** The key under the map: its name and each mark's word. */
+  "cognitive.key": "Key",
+  "cognitive.key-skill": "a skill",
+  "cognitive.key-gap": "a gap — the next tier",
+  "cognitive.key-goal-area": "an area in the goal",
+  "cognitive.key-goal-skill": "a skill in the goal",
+  "cognitive.key-path": "the path to the goal",
+  "cognitive.key-anchor": "an anchor skill",
+  /** The map of a profile with no subject connected, and the way to Subjects. */
+  "cognitive.empty-title": "No subjects yet",
+  "cognitive.empty-text":
+    "The map gathers the skills of every subject this profile learns, by areas — logic, numbers, words and more —, and shows how they grow week by week. Connect a subject in Subjects, and its skills come here",
+  "cognitive.empty-open": "Open Subjects",
+  /** The map of a profile whose subjects connected have nothing on it, none of them named. */
+  "cognitive.none-title": "No skills on the map yet",
+  "cognitive.none-text":
+    "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
+  /**
+   * The goal for the tutor over the map: its name, an item's number for a screen reader, how far an
+   * area or a skill is, why an item leads to no skill now, the line with no goal, the button that
+   * opens the sheet, and on the phone the first skill toward the goal.
+   */
+  "cognitive.goal": "Goal for the tutor",
+  "cognitive.goal-item": "Goal {n}",
+  "cognitive.goal-of": "{mastered} of {graded}",
+  "cognitive.goal-steps": plural({ one: "{count} step", other: "{count} steps" }),
+  "cognitive.goal-no-skill": "{cause} · no skill now",
+  "cognitive.cause-mastered": "mastered",
+  "cognitive.cause-all-mastered": "all mastered",
+  "cognitive.cause-needs-tutor": "needs the tutor",
+  "cognitive.cause-out-of-reach": "nothing within reach",
+  "cognitive.goal-none": "No goal — the tutor leads every subject evenly",
+  "cognitive.goal-change": "Change",
+  "cognitive.goal-set": "Set a goal",
+  "cognitive.next": "Next:",
+  "cognitive.next-even": "Every subject evenly",
+  "cognitive.next-failed": "not loaded",
+  /**
+   * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
+   * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
+   */
+  "cognitive.next-button": "Next",
+  "cognitive.next-title": "Next from the tutor",
+  "cognitive.next-by": "By the goal: {items}",
+  "cognitive.next-nothing": "No skill leads to the goal now: the tutor leads every subject evenly",
+  "cognitive.next-start": "Start",
+  "cognitive.next-note-goal":
+    "Start chooses across all subjects and may begin with another skill. Reviews and probes come in their own time",
+  "cognitive.next-note-even":
+    "Start chooses across all subjects. Reviews and probes come in their own time",
+  /** A change of the goal from a skill's window that did not go through, over the map. */
+  "cognitive.goal-failed": "The goal was not saved",
+  "cognitive.goal-saving": "Saving the goal…",
+  /**
+   * The goal's sheet: what it is for; the items of the draft, each its kind and how far, the buttons
+   * of its row and why it leads to no skill now; the areas as toggles; the search of a skill and
+   * what it found; the preview of the draft; Remove goal.
+   */
+  "cognitive.sheet-sub":
+    "What to develop first: up to three items, areas or skills. The higher, the more it counts",
+  "cognitive.sheet-count": "In the goal · {count} of 3",
+  "cognitive.sheet-empty":
+    "Empty — the tutor leads every subject evenly. Choose an area or a skill below",
+  "cognitive.sheet-area": "Area · {mastered} of {graded} mastered",
+  "cognitive.sheet-skill": "Skill · {area} · {how}",
+  "cognitive.sheet-skill-alone": "Skill · {how}",
+  "cognitive.steps-to": plural({ one: "{count} step to it", other: "{count} steps to it" }),
+  "cognitive.sheet-why": "Leads to no skill now: its turn goes to the next item",
+  "cognitive.goal-up": "Move up",
+  "cognitive.goal-down": "Move down",
+  "cognitive.goal-remove": "Remove from the goal",
+  "cognitive.sheet-areas": "Areas",
+  "cognitive.area-mastered": "mastered",
+  "cognitive.sheet-search": "A skill ★",
+  "cognitive.sheet-search-hint": "Find a skill, such as “fractions”",
+  "cognitive.found-examples": "For example — a few steps from what is mastered",
+  "cognitive.found-found": "Found",
+  "cognitive.found-nothing": "Nothing found",
+  "cognitive.found-in-goal": "Already in the goal",
+  "cognitive.found-mastered": "Mastered already",
+  "cognitive.found-needs-tutor": "Needs the tutor: no goal",
+  "cognitive.found-by-criteria": "Feedback by criteria: no goal",
+  "cognitive.found-not-assessed": "Not assessed: no goal",
+  "cognitive.offer": "{area} · {how}",
+  "cognitive.add": "Add",
+  "cognitive.add-label": "Add the skill “{skill}” to the goal",
+  "cognitive.preview": "The tutor will start with",
+  "cognitive.preview-sub": "Changes as you choose",
+  "cognitive.preview-item": "Goal {n} · {module}",
+  "cognitive.preview-empty":
+    "With no goal the tutor leads every subject evenly: no skill comes first",
+  "cognitive.preview-nothing":
+    "No skill leads to this goal now: the tutor will lead every subject evenly",
+  "cognitive.preview-skip-one": "Goal {n} leads to no skill now: its turn goes to the next item",
+  "cognitive.preview-skip-many":
+    "Goals {items} lead to no skill now: their turns go to the next item",
+  "cognitive.turns":
+    "Two tasks of three lead to the goal, the third goes to the subjects in turn; a subject new to the profile first finds its level",
+  "cognitive.remove-goal": "Remove goal",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */
@@ -1287,9 +1432,13 @@ export const en = {
   "paper.tasks-open": "Tasks, {n} / {total}",
   /** At the list's head: back to the page, to pick more of its tasks. */
   "paper.add": "Add",
-  /** The button on the card "Tasks from my paper" that opens the profile's pages from paper kept on the device, and its pop-over's heading. */
-  "paper.history": "History",
+  /** The button on the card "Tasks from my paper", its icon alone, that opens the profile's pages from paper kept on the device, and its pop-over's heading. */
   "paper.pages": "Solving history",
+  /** The button's description: the number on its corner. */
+  "paper.pages-count": plural({
+    one: "{count} page kept",
+    other: "{count} pages kept",
+  }),
   /** Beside the heading of its pop-over. */
   "paper.pages-here": "on this device",
   /** A page in it: when it was photographed, and how many tasks were begun on it. */

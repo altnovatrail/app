@@ -14,14 +14,14 @@ import type { Api } from "../api/client.ts";
 import type { OpenViews } from "../packages/views.ts";
 import { readModuleMap } from "../skills/map.ts";
 import type { ModuleCard, SkillPicks } from "./modules.ts";
-import { countsOf, dotsOf, noTasksOf, picksOf, type SkillCounts, type SkillDot } from "./states.ts";
+import { countsOf, type DotTier, dotsOf, noTasksOf, picksOf, type SkillCounts } from "./states.ts";
 
 /** What a card shows of a module's skills: their counts, and the choice of its task skill. */
 export interface Counted {
   readonly counts: SkillCounts;
   readonly picks: SkillPicks;
-  /** The skills in the order of their squares, which the legend names under the pointer. */
-  readonly dots: readonly SkillDot[];
+  /** The skills by tier, in the order of their cells, which the legend names under the pointer. */
+  readonly dots: readonly DotTier[];
 }
 
 /** The counts of a module's skills and the choice of its task skill, or none with no map to count. */
@@ -44,7 +44,7 @@ export async function countsOfModule(
       map.graph.skillTiers,
       noTasksOf(map.graph.view, map.skillMap),
     ),
-    dots: dotsOf(map.graph.view, statuses),
+    dots: dotsOf(map.graph.view, statuses, map.graph.skillTiers),
   };
 }
 

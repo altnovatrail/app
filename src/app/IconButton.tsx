@@ -1,6 +1,6 @@
 // A button that shows its icon alone: only the buttons of spec's closed list, each
 // with its caption as its accessible name and a tooltip of the same words (Tooltip.tsx).
-import type { ComponentProps, FocusEvent, Ref } from "react";
+import type { ComponentProps, FocusEvent, ReactNode, Ref } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key } from "../i18n/words.ts";
 import { Icon } from "./Icon.tsx";
@@ -46,6 +46,14 @@ export const CAPTIONLESS = {
   // is on; and the delete key of the grown-ups' PIN it asks.
   "grown-up": { icon: "grown-up", word: "grown.mode" },
   "pin-delete": { icon: "pin-delete", word: "grown.pin-delete" },
+  // On Home's "Tasks from my paper", beside "Open camera": a photo or a scan of the device, and the
+  // solving history, whose mark counts the pages kept.
+  "from-file": { icon: "from-file", word: "home.file" },
+  "solving-history": { icon: "history", word: "paper.pages" },
+  // A row of the goal's sheet of the cognitive map: the item up, down, and out of the goal.
+  "goal-up": { icon: "goal-up", word: "cognitive.goal-up" },
+  "goal-down": { icon: "goal-down", word: "cognitive.goal-down" },
+  "goal-remove": { icon: "close", word: "cognitive.goal-remove" },
 } as const satisfies Record<string, { icon: IconValue | undefined; word: Key }>;
 
 /** A button of the closed list. */
@@ -54,12 +62,13 @@ export type Captionless = keyof typeof CAPTIONLESS;
 /**
  * The captions a button of the list takes in place of its own, each for its button alone, where they
  * name where it goes: back in a lesson is "Leave the lesson", as the mockup's, back from a
- * task "Back to Home", the one way home, the section for adults' close "Close the settings", and a
- * legal page's back "Back to the list".
+ * task "Back to Home", or "Back to the map" from a task the cognitive map began, the section for
+ * adults' close "Close the settings", and a legal page's back "Back to the list".
  */
 export const INSTEAD = {
   "lesson.leave": "back",
   "task.home": "back",
+  "task.map": "back",
   "adults.close": "close",
   "legal.back": "back",
 } as const satisfies Partial<Record<Key, Captionless>>;
@@ -82,12 +91,18 @@ export interface IconButtonProps<V extends Captionless = Captionless>
   readonly ref?: Ref<HTMLButtonElement>;
   /** Its caption in place of the list's, one of INSTEAD for this button. */
   readonly caption?: InsteadOf<V>;
+  /**
+   * What stands on the icon's corner, hidden from assistive technology, which hears it in the
+   * button's description instead: the number of pages the solving history keeps.
+   */
+  readonly mark?: ReactNode;
 }
 
 export function IconButton<V extends Captionless>({
   value,
   chosen = false,
   caption: named,
+  mark,
   className,
   onFocus,
   onBlur,
@@ -125,6 +140,7 @@ export function IconButton<V extends Captionless>({
       ) : (
         <Icon value={icon} chosen={chosen} />
       )}
+      {mark}
     </button>,
   );
 }

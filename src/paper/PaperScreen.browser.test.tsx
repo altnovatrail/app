@@ -2081,7 +2081,7 @@ it("keeps the page and its work in the profile's history, and opens it again fro
   cleanup();
 
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   await waitFor(() => expect(sheet().history).toHaveLength(1));
@@ -2100,7 +2100,7 @@ it("keeps the first page of a profile that has begun nothing on this device", as
   });
   cleanup();
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   expect(await screen.findByRole("button", { name: /· 2 tasks$/ })).toBeVisible();
   history.replaceState(null, "", location.pathname);
 });
@@ -2141,7 +2141,7 @@ it("marks a task solved in the list of a page opened again, and solves it again 
     began: () => ({ attemptIds: ["b1"] }),
     checked: () => ({ items: [], solved: {} }),
   });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   expect(screen.queryByText("Read: 85")).toBeNull();
@@ -2187,7 +2187,7 @@ it("says a page of the history is gone when the device keeps it no more, and lis
 
   vi.spyOn(Profile.prototype, "page").mockResolvedValue(undefined);
   await renderCamera({ device });
-  await userEvent.click(await screen.findByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(screen.getByText("This page isn't on this device any more")).toBeVisible();
@@ -2657,13 +2657,23 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
   sheet().dispatchEvent(
     new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
   );
+  // The free sheet the element measured beyond the crop goes with the request.
+  const element = sheet();
+  const exported = element.exportForDrawing.bind(element);
+  element.exportForDrawing = async (cover) => ({
+    ...(await exported(cover)),
+    free: { below: { from: 900, to: 2400 } },
+  });
   await userEvent.click(screen.getByRole("button", { name: "Ask" }));
   await grownOn();
   const field = tutorPanel().getByRole("textbox", { name: "Your question about the task" });
   await userEvent.type(field, "Strike out the first line{Enter}");
-  expect(await tutorPanel().findByText("Done: line 1 struck out in red.", {}, SLOW)).toBeVisible();
+  await waitFor(() => expect(grownAsks).toHaveLength(1), SLOW);
   expect(grownAsks[0]?.strokes.map((stroke) => stroke.id)).toEqual([1]);
   expect(grownAsks[0]?.pixelsPerMm).toBeGreaterThan(0);
+  expect(grownAsks[0]?.freeBelow).toMatchObject({ from: 900, to: 2400 });
+  expect(grownAsks[0]?.freeRight).toBeUndefined();
+  expect(await tutorPanel().findByText("Done: line 1 struck out in red.", {}, SLOW)).toBeVisible();
   const last = sheet().history.at(-1);
   expect(last?.kind).toBe("tutor");
   if (last?.kind !== "tutor") throw new Error("no act of the tutor");

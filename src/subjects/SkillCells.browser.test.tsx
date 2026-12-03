@@ -1,0 +1,110 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import "../theme/theme.css";
+import { inLanguage } from "../test/language.tsx";
+import { SkillCells } from "./SkillCells.tsx";
+import type { DotTier, SkillStatus } from "./states.ts";
+
+/** A tier of `n` skills, the first `done` of them mastered and the rest locked. */
+const tier = (t: number, name: string, n: number, done: number): DotTier => ({
+  tier: t,
+  name,
+  dots: Array.from({ length: n }, (_, i) => ({
+    title: `${name} ${i + 1}`,
+    status: (i < done ? "mastered" : "locked") as SkillStatus,
+  })),
+});
+
+/** Grade 1 as it grows: 10 foundations, 13 rules and 7 hard problems. */
+const GRADE_1 = [
+  tier(1, "Foundations", 10, 4),
+  tier(2, "Rules", 13, 1),
+  tier(3, "Hard problems", 7, 0),
+];
+
+function cellsIn(width: number, tiers: readonly DotTier[]) {
+  const { container } = render(
+    inLanguage(
+      <div style={{ width: `${width}px` }}>
+        <SkillCells tiers={tiers} />
+      </div>,
+    ),
+  );
+  const box = container.firstElementChild as HTMLElement;
+  return { box, cells: box.querySelector(".nt-cells") as HTMLElement };
+}
+
+describe("the cells of a module's skills by tier", () => {
+  it("stand in one line while they fit, each tier's name and count under its cells", () => {
+    const { cells } = cellsIn(900, [tier(1, "Foundations", 5, 4), tier(2, "Rules", 11, 1)]);
+    expect(cells.dataset.layout).toBe("line");
+    const [first] = [...cells.querySelectorAll<HTMLElement>(".nt-cells-tier")];
+    const name = first?.querySelector(".nt-cells-name") as HTMLElement;
+    const row = first?.querySelector(".nt-cells-row") as HTMLElement;
+    expect(name.getBoundingClientRect().top).toBeGreaterThan(row.getBoundingClientRect().bottom);
+    expect(name).toHaveTextContent("Foundations4/5");
+    // "Foundations · 4/5": the dot is the line's own.
+    const count = name.querySelector(".nt-cells-count") as Element;
+    expect(getComputedStyle(count, "::before").content).toBe('"· "');
+  });
+
+  it("take a line a tier where one line does not fit, the names in a column at their start", async () => {
+    const { cells } = cellsIn(776, GRADE_1);
+    await vi.waitFor(() => expect(cells.dataset.layout).toBe("rows"));
+    const names = [...cells.querySelectorAll<HTMLElement>(".nt-cells-name")];
+    const rows = [...cells.querySelectorAll<HTMLElement>(".nt-cells-row")];
+    // Each tier's cells start after the widest name, level with its own name.
+    const starts = rows.map((row) => Math.round(row.getBoundingClientRect().left));
+    expect(new Set(starts).size).toBe(1);
+    for (const [i, name] of names.entries()) {
+      expect(Math.round(name.getBoundingClientRect().top)).toBe(
+        Math.round((rows[i] as HTMLElement).getBoundingClientRect().top),
+      );
+      expect(name.getBoundingClientRect().right).toBeLessThan(starts[0] as number);
+    }
+    expect(names[1]).toHaveTextContent("Rules1/13");
+    // No cell goes past the card's edge: a long tier wraps under itself.
+    const right = cells.getBoundingClientRect().right;
+    for (const cell of cells.querySelectorAll(".nt-cell")) {
+      expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(right + 0.5);
+    }
+  });
+
+  it("take their one line back when the card grows, and lose it again when it shrinks", async () => {
+    const { box, cells } = cellsIn(600, GRADE_1);
+    await vi.waitFor(() => expect(cells.dataset.layout).toBe("rows"));
+    box.style.width = "1400px";
+    await vi.waitFor(() => expect(cells.dataset.layout).toBe("line"));
+    box.style.width = "600px";
+    await vi.waitFor(() => expect(cells.dataset.layout).toBe("rows"));
+  });
+
+  it("only wrap where no tier names them", () => {
+    const { cells } = cellsIn(200, [{ dots: GRADE_1[0]?.dots ?? [] }]);
+    expect(cells.dataset.layout).toBe("wrap");
+    expect(cells.querySelector(".nt-cells-name")).toBeNull();
+    expect(cells.getBoundingClientRect().width).toBeLessThanOrEqual(200);
+  });
+
+  it("draws each state's icon, and none for a skill not assessed", () => {
+    const states = [
+      "mastered",
+      "time-to-review",
+      "in-progress",
+      "ready-to-start",
+      "locked",
+      "no-tasks",
+      "feedback-by-criteria",
+      "not-assessed",
+    ] as const;
+    const { cells } = cellsIn(900, [
+      { tier: 1, dots: states.map((status) => ({ title: status, status })) },
+    ]);
+    const drawn = [...cells.querySelectorAll(".nt-cell")].map(
+      (cell) => cell.querySelector("svg") !== null,
+    );
+    expect(drawn).toEqual([true, true, true, true, true, true, true, false]);
+    // A tier the graph does not name goes by its number; its count is of the six with a verdict.
+    expect(cells.querySelector(".nt-cells-name")).toHaveTextContent("Tier 12/6");
+  });
+});

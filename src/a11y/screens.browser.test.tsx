@@ -3,6 +3,7 @@
 // 44 × 44 CSS px, no sideways scroll and no text cut. Each screen is found by its role and name.
 import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
+import "@altnovatrail/skill-map/mosaic";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -53,6 +54,8 @@ import {
   StorageGone,
   Unconfigured,
 } from "../boot/Screens.tsx";
+import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
+import { areaItem, skillItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS, wordsOf } from "../i18n/words.ts";
 import { LegalPages } from "../legal/LegalPages.tsx";
@@ -725,6 +728,57 @@ const MAP_API = {
   },
 } as unknown as Api;
 
+/** The views of the module's map, with the area of each skill, as the cognitive map reads them. */
+const AREAS_MAPPED = {
+  views: {
+    ...MAPPED.views,
+    areaGraph: async (digest: string) => ({
+      ...(await MAPPED.views.get(digest, "skill-graph")),
+      skillAreas: { counting: "numbers", halves: "logic" },
+    }),
+  },
+} as unknown as Packages;
+
+/**
+ * An api of a profile with one module on the cognitive map, with none connected, or with one
+ * connected and none on the map.
+ */
+function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
+  return {
+    module: {
+      listConnectedModules: async () => ({
+        modules: profile === "none" ? [] : [{ moduleId: "novatrail/gone", packageDigest: "" }],
+      }),
+    },
+    progress: {
+      getCognitiveMap: async () =>
+        profile === "map"
+          ? {
+              modules: [
+                {
+                  moduleId: "example/fair-shares",
+                  packageDigest: D1,
+                  skills: [{ skill: "counting", evidenceCount: 6, masteryBand: "b1" }],
+                },
+              ],
+              windowStart: { masteredSkills: [] },
+            }
+          : { modules: [] },
+    },
+    learning: {
+      previewGoal: async () => ({
+        skills: [
+          {
+            skill: "example/fair-shares/skill/halves",
+            moduleId: "example/fair-shares",
+            goalItem: 2,
+          },
+        ],
+      }),
+    },
+  } as unknown as Api;
+}
+
 /** The photo of a page on the pick screen: a white picture, synthetic. */
 const PAGE_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fff"/></svg>')}`;
 
@@ -873,6 +927,8 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     step: 2,
                     segments: 6,
                     open: true,
+                    passed: 1,
+                    lessons: 8,
                   },
                 },
                 {
@@ -1457,6 +1513,103 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         .find((tile) => tile.textContent?.startsWith("Counting"))
         ?.click();
       await vi.waitFor(() => expect(root.querySelector("button.practise")).not.toBeNull());
+    },
+  ],
+  [
+    "the cognitive map, its legend open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector("novatrail-skill-mosaic")?.shadowRoot?.querySelector("button.tap"),
+        ).toBeTruthy(),
+      );
+      document.querySelector<HTMLButtonElement>("button.nt-cog-q")?.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-legend[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, its goal's sheet open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={[areaItem("numbers"), skillItem("example/fair-shares/skill/halves")]}
+            owner
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      const change = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>("button.nt-goal-change");
+        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no goal yet");
+        return found;
+      });
+      change.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector(".nt-goal-preview .nt-goal-qi-n")).not.toBeNull(),
+      );
+    },
+  ],
+  ...[[areaItem("numbers")], []].map((goal): [string, () => ReactNode, () => Promise<void>] => [
+    `the cognitive map, its Next open ${goal.length === 0 ? "with no goal" : "with a goal"}`,
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={goal} owner />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      const next = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(
+          "button.nt-cog-next, button.nt-goal-next",
+        );
+        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no Next yet");
+        return found;
+      });
+      next.click();
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector("dialog.nt-cog-queue[open] :is(.nt-goal-qi-n, .nt-goal-empty)"),
+        ).not.toBeNull(),
+      );
+    },
+  ]),
+  [
+    "the cognitive map with no subject connected",
+    () => (
+      <ApiProvider value={cognitiveApi("none")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelector(".nt-cog-empty")).not.toBeNull());
+    },
+  ],
+  [
+    "the cognitive map with subjects connected and none on it",
+    () => (
+      <ApiProvider value={cognitiveApi("fell-out")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelector(".nt-cog-empty")).not.toBeNull());
     },
   ],
   [

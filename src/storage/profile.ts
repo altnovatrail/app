@@ -16,6 +16,7 @@ import type {
   TracingState,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
+import type { AttemptOrigin } from "../next/origin.ts";
 import { type Frame, isFrame } from "../paper/frame.ts";
 import { type Connection, type Key, type Transaction, within } from "./backend.ts";
 import type { Device } from "./device.ts";
@@ -49,6 +50,8 @@ export interface Attempt {
    * kept, drawn at the widest.
    */
   readonly statementWidth?: number;
+  /** How it began, where this tab began it: Back, Next task and the goal's item on its sign. */
+  readonly origin?: AttemptOrigin;
   readonly changedAt: number;
 }
 
@@ -349,6 +352,14 @@ export class Profile {
     return this.save(ATTEMPT_STORES, async (tx) => {
       await eraseAttempt(tx, attempt.attemptId);
       await tx.put("attempts", attempt.attemptId, { ...attempt, changedAt: this.now() });
+      return "saved";
+    });
+  }
+
+  /** How the attempt began, as it goes on now. */
+  keepOrigin(attemptId: string, origin: AttemptOrigin): Promise<Saved> {
+    return this.save(["attempts"], async (tx) => {
+      await this.touch(tx, attemptId, { origin });
       return "saved";
     });
   }

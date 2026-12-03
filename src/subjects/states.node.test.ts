@@ -9,6 +9,7 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
   countsOf,
+  doneOf,
   dotsOf,
   judged,
   noTasksOf,
@@ -134,10 +135,10 @@ describe("the states of a module's skills", () => {
         ["posts-and-gaps", "no-tasks"],
         ["taking-turns", "ready-to-start"],
       ]);
-      expect(dotsOf(graph, statuses).map((dot) => dot.status)).toEqual([
+      expect(dotsOf(graph, statuses, {}).flatMap((t) => t.dots.map((dot) => dot.status))).toEqual([
         "mastered",
-        "ready-to-start",
         "no-tasks",
+        "ready-to-start",
       ]);
     });
 
@@ -223,23 +224,45 @@ describe("the skills the choice of a module's task skill offers", () => {
   });
 });
 
-describe("the skills in the order of their squares", () => {
-  it("names each by its title, by the legend's states and marks, one the graph has not by its ID", () => {
+describe("the skills in the order of their cells", () => {
+  it("groups them by tier, named as the graph names its tiers, those without one last", () => {
     const graph = {
-      tiers: [],
-      skills: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" } },
+      tiers: ["Foundations", "Rules"],
+      skills: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" }, d: { title: "D" } },
     } as unknown as Parameters<typeof dotsOf>[0];
     const statuses = new Map<string, SkillStatus>([
       ["a", "locked"],
       ["b", "mastered"],
       ["gone", "not-assessed"],
-      ["c", "mastered"],
+      ["c", "time-to-review"],
+      ["d", "in-progress"],
+      ["odd", "unknown" as SkillStatus],
     ]);
-    expect(dotsOf(graph, statuses)).toEqual([
-      { title: "B", status: "mastered" },
-      { title: "C", status: "mastered" },
-      { title: "A", status: "locked" },
-      { title: "gone", status: "not-assessed" },
+    const tiers = { a: 2, b: 1, c: 2, d: 3 };
+    expect(dotsOf(graph, statuses, tiers)).toEqual([
+      { tier: 1, name: "Foundations", dots: [{ title: "B", status: "mastered" }] },
+      {
+        tier: 2,
+        name: "Rules",
+        dots: [
+          { title: "A", status: "locked" },
+          { title: "C", status: "time-to-review" },
+        ],
+      },
+      // The format names fewer tiers than it numbers: this one goes by its number.
+      { tier: 3, dots: [{ title: "D", status: "in-progress" }] },
+      { dots: [{ title: "gone", status: "not-assessed" }] },
     ]);
+  });
+
+  it("counts a tier's mastered, those to review among them, of those with a verdict", () => {
+    expect(
+      doneOf([
+        { title: "A", status: "mastered" },
+        { title: "B", status: "time-to-review" },
+        { title: "C", status: "locked" },
+        { title: "D", status: "feedback-by-criteria" },
+      ]),
+    ).toEqual({ done: 2, judged: 3 });
   });
 });

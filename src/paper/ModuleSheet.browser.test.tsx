@@ -6,9 +6,11 @@
 // Check after Correct on a written answer, the pill of the task skill, the
 // module's own hint, no question field but in grown-up mode, and grown-up mode on its attempt; an
 // essay on a lined sheet, its strokes by SubmitEssay, its feedback in the panel, Done with the
-// criteria of its rubric and Next task — with api on connect-es's router and the storage on the
-// device's memory.
+// criteria of its rubric and Next task; a task begun on the cognitive map, its way back to the map,
+// Next task across the modules and the goal's item on its heading — with api on connect-es's
+// router and the storage on the device's memory.
 import "@altnovatrail/canvas";
+import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -26,6 +28,7 @@ import {
 import {
   Cause,
   ChoiceKind,
+  type GoalItem,
   LimitCause,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -40,18 +43,23 @@ import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progre
 import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { formatHash } from "../app/hash.ts";
+import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
+import { areaItem } from "../cognitive/goal.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
+import { type AttemptOrigin, originOf } from "../next/origin.ts";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
@@ -165,15 +173,31 @@ interface Setup {
   /** The language of the interface: English. */
   readonly language?: Language;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
-  readonly kept?: { readonly statementWidth?: number };
+  readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
+  /** The goal for the tutor of the learner's profile, as the session holds it; with none, no session. */
+  readonly goal?: readonly GoalItem[];
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
+}
+
+/** The session of the learner whose profile has the goal given. */
+function sessionOf(goal: readonly GoalItem[]) {
+  return {
+    learner: create(ProfileSchema, { profileId: "p1", owner: true, goal: { items: [...goal] } }),
+    switchLearner: () => {},
+    signOut: () => {},
+    openLegal: () => {},
+    onSaved: () => {},
+    onFailed: () => {},
+  };
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
 function Pressed() {
   const { begin } = useTaskOpening();
-  useEffect(() => begin(), [begin]);
+  useEffect(() => {
+    begin();
+  }, [begin]);
   return null;
 }
 
@@ -366,19 +390,26 @@ async function renderSheet(setup: Setup = {}) {
   };
   const attempts: (string | undefined)[] = [];
   const language = setup.language ?? "en";
+  const taskOf = () => (
+    <Task
+      profileId="p1"
+      attemptId="a1"
+      device={device}
+      adult={setup.adult ?? false}
+      onAttempt={(id) => attempts.push(id)}
+    />
+  );
   const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
             {setup.undrawn ? <Pressed /> : null}
-            <Task
-              profileId="p1"
-              attemptId="a1"
-              device={device}
-              adult={setup.adult ?? false}
-              onAttempt={(id) => attempts.push(id)}
-            />
+            {setup.goal === undefined ? (
+              taskOf()
+            ) : (
+              <LearnerProvider value={sessionOf(setup.goal)}>{taskOf()}</LearnerProvider>
+            )}
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
@@ -388,7 +419,11 @@ async function renderSheet(setup: Setup = {}) {
   if (setup.undrawn) {
     await screen.findByRole("button", { name: WORDS[language].text("boot.retry") }, SLOW);
   } else {
-    await screen.findByRole("heading", { name: WORDS[language].text("paper.module-task") }, SLOW);
+    await screen.findByRole(
+      "heading",
+      { name: new RegExp(`^${WORDS[language].text("paper.module-task")}`) },
+      SLOW,
+    );
   }
   // A tap comes at once, with no press of the browser, and the effects of the render that drew the
   // sheet would otherwise run after it — late under load, in WebKit — and put away what the tap
@@ -1157,4 +1192,118 @@ it("says why Next task failed to begin the engine's task, and why the skill was 
   // The note goes as the choice is asked, and comes back with its refusal.
   expect(await screen.findByText(REFUSED)).toBeVisible();
   expect(pill).toHaveTextContent("The tutor picks");
+});
+
+/** The answer of a Check that solves the task, and what comes next, if anything. */
+function solvedWith(next?: MessageInitShape<typeof SubmitWorkResponseSchema>["next"]) {
+  return () => ({
+    solved: {},
+    items: [
+      {
+        verdict: "correct",
+        answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict: "correct", value: "December" }],
+      },
+    ],
+    ...(next === undefined ? {} : { next }),
+  });
+}
+
+it("names on its heading the item of the goal it leads to, by its number in the goal now", async () => {
+  await renderSheet({
+    kept: { origin: { map: true, across: true, goal: { kind: "area", value: "logic" } } },
+    goal: [areaItem("numbers"), areaItem("logic")],
+  });
+  expect(
+    screen.getByRole("heading", {
+      level: 1,
+      name: "Task of the module · Goal 2 · Logic and reasoning",
+    }),
+  ).toBeInTheDocument();
+  expect(sheet().paper?.goal).toBe("Goal 2 · Logic and reasoning");
+});
+
+it("names the item alone once the goal holds it no more", async () => {
+  await renderSheet({
+    kept: { origin: { map: true, across: true, goal: { kind: "area", value: "logic" } } },
+    goal: [areaItem("numbers")],
+  });
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Task of the module · Logic and reasoning" }),
+  ).toBeInTheDocument();
+  expect(sheet().paper?.goal).toBe("Logic and reasoning");
+});
+
+it("names no item on a task its choice did not lead to the goal, and goes Back Home", async () => {
+  await renderSheet({ goal: [areaItem("logic")] });
+  expect(screen.getByRole("heading", { level: 1, name: "Task of the module" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Back to Home" })).toBeVisible();
+  expect(sheet().paper?.goal).toBeUndefined();
+});
+
+it("leads Back to the cognitive map from a task the map began", async () => {
+  await renderSheet({ kept: { origin: { map: true } } });
+  await userEvent.click(screen.getByRole("button", { name: "Back to the map" }));
+  expect(window.location.hash).toBe(formatHash(COGNITIVE_MAP));
+  window.location.hash = "";
+});
+
+it("asks the engine across all the modules after a task chosen so, unless a skill was chosen", async () => {
+  const { chosen } = await renderSheet({
+    kept: { origin: { map: true, across: true } },
+    answer: solvedWith(),
+  });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  await expect.poll(() => chosen.length).toBe(1);
+  expect(chosen[0]?.moduleId).toBe("");
+});
+
+it("asks in the module once a skill is chosen in the pill, and keeps that on the device", async () => {
+  const { chosen, device, skills } = await renderSheet({
+    kept: { origin: { map: true, across: true } },
+    answer: solvedWith(),
+  });
+  await userEvent.click(
+    await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW),
+  );
+  const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+  await userEvent.click(pick.getAllByRole("button", { name: "Months" })[0] as HTMLElement);
+  await waitFor(() => expect(skills).toEqual([`${MODULE}/skill/months`]));
+  // A reload reads the attempt as it goes on now, not across the modules again.
+  await expect
+    .poll(async () => (await (await openProfile(device, "p1"))?.readAttempt("a1"))?.attempt.origin)
+    .toEqual({ map: true });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  await expect.poll(() => chosen.length).toBe(1);
+  expect(chosen[0]?.moduleId).toBe(MODULE);
+});
+
+it("begins the next task as begun from where this one was, toward the item its choice names", async () => {
+  const { begun } = await renderSheet({
+    kept: { origin: { map: true, across: true } },
+    answer: solvedWith({
+      next: {
+        case: "choice",
+        value: {
+          kind: ChoiceKind.TASK,
+          choiceId: "choice-2",
+          goalItem: { item: { case: "skill", value: `${MODULE}/skill/months` } },
+        },
+      },
+    }),
+  });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  await expect.poll(() => begun.length).toBe(1);
+  await expect
+    .poll(() => originOf("a2"))
+    .toEqual({
+      map: true,
+      across: true,
+      goal: { kind: "skill", value: `${MODULE}/skill/months`, title: "Months" },
+    });
 });

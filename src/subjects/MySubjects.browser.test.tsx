@@ -37,7 +37,7 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
@@ -55,8 +55,11 @@ import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
+import { restPointer } from "../test/pointer.ts";
 import { MySubjects } from "./MySubjects.tsx";
 import { CatalogScreen, SubjectsPage } from "./SubjectsPage.tsx";
+
+beforeEach(restPointer);
 
 const MATH = "novatrail/olympiad-math";
 const PHYSICS = "novatrail/physics";
@@ -412,7 +415,10 @@ describe("Home", () => {
     const physics = await card("Физика");
     await userEvent.click(physics.getByRole("button", { name: "Solve", description: "Физика" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(PHYSICS));
-    expect(physics.queryByRole("group")).toBeNull();
+    // No choice of the task skill opened: its one group is the choice of what the squares show.
+    expect(
+      physics.queryAllByRole("group").map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["What the squares show"]);
     expect(await physics.findByText("There is nothing more to offer for now")).toBeVisible();
   });
 
@@ -1046,18 +1052,23 @@ describe("the states of the skills", () => {
     const math = await card("Olympiad maths");
     // On Home the squares are the button of their legend.
     const dots = await math.findByRole("button", { name: ALL_STATES });
-    // A square for each skill in the colour of its state, in the order of the legend.
+    // A cell for each skill in the colour of its state, by tier: Counting, Halves, Days and
+    // cycles and Wording; Patterns; Sums of rows.
     const squares = [...dots.querySelectorAll("i")] as HTMLElement[];
     expect(squares.map((square) => square.dataset.state)).toEqual([
       "mastered",
       "time-to-review",
-      "in-progress",
       "ready-to-start",
-      "locked",
       "feedback-by-criteria",
+      "in-progress",
+      "locked",
     ]);
     expect(getComputedStyle(squares[0] as HTMLElement).backgroundColor).toBe("rgb(48, 161, 78)");
-    expect(getComputedStyle(dots.querySelector(".nt-dots") as Element).columnGap).toBe("2px");
+    expect([...dots.querySelectorAll(".nt-cells-name")].map((n) => n.textContent)).toEqual([
+      "Tier 12/3",
+      "Tier 20/1",
+      "Tier 30/1",
+    ]);
     expect(math.getByText("Adaptive")).toBeVisible();
     expect(math.getByText("2 of 5 mastered")).toBeVisible();
     expect(asked).toContain(`map ${MATH} 1`);
@@ -1337,7 +1348,7 @@ describe("the foot of Home and the task from paper", () => {
     await renderSubjects({}, "ru");
     const region = await screen.findByRole("region", { name: "Задачи с моей бумаги" });
     const paper = within(region);
-    const sub = paper.getByText("Сфотографируйте страницу, выберите задачи и начните решать");
+    const sub = paper.getByText("Сфотографируйте страницу и решайте её задачи");
     expect(sub).toBeVisible();
     expect(getComputedStyle(region).userSelect).toBe("none");
     await userEvent.tripleClick(sub);
@@ -1352,9 +1363,7 @@ describe("the foot of Home and the task from paper", () => {
   it("takes a picture of the device's from a file to the page to pick from, and says one it can't read", async () => {
     await renderSubjects({});
     const paper = within(await screen.findByRole("region", { name: "Tasks from my paper" }));
-    expect(
-      paper.getByText("Take a photo of a page, pick the tasks, and start solving"),
-    ).toBeVisible();
+    expect(paper.getByText("Take a photo of a page and solve its tasks")).toBeVisible();
     expect(paper.getByRole("button", { name: "From a file" })).toBeEnabled();
     const input = document.querySelector<HTMLInputElement>(
       'input[type="file"]',

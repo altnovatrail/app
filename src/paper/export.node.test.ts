@@ -1,8 +1,10 @@
-// The file of a page from paper in the export, by paper.schema.json of the part export/ spec,
-// version 4: its fields, the frames in the order of the page, each task's frame by its place, its
-// history as the canvas gave it, each stroke's style and a cut's pieces too, and
-// the images in base64. The schema itself is not read here: it comes into the tests with the part's
-// release file, as deployment/'s does, once the whole export is written.
+// The file of a page from paper in the export, by paper.schema.json of the part export/ spec: its
+// fields, its format the version of the part whose types it is written by, the
+// frames in the order of the page, each task's frame by its place, its history as the canvas gave
+// it, each stroke's style and a cut's pieces too, and the images in base64. The package ships the
+// part's types, not its schemas, so the schema's rules are held here by hand.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import type { HistoryEvent, PaperSubmission } from "@altnovatrail/spec/canvas";
 import { describe, expect, it } from "vitest";
 import type { KeptPaperTask } from "../storage/profile.ts";
@@ -13,6 +15,21 @@ import { base64, PAPER_FORMAT, paperFile } from "./export.ts";
 const BASE64 = /^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const TIME =
   /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,9})?Z$/;
+
+/**
+ * The version of the part export/ whose types export.ts writes by: the N of the entry point
+ * `./exportvN` of the installed @altnovatrail/spec that it imports.
+ */
+function exportVersion(): number {
+  const source = readFileSync(new URL("./export.ts", import.meta.url), "utf8");
+  const n = /from "@altnovatrail\/spec\/exportv(\d+)"/.exec(source)?.[1];
+  expect(n).toBeDefined();
+  const { exports } = createRequire(import.meta.url)("@altnovatrail/spec/package.json") as {
+    exports: Record<string, unknown>;
+  };
+  expect(Object.keys(exports)).toContain(`./exportv${n}`);
+  return Number(n);
+}
 
 const frame = (ymin: number) => ({ ymin, xmin: 50, ymax: ymin + 100, xmax: 950 });
 const write: HistoryEvent = {
@@ -43,6 +60,15 @@ const task = (n: number, taskId: string, change: Partial<KeptPaperTask> = {}): K
 });
 
 describe("the file of a page from paper", () => {
+  it("is of the version of the part whose types it is written by", async () => {
+    const file = await paperFile("p-1", {
+      page: { pageId: "page-1", takenAt: Date.UTC(2026, 10, 18), frames: [] },
+      photo: { bytes: new Uint8Array([0xff, 0xd8, 0xff]), width: 300, height: 400 },
+      tasks: [],
+    });
+    expect(file.format).toBe(exportVersion());
+  });
+
   it("holds the page as the device keeps it, by the schema's fields", async () => {
     const file = await paperFile("p-1", {
       page: {

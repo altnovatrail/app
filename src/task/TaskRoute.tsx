@@ -25,6 +25,7 @@ import { useStorage } from "../boot/Boot.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { keyFor } from "../i18n/codes.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { type AttemptOrigin, noteOrigin, originOf } from "../next/origin.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { isEssay } from "../paper/essay.ts";
@@ -83,7 +84,7 @@ export function TaskRoute({
 type Read =
   | { readonly status: "loading" }
   | { readonly status: "failed"; readonly failure: Failure }
-  | { readonly status: "closed"; readonly reason: CloseReason }
+  | { readonly status: "closed"; readonly reason: CloseReason; readonly origin?: AttemptOrigin }
   | { readonly status: "ready"; readonly opened: Opened };
 
 export interface TaskProps {
@@ -122,10 +123,21 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         if (closed !== undefined) {
           // A read a retry or StrictMode left behind erases nothing: the one that stays does.
           if (!current) return;
+          // Try it again begins the task anew from where this attempt began.
+          const was = await openProfile(device, profileId)
+            .then((held) => held?.readAttempt(attemptId))
+            .catch(() => undefined);
+          const origin = was?.attempt.origin ?? originOf(attemptId);
           await attemptOver(device, profileId, attemptId, { works });
           if (closed === CloseReason.UNCHECKED) void checks.check();
           onAttempt(undefined);
-          if (current) setRead({ status: "closed", reason: closed });
+          if (current) {
+            setRead({
+              status: "closed",
+              reason: closed,
+              ...(origin === undefined ? {} : { origin }),
+            });
+          }
         } else if (failure.kind === "refused" && failure.cause === Cause.NOT_FOUND) {
           if (!current) return;
           onAttempt(undefined);
@@ -158,8 +170,16 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
       const kept = stored?.attempt.digest === digest ? stored : undefined;
       // The statement's width the attempt began with: its strokes lie on the words drawn so.
       const width = kept === undefined ? statementWidth() : (kept.attempt.statementWidth ?? WIDEST);
+      // How it began: as the device kept it, else as this tab began it a moment ago.
+      const origin = kept?.attempt.origin ?? originOf(attemptId);
       if (profile !== undefined && kept === undefined) {
-        await profile.beginAttempt({ attemptId, digest, task, statementWidth: width });
+        await profile.beginAttempt({
+          attemptId,
+          digest,
+          task,
+          statementWidth: width,
+          ...(origin === undefined ? {} : { origin }),
+        });
       }
       return {
         task,
@@ -169,6 +189,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         profile,
         history: kept?.history ?? [],
         statementWidth: width,
+        ...(origin === undefined ? {} : { origin }),
         options: start.answerOptions,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
@@ -177,7 +198,12 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
     }
   }, [api, views, device, profileId, attemptId, attempt]);
 
-  const again = useAgain(profileId, attemptId, onAttempt);
+  const again = useAgain(
+    profileId,
+    attemptId,
+    onAttempt,
+    read.status === "closed" ? read.origin : undefined,
+  );
   // A task that cannot be drawn ends the wait from Solve; one read, its sheet ends it as drawn.
   const { end } = useTaskOpening();
   const said = read.status === "failed" || read.status === "closed";
@@ -242,6 +268,7 @@ function useAgain(
   profileId: string,
   attemptId: string,
   onAttempt: (attemptId: string | undefined) => void,
+  origin: AttemptOrigin | undefined,
 ) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -263,11 +290,13 @@ function useAgain(
         (answer) => {
           key.current = undefined;
           const next = answer.attempt?.attemptId;
-          if (next !== undefined) onAttempt(next);
+          if (next === undefined) return;
+          if (origin !== undefined) noteOrigin(next, origin);
+          onAttempt(next);
         },
         (reason: unknown) => setFailure(parseFailure(reason)),
       )
       .finally(() => setPending(false));
-  }, [api, holder, profileId, attemptId, onAttempt]);
+  }, [api, holder, profileId, attemptId, onAttempt, origin]);
   return { start, pending, failure };
 }

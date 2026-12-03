@@ -42,6 +42,6 @@ describe("Home while its subjects are read", () => {
       inLanguage(<HomeScreen connected={[{ ...card, skills: counts as never, lesson: null }]} />),
     );
     expect(article.querySelector(".nt-sk")).toBeNull();
-    expect(article.querySelectorAll(".nt-dots i").length).toBe(3);
+    expect(article.querySelectorAll(".nt-cell").length).toBe(3);
   });
 });

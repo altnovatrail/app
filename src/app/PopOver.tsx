@@ -6,7 +6,8 @@
 // mouse or a stylus that stays on its button, as a tooltip does: not modal, in the top layer, the
 // focus where it was, and it closes once the pointer has left both the button and it, or on Escape;
 // a click, or a finger's tap, which has no hover, opens it modal, and a click while it is open on
-// hover makes it modal.
+// hover makes it modal. Given what it hangs beside — the square under the pointer —, it hangs at that
+// square's side from 600 CSS px, and moves as that changes.
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -17,7 +18,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { hang } from "./hang.ts";
+import { beside as besideOf, hang, type Side } from "./hang.ts";
 import { type Captionless, IconButton } from "./IconButton.tsx";
 import { TIP_DELAY_MS, useTooltip } from "./Tooltip.tsx";
 
@@ -46,6 +47,8 @@ export interface PopOverProps {
    * pop-over is open, and its caption its name — Help.
    */
   readonly icon?: Captionless;
+  /** On a button of the closed list, what stands on its icon's corner (`IconButton`'s `mark`). */
+  readonly mark?: ReactNode;
   /**
    * A tooltip of these words on the button where `needed` says its caption does not show: a place
    * of the row of places, from 600 CSS px to 72em.
@@ -77,6 +80,15 @@ export interface PopOverProps {
    * the choice of a module's task skill, as wide as the tile of its tasks.
    */
   readonly fitAnchor?: boolean;
+  /**
+   * What it hangs beside, from 600 CSS px, in place of below its button, and the side asked: the
+   * square under the pointer, whose legend is never over it, and `clear`, CSS px it keeps clear
+   * beyond the square on either side — the next square. It moves when this changes; where neither
+   * side has room, it hangs from its button.
+   */
+  readonly beside?:
+    | { readonly element: Element; readonly side: Side; readonly clear?: number }
+    | undefined;
   /** The pop-over's own class, beside `nt-pop`: a look of its own, as the avatars'. */
   readonly popClassName?: string;
   /**
@@ -99,6 +111,7 @@ export function PopOver({
   caption,
   buttonLabel,
   icon,
+  mark,
   tip,
   className,
   buttonRef,
@@ -112,6 +125,7 @@ export function PopOver({
   onClosed,
   hover = false,
   buttonData,
+  beside,
   children,
 }: PopOverProps) {
   const [open, setOpen] = useState(false);
@@ -149,6 +163,10 @@ export function PopOver({
   held.current = holds;
   const closed = useRef(onClosed);
   closed.current = onClosed;
+  const next = useRef(beside);
+  next.current = beside;
+  // Places it again where it is shown: set while it is open.
+  const again = useRef<(() => void) | undefined>(undefined);
   const close = useCallback(() => {
     if (held.current) return;
     setOpen(false);
@@ -165,15 +183,16 @@ export function PopOver({
     if (before instanceof HTMLElement && before !== document.body)
       before.focus({ preventScroll: true });
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    place(shown, button.current, { anchor, fitAnchor, centred, gap });
-    const grown = placedOnResize(shown, () =>
-      place(shown, button.current, { anchor, fitAnchor, centred, gap }),
-    );
+    const put = () => place(shown, button.current, { anchor, fitAnchor, centred, gap, next });
+    put();
+    again.current = put;
+    const grown = placedOnResize(shown, put);
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
     window.addEventListener("keydown", dismiss);
     return () => {
+      again.current = undefined;
       grown.disconnect();
       window.removeEventListener("keydown", dismiss);
       if (shown.matches(":popover-open")) shown.hidePopover();
@@ -185,12 +204,13 @@ export function PopOver({
     if (!open || hovered || shown === null) return;
     shown.showModal();
     // Placed again when the window or what holds the button moves, not when the pop-over scrolls.
-    const again = (event?: Event) => {
+    const put = (event?: Event) => {
       if (event?.target instanceof Node && shown.contains(event.target)) return;
-      place(shown, button.current, { anchor, fitAnchor, centred, gap });
+      place(shown, button.current, { anchor, fitAnchor, centred, gap, next });
     };
-    again();
-    const grown = placedOnResize(shown, () => again());
+    put();
+    again.current = put;
+    const grown = placedOnResize(shown, () => put());
     // A tap outside is a press and a release both outside the dialog's box, on its backdrop: not a
     // drag from inside that ends outside, nor a press on its own edge or scroll bar. The keyboard
     // closes it by Escape, the dialog's own cancel.
@@ -219,20 +239,28 @@ export function PopOver({
     // Opened at its top: showModal focuses on its own, and that focus scrolls a pop-over that
     // scrolls to the edge of its padding, its heading cut.
     shown.scrollTop = 0;
-    window.addEventListener("resize", again);
-    window.addEventListener("scroll", again, true);
+    window.addEventListener("resize", put);
+    window.addEventListener("scroll", put, true);
     return () => {
+      again.current = undefined;
       grown.disconnect();
       shown.removeEventListener("pointerdown", press);
       shown.removeEventListener("click", outside);
-      window.removeEventListener("resize", again);
-      window.removeEventListener("scroll", again, true);
+      window.removeEventListener("resize", put);
+      window.removeEventListener("scroll", put, true);
       shown.close();
       // Safari does not focus a button on a click, so the dialog has no focus of its own to give
       // back: the button takes it, while it is still on the page.
       if (button.current?.isConnected === true) button.current.focus();
     };
   }, [open, hovered, close, centred, gap, anchor, fitAnchor, button]);
+
+  // Moved with the square it hangs beside, or its side.
+  const element = beside?.element;
+  const side = beside?.side;
+  useLayoutEffect(() => {
+    if (element !== undefined && side !== undefined) again.current?.();
+  }, [element, side]);
 
   const opens = {
     className,
@@ -258,7 +286,7 @@ export function PopOver({
   return (
     <>
       {icon !== undefined ? (
-        <IconButton ref={button} value={icon} chosen={open} {...opens} />
+        <IconButton ref={button} value={icon} chosen={open} mark={mark} {...opens} />
       ) : tip === undefined ? (
         <button ref={button} type="button" aria-label={buttonLabel} {...opens}>
           {caption ?? label}
@@ -332,28 +360,43 @@ function place(
     fitAnchor,
     centred,
     gap,
+    next,
   }: {
     readonly anchor: string | undefined;
     readonly fitAnchor: boolean;
     readonly centred: boolean;
     readonly gap: number | undefined;
+    readonly next: { readonly current: PopOverProps["beside"] };
   },
 ) {
   if (own === null) return;
+  const view = {
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  };
+  const by = next.current;
+  // Below 600 CSS px it is the sheet, whatever it would hang beside.
+  const side =
+    by === undefined || !by.element.isConnected || view.width < 600
+      ? undefined
+      : besideOf(
+          by.element.getBoundingClientRect(),
+          shown.offsetWidth,
+          shown.offsetHeight,
+          view,
+          by.side,
+          by.clear,
+        );
+  if (side !== undefined) {
+    shown.style.setProperty("--nt-pop-left", `${side.left}px`);
+    shown.style.setProperty("--nt-pop-top", `${side.top}px`);
+    shown.style.setProperty("--nt-pop-origin", side.origin);
+    return;
+  }
   const from = (anchor === undefined ? null : own.closest(anchor)) ?? own;
   const box = from.getBoundingClientRect();
   if (fitAnchor) shown.style.setProperty("--nt-pop-width", `${box.width}px`);
-  const at = hang(
-    box,
-    shown.offsetWidth,
-    shown.offsetHeight,
-    {
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight,
-    },
-    centred,
-    gap,
-  );
+  const at = hang(box, shown.offsetWidth, shown.offsetHeight, view, centred, gap);
   shown.style.setProperty("--nt-pop-left", `${at.left}px`);
   shown.style.setProperty("--nt-pop-top", `${at.top}px`);
   shown.style.setProperty("--nt-pop-origin", at.origin);

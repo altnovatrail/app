@@ -21,8 +21,8 @@ import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { formatHash } from "./hash.ts";
 import { captionHidden } from "./NavCaption.tsx";
-import { ADULTS, TASK } from "./router.ts";
-import { ShellBar } from "./Shell.tsx";
+import { ADULTS, COGNITIVE_MAP, TASK } from "./router.ts";
+import { type Place, ShellBar } from "./Shell.tsx";
 import { TIP_DELAY_MS } from "./Tooltip.tsx";
 
 function learnerWith(attemptId?: string): Learner {
@@ -62,14 +62,14 @@ function legalApi(next: readonly LegalText[]): Api {
   });
 }
 
-function renderBar(learner: Learner = learnerWith(), api: Api = {} as Api) {
+function renderBar(learner: Learner = learnerWith(), api: Api = {} as Api, place: Place = "home") {
   return render(
     inLanguage(
       <ApiProvider value={api}>
         <LearnerProvider value={learner}>
           <AttemptProvider learner={learner.learner}>
             <div className="nt-shell">
-              <ShellBar place="home" />
+              <ShellBar place={place} />
             </div>
           </AttemptProvider>
         </LearnerProvider>
@@ -114,12 +114,29 @@ describe("the frame of Home", () => {
       [...nav.queryAllByRole("link"), ...nav.queryAllByRole("button")].map(
         (place) => place.getAttribute("aria-label") ?? place.textContent,
       ),
-    ).toEqual(["Home", "Subjects", "Cognitive map Soon"]);
+    ).toEqual(["Home", "Subjects", "Cognitive map"]);
     await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
     const menu = within(screen.getByRole("dialog", { name: "Profile menu" }));
     await userEvent.click(menu.getByRole("button", { name: "Settings" }));
     expect(window.location.hash).toBe(formatHash(ADULTS));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the cognitive map, a place of its own, marked as the page while it is shown", async () => {
+    renderBar();
+    const map = screen.getByRole("link", { name: "Cognitive map" });
+    expect(map).not.toHaveAttribute("aria-disabled");
+    expect(map).not.toHaveAttribute("aria-current");
+    expect(map).toHaveAttribute("href", formatHash(COGNITIVE_MAP));
+    await userEvent.click(map);
+    expect(window.location.hash).toBe(formatHash(COGNITIVE_MAP));
+    cleanup();
+    renderBar(learnerWith(), {} as Api, "cognitive");
+    expect(screen.getByRole("link", { name: "Cognitive map" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it("holds the tutor shut until it comes: named, its tooltip saying so, opening nothing", async () => {
@@ -191,17 +208,18 @@ describe("the frame of Home", () => {
     await userEvent.unhover(subjects);
     await expect.poll(() => document.querySelector(".nt-tooltip")).toBeNull();
 
-    // The cognitive map, shut, at every width; Escape dismisses its tooltip, the pointer on it.
+    // The cognitive map as the other places; Escape dismisses its tooltip, the pointer on it.
+    const map = () => screen.getByRole("link", { name: "Cognitive map" });
+    await hoverForTip(map, "Cognitive map");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector(".nt-tooltip")).toBeNull();
+    await userEvent.unhover(map());
+
     await page.viewport(1300, 768);
     // A loaded Firefox lays the page out at the new width a moment after the viewport changed: the
     // pointer goes to the map once the places show their words, or it lands where the map stood.
     await expect.poll(() => captionHidden(subjects)).toBe(false);
-    const shut = () => screen.getByRole("button", { name: "Cognitive map Soon" });
-    await hoverForTip(shut, "Cognitive map — comes later");
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => document.querySelector(".nt-tooltip")).toBeNull();
-    await userEvent.unhover(shut());
-    await userEvent.hover(screen.getByRole("link", { name: "Subjects" }));
+    await userEvent.hover(map());
     // No tooltip is the check, so nothing to wait for: the tooltip's own timer, set first and
     // shorter than this pause, has fired and its render has run by the end of the pause.
     await new Promise((done) => setTimeout(done, TIP_DELAY_MS + 100));

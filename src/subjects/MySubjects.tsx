@@ -1,7 +1,8 @@
 // Home: the learner's home, in the frame of the row of places. Under its heading, "Home" — the
-// pseudonym is the profile's menu's —, "Tasks from my paper" across the width: "Open camera",
-// which opens the camera of a new page, "From a file", a photo or a scan of the device to the same
-// page to pick the tasks on, and "History", the pages of the solving history; then the modules
+// pseudonym is the profile's menu's —, "Tasks from my paper" across the width in one row, so that
+// the modules' cards stand in the first screen: "Open camera", which opens the camera of a new page,
+// and, their icons alone, "From a file", a photo or a scan of the device to the same page to pick
+// the tasks on, and "Solving history", the pages kept on the device; then the modules
 // connected, each a card with its title in its own explanation language, the states of its skills
 // counted by the rule of skill-map's map, the mark "in order" of a chain, the way to its map, and
 // its two ways in (HomeCard.tsx): its lesson, shut while the lessons are remade, and its tasks.
@@ -20,6 +21,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
+import { IconButton } from "../app/IconButton.tsx";
 import { navigate, PAPER } from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
@@ -61,7 +63,7 @@ export interface HomeScreenProps {
   readonly onFile?: (file: File) => void;
   /** The file chosen could not be read as a picture. */
   readonly unreadable?: boolean;
-  /** "History", the solving history, beside "Open camera". */
+  /** "Solving history", beside "From a file". */
   readonly pages?: ReactNode;
 }
 
@@ -128,21 +130,21 @@ export function HomeScreen({
       )}
       <div className="nt-home-top">
         {/* A new page each time: the camera, whose screen says to keep names out, or a file of the
-            device; and beside them the pages of the history. A sheet with a task marked is drawn
-            at the right from 600, as the mockup's. */}
+            device; and beside them the pages of the history. Where the row has no room, the
+            buttons go under the words, "Open camera" as wide as the rest of the line. */}
         <section aria-labelledby={paperId} className="nt-paper">
-          <PaperSheet />
-          <p className="nt-paper-eyebrow">
+          <span className="nt-paper-tile" aria-hidden="true">
             <Icon value="camera" />
-            {words.text("home.camera")}
-          </p>
-          <h2 id={paperId}>{words.text("subjects.paper")}</h2>
-          <p className="nt-paper-sub">{words.text("subjects.paper-sub")}</p>
-          {unreadable ? (
-            <p role="alert" className="nt-error">
-              {words.text("paper.unreadable")}
-            </p>
-          ) : null}
+          </span>
+          <div className="nt-paper-words">
+            <h2 id={paperId}>{words.text("subjects.paper")}</h2>
+            <p className="nt-paper-sub">{words.text("subjects.paper-sub")}</p>
+            {unreadable ? (
+              <p role="alert" className="nt-error">
+                {words.text("paper.unreadable")}
+              </p>
+            ) : null}
+          </div>
           <div className="nt-paper-acts">
             <button
               type="button"
@@ -157,14 +159,11 @@ export function HomeScreen({
             </button>
             {onFile === undefined ? null : (
               <>
-                <button
-                  type="button"
-                  className="nt-paper-file nt-icon-text"
+                <IconButton
+                  value="from-file"
+                  className="nt-paper-file"
                   onClick={() => picker.current?.click()}
-                >
-                  <Icon value="from-file" />
-                  {words.text("home.file")}
-                </button>
+                />
                 <input
                   ref={picker}
                   type="file"
@@ -252,7 +251,7 @@ function CardsLoading() {
                   <Sk width="2.75rem" height="2.75rem" radius="50%" />
                 </div>
               </div>
-              <Sk width="38%" height="0.5rem" radius="0.1875rem" />
+              <Sk width="9.375rem" height="1.875rem" radius="0.5rem" />
               <div className="nt-ways">
                 <ModeShapes />
               </div>
@@ -261,26 +260,6 @@ function CardsLoading() {
         ))}
       </ul>
     </Loading>
-  );
-}
-
-/** A page of a book with a task marked on it: a picture of the card, not read out. */
-function PaperSheet() {
-  return (
-    <span className="nt-deco" aria-hidden="true">
-      <span className="nt-paper-sheet">
-        <i />
-        <i />
-        <i />
-        <span className="nt-sheet-task">
-          <i />
-          <i />
-        </span>
-        <i />
-        <i />
-        <i />
-      </span>
-    </span>
   );
 }
 

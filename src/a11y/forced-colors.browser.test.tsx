@@ -13,30 +13,12 @@ import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { Offline } from "../boot/Screens.tsx";
 import { LanguageButtons } from "../i18n/LanguageButtons.tsx";
-import { HomeScreen } from "../subjects/MySubjects.tsx";
 import { settledViolations } from "../test/a11y.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 
 describe("forced colours", () => {
-  it("drop Home's page of a book", async () => {
-    await page.viewport(1180, 820);
-    try {
-      render(
-        inLanguage(
-          <div data-screen="home">
-            <HomeScreen connected={[]} />
-          </div>,
-        ),
-      );
-      const sheet = document.querySelector(".nt-paper .nt-deco");
-      expect(sheet === null || getComputedStyle(sheet).display === "none").toBe(true);
-    } finally {
-      await page.viewport(1024, 768);
-    }
-  });
-
   it("are on, and a button keeps its border and the focus its ring", async () => {
     expect(matchMedia("(forced-colors: active)").matches).toBe(true);
     render(inLanguage(<Offline onRetry={() => {}} />));

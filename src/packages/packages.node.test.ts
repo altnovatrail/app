@@ -122,6 +122,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "skill-graph")).toEqual({
       view: { skills: [] },
       skillTiers: { "counting-gaps": 0 },
+      skillAreas: {},
     });
     expect(await views.get(D1, "techniques")).toBeUndefined();
     expect(await views.get(D1, "techniques")).toBeUndefined();
@@ -242,6 +243,65 @@ describe("OpenViews of the module page", () => {
     await cache?.put(D1, "manifest", { json, version: "0.6", taskCount: 7, skillTaskCounts: {} });
     expect(await views.countedManifest(D1)).toEqual(counted);
     expect(calls).toBe(2);
+  });
+
+  it("gives the skill graph with the area of each skill, and asks anew for one kept without them", async () => {
+    let calls = 0;
+    const GRAPH = { skills: { "counting-gaps": { title: "Gaps", prerequisites: [] } } };
+    const { views, device } = await harness(({ service }) =>
+      service(PackageService, {
+        getSkillGraph() {
+          calls += 1;
+          return create(GetSkillGraphResponseSchema, {
+            skillGraph: view(GRAPH),
+            skillTiers: { "counting-gaps": 1 },
+            skillAreas: { "counting-gaps": "numbers" },
+          });
+        },
+      }),
+    );
+    const cache = await openCache(device);
+    const json = new TextEncoder().encode(JSON.stringify(GRAPH));
+    await cache?.put(D1, "skill-graph", {
+      json,
+      version: "0.6",
+      skillTiers: { "counting-gaps": 1 },
+    });
+    // A graph kept without the areas is read as it is, and the cognitive map asks for it again.
+    expect(await views.get(D1, "skill-graph")).toEqual({
+      view: GRAPH,
+      skillTiers: { "counting-gaps": 1 },
+    });
+    expect(calls).toBe(0);
+    const withAreas = {
+      view: GRAPH,
+      skillTiers: { "counting-gaps": 1 },
+      skillAreas: { "counting-gaps": "numbers" },
+    };
+    expect(await views.areaGraph(D1)).toEqual(withAreas);
+    expect(calls).toBe(1);
+    expect(await cache?.get(D1, "skill-graph")).toMatchObject({
+      skillAreas: { "counting-gaps": "numbers" },
+    });
+    // Kept with them, it is not asked again.
+    expect(await views.areaGraph(D1)).toEqual(withAreas);
+    expect(calls).toBe(1);
+  });
+
+  it("keeps a graph kept without the areas when asking for them anew fails", async () => {
+    const GRAPH = { skills: {} };
+    const { views, device } = await harness(({ service }) =>
+      service(PackageService, {
+        getSkillGraph() {
+          throw new ConnectError("down", Code.Unavailable);
+        },
+      }),
+    );
+    const cache = await openCache(device);
+    const json = new TextEncoder().encode(JSON.stringify(GRAPH));
+    await cache?.put(D1, "skill-graph", { json, version: "0.6", skillTiers: {} });
+    await expect(views.areaGraph(D1)).rejects.toThrow();
+    expect(await views.get(D1, "skill-graph")).toEqual({ view: GRAPH, skillTiers: {} });
   });
 
   it("gives the example tasks in their order, each read by the window of versions", async () => {

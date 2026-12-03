@@ -3,7 +3,8 @@
 // edge, or at its right where the left would leave the window — or, centred, below the button's
 // middle, as the mockup hangs the avatars from their button in the middle of the owner's column —;
 // inside the window by its margin, where what does not fit scrolls inside the pop-over. It grows
-// from the corner nearest the button, or from the middle of its edge. Without DOM.
+// from the corner nearest the button, or from the middle of its edge. Or beside a box — the square
+// under the pointer —, on the side asked where it fits, else on the other. Without DOM.
 
 /** A box in CSS px of the viewport, as `getBoundingClientRect` gives it. */
 export interface Box {
@@ -54,5 +55,40 @@ export function hang(
     left: Math.max(MARGIN, Math.min(left, view.width - MARGIN - width)),
     top: Math.max(MARGIN, Math.min(top, view.height - MARGIN - height)),
     origin: `${below ? "top" : "bottom"} ${side}`,
+  };
+}
+
+/** The side of what it hangs beside that a pop-over takes. */
+export type Side = "left" | "right";
+
+/**
+ * The place of a pop-over of `width` × `height` beside `box`, GAP from it: on the `side` asked where
+ * it fits the window, else on the other, else none — the caller hangs it from its button then. Its
+ * top is at the box's top, inside the window by its margin; it grows from its corner nearest the
+ * box. A legend so placed beside the square under the pointer never covers that square; given
+ * `clear`, the room of a square and the space between two, it keeps the next square on either side
+ * clear too, which a pointer that jumps one square toward it lands on, not on the legend.
+ */
+export function beside(
+  box: Box,
+  width: number,
+  height: number,
+  view: { readonly width: number; readonly height: number },
+  side: Side,
+  clear = 0,
+): Hung | undefined {
+  const start = box.left - clear - GAP;
+  const end = box.right + clear + GAP;
+  const fits = {
+    left: start - width >= MARGIN,
+    right: end + width <= view.width - MARGIN,
+  };
+  const other: Side = side === "left" ? "right" : "left";
+  const taken = fits[side] ? side : fits[other] ? other : undefined;
+  if (taken === undefined) return undefined;
+  return {
+    left: taken === "left" ? start - width : end,
+    top: Math.max(MARGIN, Math.min(box.top, view.height - MARGIN - height)),
+    origin: `top ${taken === "left" ? "right" : "left"}`,
   };
 }

@@ -1,10 +1,9 @@
-// "History" on the card "Tasks from my paper", the solving history, as the author's mockup
-// `Vashi-stranicy-1a`:
+// "Solving history" on the card "Tasks from my paper", as the author's mockup `Vashi-stranicy-1a`:
 // the profile's pages from paper this device keeps, the newest first, each a row with a thumbnail of
-// its photo, when it was taken and how many tasks it began, behind a small button that opens a
-// pop-over. A page opens on the screen of solving with its tasks and their work. The button
+// its photo, when it was taken and how many tasks it began, behind a small button of the closed list,
+// its icon alone with the number of pages kept on its corner, that opens a pop-over. A page opens on the screen of solving with its tasks and their work. The button
 // stands while the device keeps no page too, as the mockup's: its pop-over says there is none yet.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { navigate, PAPER } from "../app/router.ts";
@@ -117,6 +116,7 @@ export function YourPages({
   const [thumbnails, setThumbnails] = useState<Thumbnails | undefined>(undefined);
   // A page that did not open: the device keeps it no more.
   const [gone, setGone] = useState(false);
+  const countId = useId();
   useEffect(() => {
     let current = true;
     void (async () => (await openProfile(device, profileId))?.pages() ?? [])().then(
@@ -137,74 +137,85 @@ export function YourPages({
   if (paper === undefined) return null;
   const when = dateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
   const label = words.text("paper.pages");
+  const count = pages.length;
   return (
-    <PopOver
-      label={label}
-      className="nt-paper-pages"
-      popClassName="nt-pop-pages"
-      caption={
-        <>
-          <Icon value="history" />
-          {words.text("paper.history")}
-        </>
-      }
-      onClosed={() => setGone(false)}
-    >
-      {(close) => (
-        <>
-          <div className="nt-pages-head">
-            <h2>{label}</h2>
-            <span>{words.text("paper.pages-here")}</span>
-          </div>
-          {pages.length === 0 && !gone ? <p>{words.text("paper.pages-none")}</p> : null}
-          <ol className="nt-pages">
-            {pages.map((page) => {
-              const taken = when.format(page.takenAt);
-              const tasks = words.text("paper.page-tasks", { count: page.tasks });
-              return (
-                <li key={page.pageId}>
-                  <button
-                    type="button"
-                    className="nt-pages-row"
-                    // The two lines as one name, with the dot between them they leave out.
-                    aria-label={words.text("paper.page", { when: taken, tasks })}
-                    onClick={() =>
-                      void paper.open(page.pageId).then((opened) => {
-                        if (!opened) {
-                          setPages((now) => now.filter((each) => each.pageId !== page.pageId));
-                          return setGone(true);
-                        }
-                        close();
-                        navigate(PAPER);
-                      })
-                    }
-                  >
-                    <Thumbnail pageId={page.pageId} thumbnails={thumbnails} />
-                    <span className="nt-pages-words">
-                      <span className="nt-pages-when">{taken}</span>
-                      <span className="nt-pages-count">{tasks}</span>
-                    </span>
-                    <span className="nt-pages-more">
-                      <Icon value="more" />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          {gone ? (
-            <p role="alert" className="nt-error">
-              {words.text("paper.page-gone")}
-            </p>
-          ) : null}
-          <p className="nt-pages-kept">
-            <span className="nt-pages-lock">
-              <Icon value="state-locked" />
+    <>
+      <PopOver
+        label={label}
+        icon="solving-history"
+        className="nt-paper-pages"
+        popClassName="nt-pop-pages"
+        describedBy={count === 0 ? undefined : countId}
+        mark={
+          count === 0 ? undefined : (
+            <span className="nt-paper-count" aria-hidden="true">
+              {count}
             </span>
-            {words.text("paper.pages-kept", { count: MAX_PAGES })}
-          </p>
-        </>
+          )
+        }
+        onClosed={() => setGone(false)}
+      >
+        {(close) => (
+          <>
+            <div className="nt-pages-head">
+              <h2>{label}</h2>
+              <span>{words.text("paper.pages-here")}</span>
+            </div>
+            {pages.length === 0 && !gone ? <p>{words.text("paper.pages-none")}</p> : null}
+            <ol className="nt-pages">
+              {pages.map((page) => {
+                const taken = when.format(page.takenAt);
+                const tasks = words.text("paper.page-tasks", { count: page.tasks });
+                return (
+                  <li key={page.pageId}>
+                    <button
+                      type="button"
+                      className="nt-pages-row"
+                      // The two lines as one name, with the dot between them they leave out.
+                      aria-label={words.text("paper.page", { when: taken, tasks })}
+                      onClick={() =>
+                        void paper.open(page.pageId).then((opened) => {
+                          if (!opened) {
+                            setPages((now) => now.filter((each) => each.pageId !== page.pageId));
+                            return setGone(true);
+                          }
+                          close();
+                          navigate(PAPER);
+                        })
+                      }
+                    >
+                      <Thumbnail pageId={page.pageId} thumbnails={thumbnails} />
+                      <span className="nt-pages-words">
+                        <span className="nt-pages-when">{taken}</span>
+                        <span className="nt-pages-count">{tasks}</span>
+                      </span>
+                      <span className="nt-pages-more">
+                        <Icon value="more" />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            {gone ? (
+              <p role="alert" className="nt-error">
+                {words.text("paper.page-gone")}
+              </p>
+            ) : null}
+            <p className="nt-pages-kept">
+              <span className="nt-pages-lock">
+                <Icon value="state-locked" />
+              </span>
+              {words.text("paper.pages-kept", { count: MAX_PAGES })}
+            </p>
+          </>
+        )}
+      </PopOver>
+      {count === 0 ? null : (
+        <span id={countId} className="nt-hidden-label">
+          {words.text("paper.pages-count", { count })}
+        </span>
       )}
-    </PopOver>
+    </>
   );
 }

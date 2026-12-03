@@ -1,8 +1,9 @@
 // Where a pop-over hangs from its button: below it and at its left, or centred below its
 // middle, above it where below has no room, at its right where the left would leave the window,
 // and inside the window's margin whatever the button's place.
+// Beside a box — the square under the pointer —: on the side asked, else the other, else none.
 import { describe, expect, it } from "vitest";
-import { GAP, hang, MARGIN } from "./hang.ts";
+import { beside, GAP, hang, MARGIN } from "./hang.ts";
 
 const VIEW = { width: 1194, height: 834 };
 const button = (left: number, top: number) => ({
@@ -67,5 +68,54 @@ describe("hang", () => {
 
   it("keeps a pop-over wider than the window's room at the margin", () => {
     expect(hang(button(100, 12), 700, 200, { width: 600, height: 834 }).left).toBe(MARGIN);
+  });
+});
+
+describe("beside", () => {
+  const cell = (left: number, top: number) => ({ left, top, right: left + 30, bottom: top + 30 });
+
+  it("hangs left of the box where it fits, its top at the box's, growing from its top right", () => {
+    expect(beside(cell(600, 200), 400, 300, VIEW, "left")).toEqual({
+      left: 600 - GAP - 400,
+      top: 200,
+      origin: "top right",
+    });
+  });
+
+  it("hangs right of the box when asked, growing from its top left", () => {
+    expect(beside(cell(600, 200), 400, 300, VIEW, "right")).toEqual({
+      left: 630 + GAP,
+      top: 200,
+      origin: "top left",
+    });
+  });
+
+  it("takes the other side where the side asked has no room", () => {
+    expect(beside(cell(100, 200), 400, 300, VIEW, "left")).toMatchObject({
+      left: 130 + GAP,
+      origin: "top left",
+    });
+    expect(beside(cell(1000, 200), 400, 300, VIEW, "right")).toMatchObject({
+      left: 1000 - GAP - 400,
+      origin: "top right",
+    });
+  });
+
+  it("keeps the next square on either side clear by the room it is given", () => {
+    expect(beside(cell(600, 200), 400, 300, VIEW, "left", 34)?.left).toBe(600 - 34 - GAP - 400);
+    expect(beside(cell(600, 200), 400, 300, VIEW, "right", 34)?.left).toBe(630 + 34 + GAP);
+    expect(beside(cell(450, 200), 400, 300, VIEW, "left", 34)).toMatchObject({
+      left: 480 + 34 + GAP,
+      origin: "top left",
+    });
+  });
+
+  it("is none where neither side has room", () => {
+    expect(beside(cell(500, 200), 800, 300, VIEW, "left")).toBeUndefined();
+  });
+
+  it("keeps a tall pop-over inside the window's margin", () => {
+    expect(beside(cell(600, 700), 400, 600, VIEW, "left")?.top).toBe(834 - MARGIN - 600);
+    expect(beside(cell(600, 200), 400, 900, VIEW, "left")?.top).toBe(MARGIN);
   });
 });

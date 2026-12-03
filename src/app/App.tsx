@@ -1,11 +1,12 @@
 // The shell of the app: the home of the learner chosen is Home, `#/subjects` the catalog of
 // the server, `#/subjects/<module>` a module's page over it, `#/task` the sheet of the attempt they have open, `#/lesson` the player
 // of the lesson run they chose, `#/lessons/<module>` a module's lessons, `#/skill-map/<module>` a
-// module's skill map, the second way in, and `#/paper` the camera and the tasks of a page photographed. The attempt open
+// module's skill map, the second way in, `#/cognitive-map` every skill across the modules by
+// areas, and `#/paper` the camera and the tasks of a page photographed. The attempt open
 // and the lesson runs open are the learner's in memory, from what GetAccount named. The bar and the
 // screens are in the language of the learner's profile, else the device's; the buttons of the
 // device's language are on the sign-in screen and in the section for adults. Home, a module's
-// lessons, Subjects and the skill map stand in the mockup's frame: the row of places, or the phone's tab bar,
+// lessons, Subjects, the skill map and the cognitive map stand in the mockup's frame: the row of places, or the phone's tab bar,
 // and at the top right the tutor, the notifications and the profile's menu; the lesson has the
 // pill in its own top bar, the sheets of a task the bar of their own, and
 // any other screen of a learner the bar that names them and switches, opens the section for adults
@@ -15,6 +16,7 @@
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { type Learner, useLearner } from "../account/AccountGate.tsx";
 import { useStorage } from "../boot/Boot.tsx";
+import { CognitiveMapRoute } from "../cognitive/CognitiveMapScreen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
 import { LessonRoute } from "../lesson/LessonRoute.tsx";
@@ -30,6 +32,7 @@ import { VoicingProvider } from "../voice/VoicingContext.tsx";
 import type { Route } from "./router.ts";
 import {
   ADULTS,
+  COGNITIVE_MAP,
   HOME,
   LESSON,
   LESSONS,
@@ -48,12 +51,13 @@ import { TaskOpeningProvider } from "./TaskOpening.tsx";
 function placeOf(screen: string): Place | undefined {
   if (screen === HOME.screen || screen === LESSONS.screen) return "home";
   if (screen === SUBJECTS.screen || screen === SKILL_MAP.screen) return "subjects";
+  if (screen === COGNITIVE_MAP.screen) return "cognitive";
   return undefined;
 }
 
 /**
  * Who is learning, and the buttons to switch the learner, to open the section for adults or to sign
- * out, by the route's screen: none in the frame of Home, Subjects and the skill map, whose top right
+ * out, by the route's screen: none in the frame of the row of places, whose top right
  * holds the profile's menu, none in a lesson, whose bar holds the pill, none on the sheet of a
  * task and on the screens of a task from paper, and the bar of buttons on any other; none with no
  * learner.
@@ -141,6 +145,8 @@ function LearnerRoutes({
                 />
                 {route.screen === SKILL_MAP.screen ? (
                   <SkillMapRoute route={route} profileId={learner.profileId} device={device} />
+                ) : route.screen === COGNITIVE_MAP.screen ? (
+                  <CognitiveMapRoute route={route} learner={learner} device={device} />
                 ) : route.screen === LESSONS.screen ? (
                   <LessonsRoute route={route} profileId={learner.profileId} />
                 ) : route.screen === SUBJECTS.screen ? (

@@ -122,12 +122,12 @@ export const TABLE: Readonly<Record<string, Value>> = {
   microphone: { base: "mic", filled: false, mirrored: false },
   stop: { base: "stop", filled: false, mirrored: false },
   // The row of places of Home, Subjects and the skill map, and the phone's tab bar: Home,
-  // four squares, filled while it is the place; Subjects, a book; the cognitive map, a hub, shut.
+  // four squares, filled while it is the place; Subjects, a book; the cognitive map, a hub.
   // At the top right the notifications, a bell; in the profile's menu Settings, the section for
   // adults; on Subjects a module's skill map, a tree of nodes.
   "nav-home": { base: "grid-view", filled: true, mirrored: false },
   "nav-subjects": { base: "menu-book", filled: true, mirrored: false },
-  "nav-cognitive": { base: "hub", filled: false, mirrored: false },
+  "nav-cognitive": { base: "hub", filled: true, mirrored: false },
   notifications: { base: "notifications", filled: true, mirrored: false },
   settings: { base: "settings", filled: false, mirrored: false },
   "skill-map": { base: "account-tree", filled: false, mirrored: false },
@@ -177,6 +177,10 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // Tasks from paper: a page from a file of the device, and the history of solving.
   "from-file": { base: "upload-file", filled: false, mirrored: false },
   history: { base: "history", filled: false, mirrored: false },
+  // The rows of the goal for the tutor in its sheet: an item up and down, chevrons; out of the
+  // goal, the close.
+  "goal-up": { base: "keyboard-arrow-up", filled: false, mirrored: false },
+  "goal-down": { base: "keyboard-arrow-down", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */
