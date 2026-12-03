@@ -4051,9 +4051,6 @@ const GOAL_TASK: AttemptOrigin = {
   goal: { kind: "area", value: "logic" },
 };
 
-/** canvas draws "Task of the module" on its sign alone, with no words of the goal's item after it. */
-const SIGN_WORDS = "canvas's sign with no words of the goal's item yet";
-
 /** canvas lays the tracing paper, and the sign above its corner, by its own rule. */
 const PAPER_AT = "canvas lays the tracing paper 12 px right of the mockup's on the iPad";
 
@@ -4062,7 +4059,7 @@ const SIGN: Region = {
   name: "the sign over the task",
   mockup: { css: ".ph-tsign" },
   app: { css: ".tracing-sign" },
-  differs: { what: ["x", "width"], by: `${SIGN_WORDS}; ${PAPER_AT}` },
+  differs: { what: ["x"], by: PAPER_AT },
 };
 
 /** The states of the mockup's task of a module, on the sheet of a task from paper. */

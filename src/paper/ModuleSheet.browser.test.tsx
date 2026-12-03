@@ -1219,6 +1219,7 @@ it("names on its heading the item of the goal it leads to, by its number in the 
       name: "Task of the module · Goal 2 · Logic and reasoning",
     }),
   ).toBeInTheDocument();
+  expect(sheet().paper?.goal).toBe("Goal 2 · Logic and reasoning");
 });
 
 it("names the item alone once the goal holds it no more", async () => {
@@ -1229,12 +1230,14 @@ it("names the item alone once the goal holds it no more", async () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Task of the module · Logic and reasoning" }),
   ).toBeInTheDocument();
+  expect(sheet().paper?.goal).toBe("Logic and reasoning");
 });
 
 it("names no item on a task its choice did not lead to the goal, and goes Back Home", async () => {
   await renderSheet({ goal: [areaItem("logic")] });
   expect(screen.getByRole("heading", { level: 1, name: "Task of the module" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Back to Home" })).toBeVisible();
+  expect(sheet().paper?.goal).toBeUndefined();
 });
 
 it("leads Back to the cognitive map from a task the map began", async () => {

@@ -166,16 +166,34 @@ const READY: TracingReading = Object.freeze({ state: "ready" });
  * Each crop's task for the element, one object a crop, so that a render gives it no new one: a
  * photo's, or the picture of a module's text.
  */
-const papers = new WeakMap<Blob, PaperTask>();
-function paperOf(crop: Blob, source: PaperSource, options?: readonly string[]): PaperTask {
-  let paper = papers.get(crop);
+const papers = new WeakMap<Blob, Map<string, PaperTask>>();
+function paperOf(
+  crop: Blob,
+  source: PaperSource,
+  options?: readonly string[],
+  goal?: string,
+): PaperTask {
+  // The item of the goal can leave the goal while the task stays open: its sign changes, the crop
+  // does not, so the item is part of the key.
+  let byGoal = papers.get(crop);
+  if (byGoal === undefined) {
+    byGoal = new Map();
+    papers.set(crop, byGoal);
+  }
+  const key = source === "module" ? (goal ?? "") : "";
+  let paper = byGoal.get(key);
   if (paper === undefined) {
     paper = Object.freeze(
       source === "module"
-        ? { statement: crop, source, ...(options === undefined ? {} : { options }) }
+        ? {
+            statement: crop,
+            source,
+            ...(options === undefined ? {} : { options }),
+            ...(goal === undefined || goal.trim() === "" ? {} : { goal }),
+          }
         : { statement: crop },
     );
-    papers.set(crop, paper);
+    byGoal.set(key, paper);
   }
   return paper;
 }
@@ -1561,7 +1579,7 @@ export function Solve({
             ref={element}
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
-            paper={paperOf(task.crop, from, module?.options?.options)}
+            paper={paperOf(task.crop, from, module?.options?.options, module?.goalSign)}
             {...(letters === undefined ? {} : { style: letters })}
             {...(module?.options === undefined
               ? {}
