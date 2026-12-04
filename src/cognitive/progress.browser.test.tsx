@@ -1,6 +1,7 @@
 // The tab Progress of the cognitive map in the browser: its history read the first time it opens,
 // by the learner's action in the device's zone and once more in "UTC" where api does not know it,
-// kept while another tab is shown and read again for a new goal, Skills shown for another profile; the
+// kept while another tab is shown and read again for a new goal, Skills shown for another profile
+// and for one come back to; the
 // week bar — the last week chosen, what a week gave or that it gave nothing, a week back and
 // forward, the slider —; Play stepping a week every 0.8 s to the last and stopping there, paused by
 // its button, the slider, a week's step, an area's row and leaving the tab; the map of the week
@@ -240,6 +241,24 @@ describe("the tab Progress", () => {
     expect(screen.queryByRole("tabpanel", { name: "Progress" })).toBeNull();
     await progress();
     expect(asked.map((each) => each.profileId)).toEqual(["p1", "p2"]);
+  });
+
+  it("comes back to Skills on the profile it was opened on, after another, and reads anew", async () => {
+    const { asked, setProfile } = renderMap();
+    await progress();
+    setProfile("p2");
+    setProfile("p1");
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Skills" })).toBeVisible();
+    expect(screen.queryByRole("tabpanel", { name: "Progress" })).toBeNull();
+    // Once the map of the profile is drawn again, nothing of the tab held: Skills stays, Progress
+    // opens only on its press, and reads anew.
+    await tab("Progress");
+    expect(screen.queryByRole("tabpanel", { name: "Progress", hidden: true })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    expect(asked.map((each) => each.profileId)).toEqual(["p1"]);
+    await progress();
+    expect(asked.map((each) => each.profileId)).toEqual(["p1", "p1"]);
   });
 
   it("reads it again for a new goal, since when its items have stood in it", async () => {

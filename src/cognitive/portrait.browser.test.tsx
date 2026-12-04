@@ -1,6 +1,7 @@
 // The tab Portrait of the cognitive map in the browser: its indicators read the first time it
 // opens, by the learner's action in the device's zone and once more in "UTC" where api does not
-// know it, kept while another tab is shown and read anew for another profile; the five indicators,
+// know it, kept while another tab is shown and read anew for another profile and for one come
+// back to; the five indicators,
 // each read out as one phrase, their sparklines pictures of no words, none for one week; the
 // names and shapes while they are read; a failure in their place with Try again; and on the phone
 // the first across — with api on connect-es's router.
@@ -201,6 +202,20 @@ describe("the tab Portrait", () => {
     expect(screen.queryByRole("tabpanel", { name: "Portrait", hidden: true })).toBeNull();
     await portrait();
     expect(asked.map((each) => each.profileId)).toEqual(["p1", "p2"]);
+  });
+
+  it("comes back to Skills on the profile it was opened on, after another, and reads anew", async () => {
+    const { asked, setProfile } = renderMap();
+    await portrait();
+    setProfile("p2");
+    setProfile("p1");
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    // Once the map of the profile is drawn again, nothing of the tab held.
+    await tab("Portrait");
+    expect(screen.queryByRole("tabpanel", { name: "Portrait", hidden: true })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    await portrait();
+    expect(asked.map((each) => each.profileId)).toEqual(["p1", "p1"]);
   });
 
   it("reads each indicator as one phrase, of the map's skills that can be mastered", async () => {

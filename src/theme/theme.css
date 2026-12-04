@@ -3409,8 +3409,9 @@ span.nt-lessons-row {
 .nt-dots i[data-state="feedback-by-criteria"] {
   background: #d9b3f0;
 }
+/* A skill with no estimate: white, its frame the 3:1 on white a mark the eye must find needs. */
 .nt-dots i[data-state="not-assessed"] {
-  border: 1px solid #c7c7cc;
+  border: 1px solid var(--nt-edge);
   background: transparent;
 }
 /* A skill with no tasks for the profile: grey as a locked one, told from it by a ring. */
@@ -3477,7 +3478,7 @@ span.nt-lessons-row {
   color: #7a2ea8;
 }
 .nt-cell[data-state="not-assessed"] {
-  border: 1px solid #c7c7cc;
+  border: 1px solid var(--nt-edge);
   background: transparent;
 }
 /* A task of the sheet: solved as a skill mastered; not yet grey with its number; the next ringed. */

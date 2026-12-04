@@ -5,7 +5,8 @@
 // due —, the same counts skill-map's mosaic draws, and beside it the tabs Skills, Progress and
 // Portrait, Next (NextButton.tsx) — on the phone the goal card's last row —, and "?", the legend in
 // a pop-over. Progress (ProgressTab.tsx) and Portrait (PortraitTab.tsx) open once the map is read,
-// and the panel of each stands from its first opening, hidden while another tab is shown. The
+// and the panel of each stands from its first opening, hidden while another tab is shown, till the
+// profile changes: a profile shown, a new one or one come back to, opens on Skills. The
 // tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
 // the key of the cells' marks; a module connected that is not on the map is not named. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
@@ -420,13 +421,9 @@ export function CognitiveMapScreen({
     portrait: { tab: useId(), panel: useId() },
   };
   const [tabShown, setTabShown] = useState<Tab>("skills");
-  // The tabs opened, for the profile they were opened on: the panel of each stands from then on,
-  // hidden while another is shown, so that what it read — the history and the week chosen, the
-  // indicators — is kept; another profile's open anew.
-  const [openedFor, setOpenedFor] = useState<{
-    readonly profileId: string;
-    readonly tabs: readonly Tab[];
-  }>();
+  // The tabs opened: the panel of each stands from then on, hidden while another is shown, so that
+  // what it read — the history and the week chosen, the indicators — is kept.
+  const [openedTabs, setOpenedTabs] = useState<readonly Tab[]>([]);
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
@@ -436,6 +433,17 @@ export function CognitiveMapScreen({
   const running = useRef(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [nothing, setNothing] = useState<EngineChoice | undefined>(undefined);
+  // Another profile forgets the tabs and what a press said, and so does coming back to one: a
+  // profile left and shown again opens on Skills, its tabs read anew.
+  const [stateOf, setStateOf] = useState(profileId);
+  if (stateOf !== profileId) {
+    setStateOf(profileId);
+    setTabShown("skills");
+    setOpenedTabs([]);
+    setAsking(undefined);
+    setFailure(undefined);
+    setNothing(undefined);
+  }
 
   // The goal this screen set, until the session gives the profile it answered with.
   const [own, setOwn] = useState<{
@@ -576,13 +584,9 @@ export function CognitiveMapScreen({
   }, [failedStar]);
 
   const titleOf = useCallback((skill: string) => drawn?.skills.get(skill)?.title, [drawn]);
-  // Progress and Portrait stand once the map is drawn, for the profile they were opened on; till
-  // then, or for another profile, Skills is the tab shown.
+  // Progress and Portrait stand once opened and the map is drawn; till then Skills is the tab shown.
   const ready = (name: Tab) =>
-    openedFor?.profileId === profileId &&
-    openedFor.tabs.includes(name) &&
-    shown !== undefined &&
-    drawn !== undefined;
+    openedTabs.includes(name) && shown !== undefined && drawn !== undefined;
   const progressReady = ready("progress");
   const portraitReady = ready("portrait");
   const opened: readonly Tab[] = TABS.filter((name) => name === "skills" || ready(name));
@@ -592,16 +596,10 @@ export function CognitiveMapScreen({
       setSelected(null);
       setTabShown(next);
       if (next !== "skills") {
-        setOpenedFor((was) =>
-          was?.profileId === profileId
-            ? was.tabs.includes(next)
-              ? was
-              : { profileId, tabs: [...was.tabs, next] }
-            : { profileId, tabs: [next] },
-        );
+        setOpenedTabs((was) => (was.includes(next) ? was : [...was, next]));
       }
     },
-    [profileId, setSelected],
+    [setSelected],
   );
   const run = useCallback(
     (target: Target) => {

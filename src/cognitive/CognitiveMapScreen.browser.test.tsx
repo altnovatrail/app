@@ -127,6 +127,8 @@ interface Setup {
   readonly chooseFails?: boolean;
   /** ChooseNext gives nothing to open. */
   readonly nothing?: boolean;
+  /** The graph of both modules in place of GRAPH. */
+  readonly graph?: unknown;
   /** Told of each ListConnectedModules. */
   readonly onList?: () => void;
 }
@@ -173,7 +175,7 @@ function routesOf(
           throw new ConnectError("no graph", Code.Internal);
         }
         return request.packageDigest === D1 || request.packageDigest === D2
-          ? { skillGraph: view(GRAPH), skillTiers: TIERS, skillAreas: AREAS }
+          ? { skillGraph: view(setup.graph ?? GRAPH), skillTiers: TIERS, skillAreas: AREAS }
           : {};
       },
     });
@@ -485,6 +487,24 @@ describe("the cognitive map", () => {
     );
     const legend = within(screen.getByRole("dialog", { name: "What the colours and marks mean" }));
     expect(legend.getByText("Needs the tutor")).toBeVisible();
+  });
+
+  it("names a skill not assessed in the legend by a white cell framed #8e8e93", async () => {
+    await renderMap({
+      graph: {
+        skills: { ...GRAPH.skills, thirds: { title: "Thirds", assessability: "none" } },
+      },
+    });
+    await drawn();
+    await userEvent.click(
+      screen.getByRole("button", { name: "What do the colours and marks mean?" }),
+    );
+    const legend = within(screen.getByRole("dialog", { name: "What the colours and marks mean" }));
+    const row = legend.getByText("Not assessed").closest("li") as HTMLElement;
+    const cell = getComputedStyle(row.querySelector(".nt-cell") as Element);
+    // 3.26:1 on white, the 3:1 a mark needs.
+    expect(cell.borderTopColor).toBe("rgb(142, 142, 147)");
+    expect(cell.backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
   it("selects a skill by its cell, its window open, and practises it in its module", async () => {

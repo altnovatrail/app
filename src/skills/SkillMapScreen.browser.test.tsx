@@ -1,5 +1,6 @@
 // The skill map in the browser: the element of skill-map in JSX, a route of no module going
-// to Subjects, a module's map with the learner's view in the learner's language, Practise to
+// to Subjects, a module's map with the learner's view in the learner's language, Practise — taken at
+// once by the cover of a task's opening, its window after 0.3 s — to
 // SetTaskSkill with the skill, ChooseNext among the module's tasks and what the engine gives, the
 // attempt open closed at once, nothing to give, the modules that teach an anchor skill whose
 // holding is unknown with Connect, a module with no skill graph and a refusal — with api on
@@ -39,6 +40,7 @@ import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { SKILL_MAP, SUBJECTS } from "../app/router.ts";
+import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
 import { PackageChecks } from "../packages/checks.ts";
@@ -233,7 +235,9 @@ async function renderMap(
         <PackagesProvider value={packages}>
           <AttemptProvider learner={learner}>
             <LessonProvider learner={learner}>
-              <SkillMapRoute route={route} profileId="p1" device={device} />
+              <TaskOpeningProvider>
+                <SkillMapRoute route={route} profileId="p1" device={device} />
+              </TaskOpeningProvider>
               <Probe />
             </LessonProvider>
           </AttemptProvider>
@@ -382,6 +386,8 @@ describe("a module's map", () => {
     });
     await practise(await drawn(), "Counting");
     await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    // No sheet here to end it: the wait stays on the task's screen until its sheet is drawn.
+    expect(document.querySelector(".nt-opening")).not.toBeNull();
     expect(screen.getByTestId("probe")).toHaveTextContent("attempt a9");
     // The skill becomes the module's task skill, and the engine chooses among the module's tasks.
     expect(asked).toContain(`skill ${SHARES} ${SHARES}/skill/counting`);
@@ -414,26 +420,57 @@ describe("a module's map", () => {
     ).toBeVisible();
   });
 
-  it("says a choice is under way, and takes no other press of Practise meanwhile", async () => {
+  it("takes Practise at once: the cover, the wait after 0.3 s, no other press, gone with nothing to give", async () => {
     let give: (choice: { kind: ChoiceKind }) => void = () => {};
-    const { chosen } = await renderMap(moduleMapRoute(SHARES), {
+    const { chosen, asked } = await renderMap(moduleMapRoute(SHARES), {
       choice: () => new Promise((resolve) => (give = resolve)),
     });
     const element = await drawn();
+    // When the cover and the window come, by the mutations themselves: a loaded runner's late
+    // polls would tell neither.
+    const came: { cover?: number; card?: number } = {};
+    const watch = new MutationObserver(() => {
+      const now = performance.now();
+      if (came.cover === undefined && document.querySelector(".nt-opening") !== null) {
+        came.cover = now;
+      }
+      if (came.card === undefined && document.querySelector(".nt-opening-card") !== null) {
+        came.card = now;
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
     const button = await practise(element, "Counting");
+    // The clear cover first, before ChooseNext has answered; the window and its words after 0.3 s.
+    await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
+    watch.disconnect();
+    expect((came.card ?? 0) - (came.cover ?? Number.POSITIVE_INFINITY)).toBeGreaterThanOrEqual(250);
     expect(
-      await screen.findByText("Opening what's next…", { selector: "[role=status]" }),
-    ).toBeVisible();
+      screen.getByText("Getting the task ready…", { selector: '[role="status"]' }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(chosen).toHaveLength(1));
     button.click();
-    expect(chosen).toHaveLength(1);
     give({ kind: ChoiceKind.NOTHING });
     expect(
       await screen.findByText("There is nothing more to offer for now", {
-        selector: "[role=status]",
+        selector: '.nt-hint[role="status"]',
       }),
     ).toBeVisible();
-    expect(screen.queryByText("Opening what's next…")).toBeNull();
+    expect(document.querySelector(".nt-opening")).toBeNull();
     expect(chosen).toHaveLength(1);
+    expect(asked.filter((line) => line.startsWith("skill "))).toHaveLength(1);
+  });
+
+  it("lets the wait go where the choice fails, and says so", async () => {
+    let fail: (reason: unknown) => void = () => {};
+    await renderMap(moduleMapRoute(SHARES), {
+      choice: () => new Promise((_, reject) => (fail = reject)),
+    });
+    await practise(await drawn(), "Counting");
+    await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
+    fail(new ConnectError("down", Code.Internal));
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(window.location.hash).toBe("");
   });
 
   it("closes the attempt open at once, with no question", async () => {

@@ -728,8 +728,6 @@ export const en = {
   /** "Unknown" and "Skills from other modules" are skill-map's own words on the map. */
   "skillmap.offered-text":
     "This subject builds on skills from other modules that are Unknown on the map. These modules teach them",
-  /** While the choice of a skill pressed on the map is under way: another press waits for it. */
-  "skillmap.choosing": "Opening what's next…",
   /** A module of those connected from the map: its card says so in place of its button. */
   "skillmap.connected": "Connected: it is on Home now",
   /**
