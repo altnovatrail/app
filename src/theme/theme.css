@@ -6416,6 +6416,10 @@ p.nt-report {
   font-size: 0.84375rem;
   line-height: 1.4;
 }
+/* The letter's words: its paragraphs and its books, each in lines of its own. */
+.nt-report-said[data-lines] {
+  white-space: pre-line;
+}
 /*
  * The buttons at the panel's foot, the conversation's last, so that its scroll holds a target of the
  * keyboard: white, an edge of 0.5, the accent's words at 14 semibold.
@@ -11651,6 +11655,11 @@ button.nt-letter-act {
   font-size: 0.875rem;
   white-space: nowrap;
 }
+/* The skill of the letter in the goal: the button filled, as the mockup's. */
+button.nt-letter-act[data-on] {
+  background: #0071e3;
+  color: #ffffff;
+}
 .nt-letter-act-sk {
   max-inline-size: 100%;
 }
@@ -11738,6 +11747,12 @@ button.nt-letter-wrong {
   background: none;
   color: #0066cc;
   font-size: 0.75rem;
+}
+/* The form of the report opens from the link, inside the line: it takes the body's words, not the line's. */
+.nt-letter-foot > dialog.nt-pop {
+  color: var(--nt-text);
+  font-size: var(--nt-size-body);
+  line-height: 1.5;
 }
 button.nt-letter-wrong::after {
   content: "";

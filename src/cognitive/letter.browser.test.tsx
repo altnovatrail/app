@@ -4,14 +4,27 @@
 // with its chips, books and the line of who wrote it; Refresh, shut at once while it writes and by
 // every cause, with why; no letter yet — too few tasks, AI closed —; a failed writing with Try
 // again, by the same key where api may have had it and a new one where it answered; another
-// profile read anew; nothing for a profile whose learner is not the reader — with api on
+// profile read anew; nothing for a profile whose learner is not the reader; its actions — the
+// hardest skill into the goal and out, as a skill's star, the sheet where the goal is full, Review
+// on the window of the skill due the longest —; and the report of its words — with api on
 // connect-es's router.
 import "@altnovatrail/skill-map/mosaic";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  AccountService,
+  type SetGoalRequest,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  Action,
+  AttemptService,
+  ProblemKind,
+  type ReportProblemRequest,
+  TutorReply,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { Cause, type GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
+  type GetCognitiveMapResponseSchema,
   type GetPortraitLetterRequest,
   type GetPortraitLetterResponseSchema,
   LetterOccasion,
@@ -38,6 +51,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { CognitiveMapScreen } from "./CognitiveMapScreen.tsx";
+import { areaItem, skillItem } from "./goal.ts";
 import { deviceZone } from "./read.ts";
 
 const SHARES = "example/fair-shares";
@@ -120,11 +134,25 @@ interface Setup {
   readonly hold?: Promise<void>;
   /** The screen's learner reads the letter. */
   readonly reader?: boolean;
+  /** The profile is the owner's, whose learner sets the goal: so unless false. */
+  readonly owner?: boolean;
+  /** The goal the profile holds. */
+  readonly goal?: readonly GoalItem[];
+  /** SetGoal answers only once this is given. */
+  readonly setHold?: Promise<void>;
+  /** ReportProblem answers only once this is given. */
+  readonly reportHold?: Promise<void>;
+  /** The map, in place of MAP. */
+  readonly map?: MessageInitShape<typeof GetCognitiveMapResponseSchema>;
+  /** The profile shown first. */
+  readonly profileId?: string;
 }
 
 interface Asked {
   readonly reads: GetPortraitLetterRequest[];
   readonly writes: WritePortraitLetterRequest[];
+  readonly sets: SetGoalRequest[];
+  readonly reports: ReportProblemRequest[];
 }
 
 function apiOf(setup: Setup, asked: Asked): Api {
@@ -132,7 +160,7 @@ function apiOf(setup: Setup, asked: Asked): Api {
   const writes = setup.writes ?? [() => ({ letter: DECEMBER })];
   const routes = (router: ConnectRouter) => {
     router.service(ProgressService, {
-      getCognitiveMap: () => MAP,
+      getCognitiveMap: () => setup.map ?? MAP,
       getIndicators: () => ({ windowDays: 28, current: { mastered: 1, answeredAttempts: 12 } }),
       getPortraitLetter(request) {
         asked.reads.push(request);
@@ -146,6 +174,20 @@ function apiOf(setup: Setup, asked: Asked): Api {
     });
     router.service(ModuleService, {
       listConnectedModules: () => ({ modules: [{ moduleId: SHARES, packageDigest: D1 }] }),
+    });
+    router.service(AccountService, {
+      async setGoal(request) {
+        asked.sets.push(request);
+        await setup.setHold;
+        return { profile: { profileId: request.profileId, owner: true, goal: request.goal } };
+      },
+    });
+    router.service(AttemptService, {
+      async reportProblem(request) {
+        asked.reports.push(request);
+        await setup.reportHold;
+        return { reportId: "r1" };
+      },
     });
     router.service(PackageService, {
       getManifest: () => ({
@@ -174,7 +216,7 @@ function apiOf(setup: Setup, asked: Asked): Api {
 }
 
 function renderMap(setup: Setup = {}) {
-  const asked: Asked = { reads: [], writes: [] };
+  const asked: Asked = { reads: [], writes: [], sets: [], reports: [] };
   const api = apiOf(setup, asked);
   const { device } = memoryDevice();
   const packages = {
@@ -182,20 +224,33 @@ function renderMap(setup: Setup = {}) {
     checks: new PackageChecks(api, device),
     files: new DeviceFiles({ api: "https://api.example.org", withdrawn: () => {} }),
   };
-  const screenOf = (profileId = "p1"): ReactNode =>
+  const screenOf = (profileId = setup.profileId ?? "p1"): ReactNode =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
             <div className="nt-shell">
-              <CognitiveMapScreen profileId={profileId} goal={[]} letter={setup.reader ?? true} />
+              <CognitiveMapScreen
+                profileId={profileId}
+                goal={setup.goal ?? []}
+                owner={setup.owner ?? true}
+                letter={setup.reader ?? true}
+              />
             </div>
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
     );
-  const { rerender } = render(screenOf());
-  return { asked, setProfile: (profileId: string) => rerender(screenOf(profileId)) };
+  const { rerender, unmount } = render(screenOf());
+  return {
+    asked,
+    setProfile: (profileId: string) => rerender(screenOf(profileId)),
+    // The map drawn anew, as a screen left and come back to.
+    again: () => {
+      unmount();
+      render(screenOf());
+    },
+  };
 }
 
 /** Portrait opened, once the map is drawn and the tab takes a press. */
@@ -321,7 +376,7 @@ describe("the tutor's letter", () => {
 
   it("writes the month's letter of one profile in one tab at a time, the other after it", async () => {
     let answer = () => {};
-    const asked: Asked = { reads: [], writes: [] };
+    const asked: Asked = { reads: [], writes: [], sets: [], reports: [] };
     const api = apiOf(
       {
         reads: [() => ({ letter: NOVEMBER, due: true })],
@@ -489,7 +544,10 @@ describe("the tutor's letter", () => {
     expect(card.lastElementChild).toBe(fail);
     expect(card.querySelector(".nt-letter-chip")).toBeTruthy();
     expect(card.querySelector(".nt-letter-p")?.getBoundingClientRect().top).toBe(top);
-    expect(within(card).getByRole("status")).toHaveTextContent("The tutor can't answer right now");
+    // The card's own status, not the report's beside the line of who wrote it.
+    expect(card.querySelector(":scope > [role='status']")).toHaveTextContent(
+      "The tutor can't answer right now",
+    );
     await userEvent.click(within(fail).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(asked.writes).toHaveLength(2));
     expect(asked.writes[1]?.occasion).toBe(LetterOccasion.REFRESH);
@@ -598,6 +656,201 @@ describe("the tutor's letter", () => {
     );
     expect(document.querySelector(".nt-letter, .nt-letter-empty")).toBeNull();
     expect(asked.reads).toHaveLength(0);
+  });
+});
+
+describe("the letter's actions", () => {
+  it("puts the hardest skill into the goal at once, as a skill's star: the cover, its words after 0.3 s, then its number, and takes it out", async () => {
+    let answer = () => {};
+    const { asked } = renderMap({
+      setHold: new Promise<void>((given) => {
+        answer = given;
+      }),
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    const pressed = performance.now();
+    fireEvent.click(within(card).getByRole("button", { name: "★ Add to goal: Thirds" }));
+    // Taken at once: the clear cover, then the window with its words.
+    expect(document.querySelector(".nt-opening")).not.toBeNull();
+    expect(document.querySelector(".nt-opening-card")).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector(".nt-opening-words")).toHaveTextContent("Saving the goal…"),
+    );
+    expect(performance.now() - pressed).toBeGreaterThanOrEqual(250);
+    expect(asked.sets).toHaveLength(1);
+    expect(asked.sets[0]?.goal?.items.map((item) => item.item.value)).toEqual([THIRDS]);
+    answer();
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+    const now = within(card).getByRole("button", { name: "★ Thirds — goal 1" });
+    expect(now).toHaveAttribute("data-on");
+    // The tab stays: no window opens on the map.
+    expect(screen.getByRole("tab", { name: "Portrait" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(now);
+    await waitFor(() => expect(asked.sets).toHaveLength(2));
+    expect(asked.sets[1]?.goal?.items).toEqual([]);
+    expect(
+      await within(card).findByRole("button", { name: "★ Add to goal: Thirds" }),
+    ).not.toHaveAttribute("data-on");
+  });
+
+  it("names the skill's number where the goal holds it already", async () => {
+    renderMap({ goal: [areaItem("numbers"), skillItem(THIRDS)] });
+    await openPortrait();
+    const card = await letterDrawn();
+    expect(within(card).getByRole("button", { name: "★ Thirds — goal 2" })).toBeVisible();
+  });
+
+  it("opens the goal's sheet on the skill where the goal is full, and sets nothing", async () => {
+    const { asked } = renderMap({
+      goal: [areaItem("logic"), areaItem("numbers"), areaItem("space")],
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    const full = within(card).getByRole("button", { name: "The goal is full — change" });
+    expect(full).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(full);
+    const sheet = await screen.findByRole("dialog", { name: "Goal for the tutor" });
+    expect(within(sheet).getByRole("searchbox")).toHaveValue("Thirds");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The button that opened it stands: the focus comes back to it.
+    expect(full).toHaveFocus();
+    expect(asked.sets).toEqual([]);
+  });
+
+  it("offers no goal where the learner sets none", async () => {
+    renderMap({ owner: false });
+    await openPortrait();
+    const card = await letterDrawn();
+    expect(within(card).queryByRole("button", { name: /goal/ })).toBeNull();
+  });
+
+  it("opens Skills on the window of the skill due the longest, from Review", async () => {
+    const ago = (days: number) => timestampFromDate(new Date(Date.now() - days * 86_400_000));
+    renderMap({
+      map: {
+        modules: [
+          {
+            moduleId: SHARES,
+            packageDigest: D1,
+            skills: [
+              { skill: "counting", evidenceCount: 6, masteryBand: "b1", reviewDate: ago(10) },
+              { skill: "halves", evidenceCount: 6, masteryBand: "b1", reviewDate: ago(40) },
+            ],
+          },
+        ],
+      },
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    const review = within(card).getByRole("button", { name: "Review 2 skills" });
+    expect(review).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(review);
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    const mosaic = document.querySelector("novatrail-skill-mosaic") as HTMLElement & {
+      selected: string | null;
+    };
+    await waitFor(() => expect(mosaic.selected).toBe(HALVES));
+  });
+});
+
+describe("the report of the letter", () => {
+  // A letter of its own, so that no other test finds it reported.
+  const REPORTED = letterOf("2026-12-16T12:00:00Z");
+  const WORDS_SHOWN = [
+    "Logic is going best: Counting holds.",
+    "The hardest place is Thirds, before Halves.",
+    "A piece of advice: one task a day.",
+    "Figures for Fun — A. Writer\nPuzzles.",
+    "Shapes — B. Writer\nSymmetry.",
+  ].join("\n\n");
+
+  it("sends the letter's words with no attempt, by the learner's action, under the cover, and says it is sent in the link's place", async () => {
+    let answer = () => {};
+    const { asked, again } = renderMap({
+      profileId: "p9",
+      reads: [() => ({ letter: REPORTED })],
+      reportHold: new Promise<void>((given) => {
+        answer = given;
+      }),
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    fireEvent.click(within(card).getByRole("button", { name: "something is wrong here" }));
+    const form = await screen.findByRole("dialog", { name: "Report a problem" });
+    expect(form.querySelector("blockquote")?.textContent).toBe(WORDS_SHOWN);
+    expect(form.querySelector("blockquote")).toHaveAttribute("lang", "en");
+    fireEvent.click(within(form).getByRole("radio", { name: "Wrong" }));
+    fireEvent.change(within(form).getByRole("textbox"), { target: { value: " Not so. " } });
+    const pressed = performance.now();
+    fireEvent.click(within(form).getByRole("button", { name: "Send" }));
+    // Taken at once, inside the form's dialog.
+    expect(form.querySelector(".nt-opening")).not.toBeNull();
+    await waitFor(() =>
+      expect(form.querySelector(".nt-opening-words")).toHaveTextContent("Sending the report…"),
+    );
+    expect(performance.now() - pressed).toBeGreaterThanOrEqual(250);
+    expect(asked.reports).toHaveLength(1);
+    const [sent] = asked.reports;
+    expect(sent?.profileId).toBe("p9");
+    expect(sent?.attemptId).toBe("");
+    expect(sent?.reply).toBe(TutorReply.PORTRAIT_LETTER);
+    expect(sent?.rung).toBe(0);
+    expect(sent?.action).toBe(Action.LEARNING);
+    expect(sent?.words).toBe(WORDS_SHOWN);
+    expect(sent?.kind).toBe(ProblemKind.WRONG);
+    expect(sent?.text).toBe("Not so.");
+    expect(sent?.idempotencyKey).not.toBe("");
+    answer();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(card.querySelector(".nt-letter-sent")).toHaveTextContent(
+        "thank you: the report is sent",
+      ),
+    );
+    expect(card.querySelector(".nt-letter-sent")).toHaveFocus();
+    expect(within(card).queryByRole("button", { name: "something is wrong here" })).toBeNull();
+    expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
+      /may be wrong — thank you: the report is sent$/,
+    );
+
+    // The map drawn again says so still.
+    again();
+    await openPortrait();
+    const back = await letterDrawn();
+    expect(back.querySelector(".nt-letter-sent")).toHaveTextContent(
+      "thank you: the report is sent",
+    );
+    expect(within(back).queryByRole("button", { name: "something is wrong here" })).toBeNull();
+    expect(asked.reports).toHaveLength(1);
+  });
+
+  it("offers the report again for a new letter", async () => {
+    const FIRST = letterOf("2026-12-17T12:00:00Z");
+    const { asked } = renderMap({
+      profileId: "p8",
+      reads: [() => ({ letter: FIRST })],
+      writes: [() => ({ letter: letterOf("2026-12-18T12:00:00Z") })],
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    fireEvent.click(within(card).getByRole("button", { name: "something is wrong here" }));
+    const form = await screen.findByRole("dialog", { name: "Report a problem" });
+    fireEvent.click(within(form).getByRole("radio", { name: "Unclear" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(card.querySelector(".nt-letter-sent")).toHaveTextContent(
+        "thank you: the report is sent",
+      ),
+    );
+    fireEvent.click(refresh(card));
+    await waitFor(() => expect(asked.writes).toHaveLength(1));
+    expect(
+      await within(card).findByRole("button", { name: "something is wrong here" }),
+    ).toBeVisible();
+    expect(card.querySelector(".nt-letter-sent")).toHaveTextContent("");
   });
 });
 

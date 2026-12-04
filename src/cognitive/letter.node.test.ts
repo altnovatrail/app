@@ -1,7 +1,8 @@
 // The tutor's letter without the DOM: what stands once a writing came to an answer, an outcome or a
 // failure — the letter written, AI closed, the own key's failure, a refusal that shuts Refresh, a
 // request lost on its way —, whether Refresh may write, why it is shut and why no letter comes,
-// the month and the line of who wrote it, and the chips' tones, in English and in Russian.
+// the month and the line of who wrote it, the chips' tones, and the words a report of it sends, in
+// English and in Russian.
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   GetPortraitLetterResponseSchema,
@@ -20,14 +21,17 @@ import {
   failedText,
   LetterOccasion,
   type LetterState,
+  letterWords,
   monthText,
   newWriting,
   noAiText,
+  noteReported,
   partsOf,
   refreshOpen,
   shutText,
   stateOf,
   type Written,
+  wasReported,
 } from "./letter.ts";
 
 const en = WORDS.en;
@@ -179,6 +183,61 @@ describe("what stands once a writing came to something", () => {
         }),
       ).toEqual({ letter: OLD, due: false, closed: cause });
     }
+  });
+});
+
+describe("the words a report of the letter sends", () => {
+  const piece = (text: string, skill?: string) =>
+    create(LetterPieceSchema, {
+      text,
+      ...(skill === undefined ? {} : { name: { case: "skill", value: skill } }),
+    });
+  const book = (n: number) => ({
+    moduleId: "m",
+    title: `Book ${n}`,
+    author: `Writer ${n}`,
+    why: `Why ${n}.`,
+  });
+
+  it("are its paragraphs, a chip's words too, and the books it shows, each in lines of its own, none of the screen's", () => {
+    const shown = letter({
+      paragraphs: [
+        { pieces: [piece("Logic"), piece(" holds.")] },
+        { pieces: [piece("The hardest place is "), piece("Thirds", "m/skill/t"), piece(".")] },
+      ],
+      books: [book(1), book(2), book(3), book(4)],
+    });
+    expect(letterWords(shown)).toBe(
+      [
+        "Logic holds.",
+        "The hardest place is Thirds.",
+        "Book 1 — Writer 1\nWhy 1.",
+        "Book 2 — Writer 2\nWhy 2.",
+        "Book 3 — Writer 3\nWhy 3.",
+      ].join("\n\n"),
+    );
+    expect(letterWords(letter({ paragraphs: [{ pieces: [piece("Один.")] }] }))).toBe("Один.");
+  });
+
+  it("mark a letter reported by its profile and when it was written, or by its words where it says not", () => {
+    const first = letter({ writtenAt: timestampFromDate(new Date("2026-11-02T10:00:00Z")) });
+    const next = letter({ writtenAt: timestampFromDate(new Date("2026-11-03T10:00:00Z")) });
+    noteReported("r1", first);
+    expect(wasReported("r1", first)).toBe(true);
+    expect(wasReported("r1", next)).toBe(false);
+    expect(wasReported("r2", first)).toBe(false);
+    const undated = (text: string) =>
+      create(PortraitLetterSchema, { paragraphs: [{ pieces: [piece(text)] }] });
+    noteReported("r1", undated("One."));
+    expect(wasReported("r1", undated("One."))).toBe(true);
+    expect(wasReported("r1", undated("Two."))).toBe(false);
+  });
+
+  it("hold at most 8000 code points, a letter outside the basic plane counted as one", () => {
+    const long = letter({ paragraphs: [{ pieces: [piece("𝟙".repeat(9000))] }] });
+    const said = letterWords(long);
+    expect([...said]).toHaveLength(8000);
+    expect(said.length).toBe(16000);
   });
 });
 

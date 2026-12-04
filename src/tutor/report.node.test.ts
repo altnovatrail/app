@@ -1,4 +1,8 @@
-import { ProblemKind, TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import {
+  Action,
+  ProblemKind,
+  TutorReply,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { describe, expect, it } from "vitest";
 import { KINDS, reportRequest, type Said, unsendable } from "./report.ts";
 
@@ -41,5 +45,27 @@ describe("a report of a problem", () => {
     expect(reportRequest({ ...fields, said: essay, text: "" })).not.toHaveProperty("rung");
     const opening = { text: "What is known here?", reply: TutorReply.OPENING, rung: 0 };
     expect(reportRequest({ ...fields, said: opening, text: "" })).not.toHaveProperty("rung");
+  });
+
+  it("names no attempt and no rung beside the portrait's letter, and whose action it is", () => {
+    const letter = { text: "Logic is going best.", reply: TutorReply.PORTRAIT_LETTER, rung: 0 };
+    expect(
+      reportRequest({
+        profileId: "p1",
+        action: Action.LEARNING,
+        key: "k1",
+        said: letter,
+        kind: ProblemKind.WRONG,
+        text: "",
+      }),
+    ).toEqual({
+      profileId: "p1",
+      action: Action.LEARNING,
+      idempotencyKey: "k1",
+      reply: TutorReply.PORTRAIT_LETTER,
+      words: "Logic is going best.",
+      kind: ProblemKind.WRONG,
+      text: "",
+    });
   });
 });

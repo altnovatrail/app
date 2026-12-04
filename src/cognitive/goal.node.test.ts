@@ -9,6 +9,7 @@ import {
   examples,
   goalViews,
   initials,
+  longestDue,
   mapSkills,
   offers,
   sameGoal,
@@ -76,6 +77,44 @@ const SKILL_MAP = mapSkills(READ, NOW);
 const OFFERS = offers(READ, SKILL_MAP, NOW);
 const titles = (list: readonly { readonly skill: { readonly title: string } }[]) =>
   list.map((offer) => offer.skill.title);
+
+describe("the skill due the longest", () => {
+  /** The map with these records of mastered skills, the brief's graph. */
+  function dueOn(records: readonly Record<string, unknown>[]) {
+    const read = {
+      ...READ,
+      map: create(GetCognitiveMapResponseSchema, {
+        modules: [{ moduleId: M, skills: records.map((r) => ({ masteryBand: "b1", ...r })) }],
+      }),
+    } as unknown as CognitiveMap;
+    return longestDue(read, mapSkills(read, NOW));
+  }
+  const at = (iso: string) => ({ seconds: BigInt(Date.parse(iso) / 1000), nanos: 0 });
+
+  it("is the one whose review date is the earliest", () => {
+    expect(
+      dueOn([
+        { skill: "c", reviewDate: at("2026-11-20T00:00:00Z") },
+        { skill: "e", reviewDate: at("2026-11-02T00:00:00Z") },
+        { skill: "a", reviewDate: at("2026-12-31T00:00:00Z") },
+      ]),
+    ).toBe(full("e"));
+  });
+
+  it("is one due with no date first, and of two as long the first on the map", () => {
+    expect(
+      dueOn([
+        { skill: "e", reviewDate: at("2026-11-02T00:00:00Z") },
+        { skill: "c", reviewDue: true },
+        { skill: "a", reviewDue: true },
+      ]),
+    ).toBe(full("a"));
+  });
+
+  it("is none where no review is due", () => {
+    expect(dueOn([{ skill: "a", reviewDate: at("2026-12-31T00:00:00Z") }])).toBeUndefined();
+  });
+});
 
 describe("an area", () => {
   it("is titled in the screen's language, else by its code", () => {

@@ -305,6 +305,53 @@ export function byLine(letter: PortraitLetter, zone: string, words: Words): stri
   return words.text("cognitive.letter-by", { date, tasks, essays });
 }
 
+/** The most books the card shows. */
+export const BOOKS_SHOWN = 3;
+
+/** The most a report of the letter's words holds, in Unicode code points, by the contract. */
+export const LETTER_WORDS_LIMIT = 8000;
+
+/**
+ * The letter's words as the card shows them, for a report of it: its paragraphs, each piece's words
+ * as they stand, a chip's too; then each book shown, its title, author and why; each in lines of
+ * its own, and cut to the contract's most. The screen's own words, as "Read together", are none of
+ * the letter's, whose language they may not be.
+ */
+export function letterWords(letter: PortraitLetter): string {
+  const paragraphs = letter.paragraphs.map((paragraph) =>
+    paragraph.pieces.map((piece) => piece.text).join(""),
+  );
+  const books = letter.books
+    .slice(0, BOOKS_SHOWN)
+    .map((book) => `${book.title} — ${book.author}\n${book.why}`);
+  const all = [...paragraphs, ...books].join("\n\n");
+  return [...all].slice(0, LETTER_WORDS_LIMIT).join("");
+}
+
+/**
+ * The letters reported in this tab, by profile and when each was written: the map drawn again still
+ * says the report is sent, and a new letter may be reported again. Nothing of it is kept.
+ */
+const reported = new Set<string>();
+
+/** A letter of a profile: by when it was written, or by its words where it says not. */
+function reportedKey(profileId: string, letter: PortraitLetter): string {
+  const at = letter.writtenAt;
+  return at === undefined
+    ? `${profileId}\n${letterWords(letter)}`
+    : `${profileId}\n${at.seconds}.${at.nanos}`;
+}
+
+/** Whether this letter of the profile was reported in this tab. */
+export function wasReported(profileId: string, letter: PortraitLetter): boolean {
+  return reported.has(reportedKey(profileId, letter));
+}
+
+/** The letter of the profile is reported. */
+export function noteReported(profileId: string, letter: PortraitLetter): void {
+  reported.add(reportedKey(profileId, letter));
+}
+
 /** How a chip of the letter is drawn: an area, a skill mastered, the hardest place, any other skill. */
 export type Tone = "area" | "ok" | "hard" | "plain";
 

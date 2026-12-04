@@ -3452,6 +3452,12 @@ function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): R
             followsText: "start" as const,
           },
           {
+            name: "Review",
+            mockup: { css: ".cm-l-acts > button >> nth=1" },
+            app: { css: ".nt-letter-act >> nth=1" },
+            followsText: "start" as const,
+          },
+          {
             name: "the line of who wrote it",
             mockup: { css: ".cm-l-foot" },
             app: { css: ".nt-letter-foot" },
@@ -3736,6 +3742,29 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
       }),
       settle: letterOpen(".nt-letter-why"),
       regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "cog-portrait-report",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("dec") },
+      }),
+      settle: async () => {
+        await letterOpen(".nt-letter-chip")();
+        fireEvent.click(screen.getByRole("button", { name: "something is wrong here" }));
+        await screen.findByRole("dialog", { name: "Report a problem" });
+      },
+      regions: [
+        {
+          name: "the form of the report",
+          mockup: { css: ".ph-report" },
+          app: { css: ".nt-pop-report" },
+          differs: {
+            what: ["y", "height", "font-size"],
+            by: `its options are app's radio buttons of 44, and the letter's words stand in their paragraphs and books, where the mockup's run in one: the form is taller, and on a phone the mockup's sheet runs past the screen's top where app's stops under it and scrolls; ${NO_TEXT}`,
+          },
+        },
+      ],
     },
     {
       state: "cog-portrait-letter-no-books",

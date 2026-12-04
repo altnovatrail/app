@@ -10,7 +10,8 @@
 // tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
 // the key of the cells' marks; a module connected that is not on the map is not named. Under
 // Portrait's indicators the tutor's letter stands for its adult reader alone, the learner of a
-// profile of the category `adult`, its chips opening Skills. A skill's
+// profile of the category `adult`, its chips opening Skills, its "★ Add to goal" the star of its
+// skill's window, and its "Review N skills" the window of the skill due the longest. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
 // skill and asks the next task of that module, as the module's skill map does, after a warning
 // where an attempt is open outside a lesson, which the choice closes; Next's Start asks the
@@ -67,8 +68,19 @@ import { MARKS, STATES } from "../subjects/states.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
 import { GoalSheet } from "./GoalSheet.tsx";
-import { itemKey, itemViews, type MapSkill, mapSkills, offers, skillItem } from "./goal.ts";
+import {
+  GOAL_ITEMS,
+  goalTakes,
+  itemKey,
+  itemViews,
+  longestDue,
+  type MapSkill,
+  mapSkills,
+  offers,
+  skillItem,
+} from "./goal.ts";
 import { NextButton } from "./NextButton.tsx";
+import type { LetterGoal } from "./PortraitLetter.tsx";
 import { PortraitTab } from "./PortraitTab.tsx";
 import { moduleTitle, previewTitle } from "./PreviewList.tsx";
 import { ProgressTab } from "./ProgressTab.tsx";
@@ -568,18 +580,32 @@ export function CognitiveMapScreen({
     [api, profileId, held, goal, onSaved, opening, setSelected],
   );
 
-  const starred = (event: SkillGoalEvent) => {
-    const { skill, action } = event.detail;
+  // A star: the skill into the goal, out of it, or the sheet on it where the goal is full — from a
+  // skill's window, which comes back once the goal is set, or from the letter.
+  const star = (skill: string, action: "add" | "remove" | "change", fromWindow: boolean) => {
     if (action === "change") {
       setSelected(null);
-      setSheet({ query: drawn?.skills.get(skill)?.title ?? "", fromWindow: true });
+      setSheet({ query: drawn?.skills.get(skill)?.title ?? "", fromWindow });
       return;
     }
     const item = skillItem(skill);
     setGoal(
       action === "add" ? [...goal, item] : goal.filter((each) => itemKey(each) !== itemKey(item)),
-      skill,
+      fromWindow ? skill : undefined,
     );
+  };
+  const starred = (event: SkillGoalEvent) => star(event.detail.skill, event.detail.action, true);
+
+  // The letter's goal action on a skill, as the skill's window has its star: for the owner alone,
+  // a skill in the goal by its number, else one the goal takes as a new item.
+  const letterGoal = (skill: string): LetterGoal | undefined => {
+    if (!owner) return undefined;
+    const key = itemKey(skillItem(skill));
+    const at = goal.findIndex((item) => itemKey(item) === key);
+    if (at >= 0) return { kind: "in", place: at + 1 };
+    const status = drawn?.skills.get(skill)?.status;
+    if (status === undefined || !goalTakes(status)) return undefined;
+    return goal.length >= GOAL_ITEMS ? { kind: "full" } : { kind: "open" };
   };
 
   // The words of a star that failed take the focus its window held, at Try again.
@@ -589,6 +615,11 @@ export function CognitiveMapScreen({
   }, [failedStar]);
 
   const titleOf = useCallback((skill: string) => drawn?.skills.get(skill)?.title, [drawn]);
+  const dueLongest = useMemo(
+    () =>
+      shown === undefined || drawn === undefined ? undefined : longestDue(shown, drawn.skills),
+    [shown, drawn],
+  );
   // Progress and Portrait stand once opened and the map is drawn; till then Skills is the tab shown.
   const ready = (name: Tab) =>
     openedTabs.includes(name) && shown !== undefined && drawn !== undefined;
@@ -825,7 +856,7 @@ export function CognitiveMapScreen({
           />
         </div>
       ) : null}
-      {panelShown && portraitReady && drawn !== undefined ? (
+      {panelShown && portraitReady && shown !== undefined && drawn !== undefined ? (
         <div
           id={ids.portrait.panel}
           role="tabpanel"
@@ -852,6 +883,22 @@ export function CognitiveMapScreen({
                       showTab("skills");
                       document.getElementById(ids.skills.tab)?.focus();
                     },
+                    goalOf: letterGoal,
+                    onGoal: (skill, now) =>
+                      star(
+                        skill,
+                        now.kind === "in" ? "remove" : now.kind === "full" ? "change" : "add",
+                        false,
+                      ),
+                    // Next gives no review, which comes in its own time: Review opens the skill
+                    // due the longest, whose window offers it.
+                    onReview: () => {
+                      showTab("skills");
+                      if (dueLongest === undefined) {
+                        document.getElementById(ids.skills.tab)?.focus();
+                      } else setSelected(dueLongest);
+                    },
+                    reviewWindow: dueLongest !== undefined,
                   }
                 : undefined
             }

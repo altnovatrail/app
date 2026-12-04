@@ -1595,21 +1595,27 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} letter />
+          <CognitiveMapScreen profileId="p1" goal={[]} owner letter />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    letterShown,
+  ],
+  [
+    "the cognitive map, the report of the tutor's letter",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} owner letter />
         </PackagesProvider>
       </ApiProvider>
     ),
     async () => {
-      const tab = await vi.waitFor(() => {
-        const found = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].at(-1);
-        expect(found).not.toHaveAttribute("aria-disabled");
-        return found as HTMLButtonElement;
-      });
-      tab.click();
+      await letterShown();
+      document.querySelector<HTMLButtonElement>("button.nt-letter-wrong")?.click();
       await vi.waitFor(() =>
-        expect(document.querySelector(".nt-port-tile .nt-hidden-label")).not.toBeNull(),
+        expect(document.querySelector("dialog.nt-pop-report[open]")).not.toBeNull(),
       );
-      await vi.waitFor(() => expect(document.querySelector(".nt-letter-chip")).not.toBeNull());
     },
   ],
   [
@@ -1756,6 +1762,20 @@ afterEach(async () => {
 async function pressByKey(selector: string): Promise<void> {
   (document.querySelector(selector) as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
+}
+
+/** Portrait opened on the cognitive map, its indicators and the tutor's letter drawn. */
+async function letterShown() {
+  const tab = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].at(-1);
+    expect(found).not.toHaveAttribute("aria-disabled");
+    return found as HTMLButtonElement;
+  });
+  tab.click();
+  await vi.waitFor(() =>
+    expect(document.querySelector(".nt-port-tile .nt-hidden-label")).not.toBeNull(),
+  );
+  await vi.waitFor(() => expect(document.querySelector(".nt-letter-chip")).not.toBeNull());
 }
 
 /** A pattern of the words of a text, any space or none between its letters. */

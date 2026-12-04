@@ -1147,12 +1147,18 @@ export const en = {
   "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
   "cognitive.letter-essays": plural({ one: "{count} essay", other: "{count} essays" }),
   "cognitive.letter-wrong": "something is wrong here",
+  /** In place of "something is wrong here" once the letter is reported. */
+  "cognitive.letter-reported": "thank you: the report is sent",
   /** The books beside the letter, and where they come from. */
   "cognitive.letter-books": "Read together",
   "cognitive.letter-books-note":
     "The books come from the lists the subjects' authors attached; the tutor only picks from them and says why.",
   /** The letter's actions: the skill where it is hard into the goal, and the skills due. */
   "cognitive.letter-goal": "★ Add to goal: {skill}",
+  /** The same skill in the goal, {n} its number there: the press takes it out. */
+  "cognitive.letter-goal-in": "★ {skill} — goal {n}",
+  /** The goal holds three items: the press opens its sheet, on the skill. The mosaic's words. */
+  "cognitive.letter-goal-full": "The goal is full — change",
   "cognitive.letter-review": plural({
     one: "Review {count} skill",
     other: "Review {count} skills",
@@ -1525,6 +1531,8 @@ export const en = {
   /** The answer of api; {date} is the day the operator reviews it by. */
   "report.sent": "Thank you: the report is sent. It will be reviewed by {date}",
   "report.sent-undated": "Thank you: the report is sent",
+  /** The wait after Send, once it passes 0.3 s. */
+  "report.sending": "Sending the report…",
   /**
    * Under "Open camera" on the card of a task from paper and on the camera's screen: a name on the
    * page would go to the AI with its photo.

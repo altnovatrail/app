@@ -1,7 +1,9 @@
 // What a report of a problem with the tutor's words names: which reply of the
 // tutor the words came by and beside a rung its number, the words as the screen shows them, one
-// word of the closed set, and the person's text. No DOM.
+// word of the closed set, and the person's text; of an attempt's words its attempt, of the
+// portrait's letter, which is of none, whose action it is. No DOM.
 import {
+  type Action,
   ProblemKind,
   type ReportProblemRequestSchema,
   TutorReply,
@@ -13,13 +15,13 @@ export interface Said {
   readonly text: string;
   /**
    * The answer the words came by: a rung — GetRungWords, or the hint again after a wrong answer —,
-   * "explain differently", the correct answer, or the opening question of a task from paper or the
-   * tutor's answer to a question on it.
+   * "explain differently", the correct answer, the opening question of a task from paper or the
+   * tutor's answer to a question on it, or the portrait's letter.
    */
   readonly reply: TutorReply;
   /**
    * Beside a rung and "explain differently", the rung, from 1 to 3; 0 beside a correct answer, the
-   * opening question and an answer.
+   * opening question, an answer and the letter.
    */
   readonly rung: number;
 }
@@ -52,10 +54,16 @@ export function unsendable(
   return undefined;
 }
 
-/** The request of a report: the rung only beside a rung's words and "explain differently". */
+/**
+ * The request of a report: the rung only beside a rung's words and "explain differently"; the
+ * attempt beside an attempt's words, the action beside the letter's.
+ */
 export function reportRequest(fields: {
   readonly profileId: string;
-  readonly attemptId: string;
+  /** The attempt whose words they are; none beside the portrait's letter. */
+  readonly attemptId?: string | undefined;
+  /** Whose action the report is, beside the portrait's letter; none beside an attempt. */
+  readonly action?: Action | undefined;
   readonly key: string;
   readonly said: Said;
   readonly kind: ProblemKind;
@@ -64,7 +72,8 @@ export function reportRequest(fields: {
   const { said } = fields;
   return {
     profileId: fields.profileId,
-    attemptId: fields.attemptId,
+    ...(fields.attemptId === undefined ? {} : { attemptId: fields.attemptId }),
+    ...(fields.action === undefined ? {} : { action: fields.action }),
     idempotencyKey: fields.key,
     reply: said.reply,
     ...(said.reply === TutorReply.RUNG || said.reply === TutorReply.EXPLAINED_DIFFERENTLY

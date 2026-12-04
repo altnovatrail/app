@@ -889,10 +889,13 @@ export const ru = {
     other: "{count} эссе",
   }),
   "cognitive.letter-wrong": "здесь что-то не так",
+  "cognitive.letter-reported": "спасибо: сообщение отправлено",
   "cognitive.letter-books": "Почитать вместе",
   "cognitive.letter-books-note":
     "Книги — из списков, которые приложили авторы предметов; наставник только выбирает из них и объясняет почему.",
   "cognitive.letter-goal": "★ В цель: {skill}",
+  "cognitive.letter-goal-in": "★ {skill} — цель {n}",
+  "cognitive.letter-goal-full": "Цель заполнена — изменить",
   "cognitive.letter-review": plural({
     one: "Повторить {count} навык",
     few: "Повторить {count} навыка",
@@ -1176,6 +1179,7 @@ export const ru = {
   "report.no-text": "Нужно написать в тексте, что не так",
   "report.sent": "Спасибо: сообщение отправлено. Его рассмотрят до {date}",
   "report.sent-undated": "Спасибо: сообщение отправлено",
+  "report.sending": "Отправляем сообщение…",
   "paper.names": "Имён на снимке быть не должно",
   "paper.camera": "Снимок страницы",
   "paper.no-camera": "Камера здесь недоступна. Можно выбрать фото страницы",

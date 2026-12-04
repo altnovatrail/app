@@ -166,6 +166,36 @@ export function mapSkills(
   return new Map(out.map((skill) => [skill.skill, skill]));
 }
 
+/**
+ * The skill of the map whose review has been due the longest, by its full ID: one due with no date
+ * — due since it was mastered — first, then by its review date, the earliest first, then in the
+ * mosaic's order; none where no review is due.
+ */
+export function longestDue(
+  read: Pick<CognitiveMap, "map">,
+  skills: ReadonlyMap<string, MapSkill>,
+): string | undefined {
+  const since = new Map<string, number>();
+  for (const states of read.map.modules) {
+    for (const record of states.skills) {
+      const skill = `${states.moduleId}/skill/${record.skill}`;
+      if (since.has(skill) || skills.get(skill)?.status !== "time-to-review") continue;
+      const at = record.reviewDate;
+      since.set(
+        skill,
+        at === undefined ? Number.NEGATIVE_INFINITY : Number(at.seconds) * 1000 + at.nanos / 1e6,
+      );
+    }
+  }
+  let found: { readonly skill: string; readonly at: number } | undefined;
+  // The map's order: the first of two due as long.
+  for (const skill of skills.keys()) {
+    const at = since.get(skill);
+    if (at !== undefined && (found === undefined || at < found.at)) found = { skill, at };
+  }
+  return found?.skill;
+}
+
 /** Whether a state is mastered, its review due or not. */
 function mastered(status: SkillStatus): boolean {
   return status === "mastered" || status === "time-to-review";

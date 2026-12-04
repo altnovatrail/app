@@ -7,8 +7,11 @@
 // The form opens in a pop-over over the screen, the words it is about quoted at its top, as the
 // mockup's `task-report`: leaving the screen would lose the words after a correct
 // answer, which api keeps none of. What it holds stays while it is closed, by Cancel or Escape, and
-// comes back as it was once it opens again.
-import type { ProblemKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+// comes back as it was once it opens again. Send is taken at once, as every press that waits for
+// api: the clear cover of a task's opening inside the pop-over, and after 0.3 s "Sending the
+// report…". The portrait's letter has the same form behind its own link, "something is wrong
+// here", with no attempt and whose action it is, and says it is sent in its own place.
+import type { Action, ProblemKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useEffect, useId, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -16,26 +19,49 @@ import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { failureText } from "../api/words.ts";
 import { PopOver } from "../app/PopOver.tsx";
+import { useRoute } from "../app/router.ts";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { KINDS, reportRequest, type Said, TEXT_LIMIT, unsendable } from "./report.ts";
 
 export interface ReportProblemProps {
   readonly profileId: string;
-  readonly attemptId: string;
+  /** The attempt whose words they are; none beside the portrait's letter. */
+  readonly attemptId?: string | undefined;
+  /** Whose action the report is, beside the portrait's letter; none beside an attempt. */
+  readonly action?: Action | undefined;
   /** The words the report is about, as the screen shows them, and the reply that brought them. */
   readonly said: Said;
   /** The module's explanation language, the words' `lang`. */
   readonly language?: string | undefined;
+  /** The words stand in lines of their own, as paragraphs: the letter's. */
+  readonly lines?: boolean;
+  /** The button's own words and class, in place of "Report a problem": the letter's link. */
+  readonly opener?: { readonly caption: string; readonly className: string } | undefined;
+  /** Told once the report is sent, where the screen says so in its own place, not this. */
+  readonly onSent?: (() => void) | undefined;
 }
 
 /** Where the report stands: a form behind its button, or sent with the day of its review. */
 type Stage = { readonly is: "form" } | { readonly is: "sent"; readonly reviewBy: Date | undefined };
 
-export function ReportProblem({ profileId, attemptId, said, language: of }: ReportProblemProps) {
+export function ReportProblem({
+  profileId,
+  attemptId,
+  action,
+  said,
+  language: of,
+  lines = false,
+  opener,
+  onSent,
+}: ReportProblemProps) {
   const api = useApi();
   const { language, words } = useLanguage();
+  const { screen } = useRoute();
+  const opening = useTaskOpening();
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [stage, setStage] = useState<Stage>({ is: "form" });
   const [kind, setKind] = useState<ProblemKind | undefined>(undefined);
   const [text, setText] = useState("");
@@ -65,11 +91,21 @@ export function ReportProblem({ profileId, attemptId, said, language: of }: Repo
     if (why !== undefined || kind === undefined) return;
     key.current ??= idempotencyKey();
     setPending(true);
+    const wait = opening.begin(screen, {
+      words: "report.sending",
+      within: form.current?.closest("dialog"),
+    });
     void api.attempt
-      .reportProblem(reportRequest({ profileId, attemptId, key: key.current, said, kind, text }))
+      .reportProblem(
+        reportRequest({ profileId, attemptId, action, key: key.current, said, kind, text }),
+      )
       .then(
         (given) => {
           key.current = undefined;
+          if (onSent !== undefined) {
+            onSent();
+            return;
+          }
           setStage({
             is: "sent",
             reviewBy: given.reviewBy === undefined ? undefined : timestampDate(given.reviewBy),
@@ -84,7 +120,10 @@ export function ReportProblem({ profileId, attemptId, said, language: of }: Repo
           setFailure(found);
         },
       )
-      .finally(() => setPending(false));
+      .finally(() => {
+        setPending(false);
+        opening.end(wait);
+      });
   };
 
   if (stage.is === "sent") {
@@ -102,7 +141,8 @@ export function ReportProblem({ profileId, attemptId, said, language: of }: Repo
   return (
     <PopOver
       label={words.text("report.button")}
-      className="nt-report-open"
+      {...(opener === undefined ? {} : { caption: opener.caption })}
+      className={opener?.className ?? "nt-report-open"}
       popClassName="nt-pop-report"
       holds={pending}
       onClosed={() => {
@@ -112,6 +152,7 @@ export function ReportProblem({ profileId, attemptId, said, language: of }: Repo
     >
       {(close) => (
         <form
+          ref={form}
           aria-labelledby={`${id}-title`}
           className="nt-report"
           noValidate
@@ -121,7 +162,11 @@ export function ReportProblem({ profileId, attemptId, said, language: of }: Repo
           }}
         >
           <h3 id={`${id}-title`}>{words.text("report.title")}</h3>
-          <blockquote className="nt-report-said" {...(of === undefined ? {} : { lang: of })}>
+          <blockquote
+            className="nt-report-said"
+            data-lines={lines ? "" : undefined}
+            {...(of === undefined ? {} : { lang: of })}
+          >
             {said.text}
           </blockquote>
           <p className="nt-hint">{words.text("report.words")}</p>

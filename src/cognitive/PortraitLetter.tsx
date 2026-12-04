@@ -6,13 +6,20 @@
 // of skills and areas are chips — a skill mastered green, the hardest place orange, an area blue,
 // any other grey, each skill's opening its window on Skills, an area's Skills —, its actions, the
 // books to read together beside it, or under it where both do not fit, and the line of who wrote
-// it with "something is wrong here". Under that line, at the card's bottom, the one line of what
-// "Refresh" cannot do now — why it is shut, that the tutor writes, or the writing's failure with
+// it with "something is wrong here". Its actions: "★ Add to goal" on the skill where it is hard,
+// which sets the goal as a skill's star does, then names the skill's number in the goal and takes
+// it out, and with a goal of three opens the goal's sheet on it — only where the learner sets the
+// goal and it takes the skill —; "Review N skills", the map's due, which opens Skills on the
+// window of the skill due the longest. "something is wrong here" opens the form "Report a problem"
+// of the tutor's words with the letter's paragraphs and books as the card shows them; sent, the
+// line says so in its place, and keeps saying it for that letter while the tab is open. Under that
+// line, at the card's bottom, the one line of what "Refresh" cannot do now — why it is shut, that the tutor writes, or the writing's failure with
 // Try again —, so that the letter and the books never move for it; the shapes of a writing stand
 // where the letter stands, as high. "Refresh" writes with no cover over the screen: the tutor's
 // words on their way have their own sign, the writing state, and the button shuts at once. With no
 // letter yet, one card in its place: "No portrait yet", that the letter needs the tutor's AI, or
 // the writing's failure with Try again.
+import { Action, TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   PortraitLetter as Letter,
@@ -28,16 +35,20 @@ import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import type { SkillStatus } from "../subjects/states.ts";
+import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import {
   afterWriting,
+  BOOKS_SHOWN,
   byLine,
   failedText,
   LetterOccasion,
   type LetterRead,
   type LetterState,
+  letterWords,
   monthText,
   newWriting,
   noAiText,
+  noteReported,
   type Part,
   partsOf,
   readLetter,
@@ -45,6 +56,7 @@ import {
   shutText,
   stateOf,
   type Writing,
+  wasReported,
   writeLetter,
 } from "./letter.ts";
 
@@ -61,6 +73,15 @@ const BOOK_SHAPES = [
   ["92%", "58%"],
 ] as const;
 
+/**
+ * What the letter's goal action does with its skill: names its number in the goal and takes it
+ * out, opens the goal's sheet on it where the goal is full, or adds it.
+ */
+export type LetterGoal =
+  | { readonly kind: "in"; readonly place: number }
+  | { readonly kind: "full" }
+  | { readonly kind: "open" };
+
 export interface PortraitLetterProps {
   readonly profileId: string;
   /** The map's state of a skill by its full ID; none for a skill not on it. */
@@ -73,6 +94,17 @@ export interface PortraitLetterProps {
   readonly onSkill: (skill: string) => void;
   /** A chip of an area, and Open Skills: Skills. */
   readonly onSkills: () => void;
+  /**
+   * The goal's action on a skill of the map, by its full ID; none where the learner sets no goal,
+   * or the goal takes the skill as no new item.
+   */
+  readonly goalOf?: ((skill: string) => LetterGoal | undefined) | undefined;
+  /** The goal's action pressed, on the skill, as it stood. */
+  readonly onGoal?: ((skill: string, goal: LetterGoal) => void) | undefined;
+  /** Review: Skills, the window of the skill due the longest open. */
+  readonly onReview: () => void;
+  /** Whether Review opens a skill's window: a skill due is on the map. */
+  readonly reviewWindow?: boolean;
 }
 
 /** The letter, its shapes or the card in its place, by what was read and written. */
@@ -231,7 +263,7 @@ function LetterCard(
   const said = line !== undefined && (writing !== undefined || line.failure) ? line.text : "";
   const books: readonly (LetterBook | undefined)[] = shapes
     ? [undefined, undefined, undefined]
-    : (letter?.books.slice(0, 3) ?? []);
+    : (letter?.books.slice(0, BOOKS_SHOWN) ?? []);
   return (
     <section className="nt-prog-card nt-letter" aria-labelledby={titleId}>
       <span role="status" className="nt-hidden-label">
@@ -291,12 +323,11 @@ function LetterCard(
           ))}
         </div>
       ) : (
-        <p className="nt-letter-foot">
+        // Not a paragraph: the form of the report, a dialog, stands in it while open.
+        <div className="nt-letter-foot">
           {byLine(letter, zone, words)}
-          <button type="button" className="nt-letter-wrong">
-            {words.text("cognitive.letter-wrong")}
-          </button>
-        </p>
+          <LetterReport profileId={props.profileId} letter={letter} />
+        </div>
       )}
       {line === undefined ? null : line.failure ? (
         <div className="nt-letter-fail">
@@ -326,10 +357,15 @@ function LetterText({
   due,
   onSkill,
   onSkills,
+  goalOf,
+  onGoal,
+  onReview,
+  reviewWindow = false,
 }: PortraitLetterProps & { readonly letter: Letter }) {
   const { words } = useLanguage();
   const hard =
     letter.hardSkill === "" ? undefined : (titleOf(letter.hardSkill) ?? hardText(letter));
+  const goal = hard === undefined ? undefined : goalOf?.(letter.hardSkill);
   return (
     <>
       {letter.paragraphs.map((paragraph, at) => (
@@ -341,20 +377,106 @@ function LetterText({
           ))}
         </p>
       ))}
-      {hard === undefined && due <= 0 ? null : (
+      {hard === undefined || goal === undefined ? (
+        due <= 0 ? null : (
+          <div className="nt-letter-acts">
+            <ReviewButton due={due} onReview={onReview} opensWindow={reviewWindow} />
+          </div>
+        )
+      ) : (
         <div className="nt-letter-acts">
-          {hard === undefined ? null : (
-            <button type="button" className="nt-letter-act">
-              {words.text("cognitive.letter-goal", { skill: hard })}
-            </button>
-          )}
+          <button
+            type="button"
+            className="nt-letter-act"
+            data-on={goal.kind === "in" ? "" : undefined}
+            aria-haspopup={goal.kind === "full" ? "dialog" : undefined}
+            onClick={() => onGoal?.(letter.hardSkill, goal)}
+          >
+            {goal.kind === "in"
+              ? words.text("cognitive.letter-goal-in", { skill: hard, n: goal.place })
+              : goal.kind === "full"
+                ? words.text("cognitive.letter-goal-full")
+                : words.text("cognitive.letter-goal", { skill: hard })}
+          </button>
           {due <= 0 ? null : (
-            <button type="button" className="nt-letter-act">
-              {words.text("cognitive.letter-review", { count: due })}
-            </button>
+            <ReviewButton due={due} onReview={onReview} opensWindow={reviewWindow} />
           )}
         </div>
       )}
+    </>
+  );
+}
+
+/** Review N skills: Skills, on the window of the skill due the longest. */
+function ReviewButton({
+  due,
+  onReview,
+  opensWindow,
+}: {
+  readonly due: number;
+  readonly onReview: () => void;
+  readonly opensWindow: boolean;
+}) {
+  const { words } = useLanguage();
+  return (
+    <button
+      type="button"
+      className="nt-letter-act"
+      aria-haspopup={opensWindow ? "dialog" : undefined}
+      onClick={onReview}
+    >
+      {words.text("cognitive.letter-review", { count: due })}
+    </button>
+  );
+}
+
+/**
+ * "something is wrong here" and the form behind it, the tutor's words' own, with the letter's words
+ * as the card shows them; once sent, in its place the words that say so, a status, which takes the
+ * focus the form held.
+ */
+function LetterReport({
+  profileId,
+  letter,
+}: {
+  readonly profileId: string;
+  readonly letter: Letter;
+}) {
+  const { words } = useLanguage();
+  const [, setSent] = useState(0);
+  const status = useRef<HTMLSpanElement>(null);
+  const justSent = useRef(false);
+  const sent = wasReported(profileId, letter);
+  useEffect(() => {
+    if (sent && justSent.current) {
+      justSent.current = false;
+      status.current?.focus();
+    }
+  }, [sent]);
+  return (
+    <>
+      {sent ? null : (
+        <ReportProblem
+          profileId={profileId}
+          action={Action.LEARNING}
+          said={{
+            text: letterWords(letter),
+            reply: TutorReply.PORTRAIT_LETTER,
+            rung: 0,
+          }}
+          language={letter.language === "" ? undefined : letter.language}
+          lines
+          opener={{ caption: words.text("cognitive.letter-wrong"), className: "nt-letter-wrong" }}
+          onSent={() => {
+            noteReported(profileId, letter);
+            justSent.current = true;
+            setSent((n) => n + 1);
+          }}
+        />
+      )}
+      <span ref={status} role="status" tabIndex={-1} className="nt-letter-sent">
+        {sent ? words.text("cognitive.letter-reported") : ""}
+      </span>
     </>
   );
 }
