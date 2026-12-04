@@ -11495,6 +11495,321 @@ button.nt-prog-step[aria-disabled="true"] {
     stroke: CanvasText;
   }
 }
+/*
+ * Portrait's letter (the mockup's `cog-portrait-letter` states), under the indicators: one card, its
+ * head — the AI's mark, the title, Refresh —, the letter and the books beside it while the letter
+ * has 420 and the books 360, under it where both do not fit and below 600, the line of who wrote it,
+ * and at the card's bottom the one line of what Refresh cannot do now. The books' line between
+ * them, wrapped, goes out of the card by the clip, whose room of 10 above and below keeps the
+ * chips' targets whole and of 4 at the sides the focus ring. Chips: an area #0A3D7A on #E8F1FD,
+ * a skill mastered #1E6B33 on #E5F6E9, the hardest place #8A4B00 on #FFF2DE, any other #1D1D1F on
+ * #F2F2F7 — 9.40, 5.83, 6.16 and 15.08:1 —, each a target 44 high over the lines round it.
+ * The shapes of a writing take the letter's place, its lines as many as it takes, as high.
+ */
+.nt-port {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-letter {
+  --nt-letter-lh: clamp(1.4375rem, 0.1244vw + 22.51px, 1.5rem);
+  --nt-letter-act-a: clamp(19.5rem, 0.4975vw + 310.06px, 19.75rem);
+  --nt-letter-act-b: clamp(8.75rem, 0.4975vw + 138.06px, 9rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  padding: clamp(0.875rem, 0.4975vw + 12.06px, 1.125rem) clamp(1rem, 0.7463vw + 13.09px, 1.375rem);
+}
+/* Refresh's target reaches 6 into the card's padding, the head with it. */
+.nt-letter-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2rem;
+  margin-inline-end: -0.375rem;
+}
+.nt-letter-ai {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.75rem, 0.2488vw + 27.03px, 1.875rem);
+  block-size: clamp(1.75rem, 0.2488vw + 27.03px, 1.875rem);
+  border-radius: clamp(0.5rem, 0.1244vw + 7.51px, 0.5625rem);
+  background: #f3ecfb;
+  color: #7a2ea8;
+}
+.nt-letter-ai > .nt-letter-ai-svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.nt-letter-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+/* Refresh: a pill of 32 in its target of 44. */
+button.nt-letter-refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 2.75rem;
+  margin-block: -0.375rem;
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: var(--nt-text);
+}
+.nt-letter-refresh > span {
+  display: inline-flex;
+  align-items: center;
+  block-size: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 1rem;
+  background: #f2f2f7;
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+button.nt-letter-refresh[aria-disabled="true"] {
+  cursor: default;
+}
+.nt-letter-refresh[aria-disabled="true"] > span {
+  color: #636366;
+}
+.nt-letter-clip {
+  margin: -0.625rem -0.25rem;
+  padding: 0.625rem 0.25rem;
+  overflow: hidden;
+}
+.nt-letter-body {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 1.125rem;
+  margin-inline-start: -1.8125rem;
+}
+.nt-letter-text {
+  display: flex;
+  flex: 999 1 26.25rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 0 1.75rem 0 1.8125rem;
+}
+.nt-letter-p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: var(--nt-letter-lh);
+}
+/* A name in the letter: a chip on its line, its target 44 high across the lines above and below. */
+button.nt-letter-chip {
+  position: relative;
+  display: inline;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0.0625rem 0.4375rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: #f2f2f7;
+  color: #1d1d1f;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+button.nt-letter-chip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 2.75rem;
+  margin-block-start: -1.375rem;
+}
+button.nt-letter-chip[data-tone="area"] {
+  background: #e8f1fd;
+  color: #0a3d7a;
+}
+button.nt-letter-chip[data-tone="ok"] {
+  background: #e5f6e9;
+  color: #1e6b33;
+}
+button.nt-letter-chip[data-tone="hard"] {
+  background: #fff2de;
+  color: #8a4b00;
+}
+.nt-letter-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+button.nt-letter-act {
+  block-size: 2.75rem;
+  padding: 0 clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  border: 0;
+  border-radius: 1.375rem;
+  background: #e8f1fd;
+  color: #0066cc;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.nt-letter-act-sk {
+  max-inline-size: 100%;
+}
+.nt-letter-books {
+  display: flex;
+  flex: 1 1 22.5rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-inline-start: 1.75rem;
+  border-inline-start: 1px solid #f2f2f7;
+}
+.nt-letter-books-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-letter-book {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nt-letter-cover {
+  flex: none;
+  inline-size: 1.875rem;
+  block-size: 2.5rem;
+  border-radius: 0.1875rem 0.375rem 0.375rem 0.1875rem;
+  box-shadow: inset 3px 0 0 rgb(0 0 0 / 8%);
+}
+.nt-letter-book-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.1875rem;
+}
+.nt-letter-book-t {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-letter-book-a {
+  color: var(--nt-text-muted);
+}
+.nt-letter-book-why {
+  display: block;
+  color: #3a3a3c;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-letter-books-note {
+  margin: auto 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-line {
+  display: flex;
+  align-items: center;
+  block-size: var(--nt-letter-lh);
+}
+.nt-letter-book-line {
+  block-size: 1.1875rem;
+}
+.nt-letter-why-line {
+  block-size: 1.125rem;
+}
+.nt-letter-foot {
+  min-block-size: 1.0625rem;
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-foot-line {
+  block-size: 1.0625rem;
+}
+button.nt-letter-wrong {
+  position: relative;
+  display: inline;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #0066cc;
+  font-size: 0.75rem;
+}
+button.nt-letter-wrong::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 2.75rem;
+  margin-block-start: -1.375rem;
+}
+/* What Refresh cannot do now, 4 under the line of who wrote it; a failure with Try again a gap under it, clear of that line's target. */
+.nt-letter-why {
+  margin: clamp(-0.625rem, -0.2488vw - 7.03px, -0.5rem) 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-fail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.nt-letter-fail > .nt-error {
+  margin: 0;
+  color: #d70015;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-letter-fail > button {
+  position: relative;
+  flex: none;
+  block-size: 2.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+}
+/* A card in the letter's place, as large as "No portrait yet". */
+.nt-letter-empty {
+  flex: none;
+  min-block-size: clamp(16.25rem, 4.9751vw + 240.6px, 18.75rem);
+}
+.nt-letter-empty .nt-cog-empty-icon > .nt-letter-ai-svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+@media (width < 600px) {
+  .nt-letter-body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    row-gap: 1rem;
+    margin-inline-start: 0;
+  }
+  .nt-letter-text {
+    flex: none;
+    padding: 0;
+  }
+  .nt-letter-books {
+    flex: none;
+    padding: 1rem 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid #f2f2f7;
+  }
+}
+@media (forced-colors: active) {
+  button.nt-letter-chip,
+  .nt-letter-refresh > span {
+    border: 1px solid CanvasText;
+  }
+}
 @media (forced-colors: active) {
   .nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
     outline: 2px solid CanvasText;

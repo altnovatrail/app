@@ -29,10 +29,14 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
-import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import {
+  type GetPortraitLetterResponseSchema,
+  ProgressService,
+  type WritePortraitLetterResponseSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -99,6 +103,7 @@ import {
   BRIEF_MODULES,
   briefIndicators,
   briefItem,
+  briefLetter,
   briefSkill,
   FRESH_HISTORY,
   FRESH_MAP,
@@ -2628,11 +2633,24 @@ function briefPreview(goal: readonly GoalItem[]) {
  * held while they are read, or not read; the preview of the goal by the brief's Next, and SetGoal
  * answering with the goal it was given.
  */
+/**
+ * The letter's writings held for a snapshot: let go after each state, since a writing holds the
+ * device's lock of the profile's letter till it ends, and the next state's would wait on it.
+ */
+const heldWritings: (() => void)[] = [];
+
+/** What GetPortraitLetter and WritePortraitLetter give: an answer, one held, or no connection. */
+interface LetterAnswers {
+  readonly read: MessageInitShape<typeof GetPortraitLetterResponseSchema> | "held";
+  readonly write?: MessageInitShape<typeof WritePortraitLetterResponseSchema> | "held" | "failed";
+}
+
 function cognitiveMap(
   answer: "brief" | "none" | "held" | "fresh" | "young",
   goal: readonly GoalItem[] = BRIEF_GOAL,
   history: "brief" | "held" | "failed" = "brief",
   indicators: "brief" | "held" | "failed" = "brief",
+  letter?: LetterAnswers,
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -2656,6 +2674,16 @@ function cognitiveMap(
         if (indicators === "failed") throw new ConnectError("down", Code.Unavailable);
         if (indicators === "held") return new Promise<never>(() => {});
         return briefIndicators(answer === "fresh" || answer === "young" ? answer : "brief");
+      },
+      getPortraitLetter: () =>
+        letter === undefined || letter.read === "held" ? new Promise<never>(() => {}) : letter.read,
+      writePortraitLetter: () => {
+        const write = letter?.write ?? "held";
+        if (write === "failed") throw new ConnectError("down", Code.Unavailable);
+        if (write !== "held") return write;
+        return new Promise<never>((_, gone) =>
+          heldWritings.push(() => gone(new ConnectError("let go", Code.Canceled))),
+        );
       },
     });
     router.service(ModuleService, {
@@ -2688,6 +2716,7 @@ function cognitiveMap(
           profileId="p1"
           owner
           goal={answer === "none" || answer === "fresh" ? [] : goal}
+          letter={letter !== undefined}
         />
       </PackagesProvider>,
       api,
@@ -3312,6 +3341,213 @@ function portraitFailed(device: Device): Region[] {
  */
 const TRY_SHRUNK = "the mockup's Try again shrunk to 24 high in its column on the phone";
 
+/** The letter's card drawn: its words stand. */
+async function letterDrawn() {
+  await waitFor(() => expect(document.querySelector(".nt-letter-chip")).toBeTruthy(), {
+    timeout: 5000,
+  });
+}
+
+/** Portrait opened with the letter: the indicators read and what `ready` names drawn. */
+function letterOpen(ready: string) {
+  return async () => {
+    await portraitOpen();
+    await waitFor(() => expect(document.querySelector(ready)).toBeTruthy(), { timeout: 5000 });
+  };
+}
+
+/** Refresh tapped on the letter drawn, and what `ready` names drawn. */
+function refreshed(ready: string) {
+  return async () => {
+    await portraitOpen();
+    await letterDrawn();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(document.querySelector(ready)).toBeTruthy(), { timeout: 5000 });
+  };
+}
+
+/** The brief's next family day: tomorrow at 08:00 by the device's clock. */
+function tomorrowAt8(): Date {
+  const at = new Date();
+  at.setDate(at.getDate() + 1);
+  at.setHours(8, 0, 0, 0);
+  return at;
+}
+
+/**
+ * The tutor's letter on Portrait: its card, the AI's mark, its title and Refresh; its first and last
+ * paragraphs, the first chip and the hardest place's, its actions and the line of who wrote it —
+ * busy, the shapes of its first line, its last paragraph, its actions and that line —; the books,
+ * their title, the first and the note; and at the card's bottom the line of why or of the writing,
+ * or the failure with Try again.
+ */
+function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): Region[] {
+  return [
+    { name: "the letter's card", mockup: { css: ".cm-letter" }, app: { css: ".nt-letter" } },
+    { name: "the AI's mark", mockup: { css: ".cm-ai" }, app: { css: ".nt-letter-ai" } },
+    {
+      name: "the letter's title",
+      mockup: { css: "#cm-letter-title" },
+      app: { css: ".nt-letter-title" },
+      followsText: "start",
+    },
+    {
+      name: "Refresh",
+      mockup: { css: ".cm-refresh > span" },
+      app: { css: ".nt-letter-refresh > span" },
+    },
+    ...(busy
+      ? [
+          {
+            name: "the shape of the letter's first line",
+            mockup: { css: ".cm-l-text .cm-l-line >> nth=0" },
+            app: { css: ".nt-letter-text .nt-letter-line >> nth=0" },
+          },
+          {
+            name: "the shapes of the letter's last paragraph",
+            mockup: { css: ".cm-l-text .cm-lp >> nth=2" },
+            app: { css: ".nt-letter-text .nt-letter-p >> nth=2" },
+          },
+          {
+            name: "the shapes of the actions",
+            mockup: { css: ".cm-l-acts" },
+            app: { css: ".nt-letter-acts" },
+          },
+          {
+            name: "the shape of the line of who wrote it",
+            mockup: { css: ".cm-l-foot" },
+            app: { css: ".nt-letter-foot" },
+          },
+        ]
+      : [
+          {
+            name: "the letter's first paragraph",
+            mockup: { css: ".cm-lp >> nth=0" },
+            app: { css: ".nt-letter-p >> nth=0" },
+          },
+          {
+            name: "the letter's last paragraph",
+            mockup: { css: ".cm-lp >> nth=2" },
+            app: { css: ".nt-letter-p >> nth=2" },
+          },
+          {
+            name: "the first chip, an area",
+            mockup: { css: ".cm-lc >> nth=0" },
+            app: { css: ".nt-letter-chip >> nth=0" },
+          },
+          {
+            name: "the hardest place's chip",
+            mockup: { css: ".cm-lc >> nth=3" },
+            app: { css: ".nt-letter-chip >> nth=3" },
+          },
+          {
+            name: "the letter's actions",
+            mockup: { css: ".cm-l-acts" },
+            app: { css: ".nt-letter-acts" },
+          },
+          {
+            name: "★ Add to goal",
+            mockup: { css: ".cm-l-acts > button >> nth=0" },
+            app: { css: ".nt-letter-act >> nth=0" },
+            followsText: "start" as const,
+          },
+          {
+            name: "the line of who wrote it",
+            mockup: { css: ".cm-l-foot" },
+            app: { css: ".nt-letter-foot" },
+            followsText: "start" as const,
+          },
+        ]),
+    ...(books
+      ? [
+          { name: "the books", mockup: { css: ".cm-books" }, app: { css: ".nt-letter-books" } },
+          {
+            name: "Read together",
+            mockup: { css: ".cm-books-title" },
+            app: { css: ".nt-letter-books-title" },
+            followsText: "start" as const,
+          },
+          {
+            name: "the first book",
+            mockup: { css: ".cm-book >> nth=0" },
+            app: { css: ".nt-letter-book >> nth=0" },
+          },
+          {
+            name: "the books' note",
+            mockup: { css: ".cm-books-note" },
+            app: { css: ".nt-letter-books-note" },
+            followsText: "start" as const,
+          },
+        ]
+      : []),
+    ...(bottom === "why"
+      ? [
+          {
+            name: "the line at the card's bottom",
+            mockup: { css: ".cm-l-why" },
+            app: { css: ".nt-letter-why" },
+            followsText: "start" as const,
+          },
+        ]
+      : bottom === "fail"
+        ? [
+            {
+              name: "the writing's failure",
+              mockup: { css: ".cm-l-fail .cm-err" },
+              app: { css: ".nt-letter-fail .nt-error" },
+              followsText: "start" as const,
+            },
+            {
+              name: "Try again",
+              mockup: { css: ".cm-l-fail button" },
+              app: { css: ".nt-letter-fail button" },
+              followsText: "start" as const,
+            },
+          ]
+        : []),
+  ];
+}
+
+/** A card in the letter's place: its title and Open Skills, or the failure and Try again. */
+function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
+  const shrunk =
+    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+  return [
+    { name: "the card", mockup: { css: ".cm-port-empty" }, app: { css: ".nt-letter-empty" } },
+    ...(failed
+      ? [
+          {
+            name: "No connection.",
+            mockup: { css: ".cm-port-empty .cm-err" },
+            app: { css: ".nt-letter-empty .nt-error" },
+            followsText: "centre" as const,
+            ...shrunk,
+          },
+          {
+            name: "Try again",
+            mockup: { css: ".cm-port-empty button" },
+            app: { css: ".nt-letter-empty button" },
+            followsText: "centre" as const,
+            ...shrunk,
+          },
+        ]
+      : [
+          {
+            name: "the card's title",
+            mockup: { css: ".cm-port-empty .cm-card-title" },
+            app: { css: ".nt-letter-empty h2" },
+            followsText: "centre" as const,
+          },
+          {
+            name: "Open Skills",
+            mockup: { css: ".cm-port-empty .cm-change" },
+            app: { css: ".nt-letter-empty .nt-cog-open" },
+            followsText: "centre" as const,
+          },
+        ]),
+  ];
+}
+
 /** The card in place of Progress — no history yet, or not read — its words and its button. */
 function progressCard(device: Device, failed: boolean): Region[] {
   const shrunk =
@@ -3360,6 +3596,159 @@ const GOAL_OF_THREE = [...BRIEF_GOAL, briefItem("area", "language")];
 const GOAL_MASTERED = [briefItem("skill", "Symmetry"), ...BRIEF_GOAL];
 
 /** The cognitive map's states: read, being read, its legend, a skill's window, the goal, no subject. */
+/**
+ * Portrait's letter in its states, on the iPad, the phone and the computer's window: the letter,
+ * its shapes while read or written, why Refresh is shut, its failure, and the cards in its place.
+ */
+const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
+  (device): Compared[] => [
+    {
+      state: "cog-portrait-letter",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("dec") },
+      }),
+      settle: letterOpen(".nt-letter-chip"),
+      regions:
+        device === "desktop"
+          ? portraitLetter(false)
+          : [
+              ...cogHead(device, true),
+              ...cogGoal(device, true),
+              ...portrait(),
+              ...portraitLetter(false),
+            ],
+    },
+    {
+      state: "cog-portrait-letter-loading",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "held", { read: "held" }),
+      settle: async () => {
+        await goalDrawn();
+        await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
+        await waitFor(() => expect(document.querySelector(".nt-letter .nt-sk")).toBeTruthy());
+      },
+      regions: [...(device === "desktop" ? [] : portrait(true)), ...portraitLetter(true)],
+    },
+    {
+      state: "cog-portrait-writing",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("dec") },
+        write: "held",
+      }),
+      settle: refreshed(".nt-letter-why"),
+      regions: portraitLetter(true, "why"),
+    },
+    {
+      state: "cog-portrait-letter-month",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("nov"), due: true },
+        write: "held",
+      }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(true, "why"),
+    },
+    {
+      state: "cog-portrait-letter-no-tasks",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("now"), closed: Cause.NO_NEW_TASKS },
+      }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "cog-portrait-letter-today",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("now"), closed: Cause.LETTER_TODAY },
+      }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "cog-portrait-letter-quota",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: {
+          letter: briefLetter("dec"),
+          closed: Cause.QUOTA,
+          nextFamilyDay: timestampFromDate(tomorrowAt8()),
+        },
+      }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "cog-portrait-letter-no-ai",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { closed: Cause.QUOTA, nextFamilyDay: timestampFromDate(tomorrowAt8()) },
+      }),
+      settle: letterOpen(".nt-letter-empty"),
+      regions: letterCardInPlace(false),
+    },
+    {
+      state: "cog-portrait-letter-failed",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("dec") },
+        write: { letter: briefLetter("dec"), outcome: { cause: Cause.AI_FAILURE } },
+      }),
+      settle: refreshed(".nt-letter-fail"),
+      regions: portraitLetter(false, "fail"),
+    },
+    {
+      state: "cog-portrait-letter-failed-none",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { due: true },
+        write: "failed",
+      }),
+      settle: letterOpen(".nt-letter-empty .nt-error"),
+      regions: letterCardInPlace(true, device),
+    },
+    {
+      state: "cog-portrait-letter-empty",
+      devices: [device],
+      draw: cognitiveMap("fresh", BRIEF_GOAL, "brief", "brief", {
+        read: { closed: Cause.NO_PORTRAIT },
+      }),
+      settle: letterOpen(".nt-letter-empty"),
+      regions: [...(device === "desktop" ? [] : portrait()), ...letterCardInPlace(false)],
+    },
+    {
+      state: "cog-portrait-letter-thin",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { closed: Cause.NO_PORTRAIT },
+      }),
+      settle: letterOpen(".nt-letter-empty"),
+      regions: letterCardInPlace(false),
+    },
+    {
+      state: "cog-portrait-letter-thin-kept",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("nov"), closed: Cause.NO_PORTRAIT },
+      }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "cog-portrait-letter-no-books",
+      devices: [device],
+      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+        read: { letter: briefLetter("dec", false) },
+      }),
+      settle: letterOpen(".nt-letter-chip"),
+      regions: portraitLetter(false, undefined, false),
+    },
+  ],
+);
+
 const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog",
@@ -5114,6 +5503,7 @@ const SCREENS: readonly Compared[] = [
     regions: pageHead(false, true),
   },
   ...COGNITIVE,
+  ...LETTER,
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
@@ -5163,10 +5553,13 @@ const SCREENS: readonly Compared[] = [
 
 afterEach(() => {
   vi.useRealTimers();
+  for (const letGo of heldWritings.splice(0)) letGo();
 });
 
 describe.each(Object.keys(SIZES) as Device[])("on %s", (device) => {
-  const compared = SCREENS.filter((screen) => screen.devices?.includes(device) ?? true);
+  const compared = SCREENS.filter(
+    (screen) => screen.devices?.includes(device) ?? DEVICES.includes(device),
+  );
   it.each(compared)("$state as the mockup", async ({ state, draw, regions, until, settle }) => {
     const [width, height] = SIZES[device];
     await page.viewport(width, height);

@@ -8,7 +8,9 @@
 // and the panel of each stands from its first opening, hidden while another tab is shown, till the
 // profile changes: a profile shown, a new one or one come back to, opens on Skills. The
 // tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
-// the key of the cells' marks; a module connected that is not on the map is not named. A skill's
+// the key of the cells' marks; a module connected that is not on the map is not named. Under
+// Portrait's indicators the tutor's letter stands for its adult reader alone, the learner of a
+// profile of the category `adult`, its chips opening Skills. A skill's
 // window opens in the mosaic; its Practise makes the skill its module's task
 // skill and asks the next task of that module, as the module's skill map does, after a warning
 // where an attempt is open outside a lesson, which the choice closes; Next's Start asks the
@@ -399,6 +401,8 @@ export interface CognitiveMapScreenProps {
   readonly onSaved?: ((profile: Profile) => void) | undefined;
   /** The device, whose database an attempt closed goes from; none in a screen's own test. */
   readonly device?: Device | undefined;
+  /** Whether the profile's learner reads the tutor's letter on Portrait: an adult's own profile. */
+  readonly letter?: boolean;
 }
 
 /** The map as read, and the choice of a skill to practise from its window. */
@@ -408,6 +412,7 @@ export function CognitiveMapScreen({
   owner = false,
   onSaved,
   device,
+  letter = false,
 }: CognitiveMapScreenProps) {
   const api = useApi();
   const { language, words } = useLanguage();
@@ -828,7 +833,29 @@ export function CognitiveMapScreen({
           className="nt-cog-panel"
           hidden={tab !== "portrait"}
         >
-          <PortraitTab profileId={profileId} graded={drawn.counts.graded} />
+          <PortraitTab
+            profileId={profileId}
+            graded={drawn.counts.graded}
+            letter={
+              letter
+                ? {
+                    profileId,
+                    statusOf: (skill) => drawn.skills.get(skill)?.status,
+                    titleOf,
+                    due: drawn.counts.due,
+                    // A chip opens Skills: a skill's with its window, an area's with the tab focused.
+                    onSkill: (skill) => {
+                      showTab("skills");
+                      setSelected(skill);
+                    },
+                    onSkills: () => {
+                      showTab("skills");
+                      document.getElementById(ids.skills.tab)?.focus();
+                    },
+                  }
+                : undefined
+            }
+          />
         </div>
       ) : null}
       {sheet !== undefined && shown !== undefined && drawn !== undefined ? (
@@ -888,6 +915,7 @@ export function CognitiveMapRoute({
       owner={learner.owner}
       onSaved={session?.onSaved}
       device={device}
+      letter={learner.ageCategory === "adult"}
     />
   );
 }

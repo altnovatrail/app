@@ -16,6 +16,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
+  Cause,
   ChoiceKind,
   EngineChoiceSchema,
   RunEndReason,
@@ -27,10 +28,12 @@ import {
 import { LegalTextSchema } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import {
   AnchorSkillHolding,
+  GetPortraitLetterResponseSchema,
   GetSkillMapResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
@@ -777,6 +780,44 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
         },
         weeks: [{ mastered: 1 }],
       }),
+      // The tutor's letter, Refresh shut beneath it: its chips, actions, books and both lines.
+      getPortraitLetter: async () =>
+        create(GetPortraitLetterResponseSchema, {
+          letter: {
+            paragraphs: [
+              {
+                pieces: [
+                  { text: "Logic", name: { case: "area", value: "logic" } },
+                  { text: " is going best: " },
+                  {
+                    text: "Counting",
+                    name: { case: "skill", value: "example/fair-shares/skill/counting" },
+                  },
+                  { text: " holds, and " },
+                  {
+                    text: "Thirds",
+                    name: { case: "skill", value: "example/fair-shares/skill/thirds" },
+                  },
+                  { text: " is the hardest place." },
+                ],
+              },
+            ],
+            books: [
+              {
+                moduleId: "example/fair-shares",
+                title: "Figures for Fun",
+                author: "A. Writer",
+                why: "Puzzles of trying every case.",
+              },
+            ],
+            hardSkill: "example/fair-shares/skill/thirds",
+            writtenAt: timestampFromDate(new Date(Date.UTC(2026, 11, 1, 10))),
+            taskCount: 46,
+            essayCount: 3,
+            language: "en",
+          },
+          closed: Cause.NO_NEW_TASKS,
+        }),
     },
     learning: {
       previewGoal: async () => ({
@@ -1550,11 +1591,11 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
-    "the cognitive map, its Portrait",
+    "the cognitive map, its Portrait with the tutor's letter",
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" goal={[]} letter />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1568,6 +1609,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       await vi.waitFor(() =>
         expect(document.querySelector(".nt-port-tile .nt-hidden-label")).not.toBeNull(),
       );
+      await vi.waitFor(() => expect(document.querySelector(".nt-letter-chip")).not.toBeNull());
     },
   ],
   [

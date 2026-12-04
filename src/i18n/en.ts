@@ -1128,6 +1128,71 @@ export const en = {
   "cognitive.ind-said": "{name}: {value}, {line}",
   /** The same with no line. */
   "cognitive.ind-said-alone": "{name}: {value}",
+  /**
+   * Portrait's letter, which its adult reader alone sees: its title, with the month it was written
+   * in by the device's clock, "December"; its button; the lines while it is written, {month} the
+   * month now.
+   */
+  "cognitive.letter": "The tutor's letter",
+  "cognitive.letter-month": "The tutor's letter · {month}",
+  "cognitive.letter-refresh": "Refresh",
+  "cognitive.letter-writing-month": "The tutor is writing {month}'s letter…",
+  "cognitive.letter-writing": "The tutor is writing the letter anew…",
+  /**
+   * The line under the letter, "something is wrong here" after it: {date} the day it was written,
+   * "1 December"; {tasks} and {essays} the phrases below. With no essay, the line without them.
+   */
+  "cognitive.letter-by": "Written by AI on {date}, from {tasks} and {essays} · may be wrong — ",
+  "cognitive.letter-by-tasks": "Written by AI on {date}, from {tasks} · may be wrong — ",
+  "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "cognitive.letter-essays": plural({ one: "{count} essay", other: "{count} essays" }),
+  "cognitive.letter-wrong": "something is wrong here",
+  /** The books beside the letter, and where they come from. */
+  "cognitive.letter-books": "Read together",
+  "cognitive.letter-books-note":
+    "The books come from the lists the subjects' authors attached; the tutor only picks from them and says why.",
+  /** The letter's actions: the skill where it is hard into the goal, and the skills due. */
+  "cognitive.letter-goal": "★ Add to goal: {skill}",
+  "cognitive.letter-review": plural({
+    one: "Review {count} skill",
+    other: "Review {count} skills",
+  }),
+  /** Why Refresh is shut, under the letter, by the cause; the quota with when it comes back. */
+  "cognitive.letter-shut-portrait": "Refresh needs 10 tasks in the last 4 weeks",
+  "cognitive.letter-shut-quota": "Today's tutor time is used up: Refresh opens on {date} at {time}",
+  "cognitive.letter-shut-quota-today":
+    "Today's tutor time is used up: Refresh opens today at {time}",
+  "cognitive.letter-shut-quota-tomorrow":
+    "Today's tutor time is used up: Refresh opens tomorrow at {time}",
+  "cognitive.letter-shut-quota-undated":
+    "Today's tutor time is used up: Refresh opens once it comes back",
+  "cognitive.letter-shut-limit":
+    "The tutor's AI is closed on the platform for now: Refresh opens once it is back",
+  "cognitive.letter-shut-admit":
+    "The tutor's AI is not open for this profile: the letter stays as it is",
+  "cognitive.letter-shut-tasks":
+    "No new tasks since this letter: Refresh opens once a new task is done",
+  "cognitive.letter-shut-today": "The letter was written today: Refresh opens again tomorrow",
+  /** No letter written yet and the tutor's AI closed: the card in its place, its words by the cause. */
+  "cognitive.letter-no-ai": "The letter needs the tutor's AI",
+  "cognitive.letter-no-ai-what":
+    "The tutor writes this letter with AI once a month, from the tasks of the last 28 days.",
+  "cognitive.letter-no-ai-quota":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, on {date} at {time}.",
+  "cognitive.letter-no-ai-quota-today":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, today at {time}.",
+  "cognitive.letter-no-ai-quota-tomorrow":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, tomorrow at {time}.",
+  "cognitive.letter-no-ai-quota-undated":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back.",
+  "cognitive.letter-no-ai-limit":
+    "The tutor's AI is closed on the platform for now: the letter is written when the portrait is opened after it is back.",
+  "cognitive.letter-no-ai-admit":
+    "The tutor's AI is not open for this profile, so no letter is written.",
+  /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
+  "cognitive.letter-none": "No portrait yet",
+  "cognitive.letter-none-text":
+    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read together. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

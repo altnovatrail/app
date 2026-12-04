@@ -1,5 +1,6 @@
 // The tab Portrait of the cognitive map, as the mockup's `cog-portrait`: five indicators over the
-// window of the last 28 days, and nothing under them. Its indicators, `GetIndicators`
+// window of the last 28 days, and under them, for the letter's adult reader alone, the tutor's
+// letter (PortraitLetter.tsx); nothing under them for anyone else. Its indicators, `GetIndicators`
 // (indicators.ts), are read the first time the tab opens and kept while the tab is not shown, for
 // the profile they were read for; Try again reads them again. Each indicator is its name, its value,
 // a sparkline over the weeks of the history — none for a history of one week — and its change over
@@ -16,6 +17,7 @@ import { ReadFailure } from "../api/ReadFailure.tsx";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { type Kind, portraitTiles, readIndicators, type Tile } from "./indicators.ts";
+import { PortraitLetter, type PortraitLetterProps } from "./PortraitLetter.tsx";
 
 /** The indicators in their order. */
 const KINDS: readonly Kind[] = ["mastered", "first-try", "hint", "practice", "due"];
@@ -85,17 +87,24 @@ export interface PortraitTabProps {
   readonly profileId: string;
   /** The skills of the map that can be mastered, as its line of counts has them. */
   readonly graded: number;
+  /** The letter, where the profile's learner is its adult reader; none for anyone else. */
+  readonly letter?: PortraitLetterProps | undefined;
 }
 
 /** The tab Portrait: the indicators read, or their shapes, or their failure. */
-export function PortraitTab({ profileId, graded }: PortraitTabProps) {
+export function PortraitTab({ profileId, graded, letter }: PortraitTabProps) {
   const { words } = useLanguage();
   const read = useRequest(useCallback((api: Api) => readIndicators(api, profileId), [profileId]));
   const label = words.text("cognitive.portrait");
 
-  if (read.status === "failed") {
-    return (
-      <div className="nt-port">
+  // One frame for every state, so that the letter under the indicators stays as it is while they
+  // are read, fail or come.
+  return (
+    <div className="nt-port" aria-busy={read.status === "loading" ? "true" : undefined}>
+      <span role="status" className="nt-hidden-label">
+        {read.status === "loading" ? words.text("cognitive.portrait-loading") : ""}
+      </span>
+      {read.status === "failed" ? (
         <div className="nt-port-tiles nt-port-failed">
           {KINDS.map((kind) => (
             <span key={kind} className="nt-port-tile" aria-hidden="true" />
@@ -104,30 +113,16 @@ export function PortraitTab({ profileId, graded }: PortraitTabProps) {
             <ReadFailure failure={read.failure} onRetry={read.retry} />
           </section>
         </div>
-      </div>
-    );
-  }
-  if (read.status === "loading") {
-    return (
-      <div className="nt-port" aria-busy="true">
-        <span role="status" className="nt-hidden-label">
-          {words.text("cognitive.portrait-loading")}
-        </span>
+      ) : (
         <ul className="nt-port-tiles" aria-label={label}>
-          {KINDS.map((kind) => (
-            <IndicatorLoading key={kind} kind={kind} />
-          ))}
+          {read.status === "loading"
+            ? KINDS.map((kind) => <IndicatorLoading key={kind} kind={kind} />)
+            : portraitTiles(read.value, graded, words).map((tile) => (
+                <Indicator key={tile.kind} tile={tile} />
+              ))}
         </ul>
-      </div>
-    );
-  }
-  return (
-    <div className="nt-port">
-      <ul className="nt-port-tiles" aria-label={label}>
-        {portraitTiles(read.value, graded, words).map((tile) => (
-          <Indicator key={tile.kind} tile={tile} />
-        ))}
-      </ul>
+      )}
+      {letter === undefined ? null : <PortraitLetter key={letter.profileId} {...letter} />}
     </div>
   );
 }

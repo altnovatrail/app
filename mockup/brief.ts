@@ -15,6 +15,8 @@ import type {
   GetCognitiveMapResponseSchema,
   GetIndicatorsResponseSchema,
   GetMapHistoryResponseSchema,
+  LetterPieceSchema,
+  PortraitLetterSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -447,3 +449,84 @@ export const YOUNG_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
   ...BRIEF_MAP,
   windowStart: undefined,
 };
+
+/**
+ * The letter of the brief, as the mockup words it: its paragraphs of words, an area by its code and
+ * skills by their names — the hardest place, Division with remainder, its `hard_skill` —, the
+ * brief's three books from the Olympiad maths' list, or none; written on 1 December, December's
+ * from 46 tasks and 3 essays, on 3 December, today's, from 48, or on 2 November, from 41 and 2.
+ */
+const LETTER_WORDS: readonly (readonly (string | readonly [string, "area" | "skill"])[])[] = [
+  [
+    ["Logic", "area"],
+    " is going best now: three skills mastered this month, and tasks on ",
+    ["If — then", "skill"],
+    " are solved right at the first try in 9 cases of 10. ",
+    ["Symmetry", "skill"],
+    " holds well too, and helps in maths and in drawing alike.",
+  ],
+  [
+    "While the goal has the attention, most other areas stand still: “Numbers”, “Space”, “Language” and “Strategy” have no new skill this month. The hardest place is ",
+    ["Division with remainder", "skill"],
+    ": in 4 tasks of 11 the remainder came out greater than the divisor. It is the same trap each time, and ",
+    ["Weighings", "skill"],
+    " and ",
+    ["Pigeonhole principle", "skill"],
+    ", the next steps in logic, rest on this skill.",
+  ],
+  [
+    "A piece of advice: add ",
+    ["Division with remainder", "skill"],
+    " to the goal, and once a week take a task from “Language and speech”, so that ",
+    ["Linking words", "skill"],
+    " in essays are not forgotten.",
+  ],
+];
+
+const LETTER_BOOKS = [
+  {
+    title: "Figures for Fun",
+    author: "Yakov Perelman",
+    why: "Puzzles of trying every case and of quick wit — for “Logic”.",
+  },
+  {
+    title: "Chess for the Very Young",
+    author: "Igor Sukhin",
+    why: "Chess as a fairy tale — a way back to “Strategy”.",
+  },
+  {
+    title: "Mathematical Puzzles and Diversions",
+    author: "Martin Gardner",
+    why: "Shapes and symmetry — for “Space”.",
+  },
+];
+
+const LETTERS = {
+  dec: { at: new Date(2026, 11, 1, 10), tasks: 46, essays: 3 },
+  now: { at: new Date(2026, 11, 3, 10), tasks: 48, essays: 3 },
+  nov: { at: new Date(2026, 10, 2, 10), tasks: 41, essays: 2 },
+} as const;
+
+export function briefLetter(
+  which: keyof typeof LETTERS,
+  books = true,
+): MessageInitShape<typeof PortraitLetterSchema> {
+  const { at, tasks, essays } = LETTERS[which];
+  const piece = (
+    part: string | readonly [string, "area" | "skill"],
+  ): MessageInitShape<typeof LetterPieceSchema> =>
+    typeof part === "string"
+      ? { text: part }
+      : part[1] === "area"
+        ? { text: part[0], name: { case: "area", value: part[0].toLowerCase() } }
+        : { text: part[0], name: { case: "skill", value: briefSkill(part[0]) } };
+  return {
+    paragraphs: LETTER_WORDS.map((paragraph) => ({ pieces: paragraph.map(piece) })),
+    books: books ? LETTER_BOOKS.map((book) => ({ moduleId: MODULES.om.id, ...book })) : [],
+    hardSkill: briefSkill("Division with remainder"),
+    writtenAt: timestampFromDate(at),
+    taskCount: tasks,
+    essayCount: essays,
+    language: "en",
+  };
+}

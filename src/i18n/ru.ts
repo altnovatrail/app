@@ -869,6 +869,70 @@ export const ru = {
   "cognitive.ind-no-tasks": "пока без задач",
   "cognitive.ind-said": "{name}: {value}, {line}",
   "cognitive.ind-said-alone": "{name}: {value}",
+  "cognitive.letter": "Письмо наставника",
+  "cognitive.letter-month": "Письмо наставника · {month}",
+  "cognitive.letter-refresh": "Обновить",
+  "cognitive.letter-writing-month": "Наставник пишет письмо за {month}…",
+  "cognitive.letter-writing": "Наставник пишет письмо заново…",
+  "cognitive.letter-by": "Написано ИИ {date} по {tasks} и {essays} · может ошибаться — ",
+  "cognitive.letter-by-tasks": "Написано ИИ {date} по {tasks} · может ошибаться — ",
+  "cognitive.letter-tasks": plural({
+    one: "{count} задаче",
+    few: "{count} задачам",
+    many: "{count} задачам",
+    other: "{count} задачи",
+  }),
+  "cognitive.letter-essays": plural({
+    one: "{count} эссе",
+    few: "{count} эссе",
+    many: "{count} эссе",
+    other: "{count} эссе",
+  }),
+  "cognitive.letter-wrong": "здесь что-то не так",
+  "cognitive.letter-books": "Почитать вместе",
+  "cognitive.letter-books-note":
+    "Книги — из списков, которые приложили авторы предметов; наставник только выбирает из них и объясняет почему.",
+  "cognitive.letter-goal": "★ В цель: {skill}",
+  "cognitive.letter-review": plural({
+    one: "Повторить {count} навык",
+    few: "Повторить {count} навыка",
+    many: "Повторить {count} навыков",
+    other: "Повторить {count} навыка",
+  }),
+  "cognitive.letter-shut-portrait": "Обновить можно, когда за 4 недели будет 10 задач",
+  "cognitive.letter-shut-quota":
+    "Время наставника на сегодня закончилось: «Обновить» откроется {date} в {time}",
+  "cognitive.letter-shut-quota-today":
+    "Время наставника на сегодня закончилось: «Обновить» откроется сегодня в {time}",
+  "cognitive.letter-shut-quota-tomorrow":
+    "Время наставника на сегодня закончилось: «Обновить» откроется завтра в {time}",
+  "cognitive.letter-shut-quota-undated":
+    "Время наставника на сегодня закончилось: «Обновить» откроется, когда оно вернётся",
+  "cognitive.letter-shut-limit":
+    "ИИ наставника сейчас закрыт на платформе: «Обновить» откроется, когда он вернётся",
+  "cognitive.letter-shut-admit":
+    "ИИ наставника не открыт для этого профиля: письмо остаётся как есть",
+  "cognitive.letter-shut-tasks":
+    "После этого письма новых задач не было: «Обновить» откроется, когда будет решена новая задача",
+  "cognitive.letter-shut-today": "Письмо уже написано сегодня: «Обновить» снова откроется завтра",
+  "cognitive.letter-no-ai": "Письму нужен ИИ наставника",
+  "cognitive.letter-no-ai-what":
+    "Наставник пишет это письмо с помощью ИИ раз в месяц по задачам последних 28 дней.",
+  "cognitive.letter-no-ai-quota":
+    "Время наставника на сегодня закончилось: письмо напишется, когда портрет откроют после его возвращения, {date} в {time}.",
+  "cognitive.letter-no-ai-quota-today":
+    "Время наставника на сегодня закончилось: письмо напишется, когда портрет откроют после его возвращения, сегодня в {time}.",
+  "cognitive.letter-no-ai-quota-tomorrow":
+    "Время наставника на сегодня закончилось: письмо напишется, когда портрет откроют после его возвращения, завтра в {time}.",
+  "cognitive.letter-no-ai-quota-undated":
+    "Время наставника на сегодня закончилось: письмо напишется, когда портрет откроют после его возвращения.",
+  "cognitive.letter-no-ai-limit":
+    "ИИ наставника сейчас закрыт на платформе: письмо напишется, когда портрет откроют после его возвращения.",
+  "cognitive.letter-no-ai-admit":
+    "ИИ наставника не открыт для этого профиля, поэтому письмо не пишется.",
+  "cognitive.letter-none": "Портрета пока нет",
+  "cognitive.letter-none-text":
+    "Наставник пишет портрет раз в месяц по задачам последних 28 дней: что получается, где трудно, один совет и книги, чтобы почитать вместе. Он появится, когда профилю будет 28 дней и за эти дни наберётся 10 задач с оценкой; до тех пор индикаторы выше считают то, что есть.",
   "adults.title": "Для взрослых",
   "adults.close": "Закрыть настройки",
   "adults.privacy": "Конфиденциальность",

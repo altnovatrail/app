@@ -85,10 +85,22 @@ function squares(button: Element): boolean {
   return button.matches("button.nt-dots-open");
 }
 
-/** Whether a target is inline in a sentence: laid out as text, with more text of its block beside it. */
+/**
+ * Whether a target is inline in a sentence: laid out as text, with more text of its block beside it.
+ * Chromium and WebKit compute a button laid out inline as `inline-block`: one is in a sentence where
+ * its parent flows as text, not as a row of boxes.
+ */
 function inSentence(target: HTMLElement): boolean {
-  const block = target.parentElement?.textContent?.trim() ?? "";
-  return getComputedStyle(target).display === "inline" && block !== target.textContent?.trim();
+  const parent = target.parentElement;
+  const block = parent?.textContent?.trim() ?? "";
+  if (parent === null || block === target.textContent?.trim()) return false;
+  const display = getComputedStyle(target).display;
+  if (display === "inline") return true;
+  return (
+    display === "inline-block" &&
+    target.localName === "button" &&
+    ["block", "inline"].includes(getComputedStyle(parent).display)
+  );
 }
 
 /**
