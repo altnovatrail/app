@@ -368,6 +368,8 @@ describe("the tab Progress", () => {
     renderMap();
     const element = await progress();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    // Presses of the page's own, as in the test above: under load a userEvent action outlasts
+    // the 50 ms by which Vitest advances the faked timers, and the playing week moves on.
     const paused = (value: string) => {
       expect(slider()).toHaveValue(value);
       expect(play()).toBeVisible();
@@ -375,32 +377,32 @@ describe("the tab Progress", () => {
       expect(slider()).toHaveValue(value);
     };
 
-    await userEvent.click(play());
+    fireEvent.click(play());
     act(() => vi.advanceTimersByTime(PLAY_STEP_MS));
-    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     paused("2");
 
-    await userEvent.click(play());
+    fireEvent.click(play());
     fireEvent.change(slider(), { target: { value: "1" } });
     paused("1");
 
-    await userEvent.click(play());
-    await userEvent.click(screen.getByRole("button", { name: "A week forward" }));
+    fireEvent.click(play());
+    fireEvent.click(screen.getByRole("button", { name: "A week forward" }));
     paused("2");
 
-    await userEvent.click(play());
+    fireEvent.click(play());
     act(() => {
       element.dispatchEvent(new CustomEvent("areaselect", { detail: { area: "numbers" } }));
     });
     paused("2");
 
-    await userEvent.click(play());
-    await userEvent.click(screen.getByRole("tab", { name: "Skills" }));
+    fireEvent.click(play());
+    fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
     // Its drawing and effects done: waitFor would wait on the timers held.
     await act(async () => {});
     expect(screen.queryByRole("tabpanel", { name: "Progress" })).toBeNull();
     act(() => vi.advanceTimersByTime(PLAY_STEP_MS * 2));
-    await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
     paused("2");
   });
 
