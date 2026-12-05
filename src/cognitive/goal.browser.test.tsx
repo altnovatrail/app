@@ -98,6 +98,8 @@ interface Setup {
   readonly setFails?: readonly boolean[];
   /** SetGoal answers only once this is given. */
   readonly setHold?: Promise<void>;
+  /** PreviewGoal gives no skill: nothing toward the goal now. */
+  readonly previewEmpty?: boolean;
 }
 
 interface Log {
@@ -154,7 +156,7 @@ function routesOf(setup: Setup, log: Log) {
     router.service(LearningService, {
       previewGoal(request) {
         log.previews.push(request);
-        return { skills: [{ skill: full("thirds"), moduleId: SHARES }] };
+        return { skills: setup.previewEmpty ? [] : [{ skill: full("thirds"), moduleId: SHARES }] };
       },
     });
     router.service(AccountService, {
@@ -276,6 +278,17 @@ describe("the goal's bar", () => {
     expect(region.querySelector(".nt-goal-next")?.textContent).toBe("Next: Every subject evenly");
     await drawnProfile();
     expect(log.previews).toEqual([]);
+  });
+
+  it("says on the phone's card that nothing leads toward the goal now, where its preview is empty", async () => {
+    const log = await renderGoal({ goal: goalOn("logic"), previewEmpty: true });
+    const region = await bar();
+    await waitFor(() =>
+      expect(region.querySelector(".nt-goal-next")?.textContent).toBe(
+        "Next: nothing toward the goal now",
+      ),
+    );
+    expect(log.previews).toHaveLength(1);
   });
 
   it("reads an older goal of a skill as none", async () => {

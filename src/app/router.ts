@@ -1,7 +1,7 @@
 // Where the hash of the address meets the app: going to a route, and the current route as React
 // sees it. What a hash means is hash.ts, which needs no DOM.
 import { useSyncExternalStore } from "react";
-import { formatHash, parseHash, type Route } from "./hash.ts";
+import { COGNITIVE_MAP, formatHash, parseHash, type Route } from "./hash.ts";
 
 export {
   ADULTS,
@@ -59,4 +59,13 @@ export function routeOf(hash: string): Route {
 /** The current route, which changes with the hash. */
 export function useRoute(): Route {
   return routeOf(useSyncExternalStore(subscribe, snapshot));
+}
+
+/** What the cognitive map listens for to show its tab Skills, from the bell, on the map too. */
+export const SKILLS_ASKED = "novatrail-skills-asked";
+
+/** Goes to the cognitive map on its tab Skills, from wherever the frame stands. */
+export function openSkills(): void {
+  navigate(COGNITIVE_MAP);
+  window.dispatchEvent(new Event(SKILLS_ASKED));
 }

@@ -18,6 +18,7 @@ import {
   Cause,
   ChoiceKind,
   EngineChoiceSchema,
+  GoalEndReason,
   GoalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -109,6 +110,31 @@ const OWNER = create(ProfileSchema, {
   owner: true,
   pseudonym: "Ёжик",
   ageCategory: "adult",
+});
+
+/** The owner, whose goals ended by each reason, the newest first. */
+const ENDED = create(ProfileSchema, {
+  profileId: "p1",
+  owner: true,
+  pseudonym: "Ёжик",
+  ageCategory: "adult",
+  goalEnds: [
+    {
+      area: "numbers",
+      reason: GoalEndReason.REACHED,
+      endedAt: timestampFromDate(new Date(2026, 10, 30)),
+    },
+    {
+      area: "logic",
+      reason: GoalEndReason.REMOVED,
+      endedAt: timestampFromDate(new Date(2026, 10, 27)),
+    },
+    {
+      area: "space",
+      reason: GoalEndReason.MONTH_OVER,
+      endedAt: timestampFromDate(new Date(2026, 10, 24)),
+    },
+  ],
 });
 
 /** A course of two grades, the first connected, and the card of its module. */
@@ -1059,6 +1085,24 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     ),
   ],
   ["Home with the profile's menu open", ...homeWith("button.nt-learner-pill")],
+  [
+    "Home with the bell open on the goal's ends",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <LearnerProvider value={{ ...CHOSEN, learner: ENDED }}>
+          <div className="nt-shell">
+            <ShellBar place="home" />
+            <HomeScreen connected={[]} />
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      // The dot stands on the bell while its ends are new.
+      await userEvent.click(document.querySelector("button.nt-bell-new") as HTMLElement);
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
   [
     "Home with the choice of a module's task skill open",
     () => (

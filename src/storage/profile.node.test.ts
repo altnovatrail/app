@@ -100,6 +100,30 @@ describe("the profile's database", () => {
     expect(await profile.mapModules()).toBeNull();
   });
 
+  it("keeps the goal's ends the bell has shown, dropping those older than api keeps", async () => {
+    const { device, profile, state } = await setUp();
+    const at = (days: number) => new Date(state.time - days * DAY).toISOString();
+    expect(await profile.goalEndsSeen()).toEqual([]);
+    const month = `space|2|${at(30)}`;
+    const reached = `numbers|1|${at(1)}`;
+    expect(await profile.seeGoalEnds([month, reached])).toBe("saved");
+    expect(await profile.seeGoalEnds([reached])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([month, reached]);
+    // A month and two days on, the month's end is past what api keeps; one with no moment too.
+    state.time += 2 * DAY;
+    expect(await profile.seeGoalEnds(["logic|3|"])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([reached, "logic|3|"]);
+    expect(await profile.seeGoalEnds([])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([reached]);
+    // Each profile its own; a record this build does not read is none.
+    expect(await (await addProfile(device, "p2"))?.goalEndsSeen()).toEqual([]);
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGoalEnds", "numbers"));
+    expect(await profile.goalEndsSeen()).toEqual([]);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGoalEnds", [reached, 3]));
+    expect(await profile.goalEndsSeen()).toEqual([reached]);
+  });
+
   it("adds what each historychange tells, as the canvas gave it, and changes the attempt", async () => {
     const { profile, state } = await setUp();
     state.time += 1000;

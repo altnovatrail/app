@@ -14,6 +14,9 @@ import {
 import {
   Cause,
   type Goal,
+  type GoalEnd,
+  GoalEndReason,
+  GoalEndSchema,
   GoalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -45,7 +48,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
-import { LearnerProvider } from "../src/account/AccountGate.tsx";
+import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
@@ -54,7 +57,7 @@ import { ApiProvider } from "../src/api/ApiContext.tsx";
 import "@altnovatrail/skill-map/week";
 import type { Api } from "../src/api/client.ts";
 import { IconButton } from "../src/app/IconButton.tsx";
-import { HOME as HOME_ROUTE, type Route, useRoute } from "../src/app/router.ts";
+import { COGNITIVE_MAP, HOME as HOME_ROUTE, type Route, useRoute } from "../src/app/router.ts";
 import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { TaskOpeningProvider } from "../src/app/TaskOpening.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
@@ -627,15 +630,16 @@ const AVATARS_HUNG = "the pop-over 12 below its button, the phone's sheet with i
  * The policy and the terms in force, synthetic, and the policy's next version, as api gives them;
  * and a fifth of today's tutor time used, renewing tomorrow at 08:00, as the mockup's ring has it.
  */
+/** Today's tutor time of the frame's ring: a fifth used, renewed at 8 tomorrow. */
+function quotaAnswer() {
+  const renews = new Date();
+  renews.setDate(renews.getDate() + 1);
+  renews.setHours(8, 0, 0, 0);
+  return { share: { profilePercent: 20, nextFamilyDay: timestampFromDate(renews) } };
+}
+
 function legalRoutes(router: ConnectRouter) {
-  router.service(AccountService, {
-    getQuota: () => {
-      const renews = new Date();
-      renews.setDate(renews.getDate() + 1);
-      renews.setHours(8, 0, 0, 0);
-      return { share: { profilePercent: 20, nextFamilyDay: timestampFromDate(renews) } };
-    },
-  });
+  router.service(AccountService, { getQuota: () => quotaAnswer() });
   router.service(LegalService, {
     getLegalTexts: () => ({
       texts: [
@@ -1247,6 +1251,28 @@ const SAM = {
   onFailed: () => {},
 };
 
+/**
+ * The board's ends of goals, `cogEnds`, the newest first: Numbers reached, Logic removed, and
+ * Space's month over, of a goal set on 24 October. Each at noon of its day, so that the day the bell
+ * shows is the mockup's in any time zone of the device.
+ */
+const GOAL_ENDS: readonly GoalEnd[] = [
+  ["numbers", GoalEndReason.REACHED, "2026-11-30"],
+  ["logic", GoalEndReason.REMOVED, "2026-11-27"],
+  ["space", GoalEndReason.MONTH_OVER, "2026-11-24"],
+].map(([area, reason, day]) =>
+  create(GoalEndSchema, {
+    area: area as string,
+    reason: reason as GoalEndReason,
+    endedAt: timestampFromDate(new Date(`${day}T12:00:00`)),
+  }),
+);
+
+/** Sam, whose goals ended so. */
+function samEnded(ends: readonly GoalEnd[]): Learner {
+  return { ...SAM, learner: create(ProfileSchema, { ...SAM.learner, goalEnds: [...ends] }) };
+}
+
 /** A card or a bar, whose words are its own regions': the size of its own text is not drawn. */
 const NO_TEXT = "no text of its own: the body's 14 px";
 
@@ -1365,10 +1391,10 @@ const CARD_TITLE: Region = {
 };
 
 /** A screen in the frame of the row of places, as App lays it, for the learner Sam; its bell tells of the policy's next version. */
-function framed(place: Place, child: ReactNode, api: Api = LEGAL_API) {
+function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: Learner = SAM) {
   return inLanguage(
     <ApiProvider value={api}>
-      <LearnerProvider value={SAM}>
+      <LearnerProvider value={learner}>
         <div className="nt-shell">
           <ShellBar place={place} />
           {child}
@@ -1728,6 +1754,64 @@ const BELL: readonly Region[] = [
   },
   popOver("the notifications", "Notifications"),
 ];
+
+/** Why a tile of the bell differs in its font size: it holds an icon, whose size it sets, no words. */
+const ICON_TILE = "the tile holds an icon, no words: its font size is the icon's";
+
+/** Why a title of the bell is lighter: app's bold is 600, as the mockup's «The style» names it. */
+const BOLD_600 =
+  "bold 600, as the mockup's «The style» names it; the mockup's <b> is the browser's 700";
+
+/** Why a part of the bell is of another white: the mockup's pop-over at 0.98 shows the map under it. */
+const GLASS_SEES_THROUGH = "the mockup's pop-over, white at 0.98, shows what lies under it";
+
+/**
+ * A line of the bell, the n-th from 0, the text's first: its tile, its title as its words follow,
+ * and its button.
+ */
+function bellLine(n: number, what: string, button: string): Region[] {
+  const line = `.nt-bell-item >> nth=${n}`;
+  return [
+    {
+      name: `${what}, its tile`,
+      mockup: { css: `${line} >> .nt-bell-tile` },
+      app: { css: `${line} >> .nt-bell-tile` },
+      differs: { what: ["font-size"], by: ICON_TILE },
+    },
+    {
+      name: `${what}, its title`,
+      mockup: { css: `${line} >> .nt-bell-text > b` },
+      app: { css: `${line} >> .nt-bell-text > b` },
+      followsText: "start",
+      differs: { what: ["font-weight", "background"], by: `${BOLD_600}; ${GLASS_SEES_THROUGH}` },
+    },
+    {
+      name: `${what}, ${button}`,
+      mockup: { css: `${line} >> .nt-bell-read` },
+      app: { css: `${line} >> .nt-bell-read` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+  ];
+}
+
+/**
+ * The bell open on the text's next version, then the ends of goals, the newest first; on the
+ * computer's window app's pop-over hangs from the bell's start, where the mockup's ends at its end.
+ */
+function bellEnded(device: Device, ends: number): Region[] {
+  const names = ["Numbers reached", "Logic removed", "Space's month over"];
+  const regions = [
+    ...BELL,
+    ...bellLine(0, "the text's next version", "Read version 3"),
+    ...names
+      .slice(0, ends)
+      .flatMap((name, i) => bellLine(i + 1, `the end «${name}»`, "Open the cognitive map")),
+  ];
+  return device === "desktop"
+    ? regions.map((region) => (region === BELL[0] ? region : differing(region, ["x"], HUNG)))
+    : regions;
+}
 
 /** The ring of tutor time at the top right, a fifth used, and its pop-over. */
 const QUOTA: readonly Region[] = [
@@ -2648,6 +2732,20 @@ function cognitiveMap(
   indicators: "brief" | "held" | "failed" = "brief",
   letter?: LetterAnswers,
   saving: "answered" | "held" = "answered",
+  learner: Learner = SAM,
+) {
+  const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving);
+  return () => framed("cognitive", map, api, learner);
+}
+
+/** The api of the cognitive map, as `cognitiveMap` has it, and its screen. */
+function cognitiveParts(
+  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
+  goal: Goal | null,
+  history: "brief" | "held" | "failed",
+  indicators: "brief" | "held" | "failed",
+  letter: LetterAnswers | undefined,
+  saving: "answered" | "held",
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -2714,6 +2812,7 @@ function cognitiveMap(
       previewGoal: () => ({ skills: goal === null ? [] : briefPreview() }),
     });
     router.service(AccountService, {
+      getQuota: () => quotaAnswer(),
       setGoal: (request) => {
         if (saving === "held") return new Promise<never>(() => {});
         const items = request.goal?.items ?? [];
@@ -2727,21 +2826,58 @@ function cognitiveMap(
       },
     });
   });
-  return () =>
-    framed(
-      "cognitive",
-      <PackagesProvider value={BRIEF_PACKAGES}>
-        <TaskOpeningProvider>
-          <CognitiveMapScreen
-            profileId="p1"
-            owner
-            goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
-            letter={letter !== undefined}
-          />
-        </TaskOpeningProvider>
-      </PackagesProvider>,
-      api,
-    );
+  const map = (
+    <PackagesProvider value={BRIEF_PACKAGES}>
+      <TaskOpeningProvider>
+        <CognitiveMapScreen
+          profileId="p1"
+          owner
+          goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
+          letter={letter !== undefined}
+        />
+      </TaskOpeningProvider>
+    </PackagesProvider>
+  );
+  return { api, map };
+}
+
+/** The text's next version seen on this device, as the mockup's `bellSeen` holds it. */
+function legalSeen() {
+  window.localStorage.setItem("novatrail.bell.seen", JSON.stringify(["privacy-policy@3"]));
+}
+
+/** Home, whose bell holds the board's newest end of a goal, not yet seen, the text's version seen. */
+function homeEnded() {
+  legalSeen();
+  return framed("home", <OwnHome />, LEGAL_API, samEnded(GOAL_ENDS.slice(0, 1)));
+}
+
+/**
+ * Home, and the cognitive map once the address is the map's, as App routes them: one frame, its
+ * bell the same, so that what it has shown stays shown.
+ */
+function HomeOrMap({ map }: { readonly map: ReactNode }) {
+  const onMap = useRoute().screen === COGNITIVE_MAP.screen;
+  return (
+    <div className="nt-shell">
+      <ShellBar place={onMap ? "cognitive" : "home"} />
+      {onMap ? map : <OwnHome />}
+    </div>
+  );
+}
+
+/** Home of `homeEnded`, the map behind its bell's end. */
+function homeThenMap() {
+  legalSeen();
+  window.location.hash = "";
+  const { api, map } = cognitiveParts(4, BRIEF_GOAL, "brief", "brief", undefined, "answered");
+  return inLanguage(
+    <ApiProvider value={api}>
+      <LearnerProvider value={samEnded(GOAL_ENDS.slice(0, 1))}>
+        <HomeOrMap map={map} />
+      </LearnerProvider>
+    </ApiProvider>,
+  );
 }
 
 /** The profile of abilities drawn, its rows in it. */
@@ -5553,6 +5689,53 @@ const SCREENS: readonly Compared[] = [
     regions: BELL,
   },
   {
+    state: "home-bell-goal",
+    draw: homeEnded,
+    settle: async () => {
+      const bell = screen.getByRole("button", { name: "Notifications" });
+      await waitFor(() => expect(bell).toHaveAccessibleDescription("1 new"));
+      await userEvent.click(bell);
+      await waitFor(() => expect(bell).not.toHaveAccessibleDescription("1 new"));
+    },
+    regions: bellEnded("ipad", 1),
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "cog-bell-open",
+      devices: [device],
+      draw: homeThenMap,
+      settle: async () => {
+        await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+        await userEvent.click(
+          await screen.findByRole("button", { name: "Open the cognitive map" }),
+        );
+        await goalDrawn();
+      },
+      regions: [...cogHead(device, true), ...cogGoal(device, true), ...cogProfile(device)],
+    }),
+  ),
+  ...(Object.keys(SIZES) as Device[]).map(
+    (device): Compared => ({
+      state: "cog-bell",
+      devices: [device],
+      draw: cognitiveMap(
+        4,
+        BRIEF_GOAL,
+        "brief",
+        "brief",
+        undefined,
+        "answered",
+        samEnded(GOAL_ENDS),
+      ),
+      settle: async () => {
+        await profileDrawn();
+        await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+        await screen.findByText("Goal “Space and shapes” removed: a month passed");
+      },
+      regions: bellEnded(device, 3),
+    }),
+  ),
+  {
     state: "home-quota",
     draw: home,
     settle: async () =>
@@ -5699,6 +5882,7 @@ const SCREENS: readonly Compared[] = [
 ];
 
 afterEach(() => {
+  window.location.hash = "";
   vi.useRealTimers();
   for (const letGo of heldWritings.splice(0)) letGo();
 });

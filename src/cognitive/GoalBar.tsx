@@ -3,9 +3,9 @@
 // and the day its month ends, "58 of 100 · until 3 January"; "No goal — …" with none; and at the
 // right Remove the goal, for a viewer who may change the goal. Below 600 CSS px a card, the chip
 // under its name and its last row Next, which names the first skill toward the goal the preview
-// gives. While the map is read the chip, its words and the button are shapes; while a change of the
-// goal is on its way the button takes no press; once the goal is gone with it, the focus moves to
-// the line that stands in its place.
+// gives, or that nothing leads toward it now. While the map is read the chip, its words and the
+// button are shapes; while a change of the goal is on its way the button takes no press; once the
+// goal is gone with it, the focus moves to the line that stands in its place.
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef } from "react";
 import { Sk } from "../app/Skeleton.tsx";
@@ -24,14 +24,37 @@ export function GoalStar({ className }: { readonly className: string }) {
   );
 }
 
+/** The target of the goal for the tutor: its bar's sign, and the bell's of the goal's ends. */
+export function GoalMark() {
+  return (
+    <svg
+      className="nt-goal-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 /** The first skill toward the goal, Next on the phone's card: as its preview stands. */
 export type NextRow =
   | { readonly status: "loading" }
   | { readonly status: "even" }
+  /** A goal, and nothing toward it now. */
+  | { readonly status: "nothing" }
   | { readonly status: "failed" }
   | { readonly status: "skill"; readonly title: string; readonly module: string };
 
-/** The words of Next on the phone's card: "Next:", and the first skill toward the goal, or none. */
+/**
+ * The words of Next on the phone's card: "Next:", and the first skill toward the goal, every subject
+ * evenly with no goal, or nothing toward the goal now where its preview is empty.
+ */
 export function NextCaption({ next }: { readonly next: NextRow }) {
   const { words } = useLanguage();
   return (
@@ -44,6 +67,8 @@ export function NextCaption({ next }: { readonly next: NextRow }) {
           <b>{words.text("cognitive.next-even")}</b>
         ) : next.status === "failed" ? (
           words.text("cognitive.next-failed")
+        ) : next.status === "nothing" ? (
+          words.text("cognitive.next-goal-nothing")
         ) : (
           <>
             <b>{next.title}</b>
@@ -101,18 +126,7 @@ export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBa
   return (
     <section className="nt-goal" aria-labelledby={label}>
       <span className="nt-goal-icon" aria-hidden="true">
-        <svg
-          className="nt-goal-mark"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="8.5" />
-          <circle cx="12" cy="12" r="4.5" />
-          <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-        </svg>
+        <GoalMark />
       </span>
       <span id={label} className="nt-goal-label">
         {words.text("cognitive.goal")}

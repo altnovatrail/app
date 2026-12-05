@@ -54,7 +54,14 @@ import { failureText, outcomeText } from "../api/words.ts";
 import { IconButton } from "../app/IconButton.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
-import { COGNITIVE_MAP, navigate, type Route, redirect, SUBJECTS } from "../app/router.ts";
+import {
+  COGNITIVE_MAP,
+  navigate,
+  type Route,
+  redirect,
+  SKILLS_ASKED,
+  SUBJECTS,
+} from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
 import { Sk } from "../app/Skeleton.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
@@ -384,7 +391,7 @@ function nextRow(
   if (preview.status === "failed") return { status: "failed" };
   if (preview.status === "loading") return { status: "loading" };
   const first = preview.skills[0];
-  if (first === undefined) return { status: "even" };
+  if (first === undefined) return { status: "nothing" };
   return {
     status: "skill",
     title: previewTitle(shown, skills, first.skill, first.moduleId),
@@ -619,6 +626,12 @@ export function CognitiveMapScreen({
       setOpenedTabs((was) => (was.includes(next) ? was : [...was, next]));
     }
   }, []);
+  // The bell's way to the map, pressed while the map stands on another tab.
+  useEffect(() => {
+    const skills = () => showTab("skills");
+    window.addEventListener(SKILLS_ASKED, skills);
+    return () => window.removeEventListener(SKILLS_ASKED, skills);
+  }, [showTab]);
   // The row of an ability the profile shows, by its area; none where the filter leaves it out.
   const rowOf = (area: string | undefined) =>
     area === undefined ? undefined : profile?.profile.rows.find((row) => row.area === area);

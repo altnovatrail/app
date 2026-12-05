@@ -1,7 +1,13 @@
 // The goal's rules without the DOM: area titles and initials, the skill due the longest, whether an
-// area has a skill left to learn, the profile's goal read as one area, and the day its month ends.
+// area has a skill left to learn, the profile's goal read as one area, the day its month ends, and
+// the goal's ends as the bell tells them.
 
-import { GoalItemSchema, GoalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  GoalEndReason,
+  GoalEndSchema,
+  GoalItemSchema,
+  GoalSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { GetCognitiveMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -11,8 +17,13 @@ import {
   areaLeft,
   areaTitle,
   goalDay,
+  goalEndedAt,
+  goalEndKey,
+  goalEndsShown,
+  goalEndWords,
   goalItems,
   goalOf,
+  goalState,
   initials,
   longestDue,
   mapSkills,
@@ -199,5 +210,55 @@ describe("the day a goal holds to", () => {
     expect(goalDay(at, "en")).toBe(
       new Intl.DateTimeFormat(["en"], { day: "numeric", month: "long" }).format(at),
     );
+  });
+});
+
+describe("the goal's ends in the bell", () => {
+  const end = (area: string, reason: GoalEndReason, at?: string) =>
+    create(GoalEndSchema, {
+      area,
+      reason,
+      ...(at === undefined ? {} : { endedAt: timestampFromDate(new Date(at)) }),
+    });
+
+  it("words each reason, and one it does not know as removed, with no month", () => {
+    expect(goalEndWords(GoalEndReason.REACHED)).toBe("bell.goal-reached");
+    expect(goalEndWords(GoalEndReason.MONTH_OVER)).toBe("bell.goal-month");
+    expect(goalEndWords(GoalEndReason.REMOVED)).toBe("bell.goal-removed");
+    expect(goalEndWords(GoalEndReason.UNSPECIFIED)).toBe("bell.goal-removed");
+    expect(goalEndWords(7 as GoalEndReason)).toBe("bell.goal-removed");
+  });
+
+  it("are the newest first, each once, none of no area, one with no moment last", () => {
+    const space = end("space", GoalEndReason.MONTH_OVER, "2026-11-24T09:00:00Z");
+    const numbers = end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z");
+    const logic = end("logic", GoalEndReason.REMOVED, "2026-11-27T09:00:00Z");
+    const none = end("logic", GoalEndReason.REMOVED);
+    expect(
+      goalEndsShown([space, none, numbers, logic, end("", GoalEndReason.REACHED), numbers]),
+    ).toEqual([numbers, logic, space, none]);
+  });
+
+  it("tell, with the goal, whether two readings of a profile hold another goal", () => {
+    const goal = create(GoalSchema, {
+      items: [{ item: { case: "area", value: "logic" } }],
+      until: timestampFromDate(new Date("2027-01-03T12:00:00Z")),
+    });
+    const removed = end("logic", GoalEndReason.REMOVED, "2026-12-01T09:00:00Z");
+    expect(goalState(goal, [])).toBe(goalState(create(GoalSchema, goal), []));
+    expect(goalState(goal, [])).not.toBe(goalState(undefined, []));
+    expect(goalState(undefined, [removed])).not.toBe(goalState(undefined, []));
+    expect(goalState(undefined, [])).toBe(goalState(create(GoalSchema), []));
+  });
+
+  it("are named by area, reason and moment, and dated by the device's time zone", () => {
+    const late = end("numbers", GoalEndReason.REACHED, "2026-11-30T23:30:00Z");
+    expect(goalEndKey(late)).toBe("numbers|1|2026-11-30T23:30:00.000Z");
+    expect(goalEndKey(end("numbers", GoalEndReason.REACHED))).toBe("numbers|1|");
+    const at = goalEndedAt(late);
+    expect(at).not.toBeNull();
+    expect(goalDay(at as Date, "en", "UTC")).toBe("November 30");
+    expect(goalDay(at as Date, "en", "Asia/Tokyo")).toBe("December 1");
+    expect(goalDay(at as Date, "ru", "Asia/Tokyo")).toBe("1 декабря");
   });
 });

@@ -1,10 +1,13 @@
 // The goal for the tutor as the cognitive map shows and sets it: one area of the closed list for a
 // month, or none, and the day its month ends; the areas' titles and initials; the skills of the map
-// in its order, and whether an area has a skill left to learn. The states are skill-map's own.
+// in its order, and whether an area has a skill left to learn; the goal's ends, as the bell tells
+// them. The states are skill-map's own.
 // No DOM.
 
 import {
   type Goal,
+  type GoalEnd,
+  GoalEndReason,
   type GoalItem,
   GoalItemSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -227,4 +230,51 @@ export function goalDay(until: Date, language: Language, timeZone?: string): str
     month: "long",
     ...(timeZone === undefined ? {} : { timeZone }),
   }).format(until);
+}
+
+/** The words of a goal's end by why it ended: a reason this build does not know reads as removed. */
+export function goalEndWords(
+  reason: GoalEndReason,
+): "bell.goal-reached" | "bell.goal-month" | "bell.goal-removed" {
+  if (reason === GoalEndReason.REACHED) return "bell.goal-reached";
+  if (reason === GoalEndReason.MONTH_OVER) return "bell.goal-month";
+  return "bell.goal-removed";
+}
+
+/** When a goal ended, a moment; none where api gave none. */
+export function goalEndedAt(end: GoalEnd): Date | null {
+  return end.endedAt === undefined ? null : timestampDate(end.endedAt);
+}
+
+/**
+ * What names an end among those the bell has shown on this device, "area|reason|ended_at": the
+ * moment as ISO 8601 last, so that the device can drop an end older than api keeps.
+ */
+export function goalEndKey(end: GoalEnd): string {
+  return `${end.area}|${end.reason}|${goalEndedAt(end)?.toISOString() ?? ""}`;
+}
+
+/**
+ * The ends the bell tells: each of an area and once, the newest first, one with no moment last.
+ */
+export function goalEndsShown(ends: readonly GoalEnd[]): GoalEnd[] {
+  const at = (end: GoalEnd) => goalEndedAt(end)?.getTime() ?? Number.NEGATIVE_INFINITY;
+  const keys = new Set<string>();
+  return ends
+    .filter((end) => {
+      const key = goalEndKey(end);
+      if (end.area === "" || keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    })
+    .sort((a, b) => at(b) - at(a));
+}
+
+/**
+ * What a profile holds of its goal for the tutor, as one string: its item, the end of its month and
+ * its ends, so that two readings of the profile tell whether the goal changed between them.
+ */
+export function goalState(goal: Goal | undefined, ends: readonly GoalEnd[]): string {
+  const until = goal?.until === undefined ? "" : timestampDate(goal.until).toISOString();
+  return [goal?.items[0]?.item.value ?? "", until, ...ends.map(goalEndKey)].join("\n");
 }

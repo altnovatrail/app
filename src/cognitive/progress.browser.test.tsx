@@ -33,6 +33,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { type Api, createApi } from "../api/client.ts";
+import { SKILLS_ASKED } from "../app/router.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
@@ -234,6 +235,17 @@ describe("the tab Progress", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
     expect(screen.getByRole("tabpanel", { name: "Progress" })).toBeVisible();
     expect(asked).toHaveLength(1);
+  });
+
+  it("gives way to Skills when the bell's way to the map is pressed", async () => {
+    renderMap();
+    await tab("Progress");
+    await progress();
+    act(() => {
+      window.dispatchEvent(new Event(SKILLS_ASKED));
+    });
+    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tabpanel", { name: "Progress" })).toBeNull();
   });
 
   it("gives way to Skills for another profile, and opens anew for it", async () => {

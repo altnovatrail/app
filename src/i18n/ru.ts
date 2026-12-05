@@ -271,6 +271,10 @@ export const ru = {
   "bell.next-until": "До тех пор действует версия {version}.",
   "bell.next-storage":
     "Профиль хранит работы на сервере: если вы не согласны, выключите это в настройках до этого дня.",
+  "bell.goal-reached": "Цель «{area}» достигнута",
+  "bell.goal-month": "Цель «{area}» снята: прошёл месяц",
+  "bell.goal-removed": "Цель «{area}» снята",
+  "bell.goal-open": "Открыть когнитивную карту",
   "tutor-home.later": "Наставник — появится позже",
   "subjects.title": "Мои предметы",
   "home.adaptive": "Адаптивный",
@@ -746,6 +750,7 @@ export const ru = {
   "cognitive.next": "Дальше:",
   "cognitive.next-even": "Все предметы ровно",
   "cognitive.next-failed": "не загрузилось",
+  "cognitive.next-goal-nothing": "сейчас ничего к цели",
   "cognitive.next-button": "Дальше",
   "cognitive.next-title": "Дальше от наставника",
   "cognitive.next-by": "Наставник начнёт с этих, к цели «{area}»",

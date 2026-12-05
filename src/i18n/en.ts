@@ -404,7 +404,7 @@ export const en = {
   "skillmap.module": "Module: {module}",
   /** The profile's menu: whose profile it is. */
   "learner.yours": "Your profile",
-  /** The notifications at the top right: nothing sends one yet. */
+  /** The notifications at the top right, inside the app alone. */
   "bell.title": "Notifications",
   "bell.none": "Nothing new yet",
   "bell.later": "Notifications will appear here",
@@ -416,6 +416,11 @@ export const en = {
   "bell.next-until": "Until then, version {version} is in force.",
   "bell.next-storage":
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
+  /** A notice of the end of the profile's goal, by its area's title, and its way to the map. */
+  "bell.goal-reached": "Goal “{area}” reached",
+  "bell.goal-month": "Goal “{area}” removed: a month passed",
+  "bell.goal-removed": "Goal “{area}” removed",
+  "bell.goal-open": "Open the cognitive map",
   /** The tooltip of the tutor's button at the top right of Home, shut until the tutor comes there. */
   "tutor-home.later": "Tutor — comes later",
   /** The heading of the learner's home: the modules connected to the profile. */
@@ -1004,6 +1009,8 @@ export const en = {
   "cognitive.next": "Next:",
   "cognitive.next-even": "Every subject evenly",
   "cognitive.next-failed": "not loaded",
+  /** The phone card's Next with a goal whose preview is empty. */
+  "cognitive.next-goal-nothing": "nothing toward the goal now",
   /**
    * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
    * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
