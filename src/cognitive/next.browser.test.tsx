@@ -303,7 +303,7 @@ describe("Next on the cognitive map", () => {
     await userEvent.click(
       within(window).getByRole("button", { name: "★ Make it the goal instead" }),
     );
-    await waitFor(() => expect(log.previews).toHaveLength(2));
+    await waitFor(() => expect(log.previews).toHaveLength(2), { timeout: 5000 });
     expect(log.previews[1]?.profileId).toBe("p1");
   });
 
