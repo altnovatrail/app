@@ -300,9 +300,9 @@ describe("Next on the cognitive map", () => {
     );
     await userEvent.click(row as HTMLButtonElement);
     const window = await screen.findByRole("dialog", { name: "Numbers and counting" });
-    await userEvent.click(
-      within(window).getByRole("button", { name: "★ Make it the goal instead" }),
-    );
+    // A click of the DOM, not of the pointer at the button's place: the sheet slides in from the
+    // bottom, and a pointer on a slow Firefox can land beside it, on the backdrop that closes it.
+    within(window).getByRole("button", { name: "★ Make it the goal instead" }).click();
     await waitFor(() => expect(log.previews).toHaveLength(2), { timeout: 5000 });
     expect(log.previews[1]?.profileId).toBe("p1");
   });
