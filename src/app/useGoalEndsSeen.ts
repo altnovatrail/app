@@ -28,7 +28,7 @@ export function useGoalEndsSeen(profileId: string, device: Device | undefined): 
   useEffect(() => {
     if (device === undefined) return;
     let current = true;
-    openProfile(device, profileId)
+    void openProfile(device, profileId)
       .then((profile) => profile?.goalEndsSeen() ?? [])
       .catch((): readonly string[] => [])
       .then((read) => {

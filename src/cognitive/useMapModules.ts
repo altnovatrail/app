@@ -28,7 +28,7 @@ export function useMapModules(profileId: string, device: Device | undefined): Ma
   useEffect(() => {
     if (device === undefined) return;
     let current = true;
-    openProfile(device, profileId)
+    void openProfile(device, profileId)
       .then((profile) => profile?.mapModules() ?? null)
       .catch(() => null)
       .then((read) => {

@@ -215,7 +215,9 @@ export function profileOf(
   goal: string | null,
 ): Profile {
   // By ID, as api orders its modules: the filter's list and each module's colour keep their place.
-  const modules = [...new Set(pairs.map((pair) => pair.moduleId))].sort();
+  const modules = [...new Set(pairs.map((pair) => pair.moduleId))].sort(
+    (a, b) => Number(a > b) - Number(a < b),
+  );
   const chosen = chosenOf(kept, modules);
   const areas = [...new Set(pairs.map((pair) => pair.area))];
   const order = (id: string) => modules.indexOf(id);
