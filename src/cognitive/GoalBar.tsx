@@ -13,7 +13,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
 import { areaTitle, type ItemView } from "./goal.ts";
 
-/** The star of a skill in the goal, in a 24 × 24 box, the mosaic's. */
+/** The star of a skill in the goal, in a 24 × 24 box. */
 export const STAR = "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
 
 /** The star of a skill item, beside its name. */

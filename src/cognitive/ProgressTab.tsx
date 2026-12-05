@@ -42,7 +42,7 @@ import { useNarrow } from "../app/narrow.ts";
 import { Sk } from "../app/Skeleton.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { areaTitle, initials, itemKey } from "./goal.ts";
+import { areaTitle, goalArea, initials, itemKey } from "./goal.ts";
 import { hasHistory, type MapHistory, readMapHistory } from "./history.ts";
 import { ProgressChart } from "./ProgressChart.tsx";
 import type { CognitiveMap } from "./read.ts";
@@ -239,14 +239,17 @@ function WeekBar({
 
 /**
  * The areas' rows while the history is worked out, as the map of a week draws them: each its
- * number in the goal or its initial and its title, from the map; its count and as many cells as
- * the map has a shape.
+ * initial, or the goal's star, and its title, from the map; its count and as many cells as the map
+ * has a shape.
  */
 function RowsLoading({
   areas,
+  goal,
   area: chosen,
 }: {
   readonly areas: readonly AreaCounts[];
+  /** The goal's area, whose row has the star. */
+  readonly goal: string | null;
   /** The area the chart draws, whose row is pressed. */
   readonly area: string | null;
 }) {
@@ -258,8 +261,8 @@ function RowsLoading({
       {areas.map((area, n) => (
         <li key={area.code} className="nt-prog-row" data-on={area.code === chosen ? "" : undefined}>
           <span className="nt-prog-row-top">
-            <span className="nt-prog-ini" data-goal={area.goal === null ? undefined : ""}>
-              {area.goal === null ? marks[n] : area.goal}
+            <span className="nt-prog-ini" data-goal={area.code === goal ? "" : undefined}>
+              {area.code === goal ? "★" : marks[n]}
             </span>
             <span className="nt-prog-words">
               <span className="nt-prog-name">{titles[n]}</span>
@@ -340,7 +343,7 @@ export interface ProgressTabProps {
   readonly goal: readonly GoalItem[];
   /** The map read, whose modules the map of a week draws. */
   readonly map: CognitiveMap;
-  /** The map's areas, in the mosaic's order, for the rows' shapes while the history is read. */
+  /** The map's areas, in its order, for the rows' shapes while the history is read. */
   readonly areas: readonly AreaCounts[];
   /** A skill's title by its full ID. */
   readonly titleOf: (skill: string) => string | undefined;
@@ -425,7 +428,7 @@ export function ProgressTab({
     const drawn = weeks[index];
     if (history === undefined || drawn === undefined) return undefined;
     const previous = index > 0 ? (weeks[index - 1] ?? null) : null;
-    const counts = weekCounts(map.modules, drawn, previous, goal, history.at);
+    const counts = weekCounts(map.modules, drawn, previous, goalArea(goal), history.at);
     const begins = drawn.beginsAt === undefined ? history.at : timestampDate(drawn.beginsAt);
     const date = dateTimeFormat(language, {
       day: "numeric",
@@ -494,6 +497,7 @@ export function ProgressTab({
       narrow={narrow}
       title={week?.title}
       areas={areas}
+      goal={goalArea(goal)}
       area={area}
       element={
         drawn === undefined ? undefined : (
@@ -503,7 +507,7 @@ export function ProgressTab({
             modules={map.modules}
             week={drawn}
             previousWeek={index > 0 ? (weeks[index - 1] ?? null) : null}
-            goal={goal}
+            goal={goalArea(goal)}
             area={area}
             onareaselect={(event: AreaSelectEvent) => {
               setPlaying(false);
@@ -546,12 +550,14 @@ function WeekMap({
   narrow,
   title,
   areas,
+  goal,
   area,
   element,
 }: {
   readonly narrow: boolean;
   readonly title: string | undefined;
   readonly areas: readonly AreaCounts[];
+  readonly goal: string | null;
   readonly area: string | null;
   readonly element: ReactNode;
 }) {
@@ -573,7 +579,7 @@ function WeekMap({
           )}
         </h2>
       </div>
-      {element ?? <RowsLoading areas={areas} area={area} />}
+      {element ?? <RowsLoading areas={areas} goal={goal} area={area} />}
     </section>
   );
 }

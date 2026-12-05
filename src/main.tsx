@@ -5,7 +5,6 @@
 // element it does not know yet an attribute, not a property.
 import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
-import "@altnovatrail/skill-map/mosaic";
 import "@altnovatrail/skill-map/week";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

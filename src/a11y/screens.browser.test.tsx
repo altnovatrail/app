@@ -3,7 +3,6 @@
 // 44 × 44 CSS px, no sideways scroll and no text cut. Each screen is found by its role and name.
 import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
-import "@altnovatrail/skill-map/mosaic";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +29,7 @@ import {
   AnchorSkillHolding,
   GetPortraitLetterResponseSchema,
   GetSkillMapResponseSchema,
+  ModuleAbilitySchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -94,6 +94,7 @@ import {
   settledViolations,
   smallTargets,
 } from "../test/a11y.ts";
+import { ability } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
@@ -754,6 +755,23 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
       }),
     },
     progress: {
+      // Two modules, the second with few tasks and no graph read: its ID its name.
+      getAbilityProfile: async () => ({
+        abilities:
+          profile === "map"
+            ? [
+                ability("logic", "example/fair-shares", 62, 30, {
+                  strongestSkill: "example/fair-shares/skill/halves",
+                  strongestLevel: 80,
+                  hardestSkill: "example/fair-shares/skill/halves",
+                  hardestMissed: 2,
+                  hardestTrap: { trap: "t", description: "halves the wrong whole" },
+                }),
+                ability("logic", "example/more-shares", 48, 9),
+                ability("numbers", "example/fair-shares", 85, 25),
+              ].map((pair) => create(ModuleAbilitySchema, pair))
+            : [],
+      }),
       getCognitiveMap: async () =>
         profile === "map"
           ? {
@@ -1579,14 +1597,67 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       </ApiProvider>
     ),
     async () => {
-      await vi.waitFor(() =>
-        expect(
-          document.querySelector("novatrail-skill-mosaic")?.shadowRoot?.querySelector("button.tap"),
-        ).toBeTruthy(),
-      );
+      await profileRow();
       document.querySelector<HTMLButtonElement>("button.nt-cog-q")?.click();
       await vi.waitFor(() =>
         expect(document.querySelector("dialog.nt-cog-legend[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, an ability's window open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      (await profileRow("logic")).click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-abpop[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, the sheet of an ability's skills open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      (await profileRow("logic")).click();
+      const skills = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(
+          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn",
+        );
+        if (found === null) throw new Error("no window yet");
+        return found;
+      });
+      skills.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-sheet[open] .nt-cog-skr")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, the filter of modules open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" goal={[]} />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await profileRow();
+      document.querySelector<HTMLButtonElement>("button.nt-cog-filter")?.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-flist[open]")).not.toBeNull(),
       );
     },
   ],
@@ -1762,6 +1833,17 @@ afterEach(async () => {
 async function pressByKey(selector: string): Promise<void> {
   (document.querySelector(selector) as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
+}
+
+/** A row of the profile of abilities, of an area or the first, once the map is drawn. */
+function profileRow(area?: string): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const found = document.querySelector<HTMLButtonElement>(
+      area === undefined ? "button.nt-cog-ab" : `button.nt-cog-ab[data-area="${area}"]`,
+    );
+    if (found === null) throw new Error("no profile yet");
+    return found;
+  });
 }
 
 /** Portrait opened on the cognitive map, its indicators and the tutor's letter drawn. */

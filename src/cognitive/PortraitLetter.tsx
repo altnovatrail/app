@@ -4,21 +4,22 @@
 // shapes in the letter's place and "The tutor is writing December's letter…" at the card's bottom.
 // The letter: its title with the month it was written in, "Refresh", three paragraphs whose names
 // of skills and areas are chips — a skill mastered green, the hardest place orange, an area blue,
-// any other grey, each skill's opening its window on Skills, an area's Skills —, its actions, the
-// books to read together beside it, or under it where both do not fit, and the line of who wrote
-// it with "something is wrong here". Its actions: "★ Add to goal" on the skill where it is hard,
-// which sets the goal as a skill's star does, then names the skill's number in the goal and takes
-// it out, and with a goal of three opens the goal's sheet on it — only where the learner sets the
-// goal and it takes the skill —; "Review N skills", the map's due, which opens Skills on the
-// window of the skill due the longest. "something is wrong here" opens the form "Report a problem"
-// of the tutor's words with the letter's paragraphs and books as the card shows them; sent, the
-// line says so in its place, and keeps saying it for that letter while the tab is open. Under that
-// line, at the card's bottom, the one line of what "Refresh" cannot do now — why it is shut, that the tutor writes, or the writing's failure with
-// Try again —, so that the letter and the books never move for it; the shapes of a writing stand
-// where the letter stands, as high. "Refresh" writes with no cover over the screen: the tutor's
-// words on their way have their own sign, the writing state, and the button shuts at once. With no
-// letter yet, one card in its place: "No portrait yet", that the letter needs the tutor's AI, or
-// the writing's failure with Try again.
+// any other grey, each opening on Skills the window of its ability where the profile shows it, else
+// Skills —, its actions, the books to read together beside it, or under it where both do not fit,
+// and the line of who wrote it with "something is wrong here". Its actions: "★ Add to goal" on the
+// skill where it is hard, which sets the goal as a skill's star does, then names the skill's number
+// in the goal and takes it out, and with a goal of three opens the goal's sheet on it — only where
+// the learner sets the goal and it takes the skill —; "Review N skills", the map's due, which asks
+// a task of the skill due the longest, as a skill's Practise does. "something is wrong here" opens
+// the form "Report a problem" of the tutor's words with the letter's paragraphs and books as the
+// card shows them; sent, the line says so in its place, and keeps saying it for that letter while
+// the tab is open. Under that line, at the card's bottom, the one line of what "Refresh" cannot do
+// now — why it is shut, that the tutor writes, or the writing's failure with Try again —, so that
+// the letter and the books never move for it; the shapes of a writing stand where the letter
+// stands, as high. "Refresh" writes with no cover over the screen: the tutor's words on their way
+// have their own sign, the writing state, and the button shuts at once. With no letter yet, one
+// card in its place: "No portrait yet", that the letter needs the tutor's AI, or the writing's
+// failure with Try again.
 import { Action, TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
@@ -90,9 +91,14 @@ export interface PortraitLetterProps {
   readonly titleOf: (skill: string) => string | undefined;
   /** The skills due for review, as the map's line counts them. */
   readonly due: number;
-  /** A chip of a skill: Skills, the skill's window open. */
-  readonly onSkill: (skill: string) => void;
-  /** A chip of an area, and Open Skills: Skills. */
+  /**
+   * A chip, of a skill or of an area: Skills, the window of the chip's ability open where the profile
+   * shows it, else the tab focused.
+   */
+  readonly onChip: (chip: Chip) => void;
+  /** Whether a chip opens an ability's window: its ability is a row of the profile shown. */
+  readonly opensWindow: (chip: Chip) => boolean;
+  /** Open Skills, of a letter not written: Skills. */
   readonly onSkills: () => void;
   /**
    * The goal's action on a skill of the map, by its full ID; none where the learner sets no goal,
@@ -101,11 +107,12 @@ export interface PortraitLetterProps {
   readonly goalOf?: ((skill: string) => LetterGoal | undefined) | undefined;
   /** The goal's action pressed, on the skill, as it stood. */
   readonly onGoal?: ((skill: string, goal: LetterGoal) => void) | undefined;
-  /** Review: Skills, the window of the skill due the longest open. */
+  /** Review: a task of the skill due the longest, as a skill's Practise asks it. */
   readonly onReview: () => void;
-  /** Whether Review opens a skill's window: a skill due is on the map. */
-  readonly reviewWindow?: boolean;
 }
+
+/** A chip of the letter: a skill by its full ID, or an area by its code. */
+export type Chip = { readonly skill: string } | { readonly area: string };
 
 /** The letter, its shapes or the card in its place, by what was read and written. */
 export function PortraitLetter(props: PortraitLetterProps) {
@@ -355,12 +362,11 @@ function LetterText({
   statusOf,
   titleOf,
   due,
-  onSkill,
-  onSkills,
+  onChip,
+  opensWindow,
   goalOf,
   onGoal,
   onReview,
-  reviewWindow = false,
 }: PortraitLetterProps & { readonly letter: Letter }) {
   const { words } = useLanguage();
   const hard =
@@ -373,14 +379,14 @@ function LetterText({
         <p key={at} className="nt-letter-p">
           {partsOf(paragraph.pieces, letter.hardSkill, statusOf).map((part, n) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the pieces stand in their order.
-            <Piece key={n} part={part} onSkill={onSkill} onSkills={onSkills} known={statusOf} />
+            <Piece key={n} part={part} onChip={onChip} opensWindow={opensWindow} />
           ))}
         </p>
       ))}
       {hard === undefined || goal === undefined ? (
         due <= 0 ? null : (
           <div className="nt-letter-acts">
-            <ReviewButton due={due} onReview={onReview} opensWindow={reviewWindow} />
+            <ReviewButton due={due} onReview={onReview} />
           </div>
         )
       ) : (
@@ -398,33 +404,18 @@ function LetterText({
                 ? words.text("cognitive.letter-goal-full")
                 : words.text("cognitive.letter-goal", { skill: hard })}
           </button>
-          {due <= 0 ? null : (
-            <ReviewButton due={due} onReview={onReview} opensWindow={reviewWindow} />
-          )}
+          {due <= 0 ? null : <ReviewButton due={due} onReview={onReview} />}
         </div>
       )}
     </>
   );
 }
 
-/** Review N skills: Skills, on the window of the skill due the longest. */
-function ReviewButton({
-  due,
-  onReview,
-  opensWindow,
-}: {
-  readonly due: number;
-  readonly onReview: () => void;
-  readonly opensWindow: boolean;
-}) {
+/** Review N skills: a task of the skill due the longest. */
+function ReviewButton({ due, onReview }: { readonly due: number; readonly onReview: () => void }) {
   const { words } = useLanguage();
   return (
-    <button
-      type="button"
-      className="nt-letter-act"
-      aria-haspopup={opensWindow ? "dialog" : undefined}
-      onClick={onReview}
-    >
+    <button type="button" className="nt-letter-act" onClick={onReview}>
       {words.text("cognitive.letter-review", { count: due })}
     </button>
   );
@@ -494,24 +485,22 @@ function hardText(letter: Letter): string | undefined {
 /** A piece of a paragraph: its words, or a chip. */
 function Piece({
   part,
-  known,
-  onSkill,
-  onSkills,
+  onChip,
+  opensWindow,
 }: {
   readonly part: Part;
-  readonly known: (skill: string) => SkillStatus | undefined;
-  readonly onSkill: (skill: string) => void;
-  readonly onSkills: () => void;
+  readonly onChip: (chip: Chip) => void;
+  readonly opensWindow: (chip: Chip) => boolean;
 }) {
   if (part.kind === "words") return part.text;
-  const onMap = part.kind === "skill" && known(part.skill) !== undefined;
+  const chip: Chip = part.kind === "skill" ? { skill: part.skill } : { area: part.area };
   return (
     <button
       type="button"
       className="nt-letter-chip"
       data-tone={part.tone}
-      aria-haspopup={onMap ? "dialog" : undefined}
-      onClick={() => (part.kind === "skill" && onMap ? onSkill(part.skill) : onSkills())}
+      aria-haspopup={opensWindow(chip) ? "dialog" : undefined}
+      onClick={() => onChip(chip)}
     >
       {part.text}
     </button>

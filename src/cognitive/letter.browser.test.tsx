@@ -5,10 +5,9 @@
 // every cause, with why; no letter yet — too few tasks, AI closed —; a failed writing with Try
 // again, by the same key where api may have had it and a new one where it answered; another
 // profile read anew; nothing for a profile whose learner is not the reader; its actions — the
-// hardest skill into the goal and out, as a skill's star, the sheet where the goal is full, Review
-// on the window of the skill due the longest —; and the report of its words — with api on
-// connect-es's router.
-import "@altnovatrail/skill-map/mosaic";
+// hardest skill into the goal and out, the sheet where the goal is full, a goal not saved with Try
+// again —, its chips opening the window of their ability; and the report of its words — with api
+// on connect-es's router. Review's task is the screen's own test.
 import {
   AccountService,
   type SetGoalRequest,
@@ -47,6 +46,7 @@ import { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import { ability } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
@@ -140,6 +140,8 @@ interface Setup {
   readonly goal?: readonly GoalItem[];
   /** SetGoal answers only once this is given. */
   readonly setHold?: Promise<void>;
+  /** Each answer of SetGoal: true fails. The last stands for the rest; none, each succeeds. */
+  readonly setFails?: readonly boolean[];
   /** ReportProblem answers only once this is given. */
   readonly reportHold?: Promise<void>;
   /** The map, in place of MAP. */
@@ -160,6 +162,7 @@ function apiOf(setup: Setup, asked: Asked): Api {
   const writes = setup.writes ?? [() => ({ letter: DECEMBER })];
   const routes = (router: ConnectRouter) => {
     router.service(ProgressService, {
+      getAbilityProfile: () => ({ abilities: [ability("logic", SHARES, 70, 30)] }),
       getCognitiveMap: () => setup.map ?? MAP,
       getIndicators: () => ({ windowDays: 28, current: { mastered: 1, answeredAttempts: 12 } }),
       getPortraitLetter(request) {
@@ -179,6 +182,10 @@ function apiOf(setup: Setup, asked: Asked): Api {
       async setGoal(request) {
         asked.sets.push(request);
         await setup.setHold;
+        const fails = setup.setFails;
+        if (fails?.[Math.min(asked.sets.length, fails.length) - 1] === true) {
+          throw new ConnectError("down", Code.Internal);
+        }
         return { profile: { profileId: request.profileId, owner: true, goal: request.goal } };
       },
     });
@@ -612,22 +619,31 @@ describe("the tutor's letter", () => {
     expect(asked.reads.length).toBeGreaterThan(1);
   });
 
-  it("opens Skills from a chip: a skill's with its window, an area's", async () => {
+  it("opens Skills from a chip on the window of its ability where the profile shows it, else the tab", async () => {
     renderMap();
     await openPortrait();
     const card = await letterDrawn();
-    await userEvent.click(within(card).getByRole("button", { name: "Thirds" }));
+    const thirds = within(card).getByRole("button", { name: "Thirds" });
+    expect(thirds).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(thirds);
     expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
-    const mosaic = document.querySelector("novatrail-skill-mosaic") as HTMLElement & {
-      selected: string | null;
-    };
-    await waitFor(() => expect(mosaic.selected).toBe(THIRDS));
-    // The window over the map takes the pointer: the tab by its own click.
+    expect(await screen.findByRole("dialog", { name: "Logic and reasoning" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // An area's chip, the same window.
     fireEvent.click(screen.getByRole("tab", { name: "Portrait" }));
-    await userEvent.click(within(card).getByRole("button", { name: "Logic" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Logic" }));
+    expect(await screen.findByRole("dialog", { name: "Logic and reasoning" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Numbers is no row of the profile: Skills, the tab focused.
+    fireEvent.click(screen.getByRole("tab", { name: "Portrait" }));
+    const halves = within(card).getByRole("button", { name: "Halves" });
+    expect(halves).not.toHaveAttribute("aria-haspopup");
+    fireEvent.click(halves);
     expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
-    expect(mosaic.selected).toBeNull();
     expect(screen.getByRole("tab", { name: "Skills" })).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("is read anew for another profile", async () => {
@@ -727,32 +743,22 @@ describe("the letter's actions", () => {
     expect(within(card).queryByRole("button", { name: /goal/ })).toBeNull();
   });
 
-  it("opens Skills on the window of the skill due the longest, from Review", async () => {
-    const ago = (days: number) => timestampFromDate(new Date(Date.now() - days * 86_400_000));
-    renderMap({
-      map: {
-        modules: [
-          {
-            moduleId: SHARES,
-            packageDigest: D1,
-            skills: [
-              { skill: "counting", evidenceCount: 6, masteryBand: "b1", reviewDate: ago(10) },
-              { skill: "halves", evidenceCount: 6, masteryBand: "b1", reviewDate: ago(40) },
-            ],
-          },
-        ],
-      },
-    });
+  it("says over the map that the goal was not saved, and tries again", async () => {
+    const { asked } = renderMap({ setFails: [true, false] });
     await openPortrait();
     const card = await letterDrawn();
-    const review = within(card).getByRole("button", { name: "Review 2 skills" });
-    expect(review).toHaveAttribute("aria-haspopup", "dialog");
-    fireEvent.click(review);
-    expect(screen.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
-    const mosaic = document.querySelector("novatrail-skill-mosaic") as HTMLElement & {
-      selected: string | null;
-    };
-    await waitFor(() => expect(mosaic.selected).toBe(HALVES));
+    fireEvent.click(within(card).getByRole("button", { name: "★ Add to goal: Thirds" }));
+    const alert = await screen.findByText(/^The goal was not saved\./);
+    const retry = within(alert.parentElement as HTMLElement).getByRole("button", {
+      name: "Try again",
+    });
+    await waitFor(() => expect(retry).toHaveFocus());
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText(/^The goal was not saved\./)).toBeNull());
+    expect(asked.sets).toHaveLength(2);
+    expect(await within(card).findByRole("button", { name: "★ Thirds — goal 1" })).toHaveAttribute(
+      "data-on",
+    );
   });
 });
 

@@ -1,17 +1,16 @@
 // The goal for the tutor as the cognitive map shows and edits it: each item of the goal with how
 // far it is — an area's skills mastered, a skill's steps — and, where it leads to no skill now, why;
-// and the skills a goal may take, for the sheet's search and its examples. The counts are
-// skill-map's own, mosaicCounts and the states of ./states, so that the bar, the sheet and the
-// mosaic never part. An item leads to no skill where none of its skills is in progress or ready to
-// start with tasks: the engine may still find none where the map finds one — a skill locked behind
-// skills that give no verdict or have no tasks —, and then the item shows no reason. No DOM.
+// and the skills a goal may take, for the sheet's search and its examples. The states are
+// skill-map's own, by ./states: an area's skills with a verdict and those of them mastered, a
+// skill's steps the skills not mastered on its path, itself too. An item leads to no skill where none of its skills is in progress or ready to start with
+// tasks: the engine may still find none where the map finds one — a skill locked behind skills that
+// give no verdict or have no tasks —, and then the item shows no reason. No DOM.
 
 import {
   type GoalItem,
   GoalItemSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import { type MosaicCounts, mosaicCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import { type SkillStatus, skillStates } from "@altnovatrail/skill-map/states";
 import AREAS_FILE from "@altnovatrail/spec/format/areas.json" with { type: "json" };
 import { create } from "@bufbuild/protobuf";
@@ -46,8 +45,7 @@ function areaRank(code: string): number {
 
 /**
  * The initial of each title: its shortest beginning that no other title of the list shares, case
- * aside, its first letter capital; a title that begins another whole stands whole. The mosaic's
- * rule, so that an area's toggle bears the letters of its card.
+ * aside, its first letter capital; a title that begins another whole stands whole.
  */
 export function initials(titles: readonly string[]): string[] {
   const letters = titles.map((title) => [...title.trim()]);
@@ -102,14 +100,14 @@ export interface MapSkill {
   readonly title: string;
   /** The code of its area. */
   readonly area: string;
-  /** Its state or mark, as the mosaic's cell has it. */
+  /** Its state or mark, by skill-map's states. */
   readonly status: SkillStatus;
   readonly tier: number;
 }
 
 /**
  * The area of a skill: its package's `skill_areas`, else the graph's own `area`, else its
- * subject's fallback; the first the closed list knows, else the first given. The mosaic's rule.
+ * subject's fallback; the first the closed list knows, else the first given.
  */
 function areaOf(module: CognitiveMap["modules"][number], id: string): string | null {
   const candidates = [
@@ -121,8 +119,8 @@ function areaOf(module: CognitiveMap["modules"][number], id: string): string | n
 }
 
 /**
- * Every skill the mosaic draws as a cell, by its full ID, in the mosaic's order: by area, then by
- * tier, module and ID. A module stands by its first record and its first graph, as in the mosaic.
+ * Every skill of the map, by its full ID, in the map's order: by area, then by tier, module and
+ * ID. A module stands by its first record and its first graph.
  */
 export function mapSkills(
   read: Pick<CognitiveMap, "map" | "modules">,
@@ -169,7 +167,7 @@ export function mapSkills(
 /**
  * The skill of the map whose review has been due the longest, by its full ID: one due with no date
  * — due since it was mastered — first, then by its review date, the earliest first, then in the
- * mosaic's order; none where no review is due.
+ * map's order; none where no review is due.
  */
 export function longestDue(
   read: Pick<CognitiveMap, "map">,
@@ -203,7 +201,7 @@ function mastered(status: SkillStatus): boolean {
 
 /**
  * Whether the goal takes a skill as a new item: one not mastered, with tasks for the learner and
- * with a verdict — the rule of the skill's window of the mosaic.
+ * with a verdict.
  */
 export function goalTakes(status: SkillStatus): boolean {
   return status === "in-progress" || status === "ready-to-start" || status === "locked";
@@ -237,18 +235,128 @@ export type ItemView =
       readonly none: Cause | null;
     };
 
+/** How far an item of the goal is: an area's skills, or the steps of a skill's path. */
+type Progress =
+  | {
+      readonly kind: "area";
+      readonly item: number;
+      readonly area: string;
+      readonly mastered: number;
+      readonly graded: number;
+      readonly reachable: number;
+    }
+  | {
+      readonly kind: "skill";
+      readonly item: number;
+      readonly skill: string;
+      readonly steps: number;
+      readonly reachable: number;
+    };
+
+/** Whether a skill could be given now: in progress or ready to start, with tasks. */
+function reachable(skill: MapSkill): boolean {
+  return skill.status === "in-progress" || skill.status === "ready-to-start";
+}
+
+/** Whether a skill has a verdict to count: not by criteria, not left unassessed. */
+function graded(skill: MapSkill): boolean {
+  return skill.status !== "feedback-by-criteria" && skill.status !== "not-assessed";
+}
+
+/** Each skill's prerequisites of its own module on the map, by full ID. */
+function prerequisitesOf(
+  read: Pick<CognitiveMap, "modules">,
+  skills: ReadonlyMap<string, MapSkill>,
+): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, readonly string[]>();
+  for (const module of read.modules) {
+    const prefix = `${module.manifest.id}/skill/`;
+    for (const [id, skill] of Object.entries(module.graph.skills)) {
+      if (out.has(prefix + id)) continue;
+      const before = (skill.prerequisites ?? []).map((other) => prefix + other);
+      out.set(
+        prefix + id,
+        before.filter((other) => skills.has(other)),
+      );
+    }
+  }
+  return out;
+}
+
 /**
- * Each item of a goal, in its order, with how far it is and why it leads to no skill now: by the
- * counts of the mosaic made with that goal, and the skills of the map. An item of neither kind is
- * left out.
+ * The path to a skill: its prerequisites not mastered, however far, and the skill itself unless
+ * it is mastered. The walk stops at a prerequisite mastered, at one with no tasks for the learner,
+ * which opens the skills after it as one mastered does, and at one with no verdict, which holds
+ * none of them back. A skill not on the map has no path.
+ */
+function pathTo(
+  skill: string,
+  skills: ReadonlyMap<string, MapSkill>,
+  before: ReadonlyMap<string, readonly string[]>,
+): MapSkill[] {
+  const seen = new Set<string>();
+  const out: MapSkill[] = [];
+  const walk = (id: string, target: boolean) => {
+    const found = skills.get(id);
+    if (found === undefined || seen.has(id)) return;
+    seen.add(id);
+    if (mastered(found.status)) return;
+    if (!target && (found.status === "no-tasks" || !graded(found))) return;
+    for (const other of before.get(id) ?? []) walk(other, false);
+    out.push(found);
+  };
+  walk(skill, true);
+  return out;
+}
+
+/** How far each item of a goal is, in its order; an item of neither kind is left out. */
+function progressOf(
+  read: Pick<CognitiveMap, "modules">,
+  goal: readonly GoalItem[],
+  skills: ReadonlyMap<string, MapSkill>,
+): Progress[] {
+  const before = prerequisitesOf(read, skills);
+  const all = [...skills.values()];
+  return goal.flatMap((item, index): Progress[] => {
+    if (item.item.case === "area") {
+      const code = item.item.value;
+      const list = all.filter((skill) => skill.area === code);
+      return [
+        {
+          kind: "area",
+          item: index + 1,
+          area: code,
+          mastered: list.filter((skill) => mastered(skill.status)).length,
+          graded: list.filter(graded).length,
+          reachable: list.filter(reachable).length,
+        },
+      ];
+    }
+    if (item.item.case !== "skill") return [];
+    const path = pathTo(item.item.value, skills, before);
+    return [
+      {
+        kind: "skill",
+        item: index + 1,
+        skill: item.item.value,
+        steps: path.length,
+        reachable: path.filter(reachable).length,
+      },
+    ];
+  });
+}
+
+/**
+ * Each item of a goal, in its order, with how far it is and why it leads to no skill now, by the
+ * skills of the map. An item of neither kind is left out.
  */
 export function itemViews(
+  read: Pick<CognitiveMap, "modules">,
   goal: readonly GoalItem[],
-  counts: MosaicCounts,
   skills: ReadonlyMap<string, MapSkill>,
 ): ItemView[] {
   const views: ItemView[] = [];
-  for (const progress of counts.goal) {
+  for (const progress of progressOf(read, goal, skills)) {
     const item = goal[progress.item - 1];
     if (item === undefined) continue;
     const key = itemKey(item);
@@ -298,40 +406,27 @@ export function itemViews(
   return views;
 }
 
-/** The views of the items of a goal on the map, the counts made with that goal. */
-export function goalViews(
-  read: Pick<CognitiveMap, "map" | "modules">,
-  goal: readonly GoalItem[],
-  skills: ReadonlyMap<string, MapSkill>,
-  now: Date,
-): ItemView[] {
-  return itemViews(goal, mosaicCounts(read.modules, read.map, goal, now), skills);
-}
-
 /** A skill the goal may take, and the steps of its path. */
 export interface Offer {
   readonly skill: MapSkill;
   readonly steps: number;
 }
 
-/** Every skill the goal may take, with the steps of its path, in the mosaic's order. */
+/** Every skill the goal may take, with the steps of its path, in the map's order. */
 export function offers(
-  read: Pick<CognitiveMap, "map" | "modules">,
+  read: Pick<CognitiveMap, "modules">,
   skills: ReadonlyMap<string, MapSkill>,
-  now: Date,
 ): Offer[] {
-  const taken = [...skills.values()].filter((skill) => goalTakes(skill.status));
-  // The mosaic's counts take any number of items: one each gives the steps of each path.
-  const { goal } = mosaicCounts(
-    read.modules,
-    read.map,
-    taken.map((skill) => skillItem(skill.skill)),
-    now,
-  );
-  return taken.map((skill, index) => {
-    const progress = goal[index];
-    return { skill, steps: progress?.kind === "skill" ? progress.steps : 1 };
-  });
+  const before = prerequisitesOf(read, skills);
+  return [...skills.values()]
+    .filter((skill) => goalTakes(skill.status))
+    .map((skill) => ({ skill, steps: pathTo(skill.skill, skills, before).length }));
+}
+
+/** The area of the goal for the tutor: its one item where that is an area, else none. */
+export function goalArea(goal: readonly GoalItem[]): string | null {
+  const [item] = goal;
+  return item?.item.case === "area" ? item.item.value : null;
 }
 
 /** How many examples the sheet offers with nothing typed, and how many skills a search finds. */

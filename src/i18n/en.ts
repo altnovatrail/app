@@ -888,23 +888,94 @@ export const en = {
   "cognitive.due": plural({ one: "{count} due for review", other: "{count} due for review" }),
   /**
    * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
-   * button shows (WCAG 2.5.3); then the marks after the states of the skills.
+   * button shows (WCAG 2.5.3). Off Skills, after the states of the skills, the mark of the area in
+   * the goal. On Skills: the level and its band, the words' thresholds, the tick of a month ago, a
+   * pale part of a module, and each tag — its word, then what it means.
    */
   "cognitive.legend": "What the colours and marks mean",
   "cognitive.legend-open": "What do the colours and marks mean?",
-  "cognitive.legend-goal-area": "An area in the goal, and its place",
-  "cognitive.legend-goal-skill": "A skill in the goal",
-  "cognitive.legend-path": "To master on the way to the goal",
-  "cognitive.legend-anchor": "An anchor skill, shared by subjects",
-  "cognitive.legend-gap": "A gap — the next tier: the skills after it build on those before",
-  /** The key under the map: its name and each mark's word. */
-  "cognitive.key": "Key",
-  "cognitive.key-skill": "a skill",
-  "cognitive.key-gap": "a gap — the next tier",
-  "cognitive.key-goal-area": "an area in the goal",
-  "cognitive.key-goal-skill": "a skill in the goal",
-  "cognitive.key-path": "the path to the goal",
-  "cognitive.key-anchor": "an anchor skill",
+  "cognitive.legend-goal-area": "The area in the goal",
+  "cognitive.legend-level": "The level, 0 to 100, and how sure it is: the light band",
+  "cognitive.legend-words":
+    "confident from {confident} · good from {good} · developing from {developing} · taking shape below",
+  "cognitive.legend-ago": "The level a month ago",
+  "cognitive.legend-pale": "A pale part: a module with fewer than {count} tasks yet",
+  "cognitive.tag-few-alone": "few data",
+  "cognitive.legend-tag-goal": "the area the tutor leads to",
+  "cognitive.legend-tag-few": "fewer than {count} tasks: the level may still move",
+  "cognitive.legend-tag-new": "no level a month ago yet",
+  "cognitive.legend-tag-strength": "the highest of the abilities with enough tasks",
+  "cognitive.legend-tag-room": "the lowest of them",
+  /**
+   * Skills, the profile of abilities: the card's name; the line under the heading, its parts joined
+   * by " · " — the abilities shown and the modules chosen, of all the modules where some are left
+   * out, the tasks, the skills mastered of all of them —; the heads of the columns; a level's
+   * words; a level of 100; the tags of a row; its change over the month, where it has a level a
+   * month ago; the areas the modules chosen give no task, and those no module gives any yet.
+   */
+  "cognitive.abilities": "Abilities",
+  "cognitive.profile-abilities": plural({ one: "{count} ability", other: "{count} abilities" }),
+  "cognitive.profile-modules": plural({
+    one: "across {count} module",
+    other: "across {count} modules",
+  }),
+  "cognitive.profile-modules-of": plural({
+    one: "across {count} module of {all}",
+    other: "across {count} modules of {all}",
+  }),
+  "cognitive.profile-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "cognitive.profile-mastered": plural({
+    one: "{mastered} of {count} skill mastered",
+    other: "{mastered} of {count} skills mastered",
+  }),
+  "cognitive.ab-head": "Ability",
+  "cognitive.level-head": "Level",
+  "cognitive.month-ago": "a month ago",
+  "cognitive.month-head": "This month",
+  "cognitive.from-head": "By module, in tasks",
+  "cognitive.skills-head": "Skills",
+  "cognitive.word-confident": "confident",
+  "cognitive.word-good": "good",
+  "cognitive.word-developing": "developing",
+  "cognitive.word-shaping": "taking shape",
+  "cognitive.of-100": "{level} of 100",
+  "cognitive.tag-goal": "★ the tutor’s goal",
+  "cognitive.tag-few": plural({
+    one: "few data — {count} task",
+    other: "few data — {count} tasks",
+  }),
+  "cognitive.tag-new": "new ability",
+  "cognitive.tag-strength": "strength",
+  "cognitive.tag-room": "room to grow",
+  "cognitive.change-first": "first time",
+  "cognitive.change-same": "no change",
+  "cognitive.gone": "No tasks in the chosen modules: {areas}.",
+  "cognitive.gone-all": "No tasks yet: {areas}.",
+  /**
+   * The filter of modules: its button with all of them and how many, with some of them; the list's
+   * name; its first item.
+   */
+  "cognitive.filter-all": "All modules · {count}",
+  "cognitive.filter-some": "Modules: {count} of {all}",
+  "cognitive.filter-title": "Modules",
+  "cognitive.filter-all-item": "All modules",
+  /**
+   * An ability's window: its line — the level a month ago, the tasks it is over —; its level by
+   * module, a module with few tasks so; the shares of its tasks right at the first try and with a
+   * hint; its strongest and hardest skill; the button of its skills, mastered of all.
+   */
+  "cognitive.ab-ago": "a month ago {level}",
+  "cognitive.ab-over": plural({ one: "over {count} task", other: "over {count} tasks" }),
+  "cognitive.by-module": "By module",
+  "cognitive.few-tasks": "few tasks",
+  "cognitive.first-try": "Right at the first try",
+  "cognitive.hinted": "Needed a hint",
+  "cognitive.strongest": "Strongest:",
+  "cognitive.hardest": "Hardest:",
+  "cognitive.ab-skills": "Skills: {mastered} of {count}",
+  /** An ability's skills: the sheet's line, a module's count. */
+  "cognitive.sheet-mastered": "Skills: {mastered} of {count} mastered",
+  "cognitive.module-count": "{mastered} of {count}",
   /** The map of a profile with no subject connected, and the way to Subjects. */
   "cognitive.empty-title": "No subjects yet",
   "cognitive.empty-text":
@@ -1157,7 +1228,7 @@ export const en = {
   "cognitive.letter-goal": "★ Add to goal: {skill}",
   /** The same skill in the goal, {n} its number there: the press takes it out. */
   "cognitive.letter-goal-in": "★ {skill} — goal {n}",
-  /** The goal holds three items: the press opens its sheet, on the skill. The mosaic's words. */
+  /** The goal holds three items: the press opens its sheet, on the skill. */
   "cognitive.letter-goal-full": "The goal is full — change",
   "cognitive.letter-review": plural({
     one: "Review {count} skill",

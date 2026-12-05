@@ -8,7 +8,6 @@
 // given its weeks and its area; the shapes while the history is worked out; no history for a
 // profile younger than a week, whose Open Skills shows Skills; and a failure with Try again — with
 // api on connect-es's router.
-import "@altnovatrail/skill-map/mosaic";
 import "@altnovatrail/skill-map/week";
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
@@ -105,6 +104,7 @@ function apiOf(setup: Setup, asked: GetMapHistoryRequest[]): Api {
   const answers = setup.histories ?? [() => HISTORY];
   const routes = (router: ConnectRouter) => {
     router.service(ProgressService, {
+      getAbilityProfile: () => ({}),
       getCognitiveMap: () => MAP,
       async getMapHistory(request) {
         asked.push(request);

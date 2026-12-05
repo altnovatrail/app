@@ -11,6 +11,7 @@ import type {
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { type MosaicModule, weekCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import { type Timestamp, timestampDate, timestampMs } from "@bufbuild/protobuf/wkt";
+import { goalArea } from "./goal.ts";
 
 /** A week's counts as the chart draws them, at the week's end. */
 export interface ChartWeek {
@@ -29,12 +30,13 @@ export function chartWeeks(
   goal: readonly GoalItem[],
   now: Date,
 ): ChartWeek[] {
+  const area = goalArea(goal);
   return weeks.map((week, index) => {
     const counts = weekCounts(
       modules,
       week,
       index > 0 ? (weeks[index - 1] ?? null) : null,
-      goal,
+      area,
       now,
     );
     return {

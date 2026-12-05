@@ -287,6 +287,9 @@ export interface LessonState {
 const ATTEMPT_STORES = ["attempts", "history", "submissions"];
 const OWN_KEY_STORE = "ownKey";
 const COURSE_GRADES = "courseGrades";
+const CHOICES = "choices";
+/** The modules the cognitive map's filter shows, by ID, under `CHOICES`. */
+const MAP_MODULES = "mapModules";
 const OWN_KEY = "key";
 /** The stores of the learner's work, whose size the page This device tells: not the own key. */
 const STORES = Object.keys(PROFILE_SCHEMA.stores).filter((store) => store !== OWN_KEY_STORE);
@@ -639,6 +642,26 @@ export class Profile {
   chooseGrade(courseId: string, grade: number): Promise<Saved> {
     return this.save([COURSE_GRADES], async (tx) => {
       await tx.put(COURSE_GRADES, courseId, grade);
+      return "saved";
+    });
+  }
+
+  /**
+   * The modules the cognitive map's filter shows, by ID, as the learner chose them on this device;
+   * null for all of them, and for a record this build does not read.
+   */
+  async mapModules(): Promise<readonly string[] | null> {
+    const kept = await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, MAP_MODULES));
+    return Array.isArray(kept) && kept.length > 0 && kept.every((id) => typeof id === "string")
+      ? (kept as string[])
+      : null;
+  }
+
+  /** Keeps the modules the cognitive map's filter shows, in place of those before; null for all. */
+  chooseMapModules(modules: readonly string[] | null): Promise<Saved> {
+    return this.save([CHOICES], async (tx) => {
+      if (modules === null) await tx.delete(CHOICES, MAP_MODULES);
+      else await tx.put(CHOICES, MAP_MODULES, [...modules]);
       return "saved";
     });
   }

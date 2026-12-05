@@ -51,7 +51,6 @@ import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
-import "@altnovatrail/skill-map/mosaic";
 import "@altnovatrail/skill-map/week";
 import type { Api } from "../src/api/client.ts";
 import { IconButton } from "../src/app/IconButton.tsx";
@@ -97,6 +96,13 @@ import { inLanguage } from "../src/test/language.tsx";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
 import {
+  ABILITY_GOAL,
+  ABILITY_MODULES,
+  abilityMap,
+  abilityModules,
+  abilityProfile,
+} from "./abilities.ts";
+import {
   BRIEF_GOAL,
   BRIEF_HISTORY,
   BRIEF_MAP,
@@ -141,6 +147,19 @@ interface Compared {
  */
 const TUTOR_IN_ROW =
   "Ask in the bottom row of a task and a lesson, in place of the tutor's round button (Д58)";
+
+/**
+ * The mockup's goal is one ability for a month: its bar with the level and the day, the window's
+ * goal buttons, no ★ on the letter, the legend's line of a month. app's goal still lists its items,
+ * its bar the taller on the phone, and what stands under it the lower.
+ */
+const GOAL_BAR =
+  "the goal of one ability for a month: its bar, its buttons, its marks and its words";
+
+/** On the phone the goal's bar stands taller than the mockup's, and what is under it lower. */
+function underGoal(device: Device): { readonly until?: string } {
+  return device === "phone" ? { until: GOAL_BAR } : {};
+}
 
 const noMedia = () => Promise.reject(new Error("no file in this test"));
 
@@ -2565,36 +2584,29 @@ function skillMap(title: string) {
     );
 }
 
+/** A module of the brief, or of its tab Skills, by its digest. */
+function moduleOf(digest: string) {
+  return [...BRIEF_MODULES, ...ABILITY_MODULES].find((each) => each.digest === digest);
+}
+
 /** The open views of the brief's modules, by their digests, as the shared cache gives them. */
 const BRIEF_PACKAGES = {
   views: {
     get: async (digest: string, kind: string) => {
-      const module = BRIEF_MODULES.find((each) => each.digest === digest);
+      const module = moduleOf(digest);
       if (module === undefined) return undefined;
       return kind === "manifest"
         ? { view: module.manifest, skillTiers: {} }
         : { view: module.graph, skillTiers: module.tiers, skillAreas: module.areas };
     },
     areaGraph: async (digest: string) => {
-      const module = BRIEF_MODULES.find((each) => each.digest === digest);
+      const module = moduleOf(digest);
       return module === undefined
         ? undefined
         : { view: module.graph, skillTiers: module.tiers, skillAreas: module.areas };
     },
   },
 } as unknown as Packages;
-
-/** Opens a skill's window by its cell, once the mosaic is drawn: the mosaic's shadow root. */
-async function skillWindow(name: string): Promise<ShadowRoot> {
-  await goalDrawn();
-  const root = document.querySelector("novatrail-skill-mosaic")?.shadowRoot as ShadowRoot;
-  const cell = [...root.querySelectorAll<HTMLButtonElement>("button.tap")].find((button) =>
-    (button.textContent ?? "").startsWith(name),
-  );
-  cell?.click();
-  await waitFor(() => expect(root.querySelector("dialog.pop[open]")).toBeTruthy());
-  return root;
-}
 
 /**
  * The skills of the brief's Next, each the item of the goal it leads to — the area Logic or the
@@ -2639,6 +2651,12 @@ function briefPreview(goal: readonly GoalItem[]) {
  */
 const heldWritings: (() => void)[] = [];
 
+/**
+ * The modules of the tab Skills connected, one to four: its brief's map, connected modules and
+ * profile.
+ */
+type Stage = 1 | 2 | 3 | 4;
+
 /** What GetPortraitLetter and WritePortraitLetter give: an answer, one held, or no connection. */
 interface LetterAnswers {
   readonly read: MessageInitShape<typeof GetPortraitLetterResponseSchema> | "held";
@@ -2646,7 +2664,7 @@ interface LetterAnswers {
 }
 
 function cognitiveMap(
-  answer: "brief" | "none" | "held" | "fresh" | "young",
+  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
   goal: readonly GoalItem[] = BRIEF_GOAL,
   history: "brief" | "held" | "failed" = "brief",
   indicators: "brief" | "held" | "failed" = "brief",
@@ -2664,7 +2682,21 @@ function cognitiveMap(
               ? FRESH_MAP
               : answer === "young"
                 ? YOUNG_MAP
-                : BRIEF_MAP,
+                : typeof answer === "number"
+                  ? abilityMap(answer)
+                  : BRIEF_MAP,
+      // The tab Skills of the brief at its stage; Progress and Portrait keep RAW's map.
+      getAbilityProfile: () =>
+        answer === "held"
+          ? new Promise<never>(() => {})
+          : answer === "none"
+            ? {}
+            : {
+                abilities: abilityProfile(
+                  typeof answer === "number" ? answer : 4,
+                  answer === "fresh",
+                ),
+              },
       getMapHistory: () => {
         if (history === "failed") throw new ConnectError("down", Code.Unavailable);
         if (history === "held") return new Promise<never>(() => {});
@@ -2691,10 +2723,12 @@ function cognitiveMap(
         modules:
           answer === "none"
             ? []
-            : (BRIEF_MAP.modules ?? []).map(({ moduleId, packageDigest }) => ({
-                moduleId,
-                packageDigest,
-              })),
+            : typeof answer === "number"
+              ? abilityModules(answer)
+              : (BRIEF_MAP.modules ?? []).map(({ moduleId, packageDigest }) => ({
+                  moduleId,
+                  packageDigest,
+                })),
       }),
     });
     router.service(LearningService, {
@@ -2723,39 +2757,19 @@ function cognitiveMap(
     );
 }
 
-/** The mosaic drawn, its cells in it. */
-async function mosaicDrawn() {
-  await waitFor(
-    () =>
-      expect(
-        document.querySelector("novatrail-skill-mosaic")?.shadowRoot?.querySelector("button.tap"),
-      ).toBeTruthy(),
-    { timeout: 5000 },
-  );
-}
-
-/** The mosaic drawn, and on the phone the first skill toward the goal on the goal's card. */
-async function goalDrawn() {
-  await mosaicDrawn();
-  await waitFor(() => expect(document.querySelector(".nt-goal-next .nt-sk")).toBeNull(), {
+/** The profile of abilities drawn, its rows in it. */
+async function profileDrawn() {
+  await waitFor(() => expect(document.querySelector("button.nt-cog-ab")).toBeTruthy(), {
     timeout: 5000,
   });
 }
 
-/** The goal's sheet opened by Change, its preview read. */
-async function sheetOpen() {
-  await goalDrawn();
-  await userEvent.click(screen.getByRole("button", { name: "Change" }));
-  await waitFor(
-    () => {
-      const sheet = document.querySelector("dialog.nt-goal-sheet");
-      expect(sheet?.querySelector(".nt-goal-preview .nt-sk")).toBeNull();
-      expect(
-        sheet?.querySelector(".nt-goal-preview ol, .nt-goal-preview .nt-goal-empty"),
-      ).toBeTruthy();
-    },
-    { timeout: 5000 },
-  );
+/** The profile drawn, and on the phone the first skill toward the goal on the goal's card. */
+async function goalDrawn() {
+  await profileDrawn();
+  await waitFor(() => expect(document.querySelector(".nt-goal-next .nt-sk")).toBeNull(), {
+    timeout: 5000,
+  });
 }
 
 /** The cognitive map's head: the place shown, the heading, its line, the tabs and "?". */
@@ -2832,6 +2846,7 @@ function cogGoal(device: Device, chips: boolean, busy = false): Region[] {
               mockup: { css: ".cm-goal .cm-chip >> nth=0" },
               app: { css: ".nt-goal-chip >> nth=0" },
               followsText: "start" as const,
+              differs: { what: ["background", "colour", "font-weight"] as const, by: GOAL_BAR },
             },
           ]
         : [
@@ -2847,6 +2862,11 @@ function cogGoal(device: Device, chips: boolean, busy = false): Region[] {
       mockup: { css: ".cm-goal .cm-change" },
       app: { css: "button.nt-goal-change" },
       followsText: "end",
+      ...(busy
+        ? { differs: { what: ["background"] as const, by: GOAL_BAR } }
+        : chips
+          ? {}
+          : { differs: { what: ["missing"] as const, by: GOAL_BAR } }),
     },
     ...(device === "phone"
       ? [
@@ -2860,118 +2880,205 @@ function cogGoal(device: Device, chips: boolean, busy = false): Region[] {
   ];
 }
 
-/** The key under the map, under the areas: where they end, by `by`, it follows them. */
-function cogKey(by?: string): Region {
-  return {
-    name: "the key",
-    mockup: { css: ".cm-key" },
-    app: { css: ".nt-cog-key" },
-    ...(by === undefined ? {} : { differs: { what: ["y"], by } }),
-  };
-}
-
 /**
- * skill-map's mosaic lays the brief's last area, Creativity, a row of cells shorter on the phone
- * than the mockup's table does: the areas end higher.
+ * The profile of abilities on Skills: its card, the filter's button where there are two modules or
+ * more, the heads, the first row and its parts, the last row, and the line under the rows where the
+ * modules chosen leave an area out. While it is read, the shapes of the filter and of the rows. The
+ * phone has no heads.
  */
-const LAST_AREA = "the mosaic's last area a row shorter on the phone";
-
-/**
- * While the map is read app knows nothing of its areas, so its skeleton holds cells of its own
- * number in each, where the mockup's are the brief's: on the iPad the last row of areas is shorter.
- */
-const SKELETON_CELLS = "the skeleton's cells of its own number, the map not yet read";
-
-/** The map's areas and the first of them. */
-function cogAreas(device: Device, busy: boolean): Region[] {
+function cogProfile(
+  device: Device,
+  options: { readonly busy?: boolean; readonly filter?: boolean; readonly gone?: boolean } = {},
+): Region[] {
+  const { busy = false, filter = true, gone = false } = options;
+  const heads: Region[] =
+    device === "phone"
+      ? []
+      : [{ name: "the heads", mockup: { css: ".cm-ab-head" }, app: { css: ".nt-cog-ab-head" } }];
+  if (busy) {
+    return [
+      {
+        name: "the profile's shapes",
+        mockup: { css: '.cm-prof[aria-busy="true"]' },
+        app: { css: '.nt-cog-prof[aria-busy="true"]' },
+      },
+      {
+        name: "the filter's shape",
+        mockup: { css: ".cm-prof-top .cm-sk" },
+        app: { css: ".nt-cog-prof-top .nt-sk" },
+      },
+      ...heads,
+      {
+        name: "the first row's shapes",
+        mockup: { css: ".cm-ab:not(.cm-ab-head) >> nth=0" },
+        app: { css: ".nt-cog-ab:not(.nt-cog-ab-head) >> nth=0" },
+      },
+      {
+        name: "the last row's shapes",
+        mockup: { css: ".cm-ab:not(.cm-ab-head) >> nth=-1" },
+        app: { css: ".nt-cog-ab:not(.nt-cog-ab-head) >> nth=-1" },
+      },
+    ];
+  }
   return [
     {
-      name: "the areas",
-      mockup: { css: busy ? '.cm-areas[aria-busy="true"]' : ".cm-areas:not([aria-busy])" },
-      app: { css: busy ? ".nt-cog-areas" : "novatrail-skill-mosaic" },
-      ...(device === "phone"
-        ? busy
-          ? {}
-          : { differs: { what: ["height"], by: LAST_AREA } }
-        : busy
-          ? { differs: { what: ["height"], by: SKELETON_CELLS } }
-          : {}),
+      name: "the profile",
+      mockup: { css: ".cm-prof:not([aria-busy])" },
+      app: { css: ".nt-cog-prof:not([aria-busy])" },
     },
-    {
-      name: "the first area",
-      mockup: { css: ".cm-area >> nth=0" },
-      app: { css: busy ? ".nt-cog-area >> nth=0" : "novatrail-skill-mosaic section.area >> nth=0" },
-    },
-  ];
-}
-
-/** The goal's sheet: its frame, title, first item, first area, search, preview, foot and Save. */
-/**
- * On the phone an area's toggle and a skill's line hold the area's full title, over two lines
- * where it does not fit: the mockup gives each area a short name, which the format does not.
- */
-const AREA_TITLES =
-  "the area's full title over two lines on the phone, the format having no short one";
-
-function goalSheet(device: Device, items: boolean): Region[] {
-  const phone = device === "phone";
-  const below = phone ? { differs: { what: ["y"] as const, by: AREA_TITLES } } : {};
-  return [
-    { name: "the sheet", mockup: { css: ".cm-sheet" }, app: { css: "dialog.nt-goal-sheet" } },
-    {
-      name: "the sheet's title",
-      mockup: { css: "#cm-sheet-title" },
-      app: { css: ".nt-goal-sheet-title" },
-      followsText: "start",
-    },
-    ...(items
+    ...(filter
       ? [
           {
-            name: "the draft's first item",
-            mockup: { css: ".cm-item >> nth=0" },
-            app: { css: ".nt-goal-item >> nth=0" },
-            ...(phone ? { differs: { what: ["height"] as const, by: AREA_TITLES } } : {}),
+            name: "the filter's button",
+            mockup: { css: "button.cm-filter" },
+            app: { css: "button.nt-cog-filter" },
+            followsText: "end" as const,
           },
         ]
-      : [
+      : []),
+    ...heads,
+    {
+      name: "the first row",
+      mockup: { css: "button.cm-ab >> nth=0" },
+      app: { css: "button.nt-cog-ab >> nth=0" },
+    },
+    {
+      name: "the first row's name",
+      mockup: { css: "button.cm-ab .cm-ab-n >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-ab-n >> nth=0" },
+      followsText: "start",
+    },
+    {
+      name: "the first row's tag",
+      mockup: { css: "button.cm-ab .cm-ab-tag >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-ab-tag >> nth=0" },
+      followsText: "start",
+    },
+    {
+      name: "the first row's bar",
+      mockup: { css: "button.cm-ab .cm-track >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-track >> nth=0" },
+    },
+    {
+      name: "the first row's change",
+      mockup: { css: "button.cm-ab .cm-ab-delta >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-ab-delta >> nth=0" },
+      followsText: "start",
+    },
+    {
+      name: "the first row's modules",
+      mockup: { css: "button.cm-ab .cm-ab-src >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-ab-src >> nth=0" },
+    },
+    {
+      name: "the last row",
+      mockup: { css: "button.cm-ab >> nth=-1" },
+      app: { css: "button.nt-cog-ab >> nth=-1" },
+    },
+    ...(gone
+      ? [
           {
-            name: "the draft empty",
-            mockup: { css: ".cm-sheet-main .cm-empty" },
-            app: { css: ".nt-goal-sheet-main .nt-goal-empty" },
+            name: "the areas left out",
+            mockup: { css: ".cm-gone" },
+            app: { css: ".nt-cog-gone" },
+            followsText: "start" as const,
           },
-        ]),
-    {
-      name: "the first area's toggle",
-      mockup: { css: ".cm-tgl >> nth=0" },
-      app: { css: "button.nt-goal-tgl >> nth=0" },
-      ...(phone ? { differs: { what: ["y", "height"] as const, by: AREA_TITLES } } : {}),
-    },
-    {
-      name: "the search",
-      mockup: { css: ".cm-search" },
-      app: { css: ".nt-goal-search" },
-      ...below,
-    },
-    {
-      name: "the preview",
-      mockup: { css: ".cm-preview" },
-      app: { css: ".nt-goal-preview" },
-      ...below,
-    },
-    { name: "the foot", mockup: { css: ".cm-sheet-foot" }, app: { css: ".nt-goal-sheet-foot" } },
-    {
-      name: "Save",
-      mockup: { css: ".cm-sheet-foot .cm-btn-1" },
-      app: { css: "button.nt-goal-save" },
-    },
+        ]
+      : []),
   ];
 }
 
 /**
- * On the phone skill-map's window of a skill locked and in the goal lays "Locked for now" and
- * "Remove from the goal" one under the other, where the mockup has them side by side.
+ * An ability's window: its frame, title and line, its modules, its shares, its skills, and the row
+ * pressed under it. Its goal's buttons stand beside Skills in the mockup: the window is compared
+ * without them.
  */
-const WINDOW_BUTTONS = "skill-map's window with its two buttons one under the other on the phone";
+const ABILITY_WINDOW: readonly Region[] = [
+  {
+    name: "the row pressed",
+    mockup: { css: 'button.cm-ab[aria-expanded="true"]' },
+    app: { css: 'button.nt-cog-ab[aria-expanded="true"]' },
+  },
+  { name: "the window", mockup: { css: ".cm-abpop" }, app: { css: "dialog.nt-cog-abpop" } },
+  {
+    name: "the window's title",
+    mockup: { css: ".cm-ap-title" },
+    app: { css: ".nt-cog-ap-title" },
+    followsText: "start",
+  },
+  {
+    name: "the window's line",
+    mockup: { css: ".cm-ap-line" },
+    app: { css: ".nt-cog-abpop .nt-cog-pop-line" },
+    followsText: "start",
+  },
+  { name: "by module", mockup: { css: ".cm-ap-mods" }, app: { css: ".nt-cog-ap-mods" } },
+  { name: "the shares", mockup: { css: ".cm-ap-tiles" }, app: { css: ".nt-cog-ap-tiles" } },
+  { name: "the skills named", mockup: { css: ".cm-ap-sk" }, app: { css: ".nt-cog-ap-sk" } },
+];
+
+/** The sheet of an ability's skills: its frame, title, line, first module and first skill. */
+const SKILLS_SHEET: readonly Region[] = [
+  { name: "the sheet", mockup: { css: ".cm-sheet" }, app: { css: "dialog.nt-cog-sheet" } },
+  {
+    name: "the sheet's title",
+    mockup: { css: "#cm-sheet-title" },
+    app: { css: ".nt-cog-sheet-title" },
+    followsText: "start",
+  },
+  {
+    name: "the sheet's line",
+    mockup: { css: ".cm-sheet .cm-pop-sub" },
+    app: { css: ".nt-cog-sheet .nt-cog-pop-line" },
+    followsText: "start",
+  },
+  {
+    name: "the first module",
+    mockup: { css: ".cm-skm-h >> nth=0" },
+    app: { css: ".nt-cog-skm-h >> nth=0" },
+  },
+  {
+    name: "the first skill",
+    mockup: { css: ".cm-skr >> nth=0" },
+    app: { css: ".nt-cog-skr >> nth=0" },
+  },
+];
+
+/** The filter's list: its frame, All modules and the first module. */
+const FILTER_LIST: readonly Region[] = [
+  { name: "the list", mockup: { css: ".cm-flist" }, app: { css: "dialog.nt-cog-flist" } },
+  {
+    name: "All modules",
+    mockup: { css: ".cm-flist .cm-opt >> nth=0" },
+    app: { css: ".nt-cog-flist .nt-cog-opt >> nth=0" },
+  },
+  {
+    name: "the first module",
+    mockup: { css: ".cm-flist .cm-opt >> nth=1" },
+    app: { css: ".nt-cog-flist .nt-cog-opt >> nth=1" },
+  },
+];
+
+/** An ability's row tapped, once the profile is drawn, and its window open. */
+async function abilityOpen(name: string) {
+  await goalDrawn();
+  const row = [...document.querySelectorAll<HTMLButtonElement>("button.nt-cog-ab")].find(
+    (each) => each.querySelector(".nt-cog-ab-n")?.textContent === name,
+  );
+  if (row === undefined) throw new Error(`no row «${name}»`);
+  await userEvent.click(row);
+  await waitFor(() => expect(document.querySelector("dialog.nt-cog-abpop[open]")).toBeTruthy());
+}
+
+/** The filter's list opened, once the profile is drawn; each module named tapped in turn. */
+async function filterChosen(...modules: string[]) {
+  await goalDrawn();
+  await userEvent.click(document.querySelector("button.nt-cog-filter") as HTMLElement);
+  const list = await screen.findByRole("dialog", { name: "Modules" });
+  for (const name of modules) {
+    await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${name}`) }));
+  }
+}
 
 /** What Next is by names each area by its full title, the format having no short one. */
 const GOAL_BY_NAMES = "the areas' full titles in what Next is by, the format having no short ones";
@@ -3027,6 +3134,7 @@ function nextPop(device: Device, kind: "list" | "skip" | "none"): Region[] {
             name: "Set a goal",
             mockup: { css: ".cm-q-acts .cm-go-2" },
             app: { css: "button.nt-cog-go-2" },
+            differs: { what: ["missing"] as const, by: GOAL_BAR },
           },
         ]
       : [
@@ -3056,6 +3164,7 @@ function nextPop(device: Device, kind: "list" | "skip" | "none"): Region[] {
       name: "Start",
       mockup: { css: ".cm-q-acts .cm-go >> nth=0" },
       app: { css: "button.nt-cog-go >> nth=0" },
+      ...(kind === "none" ? { differs: { what: ["width"] as const, by: GOAL_BAR } } : {}),
     },
   ];
 }
@@ -3137,6 +3246,7 @@ function chart(busy: boolean): Region[] {
           name: "the goal's first mark",
           mockup: { css: ".cm-mark >> nth=0" },
           app: { css: ".nt-prog-mark >> nth=0" },
+          differs: { what: ["x", "width"], by: GOAL_BAR },
         },
         {
           name: "the week's counts",
@@ -3148,7 +3258,7 @@ function chart(busy: boolean): Region[] {
           name: "what the goal did",
           mockup: { css: ".cm-effect" },
           app: { css: ".nt-prog-effect" },
-          differs: { what: ["y"], by: COUNTS_HELD },
+          differs: { what: ["y", "height"], by: `${COUNTS_HELD}; ${GOAL_BAR}` },
         },
       ];
 }
@@ -3456,6 +3566,7 @@ function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): R
             mockup: { css: ".cm-l-acts > button >> nth=1" },
             app: { css: ".nt-letter-act >> nth=1" },
             followsText: "start" as const,
+            differs: { what: ["missing"] as const, by: GOAL_BAR },
           },
           {
             name: "the line of who wrote it",
@@ -3595,13 +3706,6 @@ function progressCard(device: Device, failed: boolean): Region[] {
       ];
 }
 
-/** The brief's goal of three: its two items and the area Language. */
-const GOAL_OF_THREE = [...BRIEF_GOAL, briefItem("area", "language")];
-
-/** The goal whose first item, the skill Symmetry, is mastered: it leads to no skill now. */
-const GOAL_MASTERED = [briefItem("skill", "Symmetry"), ...BRIEF_GOAL];
-
-/** The cognitive map's states: read, being read, its legend, a skill's window, the goal, no subject. */
 /**
  * Portrait's letter in its states, on the iPad, the phone and the computer's window: the letter,
  * its shapes while read or written, why Refresh is shut, its failure, and the cards in its place.
@@ -3611,6 +3715,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("dec") },
       }),
@@ -3628,6 +3733,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-loading",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "held", { read: "held" }),
       settle: async () => {
         await goalDrawn();
@@ -3639,6 +3745,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-writing",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("dec") },
         write: "held",
@@ -3649,6 +3756,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-month",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("nov"), due: true },
         write: "held",
@@ -3659,6 +3767,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-no-tasks",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("now"), closed: Cause.NO_NEW_TASKS },
       }),
@@ -3668,6 +3777,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-today",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("now"), closed: Cause.LETTER_TODAY },
       }),
@@ -3677,6 +3787,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-quota",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: {
           letter: briefLetter("dec"),
@@ -3690,6 +3801,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-no-ai",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { closed: Cause.QUOTA, nextFamilyDay: timestampFromDate(tomorrowAt8()) },
       }),
@@ -3699,6 +3811,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-failed",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("dec") },
         write: { letter: briefLetter("dec"), outcome: { cause: Cause.AI_FAILURE } },
@@ -3709,6 +3822,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-failed-none",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { due: true },
         write: "failed",
@@ -3719,6 +3833,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-empty",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("fresh", BRIEF_GOAL, "brief", "brief", {
         read: { closed: Cause.NO_PORTRAIT },
       }),
@@ -3728,6 +3843,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-thin",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { closed: Cause.NO_PORTRAIT },
       }),
@@ -3737,6 +3853,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-thin-kept",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("nov"), closed: Cause.NO_PORTRAIT },
       }),
@@ -3746,6 +3863,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-report",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("dec") },
       }),
@@ -3769,6 +3887,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-letter-no-books",
       devices: [device],
+      ...underGoal(device),
       draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
         read: { letter: briefLetter("dec", false) },
       }),
@@ -3782,78 +3901,114 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog",
     devices: [device],
-    draw: cognitiveMap("brief"),
+    ...underGoal(device),
+    draw: cognitiveMap(4, ABILITY_GOAL),
     settle: goalDrawn,
-    regions: [
-      ...cogHead(device, true),
-      ...cogGoal(device, true),
-      ...cogAreas(device, false),
-      cogKey(device === "phone" ? LAST_AREA : undefined),
-    ],
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...cogProfile(device)],
   },
   {
     state: "cog-loading",
     devices: [device],
-    draw: cognitiveMap("held"),
-    settle: () => waitFor(() => expect(document.querySelector(".nt-cog-areas")).toBeTruthy()),
+    ...underGoal(device),
+    draw: cognitiveMap("held", ABILITY_GOAL),
+    settle: () => waitFor(() => expect(document.querySelector(".nt-cog-prof")).toBeTruthy()),
     regions: [
       ...cogHead(device, false),
       ...cogGoal(device, true, true),
-      ...cogAreas(device, true),
-      cogKey(device === "ipad" ? SKELETON_CELLS : undefined),
+      ...cogProfile(device, { busy: true }),
     ],
+  },
+  {
+    state: "cog-ability",
+    devices: [device],
+    draw: cognitiveMap(4, ABILITY_GOAL),
+    settle: () => abilityOpen("Logic and reasoning"),
+    regions: ABILITY_WINDOW,
+  },
+  {
+    state: "cog-skills",
+    devices: [device],
+    draw: cognitiveMap(4, ABILITY_GOAL),
+    settle: async () => {
+      await abilityOpen("Logic and reasoning");
+      await userEvent.click(document.querySelector("button.nt-cog-ap-btn") as HTMLElement);
+      await waitFor(() => expect(document.querySelector("dialog.nt-cog-sheet[open]")).toBeTruthy());
+    },
+    regions: SKILLS_SHEET,
+  },
+  {
+    state: "cog-filter",
+    devices: [device],
+    ...underGoal(device),
+    draw: cognitiveMap(4, ABILITY_GOAL),
+    settle: () => filterChosen(),
+    regions: [...cogProfile(device), ...FILTER_LIST],
+  },
+  {
+    state: "cog-filter-two",
+    devices: [device],
+    ...underGoal(device),
+    draw: cognitiveMap(4, ABILITY_GOAL),
+    settle: async () => {
+      await filterChosen("Visual geometry", "Algorithmics");
+      await screen.findByText("No tasks in the chosen modules: Numbers and counting.");
+    },
+    regions: [...cogProfile(device, { gone: true }), ...FILTER_LIST],
+  },
+  {
+    state: "cog-filter-one",
+    devices: [device],
+    ...underGoal(device),
+    draw: cognitiveMap(4, ABILITY_GOAL),
+    settle: async () => {
+      await filterChosen("Olympiad maths");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(document.querySelector("dialog.nt-cog-flist[open]")).toBeNull());
+    },
+    regions: cogProfile(device),
+  },
+  {
+    state: "cog-one",
+    devices: [device],
+    ...underGoal(device),
+    draw: cognitiveMap(1, []),
+    settle: goalDrawn,
+    regions: [
+      ...cogHead(device, true),
+      ...cogGoal(device, false),
+      ...cogProfile(device, { filter: false }),
+    ],
+  },
+  {
+    state: "cog-new",
+    devices: [device],
+    ...underGoal(device),
+    draw: cognitiveMap(3, []),
+    settle: goalDrawn,
+    regions: [...cogHead(device, true), ...cogGoal(device, false), ...cogProfile(device)],
   },
   {
     state: "cog-goal",
     devices: [device],
-    draw: cognitiveMap("brief", GOAL_OF_THREE),
+    ...underGoal(device),
+    draw: cognitiveMap(4, [briefItem("area", "logic")]),
     settle: goalDrawn,
-    regions: [...cogGoal(device, true), ...cogAreas(device, false)],
+    regions: [...cogGoal(device, true), ...cogProfile(device)],
   },
   {
     state: "cog-goal-none",
     devices: [device],
-    draw: cognitiveMap("brief", []),
+    ...underGoal(device),
+    draw: cognitiveMap(4, []),
     settle: goalDrawn,
-    regions: [...cogGoal(device, false), ...cogAreas(device, false)],
-  },
-  {
-    state: "cog-goal-mastered",
-    devices: [device],
-    draw: cognitiveMap("brief", GOAL_MASTERED),
-    settle: goalDrawn,
-    regions: [...cogGoal(device, true), ...cogAreas(device, false)],
-  },
-  {
-    state: "cog-goal-sheet",
-    devices: [device],
-    draw: cognitiveMap("brief"),
-    settle: sheetOpen,
-    regions: goalSheet(device, true),
-  },
-  {
-    state: "cog-goal-sheet-empty",
-    devices: [device],
-    draw: cognitiveMap("brief"),
-    settle: async () => {
-      await sheetOpen();
-      await userEvent.click(screen.getByRole("button", { name: "Remove goal" }));
-    },
-    regions: goalSheet(device, false),
-  },
-  {
-    state: "cog-goal-mastered-sheet",
-    devices: [device],
-    draw: cognitiveMap("brief", GOAL_MASTERED),
-    settle: sheetOpen,
-    regions: goalSheet(device, true),
+    regions: [...cogGoal(device, false), ...cogProfile(device)],
   },
   {
     state: "cog-legend",
     devices: [device],
-    draw: cognitiveMap("brief"),
+    draw: cognitiveMap(4, ABILITY_GOAL),
     settle: async () => {
-      await mosaicDrawn();
+      await profileDrawn();
       await userEvent.click(
         screen.getByRole("button", { name: "What do the colours and marks mean?" }),
       );
@@ -3869,39 +4024,9 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
         mockup: { css: ".cm-leg-title" },
         app: { css: ".nt-cog-legend-title" },
         followsText: "start",
-      },
-    ],
-  },
-  {
-    state: "cog-skill",
-    devices: [device],
-    draw: cognitiveMap("brief"),
-    settle: () => skillWindow("Endgame"),
-    regions: [
-      {
-        name: "the skill's window",
-        mockup: { css: '.cm-area .cm-pop[role="dialog"]' },
-        app: { css: "novatrail-skill-mosaic dialog.pop" },
-      },
-    ],
-  },
-  {
-    state: "cog-skill-goal",
-    devices: [device],
-    draw: cognitiveMap("brief"),
-    settle: async () => {
-      const root = await skillWindow("Endgame");
-      root.querySelector<HTMLButtonElement>('dialog.pop button[data-act="goal"]')?.click();
-      await waitFor(() => expect(document.querySelectorAll(".nt-goal-chip")).toHaveLength(3));
-      await goalDrawn();
-    },
-    regions: [
-      ...cogGoal(device, true),
-      {
-        name: "the skill's window",
-        mockup: { css: '.cm-area .cm-pop[role="dialog"]' },
-        app: { css: "novatrail-skill-mosaic dialog.pop" },
-        ...(device === "phone" ? { differs: { what: ["y", "height"], by: WINDOW_BUTTONS } } : {}),
+        // The line of the goal takes one line in app, two in the mockup: the sheet stands as high,
+        // its title the lower.
+        ...(device === "phone" ? { differs: { what: ["y"] as const, by: GOAL_BAR } } : {}),
       },
     ],
   },
@@ -3920,15 +4045,9 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     regions: nextPop(device, "none"),
   },
   {
-    state: "cog-goal-mastered-next",
-    devices: [device],
-    draw: cognitiveMap("brief", GOAL_MASTERED),
-    settle: nextOpen,
-    regions: nextPop(device, "skip"),
-  },
-  {
     state: "cog-progress",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief"),
     settle: progressOpen,
     regions: [...cogHead(device, true), ...cogGoal(device, true), ...progress(device)],
@@ -3936,6 +4055,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-week",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief"),
     settle: async () => {
       await progressOpen();
@@ -3953,6 +4073,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-quiet",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief"),
     settle: async () => {
       await progressOpen();
@@ -3964,6 +4085,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-playing",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief"),
     settle: async () => {
       await progressOpen();
@@ -3979,6 +4101,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-loading",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief", BRIEF_GOAL, "held"),
     settle: async () => {
       await goalDrawn();
@@ -3990,6 +4113,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-error",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief", BRIEF_GOAL, "failed"),
     settle: async () => {
       await goalDrawn();
@@ -4001,6 +4125,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-progress-empty",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("fresh"),
     settle: async () => {
       await goalDrawn();
@@ -4012,6 +4137,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-portrait",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief"),
     settle: portraitOpen,
     regions: [...cogHead(device, true), ...cogGoal(device, true), ...portrait()],
@@ -4019,6 +4145,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-portrait-loading",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "held"),
     settle: async () => {
       await goalDrawn();
@@ -4030,6 +4157,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-portrait-empty",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("fresh"),
     settle: portraitOpen,
     regions: [...cogHead(device, true), ...cogGoal(device, false), ...portrait()],
@@ -4037,6 +4165,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-portrait-young",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("young"),
     settle: portraitOpen,
     regions: [...cogHead(device, true), ...cogGoal(device, true), ...portrait()],
@@ -4044,6 +4173,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-portrait-error",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "failed"),
     settle: async () => {
       await goalDrawn();
@@ -4055,18 +4185,18 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog-fresh",
     devices: [device],
+    ...underGoal(device),
     draw: cognitiveMap("fresh"),
     settle: async () => {
       await goalDrawn();
       await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
       await userEvent.click(await screen.findByRole("button", { name: "Open Skills" }));
-      await mosaicDrawn();
+      await profileDrawn();
     },
     regions: [
       ...cogHead(device, true),
       ...cogGoal(device, false),
-      ...cogAreas(device, false),
-      cogKey(device === "phone" ? LAST_AREA : undefined),
+      ...cogProfile(device, { filter: false }),
     ],
   },
   {
@@ -4965,7 +5095,7 @@ const QUOTA_CARD =
 const GOAL_TASK: AttemptOrigin = {
   map: true,
   across: true,
-  goal: { kind: "area", value: "logic" },
+  goal: { kind: "area", value: "strategy" },
 };
 
 /** canvas lays the tracing paper, and the sign above its corner, by its own rule. */
@@ -4989,13 +5119,8 @@ const MODULE_TASKS: readonly Compared[] = [
   },
   {
     state: "goal-task",
-    draw: aModule({ goal: [briefItem("area", "logic")], origin: GOAL_TASK }),
-    settle: moduleDrawn,
-    regions: [...SHEET_BAR, SIGN, SKILL_PILL],
-  },
-  {
-    state: "goal-task-gone",
-    draw: aModule({ goal: [], origin: GOAL_TASK }),
+    until: GOAL_BAR,
+    draw: aModule({ goal: [briefItem("area", "strategy")], origin: GOAL_TASK }),
     settle: moduleDrawn,
     regions: [...SHEET_BAR, SIGN, SKILL_PILL],
   },
@@ -5534,6 +5659,8 @@ const SCREENS: readonly Compared[] = [
   ...COGNITIVE,
   ...LETTER,
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  // A skill of an ability's sheet tapped: its module's skill map.
+  { state: "cog-skills-map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },

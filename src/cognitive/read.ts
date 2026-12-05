@@ -1,15 +1,20 @@
 // The cognitive map as the learner's screen reads it: `GetCognitiveMap` by the learner's action,
 // every module connected at once, then by the digest of each module the open views of its manifest
 // and its skill graph with the tier and the area of each skill, from the shared cache or api — what
-// <novatrail-skill-mosaic> of skill-map takes. Each request names the device's time zone, by which
-// the window of "+N this month" begins; app keeps it nowhere. A browser that names no zone sends
-// "UTC", and a zone api does not know is asked again as "UTC" once: the month's change may then be
-// some hours off at its edge, and the map still shows. Where no module is drawn, the list of
-// connected modules tells a profile with no subject connected from one whose subjects connected
-// have nothing on the map — no current version for the learner, solved on the sheet, or no
-// manifest or skill graph to draw —: the screen names none of them. Any read that fails fails the map. No DOM.
+// skill-map's counts take —; and beside it `GetAbilityProfile`, the numbers of each pair of an area
+// and a module, which the tab Skills adds up. Each request names the device's time zone, by which
+// the window of "+N this month" and of the level a month ago begins; app keeps it nowhere. A
+// browser that names no zone sends "UTC", and a zone api does not know is asked again as "UTC"
+// once: the month's change may then be some hours off at its edge, and the map still shows. Where
+// no module is drawn, the list of connected modules tells a profile with no subject connected from
+// one whose subjects connected have nothing on the map — no current version for the learner, solved
+// on the sheet, or no manifest or skill graph to draw —: the screen names none of them. Any read
+// that fails fails the map. No DOM.
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { GetCognitiveMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import type {
+  GetCognitiveMapResponse,
+  ModuleAbility,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type { MosaicModule } from "@altnovatrail/skill-map/mosaic-counts";
 import type { Api } from "../api/client.ts";
 import { parseFailure } from "../api/failure.ts";
@@ -28,9 +33,13 @@ export function deviceZone(): string {
   }
 }
 
-/** The cognitive map read: the answer, the modules the mosaic draws, and whether any is connected. */
+/**
+ * The cognitive map read: the answer, its modules' views, the profile, whether any is connected.
+ */
 export interface CognitiveMap {
   readonly map: GetCognitiveMapResponse;
+  /** The profile of abilities: a pair per area and module, in the order of its answer. */
+  readonly abilities: readonly ModuleAbility[];
   /** Each module of the answer with a skill graph, in the answer's order. */
   readonly modules: readonly MosaicModule[];
   /** Whether the profile has a module connected, on the map or not. */
@@ -54,7 +63,7 @@ export async function inZone<T>(
   }
 }
 
-/** What the mosaic takes of a module by its digest; none for a module with no skill graph. */
+/** What skill-map's counts take of a module by its digest; none for one with no skill graph. */
 async function mosaicModuleOf(views: OpenViews, digest: string): Promise<MosaicModule | undefined> {
   const [manifest, graph] = await Promise.all([
     views.get(digest, "manifest"),
@@ -76,9 +85,14 @@ export async function readCognitiveMap(
   profileId: string,
   zone: string = deviceZone(),
 ): Promise<CognitiveMap> {
-  const { answer: map } = await inZone(zone, (timeZone) =>
-    api.progress.getCognitiveMap({ profileId, action: Action.LEARNING, timeZone }),
-  );
+  const [{ answer: map }, { answer: profile }] = await Promise.all([
+    inZone(zone, (timeZone) =>
+      api.progress.getCognitiveMap({ profileId, action: Action.LEARNING, timeZone }),
+    ),
+    inZone(zone, (timeZone) =>
+      api.progress.getAbilityProfile({ profileId, action: Action.LEARNING, timeZone }),
+    ),
+  ]);
   const read = await Promise.all(
     map.modules.map((module) => mosaicModuleOf(views, module.packageDigest)),
   );
@@ -88,5 +102,5 @@ export async function readCognitiveMap(
     modules.length > 0 ||
     map.modules.length > 0 ||
     (await api.module.listConnectedModules({ profileId })).modules.length > 0;
-  return { map, modules, connected };
+  return { map, abilities: profile.abilities, modules, connected };
 }

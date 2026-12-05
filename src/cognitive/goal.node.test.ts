@@ -7,8 +7,8 @@ import {
   areaItem,
   areaTitle,
   examples,
-  goalViews,
   initials,
+  itemViews,
   longestDue,
   mapSkills,
   offers,
@@ -74,7 +74,7 @@ const READ = {
 } as unknown as CognitiveMap;
 
 const SKILL_MAP = mapSkills(READ, NOW);
-const OFFERS = offers(READ, SKILL_MAP, NOW);
+const OFFERS = offers(READ, SKILL_MAP);
 const titles = (list: readonly { readonly skill: { readonly title: string } }[]) =>
   list.map((offer) => offer.skill.title);
 
@@ -142,25 +142,23 @@ describe("the goal's items", () => {
   });
 
   it("say how far each is, or why it leads to no skill now", () => {
-    const views = goalViews(
+    const views = itemViews(
       READ,
       [areaItem("logic"), skillItem(full("g")), areaItem("numbers")],
       SKILL_MAP,
-      NOW,
     );
     expect(views).toMatchObject([
       { kind: "area", code: "logic", mastered: 1, graded: 2, none: null },
       { kind: "skill", skill: full("g"), steps: 3, none: null },
       { kind: "area", code: "numbers", none: "needs-tutor" },
     ]);
-    const more = goalViews(
+    const more = itemViews(
       READ,
       [skillItem(full("a")), areaItem("strategy"), skillItem(full("d"))],
       SKILL_MAP,
-      NOW,
     );
     expect(more.map((view) => view.none)).toEqual(["mastered", "all-mastered", "needs-tutor"]);
-    const away = goalViews(READ, [areaItem("creativity"), skillItem(full("gone"))], SKILL_MAP, NOW);
+    const away = itemViews(READ, [areaItem("creativity"), skillItem(full("gone"))], SKILL_MAP);
     expect(away.map((view) => view.none)).toEqual(["out-of-reach", "out-of-reach"]);
   });
 });

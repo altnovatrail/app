@@ -5,7 +5,6 @@
 // each read out as one phrase, their sparklines pictures of no words, none for one week; the
 // names and shapes while they are read; a failure in their place with Try again; and on the phone
 // the first across — with api on connect-es's router.
-import "@altnovatrail/skill-map/mosaic";
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
@@ -90,6 +89,7 @@ function apiOf(setup: Setup, asked: GetIndicatorsRequest[]): Api {
   const answers = setup.answers ?? [() => YOUNG];
   const routes = (router: ConnectRouter) => {
     router.service(ProgressService, {
+      getAbilityProfile: () => ({}),
       getCognitiveMap: () => MAP,
       async getIndicators(request) {
         asked.push(request);

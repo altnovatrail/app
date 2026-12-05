@@ -39,10 +39,10 @@ import {
   areaTitle,
   examples,
   GOAL_ITEMS,
-  goalViews,
   type ItemView,
   initials,
   itemKey,
+  itemViews,
   type MapSkill,
   type Offer,
   sameGoal,
@@ -64,10 +64,8 @@ export interface GoalSheetProps {
   readonly skills: ReadonlyMap<string, MapSkill>;
   /** Every skill the goal may take, with its steps. */
   readonly offers: readonly Offer[];
-  /** The areas of the map with their counts, in the mosaic's order. */
+  /** The areas of the map with their counts, in the map's order. */
   readonly areas: readonly AreaCounts[];
-  /** The time the map's counts are of. */
-  readonly now: Date;
   /** What the search holds at first: the skill the sheet was opened on, or nothing. */
   readonly query?: string;
   readonly onClose: () => void;
@@ -86,7 +84,6 @@ export function GoalSheet({
   skills,
   offers,
   areas,
-  now,
   query = "",
   onClose,
   onSaved,
@@ -163,7 +160,7 @@ export function GoalSheet({
     [],
   );
 
-  const views = useMemo(() => goalViews(read, draft, skills, now), [read, draft, skills, now]);
+  const views = useMemo(() => itemViews(read, draft, skills), [read, draft, skills]);
   const full = draft.length >= GOAL_ITEMS;
   const keys = new Set(draft.map(itemKey));
   const preview = usePreview({

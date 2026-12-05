@@ -1,12 +1,11 @@
 // Next on the cognitive map, in the browser: the head's button from 600 CSS px and the goal card's
 // row below, each opening "Next from the tutor" — the learner's preview of the goal, asked once
 // for the screen and again only when the goal changes, the items that lead to no skill now, the
-// rule of two tasks of three, a skill pressed opening its window —; with no goal, why there is no
-// list, Start and Set a goal; and Start, the engine's choice across all the modules with no module
-// named, its press taken at once, after the warning where an attempt is open, the task it begins
-// noted as begun from the map, across the modules, toward the item the choice names — with api on
-// connect-es's router.
-import "@altnovatrail/skill-map/mosaic";
+// rule of two tasks of three, a skill pressed opening the window of its ability —; with no goal,
+// why there is no list, Start and Set a goal; and Start, the engine's choice across all the modules
+// with no module named, its press taken at once, after the warning where an attempt is open, the
+// task it begins noted as begun from the map, across the modules, toward the item the choice
+// names — with api on connect-es's router.
 import {
   AccountService,
   ProfileSchema,
@@ -20,7 +19,6 @@ import {
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { NovatrailSkillMosaic } from "@altnovatrail/skill-map/mosaic";
 import { create } from "@bufbuild/protobuf";
 import { type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -41,6 +39,7 @@ import { addProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { overflows } from "../test/a11y.ts";
+import { ability, drawnProfile } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
@@ -96,6 +95,7 @@ const PREVIEW = (goal: readonly GoalItem[]) =>
 function routesOf(setup: Setup, log: Log) {
   return (router: ConnectRouter) => {
     router.service(ProgressService, {
+      getAbilityProfile: () => ({ abilities: [ability("logic", SHARES, 70, 30)] }),
       getCognitiveMap: () => ({
         modules: [
           {
@@ -198,18 +198,9 @@ async function renderNext(setup: Setup = {}) {
   return log;
 }
 
-/** The mosaic once it has drawn its cells. */
-async function mosaic(): Promise<NovatrailSkillMosaic> {
-  return vi.waitFor(() => {
-    const element = document.querySelector("novatrail-skill-mosaic");
-    if (element?.shadowRoot?.querySelector("button.tap") == null) throw new Error("no cells yet");
-    return element;
-  });
-}
-
 /** Next, once it takes a press: the goal card's row on the phone, the head's button from 600. */
 async function next(): Promise<HTMLButtonElement> {
-  await mosaic();
+  await drawnProfile();
   return vi.waitFor(() => {
     const found = document.querySelector<HTMLButtonElement>(
       "button.nt-cog-next, button.nt-goal-next",
@@ -336,12 +327,11 @@ describe("Next on the cognitive map", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it("opens a skill's window from its row", async () => {
+  it("opens the window of a skill's ability from its row", async () => {
     await renderNext({ goal: [areaItem("logic")] });
     const pop = await openNext();
     await userEvent.click(within(pop).getByRole("button", { name: /Thirds/ }));
-    const element = await mosaic();
-    await waitFor(() => expect(element.selected).toBe(full("thirds")));
+    expect(await screen.findByRole("dialog", { name: "Logic and reasoning" })).toBeVisible();
     expect(screen.queryByRole("dialog", { name: "Next from the tutor" })).toBeNull();
   });
 
@@ -426,6 +416,8 @@ describe("Start of Next", () => {
 });
 
 describe("Next's layout", () => {
+  // Twenty-five widths, each with the pop-over opened and closed over the profile: more than the
+  // default time under the load of the whole suite.
   it("cuts nothing from 320 to 1280 CSS px, its sizes never jumping", async () => {
     await renderNext({ goal: [areaItem("logic"), skillItem(full("quarters"))] });
     await next();
@@ -447,5 +439,5 @@ describe("Next's layout", () => {
       await userEvent.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
-  });
+  }, 30_000);
 });

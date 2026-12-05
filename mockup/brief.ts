@@ -2,7 +2,7 @@
 // synthetic, each skill a skill of its first module of the five — Olympiad maths, Chess, Spanish
 // A1, Short essays and Drawing —, its tier by the depth of what it builds on, as the mockup lays
 // its cells, and its state as the brief has it: mastered, mastered and due for review, begun, or
-// with a rubric; the rest the mosaic finds ready or locked by what they build on. Built from the
+// with a rubric; the rest skill-map finds ready or locked by what they build on. Built from the
 // brief's own table, so that the areas hold the mockup's cells. Its history, Progress's, replays the
 // same map over twelve weeks as the mockup does, and a profile younger than a week has the first;
 // its indicators, Portrait's, are counted from it as the mockup counts them.

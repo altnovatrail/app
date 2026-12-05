@@ -4,10 +4,8 @@
 // skills added, moved and taken out, the search and its examples, a full goal, the draft's preview
 // with the adult's action, asked once after a run of changes and never for an empty draft, Save by
 // one SetGoal under the wait of a task's opening, Cancel and Escape sending nothing, a failed
-// preview and a failed save —; the star of a skill's window, which sets the goal at once under the
-// same wait, opens the sheet on a full goal and says so over the map where it failed; and nothing
-// of it cut from 320 to 1280 CSS px — with api on connect-es's router.
-import "@altnovatrail/skill-map/mosaic";
+// preview and a failed save —; and nothing of it cut from 320 to 1280 CSS px — with api on
+// connect-es's router.
 import {
   AccountService,
   ProfileSchema,
@@ -22,7 +20,6 @@ import {
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { NovatrailSkillMosaic } from "@altnovatrail/skill-map/mosaic";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -40,6 +37,7 @@ import { OpenViews } from "../packages/views.ts";
 import { setAccount } from "../storage/registry.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { overflows } from "../test/a11y.ts";
+import { ability, drawnProfile } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
@@ -104,6 +102,7 @@ function routesOf(setup: Setup, log: Log) {
     answers?.[Math.min(n, answers.length) - 1] === true;
   return (router: ConnectRouter) => {
     router.service(ProgressService, {
+      getAbilityProfile: () => ({ abilities: [ability("logic", SHARES, 60, 25)] }),
       getCognitiveMap: () => ({
         modules: [
           {
@@ -229,34 +228,6 @@ function drafted(sheet: HTMLElement): string[] {
 
 const adultPreviews = (log: Log) => log.previews.filter((each) => each.action === Action.ADULT);
 
-/** The mosaic once it has drawn its cells. */
-async function mosaic(): Promise<NovatrailSkillMosaic> {
-  return vi.waitFor(() => {
-    const element = document.querySelector("novatrail-skill-mosaic");
-    if (element?.shadowRoot?.querySelector("button.tap") == null) throw new Error("no cells yet");
-    return element;
-  });
-}
-
-/** Opens a skill's window by its cell, unless it is open, and gives its star's button with its words. */
-async function star(name: string, label: string): Promise<HTMLButtonElement> {
-  const element = await mosaic();
-  const root = element.shadowRoot as ShadowRoot;
-  const cell = [...root.querySelectorAll<HTMLButtonElement>("button.tap")].find((button) =>
-    (button.textContent ?? "").startsWith(name),
-  );
-  if (cell === undefined) throw new Error(`no cell «${name}»`);
-  if (root.querySelector("dialog.pop[open] .pop-title")?.textContent !== name) cell.click();
-  return vi.waitFor(() => {
-    if (root.querySelector("dialog.pop .pop-title")?.textContent !== name) {
-      throw new Error(`no window of «${name}» yet`);
-    }
-    const found = root.querySelector<HTMLButtonElement>('dialog.pop button[data-act="goal"]');
-    if (!(found?.textContent ?? "").includes(label)) throw new Error(`no star «${label}» yet`);
-    return found as HTMLButtonElement;
-  });
-}
-
 afterEach(() => {
   cleanup();
   window.location.hash = "";
@@ -295,17 +266,15 @@ describe("the goal's bar", () => {
     expect(within(region).getByText(/^No goal — /)).toBeVisible();
     expect(within(region).getByRole("button", { name: "Set a goal" })).toBeVisible();
     expect(region.querySelector(".nt-goal-next")?.textContent).toBe("Next: Every subject evenly");
-    await mosaic();
+    await drawnProfile();
     expect(log.previews).toEqual([]);
   });
 
-  it("offers no change of the goal in a profile not the owner's: no button, no star", async () => {
+  it("offers no change of the goal in a profile not the owner's", async () => {
     await renderGoal({ child: true, goal: [areaItem("logic")] });
     const region = await bar();
     expect(chips(region)).toHaveLength(1);
     expect(within(region).queryByRole("button", { name: /^(Change|Set a goal)$/ })).toBeNull();
-    const element = await mosaic();
-    expect(element.hasAttribute("goal-edit")).toBe(false);
   });
 });
 
@@ -520,99 +489,5 @@ describe("the goal's layout", () => {
     } finally {
       await page.viewport(414, 896);
     }
-  });
-});
-
-describe("the star of a skill's window", () => {
-  it("makes the skill the goal's last item at once, and takes it out", async () => {
-    const log = await renderGoal({ goal: [areaItem("logic")] });
-    await bar();
-    (await star("Mirrors", "Make it the goal")).click();
-    await waitFor(() => expect(log.set).toHaveLength(1));
-    expect(keys(log.set[0]?.goal?.items ?? [])).toEqual(
-      keys([areaItem("logic"), skillItem(full("mirrors"))]),
-    );
-    await waitFor(async () => expect(chips(await bar())).toHaveLength(2));
-
-    (await star("Mirrors", "Remove from the goal")).click();
-    await waitFor(() => expect(log.set).toHaveLength(2));
-    expect(keys(log.set[1]?.goal?.items ?? [])).toEqual(keys([areaItem("logic")]));
-  });
-
-  it("takes the press at once: the wait's cover, its words after 0.3 s, the window back once it is set", async () => {
-    let answer = () => {};
-    const log = await renderGoal({
-      goal: [areaItem("logic")],
-      setHold: new Promise<void>((done) => {
-        answer = done;
-      }),
-    });
-    await bar();
-    const element = await mosaic();
-    const add = await star("Mirrors", "Make it the goal");
-    const pressed = performance.now();
-    add.click();
-    await waitFor(() => expect(document.querySelector(".nt-opening")).not.toBeNull());
-    // The window gives way to the wait, as Practise's does, at the mosaic's next drawing.
-    await vi.waitFor(() =>
-      expect(element.shadowRoot?.querySelector("dialog.pop[open]")).toBeNull(),
-    );
-    expect(document.querySelector(".nt-opening-card")).toBeNull();
-    await waitFor(() =>
-      expect(document.querySelector(".nt-opening-words")).toHaveTextContent("Saving the goal…"),
-    );
-    expect(performance.now() - pressed).toBeGreaterThanOrEqual(250);
-    expect(log.set).toHaveLength(1);
-    answer();
-    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
-    // Back by itself, not by a tap: with its star's new words.
-    await vi.waitFor(() => {
-      const shown = element.shadowRoot?.querySelector("dialog.pop[open]");
-      expect(shown?.querySelector(".pop-title")).toHaveTextContent("Mirrors");
-      expect(shown?.querySelector('button[data-act="goal"]')).toHaveTextContent(
-        "Remove from the goal",
-      );
-    });
-    expect(chips(await bar())).toHaveLength(2);
-  });
-
-  it("opens the sheet on the skill where the goal is full", async () => {
-    const log = await renderGoal({
-      goal: [areaItem("logic"), areaItem("numbers"), areaItem("space")],
-    });
-    await bar();
-    (await star("Mirrors", "The goal is full — change")).click();
-    const sheet = await screen.findByRole("dialog", { name: "Goal for the tutor" });
-    expect(within(sheet).getByRole("searchbox")).toHaveValue("Mirrors");
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    // The window that opened the sheet is gone: the focus goes to Change.
-    expect(screen.getByRole("button", { name: "Change" })).toHaveFocus();
-    expect(log.set).toEqual([]);
-  });
-
-  it("says over the map that the goal was not saved, and tries again", async () => {
-    const log = await renderGoal({ goal: [areaItem("logic")], setFails: [true, false] });
-    await bar();
-    (await star("Mirrors", "Make it the goal")).click();
-    const alert = await screen.findByText(/^The goal was not saved\./);
-    const element = await mosaic();
-    await vi.waitFor(() =>
-      expect(element.shadowRoot?.querySelector("dialog.pop[open]")).toBeNull(),
-    );
-    const retry = within(alert.parentElement as HTMLElement).getByRole("button", {
-      name: "Try again",
-    });
-    await waitFor(() => expect(retry).toHaveFocus());
-    await userEvent.click(retry);
-    await waitFor(() => expect(screen.queryByText(/^The goal was not saved\./)).toBeNull());
-    // The window comes back on its skill, as after a star that went through at once.
-    await vi.waitFor(() =>
-      expect(element.shadowRoot?.querySelector("dialog.pop[open] .pop-title")).toHaveTextContent(
-        "Mirrors",
-      ),
-    );
-    expect(log.set).toHaveLength(2);
-    expect(chips(await bar())).toHaveLength(2);
   });
 });
