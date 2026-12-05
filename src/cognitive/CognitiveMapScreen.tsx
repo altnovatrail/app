@@ -1,39 +1,45 @@
-// The cognitive map, a place of the row of places, as the mockup's `cog`: every skill of the
-// learner's modules by areas, for the learner of the profile, in the language of the learner's
-// screens. Its heading, "Cognitive map", has under it the line of counts — "m of n mastered", "+N
-// this month" where the answer gives the start of the month, and "k due for review" where any is
-// due —, the same counts skill-map's mosaic draws, and beside it the tabs Skills, Progress and
-// Portrait, the last two shut with "Soon" until they come, Next (NextButton.tsx) — on the phone the
-// goal card's last row —, and "?", the legend in a pop-over. The
-// tab Skills is <novatrail-skill-mosaic> of skill-map, its areas' headings at level 2, and under it
-// the key of the cells' marks; a module connected that is not on the map is not named. A skill's
-// window opens in the mosaic; its Practise makes the skill its module's task
-// skill and asks the next task of that module, as the module's skill map does, after a warning
-// where an attempt is open outside a lesson, which the choice closes; Next's Start asks the
-// engine's choice across all the modules after the same warning, its press taken at once as
-// Practise's, and a task either begins leads Back to the map. The preview of the goal, Next's,
-// is asked once the map is drawn and again only when the goal changes. The goal for the tutor stands
-// over the map, its bar, and is drawn over the cells as the profile has it; in the owner's profile
-// Change opens the goal's sheet, and a skill's window has its star: "Make it the goal" and "Remove
-// from the goal" set the goal at once — the press taken at once, as Practise's, the window giving
-// way to the wait of the task's opening, "Saving the goal…", and back once the goal is set —, and
-// with a goal full "The goal is full — change" opens the sheet, its search on the skill. A star
-// that did not go through says so over the map, with Try again. While the map is read, the areas' shapes; a
-// failure, with Try again, in their place; with no module to show, a card that leads to Subjects,
-// "No subjects yet" or, where some are connected, "No skills on the map yet".
+// The cognitive map, a place of the row of places, as the mockup's `cog`: the learner's abilities
+// and skills across the modules connected, for the learner of the profile, in the language of the
+// learner's screens. Its heading, "Cognitive map", has under it a line of counts, and beside it the
+// tabs Skills, Progress and Portrait, Next (NextButton.tsx) — on the phone the goal card's last
+// row —, and "?", the legend of the tab shown in a pop-over. On Skills the line counts the
+// abilities, the modules chosen, their tasks and the skills mastered, and the tab is the profile of
+// abilities (AbilityProfile.tsx), read beside the map: a row per ability, its window, its skills'
+// sheet, and the filter of modules, which asks api for nothing and is kept on the device for the
+// profile; on Progress and Portrait the line counts the skills — "m of n mastered", "+N this month"
+// where the answer gives the start of the month, "k due for review" where any is due — and the
+// legend names the skills' states. Progress (ProgressTab.tsx) and Portrait (PortraitTab.tsx) open
+// once the map is read, and the panel of each stands from its first opening, hidden while another
+// tab is shown, till the profile changes: a profile shown, a new one or one come back to, opens on
+// Skills. Under Portrait's indicators the tutor's letter stands for its adult reader alone, the
+// learner of a profile of the category `adult`: its chips open Skills on the window of their
+// ability where the profile shows it, and its "Review N skills" makes the skill due the longest its module's task skill and asks the
+// next task of that module, as the module's skill map does, after a warning where an attempt is
+// open outside a lesson, which the choice closes; Next's Start asks the engine's choice across all
+// the modules after the same warning, its press taken at once, and a task either begins leads Back
+// to the map. The preview of the goal, Next's, is asked once the map is drawn and again only when
+// the goal changes. The goal for the tutor, one ability or none, stands over the tabs, its bar; in
+// the owner's profile an ability's window makes it the goal or removes it, and so does the bar's
+// Remove the goal — the window closed, the press taken at once, "Saving the goal…" —, but for an
+// ability whose goal would end at once, confident already or with no skill left to learn. A change
+// that did not go through says so over the map, with Try again. While
+// the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
+// to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
+// skills on the map yet".
 import "./jsx.ts";
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { EngineChoice, GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { NovatrailSkillMosaic, SkillGoalEvent } from "@altnovatrail/skill-map/mosaic";
+import {
+  type EngineChoice,
+  type Goal,
+  GoalSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type MosaicCounts, mosaicCounts } from "@altnovatrail/skill-map/mosaic-counts";
+import { create } from "@bufbuild/protobuf";
 import {
   type KeyboardEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -45,11 +51,19 @@ import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { failureText, outcomeText } from "../api/words.ts";
+import { IconButton } from "../app/IconButton.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
-import { COGNITIVE_MAP, navigate, type Route, redirect, SUBJECTS } from "../app/router.ts";
+import {
+  COGNITIVE_MAP,
+  navigate,
+  type Route,
+  redirect,
+  SKILLS_ASKED,
+  SUBJECTS,
+} from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
-import { Loading, Sk } from "../app/Skeleton.tsx";
+import { Sk } from "../app/Skeleton.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { CloseAttemptDialog } from "../next/CloseAttemptDialog.tsx";
@@ -61,19 +75,53 @@ import type { Device } from "../storage/device.ts";
 import { Cell } from "../subjects/SkillCells.tsx";
 import { MARKS, STATES } from "../subjects/states.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
-import { GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
-import { GoalSheet } from "./GoalSheet.tsx";
-import { itemKey, itemViews, type MapSkill, mapSkills, offers, skillItem } from "./goal.ts";
+import {
+  AbilityProfile,
+  AbilityWindow,
+  FILTER_CORNER,
+  FilterList,
+  filterText,
+  type ModulesShown,
+  ProfileLoading,
+  profileSummary,
+  SkillsList,
+  WINDOW_CORNER,
+} from "./AbilityProfile.tsx";
+import {
+  type GoalChoice,
+  goalChoice,
+  moduleTasks,
+  PROFILE,
+  profileOf,
+  skillsOf,
+  toggled,
+} from "./abilities.ts";
+import { type BarGoal, GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
+import { goalItems, goalOf, longestDue, type MapSkill, mapSkills } from "./goal.ts";
 import { NextButton } from "./NextButton.tsx";
+import type { Chip } from "./PortraitLetter.tsx";
+import { PortraitTab } from "./PortraitTab.tsx";
 import { moduleTitle, previewTitle } from "./PreviewList.tsx";
+import { CornerDialog, SheetDialog } from "./ProfileDialogs.tsx";
+import { ProgressTab } from "./ProgressTab.tsx";
 import { type CognitiveMap, readCognitiveMap } from "./read.ts";
+import { useMapModules } from "./useMapModules.ts";
 import { type Preview, usePreview } from "./usePreview.ts";
 
 /** What a press asks the engine for: a task of a skill's module on it, or one across all the modules. */
 type Target = { readonly skill: string } | { readonly across: true };
 
-/** The tabs of the map: Skills open, Progress and Portrait shut until they come. */
+/** The tabs of the map. */
 const TABS = ["skills", "progress", "portrait"] as const;
+
+/** A tab: its panel shows. */
+type Tab = (typeof TABS)[number];
+
+/** A tab's own ID and its panel's, each tab with its own. */
+interface TabIds {
+  readonly tab: string;
+  readonly panel: string;
+}
 
 /** The line of counts under the heading: mastered, the month's gain where known, those due. */
 function Counts({ counts }: { readonly counts: MosaicCounts }) {
@@ -87,10 +135,25 @@ function Counts({ counts }: { readonly counts: MosaicCounts }) {
 }
 
 /**
- * The tabs, a tab list whose arrows move the focus among them: Skills selected, Progress and
- * Portrait shut, in the keyboard's order still, so that their "Soon" is read.
+ * The tabs, a tab list whose arrows move the focus among them and whose Enter or tap shows one, the
+ * one shown selected and in the order of Tab. While the map is read, Progress and Portrait, drawn
+ * from it, take no press.
  */
-function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) {
+function Tabs({
+  ids,
+  shown,
+  opened,
+  busy,
+  onShow,
+}: {
+  readonly ids: Readonly<Record<Tab, TabIds>>;
+  readonly shown: Tab;
+  /** The tabs whose panel stands, hidden or not: a tab controls its panel only once it does. */
+  readonly opened: readonly Tab[];
+  /** The map is read: Progress and Portrait, drawn from it, wait; Skills shows the shapes meanwhile. */
+  readonly busy: boolean;
+  readonly onShow: (tab: Tab) => void;
+}) {
   const { words } = useLanguage();
   const list = useRef<HTMLDivElement>(null);
   const move = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -122,80 +185,107 @@ function Tabs({ panel, tab }: { readonly panel: string; readonly tab: string }) 
       aria-label={words.text("cognitive.tabs")}
       className="nt-cog-tabs"
     >
-      {TABS.map((name) =>
-        name === "skills" ? (
+      {TABS.map((name) => {
+        const waits = busy && name !== "skills" && name !== shown;
+        return (
           <button
             key={name}
-            id={tab}
+            id={ids[name].tab}
             type="button"
             role="tab"
             className="nt-cog-tab"
             onKeyDown={move}
-            aria-selected="true"
-            aria-controls={panel}
+            aria-selected={name === shown ? "true" : "false"}
+            aria-controls={opened.includes(name) ? ids[name].panel : undefined}
+            aria-disabled={waits ? "true" : undefined}
+            tabIndex={name === shown ? 0 : -1}
+            onClick={waits ? undefined : () => onShow(name)}
           >
-            <span className="nt-cog-tab-face">{words.text("cognitive.tab-skills")}</span>
+            <span className="nt-cog-tab-face">{words.text(`cognitive.tab-${name}`)}</span>
           </button>
-        ) : (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            className="nt-cog-tab"
-            onKeyDown={move}
-            aria-selected="false"
-            aria-disabled="true"
-            tabIndex={-1}
-          >
-            <span className="nt-cog-tab-face">
-              <span>{words.text(`cognitive.tab-${name}`)}</span>{" "}
-              <span className="nt-soon">{words.text("cognitive.soon")}</span>
-            </span>
-          </button>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
 
-/**
- * A mark of the key and the legend, as the mosaic draws it: a skill's cell, the gap before a tier,
- * an area in the goal by its number, a skill in the goal by its star, the ring of the path to the
- * goal, an anchor skill's diamond.
- */
-function KeyCell({ mark }: { readonly mark: string }) {
-  let drawn: ReactNode = <i className="nt-cog-dot" />;
-  if (mark === "skill") drawn = <Cell status="mastered" />;
-  else if (mark === "gap") drawn = [0, 1, 2].map((n) => <i key={n} className="nt-cog-dot" />);
-  else if (mark === "goal-skill") {
-    drawn = (
-      <i className="nt-cog-dot">
-        <svg className="nt-cog-star" viewBox="0 0 24 24" aria-hidden="true">
-          <path d={STAR} />
-        </svg>
-      </i>
-    );
-  }
+/** The tags of the profile's rows, as the legend of Skills explains them. */
+const TAGS = ["goal", "few", "new", "strength", "room"] as const;
+
+/** The legend of Skills: the level and its band, the tick of a month ago, a pale part, the tags. */
+function ProfileLegend({ many }: { readonly many: boolean }) {
+  const { words } = useLanguage();
   return (
-    // A drawing, its star past its corner as the mosaic's cell has it: nothing in it to cut.
-    <span className="nt-cog-mark nt-deco" data-mark={mark} aria-hidden="true">
-      {drawn}
-    </span>
+    <>
+      <ul className="nt-cog-legend-rows">
+        <li className="nt-cog-legend-row">
+          <span className="nt-cog-leg-sq" aria-hidden="true">
+            <span className="nt-cog-track">
+              <span
+                className="nt-cog-band"
+                style={{ insetInlineStart: "40%", inlineSize: "44%" }}
+              />
+              <span className="nt-cog-fill" style={{ inlineSize: "62%" }} />
+            </span>
+          </span>
+          <span>
+            {words.text("cognitive.legend-level")}
+            <span className="nt-cog-legend-sub">
+              {words.text("cognitive.legend-words", {
+                confident: PROFILE.confident,
+                good: PROFILE.good,
+                developing: PROFILE.developing,
+              })}
+            </span>
+          </span>
+        </li>
+        <li className="nt-cog-legend-row">
+          <span className="nt-cog-leg-sq" aria-hidden="true">
+            <i className="nt-cog-leg-tick" />
+          </span>
+          {words.text("cognitive.legend-ago")}
+        </li>
+        {many ? (
+          <li className="nt-cog-legend-row">
+            <span className="nt-cog-leg-sq" aria-hidden="true">
+              <span className="nt-cog-stack">
+                <span data-mod="0" style={{ flexGrow: 3 }} />
+                <span data-mod="3" data-pale="" style={{ flexGrow: 1 }} />
+              </span>
+            </span>
+            {words.text("cognitive.legend-pale", { count: PROFILE.paleTasks })}
+          </li>
+        ) : null}
+      </ul>
+      <ul className="nt-cog-legend-rows nt-cog-legend-marks">
+        {TAGS.map((tag) => (
+          <li key={tag} className="nt-cog-legend-row nt-cog-legend-tag">
+            <span>
+              <b className="nt-cog-ab-tag" data-tag={tag}>
+                {words.text(tag === "few" ? "cognitive.tag-few-alone" : `cognitive.tag-${tag}`)}
+              </b>
+              {` — ${words.text(`cognitive.legend-tag-${tag}`, { count: PROFILE.fewTasks })}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
-/** The marks of the goal and the anchor skill, then the gap of a tier: the legend's last rows. */
-const MARK_ROWS = ["goal-area", "goal-skill", "path", "anchor", "gap"] as const;
-
 /**
- * "?" and the legend it opens: the states, a skill that needs the tutor and one not assessed only
- * where the map has one, the rubric's mark, then the marks of the goal, the anchor skill and the
- * gap of a tier.
+ * "?" and the legend it opens. On Skills, the profile's. Elsewhere the skills' states, a skill that
+ * needs the tutor and one not assessed only where the map has one, the rubric's mark, then the mark
+ * of an area in the goal.
  */
 function Legend({
+  skills,
+  many,
   noTasks,
   notAssessed,
 }: {
+  readonly skills: boolean;
+  readonly many: boolean;
   readonly noTasks: boolean;
   readonly notAssessed: boolean;
 }) {
@@ -216,98 +306,40 @@ function Legend({
       popClassName="nt-cog-legend"
     >
       <h2 className="nt-cog-legend-title">{name}</h2>
-      <ul className="nt-cog-legend-rows">
-        {states.map((status) => (
-          <li key={status} className="nt-cog-legend-row">
-            <span className="nt-cell-sw" aria-hidden="true">
-              <Cell status={status} />
-            </span>
-            <span>
-              {words.text(`skill-state.${status}`)}
-              {status === "no-tasks" ? (
-                <span className="nt-cog-legend-sub">{words.text("home.dots-no-tasks")}</span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <ul className="nt-cog-legend-rows nt-cog-legend-marks">
-        {MARK_ROWS.map((mark) => (
-          <li key={mark} className="nt-cog-legend-row">
-            <KeyCell mark={mark} />
-            <span>{words.text(`cognitive.legend-${mark}`)}</span>
-          </li>
-        ))}
-      </ul>
-    </PopOver>
-  );
-}
-
-/** The key under the map: the marks of the cells, a word each; and why a skill needs the tutor. */
-function Key({ noTasks }: { readonly noTasks: boolean }) {
-  const { words } = useLanguage();
-  return (
-    <ul className="nt-cog-key" aria-label={words.text("cognitive.key")}>
-      {(["skill", "gap", "goal-area", "goal-skill", "path", "anchor"] as const).map((mark) => (
-        <li key={mark} className="nt-cog-key-item">
-          <KeyCell mark={mark} />
-          {words.text(`cognitive.key-${mark}`)}
-        </li>
-      ))}
-      {noTasks ? (
-        <li className="nt-cog-key-item nt-cog-key-why">
-          <span className="nt-cell-sw" aria-hidden="true">
-            <Cell status="no-tasks" />
-          </span>
-          {words.text("home.dots-no-tasks")}
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
-/** The cells of the areas' shapes while the map is read, a gap before each tier after the first. */
-const LOADING_AREAS: readonly (readonly number[])[] = [
-  [3, 4, 3, 2],
-  [4, 3, 2],
-  [2, 4, 3, 1],
-  [3, 3, 4],
-  [4, 2, 3],
-  [2, 3, 3, 2],
-];
-
-/** The six areas' cards while the map is read: each its initial, name, count, bar and cells. */
-function AreasLoading() {
-  return (
-    <Loading className="nt-cog-areas">
-      {LOADING_AREAS.map((tiers, area) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
-        <div key={area} className="nt-cog-area">
-          <div className="nt-cog-area-head">
-            <Sk className="nt-cog-sk-ini" height="var(--nt-cog-ini)" />
-            <span className="nt-cog-sk-name">
-              <Sk width={`${55 + ((area * 13) % 30)}%`} height="0.9375rem" />
-            </span>
-            <Sk width="6rem" height="0.75rem" />
-          </div>
-          <Sk width="100%" height="var(--nt-cog-bar)" radius="0.1875rem" />
-          <div className="nt-cog-cells">
-            {tiers.flatMap((count, tier) =>
-              Array.from({ length: count }, (_, n) => (
-                <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
-                  key={`${tier}-${n}`}
-                  className="nt-cog-cell"
-                  data-gap={tier > 0 && n === 0 ? "" : undefined}
-                >
-                  <Sk className="nt-cog-sk-cell" height="var(--nt-cog-sq)" />
+      {skills ? (
+        <ProfileLegend many={many} />
+      ) : (
+        <>
+          <ul className="nt-cog-legend-rows">
+            {states.map((status) => (
+              <li key={status} className="nt-cog-legend-row">
+                <span className="nt-cell-sw" aria-hidden="true">
+                  <Cell status={status} />
                 </span>
-              )),
-            )}
-          </div>
-        </div>
-      ))}
-    </Loading>
+                <span>
+                  {words.text(`skill-state.${status}`)}
+                  {status === "no-tasks" ? (
+                    <span className="nt-cog-legend-sub">{words.text("home.dots-no-tasks")}</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ul className="nt-cog-legend-rows nt-cog-legend-marks">
+            <li className="nt-cog-legend-row">
+              <span className="nt-cog-mark nt-deco" data-mark="goal-area" aria-hidden="true">
+                <i className="nt-cog-dot">
+                  <svg className="nt-cog-star" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={STAR} />
+                  </svg>
+                </i>
+              </span>
+              <span>{words.text("cognitive.legend-goal-area")}</span>
+            </li>
+          </ul>
+        </>
+      )}
+    </PopOver>
   );
 }
 
@@ -350,20 +382,19 @@ function Empty({ connected }: { readonly connected: boolean }) {
 
 /** The first skill toward the goal, as the phone card's Next names it, by the preview. */
 function nextRow(
-  goal: readonly GoalItem[],
+  goal: string | null,
   preview: Preview,
   shown: CognitiveMap,
   skills: ReadonlyMap<string, MapSkill>,
 ): NextRow {
-  if (goal.length === 0) return { status: "even" };
+  if (goal === null) return { status: "even" };
   if (preview.status === "failed") return { status: "failed" };
   if (preview.status === "loading") return { status: "loading" };
   const first = preview.skills[0];
-  if (first === undefined) return { status: "even" };
+  if (first === undefined) return { status: "nothing" };
   return {
     status: "skill",
     title: previewTitle(shown, skills, first.skill, first.moduleId),
-    item: first.goalItem,
     module: moduleTitle(shown, first.moduleId),
   };
 }
@@ -375,32 +406,58 @@ function anyNoTasks(read: CognitiveMap): boolean {
 
 export interface CognitiveMapScreenProps {
   readonly profileId: string;
-  /** The goal for the tutor as the profile holds it, drawn over the cells. */
-  readonly goal: readonly GoalItem[];
-  /** Whether the profile is the account owner's, whose goal its learner sets: Change and the star. */
+  /**
+   * The goal for the tutor as the profile holds it, none where it has none: its bar, and the tag of
+   * its area's row.
+   */
+  readonly goal?: Goal | undefined;
+  /** Whether the profile is the account owner's, whose goal its learner sets and removes. */
   readonly owner?: boolean;
   /** api set the goal: the profile it answered with, for the session. */
   readonly onSaved?: ((profile: Profile) => void) | undefined;
-  /** The device, whose database an attempt closed goes from; none in a screen's own test. */
+  /**
+   * The device, whose database an attempt closed goes from and the filter's choice is kept in;
+   * none in a screen's own test.
+   */
   readonly device?: Device | undefined;
+  /** Whether the profile's learner reads the tutor's letter on Portrait: an adult's own profile. */
+  readonly letter?: boolean;
 }
 
-/** The map as read, and the choice of a skill to practise from its window. */
+/** The ability whose window, or whose sheet of skills, is open, with the read it was opened on. */
+interface Opened {
+  readonly on: CognitiveMap;
+  readonly area: string;
+  readonly sheet: boolean;
+}
+
+/** The map as read, its profile of abilities, and the choice of a skill to practise. */
 export function CognitiveMapScreen({
   profileId,
   goal: held,
   owner = false,
   onSaved,
   device,
+  letter = false,
 }: CognitiveMapScreenProps) {
   const api = useApi();
-  const { language, words } = useLanguage();
+  const { words } = useLanguage();
   const { views } = usePackages();
   const read = useRequest(
     useCallback((api: Api) => readCognitiveMap(api, views, profileId), [views, profileId]),
   );
-  const panel = useId();
-  const tab = useId();
+  const ids: Readonly<Record<Tab, TabIds>> = {
+    skills: { tab: useId(), panel: useId() },
+    progress: { tab: useId(), panel: useId() },
+    portrait: { tab: useId(), panel: useId() },
+  };
+  const windowTitle = useId();
+  const sheetTitle = useId();
+  const sheetSub = useId();
+  const [tabShown, setTabShown] = useState<Tab>("skills");
+  // The tabs opened: the panel of each stands from then on, hidden while another is shown, so that
+  // what it read — the history and the week chosen, the indicators — is kept.
+  const [openedTabs, setOpenedTabs] = useState<readonly Tab[]>([]);
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
@@ -410,146 +467,185 @@ export function CognitiveMapScreen({
   const running = useRef(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [nothing, setNothing] = useState<EngineChoice | undefined>(undefined);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // Another profile forgets the tabs, what a press said and what was open, and so does coming back
+  // to one: a profile left and shown again opens on Skills, its tabs read anew.
+  const [stateOf, setStateOf] = useState(profileId);
+  if (stateOf !== profileId) {
+    setStateOf(profileId);
+    setTabShown("skills");
+    setOpenedTabs([]);
+    setAsking(undefined);
+    setFailure(undefined);
+    setNothing(undefined);
+    setFilterOpen(false);
+  }
+  const modules = useMapModules(profileId, device);
+  const card = useRef<HTMLElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
 
   // The goal this screen set, until the session gives the profile it answered with.
   const [own, setOwn] = useState<{
-    readonly over: readonly GoalItem[];
-    readonly goal: readonly GoalItem[];
+    readonly over: Goal | undefined;
+    readonly goal: Goal | undefined;
   }>();
   const goal = own !== undefined && own.over === held ? own.goal : held;
-  const [sheet, setSheet] = useState<
-    { readonly query: string; readonly fromWindow?: boolean } | undefined
-  >(undefined);
-  // A star that did not go through, said over the map while the goal it would have changed stands.
+  // Read at each render: a goal whose month has passed is none, though the session still holds it.
+  const current = goalOf(goal, new Date());
+  const area = current?.area ?? null;
+  // A change that did not go through, said over the map while the goal it would have changed stands.
   const [goalFailure, setGoalFailure] = useState<
     | {
-        readonly over: readonly GoalItem[];
+        readonly over: Goal | undefined;
         readonly failure: Failure;
         readonly retry: () => void;
       }
     | undefined
   >(undefined);
-  const [starring, setStarring] = useState(false);
+  const [saving, setSaving] = useState(false);
   const settingGoal = useRef(false);
-  const changeButton = useRef<HTMLButtonElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const narrow = useNarrow();
 
   const shown = read.status === "done" ? read.value : undefined;
-  // The skill whose window is open, with the read it was chosen on: a new read lets it go, as its
-  // cell may be gone. Held so, not let go by an effect, which may run after a tap on the map just
-  // drawn and leave the element a window the screen does not know of, and then cannot close.
-  const [selection, setSelection] = useState<{
-    readonly on: CognitiveMap | undefined;
-    readonly skill: string | null;
-  }>({ on: undefined, skill: null });
-  const selected = selection.on === shown ? selection.skill : null;
-  const mosaic = useRef<NovatrailSkillMosaic>(null);
-  const setSelected = useCallback(
-    (next: string | null | ((now: string | null) => string | null)) =>
-      setSelection((was) => {
-        const now = was.on === shown ? was.skill : null;
-        return { on: shown, skill: typeof next === "function" ? next(now) : next };
-      }),
-    [shown],
-  );
-  // The element opens a window on its own tap, and React sets the property only when its own value
-  // changes: a tap and a close drawn in one pass, or a close and the window back, would leave the
-  // element on its own. After every drawing it is told the selection.
-  useLayoutEffect(() => {
-    const element = mosaic.current;
-    if (element !== null && element.selected !== selected) element.selected = selected;
-  });
+  // The ability open, on the read it was opened on: a new read lets it go, as its row may be gone.
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const openNow = opened !== null && opened.on === shown ? opened : null;
   // The time the counts are of: the read's, so that a render does not move "due for review".
   const drawn = useMemo(() => {
     if (shown === undefined) return undefined;
     const now = new Date();
-    const counts = mosaicCounts(shown.modules, shown.map, goal, now);
+    const counts = mosaicCounts(shown.modules, shown.map, now);
     const skills = mapSkills(shown, now);
-    return { now, counts, skills, views: itemViews(goal, counts, skills) };
-  }, [shown, goal]);
+    return { now, counts, skills };
+  }, [shown]);
   const counts = drawn?.counts;
-  const sheetOpen = sheet !== undefined;
-  const taken = useMemo(
+  // The profile over the modules the filter keeps, once the device has said which.
+  const profile = useMemo<ModulesShown | undefined>(
     () =>
-      shown === undefined || drawn === undefined || !sheetOpen
-        ? []
-        : offers(shown, drawn.skills, drawn.now),
-    [shown, drawn, sheetOpen],
+      shown === undefined || !modules.ready
+        ? undefined
+        : {
+            profile: profileOf(shown.abilities, modules.kept, area),
+            title: (moduleId) => moduleTitle(shown, moduleId),
+          },
+    [shown, modules.ready, modules.kept, area],
   );
+  // The profile over every module, as api judges a goal's end by it: the bar's level, and whether
+  // a goal on an ability would end at once.
+  const whole = useMemo(
+    () => (shown === undefined ? undefined : profileOf(shown.abilities, null, area)),
+    [shown, area],
+  );
+  const bar: BarGoal | null | undefined =
+    current === null
+      ? null
+      : whole === undefined
+        ? undefined
+        : {
+            area: current.area,
+            level: whole.rows.find((row) => row.area === current.area)?.level ?? null,
+            until: current.until,
+          };
   // The first skills toward the goal, Next's and the phone card's last row: the learner's own
   // preview, asked once the map is drawn and again only when the goal changes.
   const preview = usePreview({
     profileId,
-    action: Action.LEARNING,
-    goal,
-    draft: false,
-    delay: 0,
+    area,
     enabled: shown !== undefined && shown.modules.length > 0,
   });
   const next: NextRow =
     shown === undefined || drawn === undefined
       ? { status: "loading" }
-      : nextRow(goal, preview, shown, drawn.skills);
+      : nextRow(area, preview, shown, drawn.skills);
 
+  // An ability made the goal, or none: the window closes, and the press is taken at once, the wait
+  // over the screen till the goal is saved.
   const setGoal = useCallback(
-    (items: readonly GoalItem[], reopen?: string) => {
+    (to: string | null) => {
       if (settingGoal.current) return;
       settingGoal.current = true;
-      setStarring(true);
+      setOpened(null);
+      setSaving(true);
       setGoalFailure(undefined);
-      // The press is taken at once, as Practise's: the window gives way to the wait, and comes back
-      // on its skill once the goal is set.
-      setSelected(null);
       const wait = opening.begin(COGNITIVE_MAP.screen, { words: "cognitive.goal-saving" });
       const over = held;
+      const items = goalItems(to);
       api.account
-        .setGoal({ profileId, goal: { items: [...items] } })
+        .setGoal({ profileId, goal: { items } })
         .then(
           (answer) => {
-            setOwn({ over, goal: answer.profile?.goal?.items ?? items });
+            setOwn({
+              over,
+              goal:
+                answer.profile === undefined ? create(GoalSchema, { items }) : answer.profile.goal,
+            });
             if (answer.profile !== undefined) onSaved?.(answer.profile);
-            // Unless another window was opened since, by the keyboard, which the cover does not stop.
-            if (reopen !== undefined) setSelected((now) => now ?? reopen);
           },
           (reason: unknown) => {
             setGoalFailure({
               over: goal,
               failure: parseFailure(reason),
-              retry: () => setGoal(items, reopen),
+              retry: () => setGoal(to),
             });
           },
         )
         .finally(() => {
           settingGoal.current = false;
-          setStarring(false);
+          setSaving(false);
           opening.end(wait);
         });
     },
-    [api, profileId, held, goal, onSaved, opening, setSelected],
+    [api, profileId, held, goal, onSaved, opening],
   );
 
-  const starred = (event: SkillGoalEvent) => {
-    const { skill, action } = event.detail;
-    if (action === "change") {
-      setSelected(null);
-      setSheet({ query: drawn?.skills.get(skill)?.title ?? "", fromWindow: true });
-      return;
-    }
-    const item = skillItem(skill);
-    setGoal(
-      action === "add" ? [...goal, item] : goal.filter((each) => itemKey(each) !== itemKey(item)),
-      skill,
-    );
-  };
-
-  // The words of a star that failed take the focus its window held, at Try again.
+  // The words of a change that failed take the focus, at Try again.
   const failedStar = goalFailure !== undefined && goalFailure.over === goal;
   useEffect(() => {
     if (failedStar) retryButton.current?.focus();
   }, [failedStar]);
 
   const titleOf = useCallback((skill: string) => drawn?.skills.get(skill)?.title, [drawn]);
+  const dueLongest = useMemo(
+    () =>
+      shown === undefined || drawn === undefined ? undefined : longestDue(shown, drawn.skills),
+    [shown, drawn],
+  );
+  // Progress and Portrait stand once opened and the map is drawn; till then Skills is the tab shown.
+  const ready = (name: Tab) =>
+    openedTabs.includes(name) && shown !== undefined && drawn !== undefined;
+  const progressReady = ready("progress");
+  const portraitReady = ready("portrait");
+  const tabsOpened: readonly Tab[] = TABS.filter((name) => name === "skills" || ready(name));
+  const tab: Tab = tabShown !== "skills" && ready(tabShown) ? tabShown : "skills";
+  const showTab = useCallback((next: Tab) => {
+    setOpened(null);
+    setFilterOpen(false);
+    setTabShown(next);
+    if (next !== "skills") {
+      setOpenedTabs((was) => (was.includes(next) ? was : [...was, next]));
+    }
+  }, []);
+  // The bell's way to the map, pressed while the map stands on another tab.
+  useEffect(() => {
+    const skills = () => showTab("skills");
+    window.addEventListener(SKILLS_ASKED, skills);
+    return () => window.removeEventListener(SKILLS_ASKED, skills);
+  }, [showTab]);
+  // The row of an ability the profile shows, by its area; none where the filter leaves it out.
+  const rowOf = (area: string | undefined) =>
+    area === undefined ? undefined : profile?.profile.rows.find((row) => row.area === area);
+  const areaOf = (chip: Chip) => ("area" in chip ? chip.area : drawn?.skills.get(chip.skill)?.area);
+  // Skills, on the window of an ability the profile shows; else the tab focused.
+  const openAbility = (area: string | undefined) => {
+    showTab("skills");
+    if (shown !== undefined && rowOf(area) !== undefined && area !== undefined) {
+      setOpened({ on: shown, area, sheet: false });
+    } else document.getElementById(ids.skills.tab)?.focus();
+  };
+  const rowButton = (area: string) => () =>
+    card.current?.querySelector<HTMLElement>(`[data-area="${CSS.escape(area)}"]`) ?? null;
+
   const run = useCallback(
     (target: Target) => {
       // The skill's full ID begins with its module's; of two modules that could be, the longer.
@@ -581,7 +677,7 @@ export function CognitiveMapScreen({
             setNothing(given);
             return;
           }
-          const goalOf = attemptGoalOf(given.goalItem, titleOf);
+          const goalOf = attemptGoalOf(given.goalItem);
           await act(given, undefined, {
             map: true,
             ...("skill" in target ? {} : { across: true }),
@@ -595,11 +691,11 @@ export function CognitiveMapScreen({
         running.current = false;
       });
     },
-    [shown, open, choose, act, api, profileId, opening, titleOf],
+    [shown, open, choose, act, api, profileId, opening],
   );
 
-  // While the warning asks, the skill's window stays open under it, so that Cancel gives the focus
-  // back to its Practise; Next's pop-over has closed, and Cancel gives it back to Next.
+  // While the warning asks, what was pressed stays where it is, and Cancel gives the focus back to
+  // it; Next's pop-over has closed, and Cancel gives it back to Next.
   const chosen = useCallback(
     (target: Target) => {
       if (running.current) return;
@@ -607,10 +703,9 @@ export function CognitiveMapScreen({
         setAsking(target);
         return;
       }
-      setSelected(null);
       run(target);
     },
-    [open, run, setSelected],
+    [open, run],
   );
 
   const some = shown === undefined || shown.modules.length > 0;
@@ -624,6 +719,25 @@ export function CognitiveMapScreen({
   ]
     .filter((sentence) => sentence !== "")
     .join(". ");
+  const openRow = rowOf(openNow?.area);
+  const many = profile === undefined || profile.profile.modules.length > 1;
+
+  // The goal's button of an ability's window, for the owner: Remove the goal on the goal's own, else
+  // the star; or, where the goal would end at once, why there is none.
+  const goalActions = (choice: GoalChoice, of: string) =>
+    choice === "confident" || choice === "none-left"
+      ? { note: words.text(`cognitive.goal-${choice}`) }
+      : {
+          actions: (
+            <button
+              type="button"
+              className={choice === "remove" ? "nt-cog-ap-btn" : "nt-cog-ap-btn nt-cog-ap-goal"}
+              onClick={() => setGoal(choice === "remove" ? null : of)}
+            >
+              {words.text(`cognitive.goal-${choice}`)}
+            </button>
+          ),
+        };
 
   // Next: on the phone the goal card's row, else a button of the head.
   const nextButton = (row: NextRow | undefined) => (
@@ -632,17 +746,11 @@ export function CognitiveMapScreen({
       shown={
         shown === undefined || drawn === undefined
           ? undefined
-          : { read: shown, skills: drawn.skills, views: drawn.views }
+          : { read: shown, skills: drawn.skills }
       }
-      goal={goal}
+      goal={area}
       preview={preview}
-      editable={owner}
       onStart={() => chosen({ across: true })}
-      onSetGoal={() => {
-        setSelected(null);
-        setSheet({ query: "" });
-      }}
-      onPick={(skill) => setSelected(skill)}
     />
   );
 
@@ -653,11 +761,15 @@ export function CognitiveMapScreen({
       under={
         // Kept, empty, over an empty map too: the head stays as high, and the card where it was.
         <p className="nt-cog-sum">
-          {!some ? null : counts === undefined ? (
-            read.status === "loading" ? (
-              <Sk className="nt-cog-sk-sum" height="0.8125rem" />
-            ) : null
-          ) : (
+          {!some ? null : tab === "skills" ? (
+            profile === undefined ? (
+              read.status === "loading" || shown !== undefined ? (
+                <Sk className="nt-cog-sk-sum" height="0.8125rem" />
+              ) : null
+            ) : (
+              profileSummary(profile.profile, words)
+            )
+          ) : counts === undefined ? null : (
             <Counts counts={counts} />
           )}
         </p>
@@ -665,9 +777,20 @@ export function CognitiveMapScreen({
       beside={
         panelShown ? (
           <div className="nt-cog-ctrls">
-            <Tabs panel={panel} tab={tab} />
+            <Tabs
+              ids={ids}
+              shown={tab}
+              opened={tabsOpened}
+              busy={shown === undefined}
+              onShow={showTab}
+            />
             {narrow ? null : nextButton(undefined)}
-            <Legend noTasks={noTasks} notAssessed={(counts?.notAssessed ?? 0) > 0} />
+            <Legend
+              skills={tab === "skills"}
+              many={many}
+              noTasks={noTasks}
+              notAssessed={(counts?.notAssessed ?? 0) > 0}
+            />
           </div>
         ) : undefined
       }
@@ -678,15 +801,10 @@ export function CognitiveMapScreen({
       {shown !== undefined && !some ? <Empty connected={shown.connected} /> : null}
       {panelShown ? (
         <GoalBar
-          views={drawn?.views}
+          goal={bar}
           editable={owner}
-          open={sheetOpen}
-          busy={starring}
-          buttonRef={changeButton}
-          onEdit={() => {
-            setSelected(null);
-            setSheet({ query: "" });
-          }}
+          busy={saving}
+          onRemove={() => setGoal(null)}
           next={narrow ? nextButton(next) : undefined}
         />
       ) : null}
@@ -701,7 +819,13 @@ export function CognitiveMapScreen({
         </div>
       ) : null}
       {panelShown ? (
-        <div id={panel} role="tabpanel" aria-labelledby={tab} className="nt-cog-panel">
+        <div
+          id={ids.skills.panel}
+          role="tabpanel"
+          aria-labelledby={ids.skills.tab}
+          className="nt-cog-panel"
+          hidden={tab !== "skills"}
+        >
           {/* The strings have no full stop of their own: two in one line are two sentences. */}
           <p role="status" className="nt-hint nt-cog-status">
             {status}
@@ -711,51 +835,179 @@ export function CognitiveMapScreen({
               {failureText(failure, words)}
             </p>
           )}
-          {shown === undefined ? (
-            <AreasLoading />
+          {profile === undefined || shown === undefined || drawn === undefined ? (
+            <ProfileLoading />
           ) : (
-            <novatrail-skill-mosaic
-              ref={mosaic}
-              lang={language}
-              heading-level="2"
-              modules={shown.modules}
-              cognitiveMap={shown.map}
-              goal={goal}
-              selected={selected}
-              {...(owner ? { "goal-edit": "open" as const } : {})}
-              onskillselect={(event) => setSelected(event.detail.skill)}
-              onskillchoose={(event) => chosen({ skill: event.detail.skill })}
-              onskillgoal={starred}
+            <AbilityProfile
+              card={card}
+              shown={profile}
+              open={openNow?.area ?? null}
+              onOpen={(area) => {
+                setFilterOpen(false);
+                setOpened({ on: shown, area, sheet: false });
+              }}
+              filter={
+                <button
+                  ref={filterButton}
+                  type="button"
+                  className="nt-cog-filter"
+                  data-on={profile.profile.all ? undefined : ""}
+                  aria-haspopup="dialog"
+                  aria-expanded={filterOpen}
+                  onClick={() => {
+                    setOpened(null);
+                    setFilterOpen((was) => !was);
+                  }}
+                >
+                  {filterText(profile, words)}
+                  <svg className="nt-cog-filter-chev" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M3 4.5l3 3 3-3" />
+                  </svg>
+                </button>
+              }
             />
           )}
-          <Key noTasks={noTasks} />
+          {profile !== undefined && filterOpen && tab === "skills" ? (
+            <CornerDialog
+              card={card}
+              corner={FILTER_CORNER}
+              className="nt-cog-flist"
+              label={words.text("cognitive.filter-title")}
+              onClose={() => setFilterOpen(false)}
+              back={() => filterButton.current}
+            >
+              <div className="nt-cog-pop-head nt-cog-flist-head">
+                <h2 className="nt-cog-legend-title nt-cog-pop-words">
+                  {words.text("cognitive.filter-title")}
+                </h2>
+                <IconButton
+                  value="close"
+                  className="nt-cog-x"
+                  onClick={() => setFilterOpen(false)}
+                />
+              </div>
+              <FilterList
+                shown={profile}
+                tasksOf={(moduleId) => moduleTasks(shown?.abilities ?? [], moduleId)}
+                onChoose={() => modules.choose(null)}
+                onToggle={(moduleId) => modules.choose(toggled(profile.profile, moduleId))}
+              />
+            </CornerDialog>
+          ) : null}
+          {profile !== undefined && openNow !== null && openRow !== undefined && !openNow.sheet ? (
+            <CornerDialog
+              card={card}
+              corner={WINDOW_CORNER}
+              className="nt-cog-abpop"
+              labelledBy={windowTitle}
+              onClose={() => setOpened(null)}
+              back={rowButton(openRow.area)}
+            >
+              <AbilityWindow
+                row={openRow}
+                shown={profile}
+                titleOf={titleOf}
+                titleId={windowTitle}
+                onClose={() => setOpened(null)}
+                onSkills={() => setOpened({ ...openNow, sheet: true })}
+                {...(owner && whole !== undefined && drawn !== undefined
+                  ? goalActions(goalChoice(openRow.area, area, whole, drawn.skills), openRow.area)
+                  : {})}
+              />
+            </CornerDialog>
+          ) : null}
+          {profile !== undefined &&
+          drawn !== undefined &&
+          openNow !== null &&
+          openRow !== undefined &&
+          openNow.sheet ? (
+            <SheetDialog
+              labelledBy={sheetTitle}
+              describedBy={sheetSub}
+              onClose={() => setOpened(null)}
+              back={rowButton(openRow.area)}
+            >
+              <SkillsList
+                row={openRow}
+                shown={profile}
+                modules={skillsOf(
+                  openNow.on.abilities,
+                  profile.profile.chosen,
+                  openRow.area,
+                  drawn.skills,
+                )}
+                titleId={sheetTitle}
+                subId={sheetSub}
+                onClose={() => setOpened(null)}
+              />
+            </SheetDialog>
+          ) : null}
         </div>
       ) : null}
-      {sheet !== undefined && shown !== undefined && drawn !== undefined ? (
-        <GoalSheet
-          profileId={profileId}
-          read={shown}
-          goal={goal}
-          skills={drawn.skills}
-          offers={taken}
-          areas={drawn.counts.areas}
-          now={drawn.now}
-          query={sheet.query}
-          onClose={() => setSheet(undefined)}
-          onSaved={(saved, profile) => {
-            setGoalFailure(undefined);
-            setOwn({ over: held, goal: profile?.goal?.items ?? saved });
-            if (profile !== undefined) onSaved?.(profile);
-          }}
-          back={changeButton}
-          openerGone={sheet.fromWindow === true}
-        />
+      {panelShown && progressReady && shown !== undefined && drawn !== undefined ? (
+        <div
+          id={ids.progress.panel}
+          role="tabpanel"
+          aria-labelledby={ids.progress.tab}
+          className="nt-cog-panel"
+          hidden={tab !== "progress"}
+        >
+          <ProgressTab
+            profileId={profileId}
+            goal={area}
+            map={shown}
+            areas={drawn.counts.areas}
+            titleOf={titleOf}
+            shown={tab === "progress"}
+            onSkills={() => {
+              showTab("skills");
+              document.getElementById(ids.skills.tab)?.focus();
+            }}
+          />
+        </div>
+      ) : null}
+      {panelShown && portraitReady && shown !== undefined && drawn !== undefined ? (
+        <div
+          id={ids.portrait.panel}
+          role="tabpanel"
+          aria-labelledby={ids.portrait.tab}
+          className="nt-cog-panel"
+          hidden={tab !== "portrait"}
+        >
+          <PortraitTab
+            profileId={profileId}
+            graded={drawn.counts.graded}
+            letter={
+              letter
+                ? {
+                    profileId,
+                    statusOf: (skill) => drawn.skills.get(skill)?.status,
+                    due: drawn.counts.due,
+                    onChip: (chip) => openAbility(areaOf(chip)),
+                    opensWindow: (chip) => rowOf(areaOf(chip)) !== undefined,
+                    onSkills: () => {
+                      showTab("skills");
+                      document.getElementById(ids.skills.tab)?.focus();
+                    },
+                    // Next gives no review, which comes in its own time: Review asks a task of the
+                    // skill due the longest, as Practise did.
+                    onReview: () => {
+                      if (dueLongest !== undefined) chosen({ skill: dueLongest });
+                      else {
+                        showTab("skills");
+                        document.getElementById(ids.skills.tab)?.focus();
+                      }
+                    },
+                  }
+                : undefined
+            }
+          />
+        </div>
       ) : null}
       {asking === undefined ? null : (
         <CloseAttemptDialog
           onStart={() => {
             setAsking(undefined);
-            setSelected(null);
             run(asking);
           }}
           onCancel={() => setAsking(undefined)}
@@ -784,13 +1036,11 @@ export function CognitiveMapRoute({
   return (
     <CognitiveMapScreen
       profileId={learner.profileId}
-      goal={learner.goal?.items ?? NO_GOAL}
+      goal={learner.goal}
       owner={learner.owner}
       onSaved={session?.onSaved}
       device={device}
+      letter={learner.ageCategory === "adult"}
     />
   );
 }
-
-/** The goal of a profile with none: one array, so that the counts are not worked out anew. */
-const NO_GOAL: readonly GoalItem[] = [];

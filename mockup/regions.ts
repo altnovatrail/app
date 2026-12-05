@@ -3,12 +3,16 @@
 // the comparison reports. Types and constants alone, which both the screen test in the browser and
 // scripts/mockup.ts in Node take.
 
-/** The two sizes of the mockup, in CSS px (its README, "How to open it"). */
-export const SIZES = { ipad: [1194, 834], phone: [390, 844] } as const;
+/**
+ * The sizes of the mockup, in CSS px (its README, "How to open it"): the iPad and the phone of every
+ * state, and the computer's window of the states that list it, at 1920 × 1080.
+ */
+export const SIZES = { ipad: [1194, 834], phone: [390, 844], desktop: [1920, 1080] } as const;
 
 export type Device = keyof typeof SIZES;
 
-export const DEVICES = Object.keys(SIZES) as Device[];
+/** The sizes of every state: the computer's only where an entry names it. */
+export const DEVICES: readonly Device[] = ["ipad", "phone"];
 
 /**
  * How a region is found on its side: by its ARIA role and its accessible name, whole; by a part of

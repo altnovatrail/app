@@ -3,7 +3,6 @@
 // 44 × 44 CSS px, no sideways scroll and no text cut. Each screen is found by its role and name.
 import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
-import "@altnovatrail/skill-map/mosaic";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +15,11 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
+  Cause,
   ChoiceKind,
   EngineChoiceSchema,
+  GoalEndReason,
+  GoalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -27,10 +29,13 @@ import {
 import { LegalTextSchema } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import {
   AnchorSkillHolding,
+  GetPortraitLetterResponseSchema,
   GetSkillMapResponseSchema,
+  ModuleAbilitySchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
@@ -55,7 +60,7 @@ import {
   Unconfigured,
 } from "../boot/Screens.tsx";
 import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
-import { areaItem, skillItem } from "../cognitive/goal.ts";
+import { areaItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS, wordsOf } from "../i18n/words.ts";
 import { LegalPages } from "../legal/LegalPages.tsx";
@@ -91,6 +96,7 @@ import {
   settledViolations,
   smallTargets,
 } from "../test/a11y.ts";
+import { ability } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
@@ -104,6 +110,31 @@ const OWNER = create(ProfileSchema, {
   owner: true,
   pseudonym: "Ёжик",
   ageCategory: "adult",
+});
+
+/** The owner, whose goals ended by each reason, the newest first. */
+const ENDED = create(ProfileSchema, {
+  profileId: "p1",
+  owner: true,
+  pseudonym: "Ёжик",
+  ageCategory: "adult",
+  goalEnds: [
+    {
+      area: "numbers",
+      reason: GoalEndReason.REACHED,
+      endedAt: timestampFromDate(new Date(2026, 10, 30)),
+    },
+    {
+      area: "logic",
+      reason: GoalEndReason.REMOVED,
+      endedAt: timestampFromDate(new Date(2026, 10, 27)),
+    },
+    {
+      area: "space",
+      reason: GoalEndReason.MONTH_OVER,
+      endedAt: timestampFromDate(new Date(2026, 10, 24)),
+    },
+  ],
 });
 
 /** A course of two grades, the first connected, and the card of its module. */
@@ -741,7 +772,7 @@ const AREAS_MAPPED = {
 
 /**
  * An api of a profile with one module on the cognitive map, with none connected, or with one
- * connected and none on the map.
+ * connected and none on the map; the indicators of Portrait, the Russian words longest.
  */
 function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
   return {
@@ -751,6 +782,23 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
       }),
     },
     progress: {
+      // Two modules, the second with few tasks and no graph read: its ID its name.
+      getAbilityProfile: async () => ({
+        abilities:
+          profile === "map"
+            ? [
+                ability("logic", "example/fair-shares", 62, 30, {
+                  strongestSkill: "example/fair-shares/skill/halves",
+                  strongestLevel: 80,
+                  hardestSkill: "example/fair-shares/skill/halves",
+                  hardestMissed: 2,
+                  hardestTrap: { trap: "t", description: "halves the wrong whole" },
+                }),
+                ability("logic", "example/more-shares", 48, 9),
+                ability("numbers", "example/fair-shares", 85, 25),
+              ].map((pair) => create(ModuleAbilitySchema, pair))
+            : [],
+      }),
       getCognitiveMap: async () =>
         profile === "map"
           ? {
@@ -764,6 +812,57 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
               windowStart: { masteredSkills: [] },
             }
           : { modules: [] },
+      getIndicators: async () => ({
+        windowDays: 3,
+        current: {
+          mastered: 1,
+          dueForReview: 1,
+          answeredAttempts: 5,
+          firstTryAttempts: 4,
+          hintedAttempts: 1,
+          practiceDays: 3,
+          practiceMinutes: 75,
+        },
+        weeks: [{ mastered: 1 }],
+      }),
+      // The tutor's letter, Refresh shut beneath it: its chips, actions, books and both lines.
+      getPortraitLetter: async () =>
+        create(GetPortraitLetterResponseSchema, {
+          letter: {
+            paragraphs: [
+              {
+                pieces: [
+                  { text: "Logic", name: { case: "area", value: "logic" } },
+                  { text: " is going best: " },
+                  {
+                    text: "Counting",
+                    name: { case: "skill", value: "example/fair-shares/skill/counting" },
+                  },
+                  { text: " holds, and " },
+                  {
+                    text: "Thirds",
+                    name: { case: "skill", value: "example/fair-shares/skill/thirds" },
+                  },
+                  { text: " is the hardest place." },
+                ],
+              },
+            ],
+            books: [
+              {
+                moduleId: "example/fair-shares",
+                title: "Figures for Fun",
+                author: "A. Writer",
+                why: "Puzzles of trying every case.",
+              },
+            ],
+            hardSkill: "example/fair-shares/skill/thirds",
+            writtenAt: timestampFromDate(new Date(Date.UTC(2026, 11, 1, 10))),
+            taskCount: 46,
+            essayCount: 3,
+            language: "en",
+          },
+          closed: Cause.NO_NEW_TASKS,
+        }),
     },
     learning: {
       previewGoal: async () => ({
@@ -986,6 +1085,24 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     ),
   ],
   ["Home with the profile's menu open", ...homeWith("button.nt-learner-pill")],
+  [
+    "Home with the bell open on the goal's ends",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <LearnerProvider value={{ ...CHOSEN, learner: ENDED }}>
+          <div className="nt-shell">
+            <ShellBar place="home" />
+            <HomeScreen connected={[]} />
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      // The dot stands on the bell while its ends are new.
+      await userEvent.click(document.querySelector("button.nt-bell-new") as HTMLElement);
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    },
+  ],
   [
     "Home with the choice of a module's task skill open",
     () => (
@@ -1520,16 +1637,12 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
     async () => {
-      await vi.waitFor(() =>
-        expect(
-          document.querySelector("novatrail-skill-mosaic")?.shadowRoot?.querySelector("button.tap"),
-        ).toBeTruthy(),
-      );
+      await profileRow();
       document.querySelector<HTMLButtonElement>("button.nt-cog-q")?.click();
       await vi.waitFor(() =>
         expect(document.querySelector("dialog.nt-cog-legend[open]")).not.toBeNull(),
@@ -1537,36 +1650,120 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
-    "the cognitive map, its goal's sheet open",
+    "the cognitive map, an ability's window open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      (await profileRow("logic")).click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-abpop[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, the sheet of an ability's skills open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      (await profileRow("logic")).click();
+      const skills = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(
+          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn",
+        );
+        if (found === null) throw new Error("no window yet");
+        return found;
+      });
+      skills.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-sheet[open] .nt-cog-skr")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, the filter of modules open",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await profileRow();
+      document.querySelector<HTMLButtonElement>("button.nt-cog-filter")?.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-cog-flist[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map, its Portrait with the tutor's letter",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" owner letter />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    letterShown,
+  ],
+  [
+    "the cognitive map, the report of the tutor's letter",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" owner letter />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await letterShown();
+      document.querySelector<HTMLButtonElement>("button.nt-letter-wrong")?.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector("dialog.nt-pop-report[open]")).not.toBeNull(),
+      );
+    },
+  ],
+  [
+    "the cognitive map with a goal, an ability's window open with its goal's button",
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
           <CognitiveMapScreen
             profileId="p1"
-            goal={[areaItem("numbers"), skillItem("example/fair-shares/skill/halves")]}
+            goal={create(GoalSchema, { items: [areaItem("numbers")] })}
             owner
           />
         </PackagesProvider>
       </ApiProvider>
     ),
     async () => {
-      const change = await vi.waitFor(() => {
-        const found = document.querySelector<HTMLButtonElement>("button.nt-goal-change");
-        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no goal yet");
-        return found;
-      });
-      change.click();
+      (await profileRow("logic")).click();
       await vi.waitFor(() =>
-        expect(document.querySelector(".nt-goal-preview .nt-goal-qi-n")).not.toBeNull(),
+        expect(document.querySelector("dialog.nt-cog-abpop[open] .nt-cog-ap-goal")).not.toBeNull(),
       );
     },
   ],
-  ...[[areaItem("numbers")], []].map((goal): [string, () => ReactNode, () => Promise<void>] => [
-    `the cognitive map, its Next open ${goal.length === 0 ? "with no goal" : "with a goal"}`,
+  ...["numbers", null].map((goal): [string, () => ReactNode, () => Promise<void>] => [
+    `the cognitive map, its Next open ${goal === null ? "with no goal" : "with a goal"}`,
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={goal} owner />
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={goal === null ? undefined : create(GoalSchema, { items: [areaItem(goal)] })}
+            owner
+          />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1591,7 +1788,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("none")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1604,7 +1801,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("fell-out")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1680,6 +1877,31 @@ afterEach(async () => {
 async function pressByKey(selector: string): Promise<void> {
   (document.querySelector(selector) as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
+}
+
+/** A row of the profile of abilities, of an area or the first, once the map is drawn. */
+function profileRow(area?: string): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const found = document.querySelector<HTMLButtonElement>(
+      area === undefined ? "button.nt-cog-ab" : `button.nt-cog-ab[data-area="${area}"]`,
+    );
+    if (found === null) throw new Error("no profile yet");
+    return found;
+  });
+}
+
+/** Portrait opened on the cognitive map, its indicators and the tutor's letter drawn. */
+async function letterShown() {
+  const tab = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].at(-1);
+    expect(found).not.toHaveAttribute("aria-disabled");
+    return found as HTMLButtonElement;
+  });
+  tab.click();
+  await vi.waitFor(() =>
+    expect(document.querySelector(".nt-port-tile .nt-hidden-label")).not.toBeNull(),
+  );
+  await vi.waitFor(() => expect(document.querySelector(".nt-letter-chip")).not.toBeNull());
 }
 
 /** A pattern of the words of a text, any space or none between its letters. */

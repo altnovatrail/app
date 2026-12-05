@@ -287,6 +287,16 @@ export interface LessonState {
 const ATTEMPT_STORES = ["attempts", "history", "submissions"];
 const OWN_KEY_STORE = "ownKey";
 const COURSE_GRADES = "courseGrades";
+const CHOICES = "choices";
+/** The modules the cognitive map's filter shows, by ID, under `CHOICES`. */
+const MAP_MODULES = "mapModules";
+/** The goal's ends the bell has shown on this device, each by its key, under `CHOICES`. */
+const BELL_GOAL_ENDS = "bellGoalEnds";
+/**
+ * How long an end shown stays named: api keeps an end 30 days, and a day more spares one whose
+ * moment the device's clock, ahead of api's, would drop while api still gives it.
+ */
+const GOAL_ENDS_KEPT_MS = 31 * 24 * 60 * 60 * 1000;
 const OWN_KEY = "key";
 /** The stores of the learner's work, whose size the page This device tells: not the own key. */
 const STORES = Object.keys(PROFILE_SCHEMA.stores).filter((store) => store !== OWN_KEY_STORE);
@@ -639,6 +649,49 @@ export class Profile {
   chooseGrade(courseId: string, grade: number): Promise<Saved> {
     return this.save([COURSE_GRADES], async (tx) => {
       await tx.put(COURSE_GRADES, courseId, grade);
+      return "saved";
+    });
+  }
+
+  /**
+   * The modules the cognitive map's filter shows, by ID, as the learner chose them on this device;
+   * null for all of them, and for a record this build does not read.
+   */
+  async mapModules(): Promise<readonly string[] | null> {
+    const kept = await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, MAP_MODULES));
+    return Array.isArray(kept) && kept.length > 0 && kept.every((id) => typeof id === "string")
+      ? (kept as string[])
+      : null;
+  }
+
+  /** Keeps the modules the cognitive map's filter shows, in place of those before; null for all. */
+  chooseMapModules(modules: readonly string[] | null): Promise<Saved> {
+    return this.save([CHOICES], async (tx) => {
+      if (modules === null) await tx.delete(CHOICES, MAP_MODULES);
+      else await tx.put(CHOICES, MAP_MODULES, [...modules]);
+      return "saved";
+    });
+  }
+
+  /** The keys of the goal's ends the bell has shown on this device; a record not read, none. */
+  async goalEndsSeen(): Promise<readonly string[]> {
+    const kept = await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, BELL_GOAL_ENDS));
+    return Array.isArray(kept) ? kept.filter((key): key is string => typeof key === "string") : [];
+  }
+
+  /**
+   * Adds the keys of goal's ends the bell has shown to those kept, and drops a kept one whose moment,
+   * after its last "|", is older than api keeps an end, or is none.
+   */
+  seeGoalEnds(keys: readonly string[]): Promise<Saved> {
+    return this.save([CHOICES], async (tx) => {
+      const kept = await tx.get(CHOICES, BELL_GOAL_ENDS);
+      const since = this.now() - GOAL_ENDS_KEPT_MS;
+      const fresh = (Array.isArray(kept) ? kept : []).filter(
+        (key): key is string =>
+          typeof key === "string" && Date.parse(key.slice(key.lastIndexOf("|") + 1)) >= since,
+      );
+      await tx.put(CHOICES, BELL_GOAL_ENDS, [...new Set([...fresh, ...keys])]);
       return "saved";
     });
   }

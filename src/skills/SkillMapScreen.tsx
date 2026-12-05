@@ -3,8 +3,10 @@
 // skill-map's element, by `GetSkillMap` and the open views of its graph and manifest. Practise on
 // the map makes the skill chosen the module's task skill, `SetTaskSkill`, and solves: `ChooseNext`
 // among the module's tasks, as Solve on its card on Home, going to what the engine gives; the skill
-// holds until the learner gives the choice back to the tutor on the card. Choosing closes the
-// attempt open outside a lesson for good. Beside an anchor skill whose holding is unknown, the
+// holds until the learner gives the choice back to the tutor on the card. The press is taken at
+// once by the cover of a task's opening, its window after 0.3 s, held till the task's sheet and
+// gone where nothing comes or the choice fails. Choosing closes the attempt open outside a lesson
+// for good. Beside an anchor skill whose holding is unknown, the
 // modules of the catalog that teach it are offered with Connect, `ConnectModule`, above the map, as
 // the element shows no `teaching_modules`; once one is connected, the map's state is read again in
 // place. The map of a module not connected — a grade's, from its tile in Subjects — is its graph
@@ -32,6 +34,7 @@ import { PopOver } from "../app/PopOver.tsx";
 import { navigate, type Route, redirect, SKILL_MAP, SUBJECTS } from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
+import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { collator } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { givenOf } from "../next/choice.ts";
@@ -386,6 +389,7 @@ function MapOfModule({
   const { views } = usePackages();
   const open = useAttempt()?.attemptId;
   const { choose, act } = useEngine(profileId, device);
+  const opening = useTaskOpening();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -433,29 +437,40 @@ function MapOfModule({
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [nothing, setNothing] = useState<EngineChoice | undefined>(undefined);
 
+  // Practise under way: the cover takes the pointer's presses, and this the element's own.
+  const running = useRef(false);
+
   const run = useCallback(
     (skill: string) => {
-      setPending(true);
+      running.current = true;
+      // The press is taken at once: the clear cover, then the wait for the task, till its sheet; its
+      // words are the only ones said of it.
+      const wait = opening.begin();
       // The attempt open now is the one the choice closes, whatever happens to the screen meanwhile.
       const leaving = open;
       void (async () => {
         try {
           await api.module.setTaskSkill({ profileId, moduleId, skill });
           const given = await choose(moduleId, leaving);
-          if (given === undefined) return;
-          if (givenOf(given) === "nothing") setNothing(given);
-          else await act(given, undefined);
+          if (given === undefined) return opening.end(wait);
+          if (givenOf(given) === "nothing") {
+            opening.end(wait);
+            setNothing(given);
+          } else await act(given, undefined);
         } catch (reason) {
+          opening.end(wait);
           setFailure(parseFailure(reason));
         }
-      })().finally(() => setPending(false));
+      })().finally(() => {
+        running.current = false;
+      });
     },
-    [open, choose, act, api, profileId, moduleId],
+    [open, choose, act, api, profileId, moduleId, opening],
   );
 
   const chosen = useCallback(
     (skill: string) => {
-      if (pending) return;
+      if (pending || running.current) return;
       setFailure(undefined);
       setNothing(undefined);
       run(skill);
@@ -528,11 +543,9 @@ function MapOfModule({
       {read.status === "done" ? (
         <>
           <p>{words.text("skillmap.hint")}</p>
-          {/* A press of Practise while a choice is under way does nothing, and this line says why. */}
           {/* The strings have no full stop of their own: two in one line are two sentences. */}
           <p role="status" className="nt-hint">
             {[
-              pending ? words.text("skillmap.choosing") : "",
               nothing === undefined ? "" : words.text("next.nothing"),
               outcome === undefined ? "" : outcomeText(outcome, words),
             ]

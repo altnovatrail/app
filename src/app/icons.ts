@@ -538,10 +538,22 @@ export const ICONS = {
       "M12 21q-3.15 0-5.575-1.912T3.275 14.2q-.1-.375.15-.687t.675-.363q.4-.05.725.15t.45.6q.6 2.25 2.475 3.675T12 19q2.925 0 4.963-2.037T19 12t-2.037-4.962T12 5q-1.725 0-3.225.8T6.25 8H8q.425 0 .713.288T9 9t-.288.713T8 10H4q-.425 0-.712-.288T3 9V5q0-.425.288-.712T4 4t.713.288T5 5v1.35q1.275-1.6 3.113-2.475T12 3q1.875 0 3.513.713t2.85 1.924t1.925 2.85T21 12t-.712 3.513t-1.925 2.85t-2.85 1.925T12 21m1-9.4l2.5 2.5q.275.275.275.7t-.275.7t-.7.275t-.7-.275l-2.8-2.8q-.15-.15-.225-.337T11 11.975V8q0-.425.288-.712T12 7t.713.288T13 8z",
     ],
   },
-  "keyboard-arrow-up-outline-rounded": {
+  "play-arrow-rounded": {
     viewBox: "0 0 24 24",
     paths: [
-      "m12 10.8l-3.9 3.9q-.275.275-.7.275t-.7-.275t-.275-.7t.275-.7l4.6-4.6q.3-.3.7-.3t.7.3l4.6 4.6q.275.275.275.7t-.275.7t-.7.275t-.7-.275z",
+      "M8 17.175V6.825q0-.425.3-.713t.7-.287q.125 0 .263.037t.262.113l8.15 5.175q.225.15.338.375t.112.475t-.112.475t-.338.375l-8.15 5.175q-.125.075-.262.113T9 18.175q-.4 0-.7-.288t-.3-.712",
+    ],
+  },
+  "pause-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M15 19q-.825 0-1.412-.587T13 17V7q0-.825.588-1.412T15 5h2q.825 0 1.413.588T19 7v10q0 .825-.587 1.413T17 19zm-8 0q-.825 0-1.412-.587T5 17V7q0-.825.588-1.412T7 5h2q.825 0 1.413.588T11 7v10q0 .825-.587 1.413T9 19zm8-2h2V7h-2zm-8 0h2V7H7zM7 7v10zm8 0v10z",
+    ],
+  },
+  "pause-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M16 19q-.825 0-1.412-.587T14 17V7q0-.825.588-1.412T16 5t1.413.588T18 7v10q0 .825-.587 1.413T16 19m-8 0q-.825 0-1.412-.587T6 17V7q0-.825.588-1.412T8 5t1.413.588T10 7v10q0 .825-.587 1.413T8 19",
     ],
   },
 } as const;
@@ -885,16 +897,12 @@ export const VALUES = {
     filled: "history-outline-rounded",
     mirrored: false,
   },
-  "goal-up": {
-    outline: "keyboard-arrow-up-outline-rounded",
-    filled: "keyboard-arrow-up-outline-rounded",
-    mirrored: false,
+  "play-week": {
+    outline: "play-arrow-outline-rounded",
+    filled: "play-arrow-rounded",
+    mirrored: true,
   },
-  "goal-down": {
-    outline: "keyboard-arrow-down-outline-rounded",
-    filled: "keyboard-arrow-down-outline-rounded",
-    mirrored: false,
-  },
+  pause: { outline: "pause-outline-rounded", filled: "pause-rounded", mirrored: false },
 } as const satisfies Record<string, { outline: IconName; filled: IconName; mirrored: boolean }>;
 
 /** A value of the app. */

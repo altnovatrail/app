@@ -1,13 +1,24 @@
 // The frame of Home, Subjects, the skill map and the cognitive map, as the mockup's `home`: from 600
 // CSS px a row at the top — at its left a pill of the places, Home, Subjects and the cognitive map;
-// at its right a pill of the ring of tutor time (TutorTime.tsx), the
-// tutor, shut until it comes too, the notifications — the next versions of the legal texts — and the profile's menu, which holds Settings and Help —, on a phone the three places as a tab bar at the
-// bottom and the mark at the top left. A place is a link of the hash, the page shown marked as
-// current.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+// at its right a pill of the ring of tutor time (TutorTime.tsx), the tutor, shut until it comes
+// too, the notifications — the next versions of the legal texts and the ends of the profile's goal —
+// and the profile's menu, which holds Settings and Help —, on a phone the three places as a tab bar
+// at the bottom and the mark at the top left. A place is a link of the hash, the page shown marked
+// as current.
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
+import { GoalMark } from "../cognitive/GoalBar.tsx";
+import {
+  areaTitle,
+  goalDay,
+  goalEndedAt,
+  goalEndKey,
+  goalEndsShown,
+  goalEndWords,
+  goalState,
+} from "../cognitive/goal.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { nextPage } from "../legal/LegalPages.tsx";
 import { dayText, pageNext, readLegal, versionsOf } from "../legal/texts.ts";
@@ -19,10 +30,11 @@ import type { IconValue } from "./icons.ts";
 import { LearnerMenu } from "./LearnerMenu.tsx";
 import { captionHidden, NavCaption } from "./NavCaption.tsx";
 import { PopOver } from "./PopOver.tsx";
-import { COGNITIVE_MAP, HOME, navigate, type Route, SUBJECTS } from "./router.ts";
+import { COGNITIVE_MAP, HOME, navigate, openSkills, type Route, SUBJECTS } from "./router.ts";
 import { APP_NAME } from "./Screen.tsx";
 import { useTooltip } from "./Tooltip.tsx";
 import { TutorTime } from "./TutorTime.tsx";
+import { useGoalEndsSeen } from "./useGoalEndsSeen.ts";
 
 /** The places of the menu a route belongs to: a module's map is Subjects'. */
 export type Place = "home" | "subjects" | "cognitive";
@@ -88,20 +100,52 @@ function keepSeen(seen: readonly string[]): void {
   }
 }
 
-/** Marks what the bell shows as seen once its pop-over is open. */
-function Seen({ onSeen }: { readonly onSeen: () => void }) {
+/**
+ * Marks what the bell shows as seen while its pop-over is open: once it opens, and again when what
+ * it shows changes — a read that answered after it opened.
+ */
+function Seen({ shown, onSeen }: { readonly shown: string; readonly onSeen: () => void }) {
   const seen = useRef(onSeen);
-  useEffect(() => seen.current(), []);
+  seen.current = onSeen;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown, not the callback, marks again.
+  useEffect(() => seen.current(), [shown]);
   return null;
 }
 
+/** A line of the bell: its tile, its title, what it says under it, and its button. */
+function BellItem({
+  tile,
+  title,
+  titleId,
+  children,
+}: {
+  readonly tile: ReactNode;
+  readonly title: string;
+  readonly titleId?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="nt-bell-item">
+      <span className="nt-bell-tile">{tile}</span>
+      <span className="nt-bell-text">
+        <b id={titleId}>{title}</b>
+        {children}
+      </span>
+    </div>
+  );
+}
+
 /**
- * The notifications, a bell of spec's closed list of icon buttons: the next version of each legal
- * text that is a page, with the day it applies from, the version in force till then and the way to
- * its page, and, while a profile of the account keeps its works on the server, that this can be
- * turned off in Settings before then. A red dot, and the button's description, while a notice is
- * one this device has not shown; opened, the dot goes. An api that gives no next version, or a
- * read that failed, leaves "Nothing new yet".
+ * The notifications, a bell of spec's closed list of icon buttons, inside the app alone: first the
+ * next version of each legal text that is a page, with the day it applies from, the version in
+ * force till then and the way to its page, and, while a profile of the account keeps its works on
+ * the server, that this can be turned off in Settings before then; then the ends of the profile's
+ * goal for the tutor, the newest first, each with its day in the device's time zone and the way to
+ * the cognitive map's Skills. A red dot, and the button's description, while a notice is one this
+ * device has not shown — a text's in `localStorage`, the device's, a goal's end in the profile's
+ * database —; opened, the dot goes. As the frame opens it reads the account too, and gives the
+ * session the profile whose goal or ends changed. An api that gives no next version, or a read that failed,
+ * leaves the ends alone, and with none "Nothing new yet".
  */
 export function Bell() {
   const { language, words } = useLanguage();
@@ -118,14 +162,43 @@ export function Bell() {
     [language],
   );
   const answer = useRequest(read);
+  // The profile as api holds it now, read as the frame opens: api ends a goal after an answer and
+  // once its month is over, which the session's profile, read at the start, does not know.
+  const profileId = chosen?.learner.profileId;
+  const readProfile = useCallback(
+    async (api: Api) =>
+      (await api.account.getAccount({})).account?.profiles.find(
+        (profile) => profile.profileId === profileId,
+      ),
+    [profileId],
+  );
+  const account = useRequest(readProfile);
+  const now = account.status === "done" ? account.value : undefined;
+  // Each reading is given to the session once, and only where the goal changed: a later change, as
+  // SetGoal's answer, is never undone by a reading before it.
+  const given = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (now === undefined || chosen === undefined || given.current === now) return;
+    given.current = now;
+    const held = chosen.learner;
+    if (goalState(now.goal, now.goalEnds) !== goalState(held.goal, held.goalEnds)) {
+      chosen.onSaved(now);
+    }
+  }, [now, chosen]);
   const news = answer.status === "done" ? answer.value : [];
   const keys = news.map(({ next }) => `${next.id}@${next.version}`);
   const [seen, setSeen] = useState(seenHere);
-  const fresh = keys.filter((key) => !seen.includes(key)).length;
+  const ends = goalEndsShown(chosen?.learner.goalEnds ?? []);
+  const endKeys = ends.map(goalEndKey);
+  const endsSeen = useGoalEndsSeen(chosen?.learner.profileId ?? "", chosen?.device);
+  const fresh =
+    keys.filter((key) => !seen.includes(key)).length +
+    (endsSeen.ready ? endKeys.filter((key) => !endsSeen.seen.includes(key)).length : 0);
   const see = () => {
     const all = [...new Set([...seenHere(), ...keys])];
     keepSeen(all);
     setSeen(all);
+    endsSeen.see(endKeys);
   };
   return (
     <>
@@ -137,51 +210,79 @@ export function Bell() {
         popClassName="nt-pop-bell"
         gap={BELOW_BAR}
       >
-        <h2 className="nt-pop-heading">{words.text("bell.title")}</h2>
-        {news.length === 0 ? (
-          <div className="nt-bell-none">
-            <span className="nt-bell-sign">
-              <Icon value="notifications" />
-            </span>
-            <b>{words.text("bell.none")}</b>
-            <span>{words.text("bell.later")}</span>
-          </div>
-        ) : (
+        {(close) => (
           <>
-            <Seen onSeen={see} />
-            {news.map(({ next, current }) => {
-              const name = words.text(`legal.${next.id}`);
-              const version = String(next.version);
-              return (
-                <div key={next.id} className="nt-bell-item">
-                  <span className="nt-bell-tile">
-                    <Icon value="bell-text" />
-                  </span>
-                  <span className="nt-bell-text">
-                    <b>{words.text("bell.next-title", { text: name, version })}</b>
-                    <span>
-                      {words.text("bell.next-when", {
-                        date: dayText(language, next.inForceSince),
-                      })}
-                      {current === undefined
-                        ? null
-                        : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
-                    </span>
-                    {chosen?.storing === true ? (
-                      <span>{words.text("bell.next-storage")}</span>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="nt-bell-read"
-                      aria-label={words.text("legal.next-open", { text: name, version })}
-                      onClick={() => chosen?.openLegal(nextPage(next.id))}
+            <h2 className="nt-pop-heading">{words.text("bell.title")}</h2>
+            {news.length === 0 && ends.length === 0 ? (
+              <div className="nt-bell-none">
+                <span className="nt-bell-sign">
+                  <Icon value="notifications" />
+                </span>
+                <b>{words.text("bell.none")}</b>
+                <span>{words.text("bell.later")}</span>
+              </div>
+            ) : (
+              <>
+                <Seen shown={[...keys, ...endKeys].join(" ")} onSeen={see} />
+                {news.map(({ next, current }) => {
+                  const name = words.text(`legal.${next.id}`);
+                  const version = String(next.version);
+                  return (
+                    <BellItem
+                      key={next.id}
+                      tile={<Icon value="bell-text" />}
+                      title={words.text("bell.next-title", { text: name, version })}
                     >
-                      {words.text("legal.next-read", { version })}
-                    </button>
-                  </span>
-                </div>
-              );
-            })}
+                      <span>
+                        {words.text("bell.next-when", {
+                          date: dayText(language, next.inForceSince),
+                        })}
+                        {current === undefined
+                          ? null
+                          : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
+                      </span>
+                      {chosen?.storing === true ? (
+                        <span>{words.text("bell.next-storage")}</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="nt-bell-read"
+                        aria-label={words.text("legal.next-open", { text: name, version })}
+                        onClick={() => chosen?.openLegal(nextPage(next.id))}
+                      >
+                        {words.text("legal.next-read", { version })}
+                      </button>
+                    </BellItem>
+                  );
+                })}
+                {ends.map((end, index) => {
+                  const at = goalEndedAt(end);
+                  return (
+                    <BellItem
+                      key={goalEndKey(end)}
+                      titleId={`${id}-end-${index}`}
+                      tile={<GoalMark />}
+                      title={words.text(goalEndWords(end.reason), {
+                        area: areaTitle(end.area, language),
+                      })}
+                    >
+                      {at === null ? null : <span>{goalDay(at, language)}</span>}
+                      <button
+                        type="button"
+                        className="nt-bell-read"
+                        aria-describedby={`${id}-end-${index}`}
+                        onClick={() => {
+                          close();
+                          openSkills();
+                        }}
+                      >
+                        {words.text("bell.goal-open")}
+                      </button>
+                    </BellItem>
+                  );
+                })}
+              </>
+            )}
           </>
         )}
       </PopOver>

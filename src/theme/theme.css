@@ -2536,6 +2536,10 @@ button.nt-subject-kind {
 button.nt-subject-kind[data-kind] {
   background-clip: padding-box;
 }
+/* On Home every kind's fill is as tall as the pill of a course's grade, which stands beside it. */
+.nt-subject .nt-subject-name button.nt-subject-kind {
+  border-block-width: 0.4375rem;
+}
 /*
  * A row too narrow for its marks with their words beside the title: each mark with an icon shows
  * its icon alone, its word still read by a screen reader and its pop-over still saying what it is.
@@ -2549,9 +2553,19 @@ button.nt-subject-kind[data-kind] {
 [data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) {
   padding-inline: 0.4375rem;
 }
-/* Its target still 44 wide: the transparent edge at either side, the fill round the icon alone. */
+/*
+ * Its target still 44 wide: a transparent edge at either side, the fill round the icon alone. The
+ * fills stand on the row's gap: a margin before a mark gives back the edge in front of it, which
+ * then stands in the gap, or before the line where the marks open one. A mark after another keeps
+ * no edge in front, the one before already standing in the gap, and both at its end, so that no
+ * target covers its neighbour's.
+ */
 [data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) {
+  margin-inline-start: -0.5625rem;
   border-inline: 0.5625rem solid transparent;
+}
+[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) + button.nt-subject-kind:has(svg) {
+  border-inline-width: 0 1.125rem;
 }
 [data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) .nt-kind-word {
   position: absolute;
@@ -3395,8 +3409,9 @@ span.nt-lessons-row {
 .nt-dots i[data-state="feedback-by-criteria"] {
   background: #d9b3f0;
 }
+/* A skill with no estimate: white, its frame the 3:1 on white a mark the eye must find needs. */
 .nt-dots i[data-state="not-assessed"] {
-  border: 1px solid #c7c7cc;
+  border: 1px solid var(--nt-edge);
   background: transparent;
 }
 /* A skill with no tasks for the profile: grey as a locked one, told from it by a ring. */
@@ -3463,7 +3478,7 @@ span.nt-lessons-row {
   color: #7a2ea8;
 }
 .nt-cell[data-state="not-assessed"] {
-  border: 1px solid #c7c7cc;
+  border: 1px solid var(--nt-edge);
   background: transparent;
 }
 /* A task of the sheet: solved as a skill mastered; not yet grey with its number; the next ringed. */
@@ -6401,6 +6416,10 @@ p.nt-report {
   font-size: 0.84375rem;
   line-height: 1.4;
 }
+/* The letter's words: its paragraphs and its books, each in lines of its own. */
+.nt-report-said[data-lines] {
+  white-space: pre-line;
+}
 /*
  * The buttons at the panel's foot, the conversation's last, so that its scroll holds a target of the
  * keyboard: white, an edge of 0.5, the accent's words at 14 semibold.
@@ -8157,6 +8176,7 @@ main.nt-wait-page .nt-wait-spark {
   align-items: center;
   gap: 1.125rem;
   color: var(--nt-text, #1d1d1f);
+  font-size: 1rem;
 }
 .nt-opening-mark {
   position: relative;
@@ -8209,6 +8229,7 @@ main.nt-wait-page .nt-wait-spark {
 .nt-opening-words {
   font-size: 1.0625rem;
   font-weight: 600;
+  line-height: normal;
 }
 @keyframes nt-orbit {
   to {
@@ -8871,7 +8892,7 @@ dialog.nt-pin > p.nt-pin-note {
   block-size: 2.75rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 1.375rem;
+  border-radius: 1.125rem;
   background: rgba(0, 113, 227, 0.1);
   color: var(--nt-accent-text);
   font: inherit;
@@ -9505,7 +9526,7 @@ button.nt-cog-tab {
   background: var(--nt-card);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
-/* A tab that comes later: the grey of a place that waits, its "Soon" beside its word. */
+/* A tab that waits for the map to be read: the grey of a place that waits. */
 button.nt-cog-tab[aria-disabled="true"] {
   background: transparent;
   color: #8e8e93;
@@ -9561,16 +9582,12 @@ button.nt-cog-next[aria-disabled="true"] {
     flex: 1 1 100%;
     order: 3;
   }
-  /* Each tab as wide as its words, and the rest of the row shared: a shut one has its "Soon" too. */
+  /* The row shared by the three alike. */
   button.nt-cog-tab {
-    flex: 1 1 auto;
-    min-inline-size: min-content;
+    flex: 1 1 0;
+    min-inline-size: 0;
   }
-  /* Where a row of 320 has no room for a word and its "Soon", the "Soon" goes under the word. */
   .nt-cog-tab-face {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 0.125rem 0.25rem;
     padding: 0 0.3125rem;
     line-height: 1.2;
   }
@@ -9581,68 +9598,721 @@ button.nt-cog-next[aria-disabled="true"] {
 .nt-cog-status:empty {
   display: none;
 }
-/* The areas' shapes while the map is read, as the mosaic draws its areas: two columns from 45.75rem. */
-.nt-cog-areas {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
-  --nt-cog-ini: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
-  --nt-cog-bar: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem);
-  --nt-cog-sq: clamp(2.125rem, 0.7463vw + 31.09px, 2.5rem);
-}
-@container (width >= 45.75rem) {
-  .nt-cog-areas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.nt-cog-area {
+/*
+ * Skills, the profile of abilities (the mockup's `cog`): one card, a row per ability — its name and
+ * tag, its level, its change over the month and where its tasks come from. The parts stand side by
+ * side where they fit, and wrap by the width they have, the change and where from under the level,
+ * then the level under the name; on the phone the heads go. Each size runs from the phone's at 390
+ * to the iPad's at 1194 by the width. A module's colour is its place in the profile's list.
+ */
+.nt-cog-prof {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
-  padding: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem) clamp(0.75rem, 0.4975vw + 10.06px, 1rem)
-    clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
-  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  box-sizing: border-box;
+  padding: clamp(0.375rem, 0.4975vw + 4.06px, 0.625rem) clamp(0.375rem, 0.4975vw + 4.06px, 0.625rem)
+    clamp(0.375rem, 0.7463vw + 3.09px, 0.75rem);
+  border-radius: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
   background: var(--nt-card);
 }
-.nt-cog-area-head {
+.nt-cog-prof-top {
   display: flex;
+  justify-content: flex-end;
+  padding: 0 0.375rem 0.125rem;
+}
+button.nt-cog-filter {
+  display: inline-flex;
   align-items: center;
-  gap: 0.25rem clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
-  min-block-size: var(--nt-cog-ini);
+  gap: 0.375rem;
+  min-block-size: 2.75rem;
+  padding: 0 0.875rem;
+  border-color: transparent;
+  border-radius: 1.375rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  /* A module's title of any length: a second line, never past the card. */
+  max-inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
-.nt-cog-sk-ini {
-  inline-size: var(--nt-cog-ini);
-  border-radius: clamp(0.4375rem, 0.1244vw + 6.51px, 0.5rem);
+button.nt-cog-filter[data-on] {
+  background: var(--nt-accent);
+  color: #ffffff;
 }
-.nt-cog-sk-name {
+.nt-cog-filter-chev {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nt-cog-sk-filter {
+  inline-size: 8rem;
+}
+.nt-cog-ab {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1.25rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: clamp(0rem, 9.7015vw - 37.84px, 4.875rem);
+  padding: 0.75rem clamp(2.25rem, 0.4975vw + 34.06px, 2.5rem) 0.75rem
+    clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+  border-radius: clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  color: var(--nt-text);
+  text-align: start;
+}
+/*
+ * A row's border, kept for forced colours, stands in its padding's place: the row as big as a
+ * shape's.
+ */
+button.nt-cog-ab {
+  padding: 0.6875rem clamp(2.1875rem, 0.4975vw + 33.06px, 2.4375rem) 0.6875rem
+    clamp(0.6875rem, 0.4975vw + 9.06px, 0.9375rem);
+  border-color: transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+}
+button.nt-cog-ab[aria-expanded="true"] {
+  background: #e8f1fd;
+}
+button.nt-cog-ab[data-goal] {
+  box-shadow: inset 0 0 0 2px var(--nt-accent);
+}
+.nt-cog-ab.nt-cog-ab-head {
+  min-block-size: 0;
+  padding-block: 0.25rem;
+}
+@media (width < 600px) {
+  .nt-cog-ab.nt-cog-ab-head {
+    display: none;
+  }
+}
+.nt-cog-h {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nt-cog-h-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-inline-start: 0.5rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.nt-cog-h-key > i,
+.nt-cog-leg-tick {
+  inline-size: 2px;
+  block-size: 0.875rem;
+  border-radius: 1px;
+  background: var(--nt-text);
+}
+.nt-cog-leg-tick {
+  block-size: 1.25rem;
+}
+.nt-cog-ab-name {
+  display: flex;
+  flex: 0 1 14.375rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+.nt-cog-ab-n {
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-ab-tag {
+  min-block-size: 1.0625rem;
+  color: #636366;
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-ab-tag[data-tag="goal"],
+.nt-cog-ab-tag[data-tag="new"] {
+  color: #0066cc;
+}
+.nt-cog-ab-tag[data-tag="strength"] {
+  color: #1a7534;
+}
+.nt-cog-ab-tag[data-tag="room"] {
+  color: #8a4b00;
+}
+.nt-cog-ab-rest,
+.nt-cog-ab-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+}
+.nt-cog-ab-rest {
+  flex: 1 1 16.25rem;
+  gap: 0.625rem 1.25rem;
+}
+.nt-cog-ab-more {
+  flex: 1 1 23.75rem;
+  gap: 0.375rem 1.25rem;
+}
+.nt-cog-ab-lvl {
+  display: flex;
+  flex: 1 1 15rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+.nt-cog-ab-lvl.nt-cog-h {
+  display: block;
+}
+.nt-cog-ab-lw {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+}
+.nt-cog-ab-word {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-ab-num {
+  color: var(--nt-text-muted);
+}
+.nt-cog-ab-delta {
+  flex: 0 0 6rem;
+  color: #636366;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-ab-delta[data-gain] {
+  color: #1e6b33;
+}
+.nt-cog-ab-delta.nt-cog-h {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+.nt-cog-ab-src {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  gap: 0.4375rem;
+  min-inline-size: 0;
+}
+.nt-cog-ab-chev {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: -0.625rem;
+  fill: none;
+  stroke: #8e8e93;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nt-cog-track {
+  position: relative;
+  display: block;
+  block-size: 0.625rem;
+  border-radius: 0.3125rem;
+  background: #e8e8ed;
+}
+.nt-cog-band,
+.nt-cog-fill {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+  background: var(--nt-accent);
+}
+.nt-cog-band {
+  opacity: 0.2;
+}
+.nt-cog-fill {
+  inset-inline-start: 0;
+}
+.nt-cog-fill-known {
+  background: #30a14e;
+}
+.nt-cog-tick {
+  position: absolute;
+  inset-block-start: -0.3125rem;
+  inline-size: 2px;
+  block-size: 1.25rem;
+  border-radius: 1px;
+  background: var(--nt-text);
+}
+.nt-cog-track.nt-cog-track-thin {
+  block-size: 0.375rem;
+  border-radius: 0.1875rem;
+}
+/*
+ * A module's part, 2 apart, pale below 15 tasks; its name beside it, as three of the colours hold
+ * less than 3:1 on white.
+ */
+.nt-cog-stack {
+  display: flex;
+  gap: 2px;
+  block-size: 0.5rem;
+}
+.nt-cog-stack > span {
+  flex: 1 1 0;
+  min-inline-size: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--nt-mod);
+}
+.nt-cog-src-l {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+/* Each module whole on its line, but one too long for the row, which wraps. */
+.nt-cog-src-l > span {
+  display: inline-block;
+  max-inline-size: 100%;
+  margin-inline-end: 0.625rem;
+  overflow-wrap: anywhere;
+}
+.nt-cog-mdot {
+  display: inline-block;
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-end: 0.3125rem;
+  border-radius: 0.25rem;
+  background: var(--nt-mod);
+  vertical-align: 1px;
+}
+[data-mod="0"] {
+  --nt-mod: #2a78d6;
+}
+[data-mod="1"] {
+  --nt-mod: #eb6834;
+}
+[data-mod="2"] {
+  --nt-mod: #1baf7a;
+}
+[data-mod="3"] {
+  --nt-mod: #eda100;
+}
+[data-mod="4"] {
+  --nt-mod: #e87ba4;
+}
+.nt-cog-stack > [data-pale],
+.nt-cog-mdot[data-pale] {
+  opacity: 0.45;
+}
+.nt-cog-fill[data-mod] {
+  background: var(--nt-mod);
+}
+.nt-cog-gone {
+  margin: 0.5rem clamp(0.75rem, 0.4975vw + 10.06px, 1rem) clamp(0rem, 5.94px - 0.4975vw, 0.25rem);
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-cog-sk-n {
+  margin: 2px 0 3px;
+}
+.nt-cog-sk-tag {
+  margin-block-start: 2px;
+}
+.nt-cog-sk-lw {
+  margin: 2px 0 3px;
+}
+.nt-cog-sk-delta {
+  margin: 3px 0;
+}
+.nt-cog-sk-src {
+  margin: 4px 0;
+}
+/* The shapes stand where the rows will, with no gap of a loading list between them. */
+.nt-loading.nt-cog-prof {
+  gap: 0;
+}
+.nt-loading.nt-cog-prof > .nt-cog-ab .nt-cog-ab-n,
+.nt-loading.nt-cog-prof > .nt-cog-ab .nt-cog-ab-tag,
+.nt-loading.nt-cog-prof .nt-cog-src-l {
+  display: block;
+}
+/* On the pressed row's blue the muted grey keeps its contrast one shade darker. */
+button.nt-cog-ab[aria-expanded="true"] .nt-cog-ab-num,
+button.nt-cog-ab[aria-expanded="true"] .nt-cog-src-l {
+  color: #636366;
+}
+/*
+ * What hangs inside the card's top right from 600 — an ability's window, 400 wide at most and 18
+ * from the card's edges, and the filter's list, 360 at most, 8 from its right and 58 from its top —,
+ * as wide as the screen puts in `--nt-pop-width`; below 600 each is a sheet from the bottom.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-cog-pop {
+    inline-size: var(--nt-pop-width, 25rem);
+    min-inline-size: 0;
+    max-inline-size: none;
+    border-radius: 1.125rem;
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.2),
+      0 0 0 1px rgba(0, 0, 0, 0.05);
+    transform-origin: top right;
+  }
+  .nt-cog-flist .nt-cog-flist-head {
+    display: none;
+  }
+}
+@media (width < 600px) {
+  dialog.nt-pop.nt-cog-pop {
+    max-block-size: 78dvh;
+    border-radius: 1.75rem 1.75rem 0 0;
+  }
+}
+dialog.nt-cog-pop {
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: start;
+}
+dialog.nt-cog-pop[open] {
+  display: flex;
+}
+/*
+ * Inside its border of 1, what either holds stands 16 from the edges of the sheet at 390, 28 from
+ * its bottom, and 18 from every edge of the card's window at 1194, and the widths between move by a
+ * line; the list's rows stand 12 apart on the sheet and 2 in the window.
+ */
+dialog.nt-pop.nt-cog-abpop,
+dialog.nt-pop.nt-cog-flist {
+  padding: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem)
+    clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem) clamp(1.0625rem, 31.85px - 1.2438vw, 1.6875rem);
+}
+dialog.nt-pop.nt-cog-abpop {
+  gap: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+}
+dialog.nt-pop.nt-cog-flist {
+  gap: clamp(2px, 16.85px - 1.2438vw, 0.75rem);
+}
+/*
+ * The × stands 6 px into the padding of what holds the head, past neither its edge nor the head's.
+ */
+.nt-cog-pop-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-inline-end: -0.375rem;
+}
+.nt-cog-pop-words {
   flex: 1 1 auto;
   min-inline-size: 0;
 }
-.nt-cog-cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: clamp(0rem, 0.4975vw - 1.94px, 0.25rem);
-  margin: clamp(-0.3125rem, 0.3731vw - 6.46px, -0.125rem);
+button.nt-cog-x {
+  margin-block-start: -0.375rem;
 }
-.nt-cog-cell {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+.nt-cog-ap-title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: var(--nt-weight-heading);
 }
-.nt-cog-cell[data-gap] {
-  margin-inline-start: 0.5rem;
-}
-.nt-cog-sk-cell {
-  inline-size: var(--nt-cog-sq);
-  border-radius: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+.nt-cog-pop-line {
+  margin: 0.25rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 /*
- * The goal for the tutor over the cognitive map (the mockup's `cog`, `cog-goal-none` and
- * `cog-goal-mastered`): from 600 one row — its mark, its name, the chips and Change at the right —,
- * below 600 a card whose chips go under its name and whose last row is the first skill toward the
+ * By module: one grid for every row, so the bars start and end under one another whatever each
+ * label's width.
+ */
+.nt-cog-ap-mods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(3rem, 6.25rem) auto;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+}
+.nt-cog-ap-mods > .nt-cog-h {
+  grid-column: 1 / -1;
+}
+.nt-cog-ap-mod {
+  display: contents;
+}
+.nt-cog-ap-meta {
+  color: var(--nt-text-muted);
+  text-align: end;
+  white-space: nowrap;
+}
+.nt-cog-ap-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+.nt-cog-ap-tile {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f5f5f7;
+}
+.nt-cog-ap-tile-t {
+  display: block;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-cog-ap-tile-v {
+  display: block;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-cog-ap-sk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-cog-ap-k {
+  color: var(--nt-text-muted);
+}
+.nt-cog-ap-trap {
+  color: #8a4b00;
+}
+.nt-cog-ap-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+button.nt-cog-ap-btn {
+  flex: 1 1 9.375rem;
+  min-block-size: 2.75rem;
+  padding: 0 0.875rem;
+  border-color: transparent;
+  border-radius: 0.75rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* The star that makes an ability the goal, in the accent on its tint. */
+button.nt-cog-ap-btn.nt-cog-ap-goal {
+  background: #e8f1fd;
+  color: #0066cc;
+}
+/* Under the buttons, why an ability has no star: the goal on it would end at once. */
+.nt-cog-ap-note {
+  margin: 0.625rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+/* The filter's list: All modules, a line, each module; a box ticked for each chosen. */
+button.nt-cog-opt {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 2.875rem;
+  padding: 0 0.75rem;
+  border-color: transparent;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  text-align: start;
+}
+/* A module chosen is told by its box's tick, not by the underline of a button pressed. */
+button.nt-cog-opt[aria-pressed="true"] {
+  text-decoration: none;
+}
+.nt-cog-opt-all {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border: 2px solid #c7c7cc;
+  border-radius: 0.375rem;
+  color: #ffffff;
+}
+.nt-cog-box[data-on] {
+  border: 0;
+  background: var(--nt-accent);
+}
+.nt-cog-box > svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nt-cog-opt-t {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.nt-cog-opt-line {
+  display: block;
+  block-size: 1px;
+  margin: 0.25rem 0.625rem;
+  background: #f2f2f7;
+}
+/*
+ * An ability's skills: a sheet in the middle, 24 from the window's edges where it is smaller; from
+ * the bottom on the phone.
+ */
+dialog.nt-cog-sheet {
+  box-sizing: border-box;
+  flex-direction: column;
+  inline-size: min(35rem, calc(100vw - 3rem));
+  max-inline-size: none;
+  block-size: min(42.5rem, calc(100dvh - 3rem));
+  max-block-size: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0.0625rem solid transparent;
+  border-radius: 1.375rem;
+  background: var(--nt-card);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+  color: var(--nt-text);
+  text-align: start;
+}
+dialog.nt-cog-sheet[open] {
+  display: flex;
+}
+dialog.nt-cog-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.28);
+}
+@media (width < 600px) {
+  dialog.nt-cog-sheet {
+    inline-size: 100vw;
+    block-size: calc(100dvh - 3rem);
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
+  }
+}
+.nt-cog-sheet-head {
+  flex: none;
+  padding: 1.125rem 1.25rem 0.5rem;
+}
+.nt-cog-sheet-title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: var(--nt-weight-heading);
+}
+.nt-cog-sheet-head .nt-cog-pop-line {
+  margin-block-start: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-cog-sheet-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1.125rem;
+  min-block-size: 0;
+  padding: 0 1.25rem 1.25rem;
+  overflow-y: auto;
+}
+.nt-cog-skm {
+  display: flex;
+  flex-direction: column;
+}
+.nt-cog-skm-h {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.75rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-cog-skm-h > .nt-cog-mdot {
+  margin: 0;
+}
+.nt-cog-skm-c {
+  margin-inline-start: auto;
+  font-weight: 400;
+}
+button.nt-cog-skr {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-block-start: 1px solid #f2f2f7;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nt-text);
+  font-weight: 400;
+  text-align: start;
+}
+.nt-cog-skr .nt-cell-sw .nt-cell {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: 0.4375rem;
+}
+.nt-cog-skr .nt-cell-sw .nt-cell-icon {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+.nt-cog-skr-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-cog-skr-n {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+.nt-cog-skr-st {
+  flex: none;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-cog-skr-chev {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: #8e8e93;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/*
+ * The goal for the tutor over the cognitive map (the mockup's `cog` and `cog-goal-none`): from 600
+ * one row — its mark, its name, the goal's chip and its words, and Remove the goal at the right —,
+ * below 600 a card whose chip goes under its name and whose last row is the first skill toward the
  * goal. Each size runs from the phone's at 390 to the iPad's at 1194 by the width.
  */
 .nt-goal {
@@ -9688,81 +10358,55 @@ button.nt-cog-next[aria-disabled="true"] {
   gap: clamp(0.375rem, 0.2488vw + 5.03px, 0.5rem);
   min-inline-size: 0;
 }
-.nt-goal-list {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+/* The goal's area: ★ and its name in the accent on its tint, cut short with "…" where it does not fit. */
 .nt-goal-chip {
   display: inline-flex;
   align-items: center;
-  gap: clamp(0.375rem, 0.1244vw + 5.51px, 0.4375rem);
+  gap: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem);
   box-sizing: border-box;
   max-inline-size: 100%;
   min-block-size: var(--nt-goal-chip);
-  padding: 0 clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) 0 0.25rem;
+  padding: 0 clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) 0
+    clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
   border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
-  background: #f2f2f7;
+  background: #e8f1fd;
+  color: #0066cc;
   font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
 }
 .nt-goal-sk {
-  border-radius: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  border-radius: 1.125rem;
 }
 .nt-goal-sk:first-child {
-  inline-size: clamp(8rem, 2.7363vw + 117.33px, 9.375rem);
+  inline-size: clamp(7.5rem, 2.4876vw + 110.3px, 8.75rem);
 }
 .nt-goal-sk:last-child {
-  inline-size: clamp(6.5rem, 2.9851vw + 92.36px, 8rem);
+  inline-size: clamp(8.75rem, 3.7313vw + 125.45px, 10.625rem);
+  border-radius: 0.375rem;
 }
-.nt-goal-k {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  inline-size: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
-  block-size: clamp(1.5rem, 0.4975vw + 22.06px, 1.75rem);
-  border-radius: 50%;
-  background: var(--nt-accent);
-  color: var(--nt-on-fill);
-  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
-  font-weight: var(--nt-weight-bold);
+/* Remove the goal while the map is read: a shape of its size, with its ink and weight, as the mockup's. */
+.nt-goal-sk-change {
+  grid-area: change;
+  color: #0066cc;
+  font-weight: 600;
+  inline-size: clamp(8.0625rem, 0.995vw + 125.12px, 8.5625rem);
+  border-radius: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
 }
 .nt-goal-star {
   flex: none;
   inline-size: 0.875rem;
   block-size: 0.875rem;
-  fill: var(--nt-accent);
+  fill: currentcolor;
 }
 .nt-goal-n {
   min-inline-size: 0;
-  font-weight: var(--nt-weight-bold);
-  overflow-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .nt-goal-meta {
   color: var(--nt-text-muted);
   font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
-}
-/* An item that leads to no skill now: framed as an empty place, its number, star and words grey. */
-.nt-goal-chip[data-none] {
-  border: 0.09375rem dashed #c7c7cc;
-  background: var(--nt-card);
-}
-.nt-goal-chip[data-none] .nt-goal-k,
-.nt-goal-item[data-none] .nt-goal-k {
-  background: #e5e5ea;
-  color: #636366;
-}
-.nt-goal-chip[data-none] .nt-goal-meta {
-  color: #636366;
-}
-.nt-goal-item-n > .nt-goal-star {
-  inline-size: 0.8125rem;
-  block-size: 0.8125rem;
-}
-.nt-goal-chip[data-none] .nt-goal-star,
-.nt-goal-item[data-none] .nt-goal-star {
-  fill: #8e8e93;
 }
 .nt-goal-none {
   margin: 0;
@@ -9841,174 +10485,9 @@ button.nt-goal-next {
   block-size: 1rem;
   color: #8e8e93;
 }
-/* A change of the goal from a skill's window that did not go through, over the map. */
+/* A change of the goal that did not go through, over the map. */
 .nt-cog-goal-failed {
   margin: 0.625rem 0 0;
-}
-/*
- * The goal's sheet (the mockup's `cog-goal-sheet`): from 600 a card of 880 × 760 in the middle of
- * the window, 24 from its edges where the window is smaller, its preview at the right — under the
- * draft below 768, the body scrolling as one —; below 600 from the bottom, 48 below the window's
- * top, Remove goal beside "In the goal" and Cancel and Save sharing the foot.
- */
-dialog.nt-goal-sheet {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  inline-size: min(55rem, calc(100vw - 3rem));
-  max-inline-size: none;
-  block-size: min(47.5rem, calc(100dvh - 3rem));
-  max-block-size: none;
-  margin: auto;
-  padding: 0;
-  border: 0.0625rem solid transparent;
-  border-radius: 1.375rem;
-  background: var(--nt-card);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
-  color: var(--nt-text);
-  overflow: hidden;
-  --nt-goal-chip: clamp(2rem, 0.4975vw + 30.06px, 2.25rem);
-  --nt-goal-qi-sw: 1.375rem;
-}
-dialog.nt-goal-sheet:not([open]) {
-  display: none;
-}
-dialog.nt-goal-sheet::backdrop {
-  background: rgba(0, 0, 0, 0.28);
-}
-.nt-goal-sheet-head {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: clamp(0.875rem, 0.7463vw + 11.09px, 1.25rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem)
-    clamp(0.625rem, 0.4975vw + 8.06px, 0.875rem);
-}
-.nt-goal-sheet-words {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.nt-goal-sheet-title {
-  margin: 0;
-  font-size: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
-  line-height: clamp(1.625rem, 0.2488vw + 25.03px, 1.75rem);
-}
-.nt-goal-sheet-sub {
-  margin: 0.25rem 0 0;
-  color: var(--nt-text-muted);
-  font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
-  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
-}
-button.nt-goal-sheet-close {
-  margin: -0.375rem -0.375rem 0 0;
-}
-.nt-goal-sheet-body {
-  display: flex;
-  flex: 1 1 auto;
-  gap: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
-  min-block-size: 0;
-  padding: 0 clamp(1rem, 0.995vw + 12.12px, 1.5rem) clamp(0rem, -1.99vw + 23.76px, 1rem);
-}
-.nt-goal-sheet-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 1rem;
-  min-inline-size: 0;
-  padding-block-end: clamp(0rem, 1.4925vw - 5.82px, 0.75rem);
-  overflow-y: auto;
-}
-@media (width < 768px) {
-  .nt-goal-sheet-body {
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .nt-goal-sheet-main {
-    flex: none;
-    overflow: visible;
-  }
-}
-@media (width < 600px) {
-  dialog.nt-goal-sheet {
-    inline-size: 100vw;
-    block-size: calc(100dvh - 3rem);
-    margin: auto 0 0;
-    border-radius: 1.25rem 1.25rem 0 0;
-    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
-  }
-}
-.nt-goal-sub {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.nt-goal-sub-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.nt-goal-sub-title {
-  margin: 0;
-  color: var(--nt-text-muted);
-  font-size: 0.8125rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-goal-sub-row > .nt-goal-sub-title {
-  flex: 1 1 auto;
-}
-.nt-goal-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-goal-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  box-sizing: border-box;
-  min-block-size: 3.25rem;
-  padding: 0.25rem 0.125rem 0.25rem 0.625rem;
-  border-radius: 0.875rem;
-  background: #f2f2f7;
-}
-.nt-goal-item-w {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.nt-goal-item-n {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: clamp(0.875rem, 0.1244vw + 13.51px, 0.9375rem);
-  font-weight: var(--nt-weight-bold);
-  line-height: 1.25rem;
-}
-.nt-goal-item-n > span {
-  min-inline-size: 0;
-  overflow-wrap: break-word;
-}
-.nt-goal-item-sub,
-.nt-goal-item-why {
-  display: block;
-  color: #636366;
-  font-size: 0.75rem;
-  line-height: 1rem;
-}
-.nt-goal-item-sub {
-  overflow-wrap: break-word;
-}
-.nt-goal-item button.nt-icon-only {
-  color: var(--nt-text);
-}
-.nt-goal-item button.nt-icon-only:disabled {
-  background: transparent;
-  color: #c7c7cc;
-}
-.nt-goal-item button.nt-goal-x {
-  color: var(--nt-text-muted);
 }
 .nt-goal-empty {
   display: flex;
@@ -10023,213 +10502,8 @@ button.nt-goal-sheet-close {
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
-.nt-goal-tgls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.nt-goal-tgl-at {
-  --nt-tgl-pad: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
-  --nt-tgl-k: clamp(1.5rem, 0.2488vw + 23.03px, 1.625rem);
-  position: relative;
-  display: grid;
-  min-inline-size: 0;
-}
-button.nt-goal-tgl {
-  display: flex;
-  align-items: center;
-  min-block-size: clamp(3rem, -0.4975vw + 53.94px, 3.25rem);
-  min-inline-size: 0;
-  padding: 0.25rem var(--nt-tgl-pad) 0.25rem
-    calc(var(--nt-tgl-pad) + var(--nt-tgl-k) + clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem));
-  border: 0.0625rem solid #e5e5ea;
-  border-radius: 0.875rem;
-  background: var(--nt-card);
-  color: var(--nt-text);
-  font-weight: inherit;
-  text-align: start;
-}
-button.nt-goal-tgl[aria-pressed="true"] {
-  border: 0.09375rem solid var(--nt-accent);
-  background: #e8f1fd;
-}
-button.nt-goal-tgl:disabled {
-  border-color: #e5e5ea;
-  background: var(--nt-card);
-  color: var(--nt-text);
-  opacity: 0.45;
-}
-.nt-goal-tgl-k {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: calc(var(--nt-tgl-pad) + 0.0625rem);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--nt-tgl-k);
-  block-size: var(--nt-tgl-k);
-  margin-block: auto;
-  pointer-events: none;
-  border-radius: clamp(0.4375rem, 0.1244vw + 6.51px, 0.5rem);
-  background: #f2f2f7;
-  color: #3a3a3c;
-  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
-  font-weight: var(--nt-weight-bold);
-}
-.nt-goal-tgl:disabled + .nt-goal-tgl-k {
-  opacity: 0.45;
-}
-.nt-goal-tgl[aria-pressed="true"] + .nt-goal-tgl-k {
-  border-radius: 50%;
-  background: var(--nt-accent);
-  color: var(--nt-on-fill);
-}
-.nt-goal-tgl-w {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.nt-goal-tgl-n {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: var(--nt-weight-bold);
-  line-height: 1.125rem;
-  overflow-wrap: break-word;
-}
-.nt-goal-tgl-m {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin-block-start: 0.1875rem;
-  color: var(--nt-text-muted);
-  font-size: clamp(0.6875rem, 0.1244vw + 10.51px, 0.75rem);
-  line-height: 0.875rem;
-}
-.nt-goal-tgl[aria-pressed="true"] .nt-goal-tgl-m {
-  color: #0a3d7a;
-}
-.nt-goal-tgl-bar {
-  flex: none;
-  inline-size: clamp(2.5rem, 1.99vw + 32.24px, 3.5rem);
-  block-size: 0.25rem;
-  overflow: hidden;
-  border-radius: 0.125rem;
-  background: #e5e5ea;
-}
-.nt-goal-tgl-bar > span {
-  display: block;
-  block-size: 0.25rem;
-  background: var(--nt-state-mastered);
-}
-.nt-goal-search {
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 2.75rem;
-  padding: 0 0.875rem;
-  border: 0.0625rem solid #8e8e93;
-  border-radius: 0.75rem;
-  background: var(--nt-card);
-  color: var(--nt-text);
-  font: inherit;
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
-}
-.nt-goal-search::placeholder {
-  color: var(--nt-text-muted);
-}
-.nt-goal-res-title {
-  margin: 0.125rem 0 0;
-  color: var(--nt-text-muted);
-  font-size: 0.75rem;
-}
-.nt-goal-res {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-goal-offer {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  min-block-size: 3rem;
-  border-block-end: 0.0625rem solid #f2f2f7;
-}
-.nt-goal-offer > .nt-goal-offer-sw {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  border-radius: 0.3125rem;
-}
-.nt-goal-offer-w {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow-wrap: break-word;
-}
-.nt-goal-offer-n {
-  font-size: 0.875rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-goal-offer-sub {
-  color: var(--nt-text-muted);
-  font-size: 0.75rem;
-}
-button.nt-goal-add {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background: transparent;
-  color: #0066cc;
-}
-button.nt-goal-add > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  block-size: 2rem;
-  padding: 0 0.75rem;
-  border-radius: 1rem;
-  background: #e8f1fd;
-  font-size: 0.8125rem;
-}
-.nt-goal-add-star {
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  fill: currentColor;
-}
-button.nt-goal-add:disabled {
-  background: transparent;
-  color: #0066cc;
-  opacity: 0.45;
-}
-.nt-goal-preview {
-  flex: none;
-  align-self: flex-start;
-  box-sizing: border-box;
-  inline-size: 20.625rem;
-  padding: clamp(0.75rem, 0.4975vw + 10.06px, 1rem) clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
-  border-radius: 1rem;
-  background: #f7f7fa;
-}
-.nt-goal-preview-title {
-  margin: 0;
-  font-size: clamp(0.9375rem, 0.1244vw + 14.51px, 1rem);
-  line-height: 1.375rem;
-}
-@media (width < 768px) {
-  .nt-goal-preview {
-    align-self: stretch;
-    inline-size: auto;
-  }
-}
-.nt-goal-preview-sub {
-  margin: 0.25rem 0 0;
-  color: var(--nt-text-muted);
-  font-size: 0.75rem;
-  line-height: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
-}
-/* The empty list's gap stays above the note: its own and the list's. */
-.nt-goal-preview .nt-goal-empty {
-  margin-block-start: 0.875rem;
-}
 .nt-goal-qs {
+  --nt-goal-qi-sw: clamp(1.25rem, 0.4975vw + 18.06px, 1.5rem);
   display: flex;
   flex-direction: column;
   margin: 0.375rem 0 0;
@@ -10269,9 +10543,8 @@ button.nt-goal-add:disabled {
 }
 .nt-goal-qi-why {
   display: block;
-  color: #0066cc;
+  color: var(--nt-text-muted);
   font-size: 0.75rem;
-  font-weight: var(--nt-weight-bold);
   line-height: 1rem;
 }
 .nt-goal-fine {
@@ -10280,105 +10553,7 @@ button.nt-goal-add:disabled {
   font-size: 0.75rem;
   line-height: 1.0625rem;
 }
-.nt-goal-sheet-foot {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-  padding: clamp(0.625rem, 0.4975vw + 8.06px, 0.875rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem)
-    clamp(0.875rem, -1.7413vw + 34.79px, 1.75rem);
-  border-block-start: 0.0625rem solid #f2f2f7;
-}
-.nt-goal-save-failed {
-  flex: 1 1 100%;
-  margin: 0;
-}
-.nt-goal-clear-wide {
-  display: flex;
-  flex: 1 1 auto;
-}
-.nt-goal-clear-phone {
-  display: none;
-}
-button.nt-goal-clear {
-  min-block-size: 2.75rem;
-  padding: 0 0.5rem;
-  border-color: transparent;
-  background: transparent;
-  color: #d70015;
-  font-size: 0.9375rem;
-}
-button.nt-goal-clear:disabled {
-  background: transparent;
-}
-button.nt-goal-cancel,
-button.nt-goal-save {
-  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
-  padding: 0 1.125rem;
-  border-radius: 0.75rem;
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
-}
-button.nt-goal-cancel {
-  background: #f2f2f7;
-  color: var(--nt-text);
-}
-button.nt-goal-save {
-  padding: 0 1.375rem;
-}
-button.nt-goal-save[aria-disabled="true"] {
-  background: var(--nt-accent);
-  color: var(--nt-on-fill);
-  opacity: 0.6;
-}
-@media (width < 600px) {
-  .nt-goal-clear-wide {
-    display: none;
-  }
-  .nt-goal-clear-phone {
-    display: flex;
-  }
-  button.nt-goal-clear {
-    padding: 0 0.25rem;
-    font-size: 0.8125rem;
-  }
-  button.nt-goal-cancel,
-  button.nt-goal-save {
-    flex: 1 1 0;
-  }
-  .nt-goal-offer-w {
-    white-space: normal;
-  }
-  .nt-goal-offer-n,
-  .nt-goal-offer-sub {
-    display: block;
-  }
-  .nt-goal-qi > .nt-goal-qi-sw {
-    border-radius: 0.375rem;
-  }
-}
-/* The key under the map: the marks of the cells, a word each. */
-.nt-cog-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem clamp(1rem, 0.7463vw + 13.09px, 1.375rem);
-  margin: 0.875rem 0 0;
-  padding: 0;
-  color: var(--nt-text-muted);
-  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
-  list-style: none;
-}
-.nt-cog-key-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.nt-cog-key-item.nt-cog-key-why {
-  flex-basis: 100%;
-  justify-content: center;
-}
+/* The mark of the area in the goal, in the legend off Skills: a star in a circle. */
 .nt-cog-mark {
   position: relative;
   display: inline-flex;
@@ -10386,89 +10561,25 @@ button.nt-goal-save[aria-disabled="true"] {
   align-items: center;
   justify-content: center;
 }
-.nt-cog-mark .nt-cell,
-.nt-cog-key .nt-cell-sw .nt-cell {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  border-radius: 0.3125rem;
-}
-.nt-cog-mark .nt-cell-icon {
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-}
 .nt-cog-mark > .nt-cog-dot {
   display: flex;
   align-items: center;
   justify-content: center;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: 50%;
+  background: var(--nt-accent);
   font-style: normal;
 }
-.nt-cog-mark[data-mark="gap"] {
-  gap: 0.1875rem;
-}
-.nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border-radius: 0.1875rem;
-  background: #c7c7cc;
-}
-.nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
-  margin-inline-start: 0.1875rem;
-}
-/* An area in the goal by its number, as the mosaic numbers it: the first. */
-.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot::before {
-  content: "1";
-}
-.nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  border-radius: 50%;
-  background: var(--nt-accent);
-  color: #ffffff;
-  font-size: 0.6875rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-cog-mark[data-mark="goal-skill"] {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  border-radius: 0.3125rem;
-  background: #e5e5ea;
-}
-.nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
-  position: absolute;
-  inset-block-start: -0.3125rem;
-  inset-inline-end: -0.3125rem;
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border-radius: 50%;
-  background: var(--nt-accent);
-  box-shadow: 0 0 0 1.5px var(--nt-page, #f2f2f7);
-}
-.nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
+.nt-cog-mark .nt-cog-star {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
   fill: #ffffff;
-}
-.nt-cog-mark[data-mark="path"] > .nt-cog-dot {
-  inline-size: 1rem;
-  block-size: 1rem;
-  margin: 0 0.0625rem;
-  border-radius: 0.25rem;
-  background: #e5e5ea;
-  box-shadow:
-    0 0 0 2px var(--nt-page, #f2f2f7),
-    0 0 0 3.5px var(--nt-accent);
-}
-.nt-cog-mark[data-mark="anchor"] > .nt-cog-dot {
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  margin: 0 0.25rem;
-  background: #1d1d1f;
-  transform: rotate(45deg);
 }
 /*
  * Next's pop-over, "Next from the tutor", 380 wide from 600 as the legend is drawn, a sheet below:
- * its title and the goal it is by beside the close, the preview's skills as rows of 52 — 48 on the
- * phone — each a button that opens its window, then Start, and Set a goal beside it with no goal.
+ * its title and the goal it is toward beside the close, the preview's skills as rows of 52 — 48 on
+ * the phone —, then Start.
  */
 @media (width >= 600px) {
   dialog.nt-pop.nt-cog-queue {
@@ -10516,25 +10627,11 @@ button.nt-goal-save[aria-disabled="true"] {
 .nt-cog-queue .nt-goal-qs {
   margin-block-start: 0.5rem;
 }
-.nt-cog-queue .nt-goal-q {
-  display: block;
-}
 .nt-cog-queue .nt-goal-qi {
   gap: clamp(0.625rem, 0.4975vw + 8.06px, 0.75rem);
   min-block-size: clamp(3rem, 0.995vw + 44.12px, 3.25rem);
   padding: clamp(0.3125rem, 0.1244vw + 4.51px, 0.375rem) 0;
   border-block-start: 0.0625rem solid #f2f2f7;
-}
-button.nt-goal-qi {
-  display: flex;
-  inline-size: 100%;
-  border: 0;
-  border-block-start: 0.0625rem solid #f2f2f7;
-  border-radius: 0;
-  background: transparent;
-  color: var(--nt-text);
-  font-weight: 400;
-  text-align: start;
 }
 .nt-cog-queue .nt-goal-qi-n {
   font-size: clamp(0.875rem, 0.2488vw + 13.03px, 0.9375rem);
@@ -10557,13 +10654,10 @@ button.nt-cog-go {
   font-size: clamp(0.9375rem, 16.485px - 0.1244vw, 1rem);
   white-space: nowrap;
 }
-button.nt-cog-go-2 {
-  background: #e8f1fd;
-  color: #0066cc;
-}
 /*
- * The legend, 300 wide from 600, as the map's own pop-overs are drawn: the states as cells of 26,
- * then the marks of the goal and the anchor. On the phone's sheet its title stands beside the
+ * The legend, 300 wide from 600, as the map's own pop-overs are drawn: on Skills the level, its
+ * band, the tick, a pale part and the tags; elsewhere the states as cells of 26, then the mark of
+ * the area in the goal. On the phone's sheet its title stands beside the
  * close, as high as it, and not under it.
  */
 @media (width >= 600px) {
@@ -10625,42 +10719,26 @@ button.nt-cog-go-2 {
   inline-size: 0.875rem;
   block-size: 0.875rem;
 }
-.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-area"] > .nt-cog-dot {
+/*
+ * The legend of Skills: a track, the tick, a stack of parts, each in a square of 26; the tags in
+ * their ink.
+ */
+.nt-cog-leg-sq {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   inline-size: 1.625rem;
   block-size: 1.625rem;
-  font-size: 0.8125rem;
 }
-.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] {
-  background: none;
+.nt-cog-leg-sq > .nt-cog-track,
+.nt-cog-leg-sq > .nt-cog-stack {
+  inline-size: 1.625rem;
 }
-.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] > .nt-cog-dot {
-  position: static;
-  inline-size: auto;
-  block-size: auto;
-  background: none;
-  box-shadow: none;
-}
-.nt-cog-legend-rows .nt-cog-mark[data-mark="goal-skill"] .nt-cog-star {
-  inline-size: 1.125rem;
-  block-size: 1.125rem;
-  fill: var(--nt-accent);
-}
-.nt-cog-legend-rows .nt-cog-mark[data-mark="path"] > .nt-cog-dot {
-  box-shadow:
-    0 0 0 2px #ffffff,
-    0 0 0 4px var(--nt-accent);
-}
-.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] {
-  justify-content: flex-start;
-  gap: 0.125rem;
-  inline-size: 1.875rem;
-}
-.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot {
-  inline-size: 0.4375rem;
-  block-size: 0.4375rem;
-}
-.nt-cog-legend-rows .nt-cog-mark[data-mark="gap"] > .nt-cog-dot:last-child {
-  margin-inline-start: 0.25rem;
+.nt-cog-legend-tag .nt-cog-ab-tag {
+  min-block-size: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
 .nt-cog-legend-sub {
   display: block;
@@ -10720,12 +10798,1095 @@ button.nt-cog-open {
   font-size: 0.875rem;
   font-weight: var(--nt-weight-bold);
 }
+/*
+ * Progress of the cognitive map (the mockup's `cog-progress`): from 600 the map of the week and the
+ * chart side by side — the chart under the map where both do not fit — and the week bar under them;
+ * below 600 the week bar, the chart and the rows one under another, the rows on the page's ground.
+ * Each size runs from the phone's at 390 to the iPad's at 1194 by the width, so that at 600 only the
+ * layout changes. The rows' shapes while the history is worked out are those of the map of a week.
+ */
+.nt-cog-panel[hidden] {
+  display: none;
+}
+.nt-prog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-prog-card {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border-radius: clamp(1rem, 0.4975vw + 14.06px, 1.25rem);
+  background: var(--nt-card);
+}
+.nt-prog-title {
+  margin: 0;
+  font-size: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem);
+  line-height: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  font-weight: var(--nt-weight-bold);
+}
+/* The map of the week: its title over the rows of <novatrail-skill-week>. */
+.nt-prog-map {
+  display: flex;
+  flex: 999 1 35rem;
+  flex-direction: column;
+  gap: clamp(0.25rem, -0.2488vw + 6.97px, 0.375rem);
+  padding: clamp(0rem, 1.2438vw - 4.85px, 0.625rem) clamp(0rem, 1.2438vw - 4.85px, 0.625rem)
+    clamp(0rem, 0.995vw - 3.88px, 0.5rem);
+  border-radius: clamp(0rem, 2.4876vw - 9.7px, 1.25rem);
+}
+.nt-prog-map-head {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(0rem, 3.4826vw - 13.58px, 1.75rem);
+  padding: clamp(0rem, -0.7463vw + 8.91px, 0.375rem) clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem)
+    clamp(0rem, 0.4975vw - 1.94px, 0.25rem);
+}
+.nt-prog-map-head > .nt-prog-title {
+  font-size: clamp(0.8125rem, 0.4975vw + 11.06px, 1.0625rem);
+  line-height: clamp(1.125rem, 0.4975vw + 16.06px, 1.375rem);
+}
+/*
+ * The chart's card: its title, its key, the plot, and the week's counts and what the goal did under
+ * it. The plot's weeks run across its width from the gutter of its counts, --l, to --r; a count
+ * stands at --y0 less its share, --nt-prog-v, of the band --dy, and the lines' box is that band,
+ * 1000 by 1000 stretched over it. Its lines: the whole map in the ink, the area chosen in the
+ * accent, the other areas grey; the weeks the goal's items were set in dashed in the accent, the
+ * week chosen dashed in the ink. With forced colours each keeps a colour of the system's.
+ */
+.nt-prog-chart {
+  flex: 1 1 24.375rem;
+  padding: 0.75rem clamp(0.75rem, 0.4975vw + 10.06px, 1rem);
+}
+.nt-prog-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem) clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  margin-block-start: 0.375rem;
+  color: var(--nt-segmented);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.nt-prog-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.nt-prog-swatch {
+  flex: none;
+  inline-size: clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--nt-text);
+}
+.nt-prog-swatch[data-line="area"] {
+  background: var(--nt-accent);
+}
+.nt-prog-swatch[data-line="other"] {
+  block-size: 2px;
+  background: rgba(60, 60, 67, 0.3);
+}
+.nt-prog-swatch[data-line="goal"] {
+  inline-size: 0;
+  block-size: 0.75rem;
+  border-inline-start: 1.5px dashed var(--nt-accent);
+  border-radius: 0;
+  background: none;
+}
+.nt-prog-plot {
+  --l: clamp(1.625rem, 0.2488vw + 25.03px, 1.75rem);
+  --r: clamp(0.625rem, -0.7463vw + 18.91px, 1rem);
+  --y0: clamp(11rem, 1.2438vw + 171.15px, 11.625rem);
+  --dy: clamp(9.75rem, 0.4975vw + 154.06px, 10rem);
+  position: relative;
+  inline-size: 100%;
+  block-size: clamp(12.25rem, 1.7413vw + 189.21px, 13.125rem);
+  margin-block-start: 0.5rem;
+}
+.nt-prog-sk-plot {
+  position: absolute;
+  inset: 1.25rem 4px 1.5rem var(--l);
+}
+.nt-prog-grid,
+.nt-prog-yl,
+.nt-prog-dot {
+  position: absolute;
+  top: calc(var(--y0) - var(--nt-prog-v) * var(--dy));
+}
+.nt-prog-grid {
+  right: 4px;
+  left: var(--l);
+  block-size: 1px;
+  background: var(--nt-page);
+}
+.nt-prog-yl {
+  left: 0;
+  inline-size: clamp(1.25rem, 0.2488vw + 19.03px, 1.375rem);
+  margin-block-start: -6px;
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.75rem;
+  text-align: right;
+}
+.nt-prog-plot-in {
+  position: absolute;
+  top: 0;
+  right: var(--r);
+  left: var(--l);
+  block-size: 100%;
+}
+.nt-prog-xl {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.75rem;
+  white-space: nowrap;
+}
+.nt-prog-vline {
+  position: absolute;
+  top: clamp(1.125rem, 0.2488vw + 17.03px, 1.25rem);
+  bottom: clamp(1.25rem, 0.4975vw + 18.06px, 1.5rem);
+  inline-size: 0;
+  border-inline-start: 1.5px dashed rgba(0, 113, 227, 0.55);
+}
+.nt-prog-cursor {
+  border-inline-start-color: rgba(29, 29, 31, 0.35);
+}
+.nt-prog-mark {
+  display: flex;
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-50%);
+  min-inline-size: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  block-size: clamp(1rem, 0.2488vw + 15.03px, 1.125rem);
+  padding: 0 clamp(0.25rem, 0.1244vw + 3.51px, 0.3125rem);
+  border-radius: clamp(0.5rem, 0.1244vw + 7.51px, 0.5625rem);
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: clamp(0.625rem, 0.1244vw + 9.51px, 0.6875rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nt-prog-lines {
+  position: absolute;
+  top: calc(var(--y0) - var(--dy));
+  left: 0;
+  inline-size: 100%;
+  block-size: var(--dy);
+  overflow: visible;
+}
+.nt-prog-line {
+  fill: none;
+  stroke: var(--nt-text);
+  stroke-width: clamp(0.125rem, 0.0249vw + 1.9px, 0.1375rem);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.nt-prog-line[data-line="other"] {
+  stroke: rgba(60, 60, 67, 0.3);
+  stroke-width: clamp(0.075rem, 0.0124vw + 1.15px, 0.08125rem);
+}
+.nt-prog-line[data-line="area"] {
+  stroke: var(--nt-accent);
+  stroke-width: clamp(0.15rem, 0.0249vw + 2.3px, 0.1625rem);
+}
+.nt-prog-dot {
+  inline-size: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+  block-size: clamp(0.5625rem, 0.1244vw + 8.51px, 0.625rem);
+  margin: clamp(-0.3125rem, -0.0622vw - 4.26px, -0.28125rem) 0 0
+    clamp(-0.3125rem, -0.0622vw - 4.26px, -0.28125rem);
+  border-radius: 50%;
+  background: var(--nt-text);
+  box-shadow: 0 0 0 2px var(--nt-card);
+}
+.nt-prog-dot[data-line="area"] {
+  background: var(--nt-accent);
+}
+/* The week's counts, two lines held so that an area's longer name moves nothing under them. */
+.nt-prog-sum {
+  min-block-size: calc(2 * clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem));
+  margin: 0.5rem 0 0;
+  color: var(--nt-segmented);
+  font-size: 0.8125rem;
+  line-height: clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem);
+}
+.nt-prog-sk-line {
+  margin: 3px 0;
+}
+.nt-prog-sk-line + .nt-prog-sk-line {
+  margin-block-start: 6px;
+}
+.nt-prog-effect {
+  margin: 0.5rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #e8f1fd;
+  color: #0a3d7a;
+  font-size: 0.8125rem;
+  line-height: clamp(1.125rem, 0.1244vw + 17.51px, 1.1875rem);
+}
+.nt-prog-sk-effect {
+  margin-block-start: 0.5rem;
+}
+@media (forced-colors: active) {
+  .nt-prog-swatch,
+  .nt-prog-grid,
+  .nt-prog-line,
+  .nt-prog-dot,
+  .nt-prog-vline {
+    forced-color-adjust: none;
+  }
+  .nt-prog-grid {
+    background: GrayText;
+  }
+  .nt-prog-swatch,
+  .nt-prog-dot {
+    background: CanvasText;
+  }
+  .nt-prog-swatch[data-line="area"],
+  .nt-prog-dot[data-line="area"] {
+    background: Highlight;
+  }
+  .nt-prog-swatch[data-line="other"] {
+    background: GrayText;
+  }
+  .nt-prog-swatch[data-line="goal"],
+  .nt-prog-vline {
+    border-inline-start-color: Highlight;
+    background: none;
+  }
+  .nt-prog-cursor {
+    border-inline-start-color: CanvasText;
+  }
+  .nt-prog-line {
+    stroke: CanvasText;
+  }
+  .nt-prog-line[data-line="area"] {
+    stroke: Highlight;
+  }
+  .nt-prog-line[data-line="other"] {
+    stroke: GrayText;
+  }
+  .nt-prog-dot {
+    box-shadow: 0 0 0 2px Canvas;
+  }
+  .nt-prog-mark,
+  .nt-prog-effect {
+    border: 1px solid CanvasText;
+  }
+}
+/* The week bar: Play, a week back and forward, the slider and what the week gave. */
+.nt-prog-bar {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0rem, -0.4975vw + 5.94px, 0.25rem);
+  min-block-size: clamp(0rem, 9.4527vw - 36.87px, 4.75rem);
+  padding: clamp(0.5rem, -0.4975vw + 13.94px, 0.75rem) clamp(0.75rem, 0.995vw + 8.12px, 1.25rem);
+}
+.nt-prog-bar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nt-prog-bar-head > .nt-prog-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.nt-prog-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.5rem, -0.2488vw + 10.97px, 0.625rem) clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  margin-block-start: clamp(0rem, -0.7463vw + 8.91px, 0.375rem);
+}
+button.nt-prog-play,
+button.nt-prog-play[aria-disabled="true"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  border-radius: 1.375rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+.nt-prog-play > svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+button.nt-prog-step {
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+button.nt-prog-step > svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+/* At either end it keeps its focus and does nothing. */
+button.nt-prog-step[aria-disabled="true"] {
+  background: #f2f2f7;
+  color: #8e8e93;
+  cursor: default;
+}
+.nt-prog-slider {
+  display: flex;
+  flex: 1 1 16.25rem;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 0 clamp(0rem, 0.995vw - 3.88px, 0.5rem);
+}
+.nt-prog-slider > label {
+  min-block-size: 1.125rem;
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  line-height: 1.125rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* The range is a target of 44 high, drawn into the room of 28 between its label and its weeks. */
+.nt-prog-range {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  margin: -0.5rem 0;
+  accent-color: var(--nt-accent);
+  background: transparent;
+}
+.nt-prog-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--nt-text-muted);
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+}
+.nt-prog-ticks > span {
+  flex: 0 1 1.5rem;
+  min-inline-size: 0;
+  text-align: center;
+}
+.nt-prog-sk-label,
+.nt-prog-sk-range,
+.nt-prog-sk-ticks {
+  display: flex;
+  align-items: center;
+}
+.nt-prog-sk-label {
+  block-size: 1.125rem;
+}
+.nt-prog-sk-range {
+  block-size: 1.75rem;
+}
+.nt-prog-sk-ticks {
+  block-size: 0.875rem;
+}
+.nt-prog-sk-names {
+  margin: 0.125rem 0;
+}
+.nt-prog-bar-gain {
+  display: flex;
+  flex: 0 1 18.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+/* What the week gave, a chip; nothing new, grey. */
+.nt-prog-gain {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  block-size: clamp(1.375rem, 0.2488vw + 21.03px, 1.5rem);
+  padding: 0 clamp(0.4375rem, 0.2488vw + 6.03px, 0.5625rem);
+  border-radius: clamp(0.6875rem, 0.1244vw + 10.51px, 0.75rem);
+  background: #e5f6e9;
+  color: #1e6b33;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nt-prog-gain[data-none] {
+  background: #f2f2f7;
+  color: #636366;
+}
+.nt-prog-names {
+  display: -webkit-box;
+  max-inline-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* No history yet, or not read: one card in place of the three. */
+.nt-prog-empty {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-block-size: clamp(17.5rem, 4.9751vw + 260.6px, 20rem);
+  padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
+  text-align: center;
+}
+/* The failure of Progress or Portrait: "No connection." in the map's red, 5.38:1 on the card, and Try again. */
+.nt-prog-fail > .nt-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.nt-prog-fail .nt-error {
+  margin: 0;
+  color: #d70015;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-prog-fail button {
+  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+  font-weight: var(--nt-weight-bold);
+}
+/* The rows' shapes, as the map of a week draws its rows: a card each below 34rem, a line from it. */
+.nt-prog-rows {
+  --nt-prog-cell: clamp(0.9375rem, 0.8706vw + 11.6px, 1.375rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.25rem, -0.2488vw + 6.97px, 0.375rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+.nt-prog-row {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  box-sizing: border-box;
+  min-block-size: clamp(0rem, 6.9652vw - 27.16px, 3.5rem);
+  padding: clamp(0.3125rem, -0.6219vw + 12.43px, 0.625rem)
+    clamp(0.5rem, -0.4975vw + 13.94px, 0.75rem);
+  border: clamp(0rem, -0.1866vw + 2.23px, 0.0938rem) solid var(--nt-card);
+  border-radius: 0.875rem;
+  background: var(--nt-card);
+}
+.nt-prog-row-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.5rem, 0.2488vw + 7.03px, 0.625rem);
+  min-inline-size: 0;
+}
+.nt-prog-ini {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  block-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  border-radius: clamp(0.375rem, 0.2488vw + 5.03px, 0.5rem);
+  background: #f2f2f7;
+  color: #3a3a3c;
+  font-size: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  font-weight: 700;
+}
+.nt-prog-ini[data-goal] {
+  border-radius: clamp(0.6875rem, 0.2488vw + 10.03px, 0.8125rem);
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-prog-words {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: clamp(0rem, -0.995vw + 11.88px, 0.5rem);
+  min-inline-size: 0;
+}
+.nt-prog-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-prog-count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 1rem;
+  margin-block-start: clamp(0rem, 0.3731vw - 1.46px, 0.1875rem);
+}
+.nt-prog-cells {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem);
+  min-inline-size: 0;
+}
+.nt-prog-cell {
+  flex: none;
+  inline-size: var(--nt-prog-cell);
+  border-radius: clamp(0.25rem, 0.2488vw + 3.03px, 0.375rem);
+}
+/* The row of the area the chart draws, pressed as the map of a week presses it. */
+.nt-prog-row[data-on] {
+  border-color: var(--novatrail-skill-map-accent);
+  background: color-mix(
+    in srgb,
+    var(--novatrail-skill-map-accent) 10%,
+    var(--novatrail-skill-map-paper)
+  );
+}
+@container (min-width: 34rem) {
+  .nt-prog-row {
+    flex-direction: row;
+    align-items: center;
+    border-color: transparent;
+  }
+  .nt-prog-row[data-on] {
+    border-color: transparent;
+    background: color-mix(
+      in srgb,
+      var(--novatrail-skill-map-ink) 6%,
+      var(--novatrail-skill-map-paper)
+    );
+  }
+  .nt-prog-row-top {
+    flex: none;
+  }
+  .nt-prog-words {
+    display: block;
+    flex: none;
+    inline-size: 9.375rem;
+  }
+  .nt-prog-name {
+    display: block;
+  }
+}
+@media (width < 600px) {
+  .nt-prog {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .nt-prog-map,
+  .nt-prog-chart,
+  .nt-prog-bar {
+    flex: none;
+  }
+  .nt-prog-map {
+    background: transparent;
+  }
+  .nt-prog-map-head > .nt-prog-title {
+    color: var(--nt-text-muted);
+  }
+  .nt-prog-bar {
+    justify-content: flex-start;
+  }
+  .nt-prog-back {
+    margin-inline-start: auto;
+  }
+  .nt-prog-slider {
+    flex: 1 1 100%;
+  }
+  .nt-prog-names {
+    -webkit-line-clamp: 3;
+  }
+}
+@media (forced-colors: active) {
+  .nt-prog-card,
+  .nt-prog-row {
+    border: 1px solid CanvasText;
+  }
+}
+/*
+ * Portrait of the cognitive map (the mockup's `cog-portrait`): five indicators and nothing under
+ * them, from 600 as many to a row as fit 11rem wide — all five on the iPad —, below 600 two to a
+ * row, the first across. Each its name, its value with its words, a sparkline at its right and a
+ * line under them, its change in green for the better, grey as it was, brown of what is due; the
+ * sparklines each the colour of what it counts. On the card the lines' green, grey and brown hold
+ * 6.55, 5.07 and 6.80:1; the sparklines' green, blue, grey and orange 3.32, 4.70, 3.26 and 3.46:1,
+ * a graphic's 3:1. Each size runs from the phone's at 390 to the
+ * iPad's at 1194 by the width. A name or a value's words too long for the tile wrap, the tile
+ * growing: no word is cut.
+ */
+.nt-port-tiles {
+  --nt-port-sk: clamp(1.25rem, 0.4975vw + 18.06px, 1.5rem);
+  --nt-port-spark-w: clamp(3rem, 1.99vw + 40.24px, 4rem);
+  --nt-port-spark-h: clamp(1.25rem, 0.7463vw + 17.09px, 1.625rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-port-tile {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: clamp(6rem, 0.995vw + 92.12px, 6.5rem);
+  padding: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem) clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  border-radius: 1rem;
+  background: var(--nt-card);
+}
+.nt-port-name {
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-port-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+.nt-port-value {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.25rem;
+  min-inline-size: 0;
+  min-block-size: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  font-size: clamp(1.375rem, 0.4975vw + 20.06px, 1.625rem);
+  line-height: clamp(1.75rem, 0.4975vw + 26.06px, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.nt-port-unit {
+  color: var(--nt-text-muted);
+  font-size: clamp(0.75rem, 0.1244vw + 11.51px, 0.8125rem);
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.nt-port-spark {
+  flex: none;
+  inline-size: var(--nt-port-spark-w);
+  block-size: var(--nt-port-spark-h);
+}
+.nt-port-tile[data-kind="mastered"] .nt-port-spark > path {
+  stroke: #30a14e;
+}
+.nt-port-tile[data-kind="first-try"] .nt-port-spark > path,
+.nt-port-tile[data-kind="hint"] .nt-port-spark > path {
+  stroke: #0071e3;
+}
+.nt-port-tile[data-kind="practice"] .nt-port-spark > path {
+  stroke: #8e8e93;
+}
+.nt-port-tile[data-kind="due"] .nt-port-spark > path {
+  stroke: #c77700;
+}
+.nt-port-line {
+  margin-block-start: auto;
+  min-block-size: 1rem;
+  font-size: clamp(0.71875rem, 0.0622vw + 11.26px, 0.75rem);
+  line-height: 1rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-port-line[data-tone="flat"] {
+  color: #6e6e73;
+}
+.nt-port-line[data-tone="up"] {
+  color: #1e6b33;
+}
+.nt-port-line[data-tone="due"] {
+  color: #8a4b00;
+}
+.nt-port-sk-value {
+  margin-block-start: 0.25rem;
+}
+.nt-port-sk-line {
+  margin-block-start: 0.1875rem;
+}
+/* Not read: the tiles kept, unseen, so that the card over them is as large as their rows. */
+.nt-port-failed {
+  position: relative;
+}
+.nt-port-failed > .nt-port-tile {
+  visibility: hidden;
+}
+.nt-port-fail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  background: var(--nt-card);
+}
+@media (width < 600px) {
+  .nt-port-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nt-port-tiles > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (forced-colors: active) {
+  .nt-port-tile,
+  .nt-port-fail {
+    border: 1px solid CanvasText;
+  }
+  .nt-port-tile .nt-port-spark > path {
+    stroke: CanvasText;
+  }
+}
+/*
+ * Portrait's letter (the mockup's `cog-portrait-letter` states), under the indicators: one card, its
+ * head — the AI's mark, the title, Refresh —, the letter and the books beside it while the letter
+ * has 420 and the books 360, under it where both do not fit and below 600, the line of who wrote it,
+ * and at the card's bottom the one line of what Refresh cannot do now. The books' line between
+ * them, wrapped, goes out of the card by the clip, whose room of 10 above and below keeps the
+ * chips' targets whole and of 4 at the sides the focus ring. Chips: an area #0A3D7A on #E8F1FD,
+ * a skill mastered #1E6B33 on #E5F6E9, the hardest place #8A4B00 on #FFF2DE, any other #1D1D1F on
+ * #F2F2F7 — 9.40, 5.83, 6.16 and 15.08:1 —, each a target 44 high over the lines round it.
+ * The shapes of a writing take the letter's place, its lines as many as it takes, as high.
+ */
+.nt-port {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.625rem, 0.2488vw + 9.03px, 0.75rem);
+}
+.nt-letter {
+  --nt-letter-lh: clamp(1.4375rem, 0.1244vw + 22.51px, 1.5rem);
+  --nt-letter-act: clamp(8.75rem, 0.4975vw + 138.06px, 9rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
+  padding: clamp(0.875rem, 0.4975vw + 12.06px, 1.125rem) clamp(1rem, 0.7463vw + 13.09px, 1.375rem);
+}
+/* Refresh's target reaches 6 into the card's padding, the head with it. */
+.nt-letter-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2rem;
+  margin-inline-end: -0.375rem;
+}
+.nt-letter-ai {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(1.75rem, 0.2488vw + 27.03px, 1.875rem);
+  block-size: clamp(1.75rem, 0.2488vw + 27.03px, 1.875rem);
+  border-radius: clamp(0.5rem, 0.1244vw + 7.51px, 0.5625rem);
+  background: #f3ecfb;
+  color: #7a2ea8;
+}
+.nt-letter-ai > .nt-letter-ai-svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.nt-letter-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+/* Refresh: a pill of 32 in its target of 44. */
+button.nt-letter-refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 2.75rem;
+  margin-block: -0.375rem;
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: var(--nt-text);
+}
+.nt-letter-refresh > span {
+  display: inline-flex;
+  align-items: center;
+  block-size: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 1rem;
+  background: #f2f2f7;
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+button.nt-letter-refresh[aria-disabled="true"] {
+  cursor: default;
+}
+.nt-letter-refresh[aria-disabled="true"] > span {
+  color: #636366;
+}
+.nt-letter-clip {
+  margin: -0.625rem -0.25rem;
+  padding: 0.625rem 0.25rem;
+  overflow: hidden;
+}
+.nt-letter-body {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 1.125rem;
+  margin-inline-start: -1.8125rem;
+}
+.nt-letter-text {
+  display: flex;
+  flex: 999 1 26.25rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 0 1.75rem 0 1.8125rem;
+}
+.nt-letter-p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: var(--nt-letter-lh);
+}
+/* A name in the letter: a chip on its line, its target 44 high across the lines above and below. */
+button.nt-letter-chip {
+  position: relative;
+  display: inline;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0.0625rem 0.4375rem;
+  border: 0;
+  border-radius: 0.4375rem;
+  background: #f2f2f7;
+  color: #1d1d1f;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
+}
+button.nt-letter-chip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 2.75rem;
+  margin-block-start: -1.375rem;
+}
+button.nt-letter-chip[data-tone="area"] {
+  background: #e8f1fd;
+  color: #0a3d7a;
+}
+button.nt-letter-chip[data-tone="ok"] {
+  background: #e5f6e9;
+  color: #1e6b33;
+}
+button.nt-letter-chip[data-tone="hard"] {
+  background: #fff2de;
+  color: #8a4b00;
+}
+.nt-letter-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+button.nt-letter-act {
+  block-size: 2.75rem;
+  padding: 0 clamp(0.875rem, 0.2488vw + 13.03px, 1rem);
+  border: 0;
+  border-radius: 1.375rem;
+  background: #e8f1fd;
+  color: #0066cc;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.nt-letter-act-sk {
+  max-inline-size: 100%;
+}
+.nt-letter-books {
+  display: flex;
+  flex: 1 1 22.5rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-inline-start: 1.75rem;
+  border-inline-start: 1px solid #f2f2f7;
+}
+.nt-letter-books-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-letter-book {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.nt-letter-cover {
+  flex: none;
+  inline-size: 1.875rem;
+  block-size: 2.5rem;
+  border-radius: 0.1875rem 0.375rem 0.375rem 0.1875rem;
+  box-shadow: inset 3px 0 0 rgb(0 0 0 / 8%);
+}
+.nt-letter-book-w {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.1875rem;
+}
+.nt-letter-book-t {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-letter-book-a {
+  color: var(--nt-text-muted);
+}
+.nt-letter-book-why {
+  display: block;
+  color: #3a3a3c;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.nt-letter-books-note {
+  margin: auto 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-line {
+  display: flex;
+  align-items: center;
+  block-size: var(--nt-letter-lh);
+}
+.nt-letter-book-line {
+  block-size: 1.1875rem;
+}
+.nt-letter-why-line {
+  block-size: 1.125rem;
+}
+.nt-letter-foot {
+  min-block-size: 1.0625rem;
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-foot-line {
+  block-size: 1.0625rem;
+}
+button.nt-letter-wrong {
+  position: relative;
+  display: inline;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #0066cc;
+  font-size: 0.75rem;
+}
+/* The form of the report opens from the link, inside the line: it takes the body's words, not the line's. */
+.nt-letter-foot > dialog.nt-pop {
+  color: var(--nt-text);
+  font-size: var(--nt-size-body);
+  line-height: 1.5;
+}
+button.nt-letter-wrong::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: 2.75rem;
+  margin-block-start: -1.375rem;
+}
+/* What Refresh cannot do now, 4 under the line of who wrote it; a failure with Try again a gap under it, clear of that line's target. */
+.nt-letter-why {
+  margin: clamp(-0.625rem, -0.2488vw - 7.03px, -0.5rem) 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+}
+.nt-letter-fail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.nt-letter-fail > .nt-error {
+  margin: 0;
+  color: #d70015;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nt-letter-fail > button {
+  position: relative;
+  flex: none;
+  block-size: 2.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
+}
+/* A card in the letter's place, as large as "No portrait yet". */
+.nt-letter-empty {
+  flex: none;
+  min-block-size: clamp(16.25rem, 4.9751vw + 240.6px, 18.75rem);
+}
+.nt-letter-empty .nt-cog-empty-icon > .nt-letter-ai-svg {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+@media (width < 600px) {
+  .nt-letter-body {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    row-gap: 1rem;
+    margin-inline-start: 0;
+  }
+  .nt-letter-text {
+    flex: none;
+    padding: 0;
+  }
+  .nt-letter-books {
+    flex: none;
+    padding: 1rem 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid #f2f2f7;
+  }
+}
+@media (forced-colors: active) {
+  button.nt-letter-chip,
+  .nt-letter-refresh > span {
+    border: 1px solid CanvasText;
+  }
+}
 @media (forced-colors: active) {
   .nt-cog-tab[aria-selected="true"] > .nt-cog-tab-face {
     outline: 2px solid CanvasText;
   }
-  .nt-cog-mark > .nt-cog-dot,
-  .nt-cog-mark[data-mark="goal-skill"] {
+  .nt-cog-mark > .nt-cog-dot {
     border: 1px solid CanvasText;
   }
 }

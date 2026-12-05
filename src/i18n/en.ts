@@ -404,7 +404,7 @@ export const en = {
   "skillmap.module": "Module: {module}",
   /** The profile's menu: whose profile it is. */
   "learner.yours": "Your profile",
-  /** The notifications at the top right: nothing sends one yet. */
+  /** The notifications at the top right, inside the app alone. */
   "bell.title": "Notifications",
   "bell.none": "Nothing new yet",
   "bell.later": "Notifications will appear here",
@@ -416,6 +416,11 @@ export const en = {
   "bell.next-until": "Until then, version {version} is in force.",
   "bell.next-storage":
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
+  /** A notice of the end of the profile's goal, by its area's title, and its way to the map. */
+  "bell.goal-reached": "Goal “{area}” reached",
+  "bell.goal-month": "Goal “{area}” removed: a month passed",
+  "bell.goal-removed": "Goal “{area}” removed",
+  "bell.goal-open": "Open the cognitive map",
   /** The tooltip of the tutor's button at the top right of Home, shut until the tutor comes there. */
   "tutor-home.later": "Tutor — comes later",
   /** The heading of the learner's home: the modules connected to the profile. */
@@ -728,8 +733,6 @@ export const en = {
   /** "Unknown" and "Skills from other modules" are skill-map's own words on the map. */
   "skillmap.offered-text":
     "This subject builds on skills from other modules that are Unknown on the map. These modules teach them",
-  /** While the choice of a skill pressed on the map is under way: another press waits for it. */
-  "skillmap.choosing": "Opening what's next…",
   /** A module of those connected from the map: its card says so in place of its button. */
   "skillmap.connected": "Connected: it is on Home now",
   /**
@@ -753,8 +756,8 @@ export const en = {
   "task.home": "Back to Home",
   /** Back from a task the cognitive map began: it leads to the map. */
   "task.map": "Back to the map",
-  /** The item of the goal for the tutor a task leads to, after "Task of the module". */
-  "task.goal-sign": "Goal {n} · {item}",
+  /** The goal for the tutor a task leads to, its area, after "Task of the module". */
+  "task.goal-sign": "To the goal · {area}",
   /** Why the task is over, below "This task is already over". */
   "task.closed-correct": "It was answered correctly",
   "task.closed-solution-shown": "Its solution was shown",
@@ -875,14 +878,12 @@ export const en = {
   "next.leave-line": "The task you began closes, and you can't go back to it",
   "next.leave-start": "Start",
   /**
-   * The cognitive map (its heading is the place's name): the name of its tabs and each tab, the
-   * two that come later shut with "Soon".
+   * The cognitive map (its heading is the place's name): the name of its tabs and each tab.
    */
   "cognitive.tabs": "The map's view",
   "cognitive.tab-skills": "Skills",
   "cognitive.tab-progress": "Progress",
   "cognitive.tab-portrait": "Portrait",
-  "cognitive.soon": "Soon",
   /**
    * The line under the heading, its parts joined by " · ": the skills with a verdict mastered of
    * all of them, those mastered this month, those whose review is due.
@@ -892,23 +893,94 @@ export const en = {
   "cognitive.due": plural({ one: "{count} due for review", other: "{count} due for review" }),
   /**
    * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
-   * button shows (WCAG 2.5.3); then the marks after the states of the skills.
+   * button shows (WCAG 2.5.3). Off Skills, after the states of the skills, the mark of the area in
+   * the goal. On Skills: the level and its band, the words' thresholds, the tick of a month ago, a
+   * pale part of a module, and each tag — its word, then what it means.
    */
   "cognitive.legend": "What the colours and marks mean",
   "cognitive.legend-open": "What do the colours and marks mean?",
-  "cognitive.legend-goal-area": "An area in the goal, and its place",
-  "cognitive.legend-goal-skill": "A skill in the goal",
-  "cognitive.legend-path": "To master on the way to the goal",
-  "cognitive.legend-anchor": "An anchor skill, shared by subjects",
-  "cognitive.legend-gap": "A gap — the next tier: the skills after it build on those before",
-  /** The key under the map: its name and each mark's word. */
-  "cognitive.key": "Key",
-  "cognitive.key-skill": "a skill",
-  "cognitive.key-gap": "a gap — the next tier",
-  "cognitive.key-goal-area": "an area in the goal",
-  "cognitive.key-goal-skill": "a skill in the goal",
-  "cognitive.key-path": "the path to the goal",
-  "cognitive.key-anchor": "an anchor skill",
+  "cognitive.legend-goal-area": "The area in the goal",
+  "cognitive.legend-level": "The level, 0 to 100, and how sure it is: the light band",
+  "cognitive.legend-words":
+    "confident from {confident} · good from {good} · developing from {developing} · taking shape below",
+  "cognitive.legend-ago": "The level a month ago",
+  "cognitive.legend-pale": "A pale part: a module with fewer than {count} tasks yet",
+  "cognitive.tag-few-alone": "few data",
+  "cognitive.legend-tag-goal": "the area the tutor leads to for a month",
+  "cognitive.legend-tag-few": "fewer than {count} tasks: the level may still move",
+  "cognitive.legend-tag-new": "no level a month ago yet",
+  "cognitive.legend-tag-strength": "the highest of the abilities with enough tasks",
+  "cognitive.legend-tag-room": "the lowest of them",
+  /**
+   * Skills, the profile of abilities: the card's name; the line under the heading, its parts joined
+   * by " · " — the abilities shown and the modules chosen, of all the modules where some are left
+   * out, the tasks, the skills mastered of all of them —; the heads of the columns; a level's
+   * words; a level of 100; the tags of a row; its change over the month, where it has a level a
+   * month ago; the areas the modules chosen give no task, and those no module gives any yet.
+   */
+  "cognitive.abilities": "Abilities",
+  "cognitive.profile-abilities": plural({ one: "{count} ability", other: "{count} abilities" }),
+  "cognitive.profile-modules": plural({
+    one: "across {count} module",
+    other: "across {count} modules",
+  }),
+  "cognitive.profile-modules-of": plural({
+    one: "across {count} module of {all}",
+    other: "across {count} modules of {all}",
+  }),
+  "cognitive.profile-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "cognitive.profile-mastered": plural({
+    one: "{mastered} of {count} skill mastered",
+    other: "{mastered} of {count} skills mastered",
+  }),
+  "cognitive.ab-head": "Ability",
+  "cognitive.level-head": "Level",
+  "cognitive.month-ago": "a month ago",
+  "cognitive.month-head": "This month",
+  "cognitive.from-head": "By module, in tasks",
+  "cognitive.skills-head": "Skills",
+  "cognitive.word-confident": "confident",
+  "cognitive.word-good": "good",
+  "cognitive.word-developing": "developing",
+  "cognitive.word-shaping": "taking shape",
+  "cognitive.of-100": "{level} of 100",
+  "cognitive.tag-goal": "★ the tutor’s goal",
+  "cognitive.tag-few": plural({
+    one: "few data — {count} task",
+    other: "few data — {count} tasks",
+  }),
+  "cognitive.tag-new": "new ability",
+  "cognitive.tag-strength": "strength",
+  "cognitive.tag-room": "room to grow",
+  "cognitive.change-first": "first time",
+  "cognitive.change-same": "no change",
+  "cognitive.gone": "No tasks in the chosen modules: {areas}.",
+  "cognitive.gone-all": "No tasks yet: {areas}.",
+  /**
+   * The filter of modules: its button with all of them and how many, with some of them; the list's
+   * name; its first item.
+   */
+  "cognitive.filter-all": "All modules · {count}",
+  "cognitive.filter-some": "Modules: {count} of {all}",
+  "cognitive.filter-title": "Modules",
+  "cognitive.filter-all-item": "All modules",
+  /**
+   * An ability's window: its line — the level a month ago, the tasks it is over —; its level by
+   * module, a module with few tasks so; the shares of its tasks right at the first try and with a
+   * hint; its strongest and hardest skill; the button of its skills, mastered of all.
+   */
+  "cognitive.ab-ago": "a month ago {level}",
+  "cognitive.ab-over": plural({ one: "over {count} task", other: "over {count} tasks" }),
+  "cognitive.by-module": "By module",
+  "cognitive.few-tasks": "few tasks",
+  "cognitive.first-try": "Right at the first try",
+  "cognitive.hinted": "Needed a hint",
+  "cognitive.strongest": "Strongest:",
+  "cognitive.hardest": "Hardest:",
+  "cognitive.ab-skills": "Skills: {mastered} of {count}",
+  /** An ability's skills: the sheet's line, a module's count. */
+  "cognitive.sheet-mastered": "Skills: {mastered} of {count} mastered",
+  "cognitive.module-count": "{mastered} of {count}",
   /** The map of a profile with no subject connected, and the way to Subjects. */
   "cognitive.empty-title": "No subjects yet",
   "cognitive.empty-text":
@@ -919,87 +991,240 @@ export const en = {
   "cognitive.none-text":
     "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
   /**
-   * The goal for the tutor over the map: its name, an item's number for a screen reader, how far an
-   * area or a skill is, why an item leads to no skill now, the line with no goal, the button that
-   * opens the sheet, and on the phone the first skill toward the goal.
+   * The goal for the tutor over the map: its name, the day its month ends, {day} "3 January", the
+   * line with no goal, Remove the goal, and on the phone the first skill toward the goal.
    */
   "cognitive.goal": "Goal for the tutor",
-  "cognitive.goal-item": "Goal {n}",
-  "cognitive.goal-of": "{mastered} of {graded}",
-  "cognitive.goal-steps": plural({ one: "{count} step", other: "{count} steps" }),
-  "cognitive.goal-no-skill": "{cause} · no skill now",
-  "cognitive.cause-mastered": "mastered",
-  "cognitive.cause-all-mastered": "all mastered",
-  "cognitive.cause-needs-tutor": "needs the tutor",
-  "cognitive.cause-out-of-reach": "nothing within reach",
+  "cognitive.goal-until": "until {day}",
   "cognitive.goal-none": "No goal — the tutor leads every subject evenly",
-  "cognitive.goal-change": "Change",
-  "cognitive.goal-set": "Set a goal",
+  "cognitive.goal-remove": "Remove the goal",
+  /**
+   * An ability's window: its ability made the goal, with none or in place of another; or why it
+   * cannot be, the goal on it ending at once.
+   */
+  "cognitive.goal-set": "★ Make it the goal",
+  "cognitive.goal-instead": "★ Make it the goal instead",
+  "cognitive.goal-confident": "Confident already: a goal here would be reached at once",
+  "cognitive.goal-none-left": "Nothing left to learn here: a goal here would be reached at once",
   "cognitive.next": "Next:",
   "cognitive.next-even": "Every subject evenly",
   "cognitive.next-failed": "not loaded",
+  /** The phone card's Next with a goal whose preview is empty. */
+  "cognitive.next-goal-nothing": "nothing toward the goal now",
   /**
    * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
    * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
    */
   "cognitive.next-button": "Next",
   "cognitive.next-title": "Next from the tutor",
-  "cognitive.next-by": "By the goal: {items}",
+  "cognitive.next-by": "The tutor will start with these, toward the goal “{area}”",
   "cognitive.next-nothing": "No skill leads to the goal now: the tutor leads every subject evenly",
   "cognitive.next-start": "Start",
   "cognitive.next-note-goal":
     "Start chooses across all subjects and may begin with another skill. Reviews and probes come in their own time",
   "cognitive.next-note-even":
     "Start chooses across all subjects. Reviews and probes come in their own time",
-  /** A change of the goal from a skill's window that did not go through, over the map. */
+  /** A change of the goal that did not go through, over the map, and its wait. */
   "cognitive.goal-failed": "The goal was not saved",
   "cognitive.goal-saving": "Saving the goal…",
-  /**
-   * The goal's sheet: what it is for; the items of the draft, each its kind and how far, the buttons
-   * of its row and why it leads to no skill now; the areas as toggles; the search of a skill and
-   * what it found; the preview of the draft; Remove goal.
-   */
-  "cognitive.sheet-sub":
-    "What to develop first: up to three items, areas or skills. The higher, the more it counts",
-  "cognitive.sheet-count": "In the goal · {count} of 3",
-  "cognitive.sheet-empty":
-    "Empty — the tutor leads every subject evenly. Choose an area or a skill below",
-  "cognitive.sheet-area": "Area · {mastered} of {graded} mastered",
-  "cognitive.sheet-skill": "Skill · {area} · {how}",
-  "cognitive.sheet-skill-alone": "Skill · {how}",
-  "cognitive.steps-to": plural({ one: "{count} step to it", other: "{count} steps to it" }),
-  "cognitive.sheet-why": "Leads to no skill now: its turn goes to the next item",
-  "cognitive.goal-up": "Move up",
-  "cognitive.goal-down": "Move down",
-  "cognitive.goal-remove": "Remove from the goal",
-  "cognitive.sheet-areas": "Areas",
-  "cognitive.area-mastered": "mastered",
-  "cognitive.sheet-search": "A skill ★",
-  "cognitive.sheet-search-hint": "Find a skill, such as “fractions”",
-  "cognitive.found-examples": "For example — a few steps from what is mastered",
-  "cognitive.found-found": "Found",
-  "cognitive.found-nothing": "Nothing found",
-  "cognitive.found-in-goal": "Already in the goal",
-  "cognitive.found-mastered": "Mastered already",
-  "cognitive.found-needs-tutor": "Needs the tutor: no goal",
-  "cognitive.found-by-criteria": "Feedback by criteria: no goal",
-  "cognitive.found-not-assessed": "Not assessed: no goal",
-  "cognitive.offer": "{area} · {how}",
-  "cognitive.add": "Add",
-  "cognitive.add-label": "Add the skill “{skill}” to the goal",
-  "cognitive.preview": "The tutor will start with",
-  "cognitive.preview-sub": "Changes as you choose",
-  "cognitive.preview-item": "Goal {n} · {module}",
-  "cognitive.preview-empty":
-    "With no goal the tutor leads every subject evenly: no skill comes first",
-  "cognitive.preview-nothing":
-    "No skill leads to this goal now: the tutor will lead every subject evenly",
-  "cognitive.preview-skip-one": "Goal {n} leads to no skill now: its turn goes to the next item",
-  "cognitive.preview-skip-many":
-    "Goals {items} lead to no skill now: their turns go to the next item",
+  /** Under the preview of the goal in Next: the engine's rule of the goal. */
   "cognitive.turns":
     "Two tasks of three lead to the goal, the third goes to the subjects in turn; a subject new to the profile first finds its level",
-  "cognitive.remove-goal": "Remove goal",
+  /**
+   * Progress, the history of the map: the week bar — its name; Play, Pause while it plays; a week
+   * back and forward, buttons without a caption; the slider's label and what it reads out, of the
+   * weeks the history has; the week's title, the current one "now"; what the week gave, or that it
+   * gave nothing —, the chart's title, the map's card — its title read out while the history is
+   * worked out, and on the phone what a row does —, the wait, and a profile younger than a week.
+   */
+  "cognitive.week-bar": "Week",
+  "cognitive.play": "Play by week",
+  "cognitive.pause": "Pause",
+  "cognitive.week-back": "A week back",
+  "cognitive.week-forward": "A week forward",
+  "cognitive.week-of": "Week {n} of {count}",
+  "cognitive.week-text": "Week {n} of {count}, from {date}",
+  "cognitive.week-from": "Week from {date}",
+  "cognitive.week-now": "Week from {date} — now",
+  "cognitive.week-gain": "+{count} this week",
+  "cognitive.week-quiet": "Nothing new this week",
+  "cognitive.chart": "Skills mastered",
+  /** The chart's key: the line of the whole map. */
+  "cognitive.chart-all": "All",
+  /** The chart's key: the grey lines of the areas not chosen. */
+  "cognitive.chart-others": "Other areas",
+  /** The chart's key: the dashed line of the week the goal was set in. */
+  "cognitive.chart-goal-set": "A goal set",
+  /** Under the chart: the week chosen's skills mastered, {mastered} of {count}, and {inArea} in the area chosen. */
+  "cognitive.chart-week": plural({
+    one: "By this week, {mastered} of {count} skill mastered; in “{area}”, {inArea}.",
+    other: "By this week, {mastered} of {count} skills mastered; in “{area}”, {inArea}.",
+  }),
+  /** The same for a map with no area. */
+  "cognitive.chart-week-all": plural({
+    one: "By this week, {mastered} of {count} skill mastered.",
+    other: "By this week, {mastered} of {count} skills mastered.",
+  }),
+  /**
+   * The chart's name for a screen reader: its weeks, from the Monday {first} to the Monday {last},
+   * where the whole map's line starts and ends, and the area's.
+   */
+  "cognitive.chart-span":
+    "Skills mastered by week, from {first} to {last}: the whole map from {from} to {to}, “{area}” from {areaFrom} to {areaTo}.",
+  /** The same for a map with no area. */
+  "cognitive.chart-span-all":
+    "Skills mastered by week, from {first} to {last}: the whole map from {from} to {to}.",
+  /** The same, the mark of the goal, set in a week. */
+  "cognitive.chart-goal": "The goal set in the week from {date}.",
+  /** The same, the week chosen, whose counts the line under the chart gives. */
+  "cognitive.chart-chosen": "The week from {date} chosen.",
+  /** What the goal, an area, did: set in the current week. */
+  "cognitive.goal-now": "“{area}” is the goal from this week.",
+  /** The same, set in the week from {date}: {gained}, "+4", the skills of the area mastered since. */
+  "cognitive.goal-since": plural({
+    one: "“{area}” is the goal since {date}: {gained} skill in it.",
+    other: "“{area}” is the goal since {date}: {gained} skills in it.",
+  }),
+  /** After it: {before}, "+1", the skills of the area mastered in the {count} weeks before. */
+  "cognitive.goal-before": plural({
+    one: "In the week before, {before}.",
+    other: "In the {count} weeks before, {before}.",
+  }),
+  /**
+   * The same, set before the history tells what the area gained: {gained} in the weeks it tells
+   * of, {weeks}, "the last 11 weeks".
+   */
+  "cognitive.goal-long": plural({
+    one: "“{area}” is the goal since {date}: {gained} skill in it in {weeks}.",
+    other: "“{area}” is the goal since {date}: {gained} skills in it in {weeks}.",
+  }),
+  /** The weeks of the line above: of a history of twelve at most, so 11 at most. */
+  "cognitive.goal-weeks": plural({ one: "the last week", other: "the last {count} weeks" }),
+  "cognitive.week-map": "The map in the week chosen",
+  "cognitive.week-areas": "Areas — tap one to show it on the chart",
+  "cognitive.history": "History",
+  "cognitive.history-loading": "Working out the history",
+  "cognitive.history-none-title": "No history yet",
+  "cognitive.history-none-text":
+    "The history shows the map week by week once the profile is a week old: each Monday it adds the week before. Until then, Skills shows the map as it stands.",
+  "cognitive.history-open": "Open Skills",
+  /**
+   * Portrait: the name of its indicators, the wait, and each indicator's name — its value, its
+   * words after it and its line under it follow.
+   */
+  "cognitive.portrait": "Indicators",
+  "cognitive.portrait-loading": "Reading the portrait",
+  "cognitive.ind-mastered": "Skills mastered",
+  "cognitive.ind-first-try": "Right at the first try",
+  "cognitive.ind-hint": "Needed a hint",
+  "cognitive.ind-practice": "Practice",
+  "cognitive.ind-due": "Due for review",
+  /** After the skills mastered, 23: of the skills of the map that can be mastered. */
+  "cognitive.ind-of": "of {graded}",
+  /** The change over the month, {change} with its sign: "+4", "−1". */
+  "cognitive.ind-change": "{change} this month",
+  /** The same of a share in percent, {change} with its sign, {count} its size. */
+  "cognitive.ind-points": plural({
+    one: "{change} point this month",
+    other: "{change} points this month",
+  }),
+  /** After the hints, 1 (or 0): in {count} tasks. */
+  "cognitive.ind-in-tasks": plural({ one: "in {count} task", other: "in {count} tasks" }),
+  /** The hints a month before: "was 1 in 4". */
+  "cognitive.ind-was": "was {hinted} in {of}",
+  /** After the days of practice, 4. */
+  "cognitive.ind-days-week": plural({ one: "day a week", other: "days a week" }),
+  /** The same while the profile is younger than a week: the days themselves. */
+  "cognitive.ind-days-now": plural({ one: "day this week", other: "days this week" }),
+  /** Under the days: the minutes of practice on each day practised. */
+  "cognitive.ind-minutes": plural({
+    one: "about {count} minute a day",
+    other: "about {count} minutes a day",
+  }),
+  /** After the skills due for review, 5. */
+  "cognitive.ind-skills": plural({ one: "skill", other: "skills" }),
+  /** Under them: since the one practised longest ago was practised. */
+  "cognitive.ind-longest": plural({
+    one: "the longest for {count} week",
+    other: "the longest for {count} weeks",
+  }),
+  "cognitive.ind-none-due": "none due yet",
+  /** In place of the change, for a profile younger than the month: the day it was created on. */
+  "cognitive.ind-since": "since {date}",
+  /** The same for a profile younger than a week. */
+  "cognitive.ind-first-week": "in the first week",
+  /** In place of a share of the tasks, while there was none. */
+  "cognitive.ind-no-tasks": "no tasks yet",
+  /** An indicator for a screen reader: its name, its value with its words, and its line. */
+  "cognitive.ind-said": "{name}: {value}, {line}",
+  /** The same with no line. */
+  "cognitive.ind-said-alone": "{name}: {value}",
+  /**
+   * Portrait's letter, which its adult reader alone sees: its title, with the month it was written
+   * in by the device's clock, "December"; its button; the lines while it is written, {month} the
+   * month now.
+   */
+  "cognitive.letter": "The tutor's letter",
+  "cognitive.letter-month": "The tutor's letter · {month}",
+  "cognitive.letter-refresh": "Refresh",
+  "cognitive.letter-writing-month": "The tutor is writing {month}'s letter…",
+  "cognitive.letter-writing": "The tutor is writing the letter anew…",
+  /**
+   * The line under the letter, "something is wrong here" after it: {date} the day it was written,
+   * "1 December"; {tasks} and {essays} the phrases below. With no essay, the line without them.
+   */
+  "cognitive.letter-by": "Written by AI on {date}, from {tasks} and {essays} · may be wrong — ",
+  "cognitive.letter-by-tasks": "Written by AI on {date}, from {tasks} · may be wrong — ",
+  "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
+  "cognitive.letter-essays": plural({ one: "{count} essay", other: "{count} essays" }),
+  "cognitive.letter-wrong": "something is wrong here",
+  /** In place of "something is wrong here" once the letter is reported. */
+  "cognitive.letter-reported": "thank you: the report is sent",
+  /** The books beside the letter, and where they come from. */
+  "cognitive.letter-books": "Read together",
+  "cognitive.letter-books-note":
+    "The books come from the lists the subjects' authors attached; the tutor only picks from them and says why.",
+  /** The letter's action: the skills due. */
+  "cognitive.letter-review": plural({
+    one: "Review {count} skill",
+    other: "Review {count} skills",
+  }),
+  /** Why Refresh is shut, under the letter, by the cause; the quota with when it comes back. */
+  "cognitive.letter-shut-portrait": "Refresh needs 10 tasks in the last 4 weeks",
+  "cognitive.letter-shut-quota": "Today's tutor time is used up: Refresh opens on {date} at {time}",
+  "cognitive.letter-shut-quota-today":
+    "Today's tutor time is used up: Refresh opens today at {time}",
+  "cognitive.letter-shut-quota-tomorrow":
+    "Today's tutor time is used up: Refresh opens tomorrow at {time}",
+  "cognitive.letter-shut-quota-undated":
+    "Today's tutor time is used up: Refresh opens once it comes back",
+  "cognitive.letter-shut-limit":
+    "The tutor's AI is closed on the platform for now: Refresh opens once it is back",
+  "cognitive.letter-shut-admit":
+    "The tutor's AI is not open for this profile: the letter stays as it is",
+  "cognitive.letter-shut-tasks":
+    "No new tasks since this letter: Refresh opens once a new task is done",
+  "cognitive.letter-shut-today": "The letter was written today: Refresh opens again tomorrow",
+  /** No letter written yet and the tutor's AI closed: the card in its place, its words by the cause. */
+  "cognitive.letter-no-ai": "The letter needs the tutor's AI",
+  "cognitive.letter-no-ai-what":
+    "The tutor writes this letter with AI once a month, from the tasks of the last 28 days.",
+  "cognitive.letter-no-ai-quota":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, on {date} at {time}.",
+  "cognitive.letter-no-ai-quota-today":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, today at {time}.",
+  "cognitive.letter-no-ai-quota-tomorrow":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back, tomorrow at {time}.",
+  "cognitive.letter-no-ai-quota-undated":
+    "Today's tutor time is used up: the letter is written when the portrait is opened after it comes back.",
+  "cognitive.letter-no-ai-limit":
+    "The tutor's AI is closed on the platform for now: the letter is written when the portrait is opened after it is back.",
+  "cognitive.letter-no-ai-admit":
+    "The tutor's AI is not open for this profile, so no letter is written.",
+  /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
+  "cognitive.letter-none": "No portrait yet",
+  "cognitive.letter-none-text":
+    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read together. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */
@@ -1332,6 +1557,8 @@ export const en = {
   /** The answer of api; {date} is the day the operator reviews it by. */
   "report.sent": "Thank you: the report is sent. It will be reviewed by {date}",
   "report.sent-undated": "Thank you: the report is sent",
+  /** The wait after Send, once it passes 0.3 s. */
+  "report.sending": "Sending the report…",
   /**
    * Under "Open camera" on the card of a task from paper and on the camera's screen: a name on the
    * page would go to the AI with its photo.

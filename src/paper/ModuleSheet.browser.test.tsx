@@ -7,10 +7,9 @@
 // module's own hint, no question field but in grown-up mode, and grown-up mode on its attempt; an
 // essay on a lined sheet, its strokes by SubmitEssay, its feedback in the panel, Done with the
 // criteria of its rubric and Next task; a task begun on the cognitive map, its way back to the map,
-// Next task across the modules and the goal's item on its heading — with api on connect-es's
+// Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
-import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -28,7 +27,6 @@ import {
 import {
   Cause,
   ChoiceKind,
-  type GoalItem,
   LimitCause,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -43,19 +41,17 @@ import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progre
 import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
-import { areaItem } from "../cognitive/goal.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
@@ -174,22 +170,8 @@ interface Setup {
   readonly language?: Language;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
-  /** The goal for the tutor of the learner's profile, as the session holds it; with none, no session. */
-  readonly goal?: readonly GoalItem[];
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
-}
-
-/** The session of the learner whose profile has the goal given. */
-function sessionOf(goal: readonly GoalItem[]) {
-  return {
-    learner: create(ProfileSchema, { profileId: "p1", owner: true, goal: { items: [...goal] } }),
-    switchLearner: () => {},
-    signOut: () => {},
-    openLegal: () => {},
-    onSaved: () => {},
-    onFailed: () => {},
-  };
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
@@ -405,11 +387,7 @@ async function renderSheet(setup: Setup = {}) {
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
             {setup.undrawn ? <Pressed /> : null}
-            {setup.goal === undefined ? (
-              taskOf()
-            ) : (
-              <LearnerProvider value={sessionOf(setup.goal)}>{taskOf()}</LearnerProvider>
-            )}
+            {taskOf()}
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
@@ -1208,33 +1186,31 @@ function solvedWith(next?: MessageInitShape<typeof SubmitWorkResponseSchema>["ne
   });
 }
 
-it("names on its heading the item of the goal it leads to, by its number in the goal now", async () => {
+it("names on its heading the area of the goal its choice led to", async () => {
   await renderSheet({
     kept: { origin: { map: true, across: true, goal: { kind: "area", value: "logic" } } },
-    goal: [areaItem("numbers"), areaItem("logic")],
   });
   expect(
     screen.getByRole("heading", {
       level: 1,
-      name: "Task of the module · Goal 2 · Logic and reasoning",
+      name: "Task of the module · To the goal · Logic and reasoning",
     }),
   ).toBeInTheDocument();
-  expect(sheet().paper?.goal).toBe("Goal 2 · Logic and reasoning");
+  expect(sheet().paper?.goal).toBe("To the goal · Logic and reasoning");
 });
 
-it("names the item alone once the goal holds it no more", async () => {
+it("names no goal on a task its choice led to a skill, as an older device keeps it", async () => {
   await renderSheet({
-    kept: { origin: { map: true, across: true, goal: { kind: "area", value: "logic" } } },
-    goal: [areaItem("numbers")],
+    kept: {
+      origin: { map: true, across: true, goal: { kind: "skill", value: `${MODULE}/skill/months` } },
+    },
   });
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Task of the module · Logic and reasoning" }),
-  ).toBeInTheDocument();
-  expect(sheet().paper?.goal).toBe("Logic and reasoning");
+  expect(screen.getByRole("heading", { level: 1, name: "Task of the module" })).toBeInTheDocument();
+  expect(sheet().paper?.goal).toBeUndefined();
 });
 
-it("names no item on a task its choice did not lead to the goal, and goes Back Home", async () => {
-  await renderSheet({ goal: [areaItem("logic")] });
+it("names no goal on a task its choice did not lead to the goal, and goes Back Home", async () => {
+  await renderSheet({});
   expect(screen.getByRole("heading", { level: 1, name: "Task of the module" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Back to Home" })).toBeVisible();
   expect(sheet().paper?.goal).toBeUndefined();
@@ -1281,7 +1257,7 @@ it("asks in the module once a skill is chosen in the pill, and keeps that on the
   expect(chosen[0]?.moduleId).toBe(MODULE);
 });
 
-it("begins the next task as begun from where this one was, toward the item its choice names", async () => {
+it("begins the next task as begun from where this one was, toward the area its choice names", async () => {
   const { begun } = await renderSheet({
     kept: { origin: { map: true, across: true } },
     answer: solvedWith({
@@ -1290,7 +1266,7 @@ it("begins the next task as begun from where this one was, toward the item its c
         value: {
           kind: ChoiceKind.TASK,
           choiceId: "choice-2",
-          goalItem: { item: { case: "skill", value: `${MODULE}/skill/months` } },
+          goalItem: { item: { case: "area", value: "logic" } },
         },
       },
     }),
@@ -1304,6 +1280,6 @@ it("begins the next task as begun from where this one was, toward the item its c
     .toEqual({
       map: true,
       across: true,
-      goal: { kind: "skill", value: `${MODULE}/skill/months`, title: "Months" },
+      goal: { kind: "area", value: "logic" },
     });
 });

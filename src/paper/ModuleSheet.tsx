@@ -7,15 +7,14 @@
 // it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
-// leads Back to the map, and one chosen toward the goal for the tutor has the words of its item,
-// "Goal 1 · Logic and reasoning", the item alone once the goal holds it no more. An essay, a task
+// leads Back to the map, and one chosen toward the goal for the tutor has the words of its area,
+// "To the goal · Logic and reasoning". An essay, a task
 // with a rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLearner } from "../account/AccountGate.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
@@ -91,18 +90,14 @@ export function ModuleSheet({
 }) {
   const api = useApi();
   const holder = useKeyHolder();
-  const { files, views } = usePackages();
+  const { files } = usePackages();
   const { language, words } = useLanguage();
   const works = useWorks(profileId);
   const engine = useEngine(profileId, device);
   const modules = useModules(profileId, false);
   const { task, manifest, profile, origin } = opened;
   const moduleId = manifest?.id;
-  const goal = useLearner()?.learner.goal?.items;
-  const sign = useMemo(
-    () => goalSign(origin?.goal, goal ?? [], words, language),
-    [origin, goal, words, language],
-  );
+  const sign = useMemo(() => goalSign(origin?.goal, words, language), [origin, words, language]);
   // How the task began as it goes on now: across all the modules until a task skill is chosen.
   const began = useRef(origin);
   const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
@@ -236,35 +231,18 @@ export function ModuleSheet({
     [device, profileId, profile, works, onAttempt],
   );
 
-  const connected = modules.connected;
   /**
    * How the next task begins: from where this one did, across the modules while this one goes so,
-   * and toward the item its choice names — a skill's title this task's own, else its module's graph's.
+   * and toward the goal's area its choice names.
    */
-  const onward = useCallback(
-    async (given: EngineChoice): Promise<AttemptOrigin> => {
-      const item = given.goalItem?.item;
-      let title: string | undefined;
-      if (item?.case === "skill") {
-        const skill = item.value;
-        if (origin?.goal?.value === skill) title = origin.goal.title;
-        const card = connected
-          ?.filter((each) => skill.startsWith(`${each.moduleId}/skill/`))
-          .sort((a, b) => b.moduleId.length - a.moduleId.length)[0];
-        if (title === undefined && card?.digest !== undefined) {
-          const graph = await views.get(card.digest, "skill-graph").catch(() => undefined);
-          title = graph?.view.skills[skill.slice(card.moduleId.length + 7)]?.title;
-        }
-      }
-      const goalOf = attemptGoalOf(given.goalItem, () => title);
-      return {
-        ...(began.current?.map === true ? { map: true } : {}),
-        ...(began.current?.across === true ? { across: true } : {}),
-        ...(goalOf === undefined ? {} : { goal: goalOf }),
-      };
-    },
-    [origin, connected, views],
-  );
+  const onward = useCallback((given: EngineChoice): AttemptOrigin => {
+    const goalOf = attemptGoalOf(given.goalItem);
+    return {
+      ...(began.current?.map === true ? { map: true } : {}),
+      ...(began.current?.across === true ? { across: true } : {}),
+      ...(goalOf === undefined ? {} : { goal: goalOf }),
+    };
+  }, []);
 
   /**
    * Next task: the one the answer named, or the engine's again — in the task skill, or across the
@@ -279,7 +257,7 @@ export function ModuleSheet({
     void (async () => {
       try {
         if (next !== undefined && givenOf(next) !== "nothing")
-          return await engine.act(next, undefined, await onward(next));
+          return await engine.act(next, undefined, onward(next));
         const given = await engine.choose(
           began.current?.across === true ? "" : moduleId,
           undefined,
@@ -295,7 +273,7 @@ export function ModuleSheet({
           );
           return;
         }
-        await engine.act(given, undefined, await onward(given));
+        await engine.act(given, undefined, onward(given));
       } catch (reason) {
         end();
         setNextNote(failureText(parseFailure(reason), words));

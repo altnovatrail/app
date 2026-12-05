@@ -411,17 +411,21 @@ describe("the way in", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Who is learning?" })).toBeTruthy();
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
-    // Each request of the way in, then the learner's home — the bell's texts, the share of the
-    // quota for the ring of the frame's bar, then the modules connected and the courses —, and no
-    // other: the catalog is Subjects', the choice of the learner reads no text, and CheckPackages
-    // has no package to ask about.
-    expect(asked).toEqual([
+    // Each request of the way in, then the learner's home, in no order of their own — the bell's
+    // texts and the account, whose goal's ends it tells, the share of the quota for the ring of the
+    // frame's bar, the modules connected and the courses —, and no other: the catalog is
+    // Subjects', the choice of the learner reads no text, and CheckPackages has no package to ask
+    // about.
+    expect(asked.slice(0, 7)).toEqual([
       "GetAccount",
       "GetLegalTexts",
       "CreateAccount",
       "CreateAccount",
       "CreateOwnerProfile",
       "CreateOwnerProfile",
+      "GetAccount",
+    ]);
+    expect(asked.slice(7).sort()).toEqual([
       "GetAccount",
       "GetLegalTexts",
       "GetQuota",
@@ -954,18 +958,23 @@ describe("the section for adults", () => {
 
   it("asks for the account again when api has the profile no longer, and the page goes with it", async () => {
     const service = fakeSignIn("uid-1");
+    // The reads of the account after the refusal; the bell's of the frame give both profiles.
     let asked = 0;
+    let refused = false;
     const owner = { ...OWNER, profileId: "p0", pseudonym: "Белка" };
     renderApp(
       {
         getAccount: () => {
-          asked += 1;
-          const profiles = asked === 1 ? [OWNER, { ...owner, owner: false }] : [OWNER];
+          if (refused) asked += 1;
+          const profiles = refused ? [OWNER] : [OWNER, { ...owner, owner: false }];
           return message(GetAccountResponseSchema, {
             account: { accountId: "account-1", profiles },
           });
         },
-        updateProfile: () => refusal("failed_precondition", Cause.NO_PROFILE),
+        updateProfile: () => {
+          refused = true;
+          return refusal("failed_precondition", Cause.NO_PROFILE);
+        },
       },
       service,
     );
@@ -977,7 +986,7 @@ describe("the section for adults", () => {
     await vi.waitFor(() => expect(window.location.hash).toBe("#/adults"));
     expect(await screen.findByRole("button", { name: /^Ёжик / })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Белка / })).toBeNull();
-    expect(asked).toBe(2);
+    expect(asked).toBe(1);
   });
 
   it("goes to its first page from a profile's page with none chosen, and from a page it does not know", async () => {

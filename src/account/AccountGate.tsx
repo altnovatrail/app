@@ -50,6 +50,7 @@ import { LicensePages } from "../packages/LicensePage.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
+import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
@@ -70,6 +71,11 @@ export interface Learner {
   readonly onFailed: (failure: Failure) => void;
   /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
   readonly storing?: boolean;
+  /**
+   * The device, whose profile database keeps the goal's ends the bell has shown; none in a screen's
+   * own test.
+   */
+  readonly device?: Device;
 }
 
 const LearnerContext = createContext<Learner | undefined>(undefined);
@@ -259,6 +265,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               onSaved,
               onFailed,
               storing: state.account.profiles.some((each) => each.workStorage),
+              device,
             }}
           >
             {children}

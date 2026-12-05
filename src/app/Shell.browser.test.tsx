@@ -1,14 +1,24 @@
 // The frame of Home: the places alone in its row, Settings in the profile's menu leading to the
-// section for adults, the tutor's panel to the attempt open and to a task from paper, the bell says that nothing is new, or tells of the next version of a legal text, and a place that shows its icon
+// section for adults, the tutor's panel to the attempt open and to a task from paper, the bell says that nothing is new, or tells of the next version of a legal text and the ends of the profile's goal, and a place that shows its icon
 // alone, from 600 CSS px to 72em, is named by a tooltip of its words.
 
-import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  AccountService,
+  type Profile,
+  ProfileSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  type GoalEnd,
+  GoalEndReason,
+  GoalEndSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   LegalService,
   type LegalText,
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,22 +26,31 @@ import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { type Api, createApi } from "../api/client.ts";
+import { goalDay } from "../cognitive/goal.ts";
+import { eraseProfile } from "../storage/erase.ts";
+import { openProfile } from "../storage/profile.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
+import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { formatHash } from "./hash.ts";
 import { captionHidden } from "./NavCaption.tsx";
-import { ADULTS, COGNITIVE_MAP, TASK } from "./router.ts";
-import { type Place, ShellBar } from "./Shell.tsx";
+import { ADULTS, COGNITIVE_MAP, SKILLS_ASKED, TASK } from "./router.ts";
+import { Bell, type Place, ShellBar } from "./Shell.tsx";
 import { TIP_DELAY_MS } from "./Tooltip.tsx";
 
-function learnerWith(attemptId?: string): Learner {
+function learnerWith(
+  attemptId?: string,
+  goalEnds: readonly GoalEnd[] = [],
+  profileId = "p1",
+): Learner {
   return {
     learner: create(ProfileSchema, {
-      profileId: "p1",
+      profileId,
       pseudonym: "Sam",
       ageCategory: "adult",
       openAttempt: attemptId === undefined ? undefined : { attemptId },
+      goalEnds: [...goalEnds],
     }),
     switchLearner: () => {},
     signOut: () => {},
@@ -41,8 +60,8 @@ function learnerWith(attemptId?: string): Learner {
   };
 }
 
-/** api whose legal texts are these, the current at version 2 of each. */
-function legalApi(next: readonly LegalText[]): Api {
+/** api whose legal texts are these, the current at version 2 of each, or none in force. */
+function legalApi(next: readonly LegalText[], current = true): Api {
   return createApi({
     baseUrl: "https://api.example.org",
     tokens: { token: async () => "t", signOut: async () => {} },
@@ -53,7 +72,7 @@ function legalApi(next: readonly LegalText[]): Api {
         (router: ConnectRouter) =>
           router.service(LegalService, {
             getLegalTexts: () => ({
-              texts: next.map((each) => ({ ...each, version: 2 })),
+              texts: current ? next.map((each) => ({ ...each, version: 2 })) : [],
               nextTexts: [...next],
             }),
           }),
@@ -190,6 +209,172 @@ describe("the frame of Home", () => {
     expect(again).not.toHaveClass("nt-bell-new");
     expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
     window.localStorage.removeItem("novatrail.bell.seen");
+  });
+
+  it("tells in the bell of the goal's ends after the text's next version, each profile its own, kept on the device", async () => {
+    window.localStorage.removeItem("novatrail.bell.seen");
+    const end = (area: string, reason: GoalEndReason, at: string) =>
+      create(GoalEndSchema, { area, reason, endedAt: timestampFromDate(new Date(at)) });
+    const ends = [
+      end("space", GoalEndReason.MONTH_OVER, "2026-11-24T09:00:00Z"),
+      end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z"),
+      end("logic", GoalEndReason.REMOVED, "2026-11-27T09:00:00Z"),
+      end("strategy", 9 as GoalEndReason, "2026-11-20T09:00:00Z"),
+    ];
+    const next = create(LegalTextSchema, {
+      id: "privacy-policy",
+      version: 3,
+      inForceSince: "2026-11-27",
+    });
+    const { backend, device } = memoryDevice();
+    const day = (at: string) => goalDay(new Date(at), "en");
+    renderBar({ ...learnerWith(undefined, ends), device }, legalApi([next]));
+    const button = screen.getByRole("button", { name: "Notifications" });
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("5 new"));
+    await userEvent.click(button);
+    const bell = screen.getByRole("dialog", { name: "Notifications" });
+    expect(
+      [...bell.querySelectorAll(".nt-bell-text > b")].map((title) => title.textContent),
+    ).toEqual([
+      "Privacy Policy: version 3",
+      "Goal “Numbers and counting” reached",
+      "Goal “Logic and reasoning” removed",
+      "Goal “Space and shapes” removed: a month passed",
+      "Goal “Strategy” removed",
+    ]);
+    expect(within(bell).getByText(day("2026-11-30T09:00:00Z"))).toBeVisible();
+    await vi.waitFor(() => expect(button).not.toHaveClass("nt-bell-new"));
+    expect(button).not.toHaveAccessibleDescription(/new/);
+    await vi.waitFor(async () =>
+      expect(await (await openProfile(device, "p1"))?.goalEndsSeen()).toHaveLength(4),
+    );
+    const asked = vi.fn();
+    window.addEventListener(SKILLS_ASKED, asked);
+    await userEvent.click(
+      within(bell).getAllByRole("button", { name: "Open the cognitive map" })[0] as HTMLElement,
+    );
+    window.removeEventListener(SKILLS_ASKED, asked);
+    expect(window.location.hash).toBe(formatHash(COGNITIVE_MAP));
+    expect(asked).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    // The page loaded again, its database opened anew: the ends shown, and the text, have no dot.
+    const again = memoryDevice(backend).device;
+    renderBar({ ...learnerWith(undefined, ends), device: again }, legalApi([next]));
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(await screen.findByText("Goal “Strategy” removed")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Notifications" })).not.toHaveClass("nt-bell-new");
+    cleanup();
+
+    // Another profile of the device has its own: the same ends are new to it.
+    renderBar({ ...learnerWith(undefined, ends.slice(0, 1), "p2"), device: again });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Notifications" })).toHaveAccessibleDescription(
+        "1 new",
+      ),
+    );
+    cleanup();
+
+    // The profile erased on the device, what its bell showed goes with it.
+    expect(await eraseProfile(again, "p1")).toBe(true);
+    renderBar({ ...learnerWith(undefined, ends.slice(1, 2)), device: again });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Notifications" })).toHaveAccessibleDescription(
+        "1 new",
+      ),
+    );
+    window.localStorage.removeItem("novatrail.bell.seen");
+  });
+
+  it("tells of a goal's end with no legal text read, in the profile's language", async () => {
+    const reached = create(GoalEndSchema, { area: "logic", reason: GoalEndReason.REACHED });
+    render(
+      inLanguage(
+        <ApiProvider value={{} as Api}>
+          <LearnerProvider value={learnerWith(undefined, [reached])}>
+            <AttemptProvider learner={learnerWith().learner}>
+              <div className="nt-shell">
+                <ShellBar place="cognitive" />
+              </div>
+            </AttemptProvider>
+          </LearnerProvider>
+        </ApiProvider>,
+        "ru",
+      ),
+    );
+    const button = screen.getByRole("button", { name: "Уведомления" });
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("новых: 1"));
+    await userEvent.click(button);
+    const bell = within(screen.getByRole("dialog", { name: "Уведомления" }));
+    expect(bell.getByText("Цель «Логика и рассуждение» достигнута")).toBeVisible();
+    expect(bell.getByRole("button", { name: "Открыть когнитивную карту" })).toBeVisible();
+    expect(bell.queryByText("Пока ничего нового")).toBeNull();
+  });
+
+  it("tells of a next version with none in force, outside a learner's screens with no end of a goal", async () => {
+    window.localStorage.removeItem("novatrail.bell.seen");
+    const next = create(LegalTextSchema, {
+      id: "terms-of-use",
+      version: 1,
+      inForceSince: "2026-11-27",
+    });
+    render(
+      inLanguage(
+        <ApiProvider value={legalApi([next], false)}>
+          <Bell />
+        </ApiProvider>,
+      ),
+    );
+    const button = screen.getByRole("button", { name: "Notifications" });
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("1 new"));
+    await userEvent.click(button);
+    const bell = within(screen.getByRole("dialog", { name: "Notifications" }));
+    expect(bell.getByText("Applies from November 27, 2026.")).toBeVisible();
+    expect(bell.queryByText(/Until then/)).toBeNull();
+    expect(bell.queryByRole("button", { name: "Open the cognitive map" })).toBeNull();
+    window.localStorage.removeItem("novatrail.bell.seen");
+  });
+
+  it("gives the session the profile api holds as the frame opens, where its goal's ends changed", async () => {
+    const reached = create(GoalEndSchema, {
+      area: "numbers",
+      reason: GoalEndReason.REACHED,
+      endedAt: timestampFromDate(new Date("2026-11-30T12:00:00Z")),
+    });
+    const accountApi = (profiles: readonly Profile[]) =>
+      createApi({
+        baseUrl: "https://api.example.org",
+        tokens: { token: async () => "t", signOut: async () => {} },
+        on: { stale: () => {}, accountGone: async () => {}, noAccess: async () => {} },
+        sleep: async () => {},
+        transport: (interceptors) =>
+          createRouterTransport(
+            (router: ConnectRouter) =>
+              router.service(AccountService, {
+                getAccount: () => ({ account: { accountId: "a1", profiles: [...profiles] } }),
+              }),
+            { transport: { interceptors } },
+          ),
+      });
+    const saved: Profile[] = [];
+    const now = learnerWith(undefined, [reached]).learner;
+    const other = learnerWith(undefined, [], "p2").learner;
+    renderBar(
+      { ...learnerWith(), onSaved: (profile) => saved.push(profile) },
+      accountApi([other, now]),
+    );
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.goalEnds.map((end) => end.area)).toEqual(["numbers"]);
+    cleanup();
+    // The same goal and ends as the session's: nothing to give.
+    renderBar(
+      { ...learnerWith(undefined, [reached]), onSaved: (profile) => saved.push(profile) },
+      accountApi([now]),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(await screen.findByText("Goal “Numbers and counting” reached")).toBeVisible();
+    expect(saved).toHaveLength(1);
   });
 
   it("says in the bell that nothing is new", async () => {

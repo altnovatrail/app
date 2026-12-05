@@ -86,6 +86,44 @@ describe("the profile's database", () => {
     );
   });
 
+  it("keeps the modules of the map's filter, none for all, and reads no other record", async () => {
+    const { device, profile } = await setUp();
+    expect(await profile.mapModules()).toBeNull();
+    expect(await profile.chooseMapModules(["example/a", "example/b"])).toBe("saved");
+    expect(await profile.mapModules()).toEqual(["example/a", "example/b"]);
+    expect(await profile.chooseMapModules(null)).toBe("saved");
+    expect(await profile.mapModules()).toBeNull();
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "mapModules", ["example/a", 3]));
+    expect(await profile.mapModules()).toBeNull();
+    await connection?.write(["choices"], (tx) => tx.put("choices", "mapModules", []));
+    expect(await profile.mapModules()).toBeNull();
+  });
+
+  it("keeps the goal's ends the bell has shown, dropping those older than api keeps", async () => {
+    const { device, profile, state } = await setUp();
+    const at = (days: number) => new Date(state.time - days * DAY).toISOString();
+    expect(await profile.goalEndsSeen()).toEqual([]);
+    const month = `space|2|${at(30)}`;
+    const reached = `numbers|1|${at(1)}`;
+    expect(await profile.seeGoalEnds([month, reached])).toBe("saved");
+    expect(await profile.seeGoalEnds([reached])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([month, reached]);
+    // A month and two days on, the month's end is past what api keeps; one with no moment too.
+    state.time += 2 * DAY;
+    expect(await profile.seeGoalEnds(["logic|3|"])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([reached, "logic|3|"]);
+    expect(await profile.seeGoalEnds([])).toBe("saved");
+    expect(await profile.goalEndsSeen()).toEqual([reached]);
+    // Each profile its own; a record this build does not read is none.
+    expect(await (await addProfile(device, "p2"))?.goalEndsSeen()).toEqual([]);
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGoalEnds", "numbers"));
+    expect(await profile.goalEndsSeen()).toEqual([]);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGoalEnds", [reached, 3]));
+    expect(await profile.goalEndsSeen()).toEqual([reached]);
+  });
+
   it("adds what each historychange tells, as the canvas gave it, and changes the attempt", async () => {
     const { profile, state } = await setUp();
     state.time += 1000;
@@ -435,8 +473,9 @@ describe("an essay", () => {
   });
 });
 
-describe("the schema's versions 5 and 6", () => {
-  const { courseGrades: _, ...V5_STORES } = PROFILE_SCHEMA.stores;
+describe("the schema's versions 5, 6 and 7", () => {
+  const { courseGrades: _, choices: __, ...V5_STORES } = PROFILE_SCHEMA.stores;
+  const { choices: ___, ...V6_STORES } = PROFILE_SCHEMA.stores;
   const V4 = { version: 4, stores: { ...V5_STORES, essays: { digest: "digest" } } };
   const V5 = { version: 5, stores: V5_STORES };
 
@@ -444,7 +483,7 @@ describe("the schema's versions 5 and 6", () => {
     const { device, backend } = memoryDevice();
     const name = profileDatabase("p1");
     await addDatabase(device, name, { kind: "profile", profileId: "p1" });
-    // Written as a build of version 4 left it, by the backend itself: the device opens it at 6.
+    // Written as a build of version 4 left it, by the backend itself: the device opens it at 7.
     const old = await backend.open(name, V4, { create: true, onLost: () => {} });
     await old?.write(["attempts", "history", "submissions", "lessons", "essays"], async (tx) => {
       await tx.put("attempts", "a1", { attemptId: "a1", digest: "d1", task: TASK, changedAt: 1 });
@@ -455,7 +494,7 @@ describe("the schema's versions 5 and 6", () => {
     });
     old?.close();
     const profile = await openProfile(device, "p1");
-    expect(backend.databases.get(name)?.version).toBe(6);
+    expect(backend.databases.get(name)?.version).toBe(7);
     expect(backend.databases.get(name)?.stores.has("essays")).toBe(false);
     const kept = await profile?.readAttempt("a1");
     expect(kept?.attempt.task).toEqual(TASK);
@@ -476,11 +515,31 @@ describe("the schema's versions 5 and 6", () => {
     });
     old?.close();
     const profile = await openProfile(device, "p1");
-    expect(backend.databases.get(name)?.version).toBe(6);
+    expect(backend.databases.get(name)?.version).toBe(7);
     expect((await profile?.readAttempt("a1"))?.attempt.task).toEqual(TASK);
     expect(backend.records(name, "lessons")).toHaveLength(1);
     expect(await profile?.chooseGrade("novatrail/olympiad-tasks", 2)).toBe("saved");
     expect(await profile?.courseGrades()).toEqual(new Map([["novatrail/olympiad-tasks", 2]]));
+  });
+
+  it("adds the store of the screens' choices, and keeps the grades chosen", async () => {
+    const { device, backend } = memoryDevice();
+    const name = profileDatabase("p1");
+    await addDatabase(device, name, { kind: "profile", profileId: "p1" });
+    const old = await backend.open(
+      name,
+      { version: 6, stores: V6_STORES },
+      { create: true, onLost: () => {} },
+    );
+    await old?.write(["courseGrades"], (tx) =>
+      tx.put("courseGrades", "novatrail/olympiad-tasks", 3),
+    );
+    old?.close();
+    const profile = await openProfile(device, "p1");
+    expect(backend.databases.get(name)?.version).toBe(7);
+    expect(await profile?.courseGrades()).toEqual(new Map([["novatrail/olympiad-tasks", 3]]));
+    expect(await profile?.chooseMapModules(["example/a"])).toBe("saved");
+    expect(await profile?.mapModules()).toEqual(["example/a"]);
   });
 });
 

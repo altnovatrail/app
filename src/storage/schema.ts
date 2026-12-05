@@ -44,10 +44,13 @@ export const CACHE_SCHEMA: Schema = {
  * by attempt ID, each task begun on a page with its crop and its work. Version 5 takes off the store
  * `essays` of versions 3 and 4, with every essay in it: an essay is an attempt's work like any
  * other. Since version 6, `courseGrades` holds by course ID the grade of the course Home shows, as
- * the learner chose it on this device, kept until the profile is erased.
+ * the learner chose it on this device, kept until the profile is erased. Since version 7,
+ * `choices` holds by name what a screen keeps of the learner on this device alone, until the
+ * profile is erased: `"mapModules"`, the IDs of the modules the cognitive map's filter shows, and
+ * `"bellGoalEnds"`, the keys of the goal's ends the bell has shown, none older than api keeps one.
  */
 export const PROFILE_SCHEMA: Schema = {
-  version: 6,
+  version: 7,
   stores: {
     attempts: { digest: "digest", changedAt: "changedAt" },
     history: {},
@@ -59,6 +62,7 @@ export const PROFILE_SCHEMA: Schema = {
     photos: {},
     paperTasks: { page: "pageId" },
     courseGrades: {},
+    choices: {},
   },
 };
 

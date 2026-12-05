@@ -26,7 +26,7 @@ import { inLanguage } from "../test/language.tsx";
 import { restPointer } from "../test/pointer.ts";
 import "../theme/theme.css";
 import type { CourseInfo } from "./courses.ts";
-import { type CourseFrame, HomeCard, type HomeCardProps } from "./HomeCard.tsx";
+import { type CourseFrame, HomeCard, type HomeCardProps, SkillDots } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
 import { countsOfModule } from "./useSkillCounts.ts";
@@ -44,6 +44,8 @@ const NONE: SkillCounts = {
   "feedback-by-criteria": 0,
   "not-assessed": 0,
 };
+/** The frame of a skill not assessed: #8e8e93, 3.26:1 on white. */
+const FRAME = "rgb(142, 142, 147)";
 const M = "novatrail/olympiad-math";
 const PICKS: SkillPicks = {
   suggested: [{ skill: `${M}/skill/gaps`, title: "Counting gaps", status: "time-to-review" }],
@@ -346,7 +348,7 @@ describe("a module's card on Home", () => {
     const fill =
       height - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth);
     expect(height).toBeGreaterThanOrEqual(44);
-    expect(fill).toBeLessThan(30);
+    expect(fill).toBeLessThanOrEqual(30);
     expect(style.backgroundClip).toBe("padding-box");
   });
 
@@ -423,6 +425,12 @@ describe("a module's card on Home", () => {
     ]);
     expect(getComputedStyle(squares.querySelector(".nt-cell") as Element).width).toBe("30px");
     expect(squares.querySelectorAll(".nt-cell svg")).toHaveLength(3);
+    // A skill not assessed is white in a frame of 3:1 on white, #8e8e93.
+    const unassessed = getComputedStyle(
+      squares.querySelector('.nt-cell[data-state="not-assessed"]') as Element,
+    );
+    expect(unassessed.borderTopColor).toBe(FRAME);
+    expect(unassessed.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     await userEvent.hover(squares.querySelectorAll("i")[1] as Element);
     const legend = await screen.findByRole("dialog", { name: "The module's skills" });
     expect(legend.matches(":modal")).toBe(false);
@@ -445,6 +453,10 @@ describe("a module's card on Home", () => {
     expect(within(rows[0] as HTMLElement).getByText("1")).toBeVisible();
     expect(within(rows[3] as HTMLElement).getByText("0")).toBeVisible();
     expect(
+      getComputedStyle((rows[5] as HTMLElement).querySelector(".nt-cell") as Element)
+        .borderTopColor,
+    ).toBe(FRAME);
+    expect(
       within(rows[4] as HTMLElement).getByText("The skills it builds on come first"),
     ).toBeVisible();
     expect(
@@ -455,6 +467,15 @@ describe("a module's card on Home", () => {
     await userEvent.click(within(legend).getByRole("button", { name: "Skill map" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.hash).toContain("novatrail");
+  });
+
+  it("frames the square of a skill not assessed as its cell, where Subjects counts it", () => {
+    render(inLanguage(<SkillDots counts={{ ...NONE, mastered: 1, "not-assessed": 1 }} />));
+    const square = getComputedStyle(
+      document.querySelector('.nt-dots i[data-state="not-assessed"]') as Element,
+    );
+    expect(square.borderTopColor).toBe(FRAME);
+    expect(square.borderTopWidth).toBe("1px");
   });
 
   it("hangs its legend beside the square under the pointer, behind it, never over it", async () => {
@@ -991,6 +1012,52 @@ describe("a course's card on Home", () => {
     list.style.inlineSize = "60rem";
     await vi.waitFor(() => expect(row).not.toHaveAttribute("data-tight"));
     expect(word(/^Adaptive/).getBoundingClientRect().width).toBeGreaterThan(30);
+  });
+
+  it("fills its marks as tall as the pill of its grade, and keeps their icons on the row's gap", async () => {
+    const { article } = course();
+    const row = article.querySelector(".nt-subject-name") as HTMLElement;
+    const list = article.closest("ul") as HTMLElement;
+    const pill = within(article).getByRole("button", { name: "Grade 3: choose the grade" });
+    const marks = [/^Adaptive/, /^Evolving/].map((name) =>
+      within(article).getByRole("button", { name }),
+    );
+    // The fill is the box inside its transparent edge, which makes up the target of 44.
+    const fill = (element: HTMLElement) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      const edge = (side: string) =>
+        Number.parseFloat(style.getPropertyValue(`border-${side}-width`));
+      return {
+        start: box.left + edge("left"),
+        end: box.right - edge("right"),
+        height: box.height - edge("top") - edge("bottom"),
+      };
+    };
+    const asTall = () => {
+      for (const mark of marks) {
+        expect(Math.abs(fill(mark).height - fill(pill).height)).toBeLessThanOrEqual(0.5);
+        expect(mark.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+    };
+    list.style.inlineSize = "60rem";
+    await vi.waitFor(() => expect(row).not.toHaveAttribute("data-tight"));
+    asTall();
+    list.style.inlineSize = "32rem";
+    await vi.waitFor(() => expect(row).toHaveAttribute("data-tight"));
+    asTall();
+    const [adaptive, evolving] = marks as [HTMLElement, HTMLElement];
+    const gap = Number.parseFloat(getComputedStyle(adaptive.parentElement as Element).columnGap);
+    expect(Math.abs(fill(evolving).start - fill(adaptive).end - gap)).toBeLessThanOrEqual(0.5);
+    // Each target is 44 wide and its own to its edges: no neighbour covers any of it.
+    for (const mark of marks) {
+      const box = mark.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      const middle = box.top + box.height / 2;
+      for (const x of [box.left + 0.5, box.right - 0.5]) {
+        expect(mark.contains(document.elementFromPoint(x, middle))).toBe(true);
+      }
+    }
   });
 
   it("speaks Russian: the grade, the grades beside it, and Evolving", async () => {

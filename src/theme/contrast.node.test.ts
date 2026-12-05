@@ -113,9 +113,19 @@ const PAIRS: readonly [string, readonly string[], number][] = GROUPS.flatMap(
  * exempts as an inactive control, and so are the way in's on its card and "Add a learner" while
  * it is closed; the ring of the owner's rows is no field's edge, as the field has one of its own;
  * the ring of tutor time and its track only add their colour to the number in it, its button's
- * name and the words of its pop-over, which tell the share.
+ * name and the words of its pop-over, which tell the share; a module's colour, on its dot and its
+ * part of a bar, only adds to the module's name beside it.
  */
-const EXEMPT = ["disabled", "sky-off", "sky-off-fill", "who-off", "own-ring", "ring", "ring-track"];
+const EXEMPT = [
+  "disabled",
+  "sky-off",
+  "sky-off-fill",
+  "who-off",
+  "own-ring",
+  "ring",
+  "ring-track",
+  "mod",
+];
 
 /** The pair as its test names it: the foreground, translucent too, on its layers. */
 function ratio(foreground: string, layers: readonly string[]): number {
