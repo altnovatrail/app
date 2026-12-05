@@ -1,17 +1,14 @@
 // What the chart "Skills mastered" of the tab Progress draws from the history of the map: each
 // week's counts — the whole map's and each area's skills mastered at the week's end, by
 // `weekCounts` of skill-map, the rule of "N of M mastered" and of the map of a week —, the scale of
-// its counts, the weeks the goal's items were set in, and what the goal's first item did when it is
-// an area. The first week of the history has no week before it, so what it gave is not known: a
+// its counts, the week the goal was set in, and what the goal did when it is an area of the map. The first week of the history has no week before it, so what it gave is not known: a
 // count of what was gained starts at its end. No DOM.
-import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   GoalItemSince,
   HistoryWeek,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { type MosaicModule, weekCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import { type Timestamp, timestampDate, timestampMs } from "@bufbuild/protobuf/wkt";
-import { goalArea } from "./goal.ts";
 
 /** A week's counts as the chart draws them, at the week's end. */
 export interface ChartWeek {
@@ -23,20 +20,19 @@ export interface ChartWeek {
   readonly areas: ReadonlyMap<string, number>;
 }
 
-/** Each week's counts, by the rule of the map of a week. */
+/** Each week's counts, by the rule of the map of a week; `goal` the goal's area, or none. */
 export function chartWeeks(
   modules: readonly MosaicModule[],
   weeks: readonly HistoryWeek[],
-  goal: readonly GoalItem[],
+  goal: string | null,
   now: Date,
 ): ChartWeek[] {
-  const area = goalArea(goal);
   return weeks.map((week, index) => {
     const counts = weekCounts(
       modules,
       week,
       index > 0 ? (weeks[index - 1] ?? null) : null,
-      area,
+      goal,
       now,
     );
     return {
@@ -79,31 +75,22 @@ export function weekOf(weeks: readonly HistoryWeek[], at: Timestamp | undefined)
   return found;
 }
 
-/** A mark of the goal: a week its items were set in, and their numbers from 1. */
-export interface GoalMark {
-  readonly week: number;
-  readonly items: readonly number[];
-}
-
 /**
- * The goal's marks: each week of the history one of its items was set in, with the numbers of the
- * items set in it, in order; an item set before the history has none.
+ * The week of the history the goal was set in, its mark: that of its item, an area; none for a
+ * goal set before the history, or no goal.
  */
-export function goalMarks(
+export function goalWeek(
   weeks: readonly HistoryWeek[],
   items: readonly GoalItemSince[],
-): GoalMark[] {
-  const marks = new Map<number, number[]>();
-  items.forEach((item, at) => {
-    const week = weekOf(weeks, item.setAt);
-    if (week < 0) return;
-    marks.set(week, [...(marks.get(week) ?? []), at + 1]);
-  });
-  return [...marks].sort(([a], [b]) => a - b).map(([week, numbers]) => ({ week, items: numbers }));
+): number | null {
+  const first = items[0];
+  if (first?.item?.item.case !== "area") return null;
+  const week = weekOf(weeks, first.setAt);
+  return week < 0 ? null : week;
 }
 
 /**
- * What the goal's first item did, when it is an area of the map:
+ * What the goal did, when it is an area of the map:
  * - `now` — it was set in the current week, too soon to say;
  * - `since` — it was set in a week after the first: the skills of the area mastered from that week
  *   on, and those of the weeks before it but the first, `weeksBefore` of them, none when it is 0;
@@ -128,7 +115,7 @@ export type GoalEffect =
       readonly weeks: number;
     };
 
-/** What the goal's first item did, or null when it is no area of the map, or there is no goal. */
+/** What the goal did, or null when it is no area of the map, or there is no goal. */
 export function goalEffect(
   counts: readonly ChartWeek[],
   weeks: readonly HistoryWeek[],

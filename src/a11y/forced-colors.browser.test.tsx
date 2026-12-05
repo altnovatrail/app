@@ -148,7 +148,7 @@ describe("forced colours", () => {
           area="logic"
           areas={["logic", "numbers"]}
           modules={modules}
-          goal={[]}
+          goal={null}
         />,
       ),
     );

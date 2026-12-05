@@ -1,6 +1,6 @@
 // What the chart of Progress draws, without the DOM: each week's counts by skill-map's rule, the
-// scale of the counts, the week a moment falls in, the goal's marks — items of one week on one —,
-// what the goal's first item did when it is an area, and the weeks the axis names.
+// scale of the counts, the week a moment falls in, the week the goal was set in, what the goal did
+// when it is an area, and the weeks the axis names.
 import {
   type GetMapHistoryResponse,
   GetMapHistoryResponseSchema,
@@ -14,7 +14,7 @@ import {
   type ChartWeek,
   chartWeeks,
   goalEffect,
-  goalMarks,
+  goalWeek,
   scale,
   weekOf,
 } from "./chart.ts";
@@ -77,7 +77,7 @@ const skill = (value: string, setAt: Date) => ({
 
 describe("the chart's weeks", () => {
   it("count each week's skills mastered, the whole map's and each area's, by skill-map's rule", () => {
-    const weeks = chartWeeks(MODULES, FOUR.weeks, [], NOW);
+    const weeks = chartWeeks(MODULES, FOUR.weeks, null, NOW);
     expect(weeks.map((week) => week.mastered)).toEqual([0, 1, 1, 3]);
     // The rubric's skill has no verdict, and is not of those counted.
     expect(weeks.map((week) => week.graded)).toEqual([3, 3, 3, 3]);
@@ -111,21 +111,19 @@ describe("the week of a moment", () => {
   });
 });
 
-describe("the goal's marks", () => {
-  it("stand at the week each item was set, items of one week on one mark, none before the history", () => {
-    const items = history(
-      [[], [], [], []],
-      [
-        area("logic", monday(25)),
-        skill(`${M}/skill/a`, monday(11)),
-        area("numbers", monday(24)),
-        area("space", monday(2)),
-      ],
-    ).goalItems;
-    expect(goalMarks(FOUR.weeks, items)).toEqual([
-      { week: 0, items: [2] },
-      { week: 2, items: [1, 3] },
-    ]);
+describe("the goal's mark", () => {
+  const items = (...given: NonNullable<Parameters<typeof history>[1]>) =>
+    history([[], [], [], []], given).goalItems;
+
+  it("stands at the week its area was set in", () => {
+    expect(goalWeek(FOUR.weeks, items(area("logic", monday(25))))).toBe(2);
+    expect(goalWeek(FOUR.weeks, items(area("logic", monday(11))))).toBe(0);
+  });
+
+  it("is none for a goal set before the history, with no goal, or of a skill", () => {
+    expect(goalWeek(FOUR.weeks, items(area("space", monday(2))))).toBeNull();
+    expect(goalWeek(FOUR.weeks, items())).toBeNull();
+    expect(goalWeek(FOUR.weeks, items(skill(`${M}/skill/a`, monday(25))))).toBeNull();
   });
 });
 

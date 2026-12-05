@@ -13,6 +13,7 @@ import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   type GoalItem,
   GoalItemSchema,
+  GoalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
@@ -142,8 +143,6 @@ function apiOf(setup: Setup, asked: GetMapHistoryRequest[]): Api {
   });
 }
 
-const NO_GOAL: readonly GoalItem[] = [];
-
 function renderMap(setup: Setup = {}) {
   const asked: GetMapHistoryRequest[] = [];
   const api = apiOf(setup, asked);
@@ -153,23 +152,28 @@ function renderMap(setup: Setup = {}) {
     checks: new PackageChecks(api, device),
     files: new DeviceFiles({ api: "https://api.example.org", withdrawn: () => {} }),
   };
-  const screenOf = (goal: readonly GoalItem[], profileId = "p1"): ReactNode =>
+  const screenOf = (goal: string | null, profileId = "p1"): ReactNode =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
             <div className="nt-shell">
-              <CognitiveMapScreen profileId={profileId} goal={goal} />
+              <CognitiveMapScreen
+                profileId={profileId}
+                {...(goal === null
+                  ? {}
+                  : { goal: create(GoalSchema, { items: [areaItem(goal)] }) })}
+              />
             </div>
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
     );
-  const { rerender } = render(screenOf(NO_GOAL));
+  const { rerender } = render(screenOf(null));
   return {
     asked,
-    setGoal: (goal: readonly GoalItem[]) => rerender(screenOf(goal)),
-    setProfile: (profileId: string) => rerender(screenOf(NO_GOAL, profileId)),
+    setGoal: (goal: string) => rerender(screenOf(goal)),
+    setProfile: (profileId: string) => rerender(screenOf(null, profileId)),
   };
 }
 
@@ -261,10 +265,10 @@ describe("the tab Progress", () => {
     expect(asked.map((each) => each.profileId)).toEqual(["p1", "p1"]);
   });
 
-  it("reads it again for a new goal, since when its items have stood in it", async () => {
+  it("reads it again for a new goal, since when it has stood", async () => {
     const { asked, setGoal } = renderMap();
     await progress();
-    setGoal([create(GoalItemSchema, { item: { case: "area", value: "numbers" } })]);
+    setGoal("numbers");
     await waitFor(() => expect(asked).toHaveLength(2));
     await screen.findByRole("heading", { name: "Week from November 30 — now" });
   });
@@ -472,13 +476,13 @@ describe("the tab Progress", () => {
   });
 });
 
-/** Noon on a day of 2026 in UTC, a moment an item of the goal was set at. */
+/** Noon on a day of 2026 in UTC, a moment the goal was set at. */
 const on = (month: number, day: number) =>
   timestampFromDate(new Date(Date.UTC(2026, month, day, 12)));
 
 const areaItem = (value: string) => create(GoalItemSchema, { item: { case: "area", value } });
 
-/** The history of HISTORY, with the items of its goal set at those moments. */
+/** The history of HISTORY, with its goal's item set at that moment. */
 function withGoal(...items: [GoalItem, ReturnType<typeof on>][]): Setup {
   return {
     histories: [
@@ -559,28 +563,18 @@ describe("the chart Skills mastered", () => {
     expect(heightOf(".nt-prog-chart")).toBe(height);
   });
 
-  it("marks the week each item of the goal was set, items of one week on one mark", async () => {
-    renderMap(
-      withGoal(
-        [areaItem("numbers"), on(10, 18)],
-        [
-          create(GoalItemSchema, { item: { case: "skill", value: `${SHARES}/skill/thirds` } }),
-          on(10, 24),
-        ],
-        [areaItem("logic"), on(10, 26)],
-        [areaItem("space"), on(9, 1)],
-      ),
-    );
+  it("marks the week the goal was set with its star", async () => {
+    renderMap(withGoal([areaItem("logic"), on(10, 26)]));
     await progress();
-    expect(textsOf(".nt-prog-mark")).toEqual(["1", "2 3"]);
+    expect(textsOf(".nt-prog-mark")).toEqual(["★"]);
     expect(
       [...document.querySelectorAll<HTMLElement>(".nt-prog-mark")].map((mark) => mark.style.left),
-    ).toEqual(["33.333%", "66.667%"]);
-    expect(document.querySelectorAll(".nt-prog-vline:not(.nt-prog-cursor)")).toHaveLength(2);
+    ).toEqual(["66.667%"]);
+    expect(document.querySelectorAll(".nt-prog-vline:not(.nt-prog-cursor)")).toHaveLength(1);
     expect(textsOf(".nt-prog-key-item")).toContain("A goal set");
     expect(
       screen.getByRole("img", {
-        name: /“Logic and reasoning” from 0 to 2\. Goal 1 set in the week from November 16\. Goals 2 and 3 set in the week from November 23\. The week/,
+        name: /“Logic and reasoning” from 0 to 2\. The goal set in the week from November 23\. The week/,
       }),
     ).toBeVisible();
   });
@@ -589,30 +583,26 @@ describe("the chart Skills mastered", () => {
     [
       "set in a week after the first, with weeks before it",
       on(10, 25),
-      "“Logic and reasoning”, goal 1, in the goal since November 23: +1 skill in it. In the week before, +1.",
+      "“Logic and reasoning” is the goal since November 23: +1 skill in it. In the week before, +1.",
     ],
     [
       "set in the second week",
       on(10, 17),
-      "“Logic and reasoning”, goal 1, in the goal since November 16: +2 skills in it.",
+      "“Logic and reasoning” is the goal since November 16: +2 skills in it.",
     ],
-    [
-      "set in the current week",
-      on(11, 1),
-      "“Logic and reasoning”, goal 1, in the goal from this week.",
-    ],
+    ["set in the current week", on(11, 1), "“Logic and reasoning” is the goal from this week."],
     [
       "set before the history",
       on(8, 2),
-      "“Logic and reasoning”, goal 1, in the goal since September 2: +2 skills in it in the last 3 weeks.",
+      "“Logic and reasoning” is the goal since September 2: +2 skills in it in the last 3 weeks.",
     ],
-  ])("says what goal 1, an area, did: %s", async (_, setAt, said) => {
+  ])("says what the goal, an area, did: %s", async (_, setAt, said) => {
     renderMap(withGoal([areaItem("logic"), setAt]));
     await progress();
     expect(document.querySelector(".nt-prog-effect")).toHaveTextContent(said);
   });
 
-  it("has no mark, and no key of a goal set, for an item set before the history", async () => {
+  it("has no mark, and no key of a goal set, for a goal set before the history", async () => {
     renderMap(withGoal([areaItem("logic"), on(8, 2)]));
     await progress();
     expect(document.querySelector(".nt-prog-mark")).toBeNull();
@@ -620,18 +610,15 @@ describe("the chart Skills mastered", () => {
     expect(document.querySelector(".nt-prog-effect")).not.toBeNull();
   });
 
-  it("says nothing of what the goal did when its first item is a skill", async () => {
+  it("has no mark and says nothing of what the goal did for an older goal of a skill", async () => {
     renderMap(
-      withGoal(
-        [
-          create(GoalItemSchema, { item: { case: "skill", value: `${SHARES}/skill/thirds` } }),
-          on(10, 17),
-        ],
-        [areaItem("logic"), on(10, 17)],
-      ),
+      withGoal([
+        create(GoalItemSchema, { item: { case: "skill", value: `${SHARES}/skill/thirds` } }),
+        on(10, 17),
+      ]),
     );
     await progress();
-    expect(textsOf(".nt-prog-mark")).toEqual(["1 2"]);
+    expect(document.querySelector(".nt-prog-mark")).toBeNull();
     expect(document.querySelector(".nt-prog-effect")).toBeNull();
   });
 });
@@ -647,7 +634,7 @@ const MODULES = [
 ] as unknown as MosaicModule[];
 
 describe("the chart in Russian", () => {
-  const chart = (history: MapHistory | undefined, goal: readonly GoalItem[] = []) =>
+  const chart = (history: MapHistory | undefined, goal: string | null = null) =>
     render(
       inLanguage(
         <ProgressChart
@@ -679,19 +666,19 @@ describe("the chart in Russian", () => {
     ]);
     expect(
       screen.getByRole("img", {
-        name: "Освоено навыков по неделям, с 9 ноября по 30 ноября: на всей карте — от 0 до 3, в области «Логика и рассуждение» — от 0 до 2. Цель 1 поставлена в неделю с 23 ноября. Выбрана неделя с 30 ноября.",
+        name: "Освоено навыков по неделям, с 9 ноября по 30 ноября: на всей карте — от 0 до 3, в области «Логика и рассуждение» — от 0 до 2. Цель поставлена в неделю с 23 ноября. Выбрана неделя с 30 ноября.",
       }),
     ).toBeVisible();
     expect(document.querySelector(".nt-prog-sum")).toHaveTextContent(
       "К этой неделе освоено 3 из 3; в области «Логика и рассуждение» — 2.",
     );
     expect(document.querySelector(".nt-prog-effect")).toHaveTextContent(
-      "«Логика и рассуждение», цель 1, в цели с 23 ноября: +1 навык. За 1 неделю до того — +1.",
+      "«Логика и рассуждение» — цель с 23 ноября: +1 навык. За 1 неделю до того — +1.",
     );
   });
 
-  it("holds a shape for what the goal did while the history is worked out, its first item an area", () => {
-    chart(undefined, [areaItem("logic")]);
+  it("holds a shape for what the goal did while the history is worked out", () => {
+    chart(undefined, "logic");
     expect(textsOf(".nt-prog-key-item")).toEqual([
       "Все",
       "Логика и рассуждение",
@@ -702,7 +689,7 @@ describe("the chart in Russian", () => {
     expect(screen.queryByRole("img")).toBeNull();
     cleanup();
     // An area no module of the map has: the goal will say nothing of it.
-    chart(undefined, [areaItem("space")]);
+    chart(undefined, "space");
     expect(document.querySelector(".nt-prog-sk-plot")).not.toBeNull();
     expect(document.querySelector(".nt-prog-sk-effect")).toBeNull();
   });
@@ -722,7 +709,7 @@ describe("the chart of a map with no area", () => {
           area={null}
           areas={[]}
           modules={MODULES}
-          goal={[]}
+          goal={null}
         />,
       ),
     );

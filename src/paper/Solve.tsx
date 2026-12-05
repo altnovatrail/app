@@ -44,7 +44,7 @@
 // card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
 // a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
 // an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's; its
-// unseen heading has the item of the goal it leads to after "Task of the module", and its Back leads
+// unseen heading has the goal it leads to after "Task of the module", and its Back leads
 // to the cognitive map where the map began it. An
 // essay of a module is
 // written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
@@ -173,8 +173,7 @@ function paperOf(
   options?: readonly string[],
   goal?: string,
 ): PaperTask {
-  // The item of the goal can leave the goal while the task stays open: its sign changes, the crop
-  // does not, so the item is part of the key.
+  // The sign over the task is part of the key: the same crop under other words is another paper.
   let byGoal = papers.get(crop);
   if (byGoal === undefined) {
     byGoal = new Map();
@@ -234,7 +233,7 @@ export interface ModuleSide {
   readonly statementWidth?: number | undefined;
   /** Back leads to the cognitive map, which began it, not Home. */
   readonly back?: "map";
-  /** The item of the goal for the tutor it leads to, "Goal 1 · Logic and reasoning" (origin.ts). */
+  /** The goal for the tutor it leads to, "To the goal · Logic and reasoning" (origin.ts). */
   readonly goalSign?: string;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;

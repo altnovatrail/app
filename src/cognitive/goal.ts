@@ -1,12 +1,10 @@
-// The goal for the tutor as the cognitive map shows and edits it: each item of the goal with how
-// far it is — an area's skills mastered, a skill's steps — and, where it leads to no skill now, why;
-// and the skills a goal may take, for the sheet's search and its examples. The states are
-// skill-map's own, by ./states: an area's skills with a verdict and those of them mastered, a
-// skill's steps the skills not mastered on its path, itself too. An item leads to no skill where none of its skills is in progress or ready to start with
-// tasks: the engine may still find none where the map finds one — a skill locked behind skills that
-// give no verdict or have no tasks —, and then the item shows no reason. No DOM.
+// The goal for the tutor as the cognitive map shows and sets it: one area of the closed list for a
+// month, or none, and the day its month ends; the areas' titles and initials; the skills of the map
+// in its order, and whether an area has a skill left to learn. The states are skill-map's own.
+// No DOM.
 
 import {
+  type Goal,
   type GoalItem,
   GoalItemSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -14,11 +12,10 @@ import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api
 import { type SkillStatus, skillStates } from "@altnovatrail/skill-map/states";
 import AREAS_FILE from "@altnovatrail/spec/format/areas.json" with { type: "json" };
 import { create } from "@bufbuild/protobuf";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { CognitiveMap } from "./read.ts";
-
-/** The most items the goal holds, by the contract. */
-export const GOAL_ITEMS = 3;
 
 /** The closed list of areas of the module format: each one's title in each language. */
 interface Areas {
@@ -66,30 +63,12 @@ export function initials(titles: readonly string[]): string[] {
   });
 }
 
-/** An item of the goal by its kind and value, the same for two items alike. */
-export function itemKey(item: GoalItem): string {
-  return `${item.item.case ?? ""}:${item.item.value ?? ""}`;
-}
-
 /** An item of the goal that is an area, by its code. */
 export function areaItem(code: string): GoalItem {
   return create(GoalItemSchema, { item: { case: "area", value: code } });
 }
 
-/** An item of the goal that is a skill, by its full ID. */
-export function skillItem(skill: string): GoalItem {
-  return create(GoalItemSchema, { item: { case: "skill", value: skill } });
-}
-
-/** Whether two goals hold the same items in the same order. */
-export function sameGoal(a: readonly GoalItem[], b: readonly GoalItem[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((item, index) => itemKey(item) === itemKey(b[index] as GoalItem))
-  );
-}
-
-/** A skill of the map, as the goal's sheet names and offers it. */
+/** A skill of the map, as the screen names it. */
 export interface MapSkill {
   /** Its full ID. */
   readonly skill: string;
@@ -194,315 +173,58 @@ export function longestDue(
   return found?.skill;
 }
 
-/** Whether a state is mastered, its review due or not. */
-function mastered(status: SkillStatus): boolean {
-  return status === "mastered" || status === "time-to-review";
-}
-
 /**
- * Whether the goal takes a skill as a new item: one not mastered, with tasks for the learner and
- * with a verdict.
+ * Whether a state is a skill left to learn: not mastered, with a verdict and with tasks for the
+ * learner, within reach now or behind skills before it.
  */
-export function goalTakes(status: SkillStatus): boolean {
+function leftToLearn(status: SkillStatus): boolean {
   return status === "in-progress" || status === "ready-to-start" || status === "locked";
 }
 
-/** Why an item leads to no skill now. */
-export type Cause = "mastered" | "all-mastered" | "needs-tutor" | "out-of-reach";
-
-/** An item of the goal as the bar and the sheet show it. */
-export type ItemView =
-  | {
-      readonly kind: "area";
-      readonly key: string;
-      /** Its place in the goal, from 0: an item of a kind this build does not know keeps its own. */
-      readonly at: number;
-      readonly code: string;
-      readonly mastered: number;
-      readonly graded: number;
-      /** Why it leads to no skill now, or null where it leads to one. */
-      readonly none: Cause | null;
-    }
-  | {
-      readonly kind: "skill";
-      readonly key: string;
-      readonly at: number;
-      readonly skill: string;
-      /** The skill as the map has it; none for a skill the map does not draw. */
-      readonly found: MapSkill | undefined;
-      /** The steps of its path: its prerequisites not mastered, and itself unless mastered. */
-      readonly steps: number;
-      readonly none: Cause | null;
-    };
-
-/** How far an item of the goal is: an area's skills, or the steps of a skill's path. */
-type Progress =
-  | {
-      readonly kind: "area";
-      readonly item: number;
-      readonly area: string;
-      readonly mastered: number;
-      readonly graded: number;
-      readonly reachable: number;
-    }
-  | {
-      readonly kind: "skill";
-      readonly item: number;
-      readonly skill: string;
-      readonly steps: number;
-      readonly reachable: number;
-    };
-
-/** Whether a skill could be given now: in progress or ready to start, with tasks. */
-function reachable(skill: MapSkill): boolean {
-  return skill.status === "in-progress" || skill.status === "ready-to-start";
-}
-
-/** Whether a skill has a verdict to count: not by criteria, not left unassessed. */
-function graded(skill: MapSkill): boolean {
-  return skill.status !== "feedback-by-criteria" && skill.status !== "not-assessed";
-}
-
-/** Each skill's prerequisites of its own module on the map, by full ID. */
-function prerequisitesOf(
-  read: Pick<CognitiveMap, "modules">,
-  skills: ReadonlyMap<string, MapSkill>,
-): ReadonlyMap<string, readonly string[]> {
-  const out = new Map<string, readonly string[]>();
-  for (const module of read.modules) {
-    const prefix = `${module.manifest.id}/skill/`;
-    for (const [id, skill] of Object.entries(module.graph.skills)) {
-      if (out.has(prefix + id)) continue;
-      const before = (skill.prerequisites ?? []).map((other) => prefix + other);
-      out.set(
-        prefix + id,
-        before.filter((other) => skills.has(other)),
-      );
-    }
+/**
+ * Whether an area of the map has a skill left to learn. A goal on an area with none would end at
+ * once, as api ends it where the engine finds no such skill: the map is what app knows of it.
+ */
+export function areaLeft(area: string, skills: ReadonlyMap<string, MapSkill>): boolean {
+  for (const skill of skills.values()) {
+    if (skill.area === area && leftToLearn(skill.status)) return true;
   }
-  return out;
+  return false;
+}
+
+/** The goal for the tutor as the map shows it: one area, and the moment its month ends. */
+export interface OneGoal {
+  readonly area: string;
+  /** None where api gave none. */
+  readonly until: Date | null;
 }
 
 /**
- * The path to a skill: its prerequisites not mastered, however far, and the skill itself unless
- * it is mastered. The walk stops at a prerequisite mastered, at one with no tasks for the learner,
- * which opens the skills after it as one mastered does, and at one with no verdict, which holds
- * none of them back. A skill not on the map has no path.
+ * The profile's goal at a moment: its one item where that is an area, else none — an item of a
+ * skill, of a goal saved before a goal was one area, sets no goal —, and none once its month is
+ * over, `until` reached, as api ends it.
  */
-function pathTo(
-  skill: string,
-  skills: ReadonlyMap<string, MapSkill>,
-  before: ReadonlyMap<string, readonly string[]>,
-): MapSkill[] {
-  const seen = new Set<string>();
-  const out: MapSkill[] = [];
-  const walk = (id: string, target: boolean) => {
-    const found = skills.get(id);
-    if (found === undefined || seen.has(id)) return;
-    seen.add(id);
-    if (mastered(found.status)) return;
-    if (!target && (found.status === "no-tasks" || !graded(found))) return;
-    for (const other of before.get(id) ?? []) walk(other, false);
-    out.push(found);
-  };
-  walk(skill, true);
-  return out;
+export function goalOf(goal: Goal | undefined, now: Date): OneGoal | null {
+  const item = goal?.items[0]?.item;
+  if (item?.case !== "area" || item.value === "") return null;
+  const until = goal?.until === undefined ? null : timestampDate(goal.until);
+  if (until !== null && until.getTime() <= now.getTime()) return null;
+  return { area: item.value, until };
 }
 
-/** How far each item of a goal is, in its order; an item of neither kind is left out. */
-function progressOf(
-  read: Pick<CognitiveMap, "modules">,
-  goal: readonly GoalItem[],
-  skills: ReadonlyMap<string, MapSkill>,
-): Progress[] {
-  const before = prerequisitesOf(read, skills);
-  const all = [...skills.values()];
-  return goal.flatMap((item, index): Progress[] => {
-    if (item.item.case === "area") {
-      const code = item.item.value;
-      const list = all.filter((skill) => skill.area === code);
-      return [
-        {
-          kind: "area",
-          item: index + 1,
-          area: code,
-          mastered: list.filter((skill) => mastered(skill.status)).length,
-          graded: list.filter(graded).length,
-          reachable: list.filter(reachable).length,
-        },
-      ];
-    }
-    if (item.item.case !== "skill") return [];
-    const path = pathTo(item.item.value, skills, before);
-    return [
-      {
-        kind: "skill",
-        item: index + 1,
-        skill: item.item.value,
-        steps: path.length,
-        reachable: path.filter(reachable).length,
-      },
-    ];
-  });
+/** What SetGoal is sent: the area alone, or none. */
+export function goalItems(area: string | null): GoalItem[] {
+  return area === null ? [] : [areaItem(area)];
 }
 
 /**
- * Each item of a goal, in its order, with how far it is and why it leads to no skill now, by the
- * skills of the map. An item of neither kind is left out.
+ * The day a goal holds to, "January 3", in the language of the screen: by the device's time zone,
+ * or by the one given.
  */
-export function itemViews(
-  read: Pick<CognitiveMap, "modules">,
-  goal: readonly GoalItem[],
-  skills: ReadonlyMap<string, MapSkill>,
-): ItemView[] {
-  const views: ItemView[] = [];
-  for (const progress of progressOf(read, goal, skills)) {
-    const item = goal[progress.item - 1];
-    if (item === undefined) continue;
-    const key = itemKey(item);
-    if (progress.kind === "area") {
-      const left = [...skills.values()].filter(
-        (skill) =>
-          skill.area === progress.area &&
-          !mastered(skill.status) &&
-          skill.status !== "feedback-by-criteria" &&
-          skill.status !== "not-assessed",
-      );
-      let none: Cause | null = null;
-      if (progress.reachable === 0) {
-        if (progress.graded === 0) none = "out-of-reach";
-        else if (left.length === 0) none = "all-mastered";
-        else if (left.every((skill) => skill.status === "no-tasks")) none = "needs-tutor";
-        else none = "out-of-reach";
-      }
-      views.push({
-        kind: "area",
-        key,
-        at: progress.item - 1,
-        code: progress.area,
-        mastered: progress.mastered,
-        graded: progress.graded,
-        none,
-      });
-    } else {
-      const found = skills.get(progress.skill);
-      let none: Cause | null = null;
-      if (found === undefined) none = "out-of-reach";
-      else if (progress.steps === 0) none = "mastered";
-      else if (progress.reachable === 0) {
-        none = found.status === "no-tasks" ? "needs-tutor" : "out-of-reach";
-      }
-      views.push({
-        kind: "skill",
-        key,
-        at: progress.item - 1,
-        skill: progress.skill,
-        found,
-        steps: progress.steps,
-        none,
-      });
-    }
-  }
-  return views;
-}
-
-/** A skill the goal may take, and the steps of its path. */
-export interface Offer {
-  readonly skill: MapSkill;
-  readonly steps: number;
-}
-
-/** Every skill the goal may take, with the steps of its path, in the map's order. */
-export function offers(
-  read: Pick<CognitiveMap, "modules">,
-  skills: ReadonlyMap<string, MapSkill>,
-): Offer[] {
-  const before = prerequisitesOf(read, skills);
-  return [...skills.values()]
-    .filter((skill) => goalTakes(skill.status))
-    .map((skill) => ({ skill, steps: pathTo(skill.skill, skills, before).length }));
-}
-
-/** The area of the goal for the tutor: its one item where that is an area, else none. */
-export function goalArea(goal: readonly GoalItem[]): string | null {
-  const [item] = goal;
-  return item?.item.case === "area" ? item.item.value : null;
-}
-
-/** How many examples the sheet offers with nothing typed, and how many skills a search finds. */
-const EXAMPLES = 3;
-const FOUND = 5;
-
-/**
- * The examples with nothing typed: skills at least two steps from what is mastered — one step away
- * the tutor gives soon anyway —, none in the draft nor in an area of it, the nearest first, from
- * as many areas as there are before a second of one area.
- */
-export function examples(all: readonly Offer[], draft: readonly GoalItem[]): Offer[] {
-  const keys = new Set(draft.map(itemKey));
-  const near = all
-    .filter(
-      (offer) =>
-        offer.steps >= 2 &&
-        !keys.has(itemKey(skillItem(offer.skill.skill))) &&
-        !keys.has(itemKey(areaItem(offer.skill.area))),
-    )
-    .map((offer, order) => ({ offer, order }))
-    .sort((a, b) => a.offer.steps - b.offer.steps || a.order - b.order)
-    .map(({ offer }) => offer);
-  const areas = new Set<string>();
-  const first: Offer[] = [];
-  const rest: Offer[] = [];
-  for (const offer of near) {
-    if (areas.has(offer.skill.area)) rest.push(offer);
-    else {
-      areas.add(offer.skill.area);
-      first.push(offer);
-    }
-  }
-  return [...first, ...rest].slice(0, EXAMPLES);
-}
-
-/** What a search found, or why a skill it names is not offered. */
-export type Found =
-  | "found"
-  | "nothing"
-  | "in-goal"
-  | "mastered"
-  | "needs-tutor"
-  | "by-criteria"
-  | "not-assessed";
-
-/**
- * A search of the skills by their titles, case aside: the skills the goal may take that are not in
- * the draft, the nearest first, five at most; and with none, why a skill of that name is not.
- */
-export function search(
-  query: string,
-  all: readonly Offer[],
-  skills: ReadonlyMap<string, MapSkill>,
-  draft: readonly GoalItem[],
-): { readonly offers: Offer[]; readonly found: Found } {
-  const words = query.trim().toLocaleLowerCase();
-  const keys = new Set(draft.map(itemKey));
-  const named = [...skills.values()].filter((skill) =>
-    skill.title.toLocaleLowerCase().includes(words),
-  );
-  const names = new Set(named.map((skill) => skill.skill));
-  const hits = all
-    .filter(
-      (offer) => names.has(offer.skill.skill) && !keys.has(itemKey(skillItem(offer.skill.skill))),
-    )
-    .map((offer, order) => ({ offer, order }))
-    .sort((a, b) => a.offer.steps - b.offer.steps || a.order - b.order)
-    .slice(0, FOUND)
-    .map(({ offer }) => offer);
-  if (hits.length > 0) return { offers: hits, found: "found" };
-  let found: Found = "nothing";
-  if (named.some((skill) => keys.has(itemKey(skillItem(skill.skill))))) found = "in-goal";
-  else if (named.some((skill) => mastered(skill.status))) found = "mastered";
-  else if (named.some((skill) => skill.status === "no-tasks")) found = "needs-tutor";
-  else if (named.some((skill) => skill.status === "feedback-by-criteria")) found = "by-criteria";
-  else if (named.length > 0) found = "not-assessed";
-  return { offers: [], found };
+export function goalDay(until: Date, language: Language, timeZone?: string): string {
+  return dateTimeFormat(language, {
+    day: "numeric",
+    month: "long",
+    ...(timeZone === undefined ? {} : { timeZone }),
+  }).format(until);
 }

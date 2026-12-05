@@ -1,22 +1,20 @@
 // The chart "Skills mastered" of the tab Progress, as the mockup's `cog-progress` draws it: the
 // skills mastered at the end of each week of the history — the whole map's line in the ink, the
-// line of the area chosen in the accent over it, the other areas' lines grey under both —, each
-// week an item of the goal was set in dashed with the items' numbers on one mark, the week chosen
-// dashed with a dot on each of the two lines, the counts up its side and some weeks' Mondays under
-// it; its key over it; under it the week's counts and, when the goal's first item is an area, what
-// the goal did. The counts are skill-map's `weekCounts`, the rule of the map of a week (chart.ts).
+// line of the area chosen in the accent over it, the other areas' lines grey under both —, the
+// week the goal was set in dashed with its star, the week chosen dashed with a dot on each of the
+// two lines, the counts up its side and some weeks' Mondays under it; its key over it; under it the
+// week's counts and what the goal did. The counts are skill-map's `weekCounts`, the rule of the map of a week (chart.ts).
 // The plot's weeks run across the width it has, its counts down a height that runs with the width
 // from the phone's to the iPad's, so that nothing moves as the week or the area changes; the lines
 // are one SVG stretched over the plot, their strokes kept by `vector-effect`. A screen reader reads
 // the plot as an image named for what it shows — its weeks, where each line starts and ends, the
-// goal's marks and the week chosen —, and the week's counts in the line under it. While the
+// goal's mark and the week chosen —, and the week's counts in the line under it. While the
 // history is worked out, the title and the key stand, the rest are shapes.
-import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { MosaicModule } from "@altnovatrail/skill-map/mosaic-counts";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type CSSProperties, Fragment, useId, useMemo } from "react";
 import { Sk } from "../app/Skeleton.tsx";
-import { dateTimeFormat, listFormat, numberFormat } from "../i18n/intl.ts";
+import { dateTimeFormat, numberFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
@@ -25,9 +23,8 @@ import {
   type ChartWeek,
   chartWeeks,
   type GoalEffect,
-  type GoalMark,
   goalEffect,
-  goalMarks,
+  goalWeek,
   scale,
 } from "./chart.ts";
 import { areaTitle } from "./goal.ts";
@@ -44,8 +41,8 @@ export interface ProgressChartProps {
   readonly areas: readonly string[];
   /** The map's modules, which the counts are of. */
   readonly modules: readonly MosaicModule[];
-  /** The goal as the screen draws it: while the history is read, a shape for what it did. */
-  readonly goal: readonly GoalItem[];
+  /** The goal's area as the screen draws it: while the history is read, a shape for what it did. */
+  readonly goal: string | null;
 }
 
 /** The x of a week of `count`, a share of the plot's width in percent. */
@@ -113,13 +110,12 @@ export function ProgressChart({ history, index, area, areas, modules, goal }: Pr
         : chartWeeks(modules, history.answer.weeks, goal, history.at),
     [history, modules, goal],
   );
-  const marks = useMemo(
+  const mark = useMemo(
     () =>
-      history === undefined ? undefined : goalMarks(history.answer.weeks, history.answer.goalItems),
+      history === undefined ? undefined : goalWeek(history.answer.weeks, history.answer.goalItems),
     [history],
   );
   const others = areas.filter((each) => each !== area);
-  const first = goal[0]?.item;
   const areaName = area === null ? undefined : areaTitle(area, language);
   return (
     <section className="nt-prog-card nt-prog-chart" aria-labelledby={title}>
@@ -143,14 +139,14 @@ export function ProgressChart({ history, index, area, areas, modules, goal }: Pr
             {words.text("cognitive.chart-others")}
           </span>
         )}
-        {(marks === undefined ? goal.length : marks.length) === 0 ? null : (
+        {(mark === undefined ? goal === null : mark === null) ? null : (
           <span className="nt-prog-key-item">
             <i className="nt-prog-swatch" data-line="goal" />
             {words.text("cognitive.chart-goal-set")}
           </span>
         )}
       </div>
-      {history === undefined || counts === undefined || marks === undefined ? (
+      {history === undefined || counts === undefined || mark === undefined ? (
         <>
           <div className="nt-prog-plot" aria-hidden="true">
             <Sk className="nt-prog-sk-plot" height="auto" radius="0.625rem" />
@@ -159,7 +155,7 @@ export function ProgressChart({ history, index, area, areas, modules, goal }: Pr
             <Sk width="100%" height="0.8125rem" className="nt-prog-sk-line" />
             <Sk width="58%" height="0.8125rem" className="nt-prog-sk-line" />
           </div>
-          {first?.case === "area" && areas.includes(first.value) ? (
+          {goal !== null && areas.includes(goal) ? (
             <Sk
               width="100%"
               height="clamp(3.625rem, -1.99vw + 81.76px, 4.625rem)"
@@ -172,7 +168,7 @@ export function ProgressChart({ history, index, area, areas, modules, goal }: Pr
         <Drawn
           history={history}
           counts={counts}
-          marks={marks}
+          mark={mark}
           index={Math.min(index, counts.length - 1)}
           area={area}
           areaName={areaName}
@@ -187,7 +183,7 @@ export function ProgressChart({ history, index, area, areas, modules, goal }: Pr
 function Drawn({
   history,
   counts,
-  marks,
+  mark,
   index,
   area,
   areaName,
@@ -195,7 +191,8 @@ function Drawn({
 }: {
   readonly history: MapHistory;
   readonly counts: readonly ChartWeek[];
-  readonly marks: readonly GoalMark[];
+  /** The week the goal was set in; none where it was not in the history. */
+  readonly mark: number | null;
   readonly index: number;
   readonly area: string | null;
   readonly areaName: string | undefined;
@@ -248,13 +245,7 @@ function Drawn({
           areaFrom: number.format(chosen[0] ?? 0),
           areaTo: number.format(chosen[count - 1] ?? 0),
         }),
-    ...marks.map((mark) =>
-      words.text("cognitive.chart-goals", {
-        count: mark.items.length,
-        items: listFormat(language, { type: "conjunction" }).format(mark.items.map(String)),
-        date: weekDay(mark.week),
-      }),
-    ),
+    ...(mark === null ? [] : [words.text("cognitive.chart-goal", { date: weekDay(mark) })]),
     words.text("cognitive.chart-chosen", { date: weekDay(index) }),
   ];
 
@@ -275,14 +266,14 @@ function Drawn({
               {short.format(begins(at))}
             </span>
           ))}
-          {marks.map((mark) => (
-            <Fragment key={mark.week}>
-              <span className="nt-prog-vline" style={{ left: across(mark.week, count) }} />
-              <span className="nt-prog-mark" style={{ left: across(mark.week, count) }}>
-                {mark.items.join(" ")}
+          {mark === null ? null : (
+            <>
+              <span className="nt-prog-vline" style={{ left: across(mark, count) }} />
+              <span className="nt-prog-mark" style={{ left: across(mark, count) }}>
+                ★
               </span>
-            </Fragment>
-          ))}
+            </>
+          )}
           <span className="nt-prog-vline nt-prog-cursor" style={{ left: across(index, count) }} />
           <svg
             className="nt-prog-lines"

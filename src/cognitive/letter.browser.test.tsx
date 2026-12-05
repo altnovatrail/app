@@ -4,14 +4,9 @@
 // with its chips, books and the line of who wrote it; Refresh, shut at once while it writes and by
 // every cause, with why; no letter yet — too few tasks, AI closed —; a failed writing with Try
 // again, by the same key where api may have had it and a new one where it answered; another
-// profile read anew; nothing for a profile whose learner is not the reader; its actions — the
-// hardest skill into the goal and out, the sheet where the goal is full, a goal not saved with Try
-// again —, its chips opening the window of their ability; and the report of its words — with api
+// profile read anew; nothing for a profile whose learner is not the reader; no goal among its
+// actions; its chips opening the window of their ability; and the report of its words — with api
 // on connect-es's router. Review's task is the screen's own test.
-import {
-  AccountService,
-  type SetGoalRequest,
-} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   Action,
   AttemptService,
@@ -19,7 +14,7 @@ import {
   type ReportProblemRequest,
   TutorReply,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import { Cause, type GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
@@ -51,7 +46,6 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { CognitiveMapScreen } from "./CognitiveMapScreen.tsx";
-import { areaItem, skillItem } from "./goal.ts";
 import { deviceZone } from "./read.ts";
 
 const SHARES = "example/fair-shares";
@@ -134,14 +128,8 @@ interface Setup {
   readonly hold?: Promise<void>;
   /** The screen's learner reads the letter. */
   readonly reader?: boolean;
-  /** The profile is the owner's, whose learner sets the goal: so unless false. */
+  /** The profile is the owner's: so unless false. */
   readonly owner?: boolean;
-  /** The goal the profile holds. */
-  readonly goal?: readonly GoalItem[];
-  /** SetGoal answers only once this is given. */
-  readonly setHold?: Promise<void>;
-  /** Each answer of SetGoal: true fails. The last stands for the rest; none, each succeeds. */
-  readonly setFails?: readonly boolean[];
   /** ReportProblem answers only once this is given. */
   readonly reportHold?: Promise<void>;
   /** The map, in place of MAP. */
@@ -153,7 +141,6 @@ interface Setup {
 interface Asked {
   readonly reads: GetPortraitLetterRequest[];
   readonly writes: WritePortraitLetterRequest[];
-  readonly sets: SetGoalRequest[];
   readonly reports: ReportProblemRequest[];
 }
 
@@ -177,17 +164,6 @@ function apiOf(setup: Setup, asked: Asked): Api {
     });
     router.service(ModuleService, {
       listConnectedModules: () => ({ modules: [{ moduleId: SHARES, packageDigest: D1 }] }),
-    });
-    router.service(AccountService, {
-      async setGoal(request) {
-        asked.sets.push(request);
-        await setup.setHold;
-        const fails = setup.setFails;
-        if (fails?.[Math.min(asked.sets.length, fails.length) - 1] === true) {
-          throw new ConnectError("down", Code.Internal);
-        }
-        return { profile: { profileId: request.profileId, owner: true, goal: request.goal } };
-      },
     });
     router.service(AttemptService, {
       async reportProblem(request) {
@@ -223,7 +199,7 @@ function apiOf(setup: Setup, asked: Asked): Api {
 }
 
 function renderMap(setup: Setup = {}) {
-  const asked: Asked = { reads: [], writes: [], sets: [], reports: [] };
+  const asked: Asked = { reads: [], writes: [], reports: [] };
   const api = apiOf(setup, asked);
   const { device } = memoryDevice();
   const packages = {
@@ -239,7 +215,6 @@ function renderMap(setup: Setup = {}) {
             <div className="nt-shell">
               <CognitiveMapScreen
                 profileId={profileId}
-                goal={setup.goal ?? []}
                 owner={setup.owner ?? true}
                 letter={setup.reader ?? true}
               />
@@ -315,7 +290,6 @@ describe("the tutor's letter", () => {
     expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
       /^Written by AI on (December 15|15 December), from 46 tasks and 3 essays · may be wrong — something is wrong here$/,
     );
-    expect(within(card).getByRole("button", { name: "★ Add to goal: Thirds" })).toBeVisible();
     // Refresh open: nothing shuts it, and no line under the letter.
     expect(refresh(card)).not.toHaveAttribute("aria-disabled");
     expect(card.querySelector(".nt-letter-why, .nt-letter-fail")).toBeNull();
@@ -383,7 +357,7 @@ describe("the tutor's letter", () => {
 
   it("writes the month's letter of one profile in one tab at a time, the other after it", async () => {
     let answer = () => {};
-    const asked: Asked = { reads: [], writes: [], sets: [], reports: [] };
+    const asked: Asked = { reads: [], writes: [], reports: [] };
     const api = apiOf(
       {
         reads: [() => ({ letter: NOVEMBER, due: true })],
@@ -403,7 +377,7 @@ describe("the tutor's letter", () => {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
-            <CognitiveMapScreen profileId="p1" goal={[]} letter />
+            <CognitiveMapScreen profileId="p1" letter />
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>
@@ -676,89 +650,11 @@ describe("the tutor's letter", () => {
 });
 
 describe("the letter's actions", () => {
-  it("puts the hardest skill into the goal at once, as a skill's star: the cover, its words after 0.3 s, then its number, and takes it out", async () => {
-    let answer = () => {};
-    const { asked } = renderMap({
-      setHold: new Promise<void>((given) => {
-        answer = given;
-      }),
-    });
+  it("puts nothing into the goal: the goal is set on an ability's window", async () => {
+    renderMap({});
     await openPortrait();
     const card = await letterDrawn();
-    const pressed = performance.now();
-    fireEvent.click(within(card).getByRole("button", { name: "★ Add to goal: Thirds" }));
-    // Taken at once: the clear cover, then the window with its words.
-    expect(document.querySelector(".nt-opening")).not.toBeNull();
-    expect(document.querySelector(".nt-opening-card")).toBeNull();
-    await waitFor(() =>
-      expect(document.querySelector(".nt-opening-words")).toHaveTextContent("Saving the goal…"),
-    );
-    expect(performance.now() - pressed).toBeGreaterThanOrEqual(250);
-    expect(asked.sets).toHaveLength(1);
-    expect(asked.sets[0]?.goal?.items.map((item) => item.item.value)).toEqual([THIRDS]);
-    answer();
-    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
-    const now = within(card).getByRole("button", { name: "★ Thirds — goal 1" });
-    expect(now).toHaveAttribute("data-on");
-    // The tab stays: no window opens on the map.
-    expect(screen.getByRole("tab", { name: "Portrait" })).toHaveAttribute("aria-selected", "true");
-
-    fireEvent.click(now);
-    await waitFor(() => expect(asked.sets).toHaveLength(2));
-    expect(asked.sets[1]?.goal?.items).toEqual([]);
-    expect(
-      await within(card).findByRole("button", { name: "★ Add to goal: Thirds" }),
-    ).not.toHaveAttribute("data-on");
-  });
-
-  it("names the skill's number where the goal holds it already", async () => {
-    renderMap({ goal: [areaItem("numbers"), skillItem(THIRDS)] });
-    await openPortrait();
-    const card = await letterDrawn();
-    expect(within(card).getByRole("button", { name: "★ Thirds — goal 2" })).toBeVisible();
-  });
-
-  it("opens the goal's sheet on the skill where the goal is full, and sets nothing", async () => {
-    const { asked } = renderMap({
-      goal: [areaItem("logic"), areaItem("numbers"), areaItem("space")],
-    });
-    await openPortrait();
-    const card = await letterDrawn();
-    const full = within(card).getByRole("button", { name: "The goal is full — change" });
-    expect(full).toHaveAttribute("aria-haspopup", "dialog");
-    await userEvent.click(full);
-    const sheet = await screen.findByRole("dialog", { name: "Goal for the tutor" });
-    expect(within(sheet).getByRole("searchbox")).toHaveValue("Thirds");
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    // The button that opened it stands: the focus comes back to it.
-    expect(full).toHaveFocus();
-    expect(asked.sets).toEqual([]);
-  });
-
-  it("offers no goal where the learner sets none", async () => {
-    renderMap({ owner: false });
-    await openPortrait();
-    const card = await letterDrawn();
-    expect(within(card).queryByRole("button", { name: /goal/ })).toBeNull();
-  });
-
-  it("says over the map that the goal was not saved, and tries again", async () => {
-    const { asked } = renderMap({ setFails: [true, false] });
-    await openPortrait();
-    const card = await letterDrawn();
-    fireEvent.click(within(card).getByRole("button", { name: "★ Add to goal: Thirds" }));
-    const alert = await screen.findByText(/^The goal was not saved\./);
-    const retry = within(alert.parentElement as HTMLElement).getByRole("button", {
-      name: "Try again",
-    });
-    await waitFor(() => expect(retry).toHaveFocus());
-    fireEvent.click(retry);
-    await waitFor(() => expect(screen.queryByText(/^The goal was not saved\./)).toBeNull());
-    expect(asked.sets).toHaveLength(2);
-    expect(await within(card).findByRole("button", { name: "★ Thirds — goal 1" })).toHaveAttribute(
-      "data-on",
-    );
+    expect(within(card).queryByRole("button", { name: /goal/i })).toBeNull();
   });
 });
 

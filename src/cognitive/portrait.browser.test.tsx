@@ -142,7 +142,7 @@ function renderMap(setup: Setup = {}) {
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
             <div className="nt-shell">
-              <CognitiveMapScreen profileId={profileId} goal={[]} />
+              <CognitiveMapScreen profileId={profileId} />
             </div>
           </TaskOpeningProvider>
         </PackagesProvider>

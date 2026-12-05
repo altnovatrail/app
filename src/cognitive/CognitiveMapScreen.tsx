@@ -13,24 +13,28 @@
 // tab is shown, till the profile changes: a profile shown, a new one or one come back to, opens on
 // Skills. Under Portrait's indicators the tutor's letter stands for its adult reader alone, the
 // learner of a profile of the category `adult`: its chips open Skills on the window of their
-// ability where the profile shows it, its "★ Add to goal" sets the goal as the goal's sheet does,
-// and its "Review N skills" makes the skill due the longest its module's task skill and asks the
+// ability where the profile shows it, and its "Review N skills" makes the skill due the longest its module's task skill and asks the
 // next task of that module, as the module's skill map does, after a warning where an attempt is
 // open outside a lesson, which the choice closes; Next's Start asks the engine's choice across all
 // the modules after the same warning, its press taken at once, and a task either begins leads Back
 // to the map. The preview of the goal, Next's, is asked once the map is drawn and again only when
-// the goal changes. The goal for the tutor stands over the tabs, its bar; in the owner's profile
-// Change opens the goal's sheet, and the letter's star sets the goal at once — the press taken at
-// once, "Saving the goal…", and with a goal full "The goal is full — change" opens the sheet, its
-// search on the skill. A star that did not go through says so over the map, with Try again. While
+// the goal changes. The goal for the tutor, one ability or none, stands over the tabs, its bar; in
+// the owner's profile an ability's window makes it the goal or removes it, and so does the bar's
+// Remove the goal — the window closed, the press taken at once, "Saving the goal…" —, but for an
+// ability whose goal would end at once, confident already or with no skill left to learn. A change
+// that did not go through says so over the map, with Try again. While
 // the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
 // to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
 // skills on the map yet".
 import "./jsx.ts";
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { EngineChoice, GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  type EngineChoice,
+  type Goal,
+  GoalSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type MosaicCounts, mosaicCounts } from "@altnovatrail/skill-map/mosaic-counts";
+import { create } from "@bufbuild/protobuf";
 import {
   type KeyboardEvent,
   useCallback,
@@ -76,23 +80,19 @@ import {
   SkillsList,
   WINDOW_CORNER,
 } from "./AbilityProfile.tsx";
-import { moduleTasks, PROFILE, profileOf, skillsOf, toggled } from "./abilities.ts";
-import { GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
-import { GoalSheet } from "./GoalSheet.tsx";
 import {
-  GOAL_ITEMS,
-  goalArea,
-  goalTakes,
-  itemKey,
-  itemViews,
-  longestDue,
-  type MapSkill,
-  mapSkills,
-  offers,
-  skillItem,
-} from "./goal.ts";
+  type GoalChoice,
+  goalChoice,
+  moduleTasks,
+  PROFILE,
+  profileOf,
+  skillsOf,
+  toggled,
+} from "./abilities.ts";
+import { type BarGoal, GoalBar, type NextRow, STAR } from "./GoalBar.tsx";
+import { goalItems, goalOf, longestDue, type MapSkill, mapSkills } from "./goal.ts";
 import { NextButton } from "./NextButton.tsx";
-import type { Chip, LetterGoal } from "./PortraitLetter.tsx";
+import type { Chip } from "./PortraitLetter.tsx";
 import { PortraitTab } from "./PortraitTab.tsx";
 import { moduleTitle, previewTitle } from "./PreviewList.tsx";
 import { CornerDialog, SheetDialog } from "./ProfileDialogs.tsx";
@@ -375,12 +375,12 @@ function Empty({ connected }: { readonly connected: boolean }) {
 
 /** The first skill toward the goal, as the phone card's Next names it, by the preview. */
 function nextRow(
-  goal: readonly GoalItem[],
+  goal: string | null,
   preview: Preview,
   shown: CognitiveMap,
   skills: ReadonlyMap<string, MapSkill>,
 ): NextRow {
-  if (goal.length === 0) return { status: "even" };
+  if (goal === null) return { status: "even" };
   if (preview.status === "failed") return { status: "failed" };
   if (preview.status === "loading") return { status: "loading" };
   const first = preview.skills[0];
@@ -388,7 +388,6 @@ function nextRow(
   return {
     status: "skill",
     title: previewTitle(shown, skills, first.skill, first.moduleId),
-    item: first.goalItem,
     module: moduleTitle(shown, first.moduleId),
   };
 }
@@ -400,9 +399,12 @@ function anyNoTasks(read: CognitiveMap): boolean {
 
 export interface CognitiveMapScreenProps {
   readonly profileId: string;
-  /** The goal for the tutor as the profile holds it: its bar, and the tag of its area's row. */
-  readonly goal: readonly GoalItem[];
-  /** Whether the profile is the account owner's, whose goal its learner sets: Change and the star. */
+  /**
+   * The goal for the tutor as the profile holds it, none where it has none: its bar, and the tag of
+   * its area's row.
+   */
+  readonly goal?: Goal | undefined;
+  /** Whether the profile is the account owner's, whose goal its learner sets and removes. */
   readonly owner?: boolean;
   /** api set the goal: the profile it answered with, for the session. */
   readonly onSaved?: ((profile: Profile) => void) | undefined;
@@ -477,23 +479,24 @@ export function CognitiveMapScreen({
 
   // The goal this screen set, until the session gives the profile it answered with.
   const [own, setOwn] = useState<{
-    readonly over: readonly GoalItem[];
-    readonly goal: readonly GoalItem[];
+    readonly over: Goal | undefined;
+    readonly goal: Goal | undefined;
   }>();
   const goal = own !== undefined && own.over === held ? own.goal : held;
-  const [sheet, setSheet] = useState<{ readonly query: string } | undefined>(undefined);
-  // A star that did not go through, said over the map while the goal it would have changed stands.
+  // Read at each render: a goal whose month has passed is none, though the session still holds it.
+  const current = goalOf(goal, new Date());
+  const area = current?.area ?? null;
+  // A change that did not go through, said over the map while the goal it would have changed stands.
   const [goalFailure, setGoalFailure] = useState<
     | {
-        readonly over: readonly GoalItem[];
+        readonly over: Goal | undefined;
         readonly failure: Failure;
         readonly retry: () => void;
       }
     | undefined
   >(undefined);
-  const [starring, setStarring] = useState(false);
+  const [saving, setSaving] = useState(false);
   const settingGoal = useRef(false);
-  const changeButton = useRef<HTMLButtonElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const narrow = useNarrow();
 
@@ -507,8 +510,8 @@ export function CognitiveMapScreen({
     const now = new Date();
     const counts = mosaicCounts(shown.modules, shown.map, now);
     const skills = mapSkills(shown, now);
-    return { now, counts, skills, views: itemViews(shown, goal, skills) };
-  }, [shown, goal]);
+    return { now, counts, skills };
+  }, [shown]);
   const counts = drawn?.counts;
   // The profile over the modules the filter keeps, once the device has said which.
   const profile = useMemo<ModulesShown | undefined>(
@@ -516,91 +519,80 @@ export function CognitiveMapScreen({
       shown === undefined || !modules.ready
         ? undefined
         : {
-            profile: profileOf(shown.abilities, modules.kept, goalArea(goal)),
+            profile: profileOf(shown.abilities, modules.kept, area),
             title: (moduleId) => moduleTitle(shown, moduleId),
           },
-    [shown, modules.ready, modules.kept, goal],
+    [shown, modules.ready, modules.kept, area],
   );
-  const sheetOpen = sheet !== undefined;
-  const taken = useMemo(
-    () =>
-      shown === undefined || drawn === undefined || !sheetOpen ? [] : offers(shown, drawn.skills),
-    [shown, drawn, sheetOpen],
+  // The profile over every module, as api judges a goal's end by it: the bar's level, and whether
+  // a goal on an ability would end at once.
+  const whole = useMemo(
+    () => (shown === undefined ? undefined : profileOf(shown.abilities, null, area)),
+    [shown, area],
   );
+  const bar: BarGoal | null | undefined =
+    current === null
+      ? null
+      : whole === undefined
+        ? undefined
+        : {
+            area: current.area,
+            level: whole.rows.find((row) => row.area === current.area)?.level ?? null,
+            until: current.until,
+          };
   // The first skills toward the goal, Next's and the phone card's last row: the learner's own
   // preview, asked once the map is drawn and again only when the goal changes.
   const preview = usePreview({
     profileId,
-    action: Action.LEARNING,
-    goal,
-    draft: false,
-    delay: 0,
+    area,
     enabled: shown !== undefined && shown.modules.length > 0,
   });
   const next: NextRow =
     shown === undefined || drawn === undefined
       ? { status: "loading" }
-      : nextRow(goal, preview, shown, drawn.skills);
+      : nextRow(area, preview, shown, drawn.skills);
 
+  // An ability made the goal, or none: the window closes, and the press is taken at once, the wait
+  // over the screen till the goal is saved.
   const setGoal = useCallback(
-    (items: readonly GoalItem[]) => {
+    (to: string | null) => {
       if (settingGoal.current) return;
       settingGoal.current = true;
-      setStarring(true);
+      setOpened(null);
+      setSaving(true);
       setGoalFailure(undefined);
-      // The press is taken at once: the wait over the screen till the goal is set.
       const wait = opening.begin(COGNITIVE_MAP.screen, { words: "cognitive.goal-saving" });
       const over = held;
+      const items = goalItems(to);
       api.account
-        .setGoal({ profileId, goal: { items: [...items] } })
+        .setGoal({ profileId, goal: { items } })
         .then(
           (answer) => {
-            setOwn({ over, goal: answer.profile?.goal?.items ?? items });
+            setOwn({
+              over,
+              goal:
+                answer.profile === undefined ? create(GoalSchema, { items }) : answer.profile.goal,
+            });
             if (answer.profile !== undefined) onSaved?.(answer.profile);
           },
           (reason: unknown) => {
             setGoalFailure({
               over: goal,
               failure: parseFailure(reason),
-              retry: () => setGoal(items),
+              retry: () => setGoal(to),
             });
           },
         )
         .finally(() => {
           settingGoal.current = false;
-          setStarring(false);
+          setSaving(false);
           opening.end(wait);
         });
     },
     [api, profileId, held, goal, onSaved, opening],
   );
 
-  // The letter's star: the skill into the goal, out of it, or the sheet on it where the goal is
-  // full.
-  const star = (skill: string, action: "add" | "remove" | "change") => {
-    if (action === "change") {
-      setSheet({ query: drawn?.skills.get(skill)?.title ?? "" });
-      return;
-    }
-    const item = skillItem(skill);
-    setGoal(
-      action === "add" ? [...goal, item] : goal.filter((each) => itemKey(each) !== itemKey(item)),
-    );
-  };
-
-  // The letter's goal action on a skill: for the owner alone, a skill in the goal by its number,
-  // else one the goal takes as a new item.
-  const letterGoal = (skill: string): LetterGoal | undefined => {
-    if (!owner) return undefined;
-    const key = itemKey(skillItem(skill));
-    const at = goal.findIndex((item) => itemKey(item) === key);
-    if (at >= 0) return { kind: "in", place: at + 1 };
-    const status = drawn?.skills.get(skill)?.status;
-    if (status === undefined || !goalTakes(status)) return undefined;
-    return goal.length >= GOAL_ITEMS ? { kind: "full" } : { kind: "open" };
-  };
-
-  // The words of a star that failed take the focus, at Try again.
+  // The words of a change that failed take the focus, at Try again.
   const failedStar = goalFailure !== undefined && goalFailure.over === goal;
   useEffect(() => {
     if (failedStar) retryButton.current?.focus();
@@ -672,7 +664,7 @@ export function CognitiveMapScreen({
             setNothing(given);
             return;
           }
-          const goalOf = attemptGoalOf(given.goalItem, titleOf);
+          const goalOf = attemptGoalOf(given.goalItem);
           await act(given, undefined, {
             map: true,
             ...("skill" in target ? {} : { across: true }),
@@ -686,7 +678,7 @@ export function CognitiveMapScreen({
         running.current = false;
       });
     },
-    [shown, open, choose, act, api, profileId, opening, titleOf],
+    [shown, open, choose, act, api, profileId, opening],
   );
 
   // While the warning asks, what was pressed stays where it is, and Cancel gives the focus back to
@@ -717,6 +709,23 @@ export function CognitiveMapScreen({
   const openRow = rowOf(openNow?.area);
   const many = profile === undefined || profile.profile.modules.length > 1;
 
+  // The goal's button of an ability's window, for the owner: Remove the goal on the goal's own, else
+  // the star; or, where the goal would end at once, why there is none.
+  const goalActions = (choice: GoalChoice, of: string) =>
+    choice === "confident" || choice === "none-left"
+      ? { note: words.text(`cognitive.goal-${choice}`) }
+      : {
+          actions: (
+            <button
+              type="button"
+              className={choice === "remove" ? "nt-cog-ap-btn" : "nt-cog-ap-btn nt-cog-ap-goal"}
+              onClick={() => setGoal(choice === "remove" ? null : of)}
+            >
+              {words.text(`cognitive.goal-${choice}`)}
+            </button>
+          ),
+        };
+
   // Next: on the phone the goal card's row, else a button of the head.
   const nextButton = (row: NextRow | undefined) => (
     <NextButton
@@ -724,15 +733,11 @@ export function CognitiveMapScreen({
       shown={
         shown === undefined || drawn === undefined
           ? undefined
-          : { read: shown, skills: drawn.skills, views: drawn.views }
+          : { read: shown, skills: drawn.skills }
       }
-      goal={goal}
+      goal={area}
       preview={preview}
-      editable={owner}
       onStart={() => chosen({ across: true })}
-      onSetGoal={() => setSheet({ query: "" })}
-      // A skill of the preview: Skills, on the window of its ability.
-      onPick={(skill) => openAbility(drawn?.skills.get(skill)?.area)}
     />
   );
 
@@ -783,12 +788,10 @@ export function CognitiveMapScreen({
       {shown !== undefined && !some ? <Empty connected={shown.connected} /> : null}
       {panelShown ? (
         <GoalBar
-          views={drawn?.views}
+          goal={bar}
           editable={owner}
-          open={sheetOpen}
-          busy={starring}
-          buttonRef={changeButton}
-          onEdit={() => setSheet({ query: "" })}
+          busy={saving}
+          onRemove={() => setGoal(null)}
           next={narrow ? nextButton(next) : undefined}
         />
       ) : null}
@@ -894,6 +897,9 @@ export function CognitiveMapScreen({
                 titleId={windowTitle}
                 onClose={() => setOpened(null)}
                 onSkills={() => setOpened({ ...openNow, sheet: true })}
+                {...(owner && whole !== undefined && drawn !== undefined
+                  ? goalActions(goalChoice(openRow.area, area, whole, drawn.skills), openRow.area)
+                  : {})}
               />
             </CornerDialog>
           ) : null}
@@ -935,7 +941,7 @@ export function CognitiveMapScreen({
         >
           <ProgressTab
             profileId={profileId}
-            goal={goal}
+            goal={area}
             map={shown}
             areas={drawn.counts.areas}
             titleOf={titleOf}
@@ -963,7 +969,6 @@ export function CognitiveMapScreen({
                 ? {
                     profileId,
                     statusOf: (skill) => drawn.skills.get(skill)?.status,
-                    titleOf,
                     due: drawn.counts.due,
                     onChip: (chip) => openAbility(areaOf(chip)),
                     opensWindow: (chip) => rowOf(areaOf(chip)) !== undefined,
@@ -971,12 +976,6 @@ export function CognitiveMapScreen({
                       showTab("skills");
                       document.getElementById(ids.skills.tab)?.focus();
                     },
-                    goalOf: letterGoal,
-                    onGoal: (skill, now) =>
-                      star(
-                        skill,
-                        now.kind === "in" ? "remove" : now.kind === "full" ? "change" : "add",
-                      ),
                     // Next gives no review, which comes in its own time: Review asks a task of the
                     // skill due the longest, as Practise did.
                     onReview: () => {
@@ -991,24 +990,6 @@ export function CognitiveMapScreen({
             }
           />
         </div>
-      ) : null}
-      {sheet !== undefined && shown !== undefined && drawn !== undefined ? (
-        <GoalSheet
-          profileId={profileId}
-          read={shown}
-          goal={goal}
-          skills={drawn.skills}
-          offers={taken}
-          areas={drawn.counts.areas}
-          query={sheet.query}
-          onClose={() => setSheet(undefined)}
-          onSaved={(saved, profile) => {
-            setGoalFailure(undefined);
-            setOwn({ over: held, goal: profile?.goal?.items ?? saved });
-            if (profile !== undefined) onSaved?.(profile);
-          }}
-          back={changeButton}
-        />
       ) : null}
       {asking === undefined ? null : (
         <CloseAttemptDialog
@@ -1042,7 +1023,7 @@ export function CognitiveMapRoute({
   return (
     <CognitiveMapScreen
       profileId={learner.profileId}
-      goal={learner.goal?.items ?? NO_GOAL}
+      goal={learner.goal}
       owner={learner.owner}
       onSaved={session?.onSaved}
       device={device}
@@ -1050,6 +1031,3 @@ export function CognitiveMapRoute({
     />
   );
 }
-
-/** The goal of a profile with none: one array, so that the counts are not worked out anew. */
-const NO_GOAL: readonly GoalItem[] = [];

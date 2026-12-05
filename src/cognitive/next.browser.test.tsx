@@ -1,16 +1,19 @@
 // Next on the cognitive map, in the browser: the head's button from 600 CSS px and the goal card's
-// row below, each opening "Next from the tutor" — the learner's preview of the goal, asked once
-// for the screen and again only when the goal changes, the items that lead to no skill now, the
-// rule of two tasks of three, a skill pressed opening the window of its ability —; with no goal,
-// why there is no list, Start and Set a goal; and Start, the engine's choice across all the modules
-// with no module named, its press taken at once, after the warning where an attempt is open, the
-// task it begins noted as begun from the map, across the modules, toward the item the choice
-// names — with api on connect-es's router.
+// row below, each opening "Next from the tutor" — the goal it is toward, the learner's preview of
+// the goal, asked once for the screen and again only when the goal changes, its rows taking no
+// press, and the rule of two tasks of three —; with no goal, why there is no list, and Start alone;
+// and Start, the engine's choice across all the modules with no module named, its press taken at
+// once, after the warning where an attempt is open, the task it begins noted as begun from the map,
+// across the modules, toward the goal's area the choice names — with api on connect-es's router.
 import {
   AccountService,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { ChoiceKind, type GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  ChoiceKind,
+  type GoalItem,
+  GoalItemSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   type ChooseNextRequest,
   LearningService,
@@ -44,7 +47,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { CognitiveMapRoute } from "./CognitiveMapScreen.tsx";
-import { areaItem, skillItem } from "./goal.ts";
+import { areaItem } from "./goal.ts";
 
 const SHARES = "example/fair-shares";
 const D1 = `sha256:${"1".repeat(64)}`;
@@ -68,14 +71,15 @@ const AREAS = { counting: "logic", thirds: "logic", halves: "numbers", quarters:
 const full = (skill: string) => `${SHARES}/skill/${skill}`;
 
 interface Setup {
-  readonly goal?: readonly GoalItem[];
-  /** The skills of the preview, by the goal it is of; none, Thirds toward item 1 and Halves toward 2. */
-  readonly preview?: (goal: readonly GoalItem[]) => { skill: string; goalItem: number }[];
+  /** The goal's area. */
+  readonly goal?: string;
+  /** The skills of the preview; none, Thirds and Halves. */
+  readonly preview?: () => { skill: string }[];
   /** The attempt the learner has open outside a lesson. */
   readonly attempt?: string;
   /** ChooseNext answers only once this is given. */
   readonly chooseHold?: Promise<void>;
-  /** The item of the goal the choice leads to. */
+  /** What the choice leads to of the goal. */
   readonly goalItem?: GoalItem;
 }
 
@@ -84,18 +88,14 @@ interface Log {
   readonly chosen: ChooseNextRequest[];
 }
 
-const PREVIEW = (goal: readonly GoalItem[]) =>
-  goal.length === 0
-    ? []
-    : [
-        { skill: full("thirds"), goalItem: 1 },
-        { skill: full("halves"), goalItem: goal.length > 1 ? 2 : 1 },
-      ];
+const PREVIEW = () => [{ skill: full("thirds") }, { skill: full("halves") }];
 
 function routesOf(setup: Setup, log: Log) {
   return (router: ConnectRouter) => {
     router.service(ProgressService, {
-      getAbilityProfile: () => ({ abilities: [ability("logic", SHARES, 70, 30)] }),
+      getAbilityProfile: () => ({
+        abilities: [ability("logic", SHARES, 70, 30), ability("numbers", SHARES, 50, 30)],
+      }),
       getCognitiveMap: () => ({
         modules: [
           {
@@ -125,9 +125,8 @@ function routesOf(setup: Setup, log: Log) {
     router.service(LearningService, {
       previewGoal(request) {
         log.previews.push(request);
-        const goal = request.draft?.items ?? setup.goal ?? [];
         return {
-          skills: (setup.preview ?? PREVIEW)(goal).map((each) => ({ ...each, moduleId: SHARES })),
+          skills: (setup.preview ?? PREVIEW)().map((each) => ({ ...each, moduleId: SHARES })),
         };
       },
       async chooseNext(request) {
@@ -175,7 +174,7 @@ async function renderNext(setup: Setup = {}) {
   const learner = create(ProfileSchema, {
     profileId: "p1",
     owner: true,
-    goal: { items: [...(setup.goal ?? [])] },
+    ...(setup.goal === undefined ? {} : { goal: { items: [areaItem(setup.goal)] } }),
     ...(setup.attempt === undefined ? {} : { openAttempt: { attemptId: setup.attempt } }),
   });
   render(
@@ -233,32 +232,49 @@ afterEach(async () => {
 });
 
 describe("Next on the cognitive map", () => {
-  it("lists the first skills toward the goal, each its item, by one preview of the screen", async () => {
-    const log = await renderNext({ goal: [areaItem("logic"), skillItem(full("quarters"))] });
+  it("lists the first skills toward the goal, each its place and module, by one preview of the screen", async () => {
+    const log = await renderNext({ goal: "logic" });
     const row = await next();
     await waitFor(() =>
-      expect(row.textContent?.replace(/\s+/g, " ")).toBe("Next: Thirds · Goal 1 · Fair shares"),
+      expect(row.textContent?.replace(/\s+/g, " ")).toBe("Next: Thirds · Fair shares"),
     );
     const pop = await openNext();
     expect(within(pop).getByRole("heading", { name: "Next from the tutor" })).toBeVisible();
-    expect(within(pop).getByText("By the goal: Logic and reasoning, ★ Quarters")).toBeVisible();
-    expect(listed(pop)).toEqual(["1 Thirds Goal 1 · Fair shares", "2 Halves Goal 2 · Fair shares"]);
+    expect(
+      within(pop).getByText(
+        "The tutor will start with these, toward the goal “Logic and reasoning”",
+      ),
+    ).toBeVisible();
+    expect(listed(pop)).toEqual(["1 Thirds Fair shares", "2 Halves Fair shares"]);
     expect(within(pop).getByText(/^Two tasks of three lead to the goal/)).toBeVisible();
     expect(within(pop).getByRole("button", { name: "Start" })).toBeVisible();
-    expect(within(pop).queryByRole("button", { name: "Set a goal" })).toBeNull();
     // The phone's row and the pop-over share the one preview, asked once for the screen.
     expect(log.previews).toHaveLength(1);
+    expect(log.previews[0]?.draft).toBeUndefined();
+  });
+
+  it("draws its rows as no buttons: a skill of the preview takes no press", async () => {
+    await renderNext({
+      goal: "logic",
+      preview: () => [{ skill: full("elsewhere") }, { skill: full("thirds") }],
+    });
+    const pop = await openNext();
+    expect(listed(pop)).toEqual([`1 ${full("elsewhere")} Fair shares`, "2 Thirds Fair shares"]);
+    expect(pop.querySelector(".nt-goal-qs button")).toBeNull();
+    expect(within(pop).queryByRole("button", { name: /Thirds/ })).toBeNull();
+    await userEvent.click(within(pop).getByText("Thirds"));
+    expect(screen.queryByRole("dialog", { name: "Logic and reasoning" })).toBeNull();
   });
 
   it("hangs from the head's button from 600 CSS px, the card having no row", async () => {
     await page.viewport(1024, 768);
-    const log = await renderNext({ goal: [areaItem("logic")] });
+    const log = await renderNext({ goal: "logic" });
     const button = await next();
     expect(button).toHaveClass("nt-cog-next");
     expect(button).toHaveAccessibleName("Next");
     expect(document.querySelector(".nt-goal-next")).toBeNull();
     const pop = await openNext();
-    expect(listed(pop)[0]).toBe("1 Thirds Goal 1 · Fair shares");
+    expect(listed(pop)[0]).toBe("1 Thirds Fair shares");
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openNext();
@@ -266,7 +282,7 @@ describe("Next on the cognitive map", () => {
   });
 
   it("stands and takes no press while the map is read", async () => {
-    await renderNext({ goal: [areaItem("logic")] });
+    await renderNext({ goal: "logic" });
     const row = document.querySelector<HTMLButtonElement>("button.nt-goal-next");
     expect(row).toHaveAttribute("aria-disabled", "true");
     row?.click();
@@ -275,31 +291,24 @@ describe("Next on the cognitive map", () => {
   });
 
   it("asks the preview again only when the goal changes", async () => {
-    const log = await renderNext({ goal: [areaItem("logic")] });
+    const log = await renderNext({ goal: "logic" });
     await openNext();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: "Change" }));
-    const sheet = await screen.findByRole("dialog", { name: "Goal for the tutor" });
-    await userEvent.click(within(sheet).getByRole("button", { name: /^Numbers and counting/ }));
-    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const learners = () => log.previews.filter((each) => each.draft === undefined);
-    await waitFor(() => expect(learners()).toHaveLength(2));
-    expect(learners()[1]?.profileId).toBe("p1");
+    const card = await drawnProfile();
+    const row = [...card.querySelectorAll<HTMLButtonElement>("button.nt-cog-ab")].find(
+      (each) => each.querySelector(".nt-cog-ab-n")?.textContent === "Numbers and counting",
+    );
+    await userEvent.click(row as HTMLButtonElement);
+    const window = await screen.findByRole("dialog", { name: "Numbers and counting" });
+    await userEvent.click(
+      within(window).getByRole("button", { name: "★ Make it the goal instead" }),
+    );
+    await waitFor(() => expect(log.previews).toHaveLength(2));
+    expect(log.previews[1]?.profileId).toBe("p1");
   });
 
-  it("says which item leads to no skill now, and where none does, that every subject is led evenly", async () => {
-    await renderNext({
-      goal: [skillItem(full("counting")), areaItem("numbers")],
-      preview: (goal) => (goal.length > 1 ? [{ skill: full("halves"), goalItem: 2 }] : []),
-    });
-    const pop = await openNext();
-    expect(listed(pop)).toEqual(["1 Halves Goal 2 · Fair shares"]);
-    expect(
-      within(pop).getByText("Goal 1 leads to no skill now: its turn goes to the next item"),
-    ).toBeVisible();
-    cleanup();
-    await renderNext({ goal: [skillItem(full("counting"))], preview: () => [] });
+  it("says where no skill leads to the goal now that every subject is led evenly", async () => {
+    await renderNext({ goal: "logic", preview: () => [] });
     const none = await openNext();
     expect(
       within(none).getByText(
@@ -309,7 +318,7 @@ describe("Next on the cognitive map", () => {
     expect(none.querySelector(".nt-goal-qi")).toBeNull();
   });
 
-  it("with no goal says the tutor leads every subject evenly, and Set a goal opens the sheet", async () => {
+  it("with no goal says the tutor leads every subject evenly, Start alone", async () => {
     const log = await renderNext();
     const pop = await openNext();
     expect(within(pop).getByText("No goal — the tutor leads every subject evenly")).toBeVisible();
@@ -318,41 +327,14 @@ describe("Next on the cognitive map", () => {
         "Start chooses across all subjects. Reviews and probes come in their own time",
       ),
     ).toBeVisible();
+    expect(pop.querySelectorAll(".nt-cog-queue-acts button")).toHaveLength(1);
     expect(log.previews).toEqual([]);
-    await userEvent.click(within(pop).getByRole("button", { name: "Set a goal" }));
-    const sheet = await screen.findByRole("dialog", { name: "Goal for the tutor" });
-    expect(sheet).toBeVisible();
-    await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
-    const opener = await next();
-    await waitFor(() => expect(document.activeElement).toBe(opener));
-  });
-
-  it("opens the window of a skill's ability from its row", async () => {
-    await renderNext({ goal: [areaItem("logic")] });
-    const pop = await openNext();
-    await userEvent.click(within(pop).getByRole("button", { name: /Thirds/ }));
-    expect(await screen.findByRole("dialog", { name: "Logic and reasoning" })).toBeVisible();
-    expect(screen.queryByRole("dialog", { name: "Next from the tutor" })).toBeNull();
-  });
-
-  it("draws a skill the map does not as a row with no window to open", async () => {
-    await renderNext({
-      goal: [areaItem("logic")],
-      preview: () => [
-        { skill: full("elsewhere"), goalItem: 1 },
-        { skill: full("thirds"), goalItem: 1 },
-      ],
-    });
-    const pop = await openNext();
-    expect(within(pop).getByText(full("elsewhere"))).toBeVisible();
-    expect(within(pop).queryByRole("button", { name: /elsewhere/ })).toBeNull();
-    expect(within(pop).getByRole("button", { name: /Thirds/ })).toBeVisible();
   });
 });
 
 describe("Start of Next", () => {
   it("asks the engine's choice across all the modules, and notes the task begun from the map toward its item", async () => {
-    const log = await renderNext({ goal: [areaItem("logic")], goalItem: areaItem("logic") });
+    const log = await renderNext({ goal: "logic", goalItem: areaItem("logic") });
     const pop = await openNext();
     await userEvent.click(within(pop).getByRole("button", { name: "Start" }));
     await waitFor(() => expect(window.location.hash).toBe(formatHash(TASK)));
@@ -366,19 +348,15 @@ describe("Start of Next", () => {
     });
   });
 
-  it("names a skill's item by its title on the map", async () => {
+  it("notes no goal for a choice that names a skill", async () => {
     await renderNext({
-      goal: [skillItem(full("quarters"))],
-      goalItem: skillItem(full("quarters")),
+      goal: "logic",
+      goalItem: create(GoalItemSchema, { item: { case: "skill", value: full("quarters") } }),
     });
     const pop = await openNext();
     await userEvent.click(within(pop).getByRole("button", { name: "Start" }));
     await waitFor(() => expect(window.location.hash).toBe(formatHash(TASK)));
-    expect(originOf("a9")?.goal).toEqual({
-      kind: "skill",
-      value: full("quarters"),
-      title: "Quarters",
-    });
+    expect(originOf("a9")).toEqual({ map: true, across: true });
   });
 
   it("takes the press at once: the cover, the wait for the task after 0.3 s", async () => {
@@ -419,7 +397,7 @@ describe("Next's layout", () => {
   // Twenty-five widths, each with the pop-over opened and closed over the profile: more than the
   // default time under the load of the whole suite.
   it("cuts nothing from 320 to 1280 CSS px, its sizes never jumping", async () => {
-    await renderNext({ goal: [areaItem("logic"), skillItem(full("quarters"))] });
+    await renderNext({ goal: "logic" });
     await next();
     let size: number | undefined;
     for (let width = 320; width <= 1280; width += 40) {

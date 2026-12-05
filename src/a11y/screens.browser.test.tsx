@@ -18,6 +18,7 @@ import {
   Cause,
   ChoiceKind,
   EngineChoiceSchema,
+  GoalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -58,7 +59,7 @@ import {
   Unconfigured,
 } from "../boot/Screens.tsx";
 import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
-import { areaItem, skillItem } from "../cognitive/goal.ts";
+import { areaItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS, wordsOf } from "../i18n/words.ts";
 import { LegalPages } from "../legal/LegalPages.tsx";
@@ -1592,7 +1593,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1609,7 +1610,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1625,7 +1626,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1649,7 +1650,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1666,7 +1667,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} owner letter />
+          <CognitiveMapScreen profileId="p1" owner letter />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1677,7 +1678,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} owner letter />
+          <CognitiveMapScreen profileId="p1" owner letter />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1690,36 +1691,35 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
-    "the cognitive map, its goal's sheet open",
+    "the cognitive map with a goal, an ability's window open with its goal's button",
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
           <CognitiveMapScreen
             profileId="p1"
-            goal={[areaItem("numbers"), skillItem("example/fair-shares/skill/halves")]}
+            goal={create(GoalSchema, { items: [areaItem("numbers")] })}
             owner
           />
         </PackagesProvider>
       </ApiProvider>
     ),
     async () => {
-      const change = await vi.waitFor(() => {
-        const found = document.querySelector<HTMLButtonElement>("button.nt-goal-change");
-        if (found === null || found.hasAttribute("aria-disabled")) throw new Error("no goal yet");
-        return found;
-      });
-      change.click();
+      (await profileRow("logic")).click();
       await vi.waitFor(() =>
-        expect(document.querySelector(".nt-goal-preview .nt-goal-qi-n")).not.toBeNull(),
+        expect(document.querySelector("dialog.nt-cog-abpop[open] .nt-cog-ap-goal")).not.toBeNull(),
       );
     },
   ],
-  ...[[areaItem("numbers")], []].map((goal): [string, () => ReactNode, () => Promise<void>] => [
-    `the cognitive map, its Next open ${goal.length === 0 ? "with no goal" : "with a goal"}`,
+  ...["numbers", null].map((goal): [string, () => ReactNode, () => Promise<void>] => [
+    `the cognitive map, its Next open ${goal === null ? "with no goal" : "with a goal"}`,
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={goal} owner />
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={goal === null ? undefined : create(GoalSchema, { items: [areaItem(goal)] })}
+            owner
+          />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1744,7 +1744,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("none")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -1757,7 +1757,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("fell-out")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" goal={[]} />
+          <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>
       </ApiProvider>
     ),

@@ -9,7 +9,7 @@ import type {
   ModuleAbility,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type { SkillStatus } from "@altnovatrail/skill-map/states";
-import type { MapSkill } from "./goal.ts";
+import { areaLeft, type MapSkill } from "./goal.ts";
 
 /**
  * The numbers of the profile: a level's words from 80, 65 and 50 up; "few data" below 20 tasks; a
@@ -243,6 +243,29 @@ export function profileOf(
     mastered: rows.reduce((sum, row) => sum + row.mastered, 0),
     skills: rows.reduce((sum, row) => sum + row.skills, 0),
   };
+}
+
+/**
+ * What an ability's window offers for the goal: Remove the goal on the goal's own ability; else
+ * the star, setting the goal or replacing it; and none where the goal would end at once, as api
+ * ends it — the ability confident already with enough tasks over every module (`whole`, the profile
+ * over all of them), or with no skill left to learn on the map.
+ */
+export type GoalChoice = "remove" | "set" | "instead" | "confident" | "none-left";
+
+export function goalChoice(
+  area: string,
+  goal: string | null,
+  whole: Pick<Profile, "rows">,
+  skills: ReadonlyMap<string, MapSkill>,
+): GoalChoice {
+  if (area === goal) return "remove";
+  const row = whole.rows.find((each) => each.area === area);
+  if (row !== undefined && row.level >= PROFILE.confident && row.tasks >= PROFILE.fewTasks) {
+    return "confident";
+  }
+  if (!areaLeft(area, skills)) return "none-left";
+  return goal === null ? "set" : "instead";
 }
 
 /** A module's tasks over every area: its count in the filter's list. */

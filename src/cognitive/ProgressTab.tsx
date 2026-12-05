@@ -1,7 +1,7 @@
 // The tab Progress of the cognitive map, as the mockup's `cog-progress`: how the map grew week by
 // week. Its history, `GetMapHistory` (history.ts), is read the first time the tab opens and kept
 // while the tab is not shown, for the profile it was read for; a change of the goal reads it again,
-// for since when each item has stood in the goal, and so does Try again. Three cards: the week bar —
+// for since when the goal has stood, and so does Try again. Three cards: the week bar —
 // Play by week, Pause while it plays, a week back and forward, the slider over the weeks of the
 // history with their numbers, and what the week gave, "+N this week" and the skills' names, or
 // "Nothing new this week", by `weekCounts` of skill-map —; the chart "Skills mastered" at the
@@ -18,7 +18,6 @@
 // their place with Try again; a profile younger than a week, whose history is its current week
 // alone, has "No history yet" and "Open Skills".
 import "./jsx.ts";
-import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { AreaCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import { weekCounts } from "@altnovatrail/skill-map/mosaic-counts";
 import type { AreaSelectEvent, NovatrailSkillWeek } from "@altnovatrail/skill-map/week";
@@ -42,7 +41,7 @@ import { useNarrow } from "../app/narrow.ts";
 import { Sk } from "../app/Skeleton.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { areaTitle, goalArea, initials, itemKey } from "./goal.ts";
+import { areaTitle, initials } from "./goal.ts";
 import { hasHistory, type MapHistory, readMapHistory } from "./history.ts";
 import { ProgressChart } from "./ProgressChart.tsx";
 import type { CognitiveMap } from "./read.ts";
@@ -339,8 +338,8 @@ function NoHistory({ onSkills }: { readonly onSkills: () => void }) {
 
 export interface ProgressTabProps {
   readonly profileId: string;
-  /** The goal for the tutor as the screen draws it: the areas' numbers on the rows. */
-  readonly goal: readonly GoalItem[];
+  /** The goal's area as the screen draws it, whose row has the star; none with no goal. */
+  readonly goal: string | null;
   /** The map read, whose modules the map of a week draws. */
   readonly map: CognitiveMap;
   /** The map's areas, in its order, for the rows' shapes while the history is read. */
@@ -365,11 +364,10 @@ export function ProgressTab({
 }: ProgressTabProps) {
   const { language, words } = useLanguage();
   const narrow = useNarrow();
-  // The goal changed reads the history again: since when each of its items has stood in it.
-  const goalKey = goal.map(itemKey).join(" ");
+  // The goal changed reads the history again: since when it has stood.
   const read = useRequest(
     // biome-ignore lint/correctness/useExhaustiveDependencies: a new goal asks the same again.
-    useCallback((api: Api) => readMapHistory(api, profileId), [profileId, goalKey]),
+    useCallback((api: Api) => readMapHistory(api, profileId), [profileId, goal]),
   );
   const history = read.status === "done" ? read.value : undefined;
 
@@ -428,7 +426,7 @@ export function ProgressTab({
     const drawn = weeks[index];
     if (history === undefined || drawn === undefined) return undefined;
     const previous = index > 0 ? (weeks[index - 1] ?? null) : null;
-    const counts = weekCounts(map.modules, drawn, previous, goalArea(goal), history.at);
+    const counts = weekCounts(map.modules, drawn, previous, goal, history.at);
     const begins = drawn.beginsAt === undefined ? history.at : timestampDate(drawn.beginsAt);
     const date = dateTimeFormat(language, {
       day: "numeric",
@@ -497,7 +495,7 @@ export function ProgressTab({
       narrow={narrow}
       title={week?.title}
       areas={areas}
-      goal={goalArea(goal)}
+      goal={goal}
       area={area}
       element={
         drawn === undefined ? undefined : (
@@ -507,7 +505,7 @@ export function ProgressTab({
             modules={map.modules}
             week={drawn}
             previousWeek={index > 0 ? (weeks[index - 1] ?? null) : null}
-            goal={goalArea(goal)}
+            goal={goal}
             area={area}
             onareaselect={(event: AreaSelectEvent) => {
               setPlaying(false);

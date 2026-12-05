@@ -1,20 +1,21 @@
-// The goal's rules without the DOM: area titles and initials, the items' views and why an item
-// leads to no skill now, the skills a goal may take with their steps, the examples and the search.
+// The goal's rules without the DOM: area titles and initials, the skill due the longest, whether an
+// area has a skill left to learn, the profile's goal read as one area, and the day its month ends.
+
+import { GoalItemSchema, GoalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { GetCognitiveMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import {
   areaItem,
+  areaLeft,
   areaTitle,
-  examples,
+  goalDay,
+  goalItems,
+  goalOf,
   initials,
-  itemViews,
   longestDue,
   mapSkills,
-  offers,
-  sameGoal,
-  search,
-  skillItem,
 } from "./goal.ts";
 import type { CognitiveMap } from "./read.ts";
 
@@ -74,9 +75,6 @@ const READ = {
 } as unknown as CognitiveMap;
 
 const SKILL_MAP = mapSkills(READ, NOW);
-const OFFERS = offers(READ, SKILL_MAP);
-const titles = (list: readonly { readonly skill: { readonly title: string } }[]) =>
-  list.map((offer) => offer.skill.title);
 
 describe("the skill due the longest", () => {
   /** The map with these records of mastered skills, the brief's graph. */
@@ -132,66 +130,74 @@ describe("an area", () => {
   });
 });
 
-describe("the goal's items", () => {
-  it("are the same goal only with the same items in the same order", () => {
-    expect(sameGoal([areaItem("logic")], [areaItem("logic")])).toBe(true);
-    expect(
-      sameGoal([areaItem("logic"), areaItem("space")], [areaItem("space"), areaItem("logic")]),
-    ).toBe(false);
-    expect(sameGoal([areaItem("logic")], [skillItem("logic")])).toBe(false);
+describe("an area left to learn", () => {
+  it("has a skill not mastered with a verdict and tasks, within reach or behind others", () => {
+    // Logic: Thirds ready to start; Space: Shapes ready, Mirrors and Tilings locked behind it.
+    expect(areaLeft("logic", SKILL_MAP)).toBe(true);
+    expect(areaLeft("space", SKILL_MAP)).toBe(true);
   });
 
-  it("say how far each is, or why it leads to no skill now", () => {
-    const views = itemViews(
-      READ,
-      [areaItem("logic"), skillItem(full("g")), areaItem("numbers")],
-      SKILL_MAP,
-    );
-    expect(views).toMatchObject([
-      { kind: "area", code: "logic", mastered: 1, graded: 2, none: null },
-      { kind: "skill", skill: full("g"), steps: 3, none: null },
-      { kind: "area", code: "numbers", none: "needs-tutor" },
-    ]);
-    const more = itemViews(
-      READ,
-      [skillItem(full("a")), areaItem("strategy"), skillItem(full("d"))],
-      SKILL_MAP,
-    );
-    expect(more.map((view) => view.none)).toEqual(["mastered", "all-mastered", "needs-tutor"]);
-    const away = itemViews(READ, [areaItem("creativity"), skillItem(full("gone"))], SKILL_MAP);
-    expect(away.map((view) => view.none)).toEqual(["out-of-reach", "out-of-reach"]);
+  it("has none where all is mastered, needs the tutor, has no verdict or no skill", () => {
+    expect(areaLeft("strategy", SKILL_MAP)).toBe(false);
+    expect(areaLeft("numbers", SKILL_MAP)).toBe(false);
+    expect(areaLeft("language", SKILL_MAP)).toBe(false);
+    expect(areaLeft("creativity", SKILL_MAP)).toBe(false);
   });
 });
 
-describe("the skills a goal may take", () => {
-  it("are those not mastered with tasks and a verdict, with the steps of their paths", () => {
-    expect(OFFERS.map((offer) => [offer.skill.title, offer.steps])).toEqual([
-      ["Thirds", 1],
-      ["Shapes", 1],
-      ["Mirrors", 2],
-      ["Tilings", 3],
-    ]);
+describe("the profile's goal", () => {
+  const until = new Date("2027-01-03T12:00:00Z");
+  const before = new Date("2026-12-05T12:00:00Z");
+
+  it("is its one area, and the moment its month ends", () => {
+    const goal = create(GoalSchema, {
+      items: [areaItem("strategy")],
+      until: timestampFromDate(until),
+    });
+    expect(goalOf(goal, before)).toEqual({ area: "strategy", until });
+    expect(goalOf(create(GoalSchema, { items: [areaItem("logic")] }), before)).toEqual({
+      area: "logic",
+      until: null,
+    });
   });
 
-  it("give as examples those two steps away or more, none of the draft or its areas", () => {
-    expect(titles(examples(OFFERS, []))).toEqual(["Mirrors", "Tilings"]);
-    expect(titles(examples(OFFERS, [skillItem(full("f"))]))).toEqual(["Tilings"]);
-    expect(examples(OFFERS, [areaItem("space")])).toEqual([]);
+  it("is none with no goal, and none of a skill an older goal holds", () => {
+    expect(goalOf(undefined, before)).toBeNull();
+    expect(goalOf(create(GoalSchema, {}), before)).toBeNull();
+    const skill = create(GoalItemSchema, { item: { case: "skill", value: full("a") } });
+    expect(goalOf(create(GoalSchema, { items: [skill, areaItem("logic")] }), before)).toBeNull();
+    expect(goalOf(create(GoalSchema, { items: [areaItem("")] }), before)).toBeNull();
   });
 
-  it("are found by their titles, case aside, the nearest first", () => {
-    const found = search("I", OFFERS, SKILL_MAP, []);
-    expect(found.found).toBe("found");
-    expect(titles(found.offers)).toEqual(["Thirds", "Mirrors", "Tilings"]);
+  it("is none once its month is over, from the moment it ends", () => {
+    const goal = create(GoalSchema, {
+      items: [areaItem("strategy")],
+      until: timestampFromDate(until),
+    });
+    expect(goalOf(goal, new Date(until.getTime() - 1))).toEqual({ area: "strategy", until });
+    expect(goalOf(goal, until)).toBeNull();
+    expect(goalOf(goal, new Date("2027-01-05T12:00:00Z"))).toBeNull();
   });
 
-  it("say why a skill found is not offered", () => {
-    const why = (query: string, draft = [skillItem(full("f"))]) =>
-      search(query, OFFERS, SKILL_MAP, draft).found;
-    expect(why("mirrors")).toBe("in-goal");
-    expect(why("counting")).toBe("mastered");
-    expect(why("weighing")).toBe("needs-tutor");
-    expect(why("story")).toBe("by-criteria");
-    expect(why("zebra")).toBe("nothing");
+  it("is sent as its area alone, or as none", () => {
+    expect(goalItems("logic")).toEqual([areaItem("logic")]);
+    expect(goalItems(null)).toEqual([]);
+  });
+});
+
+describe("the day a goal holds to", () => {
+  // Half past noon of 2 January in Auckland is still the night of 1 January in UTC.
+  const at = new Date("2027-01-01T23:30:00Z");
+
+  it("is the day of the time zone it is told in", () => {
+    expect(goalDay(at, "en", "UTC")).toBe("January 1");
+    expect(goalDay(at, "en", "Pacific/Auckland")).toBe("January 2");
+    expect(goalDay(at, "ru", "Pacific/Auckland")).toBe("2 января");
+  });
+
+  it("is the device's day where no zone is given", () => {
+    expect(goalDay(at, "en")).toBe(
+      new Intl.DateTimeFormat(["en"], { day: "numeric", month: "long" }).format(at),
+    );
   });
 });

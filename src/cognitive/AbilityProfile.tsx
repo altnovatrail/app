@@ -3,8 +3,8 @@
 // where its tasks come from, each module a part in its colour, pale below 15 tasks; with one module
 // the skills mastered in its place, and no filter. A row opens the ability's window at the card's
 // top right: its line, its level by module, the shares right at the first try and with a hint, its
-// strongest and hardest skill, and "Skills: N of M", which opens the sheet of its skills by module,
-// each a way to its module's skill map. With two modules or more, the filter's button at the card's
+// strongest and hardest skill, the goal's button the screen gives, and "Skills: N of M", which opens
+// the sheet of its skills by module, each a way to its module's skill map. With two modules or more, the filter's button at the card's
 // top right opens the list of the modules: what it chooses asks api for nothing, and is kept on the
 // device for the profile by the screen. While the map is read, the shapes of four rows.
 import type { ReactNode, RefObject } from "react";
@@ -326,6 +326,7 @@ export function AbilityWindow({
   shown,
   titleOf,
   actions,
+  note,
   onSkills,
   onClose,
   titleId,
@@ -334,8 +335,10 @@ export function AbilityWindow({
   readonly shown: ModulesShown;
   /** A skill's title by its full ID. */
   readonly titleOf: (skill: string) => string | undefined;
-  /** What a goal's button puts before "Skills: N of M": none yet. */
+  /** The goal's button, before "Skills: N of M". */
   readonly actions?: ReactNode;
+  /** Under the buttons, why there is no goal's button. */
+  readonly note?: string;
   readonly onSkills: () => void;
   readonly onClose: () => void;
   readonly titleId: string;
@@ -419,6 +422,7 @@ export function AbilityWindow({
           {words.text("cognitive.ab-skills", { mastered: row.mastered, count: row.skills })}
         </button>
       </div>
+      {note === undefined ? null : <p className="nt-cog-ap-note">{note}</p>}
     </>
   );
 }

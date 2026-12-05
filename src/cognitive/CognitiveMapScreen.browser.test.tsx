@@ -820,7 +820,7 @@ describe("the tabs and the legend", () => {
       "The level, 0 to 100, and how sure it is: the light bandconfident from 80 · good from 65 · developing from 50 · taking shape below",
       "The level a month ago",
       "A pale part: a module with fewer than 15 tasks yet",
-      "★ the tutor’s goal — the area the tutor leads to",
+      "★ the tutor’s goal — the area the tutor leads to for a month",
       "few data — fewer than 20 tasks: the level may still move",
       "new ability — no level a month ago yet",
       "strength — the highest of the abilities with enough tasks",

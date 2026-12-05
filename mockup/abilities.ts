@@ -7,15 +7,11 @@
 // place in it, so that the map lists them in the table's order, and a locked skill builds on the
 // last one before it not mastered. The IDs sort as the mockup orders the modules, by which each
 // takes its colour. No DOM.
-import {
-  type GoalItem,
-  GoalItemSchema,
-} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   GetCognitiveMapResponseSchema,
   ModuleAbilitySchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { MessageInitShape } from "@bufbuild/protobuf";
 import { BRIEF_MAP, BRIEF_MODULES, type BriefModule, briefSkill, FRESH_MAP } from "./brief.ts";
 
 type MapAnswer = MessageInitShape<typeof GetCognitiveMapResponseSchema>;
@@ -357,8 +353,3 @@ const FRESH: Readonly<Record<string, readonly [number, number, null, number, num
   numbers: [0.66, 9, null, 67, 11],
   space: [0.5, 3, null, 33, 33],
 };
-
-/** The board's goal, Strategy, set this month. */
-export const ABILITY_GOAL: readonly GoalItem[] = [
-  create(GoalItemSchema, { item: { case: "area", value: "strategy" } }),
-];

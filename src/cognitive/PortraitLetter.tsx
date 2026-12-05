@@ -6,11 +6,8 @@
 // of skills and areas are chips — a skill mastered green, the hardest place orange, an area blue,
 // any other grey, each opening on Skills the window of its ability where the profile shows it, else
 // Skills —, its actions, the books to read together beside it, or under it where both do not fit,
-// and the line of who wrote it with "something is wrong here". Its actions: "★ Add to goal" on the
-// skill where it is hard, which sets the goal as a skill's star does, then names the skill's number
-// in the goal and takes it out, and with a goal of three opens the goal's sheet on it — only where
-// the learner sets the goal and it takes the skill —; "Review N skills", the map's due, which asks
-// a task of the skill due the longest, as a skill's Practise does. "something is wrong here" opens
+// and the line of who wrote it with "something is wrong here". Its action, "Review N skills", the
+// map's due, asks a task of the skill due the longest; the goal is set in an ability's window alone. "something is wrong here" opens
 // the form "Report a problem" of the tutor's words with the letter's paragraphs and books as the
 // card shows them; sent, the line says so in its place, and keeps saying it for that letter while
 // the tab is open. Under that line, at the card's bottom, the one line of what "Refresh" cannot do
@@ -74,21 +71,10 @@ const BOOK_SHAPES = [
   ["92%", "58%"],
 ] as const;
 
-/**
- * What the letter's goal action does with its skill: names its number in the goal and takes it
- * out, opens the goal's sheet on it where the goal is full, or adds it.
- */
-export type LetterGoal =
-  | { readonly kind: "in"; readonly place: number }
-  | { readonly kind: "full" }
-  | { readonly kind: "open" };
-
 export interface PortraitLetterProps {
   readonly profileId: string;
   /** The map's state of a skill by its full ID; none for a skill not on it. */
   readonly statusOf: (skill: string) => SkillStatus | undefined;
-  /** The map's title of a skill by its full ID. */
-  readonly titleOf: (skill: string) => string | undefined;
   /** The skills due for review, as the map's line counts them. */
   readonly due: number;
   /**
@@ -100,13 +86,6 @@ export interface PortraitLetterProps {
   readonly opensWindow: (chip: Chip) => boolean;
   /** Open Skills, of a letter not written: Skills. */
   readonly onSkills: () => void;
-  /**
-   * The goal's action on a skill of the map, by its full ID; none where the learner sets no goal,
-   * or the goal takes the skill as no new item.
-   */
-  readonly goalOf?: ((skill: string) => LetterGoal | undefined) | undefined;
-  /** The goal's action pressed, on the skill, as it stood. */
-  readonly onGoal?: ((skill: string, goal: LetterGoal) => void) | undefined;
   /** Review: a task of the skill due the longest, as a skill's Practise asks it. */
   readonly onReview: () => void;
 }
@@ -356,22 +335,16 @@ function LetterCard(
   );
 }
 
-/** The letter's paragraphs, their chips, and its actions. */
+/** The letter's paragraphs, their chips, and its action. */
 function LetterText({
   letter,
   statusOf,
-  titleOf,
   due,
   onChip,
   opensWindow,
-  goalOf,
-  onGoal,
   onReview,
 }: PortraitLetterProps & { readonly letter: Letter }) {
   const { words } = useLanguage();
-  const hard =
-    letter.hardSkill === "" ? undefined : (titleOf(letter.hardSkill) ?? hardText(letter));
-  const goal = hard === undefined ? undefined : goalOf?.(letter.hardSkill);
   return (
     <>
       {letter.paragraphs.map((paragraph, at) => (
@@ -383,41 +356,14 @@ function LetterText({
           ))}
         </p>
       ))}
-      {hard === undefined || goal === undefined ? (
-        due <= 0 ? null : (
-          <div className="nt-letter-acts">
-            <ReviewButton due={due} onReview={onReview} />
-          </div>
-        )
-      ) : (
+      {due <= 0 ? null : (
         <div className="nt-letter-acts">
-          <button
-            type="button"
-            className="nt-letter-act"
-            data-on={goal.kind === "in" ? "" : undefined}
-            aria-haspopup={goal.kind === "full" ? "dialog" : undefined}
-            onClick={() => onGoal?.(letter.hardSkill, goal)}
-          >
-            {goal.kind === "in"
-              ? words.text("cognitive.letter-goal-in", { skill: hard, n: goal.place })
-              : goal.kind === "full"
-                ? words.text("cognitive.letter-goal-full")
-                : words.text("cognitive.letter-goal", { skill: hard })}
+          <button type="button" className="nt-letter-act" onClick={onReview}>
+            {words.text("cognitive.letter-review", { count: due })}
           </button>
-          {due <= 0 ? null : <ReviewButton due={due} onReview={onReview} />}
         </div>
       )}
     </>
-  );
-}
-
-/** Review N skills: a task of the skill due the longest. */
-function ReviewButton({ due, onReview }: { readonly due: number; readonly onReview: () => void }) {
-  const { words } = useLanguage();
-  return (
-    <button type="button" className="nt-letter-act" onClick={onReview}>
-      {words.text("cognitive.letter-review", { count: due })}
-    </button>
   );
 }
 
@@ -470,16 +416,6 @@ function LetterReport({
       </span>
     </>
   );
-}
-
-/** The letter's own words for its hardest skill, where the map no longer has it. */
-function hardText(letter: Letter): string | undefined {
-  for (const paragraph of letter.paragraphs) {
-    for (const piece of paragraph.pieces) {
-      if (piece.name.case === "skill" && piece.name.value === letter.hardSkill) return piece.text;
-    }
-  }
-  return undefined;
 }
 
 /** A piece of a paragraph: its words, or a chip. */
@@ -556,13 +492,7 @@ function TextShapes({ narrow }: { readonly narrow: boolean }) {
       <div className="nt-letter-acts" aria-hidden="true">
         <Sk
           className="nt-letter-act-sk"
-          width="var(--nt-letter-act-a)"
-          height="2.75rem"
-          radius="1.375rem"
-        />
-        <Sk
-          className="nt-letter-act-sk"
-          width="var(--nt-letter-act-b)"
+          width="var(--nt-letter-act)"
           height="2.75rem"
           radius="1.375rem"
         />

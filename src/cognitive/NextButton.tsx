@@ -1,17 +1,15 @@
 // Next on the cognitive map, as the mockup's `cog-next` and `cog-next-none`: from 600 CSS px a
 // button of the head, between the tabs and "?", below 600 the goal card's last row, "Next: " and
 // the first skill toward the goal; either opens "Next from the tutor", hung from it, a sheet from
-// the bottom on the phone. With a goal: what it is by, and the preview of the profile's goal — a
-// skill pressed opens its window on the map —, the items that lead to no skill now and the rule of
-// two tasks of three; with none, that the tutor leads every subject evenly, and Set a goal beside
-// Start for a viewer who may set it. Start asks the engine's choice across all the subjects, and
-// names no skill. While the map is read it stands and takes no press.
-import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+// the bottom on the phone. With a goal: the goal it is toward, the preview of the profile's goal
+// and the rule of two tasks of three; with none, that the tutor leads every subject evenly. Start
+// asks the engine's choice across all the subjects, and names no skill. While the map is read it
+// stands and takes no press.
 import type { ReactNode } from "react";
 import { PopOver } from "../app/PopOver.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { itemName, NextCaption, type NextRow } from "./GoalBar.tsx";
-import type { ItemView, MapSkill } from "./goal.ts";
+import { NextCaption, type NextRow } from "./GoalBar.tsx";
+import { areaTitle, type MapSkill } from "./goal.ts";
 import { PreviewList } from "./PreviewList.tsx";
 import type { CognitiveMap } from "./read.ts";
 import type { Preview } from "./usePreview.ts";
@@ -38,7 +36,6 @@ function Chevron({ down }: { readonly down: boolean }) {
 export interface NextShown {
   readonly read: CognitiveMap;
   readonly skills: ReadonlyMap<string, MapSkill>;
-  readonly views: readonly ItemView[];
 }
 
 export interface NextButtonProps {
@@ -46,26 +43,13 @@ export interface NextButtonProps {
   readonly row: NextRow | undefined;
   /** The map as read; none while it is read, when Next takes no press. */
   readonly shown: NextShown | undefined;
-  readonly goal: readonly GoalItem[];
+  /** The goal's area, or none. */
+  readonly goal: string | null;
   readonly preview: Preview;
-  /** Whether the viewer may set the goal: Set a goal beside Start with none. */
-  readonly editable: boolean;
   readonly onStart: () => void;
-  readonly onSetGoal: () => void;
-  /** A skill of the preview pressed: its window opens on the map. */
-  readonly onPick: (skill: string) => void;
 }
 
-export function NextButton({
-  row,
-  shown,
-  goal,
-  preview,
-  editable,
-  onStart,
-  onSetGoal,
-  onPick,
-}: NextButtonProps) {
+export function NextButton({ row, shown, goal, preview, onStart }: NextButtonProps) {
   const { language, words } = useLanguage();
   const caption: ReactNode =
     row === undefined ? (
@@ -87,7 +71,6 @@ export function NextButton({
       </button>
     );
   }
-  const none = goal.length === 0;
   return (
     <PopOver
       label={words.text("cognitive.next-title")}
@@ -100,32 +83,16 @@ export function NextButton({
         <>
           <div className="nt-cog-queue-head">
             <h2 className="nt-cog-queue-title">{words.text("cognitive.next-title")}</h2>
-            {none ? null : (
+            {goal === null ? null : (
               <p className="nt-cog-queue-sub">
-                {words.text("cognitive.next-by", {
-                  items: shown.views
-                    .map(
-                      (view) => `${view.kind === "skill" ? "★ " : ""}${itemName(view, language)}`,
-                    )
-                    .join(", "),
-                })}
+                {words.text("cognitive.next-by", { area: areaTitle(goal, language) })}
               </p>
             )}
           </div>
-          {none ? (
+          {goal === null ? (
             <p className="nt-goal-empty">{words.text("cognitive.goal-none")}</p>
           ) : (
-            <PreviewList
-              read={shown.read}
-              skills={shown.skills}
-              preview={preview}
-              views={shown.views}
-              nothing="cognitive.next-nothing"
-              onPick={(skill) => {
-                close();
-                onPick(skill);
-              }}
-            />
+            <PreviewList read={shown.read} skills={shown.skills} preview={preview} />
           )}
           <div className="nt-cog-queue-acts">
             <button
@@ -138,22 +105,9 @@ export function NextButton({
             >
               {words.text("cognitive.next-start")}
             </button>
-            {none && editable ? (
-              <button
-                type="button"
-                className="nt-cog-go nt-cog-go-2"
-                aria-haspopup="dialog"
-                onClick={() => {
-                  close();
-                  onSetGoal();
-                }}
-              >
-                {words.text("cognitive.goal-set")}
-              </button>
-            ) : null}
           </div>
           <p className="nt-goal-fine">
-            {words.text(none ? "cognitive.next-note-even" : "cognitive.next-note-goal")}
+            {words.text(goal === null ? "cognitive.next-note-even" : "cognitive.next-note-goal")}
           </p>
         </>
       )}

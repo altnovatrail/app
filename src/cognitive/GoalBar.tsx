@@ -1,22 +1,21 @@
 // The goal for the tutor over the cognitive map, as the mockup's `cog` and `cog-goal-none`: its
-// mark and name, each item a chip — its number, a skill's star, its name and how far it is, or, an
-// item that leads to no skill now, a dashed chip that says why —, "No goal — …" with none, and at
-// the right Change or Set a goal, which open the goal's sheet, for a profile whose goal its viewer
-// may change. Below 600 CSS px a card, its chips one under another and its last row Next, which
-// names the first skill toward the goal the preview gives. While the map is read its chips and that skill
-// are shapes, its button stands and takes no press, as it does while a change of the goal is on
-// its way.
-import type { ReactNode, Ref } from "react";
-import { useId } from "react";
+// mark and name, the goal's area as a chip with its star, and beside it its level over every module
+// and the day its month ends, "58 of 100 · until 3 January"; "No goal — …" with none; and at the
+// right Remove the goal, for a viewer who may change the goal. Below 600 CSS px a card, the chip
+// under its name and its last row Next, which names the first skill toward the goal the preview
+// gives. While the map is read the chip, its words and the button are shapes; while a change of the
+// goal is on its way the button takes no press; once the goal is gone with it, the focus moves to
+// the line that stands in its place.
+import type { ReactNode } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { Words } from "../i18n/words.ts";
-import { areaTitle, type ItemView } from "./goal.ts";
+import { areaTitle, goalDay } from "./goal.ts";
 
-/** The star of a skill in the goal, in a 24 × 24 box. */
+/** The star of the goal, in a 24 × 24 box. */
 export const STAR = "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z";
 
-/** The star of a skill item, beside its name. */
+/** The star of the goal, beside its area's name. */
 export function GoalStar({ className }: { readonly className: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
@@ -30,12 +29,7 @@ export type NextRow =
   | { readonly status: "loading" }
   | { readonly status: "even" }
   | { readonly status: "failed" }
-  | {
-      readonly status: "skill";
-      readonly title: string;
-      readonly item: number;
-      readonly module: string;
-    };
+  | { readonly status: "skill"; readonly title: string; readonly module: string };
 
 /** The words of Next on the phone's card: "Next:", and the first skill toward the goal, or none. */
 export function NextCaption({ next }: { readonly next: NextRow }) {
@@ -53,10 +47,7 @@ export function NextCaption({ next }: { readonly next: NextRow }) {
         ) : (
           <>
             <b>{next.title}</b>
-            <span className="nt-goal-next-why">
-              {" · "}
-              {words.text("cognitive.preview-item", { n: next.item, module: next.module })}
-            </span>
+            <span className="nt-goal-next-why">{` · ${next.module}`}</span>
           </>
         )}
       </span>
@@ -64,52 +55,49 @@ export function NextCaption({ next }: { readonly next: NextRow }) {
   );
 }
 
-/** An item's name: an area's title, a skill's by the map, else its full ID. */
-export function itemName(view: ItemView, language: Parameters<typeof areaTitle>[1]): string {
-  return view.kind === "area" ? areaTitle(view.code, language) : (view.found?.title ?? view.skill);
-}
-
-/** How far an item is, or why it leads to no skill now: the chip's grey words. */
-function chipMeta(view: ItemView, words: Words): string {
-  if (view.none !== null) {
-    return words.text("cognitive.goal-no-skill", {
-      cause: words.text(`cognitive.cause-${view.none}`),
-    });
-  }
-  return view.kind === "area"
-    ? words.text("cognitive.goal-of", { mastered: view.mastered, graded: view.graded })
-    : words.text("cognitive.goal-steps", { count: view.steps });
+/** The goal as the bar shows it. */
+export interface BarGoal {
+  readonly area: string;
+  /** Its level over every module; none where it has no task. */
+  readonly level: number | null;
+  /** The moment its month ends; none where api gave none. */
+  readonly until: Date | null;
 }
 
 export interface GoalBarProps {
-  /** The items with how far each is; none while the map is read. */
-  readonly views: readonly ItemView[] | undefined;
-  /** Whether the viewer may change the goal: then Change or Set a goal opens the sheet. */
+  /** The goal; null with none, undefined while the map is read. */
+  readonly goal: BarGoal | null | undefined;
+  /** Whether the viewer may change the goal: then Remove the goal stands beside it. */
   readonly editable: boolean;
-  /** Whether the sheet is open. */
-  readonly open: boolean;
-  /** Whether a change of the goal is on its way: Change waits for it. */
+  /** Whether a change of the goal is on its way: Remove the goal waits for it. */
   readonly busy?: boolean;
-  readonly onEdit: () => void;
+  readonly onRemove: () => void;
   /** Next, the phone card's last row, which names the first skill toward the goal: none from 600 CSS px. */
   readonly next?: ReactNode;
-  /** The button that opens the sheet, which the focus comes back to. */
-  readonly buttonRef?: Ref<HTMLButtonElement>;
 }
 
-export function GoalBar({
-  views,
-  editable,
-  open,
-  busy = false,
-  onEdit,
-  next,
-  buttonRef,
-}: GoalBarProps) {
+export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBarProps) {
   const { language, words } = useLanguage();
   const label = useId();
-  const loading = views === undefined;
-  const shut = loading || busy;
+  const none = useRef<HTMLParagraphElement>(null);
+  // Remove the goal pressed here, until its change is through: gone, the button would leave the
+  // focus on nothing.
+  const removing = useRef(false);
+  useEffect(() => {
+    if (goal === null && removing.current) {
+      removing.current = false;
+      none.current?.focus();
+    } else if (!busy) removing.current = false;
+  }, [goal, busy]);
+  const meta =
+    goal === undefined || goal === null
+      ? ""
+      : [
+          ...(goal.level === null ? [] : [words.text("cognitive.of-100", { level: goal.level })]),
+          ...(goal.until === null
+            ? []
+            : [words.text("cognitive.goal-until", { day: goalDay(goal.until, language) })]),
+        ].join(" · ");
   return (
     <section className="nt-goal" aria-labelledby={label}>
       <span className="nt-goal-icon" aria-hidden="true">
@@ -130,52 +118,41 @@ export function GoalBar({
         {words.text("cognitive.goal")}
       </span>
       <div className="nt-goal-chips">
-        {loading ? (
+        {goal === undefined ? (
           <>
             <Sk className="nt-goal-sk" height="var(--nt-goal-chip)" />
-            <Sk className="nt-goal-sk" height="var(--nt-goal-chip)" />
+            <Sk className="nt-goal-sk" height="0.8125rem" />
           </>
-        ) : views.length === 0 ? (
-          <p className="nt-goal-none">{words.text("cognitive.goal-none")}</p>
+        ) : goal === null ? (
+          <p className="nt-goal-none" ref={none} tabIndex={-1}>
+            {words.text("cognitive.goal-none")}
+          </p>
         ) : (
-          <ul className="nt-goal-list">
-            {views.map((view) => (
-              <li
-                key={view.key}
-                className="nt-goal-chip"
-                data-none={view.none === null ? undefined : ""}
-              >
-                <span className="nt-goal-k" aria-hidden="true">
-                  {view.at + 1}
-                </span>
-                <span className="nt-hidden-label">
-                  {words.text("cognitive.goal-item", { n: view.at + 1 })}:{" "}
-                </span>
-                {view.kind === "skill" ? <GoalStar className="nt-goal-star" /> : null}
-                <span className="nt-goal-n">{itemName(view, language)}</span>{" "}
-                <span className="nt-goal-meta">{chipMeta(view, words)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <span className="nt-goal-chip">
+              <GoalStar className="nt-goal-star" />
+              <span className="nt-goal-n">{areaTitle(goal.area, language)}</span>
+            </span>
+            {meta === "" ? null : <span className="nt-goal-meta">{meta}</span>}
+          </>
         )}
       </div>
-      {editable ? (
+      {!editable ? null : goal === undefined ? (
+        <Sk className="nt-goal-sk-change" height="2.75rem" />
+      ) : goal === null ? null : (
         <button
-          ref={buttonRef}
           type="button"
           className="nt-goal-change"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-disabled={shut ? true : undefined}
+          aria-disabled={busy ? true : undefined}
           onClick={() => {
-            if (!shut) onEdit();
+            if (busy) return;
+            removing.current = true;
+            onRemove();
           }}
         >
-          {words.text(
-            !loading && views.length === 0 ? "cognitive.goal-set" : "cognitive.goal-change",
-          )}
+          {words.text("cognitive.goal-remove")}
         </button>
-      ) : null}
+      )}
       {next}
     </section>
   );

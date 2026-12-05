@@ -1,6 +1,6 @@
 // The profile of abilities without the DOM: the pairs added up by their tasks and rounded half up,
 // the words at their thresholds, few data, a new ability, the one tag of a row, the rows' order,
-// the filter's choice and the skills of an ability's sheet.
+// the filter's choice, the skills of an ability's sheet, and what its window offers for the goal.
 import {
   AbilityTrapSchema,
   type ModuleAbility,
@@ -10,6 +10,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
   chosenOf,
+  goalChoice,
   halfUp,
   levelWord,
   moduleTasks,
@@ -340,6 +341,55 @@ describe("skillsOf", () => {
         list: [{ skill: `${A}/skill/if`, title: "if", status: "mastered" }],
       },
     ]);
+  });
+});
+
+describe("the goal's button of an ability's window", () => {
+  const left = new Map<string, MapSkill>([
+    [
+      `${A}/skill/if`,
+      {
+        skill: `${A}/skill/if`,
+        moduleId: A,
+        moduleTitle: A,
+        title: "if",
+        area: "logic",
+        status: "locked",
+        tier: 1,
+      },
+    ],
+  ]);
+  /** The window of Logic over every module, its level and tasks in two modules of one. */
+  const of = (level: number, tasks: number, goal: string | null = null, skills = left) =>
+    goalChoice(
+      "logic",
+      goal,
+      profileOf([steady("logic", A, level, tasks - 1), steady("logic", B, level, 1)], null, goal),
+      skills,
+    );
+
+  it("removes the goal on its own ability, and sets it, or in place of another", () => {
+    expect(of(90, 40, "logic")).toBe("remove");
+    expect(of(60, 40)).toBe("set");
+    expect(of(60, 40, "space")).toBe("instead");
+  });
+
+  it("has no star from 80 with 20 tasks over every module, the goal ending at once", () => {
+    expect(of(80, 20)).toBe("confident");
+    expect(of(79, 20)).toBe("set");
+    expect(of(80, 19)).toBe("set");
+  });
+
+  it("judges by every module, not by those the filter keeps", () => {
+    // Over A alone Logic is 90 on 19 tasks: few data. Over A and B, 20 tasks at 85.
+    const pairs = [steady("logic", A, 90, 19), steady("logic", B, 0, 1)];
+    expect(profileOf(pairs, [A], null).rows[0]?.tasks).toBe(19);
+    expect(goalChoice("logic", null, profileOf(pairs, null, null), left)).toBe("confident");
+  });
+
+  it("has no star where the map has no skill of the ability left to learn", () => {
+    expect(of(60, 40, null, new Map())).toBe("none-left");
+    expect(of(60, 40, "space", new Map())).toBe("none-left");
   });
 });
 

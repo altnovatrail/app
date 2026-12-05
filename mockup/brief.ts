@@ -7,10 +7,7 @@
 // same map over twelve weeks as the mockup does, and a profile younger than a week has the first;
 // its indicators, Portrait's, are counted from it as the mockup counts them.
 // No DOM.
-import {
-  type GoalItem,
-  GoalItemSchema,
-} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { type Goal, GoalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   GetCognitiveMapResponseSchema,
   GetIndicatorsResponseSchema,
@@ -187,26 +184,27 @@ export const BRIEF_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
   },
 };
 
-/** The brief's goal: the area Logic first, the skill Perspective second. */
-export const BRIEF_GOAL: readonly GoalItem[] = [
-  create(GoalItemSchema, { item: { case: "area", value: "logic" } }),
-  create(GoalItemSchema, {
-    item: { case: "skill", value: `${MODULES.art.id}/skill/${slug("Perspective")}` },
-  }),
-];
+/** The end of the board's month. */
+const UNTIL = new Date(2027, 0, 3, 10);
+
+/**
+ * The goal of the mockup's board: Strategy, set now, on Thursday 3 December 2026, and holding to the
+ * same moment of 3 January — or, once that has passed, to a month from the run, so that a goal past
+ * its month, which app shows as none, never takes the board's place.
+ */
+export const BRIEF_GOAL: Goal = create(GoalSchema, {
+  items: [{ item: { case: "area", value: "strategy" } }],
+  setAt: timestampFromDate(new Date(2026, 11, 3, 10)),
+  until: timestampFromDate(
+    UNTIL.getTime() > Date.now() ? UNTIL : new Date(Date.now() + 31 * 86_400_000),
+  ),
+});
 
 /** A skill of the brief by its name: its full ID, in its first module. */
 export function briefSkill(name: string): string {
   const skill = BY_NAME.get(name);
   if (skill === undefined) throw new Error(`no skill «${name}» in the brief`);
   return `${MODULES[skill.module].id}/skill/${skill.id}`;
-}
-
-/** An item of the goal of the brief: an area by its code, or a skill by its name. */
-export function briefItem(kind: "area" | "skill", value: string): GoalItem {
-  return create(GoalItemSchema, {
-    item: kind === "area" ? { case: "area", value } : { case: "skill", value: briefSkill(value) },
-  });
 }
 
 /**
@@ -309,16 +307,13 @@ function mondayOf(week: number): Date {
   return new Date(2026, 8, 14 + 7 * (week - 1));
 }
 
-/** The brief's answer of GetMapHistory: its twelve weeks, and its goal's items set in weeks 8 and 11. */
+/** The brief's answer of GetMapHistory: its twelve weeks, and its goal set in the last. */
 export const BRIEF_HISTORY: MessageInitShape<typeof GetMapHistoryResponseSchema> = {
   weeks: Array.from({ length: WEEKS }, (_, at) => ({
     beginsAt: timestampFromDate(mondayOf(at + 1)),
     modules: modulesAt(at + 1),
   })),
-  goalItems: BRIEF_GOAL.map((item, at) => ({
-    item,
-    setAt: timestampFromDate(new Date(mondayOf(at === 0 ? 8 : 11).getTime() + 2 * 86_400_000)),
-  })),
+  goalItems: BRIEF_GOAL.items.map((item) => ({ item, setAt: BRIEF_GOAL.setAt })),
 };
 
 /**
