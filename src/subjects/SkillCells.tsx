@@ -35,7 +35,7 @@ const ICONS: Partial<Record<SkillStatus | "solved", { d: string; fill?: string; 
 
 /**
  * A cell: its state's fill and icon, or else its label, as a task's number; `n` is its place, which
- * the legend reads under the pointer, and `next` rings the next task.
+ * its pop-over reads under the pointer, and `next` rings the next task.
  */
 export function Cell({
   status,

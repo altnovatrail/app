@@ -470,8 +470,6 @@ export const en = {
   "home.grades-link": "Connect grades in Subjects",
   /** Under a course's title, after how much of the grade shown is mastered. */
   "home.course-more": plural({ one: "{count} more grade", other: "{count} more grades" }),
-  /** The legend of a course's squares: the skills of the grade shown. */
-  "home.dots-grade": "Skills of grade {grade}",
   /** The mark of a course AI runs, the name of its button, and its pop-over. */
   "home.evolving": "Evolving",
   "home.evolving-what": "{kind}: AI runs this course. What it means",
@@ -480,19 +478,20 @@ export const en = {
   "home.evolving-improves":
     "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
   "home.evolving-check": "Whether a solution is right, a program checks, not AI",
-  /** The legend of a card's squares, opened from them: of its skills, then of the tasks on the sheet. */
-  "home.dots-skills": "The module's skills",
-  "home.dots-skills-sub": plural({
-    one: "Each square is one skill, {count} in all",
-    other: "Each square is one skill, {count} in all",
-  }),
+  /**
+   * The hint of a skill, opened from its cell on a card: its name, the skill and its state; what the
+   * state means for that one skill; and how many tasks of its pool have had an attempt.
+   */
+  "home.dots-name": "{skill}, {state}",
   "home.dots-mastered": "The learner solves such tasks with confidence",
   "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
-  "home.dots-in-progress": "The tutor gives tasks on these skills now",
+  "home.dots-in-progress": "The tutor gives tasks on this skill now",
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
   "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
-  "home.dots-skills-hint": "The squares go by the tiers of the skill map, the first one first.",
+  "home.dots-done": "Tasks done",
+  "home.dots-done-count": "{done} of {all}",
+  /** The legend of the squares of a card on the sheet, opened from them: its tasks. */
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",

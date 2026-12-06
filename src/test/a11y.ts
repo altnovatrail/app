@@ -78,8 +78,9 @@ function aFrame(target: Element): boolean {
 }
 
 /**
- * Whether a button is the squares of a module's card, the button of their legend: the squares are
- * what it shows, each the state of a skill or a task, and its name says how many of each.
+ * Whether a button is the squares of a module's card, the button of a skill's hint or of the legend
+ * of its tasks: the squares are what it shows, each the state of a skill or a task, and its name
+ * says how many of each.
  */
 function squares(button: Element): boolean {
   return button.matches("button.nt-dots-open");

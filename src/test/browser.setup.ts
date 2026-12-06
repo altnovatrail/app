@@ -8,7 +8,7 @@
 // ./wait.ts: Testing Library's here, vi.waitFor's here as its default, since Vitest has no setting
 // for it, and expect.poll's in vitest.config.ts. Each file starts with the pointer at the top left
 // corner, over nothing: the browser keeps it where the file before left it, and a part that opens on
-// hover — the legend of a card's squares in Firefox — would open under it. A file whose tests draw
+// hover — the pop-over of a card's squares in Firefox — would open under it. A file whose tests draw
 // such parts moves it there before each test too.
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeAll, vi } from "vitest";

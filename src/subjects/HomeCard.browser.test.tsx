@@ -9,8 +9,11 @@
 // pill of the grade, its lessons still to come by a tile shut, and explains its mark Evolving. The
 // choice on a tile, counted from a map by skill-map's rule, offers a skill whose prerequisite has
 // its tasks passed though not mastered, and keeps it shut while they are not; a skill the deployment
-// gives the profile no task of is a grey square with a ring, a row of the legend after Locked, and
+// gives the profile no task of is a grey square with a ring, and
 // shut on the tile by an hourglass with why, mastered or not, while the skill after it is offered.
+// A skill's cell opens the hint of that one skill — its state, the state's line and the tasks of its
+// pool done —, beside the cell on hover, kept by a click or a tap, a sheet on a phone; the states
+// have no legend on the card.
 import {
   GetSkillMapResponseSchema,
   type SkillStateSchema,
@@ -21,6 +24,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Api } from "../api/client.ts";
 import { ICONS } from "../app/icons.ts";
+import { TIP_DELAY_MS } from "../app/Tooltip.tsx";
+import type { Language } from "../i18n/language.ts";
 import type { OpenViews } from "../packages/views.ts";
 import { inLanguage } from "../test/language.tsx";
 import { restPointer } from "../test/pointer.ts";
@@ -79,15 +84,146 @@ const MATH: ModuleCard = {
   lesson: LESSON,
 };
 
-function card(value: ModuleCard, props: Partial<Omit<HomeCardProps, "card">> = {}) {
+function card(
+  value: ModuleCard,
+  props: Partial<Omit<HomeCardProps, "card">> = {},
+  language: Language = "en",
+) {
   render(
     inLanguage(
       <ul>
         <HomeCard card={value} onSolve={() => {}} onTaskSkill={() => {}} {...props} />
       </ul>,
+      language,
     ),
   );
   return screen.getByRole("article", { name: value.title });
+}
+
+/** The iPad's window, where a hint hangs beside its cell. */
+const IPAD = [1194, 834] as const;
+
+/** A module whose map names its skills, each with the tasks of its pool done; a mark has none. */
+const TOLD: ModuleCard = {
+  ...MATH,
+  skills: {
+    ...NONE,
+    mastered: 1,
+    "time-to-review": 1,
+    "in-progress": 1,
+    "ready-to-start": 1,
+    locked: 1,
+    "not-assessed": 1,
+  },
+  skillDots: [
+    {
+      tier: 1,
+      name: "Foundations",
+      dots: [
+        { title: "Pairs", status: "mastered", tasks: { done: 5, all: 5 } },
+        { title: "Coins", status: "time-to-review", tasks: { done: 7, all: 7 } },
+        { title: "Counting gaps", status: "in-progress", tasks: { done: 4, all: 8 } },
+      ],
+    },
+    {
+      tier: 2,
+      name: "Rules",
+      dots: [
+        { title: "Halves", status: "ready-to-start", tasks: { done: 0, all: 6 } },
+        { title: "Towers", status: "locked", tasks: { done: 0, all: 9 } },
+        { title: "A proof", status: "not-assessed" },
+      ],
+    },
+  ],
+};
+const DOTS = (TOLD.skillDots ?? []).flatMap((tier) => tier.dots);
+
+/** The cells of a card's skills, the button of a skill's hint. */
+const skillCells = () => screen.getByRole("button", { name: /^(All the skills|Все навыки): / });
+const cellsOf = (squares: HTMLElement) => [...squares.querySelectorAll<HTMLElement>("i[data-n]")];
+const topOf = (cell: Element | undefined) => (cell as Element).getBoundingClientRect().top;
+
+/** Where a hint stands against a cell: left of it, right of it, or over it. */
+function against(hint: Element, cell: Element): "left" | "right" | "over" {
+  const shown = hint.getBoundingClientRect();
+  const under = cell.getBoundingClientRect();
+  return shown.right <= under.left ? "left" : shown.left >= under.right ? "right" : "over";
+}
+
+/**
+ * What a hint tells: the skill's title, its state, the state's line, the row of its tasks, their
+ * count and the share of the bar filled, in percent; null for a part it has not.
+ */
+function told(hint: HTMLElement): (string | number | null)[] {
+  const text = (part: string) => hint.querySelector(`.nt-hint-${part}`)?.textContent ?? null;
+  const bar = hint.querySelector(".nt-hint-bar");
+  const fill = bar?.querySelector(".nt-hint-fill");
+  return [
+    text("title"),
+    text("state"),
+    text("line"),
+    text("count > span"),
+    text("done"),
+    bar == null || fill == null
+      ? null
+      : Math.round((fill.getBoundingClientRect().width / bar.getBoundingClientRect().width) * 100),
+  ];
+}
+
+/** The pointer on each cell in turn, and what the hint then tells of that cell's skill. */
+async function toldEach(): Promise<(string | number | null)[][]> {
+  const all: (string | number | null)[][] = [];
+  for (const [n, cell] of cellsOf(skillCells()).entries()) {
+    await userEvent.hover(cell);
+    const hint = await screen.findByRole("dialog");
+    await vi.waitFor(() => expect(told(hint)[0]).toBe(DOTS[n]?.title));
+    all.push(told(hint));
+  }
+  return all;
+}
+
+/** The sizes of a hint's parts, CSS px, the same in the sheet and beside a cell. */
+const SIZES = {
+  cell: "20px",
+  icon: "12px",
+  title: "15px",
+  state: "13px",
+  line: "13px",
+  count: "13px",
+  bar: "6px",
+  gap: "10px",
+  beside: "10px",
+};
+
+function sizesOf(hint: HTMLElement): typeof SIZES {
+  const style = (part: string) => getComputedStyle(hint.querySelector(part) as Element);
+  return {
+    cell: style(".nt-hint-head .nt-cell").width,
+    icon: style(".nt-hint-head .nt-cell-icon").width,
+    title: style(".nt-hint-title").fontSize,
+    state: style(".nt-hint-state").fontSize,
+    line: style(".nt-hint-line").fontSize,
+    count: style(".nt-hint-count").fontSize,
+    bar: style(".nt-hint-bar").height,
+    gap: style(".nt-hint-parts").rowGap,
+    beside: style(".nt-hint-head").columnGap,
+  };
+}
+
+/**
+ * A tap at the middle of a cell while its hint is kept: the hint is modal, the page under it out
+ * of reach, so the tap lands on the hint's backdrop, at the cell's place.
+ */
+async function tapOn(hint: HTMLElement, cell: Element) {
+  await Promise.all(hint.getAnimations().map((animation) => animation.finished));
+  const from = hint.getBoundingClientRect();
+  const box = cell.getBoundingClientRect();
+  await userEvent.click(hint, {
+    position: {
+      x: box.left + box.width / 2 - from.left,
+      y: box.top + box.height / 2 - from.top,
+    },
+  });
 }
 
 afterEach(() => {
@@ -391,82 +527,230 @@ describe("a module's card on Home", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("tells its squares of skills on hover, the skill under the pointer, and opens the map", async () => {
-    card({
-      ...MATH,
-      skills: { ...NONE, mastered: 1, "in-progress": 1, locked: 1, "not-assessed": 1 },
-      skillDots: [
-        {
-          tier: 1,
-          name: "Foundations",
-          dots: [
-            { title: "Pairs", status: "mastered" },
-            { title: "Counting gaps", status: "in-progress" },
-          ],
-        },
-        {
-          tier: 2,
-          name: "Rules",
-          dots: [
-            { title: "Towers", status: "locked" },
-            { title: "A proof", status: "not-assessed" },
-          ],
-        },
-      ],
-    });
-    const squares = screen.getByRole("button", { name: /^All the skills: / });
+  it("draws a cell a skill by tier, each tier's name and count under its cells", () => {
+    card(TOLD);
+    const squares = skillCells();
     // A cell a skill, with its state's icon, by tier, each tier's name and its mastered of those
     // with a verdict under its cells, in one line while it fits.
     const cells = squares.querySelector(".nt-cells") as HTMLElement;
     expect(cells.dataset.layout).toBe("line");
     expect([...squares.querySelectorAll(".nt-cells-name")].map((n) => n.textContent)).toEqual([
-      "Foundations1/2",
-      "Rules0/1",
+      "Foundations2/3",
+      "Rules0/2",
     ]);
     expect(getComputedStyle(squares.querySelector(".nt-cell") as Element).width).toBe("30px");
-    expect(squares.querySelectorAll(".nt-cell svg")).toHaveLength(3);
+    expect(squares.querySelectorAll(".nt-cell svg")).toHaveLength(5);
     // A skill not assessed is white in a frame of 3:1 on white, #8e8e93.
     const unassessed = getComputedStyle(
       squares.querySelector('.nt-cell[data-state="not-assessed"]') as Element,
     );
     expect(unassessed.borderTopColor).toBe(FRAME);
     expect(unassessed.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    await userEvent.hover(squares.querySelectorAll("i")[1] as Element);
-    const legend = await screen.findByRole("dialog", { name: "The module's skills" });
-    expect(legend.matches(":modal")).toBe(false);
-    expect(within(legend).getByText("Each square is one skill, 4 in all")).toBeVisible();
-    // The skill under the pointer, by its title and state, and no count of its tasks.
-    expect(within(legend).getByText("Counting gaps")).toBeVisible();
-    await userEvent.hover(squares.querySelectorAll("i")[2] as Element);
-    await vi.waitFor(() => expect(within(legend).getByText("Towers")).toBeVisible());
-    expect(within(legend).queryByText("Counting gaps")).toBeNull();
-    // Each of the five states with its count and what it means; a mark only when a skill has it.
-    const rows = within(legend).getAllByRole("listitem");
-    expect(rows.map((row) => row.querySelector(".nt-key-word")?.textContent)).toEqual([
-      "Mastered",
-      "Time to review",
+  });
+
+  it("tells the one skill under the pointer in a hint on hover: its cell, title and state, the state's line, its tasks done and their bar, and nothing of the other states", async () => {
+    await page.viewport(...IPAD);
+    card(TOLD);
+    await userEvent.hover(cellsOf(skillCells())[2] as Element);
+    const hint = await screen.findByRole("dialog", { name: "Counting gaps, In progress" });
+    expect(hint.matches(":modal")).toBe(false);
+    expect(told(hint)).toEqual([
+      "Counting gaps",
       "In progress",
-      "Ready to start",
-      "Locked",
-      "Not assessed",
+      "The tutor gives tasks on this skill now",
+      "Tasks done",
+      "4 of 8",
+      50,
     ]);
-    expect(within(rows[0] as HTMLElement).getByText("1")).toBeVisible();
-    expect(within(rows[3] as HTMLElement).getByText("0")).toBeVisible();
-    expect(
-      getComputedStyle((rows[5] as HTMLElement).querySelector(".nt-cell") as Element)
-        .borderTopColor,
-    ).toBe(FRAME);
-    expect(
-      within(rows[4] as HTMLElement).getByText("The skills it builds on come first"),
-    ).toBeVisible();
-    expect(
-      within(legend).getByText(
-        "The squares go by the tiers of the skill map, the first one first.",
-      ),
-    ).toBeVisible();
-    await userEvent.click(within(legend).getByRole("button", { name: "Skill map" }));
+    // The cell of the skill's state at 20 beside its title, which is in the module's language.
+    const cell = hint.querySelector(".nt-hint-head .nt-cell") as HTMLElement;
+    expect(cell).toHaveAttribute("data-state", "in-progress");
+    expect(hint.querySelector(".nt-hint-title")).toHaveAttribute("lang", "en");
+    expect(sizesOf(hint)).toEqual(SIZES);
+    expect(hint.offsetWidth).toBe(268);
+    const done = getComputedStyle(hint.querySelector(".nt-hint-done") as Element);
+    expect(done.fontVariantNumeric).toBe("tabular-nums");
+    expect(Number(done.fontWeight)).toBeGreaterThanOrEqual(600);
+    expect(getComputedStyle(hint.querySelector(".nt-hint-fill") as Element).backgroundColor).toBe(
+      "rgb(48, 161, 78)",
+    );
+    // No legend of the states, no "Skill map", no "Got it", and where it hangs no "Close".
+    expect(within(hint).queryAllByRole("listitem")).toHaveLength(0);
+    expect(within(hint).queryAllByRole("button")).toHaveLength(0);
+    expect(within(hint).queryAllByRole("heading")).toHaveLength(0);
+    expect(hint.textContent).not.toMatch(/Mastered|Locked|Skill map|Got it|Each square/);
+    // The skill map opens from its own button in the card's head, as before.
+    expect(screen.getByRole("button", { name: "Skill map" })).toBeVisible();
+  });
+
+  it("follows the pointer from cell to cell, each state its line for the one skill, and a mark its title and mark alone", async () => {
+    await page.viewport(...IPAD);
+    card(TOLD);
+    expect(await toldEach()).toEqual([
+      [
+        "Pairs",
+        "Mastered",
+        "The learner solves such tasks with confidence",
+        "Tasks done",
+        "5 of 5",
+        100,
+      ],
+      [
+        "Coins",
+        "Time to review",
+        "Mastered, but not met for a while: the tutor will give a task soon",
+        "Tasks done",
+        "7 of 7",
+        100,
+      ],
+      [
+        "Counting gaps",
+        "In progress",
+        "The tutor gives tasks on this skill now",
+        "Tasks done",
+        "4 of 8",
+        50,
+      ],
+      ["Halves", "Ready to start", "The skills it builds on are done", "Tasks done", "0 of 6", 0],
+      ["Towers", "Locked", "The skills it builds on come first", "Tasks done", "0 of 9", 0],
+      ["A proof", "Not assessed", null, null, null, null],
+    ]);
+    // It is named by the skill it tells, and is never over that skill's cell.
+    const hint = screen.getByRole("dialog", { name: "A proof, Not assessed" });
+    expect(against(hint, cellsOf(skillCells())[5] as Element)).not.toBe("over");
+    // The pointer off the cells closes it.
+    await userEvent.hover(screen.getByRole("heading", { name: "Olympiad maths" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(window.location.hash).toContain("novatrail");
+  });
+
+  it("says the lines of the states, the tasks done and their count in Russian", async () => {
+    await page.viewport(...IPAD);
+    card(TOLD, {}, "ru");
+    expect((await toldEach()).map((each) => each.slice(1, 5))).toEqual([
+      ["Освоено", "Ученик решает такие задачи уверенно", "Сделано задач", "5 из 5"],
+      [
+        "Пора повторить",
+        "Освоен, но давно не встречался: наставник скоро даст задачу",
+        "Сделано задач",
+        "7 из 7",
+      ],
+      ["В работе", "Наставник даёт задачи на этот навык сейчас", "Сделано задач", "4 из 8"],
+      ["Можно начинать", "Навыки, на которых он держится, пройдены", "Сделано задач", "0 из 6"],
+      ["Ещё закрыт", "Сначала — навыки, на которых он держится", "Сделано задач", "0 из 9"],
+      ["Без оценки", null, null, null],
+    ]);
+    expect(screen.getByRole("dialog", { name: "A proof, Без оценки" })).toBeVisible();
+  });
+
+  it("keeps the hint on a click, moves it to another cell tapped, and closes on a tap on its own cell or elsewhere", async () => {
+    await page.viewport(...IPAD);
+    card(TOLD);
+    const cells = cellsOf(skillCells());
+    // Hovered first, a click keeps it, modal now.
+    await userEvent.hover(cells[0] as Element);
+    await screen.findByRole("dialog", { name: "Pairs, Mastered" });
+    await userEvent.click(cells[0] as Element);
+    await vi.waitFor(() => expect(screen.getByRole("dialog").matches(":modal")).toBe(true));
+    const hint = screen.getByRole("dialog", { name: "Pairs, Mastered" });
+    // A tap on the next cell, which the hint keeps clear, moves it there, still kept.
+    await tapOn(hint, cells[1] as Element);
+    await vi.waitFor(() => expect(hint).toHaveAccessibleName("Coins, Time to review"));
+    expect(told(hint).slice(0, 2)).toEqual(["Coins", "Time to review"]);
+    expect(hint.matches(":modal")).toBe(true);
+    await vi.waitFor(() => expect(against(hint, cells[1] as Element)).not.toBe("over"));
+    expect(Math.abs(hint.getBoundingClientRect().top - topOf(cells[1]))).toBeLessThanOrEqual(1);
+    // A tap on the cell it tells closes it, and the cells take the focus back.
+    await tapOn(hint, cells[1] as Element);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(skillCells());
+    // A tap opens it kept, and a tap anywhere else closes it.
+    await userEvent.click(cells[3] as Element);
+    const tapped = await screen.findByRole("dialog", { name: "Halves, Ready to start" });
+    expect(tapped.matches(":modal")).toBe(true);
+    await userEvent.click(tapped, { position: { x: tapped.offsetWidth / 2, y: 600 } });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("opened from the keyboard, tells the first skill in progress, else the first ready to start, else the first, beside its cell", async () => {
+    await page.viewport(...IPAD);
+    const dots = DOTS;
+    for (const [left, name, at] of [
+      [dots, "Counting gaps, In progress", 2],
+      [dots.filter((dot) => dot.status !== "in-progress"), "Halves, Ready to start", 2],
+      [
+        dots.filter((dot) => !["in-progress", "ready-to-start"].includes(dot.status)),
+        "Pairs, Mastered",
+        0,
+      ],
+    ] as const) {
+      card({ ...TOLD, skillDots: [{ dots: left }] });
+      const squares = skillCells();
+      squares.focus();
+      await userEvent.keyboard("{Enter}");
+      const hint = await screen.findByRole("dialog", { name });
+      expect(hint.matches(":modal")).toBe(true);
+      // The button's name still counts the states.
+      expect(squares).toHaveAccessibleName(
+        "All the skills: Mastered: 1, Time to review: 1, In progress: 1, Ready to start: 1, Locked: 1, Not assessed: 1",
+      );
+      const cell = cellsOf(squares)[at] as HTMLElement;
+      await vi.waitFor(() => expect(against(hint, cell)).not.toBe("over"));
+      expect(Math.abs(hint.getBoundingClientRect().top - topOf(cell))).toBeLessThanOrEqual(1);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      cleanup();
+    }
+  });
+
+  it("is the sheet with Close on a phone, which no hover opens, and keeps its sizes at every width", async () => {
+    await page.viewport(390, 844);
+    card(TOLD);
+    const cells = cellsOf(skillCells());
+    await userEvent.hover(cells[2] as Element);
+    await new Promise((done) => setTimeout(done, TIP_DELAY_MS + 300));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(cells[2] as Element);
+    const hint = await screen.findByRole("dialog", { name: "Counting gaps, In progress" });
+    expect(hint.matches(":modal")).toBe(true);
+    expect(told(hint).slice(3)).toEqual(["Tasks done", "4 of 8", 50]);
+    expect(within(hint).getByRole("button", { name: "Close" })).toBeVisible();
+    // The widths of a phone, of the sheet's last and the hung hint's first, of the iPad and of a
+    // computer: the sheet is as wide as the window, the hung hint 268, and nothing in it changes.
+    for (const width of [320, 390, 480, 599, 600, 601, 768, 1024, 1194, 1440, 1920]) {
+      await page.viewport(width, 844);
+      await vi.waitFor(() =>
+        expect(hint.offsetWidth).toBe(width < 600 ? document.documentElement.clientWidth : 268),
+      );
+      expect(sizesOf(hint), `at ${width}`).toEqual(SIZES);
+      expect(told(hint), `at ${width}`).toEqual([
+        "Counting gaps",
+        "In progress",
+        "The tutor gives tasks on this skill now",
+        "Tasks done",
+        "4 of 8",
+        50,
+      ]);
+    }
+    await page.viewport(390, 844);
+    await userEvent.click(within(hint).getByRole("button", { name: "Close" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("tells a cell by its state alone where no map names the module's skills", async () => {
+    card(MATH);
+    const squares = skillCells();
+    squares.focus();
+    await userEvent.keyboard("{Enter}");
+    // None in progress or ready to start: the first, mastered.
+    const hint = await screen.findByRole("dialog", { name: "Mastered" });
+    expect(told(hint)).toEqual([
+      "Mastered",
+      null,
+      "The learner solves such tasks with confidence",
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("frames the square of a skill not assessed as its cell, where Subjects counts it", () => {
@@ -478,8 +762,8 @@ describe("a module's card on Home", () => {
     expect(square.borderTopWidth).toBe("1px");
   });
 
-  it("hangs its legend beside the square under the pointer, behind it, never over it", async () => {
-    await page.viewport(1194, 834);
+  it("hangs its hint beside the cell under the pointer, behind it, never over it", async () => {
+    await page.viewport(...IPAD);
     card({
       ...MATH,
       skills: { ...NONE, "ready-to-start": 30 },
@@ -494,18 +778,10 @@ describe("a module's card on Home", () => {
         },
       ],
     });
-    const squares = screen.getByRole("button", { name: /^All the skills: / });
-    const cells = [...squares.querySelectorAll<HTMLElement>("i[data-n]")];
-    // Where the legend stands against the square: left of it, right of it, or over it.
-    const against = (legend: Element, cell: Element) => {
-      const shown = legend.getBoundingClientRect();
-      const under = cell.getBoundingClientRect();
-      return shown.right <= under.left ? "left" : shown.left >= under.right ? "right" : "over";
-    };
-    // In the middle of the line the legend has room on either side.
+    const cells = cellsOf(skillCells());
+    // In the middle of the line the hint has room on either side.
     await userEvent.hover(cells[14] as Element);
-    const legend = await screen.findByRole("dialog", { name: "The module's skills" });
-    await vi.waitFor(() => expect(within(legend).getByText("Skill 15")).toBeVisible());
+    const legend = await screen.findByRole("dialog", { name: "Skill 15, Ready to start" });
     // Left of the square at first.
     expect(against(legend, cells[14] as Element)).toBe("left");
     // Going right, it stays behind the pointer, at the left.
@@ -645,6 +921,38 @@ describe("the choice on a module's tile, by its map", () => {
     expect(onTaskSkill).toHaveBeenCalledExactlyOnceWith(`${GRADE_1}/skill/posts-and-gaps`);
   });
 
+  it("counts a skill's tasks done by the pool the answer names, and tells no count where it names none", async () => {
+    // Count objects with a pool of 8 and 3 of them tried; an older api names no pool of Posts and gaps.
+    card(
+      await countedFrom([
+        {
+          skill: "count-objects",
+          evidenceCount: 43,
+          tasksPassed: true,
+          poolTasks: 8,
+          attemptedTasks: 3,
+        },
+        { skill: "posts-and-gaps" },
+      ]),
+    );
+    const cells = cellsOf(skillCells());
+    await userEvent.click(cells[0] as Element);
+    const hint = await screen.findByRole("dialog", { name: "Count objects, In progress" });
+    expect(told(hint).slice(3)).toEqual(["Tasks done", "3 of 8", 38]);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(cells[1] as Element);
+    const bare = await screen.findByRole("dialog", { name: "Posts and gaps, Ready to start" });
+    expect(told(bare)).toEqual([
+      "Posts and gaps",
+      "Ready to start",
+      "The skills it builds on are done",
+      null,
+      null,
+      null,
+    ]);
+  });
+
   it("keeps it shut while its prerequisite's tasks are not passed", async () => {
     card(await counted(false));
     const pick = await openPick();
@@ -691,9 +999,9 @@ describe("the choice on a module's tile, by its map", () => {
       expect(onTaskSkill).toHaveBeenCalledExactlyOnceWith(`${GRADE_1}/skill/taking-turns`);
     });
 
-    it("is a grey cell with a ring and an hourglass, and a row of the legend after Locked that says why", async () => {
+    it("is a grey cell with a ring and an hourglass, whose hint says why, with no count of tasks and no bar", async () => {
       card(await noTasks());
-      const squares = screen.getByRole("button", { name: /^All the skills: / });
+      const squares = skillCells();
       expect(squares).toHaveAccessibleName(
         "All the skills: Mastered: 1, Ready to start: 1, Needs the tutor: 1",
       );
@@ -706,25 +1014,13 @@ describe("the choice on a module's tile, by its map", () => {
       expect(
         [...squares.querySelectorAll(".nt-cell")].map((i) => i.getAttribute("data-state")),
       ).toEqual(["mastered", "no-tasks", "ready-to-start"]);
-      await userEvent.hover(square);
-      const legend = await screen.findByRole("dialog", { name: "The module's skills" });
-      await vi.waitFor(() => expect(within(legend).getByText("Posts and gaps")).toBeVisible());
-      const rows = within(legend).getAllByRole("listitem");
-      expect(rows.map((row) => row.querySelector(".nt-key-word")?.textContent)).toEqual([
-        "Mastered",
-        "Time to review",
-        "In progress",
-        "Ready to start",
-        "Locked",
-        "Needs the tutor",
-      ]);
-      expect(within(rows[5] as HTMLElement).getByText("1")).toBeVisible();
-      expect(within(rows[5] as HTMLElement).getByText(WHY)).toBeVisible();
-      expect(
-        within(legend).getByText(
-          "The squares go by the tiers of the skill map, the first one first.",
-        ),
-      ).toBeVisible();
+      await userEvent.click(square);
+      const hint = await screen.findByRole("dialog", { name: "Posts and gaps, Needs the tutor" });
+      expect(told(hint)).toEqual(["Posts and gaps", "Needs the tutor", WHY, null, null, null]);
+      expect(hint.querySelector(".nt-hint-head .nt-cell")).toHaveAttribute(
+        "data-state",
+        "no-tasks",
+      );
     });
 
     it("says why under the tile and shuts Solve while it is the learner's own, until another is chosen", async () => {
@@ -944,7 +1240,7 @@ describe("a course's card on Home", () => {
     expect(within(grades).getAllByRole("separator")).toHaveLength(1);
   });
 
-  it("explains Evolving in a pop-over, its sparkle in the gradient, and names its grade's skills", async () => {
+  it("explains Evolving in a pop-over, its sparkle in the gradient", async () => {
     const { article } = course();
     const mark = within(article).getByRole("button", {
       name: "Evolving: AI runs this course. What it means",
@@ -974,9 +1270,22 @@ describe("a course's card on Home", () => {
     expect(within(shown).queryByText(/What's new/)).toBeNull();
     await userEvent.click(within(shown).getByRole("button", { name: "Got it" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await userEvent.click(within(article).getByRole("button", { name: /^All the skills/ }));
-    const legend = await screen.findByRole("dialog", { name: "Skills of grade 3" });
-    expect(within(legend).getByText("Each square is one skill, 18 in all")).toBeVisible();
+  });
+
+  it("tells a skill of its grade in the hint of its cell, as a module's card", async () => {
+    const { article } = course({
+      connected: [{ grade: 3, card: { ...THREE, skillDots: TOLD.skillDots ?? [] } }],
+    });
+    const squares = within(article).getByRole("button", { name: /^All the skills/ });
+    squares.focus();
+    await userEvent.keyboard("{Enter}");
+    const hint = await screen.findByRole("dialog", { name: "Counting gaps, In progress" });
+    expect(told(hint).slice(2)).toEqual([
+      "The tutor gives tasks on this skill now",
+      "Tasks done",
+      "4 of 8",
+      50,
+    ]);
   });
 
   it("shows its marks by their icons alone where the row is too narrow for their words", async () => {

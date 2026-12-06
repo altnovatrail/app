@@ -91,7 +91,7 @@ import type {
   SkillPicks,
 } from "../src/subjects/modules.ts";
 import { CatalogScreen } from "../src/subjects/SubjectsPage.tsx";
-import type { DotTier, SkillCounts, SkillStatus } from "../src/subjects/states.ts";
+import type { DotTier, SkillCounts, SkillStatus, TasksDone } from "../src/subjects/states.ts";
 import type { PageParts } from "../src/subjects/useModulePage.ts";
 import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
@@ -1111,6 +1111,19 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
   };
 }
 
+/**
+ * A skill's tasks as the mockup's demo has them: a pool of 5 to 9 by the skill's name, all of it
+ * done once the skill is mastered or to review, some of it in progress, none before; a skill with no
+ * tasks for the profile has no pool.
+ */
+function tasksOf(title: string, status: SkillStatus): TasksDone | undefined {
+  if (status === "no-tasks") return undefined;
+  const n = [...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+  const all = 5 + (n % 5);
+  if (status === "mastered" || status === "time-to-review") return { done: all, all };
+  return { done: status === "in-progress" ? 1 + (n % (all - 2)) : 0, all };
+}
+
 /** A module's cells by tier, from its tiers, each named as the mockup names it, without its number. */
 function dotsFrom(tiers: readonly (readonly [string, string])[]): DotTier[] {
   return tiers.map(([name, list], i) => ({
@@ -1118,10 +1131,37 @@ function dotsFrom(tiers: readonly (readonly [string, string])[]): DotTier[] {
     name: name.replace(/^Tier \d+ · /, ""),
     dots: list.split("|").map((each) => {
       const [title = "", state = "s"] = each.split(":");
-      return { title, status: STATUS[state] ?? "ready-to-start" };
+      const status = STATUS[state] ?? "ready-to-start";
+      const tasks = tasksOf(title, status);
+      return { title, status, ...(tasks === undefined ? {} : { tasks }) };
     }),
   }));
 }
+
+/**
+ * The mockup's 18 skills of short essays as Home names them, in the order of their cells: those of
+ * its map, then the rest. Each has a rubric, and the demo's map does not tier them.
+ */
+const ESSAY_CELLS = [
+  "Sentence ends",
+  "Joining sentences",
+  "Topic sentence",
+  "Supporting details",
+  "Opening and ending",
+  "Order of ideas",
+  "Linking words",
+  "Word choice",
+  "Capital letters",
+  "Commas in a list",
+  "Describing a place",
+  "Describing a person",
+  "Giving a reason",
+  "An example for an idea",
+  "Paragraph breaks",
+  "A title that fits",
+  "Varying sentences",
+  "Checking your own text",
+];
 
 /**
  * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
@@ -1160,6 +1200,9 @@ const MODULES: readonly ModuleCard[] = [
     moduleId: "novatrail/short-essays",
     title: "Short essays",
     skills: counts([], 18),
+    skillDots: [
+      { dots: ESSAY_CELLS.map((title) => ({ title, status: "feedback-by-criteria" as const })) },
+    ],
     picks: picksOf("novatrail/short-essays", [
       ["Tier 1", "Topic sentence:s|Order of ideas:s|Linking words:s"],
     ]),
@@ -1419,10 +1462,105 @@ function homeNoTasks() {
     "home",
     <OwnHome
       modules={MODULES.map((card, i) =>
-        i === 0 ? { ...card, picks: picksOf(OLYMPIAD, NO_TASKS_TIERS) } : card,
+        i === 0
+          ? {
+              ...card,
+              skills: { ...counts([14, 3, 5, 12, 10]), "no-tasks": 1 },
+              picks: picksOf(OLYMPIAD, NO_TASKS_TIERS),
+              skillDots: dotsFrom(NO_TASKS_TIERS),
+            }
+          : card,
       )}
     />,
   );
+}
+
+/** A tap on the cell of a skill of a module's card on Home, which opens the skill's hint and keeps it. */
+function hintOf(skill: string, state: string) {
+  return async () => {
+    const at = MODULES.findIndex((card) =>
+      card.skillDots?.some((tier) => tier.dots.some((dot) => dot.title === skill)),
+    );
+    const cells = screen.getAllByRole("button", { name: /^All the skills: / })[at] as HTMLElement;
+    const n = (MODULES[at]?.skillDots ?? [])
+      .flatMap((tier) => tier.dots)
+      .findIndex((dot) => dot.title === skill);
+    await userEvent.click(cells.querySelector(`i[data-n="${n}"]`) as HTMLElement);
+    await screen.findByRole("dialog", { name: `${skill}, ${state}` });
+    // The focus in the hint scrolls nothing, and the mockup's page stays at its top.
+    window.scrollTo(0, 0);
+  };
+}
+
+/**
+ * A skill's hint, open from its cell on a module's card: beside the cell on the iPad, the sheet on a
+ * phone; its head, and `more` of its state's line, the row of its tasks done and their bar.
+ */
+function hintRegions(
+  skill: string,
+  state: string,
+  more: readonly ("line" | "count")[] = [],
+): readonly Region[] {
+  return [
+    {
+      name: "the skill's hint",
+      mockup: { css: `div.nt-skill-hint[aria-label="${skill}, ${state}"]` },
+      app: { role: "dialog", name: `${skill}, ${state}` },
+      differs: { what: ["background", "border", "font-size"], by: `${OVER_INERT}; ${NO_TEXT}` },
+    },
+    {
+      name: "the cell of its state",
+      mockup: { css: ".nt-skill-hint .nt-hint-head .nt-cell" },
+      app: { css: ".nt-skill-hint .nt-hint-head .nt-cell" },
+    },
+    {
+      name: "the skill's title",
+      mockup: { css: ".nt-hint-head b" },
+      app: { css: ".nt-hint-title" },
+      followsText: "start",
+    },
+    {
+      name: "its state's word",
+      mockup: { css: ".nt-hint-head b + span" },
+      app: { css: ".nt-hint-state" },
+      followsText: "start",
+    },
+    ...(more.includes("line")
+      ? [
+          {
+            name: "the state's line",
+            mockup: { css: ".nt-hint-line" },
+            app: { css: ".nt-hint-line" },
+          },
+        ]
+      : []),
+    ...(more.includes("count")
+      ? ([
+          {
+            name: "Tasks done",
+            mockup: { css: ".nt-hint-count span" },
+            app: { css: ".nt-hint-count span" },
+            followsText: "start",
+          },
+          {
+            name: "how many of how many",
+            mockup: { css: ".nt-hint-count b" },
+            app: { css: ".nt-hint-done" },
+            followsText: "end",
+          },
+          {
+            name: "the bar of the tasks done",
+            mockup: { css: ".nt-hint-bar" },
+            app: { css: ".nt-hint-bar" },
+          },
+          {
+            name: "its share done",
+            mockup: { css: ".nt-hint-bar i" },
+            app: { css: ".nt-hint-fill" },
+          },
+        ] satisfies Region[])
+      : []),
+  ];
 }
 
 /** Home whose modules keep the task skill chosen on them, as MySubjects has api keep it. */
@@ -5641,6 +5779,29 @@ const SCREENS: readonly Compared[] = [
       regions: [...frameOf(device), ...HOME],
     }),
   ),
+  ...DEVICES.flatMap((device): Compared[] => [
+    {
+      state: "home-dots",
+      devices: [device],
+      draw: home,
+      settle: hintOf("Logic puzzles", "In progress"),
+      regions: hintRegions("Logic puzzles", "In progress", ["line", "count"]),
+    },
+    {
+      state: "home-dots-rubric",
+      devices: [device],
+      draw: home,
+      settle: hintOf("Topic sentence", "Feedback by criteria"),
+      regions: hintRegions("Topic sentence", "Feedback by criteria"),
+    },
+    {
+      state: "later-home-dots-no-tasks",
+      devices: [device],
+      draw: homeNoTasks,
+      settle: hintOf("Enumeration", "Needs the tutor"),
+      regions: hintRegions("Enumeration", "Needs the tutor", ["line"]),
+    },
+  ]),
   ...DEVICES.map(
     (device): Compared => ({
       state: "home-tasks",
