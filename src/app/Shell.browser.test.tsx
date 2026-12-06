@@ -240,6 +240,7 @@ describe("the frame of Home", () => {
       end("space", GoalEndReason.MONTH_OVER, "2026-11-24T09:00:00Z"),
       end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z"),
       end("logic", GoalEndReason.REMOVED, "2026-11-27T09:00:00Z"),
+      end("creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29T09:00:00Z"),
       end("strategy", 9 as GoalEndReason, "2026-11-20T09:00:00Z"),
     ];
     const next = create(LegalTextSchema, {
@@ -251,7 +252,7 @@ describe("the frame of Home", () => {
     const day = (at: string) => goalDay(new Date(at), "en");
     renderBar({ ...learnerWith(undefined, ends), device }, legalApi([next]));
     const button = screen.getByRole("button", { name: "Notifications" });
-    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("5 new"));
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("6 new"));
     await userEvent.click(button);
     const bell = screen.getByRole("dialog", { name: "Notifications" });
     expect(
@@ -259,6 +260,7 @@ describe("the frame of Home", () => {
     ).toEqual([
       "Privacy Policy: version 3",
       "Goal “Numbers and counting” reached",
+      "Goal “Creativity” removed: nothing is left to do in it",
       "Goal “Logic and reasoning” removed",
       "Goal “Space and shapes” removed: a month passed",
       "Goal “Strategy” removed",
@@ -267,7 +269,7 @@ describe("the frame of Home", () => {
     await vi.waitFor(() => expect(button).not.toHaveClass("nt-bell-new"));
     expect(button).not.toHaveAccessibleDescription(/new/);
     await vi.waitFor(async () =>
-      expect(await (await openProfile(device, "p1"))?.goalEndsSeen()).toHaveLength(4),
+      expect(await (await openProfile(device, "p1"))?.goalEndsSeen()).toHaveLength(5),
     );
     const asked = vi.fn();
     window.addEventListener(SKILLS_ASKED, asked);

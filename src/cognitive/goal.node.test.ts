@@ -12,6 +12,7 @@ import { GetCognitiveMapResponseSchema } from "@altnovatrail/contracts/novatrail
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
+import { WORDS } from "../i18n/words.ts";
 import {
   areaItem,
   areaLeft,
@@ -223,10 +224,20 @@ describe("the goal's ends in the bell", () => {
 
   it("words each reason, and one it does not know as removed, with no month", () => {
     expect(goalEndWords(GoalEndReason.REACHED)).toBe("bell.goal-reached");
+    expect(goalEndWords(GoalEndReason.NOTHING_LEFT)).toBe("bell.goal-nothing-left");
     expect(goalEndWords(GoalEndReason.MONTH_OVER)).toBe("bell.goal-month");
     expect(goalEndWords(GoalEndReason.REMOVED)).toBe("bell.goal-removed");
     expect(goalEndWords(GoalEndReason.UNSPECIFIED)).toBe("bell.goal-removed");
     expect(goalEndWords(7 as GoalEndReason)).toBe("bell.goal-removed");
+  });
+
+  it("says of a goal with nothing left to do that it was removed and why, never that it was reached", () => {
+    const line = (language: "en" | "ru") =>
+      WORDS[language].text(goalEndWords(GoalEndReason.NOTHING_LEFT), {
+        area: areaTitle("creativity", language),
+      });
+    expect(line("en")).toBe("Goal “Creativity” removed: nothing is left to do in it");
+    expect(line("ru")).toBe("Цель «Творчество» снята: в ней не осталось занятий");
   });
 
   it("are the newest first, each once, none of no area, one with no moment last", () => {

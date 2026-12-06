@@ -1252,12 +1252,13 @@ const SAM = {
 };
 
 /**
- * The board's ends of goals, `cogEnds`, the newest first: Numbers reached, Logic removed, and
- * Space's month over, of a goal set on 24 October. Each at noon of its day, so that the day the bell
- * shows is the mockup's in any time zone of the device.
+ * The board's ends of goals, `cogEnds`, the newest first: Numbers reached, Creativity with nothing
+ * left to do, Logic removed, and Space's month over, of a goal set on 24 October. Each at noon of
+ * its day, so that the day the bell shows is the mockup's in any time zone of the device.
  */
 const GOAL_ENDS: readonly GoalEnd[] = [
   ["numbers", GoalEndReason.REACHED, "2026-11-30"],
+  ["creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29"],
   ["logic", GoalEndReason.REMOVED, "2026-11-27"],
   ["space", GoalEndReason.MONTH_OVER, "2026-11-24"],
 ].map(([area, reason, day]) =>
@@ -1800,7 +1801,12 @@ function bellLine(n: number, what: string, button: string): Region[] {
  * computer's window app's pop-over hangs from the bell's start, where the mockup's ends at its end.
  */
 function bellEnded(device: Device, ends: number): Region[] {
-  const names = ["Numbers reached", "Logic removed", "Space's month over"];
+  const names = [
+    "Numbers reached",
+    "Creativity with nothing left",
+    "Logic removed",
+    "Space's month over",
+  ];
   const regions = [
     ...BELL,
     ...bellLine(0, "the text's next version", "Read version 3"),
@@ -5732,7 +5738,7 @@ const SCREENS: readonly Compared[] = [
         await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
         await screen.findByText("Goal “Space and shapes” removed: a month passed");
       },
-      regions: bellEnded(device, 3),
+      regions: bellEnded(device, 4),
     }),
   ),
   {

@@ -235,8 +235,9 @@ export function goalDay(until: Date, language: Language, timeZone?: string): str
 /** The words of a goal's end by why it ended: a reason this build does not know reads as removed. */
 export function goalEndWords(
   reason: GoalEndReason,
-): "bell.goal-reached" | "bell.goal-month" | "bell.goal-removed" {
+): "bell.goal-reached" | "bell.goal-nothing-left" | "bell.goal-month" | "bell.goal-removed" {
   if (reason === GoalEndReason.REACHED) return "bell.goal-reached";
+  if (reason === GoalEndReason.NOTHING_LEFT) return "bell.goal-nothing-left";
   if (reason === GoalEndReason.MONTH_OVER) return "bell.goal-month";
   return "bell.goal-removed";
 }

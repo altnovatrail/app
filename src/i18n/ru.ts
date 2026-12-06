@@ -272,6 +272,7 @@ export const ru = {
   "bell.next-storage":
     "Профиль хранит работы на сервере: если вы не согласны, выключите это в настройках до этого дня.",
   "bell.goal-reached": "Цель «{area}» достигнута",
+  "bell.goal-nothing-left": "Цель «{area}» снята: в ней не осталось занятий",
   "bell.goal-month": "Цель «{area}» снята: прошёл месяц",
   "bell.goal-removed": "Цель «{area}» снята",
   "bell.goal-open": "Открыть когнитивную карту",

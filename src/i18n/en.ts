@@ -418,6 +418,7 @@ export const en = {
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
   /** A notice of the end of the profile's goal, by its area's title, and its way to the map. */
   "bell.goal-reached": "Goal “{area}” reached",
+  "bell.goal-nothing-left": "Goal “{area}” removed: nothing is left to do in it",
   "bell.goal-month": "Goal “{area}” removed: a month passed",
   "bell.goal-removed": "Goal “{area}” removed",
   "bell.goal-open": "Open the cognitive map",
