@@ -280,6 +280,22 @@ describe("the session", () => {
     expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
   });
 
+  it("gives each answer of GetAccount away once, to the first screen that takes it", async () => {
+    const { session } = harness({});
+    expect(session.takeReading()).toBe(false);
+    session.start();
+    await settled(session, "choose");
+    session.choose();
+    expect(session.takeReading()).toBe(true);
+    expect(session.takeReading()).toBe(false);
+    // The choice again is no answer of api's; the account asked again is.
+    session.switchLearner();
+    session.choose();
+    expect(session.takeReading()).toBe(false);
+    await session.load();
+    expect(session.takeReading()).toBe(true);
+  });
+
   it("signs out of the sign-in service alone, and the account's data wait for its next sign-in", async () => {
     const device = await deviceOf("account-1", "p1");
     const { session, service, checks } = harness({}, "uid-1", device);

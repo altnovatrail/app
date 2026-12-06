@@ -251,6 +251,11 @@ function renderApp(
   return { asked, device };
 }
 
+/** How many times the app asked `GetAccount`. */
+function accountsAsked(asked: readonly string[]): number {
+  return asked.filter((method) => method === "GetAccount").length;
+}
+
 afterEach(async () => {
   vi.restoreAllMocks();
   await page.viewport(414, 896);
@@ -412,10 +417,10 @@ describe("the way in", () => {
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
     // Each request of the way in, then the learner's home, in no order of their own — the bell's
-    // texts and the account, whose goal's ends it tells, the share of the quota for the ring of the
-    // frame's bar, the modules connected and the courses —, and no other: the catalog is
-    // Subjects', the choice of the learner reads no text, and CheckPackages has no package to ask
-    // about.
+    // texts, the share of the quota for the ring of the frame's bar, the modules connected and the
+    // courses —, and no other: the account the bell tells the goal's ends of is the one the way in
+    // read last, the catalog is Subjects', the choice of the learner reads no text, and
+    // CheckPackages has no package to ask about.
     expect(asked.slice(0, 7)).toEqual([
       "GetAccount",
       "GetLegalTexts",
@@ -426,7 +431,6 @@ describe("the way in", () => {
       "GetAccount",
     ]);
     expect(asked.slice(7).sort()).toEqual([
-      "GetAccount",
       "GetLegalTexts",
       "GetQuota",
       "ListConnectedModules",
@@ -601,6 +605,8 @@ describe("the way in", () => {
     expect(asked).toContain("GetOpenAttempt");
     await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    // The frame opens after a task, where api may have ended a goal: its bell reads the account.
+    await vi.waitFor(() => expect(accountsAsked(asked)).toBe(2));
     // The attempt is over: the task screen has nothing to go on with, after switching the learner
     // and back too, and goes home in place of itself.
     await userEvent.click(await inMenu("Switch learner"));
@@ -609,6 +615,24 @@ describe("the way in", () => {
     window.location.hash = "#/task";
     await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
     window.location.hash = "";
+  });
+
+  it("asks for the account once at the start, for the session and the frame's bell alike, and again as the frame opens anew", async () => {
+    const service = fakeSignIn("uid-1");
+    const account = { accountId: "account-1", profiles: [OWNER] };
+    const { asked } = renderApp(
+      { getAccount: () => message(GetAccountResponseSchema, { account }) },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    // The bell's texts are asked as the frame opens, when its account would be.
+    await vi.waitFor(() => expect(asked).toContain("GetLegalTexts"));
+    await userEvent.click(await inMenu("Switch learner"));
+    expect(accountsAsked(asked)).toBe(1);
+    // The frame opened again on no new answer of the session's: the bell reads the account.
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    await vi.waitFor(() => expect(accountsAsked(asked)).toBe(2));
   });
 
   it("goes home from the task screen when the learner has no attempt open", async () => {

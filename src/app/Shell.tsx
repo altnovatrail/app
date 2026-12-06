@@ -144,8 +144,9 @@ function BellItem({
  * the cognitive map's Skills. A red dot, and the button's description, while a notice is one this
  * device has not shown — a text's in `localStorage`, the device's, a goal's end in the profile's
  * database —; opened, the dot goes. As the frame opens it reads the account too, and gives the
- * session the profile whose goal or ends changed. An api that gives no next version, or a read that failed,
- * leaves the ends alone, and with none "Nothing new yet".
+ * session the profile whose goal or ends changed — but for the frame that opens first on the
+ * account the session has just read, whose profile is that reading. An api that gives no next
+ * version, or a read that failed, leaves the ends alone, and with none "Nothing new yet".
  */
 export function Bell() {
   const { language, words } = useLanguage();
@@ -163,14 +164,21 @@ export function Bell() {
   );
   const answer = useRequest(read);
   // The profile as api holds it now, read as the frame opens: api ends a goal after an answer and
-  // once its month is over, which the session's profile, read at the start, does not know.
+  // once its month is over, which the session's profile, read at the start, does not know. The
+  // frame that opens first on the session's reading has it already: one GetAccount a start.
   const profileId = chosen?.learner.profileId;
+  const takeAccount = chosen?.takeAccount;
+  // Asked once for this opening of the frame: StrictMode runs the effect that reads twice.
+  const atStart = useRef<boolean | undefined>(undefined);
   const readProfile = useCallback(
-    async (api: Api) =>
-      (await api.account.getAccount({})).account?.profiles.find(
+    async (api: Api) => {
+      atStart.current ??= takeAccount?.() ?? false;
+      if (atStart.current) return undefined;
+      return (await api.account.getAccount({})).account?.profiles.find(
         (profile) => profile.profileId === profileId,
-      ),
-    [profileId],
+      );
+    },
+    [profileId, takeAccount],
   );
   const account = useRequest(readProfile);
   const now = account.status === "done" ? account.value : undefined;

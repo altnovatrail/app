@@ -60,6 +60,27 @@ function learnerWith(
   };
 }
 
+/** api whose account holds the profiles, `asked` called at each `GetAccount`. */
+function accountApi(profiles: readonly Profile[], asked: () => void = () => {}): Api {
+  return createApi({
+    baseUrl: "https://api.example.org",
+    tokens: { token: async () => "t", signOut: async () => {} },
+    on: { stale: () => {}, accountGone: async () => {}, noAccess: async () => {} },
+    sleep: async () => {},
+    transport: (interceptors) =>
+      createRouterTransport(
+        (router: ConnectRouter) =>
+          router.service(AccountService, {
+            getAccount: () => {
+              asked();
+              return { account: { accountId: "a1", profiles: [...profiles] } };
+            },
+          }),
+        { transport: { interceptors } },
+      ),
+  });
+}
+
 /** api whose legal texts are these, the current at version 2 of each, or none in force. */
 function legalApi(next: readonly LegalText[], current = true): Api {
   return createApi({
@@ -342,21 +363,6 @@ describe("the frame of Home", () => {
       reason: GoalEndReason.REACHED,
       endedAt: timestampFromDate(new Date("2026-11-30T12:00:00Z")),
     });
-    const accountApi = (profiles: readonly Profile[]) =>
-      createApi({
-        baseUrl: "https://api.example.org",
-        tokens: { token: async () => "t", signOut: async () => {} },
-        on: { stale: () => {}, accountGone: async () => {}, noAccess: async () => {} },
-        sleep: async () => {},
-        transport: (interceptors) =>
-          createRouterTransport(
-            (router: ConnectRouter) =>
-              router.service(AccountService, {
-                getAccount: () => ({ account: { accountId: "a1", profiles: [...profiles] } }),
-              }),
-            { transport: { interceptors } },
-          ),
-      });
     const saved: Profile[] = [];
     const now = learnerWith(undefined, [reached]).learner;
     const other = learnerWith(undefined, [], "p2").learner;
@@ -375,6 +381,37 @@ describe("the frame of Home", () => {
     await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(await screen.findByText("Goal “Numbers and counting” reached")).toBeVisible();
     expect(saved).toHaveLength(1);
+  });
+
+  it("reads no account as the frame opens on the one the session has just read, and reads it as the frame opens next", async () => {
+    const reached = create(GoalEndSchema, {
+      area: "numbers",
+      reason: GoalEndReason.REACHED,
+      endedAt: timestampFromDate(new Date("2026-11-30T12:00:00Z")),
+    });
+    const asked = vi.fn();
+    const api = accountApi([learnerWith(undefined, [reached]).learner], asked);
+    // The session's one answer of GetAccount, the first that asks taking it.
+    let named = true;
+    const saved: Profile[] = [];
+    const learner: Learner = {
+      ...learnerWith(),
+      onSaved: (profile) => saved.push(profile),
+      takeAccount: () => {
+        const was = named;
+        named = false;
+        return was;
+      },
+    };
+    renderBar(learner, api);
+    expect(named).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(await screen.findByText("Nothing new yet")).toBeVisible();
+    expect(asked).not.toHaveBeenCalled();
+    cleanup();
+    renderBar(learner, api);
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it("says in the bell that nothing is new", async () => {
