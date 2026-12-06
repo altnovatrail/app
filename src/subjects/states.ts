@@ -39,7 +39,7 @@ export function countsOf(statuses: ReadonlyMap<string, SkillStatus>): SkillCount
   return counts as SkillCounts;
 }
 
-/** How many tasks of a skill's pool have had an attempt, right or wrong, of how many it holds. */
+/** How many tasks of a skill's pool the learner has solved, of how many it holds. */
 export interface TasksDone {
   readonly done: number;
   readonly all: number;
@@ -67,7 +67,7 @@ const COUNTED = new Set<SkillStatus>([
 
 /**
  * The tasks done of each skill whose pool the answer of GetSkillMap names, by its first record, as
- * skill-map reads it: the pool of at least one task, and of it the tasks that have had an attempt,
+ * skill-map reads it: the pool of at least one task, and of it the tasks the learner has solved,
  * never more than it holds.
  */
 export function tasksDoneOf(skillMap: GetSkillMapResponse): ReadonlyMap<string, TasksDone> {
@@ -78,7 +78,7 @@ export function tasksDoneOf(skillMap: GetSkillMapResponse): ReadonlyMap<string, 
     seen.add(record.skill);
     if (record.poolTasks <= 0) continue;
     tasks.set(record.skill, {
-      done: Math.max(0, Math.min(record.attemptedTasks, record.poolTasks)),
+      done: Math.max(0, Math.min(record.solvedTasks, record.poolTasks)),
       all: record.poolTasks,
     });
   }

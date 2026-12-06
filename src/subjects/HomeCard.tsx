@@ -284,7 +284,7 @@ const LINED = new Set<string>(STATES);
 /**
  * The cells of a module's skills on Home, and the hint of one skill, the one under the pointer: the
  * cell of its state beside its title, in the module's explanation language, and the state's word;
- * what the state means for it; and "Tasks done", how many tasks of its pool have had an attempt of
+ * what the state means for it; and "Tasks done", how many tasks of its pool the learner has solved of
  * how many the pool holds, over a bar as wide as that share. A skill with no tasks for the profile,
  * or whose pool the card was not told, has its line and no count; a skill with a mark its title and
  * mark alone. The states have no legend here.

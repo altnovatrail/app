@@ -24,7 +24,7 @@ function setup(answer: (profileId: string) => "ready" | "fail") {
         if (answer(profileId) === "fail") throw new Error("down");
         return create(GetSkillMapResponseSchema, {
           packageDigest: DIGEST,
-          skills: [{ skill: "a", poolTasks: 6, attemptedTasks: 2 }],
+          skills: [{ skill: "a", poolTasks: 6, solvedTasks: 2 }],
         });
       },
     },

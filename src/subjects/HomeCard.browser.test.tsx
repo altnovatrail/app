@@ -930,7 +930,7 @@ describe("the choice on a module's tile, by its map", () => {
           evidenceCount: 43,
           tasksPassed: true,
           poolTasks: 8,
-          attemptedTasks: 3,
+          solvedTasks: 3,
         },
         { skill: "posts-and-gaps" },
       ]),

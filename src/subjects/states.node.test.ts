@@ -260,11 +260,11 @@ describe("the skills in the order of their cells", () => {
     const answer = create(GetSkillMapResponseSchema, {
       packageDigest: "d",
       skills: [
-        { skill: "a", poolTasks: 8, attemptedTasks: 3 },
-        { skill: "a", poolTasks: 2, attemptedTasks: 2 },
+        { skill: "a", poolTasks: 8, solvedTasks: 3 },
+        { skill: "a", poolTasks: 2, solvedTasks: 2 },
         // More attempts than the pool holds, as a pool that has shrunk since, and fewer than none.
-        { skill: "b", poolTasks: 4, attemptedTasks: 9 },
-        { skill: "c", poolTasks: 5, attemptedTasks: -1 },
+        { skill: "b", poolTasks: 4, solvedTasks: 9 },
+        { skill: "c", poolTasks: 5, solvedTasks: -1 },
         // An empty pool, and the answer of an api that counts none.
         { skill: "d", noTasks: true },
         { skill: "e" },
