@@ -755,6 +755,7 @@ export const ru = {
   "cognitive.next-button": "Дальше",
   "cognitive.next-title": "Дальше от наставника",
   "cognitive.next-by": "Наставник начнёт с этих, к цели «{area}»",
+  "cognitive.next-by-nothing": "Цель «{area}»",
   "cognitive.next-nothing":
     "Сейчас ни один навык не ведёт к цели: наставник ведёт все предметы ровно",
   "cognitive.next-start": "Начать",

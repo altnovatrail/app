@@ -2701,8 +2701,8 @@ function briefPreview() {
  * none, its answer held while the map is read, a profile younger than a week, with no goal, or one
  * of 17 days, with no start of a month; its goal, the board's unless another or none is given; its history,
  * the brief's twelve weeks, held while it is worked out, or not read; its indicators, the profile's,
- * held while they are read, or not read; the preview of the goal by the brief's Next, and SetGoal
- * answering with the goal it was given, for the board's month, or held.
+ * held while they are read, or not read; the preview of the goal by the brief's Next, or with no
+ * skill in it, and SetGoal answering with the goal it was given, for the board's month, or held.
  */
 /**
  * The letter's writings held for a snapshot: let go after each state, since a writing holds the
@@ -2739,8 +2739,9 @@ function cognitiveMap(
   letter?: LetterAnswers,
   saving: "answered" | "held" = "answered",
   learner: Learner = SAM,
+  preview: "brief" | "empty" = "brief",
 ) {
-  const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving);
+  const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving, preview);
   return () => framed("cognitive", map, api, learner);
 }
 
@@ -2752,6 +2753,7 @@ function cognitiveParts(
   indicators: "brief" | "held" | "failed",
   letter: LetterAnswers | undefined,
   saving: "answered" | "held",
+  preview: "brief" | "empty" = "brief",
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -2815,7 +2817,9 @@ function cognitiveParts(
       }),
     });
     router.service(LearningService, {
-      previewGoal: () => ({ skills: goal === null ? [] : briefPreview() }),
+      previewGoal: () => ({
+        skills: goal === null || preview === "empty" ? [] : briefPreview(),
+      }),
     });
     router.service(AccountService, {
       getQuota: () => quotaAnswer(),
@@ -2953,6 +2957,13 @@ function cogHead(device: Device, line: boolean): Region[] {
   ];
 }
 
+/** Next on the phone: the last row of the goal's card. */
+const NEXT_ROW: Region = {
+  name: "the first skill toward the goal",
+  mockup: { css: ".cm-goal .cm-next-row" },
+  app: { css: ".nt-goal-next" },
+};
+
 /**
  * The goal for the tutor: its frame, its name, its area's chip, its level and day beside it, and
  * Remove the goal, or with no goal the line in their place; on the phone the first skill toward
@@ -3015,15 +3026,7 @@ function cogGoal(device: Device, chips: boolean, busy = false): Region[] {
       followsText: "start",
     },
     ...parts,
-    ...(device === "phone"
-      ? [
-          {
-            name: "the first skill toward the goal",
-            mockup: { css: ".cm-goal .cm-next-row" },
-            app: { css: ".nt-goal-next" },
-          },
-        ]
-      : []),
+    ...(device === "phone" ? [NEXT_ROW] : []),
   ];
 }
 
@@ -3273,11 +3276,37 @@ async function nextOpen() {
   );
 }
 
+/** What Next is by, under its title: the goal, toward which a list follows. */
+const NEXT_BY: Region = {
+  name: "what Next is by",
+  mockup: { css: ".cm-queue .cm-pop-sub" },
+  app: { css: ".nt-cog-queue-sub" },
+};
+
 /**
- * Next's pop-over: its frame and title, then what it is by and its first skill, or no goal, and
- * Start.
+ * The same over a preview with no skill in it, found by its words whole: its box is the same
+ * whatever it says, and the words of a list would promise one here.
  */
-function nextPop(kind: "list" | "none"): Region[] {
+const NEXT_BY_ALONE: Region = {
+  name: "what Next is by, the goal alone",
+  mockup: { css: '.cm-queue .cm-pop-sub:text-is("The goal “Strategy”")' },
+  app: { css: '.nt-cog-queue-sub:text-is("The goal “Strategy”")' },
+};
+
+/** The words in the place of Next's list, as the report names them. */
+function noList(name: string): Region {
+  return {
+    name,
+    mockup: { css: ".cm-queue .cm-empty" },
+    app: { css: ".nt-cog-queue .nt-goal-empty" },
+  };
+}
+
+/**
+ * Next's pop-over: its frame and title, then what it is by and its first skill and the line under
+ * the list, or what it is by and that no skill leads to the goal now, or no goal, and Start.
+ */
+function nextPop(kind: "list" | "empty" | "none"): Region[] {
   return [
     { name: "Next's pop-over", mockup: { css: ".cm-queue" }, app: { css: "dialog.nt-cog-queue" } },
     {
@@ -3287,31 +3316,23 @@ function nextPop(kind: "list" | "none"): Region[] {
       followsText: "start",
     },
     ...(kind === "none"
-      ? [
-          {
-            name: "no goal",
-            mockup: { css: ".cm-queue .cm-empty" },
-            app: { css: ".nt-cog-queue .nt-goal-empty" },
-          },
-        ]
-      : [
-          {
-            name: "what Next is by",
-            mockup: { css: ".cm-queue .cm-pop-sub" },
-            app: { css: ".nt-cog-queue-sub" },
-          },
-          {
-            name: "the first skill",
-            mockup: { css: ".cm-qi >> nth=0" },
-            app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
-          },
-          {
-            name: "the line under the list",
-            mockup: { css: ".cm-queue .cm-fine >> nth=0" },
-            app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
-            followsText: "start" as const,
-          },
-        ]),
+      ? [noList("no goal")]
+      : kind === "empty"
+        ? [NEXT_BY_ALONE, noList("no skill toward the goal")]
+        : [
+            NEXT_BY,
+            {
+              name: "the first skill",
+              mockup: { css: ".cm-qi >> nth=0" },
+              app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
+            },
+            {
+              name: "the line under the list",
+              mockup: { css: ".cm-queue .cm-fine >> nth=0" },
+              app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
+              followsText: "start" as const,
+            },
+          ]),
     {
       name: "Start",
       mockup: { css: ".cm-q-acts .cm-go >> nth=0" },
@@ -4192,6 +4213,13 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     draw: cognitiveMap("brief"),
     settle: nextOpen,
     regions: nextPop("list"),
+  },
+  {
+    state: "cog-next-empty",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "empty"),
+    settle: nextOpen,
+    regions: [...nextPop("empty"), ...(device === "phone" ? [NEXT_ROW] : [])],
   },
   {
     state: "cog-next-none",

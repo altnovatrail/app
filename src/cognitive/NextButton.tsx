@@ -1,8 +1,9 @@
-// Next on the cognitive map, as the mockup's `cog-next` and `cog-next-none`: from 600 CSS px a
-// button of the head, between the tabs and "?", below 600 the goal card's last row, "Next: " and
-// the first skill toward the goal; either opens "Next from the tutor", hung from it, a sheet from
-// the bottom on the phone. With a goal: the goal it is toward, the preview of the profile's goal
-// and the rule of two tasks of three; with none, that the tutor leads every subject evenly. Start
+// Next on the cognitive map, as the mockup's `cog-next`, `cog-next-empty` and `cog-next-none`: from
+// 600 CSS px a button of the head, between the tabs and "?", below 600 the goal card's last row,
+// "Next: " and the first skill toward the goal; either opens "Next from the tutor", hung from it, a
+// sheet from the bottom on the phone. With a goal: the goal it is toward, the preview of the
+// profile's goal and the rule of two tasks of three — over a preview read with no skill in it the
+// goal alone, with no list to promise; with none, that the tutor leads every subject evenly. Start
 // asks the engine's choice across all the subjects, and names no skill. While the map is read it
 // stands and takes no press.
 import type { ReactNode } from "react";
@@ -64,6 +65,12 @@ export function NextButton({ row, shown, goal, preview, onStart }: NextButtonPro
       </>
     );
   const className = row === undefined ? "nt-cog-next" : "nt-goal-next";
+  // The words of a list stand while it is read and where its read failed, which Try again may
+  // still bring: only a preview read empty has none to come.
+  const by =
+    preview.status === "done" && preview.skills.length === 0
+      ? "cognitive.next-by-nothing"
+      : "cognitive.next-by";
   if (shown === undefined) {
     return (
       <button type="button" className={className} aria-haspopup="dialog" aria-disabled="true">
@@ -85,7 +92,7 @@ export function NextButton({ row, shown, goal, preview, onStart }: NextButtonPro
             <h2 className="nt-cog-queue-title">{words.text("cognitive.next-title")}</h2>
             {goal === null ? null : (
               <p className="nt-cog-queue-sub">
-                {words.text("cognitive.next-by", { area: areaTitle(goal, language) })}
+                {words.text(by, { area: areaTitle(goal, language) })}
               </p>
             )}
           </div>

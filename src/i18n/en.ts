@@ -1013,12 +1013,14 @@ export const en = {
   /** The phone card's Next with a goal whose preview is empty. */
   "cognitive.next-goal-nothing": "nothing toward the goal now",
   /**
-   * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
-   * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
+   * Next on the cognitive map: its button, its pop-over's title, the goal it is by — over a list,
+   * and alone over an empty one, which has no list to promise —, its list empty, Start, which
+   * chooses across all the subjects, and the line under Start, with a goal and with none.
    */
   "cognitive.next-button": "Next",
   "cognitive.next-title": "Next from the tutor",
   "cognitive.next-by": "The tutor will start with these, toward the goal “{area}”",
+  "cognitive.next-by-nothing": "The goal “{area}”",
   "cognitive.next-nothing": "No skill leads to the goal now: the tutor leads every subject evenly",
   "cognitive.next-start": "Start",
   "cognitive.next-note-goal":
