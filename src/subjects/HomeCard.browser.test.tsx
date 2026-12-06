@@ -1060,6 +1060,60 @@ describe("a course's card on Home", () => {
     }
   });
 
+  /** The course's card in a row too narrow for the words of its marks, and the two marks. */
+  const tight = async () => {
+    const { article } = course();
+    const row = article.querySelector(".nt-subject-name") as HTMLElement;
+    (article.closest("ul") as HTMLElement).style.inlineSize = "32rem";
+    await vi.waitFor(() => expect(row).toHaveAttribute("data-tight"));
+    return [/^Adaptive/, /^Evolving/].map((name) =>
+      within(article).getByRole("button", { name }),
+    ) as [HTMLElement, HTMLElement];
+  };
+
+  it("fills each mark shown by its icon alone as a circle", async () => {
+    const marks = await tight();
+    // The fill is the box inside the transparent edge, and its corner's radius the button's less
+    // that edge: a circle is as wide as tall, each radius half of it.
+    for (const mark of marks) {
+      const style = getComputedStyle(mark);
+      const px = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+      const box = mark.getBoundingClientRect();
+      const width = box.width - px("border-left-width") - px("border-right-width");
+      const height = box.height - px("border-top-width") - px("border-bottom-width");
+      expect(Math.abs(width - height)).toBeLessThanOrEqual(0.5);
+      for (const down of ["top", "bottom"]) {
+        for (const across of ["left", "right"]) {
+          const [x = 0, y = x] = style
+            .getPropertyValue(`border-${down}-${across}-radius`)
+            .split(" ")
+            .map(Number.parseFloat);
+          expect(Math.abs(x - px(`border-${across}-width`) - width / 2)).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(y - px(`border-${down}-width`) - height / 2)).toBeLessThanOrEqual(0.5);
+        }
+      }
+    }
+  });
+
+  it("moves no mark shown by its icon alone while the pop-over of one is open", async () => {
+    const [adaptive, evolving] = await tight();
+    // The pop-over of a mark stands in the page between it and the next one. A mark's fill starts
+    // inside its transparent edge.
+    const places = () =>
+      [adaptive, evolving].map(
+        (mark) =>
+          mark.getBoundingClientRect().left +
+          Number.parseFloat(getComputedStyle(mark).borderLeftWidth),
+      );
+    const before = places();
+    await userEvent.hover(adaptive);
+    await screen.findByRole("dialog", { name: "Adaptive" });
+    expect(places()).toEqual(before);
+    await userEvent.click(adaptive);
+    await vi.waitFor(() => expect(screen.getByRole("dialog").matches(":modal")).toBe(true));
+    expect(places()).toEqual(before);
+  });
+
   it("speaks Russian: the grade, the grades beside it, and Evolving", async () => {
     render(
       inLanguage(

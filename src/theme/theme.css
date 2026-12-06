@@ -2527,8 +2527,9 @@ p.nt-pages-kept {
  * fill stays on the pill.
  */
 button.nt-subject-kind {
+  --nt-kind-edge: 0.5625rem;
   border: 0;
-  border-block: 0.5625rem solid transparent;
+  border-block: var(--nt-kind-edge) solid transparent;
   font-family: inherit;
   cursor: pointer;
 }
@@ -2538,7 +2539,7 @@ button.nt-subject-kind[data-kind] {
 }
 /* On Home every kind's fill is as tall as the pill of a course's grade, which stands beside it. */
 .nt-subject .nt-subject-name button.nt-subject-kind {
-  border-block-width: 0.4375rem;
+  --nt-kind-edge: 0.4375rem;
 }
 /*
  * A row too narrow for its marks with their words beside the title: each mark with an icon shows
@@ -2554,18 +2555,32 @@ button.nt-subject-kind[data-kind] {
   padding-inline: 0.4375rem;
 }
 /*
- * Its target still 44 wide: a transparent edge at either side, the fill round the icon alone. The
- * fills stand on the row's gap: a margin before a mark gives back the edge in front of it, which
- * then stands in the gap, or before the line where the marks open one. A mark after another keeps
- * no edge in front, the one before already standing in the gap, and both at its end, so that no
- * target covers its neighbour's.
+ * Its target still 44 wide: a transparent edge at either side, the fill a circle round the icon
+ * alone, as wide as it is tall. The fills stand on the row's gap: a margin before a mark gives back
+ * the edge in front of it, which then stands in the gap, or before the line where the marks open
+ * one. A mark after another keeps no edge in front, the one before already standing in the gap, and
+ * both at its end, so that no target covers its neighbour's — after another whatever stands between
+ * them, as the pop-over of the one before does while it is open.
+ *
+ * The fill's corner is the button's less the edge beside it: each radius is the circle's and that
+ * edge, or the fill would be flat where its edge is deep.
  */
 [data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) {
+  --nt-kind-round: calc(var(--nt-target) / 2 - var(--nt-kind-edge));
+  justify-content: center;
+  block-size: var(--nt-target);
+  inline-size: calc(2 * var(--nt-kind-round) + 1.125rem);
   margin-inline-start: -0.5625rem;
+  padding-inline: 0;
   border-inline: 0.5625rem solid transparent;
+  border-radius: calc(var(--nt-kind-round) + 0.5625rem) / calc(var(--nt-target) / 2);
 }
-[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) + button.nt-subject-kind:has(svg) {
+[data-tight] .nt-kind-marks > button.nt-subject-kind:has(svg) ~ button.nt-subject-kind:has(svg) {
   border-inline-width: 0 1.125rem;
+  border-start-start-radius: var(--nt-kind-round) calc(var(--nt-target) / 2);
+  border-end-start-radius: var(--nt-kind-round) calc(var(--nt-target) / 2);
+  border-start-end-radius: calc(var(--nt-kind-round) + 1.125rem) calc(var(--nt-target) / 2);
+  border-end-end-radius: calc(var(--nt-kind-round) + 1.125rem) calc(var(--nt-target) / 2);
 }
 [data-tight] .nt-kind-marks > .nt-subject-kind:has(svg) .nt-kind-word {
   position: absolute;
