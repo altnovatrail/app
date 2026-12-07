@@ -371,6 +371,9 @@ describe("a skill's examples on its card", () => {
       { picture: "sweets.png", alt: "Six sweets", width: 240, height: 80 },
       { picture: "gone.png", alt: "Two plates" },
       { text: " " },
+      // A picture that only decorates, and a part with neither text nor picture.
+      { picture: "deco.png" },
+      {},
     ],
   };
   const PLAIN = { id: "t2", statement: [{ text: "Count to five." }] };
@@ -384,6 +387,7 @@ describe("a skill's examples on its card", () => {
           { text: "Share the sweets." },
           { picture: null, alt: "Six sweets", width: 240, height: 80 },
           { picture: null, alt: "Two plates" },
+          { picture: null, alt: "" },
         ],
       },
       { lang: "en", statement: [{ text: "Count to five." }] },
@@ -431,7 +435,7 @@ describe("a skill's examples on its card", () => {
       }),
     );
     picture.give();
-    await vi.waitFor(() => expect(fetched.filter((url) => url.endsWith(".png"))).toHaveLength(2));
+    await vi.waitFor(() => expect(fetched.filter((url) => url.endsWith(".png"))).toHaveLength(3));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(made).not.toHaveBeenCalled();
     expect(element.examples?.skill).toBe(`${SHARES}/skill/halves`);
@@ -446,6 +450,7 @@ describe("a skill's examples on its card", () => {
       { text: "Share the sweets." },
       { picture: url, alt: "Six sweets", width: 240, height: 80 },
       { picture: null, alt: "Two plates" },
+      { picture: null, alt: "" },
     ]);
     expect(fetched).toContain(
       `https://api.example.org/packages/${D1.replace(":", "-")}/device/media/sweets.png`,
@@ -455,6 +460,43 @@ describe("a skill's examples on its card", () => {
     openCard(element, "Halves");
     await vi.waitFor(() => expect(element.examples?.skill).toBe(`${SHARES}/skill/halves`));
     expect(revoked).toHaveBeenCalledWith(url);
+    // The same card told again keeps its sheet; a skill of another module, or a key every object
+    // has, has none.
+    const told = (skill: string) =>
+      element.dispatchEvent(new CustomEvent("skillopen", { detail: { skill } }));
+    const sheet = element.examples;
+    told(`${SHARES}/skill/halves`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(element.examples).toBe(sheet);
+    told(`${TABLES}/skill/halves`);
+    await vi.waitFor(() => expect(element.examples).toBeNull());
+    told(`${SHARES}/skill/halves`);
+    await vi.waitFor(() => expect(element.examples?.skill).toBe(`${SHARES}/skill/halves`));
+    told(`${SHARES}/skill/constructor`);
+    await vi.waitFor(() => expect(element.examples).toBeNull());
+  });
+
+  it("gives the examples on the map of a module not connected too", async () => {
+    await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      noCourses: true,
+      skillExamples: () => ({ skills: { halves: { tasks: [view(PLAIN)] } } }),
+    });
+    const element = await drawn();
+    expect(element.skillMap).toBeNull();
+    openCard(element, "Halves");
+    await vi.waitFor(() =>
+      expect(element.examples).toEqual({
+        skill: `${SHARES}/skill/halves`,
+        state: "ready",
+        tasks: [{ lang: "en", statement: [{ text: "Count to five." }] }],
+      }),
+    );
   });
 
   it("draws the map before the examples come, and gives them to a card opened meanwhile", async () => {
