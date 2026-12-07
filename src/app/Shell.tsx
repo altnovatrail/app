@@ -222,8 +222,9 @@ function BellWindow({
           ref={list}
           className="nt-bell-list"
           aria-label={words.text("bell.list")}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: Safari scrolls a box from the keyboard only once it can take the focus.
-          tabIndex={0}
+          // Out of the tab order, as each line's buttons are in it: the focus comes here only when the
+          // button pressed went with its line, and Safari scrolls the box from the keyboard once it has it.
+          tabIndex={-1}
         >
           <Seen shown={shown.join(" ")} onSeen={onSeen} />
           {texts.length > 0 ? (
