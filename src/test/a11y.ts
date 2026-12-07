@@ -6,7 +6,7 @@
 import axe from "axe-core";
 import { CAPTIONLESS, INSTEAD, type Instead } from "../app/IconButton.tsx";
 import { ICONS, VALUES } from "../app/icons.ts";
-import type { Words } from "../i18n/words.ts";
+import { pieces, type Words } from "../i18n/words.ts";
 
 /**
  * Whether an element is app's to check: outside the canvas element, or app's own child of it in a
@@ -146,6 +146,14 @@ export function overflows(root: Element = document.body): string[] {
   return found;
 }
 
+/** A caption as a name matches it: each of its places `{name}` stands for any words. */
+function captionMatch(pattern: string): RegExp {
+  const parts = pieces(pattern).map((piece) =>
+    "text" in piece ? piece.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : ".+",
+  );
+  return new RegExp(`^${parts.join("")}$`, "s");
+}
+
 /**
  * The buttons that show no text but are not of the closed list, by their names: a button of
  * the list is an IconButton, named by its caption in the screen's words, and every other button
@@ -153,19 +161,17 @@ export function overflows(root: Element = document.body): string[] {
  * the squares of a module's card, which show what they count.
  */
 export function captionlessOffList(words: Words, root: ParentNode = document): string[] {
-  const listed = new Set(Object.values(CAPTIONLESS).map(({ word }) => words.text(word)));
+  const listed = Object.values(CAPTIONLESS).map(({ word }) => captionMatch(words.pattern(word)));
   // A caption of INSTEAD, by the icon of the one button it is for: "Leave the lesson" on back alone.
-  const instead = new Map(
-    (Object.keys(INSTEAD) as Instead[]).map((word) => {
-      const { icon } = CAPTIONLESS[INSTEAD[word]];
-      return [words.text(word), ICONS[VALUES[icon].outline].paths[0]];
-    }),
-  );
+  const instead = (Object.keys(INSTEAD) as Instead[]).map((word) => {
+    const { icon } = CAPTIONLESS[INSTEAD[word]];
+    return [captionMatch(words.pattern(word)), ICONS[VALUES[icon].outline].paths[0]] as const;
+  });
   const named = (button: Element) => {
     const label = button.getAttribute("aria-label") ?? "";
-    if (listed.has(label)) return true;
-    const path = instead.get(label);
-    return path !== undefined && button.querySelector("path")?.getAttribute("d") === path;
+    if (listed.some((caption) => caption.test(label))) return true;
+    const path = button.querySelector("path")?.getAttribute("d");
+    return instead.some(([caption, icon]) => caption.test(label) && path === icon);
   };
   return [...root.querySelectorAll("button")]
     .filter(ours)

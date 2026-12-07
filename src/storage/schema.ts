@@ -47,7 +47,9 @@ export const CACHE_SCHEMA: Schema = {
  * the learner chose it on this device, kept until the profile is erased. Since version 7,
  * `choices` holds by name what a screen keeps of the learner on this device alone, until the
  * profile is erased: `"mapModules"`, the IDs of the modules the cognitive map's filter shows, and
- * `"bellGoalEnds"`, the keys of the goal's ends the bell has shown, none older than api keeps one.
+ * `"bellGoalEnds"`, the keys of the goal's ends the bell has shown, none older than api keeps one,
+ * and `"bellGone"`, the keys of the bell's lines the learner removed — a goal's end, none older
+ * than api keeps one, and a legal text's next version, "<id>@<version>", its newest alone.
  */
 export const PROFILE_SCHEMA: Schema = {
   version: 7,

@@ -1,7 +1,7 @@
 // The goal for the tutor as the cognitive map shows and sets it: one area of the closed list for a
 // month, or none, and the day its month ends; the areas' titles and initials; the skills of the map
 // in its order, and whether an area has a skill left to learn; the goal's ends, as the bell tells
-// them. The states are skill-map's own.
+// them, a line for each area. The states are skill-map's own.
 // No DOM.
 
 import {
@@ -232,6 +232,19 @@ export function goalDay(until: Date, language: Language, timeZone?: string): str
   }).format(until);
 }
 
+/**
+ * When an earlier end of a goal was, its day and time, "November 27, 6:42 PM", in the language of
+ * the screen: by the device's time zone, or by the one given.
+ */
+export function goalMoment(at: Date, language: Language, timeZone?: string): string {
+  const time = dateTimeFormat(language, {
+    hour: "numeric",
+    minute: "2-digit",
+    ...(timeZone === undefined ? {} : { timeZone }),
+  }).format(at);
+  return `${goalDay(at, language, timeZone)}, ${time}`;
+}
+
 /** The words of a goal's end by why it ended: a reason this build does not know reads as removed. */
 export function goalEndWords(
   reason: GoalEndReason,
@@ -269,6 +282,39 @@ export function goalEndsShown(ends: readonly GoalEnd[]): GoalEnd[] {
       return true;
     })
     .sort((a, b) => at(b) - at(a));
+}
+
+/** The bell's line of a goal: its area's latest end, the earlier ones, and the keys of them all. */
+export interface GoalEndGroup {
+  readonly area: string;
+  readonly latest: GoalEnd;
+  /** The newest first. */
+  readonly earlier: readonly GoalEnd[];
+  readonly keys: readonly string[];
+}
+
+/**
+ * The bell's lines of goals: the ends it tells but those whose keys the learner removed, one line
+ * for each area by its latest end, the newest line first.
+ */
+export function goalEndGroups(
+  ends: readonly GoalEnd[],
+  gone: readonly string[] = [],
+): GoalEndGroup[] {
+  const removed = new Set(gone);
+  const byArea = new Map<string, GoalEnd[]>();
+  for (const end of goalEndsShown(ends)) {
+    if (removed.has(goalEndKey(end))) continue;
+    const area = byArea.get(end.area);
+    if (area === undefined) byArea.set(end.area, [end]);
+    else area.push(end);
+  }
+  return [...byArea].map(([area, [latest, ...earlier]]) => ({
+    area,
+    latest: latest as GoalEnd,
+    earlier,
+    keys: [latest as GoalEnd, ...earlier].map(goalEndKey),
+  }));
 }
 
 /**

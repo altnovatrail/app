@@ -416,12 +416,24 @@ export const en = {
   "bell.next-until": "Until then, version {version} is in force.",
   "bell.next-storage":
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
-  /** A notice of the end of the profile's goal, by its area's title, and its way to the map. */
-  "bell.goal-reached": "Goal “{area}” reached",
-  "bell.goal-nothing-left": "Goal “{area}” removed: nothing is left to do in it",
-  "bell.goal-month": "Goal “{area}” removed: a month passed",
-  "bell.goal-removed": "Goal “{area}” removed",
-  "bell.goal-open": "Open the cognitive map",
+  /** How a goal of the profile ended, under its area's title, and an earlier end of it. */
+  "bell.goal-reached": "Reached",
+  "bell.goal-nothing-left": "Removed: nothing is left to do",
+  "bell.goal-month": "Removed: a month passed",
+  "bell.goal-removed": "Removed",
+  /** The captions of the bell's sections, its scrolling list, and "N more" of a goal's earlier ends. */
+  "bell.documents": "Documents",
+  "bell.goals": "Goals",
+  "bell.list": "List of notifications",
+  "bell.more": "{count} more",
+  /** The trash of the heading, and the × of a line, named with what it removes. */
+  "bell.clear": "Remove all notifications",
+  "bell.remove-line": "Remove the notification: {title}",
+  "bell.remove-goal": "Remove the notifications of the goal “{area}”",
+  /** The bar of a removal, and its way back. */
+  "bell.removed-one": "Notification removed",
+  "bell.removed-many": "Notifications removed",
+  "bell.undo": "Undo",
   /** The tooltip of the tutor's button at the top right of Home, shut until the tutor comes there. */
   "tutor-home.later": "Tutor — comes later",
   /** The heading of the learner's home: the modules connected to the profile. */

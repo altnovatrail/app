@@ -297,6 +297,35 @@ const BELL_GOAL_ENDS = "bellGoalEnds";
  * moment the device's clock, ahead of api's, would drop while api still gives it.
  */
 const GOAL_ENDS_KEPT_MS = 31 * 24 * 60 * 60 * 1000;
+/**
+ * The lines the learner removed from the bell, under `CHOICES`: a goal's end by its key, and a legal
+ * text's next version as "<id>@<version>".
+ */
+const BELL_GONE = "bellGone";
+
+/** The strings of a record kept as a list; a record not read, none. */
+function strings(kept: unknown): string[] {
+  return Array.isArray(kept) ? kept.filter((key): key is string => typeof key === "string") : [];
+}
+
+/** Whether a goal's end, by its key, ended at the moment given or after it: one with no moment, never. */
+function endedSince(key: string, since: number): boolean {
+  return Date.parse(key.slice(key.lastIndexOf("|") + 1)) >= since;
+}
+
+/** The keys, but of each legal text, "<id>@<version>", only its newest version. */
+function newestTexts(keys: readonly string[]): string[] {
+  const text = (key: string) => /^(.+)@(\d+)$/.exec(key);
+  const newest = new Map<string, number>();
+  for (const key of keys) {
+    const [, id, version] = text(key) ?? [];
+    if (id !== undefined) newest.set(id, Math.max(newest.get(id) ?? 0, Number(version)));
+  }
+  return keys.filter((key) => {
+    const [, id, version] = text(key) ?? [];
+    return id === undefined || newest.get(id) === Number(version);
+  });
+}
 const OWN_KEY = "key";
 /** The stores of the learner's work, whose size the page This device tells: not the own key. */
 const STORES = Object.keys(PROFILE_SCHEMA.stores).filter((store) => store !== OWN_KEY_STORE);
@@ -675,8 +704,7 @@ export class Profile {
 
   /** The keys of the goal's ends the bell has shown on this device; a record not read, none. */
   async goalEndsSeen(): Promise<readonly string[]> {
-    const kept = await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, BELL_GOAL_ENDS));
-    return Array.isArray(kept) ? kept.filter((key): key is string => typeof key === "string") : [];
+    return strings(await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, BELL_GOAL_ENDS)));
   }
 
   /**
@@ -687,11 +715,39 @@ export class Profile {
     return this.save([CHOICES], async (tx) => {
       const kept = await tx.get(CHOICES, BELL_GOAL_ENDS);
       const since = this.now() - GOAL_ENDS_KEPT_MS;
-      const fresh = (Array.isArray(kept) ? kept : []).filter(
-        (key): key is string =>
-          typeof key === "string" && Date.parse(key.slice(key.lastIndexOf("|") + 1)) >= since,
-      );
+      const fresh = strings(kept).filter((key) => endedSince(key, since));
       await tx.put(CHOICES, BELL_GOAL_ENDS, [...new Set([...fresh, ...keys])]);
+      return "saved";
+    });
+  }
+
+  /** The keys of the lines the learner removed from the bell; a record not read, none. */
+  async bellGone(): Promise<readonly string[]> {
+    return strings(await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, BELL_GONE)));
+  }
+
+  /**
+   * Adds the keys of lines removed from the bell to those kept. As it writes, a goal's end kept goes
+   * as `seeGoalEnds` drops one, and of a legal text only its newest version removed stays: an older
+   * one is offered no more.
+   */
+  removeFromBell(keys: readonly string[]): Promise<Saved> {
+    return this.keepGone((kept) => [...kept, ...keys]);
+  }
+
+  /** Takes the keys of lines removed from the bell back, so that it shows them again. */
+  restoreToBell(keys: readonly string[]): Promise<Saved> {
+    const back = new Set(keys);
+    return this.keepGone((kept) => kept.filter((key) => !back.has(key)));
+  }
+
+  private keepGone(change: (kept: readonly string[]) => readonly string[]): Promise<Saved> {
+    return this.save([CHOICES], async (tx) => {
+      const since = this.now() - GOAL_ENDS_KEPT_MS;
+      const kept = strings(await tx.get(CHOICES, BELL_GONE)).filter(
+        (key) => !key.includes("|") || endedSince(key, since),
+      );
+      await tx.put(CHOICES, BELL_GONE, newestTexts([...new Set(change(kept))]));
       return "saved";
     });
   }

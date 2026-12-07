@@ -162,8 +162,10 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "set-card": { base: "credit-card", filled: true, mirrored: false },
   "set-lock": { base: "lock", filled: true, mirrored: false },
   "set-limit": { base: "speed", filled: true, mirrored: false },
-  // A notice of the bell of a legal text's next version: a page of text, white on its tile.
+  // A line of the bell of a legal text's next version: a page of text, in its round tile.
   "bell-text": { base: "description", filled: true, mirrored: false },
+  // The trash of the notifications' heading, which removes every line; a line's own is close.
+  trash: { base: "delete", filled: false, mirrored: false },
   // The hour tutor time renews at, a clock.
   "set-time": { base: "schedule", filled: true, mirrored: false },
   // Tutor time at the top right of the frame, in its ring in place of the share: a sparkle while

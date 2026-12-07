@@ -2,7 +2,7 @@
 // with its caption as its accessible name and a tooltip of the same words (Tooltip.tsx).
 import type { ComponentProps, FocusEvent, ReactNode, Ref } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { Key } from "../i18n/words.ts";
+import { fill, type Key } from "../i18n/words.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconValue } from "./icons.ts";
 import { useHostRef, useTooltip } from "./Tooltip.tsx";
@@ -33,6 +33,10 @@ export const CAPTIONLESS = {
   // At the top right of Home, Subjects and the skill map: the notifications, a bell; and the ring of
   // tutor time where it shows its sign in place of the share — none of today's used, or all of it.
   notifications: { icon: "notifications", word: "bell.title" },
+  // In the notifications: the trash of the heading, which removes every line, and the × at a
+  // line's end, named with the line it removes.
+  "remove-notifications": { icon: "trash", word: "bell.clear" },
+  "remove-notification": { icon: "close", word: "bell.remove-line" },
   "tutor-time-fresh": { icon: "quota-fresh", word: "quota.ring-fresh" },
   "tutor-time-out": { icon: "quota-out", word: "quota.ring-out" },
   // Under the field of a request on the page to pick from: the microphone, off until voice
@@ -62,7 +66,8 @@ export type Captionless = keyof typeof CAPTIONLESS;
  * The captions a button of the list takes in place of its own, each for its button alone, where they
  * name where it goes: back in a lesson is "Leave the lesson", as the mockup's, back from a
  * task "Back to Home", or "Back to the map" from a task the cognitive map began, the section for
- * adults' close "Close the settings", and a legal page's back "Back to the list".
+ * adults' close "Close the settings", a legal page's back "Back to the list", and the × of a
+ * goal's line of the bell, which removes its earlier ends too, "Remove the notifications of the goal".
  */
 export const INSTEAD = {
   "lesson.leave": "back",
@@ -70,6 +75,7 @@ export const INSTEAD = {
   "task.map": "back",
   "adults.close": "close",
   "legal.back": "back",
+  "bell.remove-goal": "remove-notification",
 } as const satisfies Partial<Record<Key, Captionless>>;
 
 /** A caption of INSTEAD. */
@@ -90,6 +96,8 @@ export interface IconButtonProps<V extends Captionless = Captionless>
   readonly ref?: Ref<HTMLButtonElement>;
   /** Its caption in place of the list's, one of INSTEAD for this button. */
   readonly caption?: InsteadOf<V>;
+  /** What fills the places of its caption: the title of the line a × removes. */
+  readonly captionValues?: Readonly<Record<string, string>>;
   /**
    * What stands on the icon's corner, hidden from assistive technology, which hears it in the
    * button's description instead: the number of pages the solving history keeps.
@@ -101,6 +109,7 @@ export function IconButton<V extends Captionless>({
   value,
   chosen = false,
   caption: named,
+  captionValues = {},
   mark,
   className,
   onFocus,
@@ -110,7 +119,7 @@ export function IconButton<V extends Captionless>({
 }: IconButtonProps<V>) {
   const { words } = useLanguage();
   const { icon, word } = CAPTIONLESS[value];
-  const caption = words.text((named as Instead | undefined) ?? word);
+  const caption = fill(words.pattern((named as Instead | undefined) ?? word), captionValues);
   const expanded = button["aria-expanded"] === true || button["aria-expanded"] === "true";
   const tooltip = useTooltip<HTMLButtonElement>(caption, { open: expanded });
   const { host } = tooltip;

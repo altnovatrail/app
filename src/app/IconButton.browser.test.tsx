@@ -49,7 +49,7 @@ describe("a button of the closed list", () => {
       );
       for (const value of VALUES_OF_LIST) {
         const button = page.getByRole("button", {
-          name: WORDS[language].text(CAPTIONLESS[value].word),
+          name: WORDS[language].pattern(CAPTIONLESS[value].word),
         });
         await expect.element(button).toBeVisible();
         const drawn = button.element() as HTMLButtonElement;

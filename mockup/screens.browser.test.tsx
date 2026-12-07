@@ -1295,20 +1295,24 @@ const SAM = {
 };
 
 /**
- * The board's ends of goals, `cogEnds`, the newest first: Numbers reached, Creativity with nothing
- * left to do, Logic removed, and Space's month over, of a goal set on 24 October. Each at noon of
- * its day, so that the day the bell shows is the mockup's in any time zone of the device.
+ * The board's seven ends of goals, `cogEnds`, the newest first: Numbers reached; Creativity with
+ * nothing left to do; Numbers set and removed three times in one evening, the ends its line folds;
+ * Logic removed; and Space's month over, of a goal set on 24 October. Each at its moment of the
+ * device's time zone, so that the day and time the bell shows are the mockup's in any of them.
  */
 const GOAL_ENDS: readonly GoalEnd[] = [
-  ["numbers", GoalEndReason.REACHED, "2026-11-30"],
-  ["creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29"],
-  ["logic", GoalEndReason.REMOVED, "2026-11-27"],
-  ["space", GoalEndReason.MONTH_OVER, "2026-11-24"],
-].map(([area, reason, day]) =>
+  ["numbers", GoalEndReason.REACHED, "2026-11-30T16:05"],
+  ["creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29T09:12"],
+  ["numbers", GoalEndReason.REMOVED, "2026-11-27T18:42"],
+  ["numbers", GoalEndReason.REMOVED, "2026-11-27T18:40"],
+  ["numbers", GoalEndReason.REMOVED, "2026-11-27T18:31"],
+  ["logic", GoalEndReason.REMOVED, "2026-11-27T18:20"],
+  ["space", GoalEndReason.MONTH_OVER, "2026-11-24T11:30"],
+].map(([area, reason, at]) =>
   create(GoalEndSchema, {
     area: area as string,
     reason: reason as GoalEndReason,
-    endedAt: timestampFromDate(new Date(`${day}T12:00:00`)),
+    endedAt: timestampFromDate(new Date(`${at}:00`)),
   }),
 );
 
@@ -1904,12 +1908,35 @@ const BOLD_600 =
 /** Why a part of the bell is of another white: the mockup's pop-over at 0.98 shows the map under it. */
 const GLASS_SEES_THROUGH = "the mockup's pop-over, white at 0.98, shows what lies under it";
 
-/**
- * A line of the bell, the n-th from 0, the text's first: its tile, its title as its words follow,
- * and its button.
- */
-function bellLine(n: number, what: string, button: string): Region[] {
-  const line = `.nt-bell-item >> nth=${n}`;
+/** Why an icon button of the bell differs in its font size and weight: it holds an icon, no words. */
+const ICON_BUTTON = "an icon alone, no words: its font size and weight are the button's";
+
+/** The heading's trash, there while a line is. */
+const BELL_CLEAR: Region = {
+  name: "Remove all notifications",
+  mockup: { css: "button.nt-bell-clear" },
+  app: { css: "button.nt-bell-clear" },
+  differs: {
+    what: ["font-size", "font-weight", "background"],
+    by: `${ICON_BUTTON}; ${GLASS_SEES_THROUGH}`,
+  },
+};
+
+/** A caption of the bell's sections, the n-th from 0. */
+function bellCaption(n: number, what: string): Region {
+  return {
+    name: `the caption ${what}`,
+    mockup: { css: `.nt-bell-caption >> nth=${n}` },
+    app: { css: `.nt-bell-caption >> nth=${n}` },
+    followsText: "start",
+    differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+  };
+}
+
+/** The line of the text's next version under Documents: its tile, title, button and ×. */
+const BELL_TEXT: readonly Region[] = (() => {
+  const line = ".nt-bell-list > .nt-bell-item >> nth=0";
+  const what = "the text's next version";
   return [
     {
       name: `${what}, its tile`,
@@ -1925,37 +1952,164 @@ function bellLine(n: number, what: string, button: string): Region[] {
       differs: { what: ["font-weight", "background"], by: `${BOLD_600}; ${GLASS_SEES_THROUGH}` },
     },
     {
-      name: `${what}, ${button}`,
+      name: `${what}, Read version 3`,
       mockup: { css: `${line} >> .nt-bell-read` },
       app: { css: `${line} >> .nt-bell-read` },
       followsText: "start",
       differs: { what: ["background"], by: GLASS_SEES_THROUGH },
     },
+    {
+      name: `${what}, its ×`,
+      mockup: { css: `${line} >> .nt-bell-remove` },
+      app: { css: `${line} >> .nt-bell-remove` },
+      differs: {
+        what: ["font-size", "font-weight", "background"],
+        by: `${ICON_BUTTON}; ${GLASS_SEES_THROUGH}`,
+      },
+    },
+  ];
+})();
+
+/**
+ * A goal's line of the bell, the n-th from 0: the button to the map, its tile, the area's title, how
+ * the goal ended with its day, its ×, and its "N more" where it has earlier ends.
+ */
+function bellGoal(n: number, what: string, more = false): Region[] {
+  const line = `.nt-bell-goal >> nth=${n}`;
+  return [
+    {
+      name: `${what}, its button to the map`,
+      mockup: { css: `${line} >> .nt-bell-open` },
+      app: { css: `${line} >> .nt-bell-open` },
+      differs: { what: ["background", "font-weight"], by: `${GLASS_SEES_THROUGH}; ${NO_TEXT}` },
+    },
+    {
+      name: `${what}, its tile`,
+      mockup: { css: `${line} >> .nt-bell-tile` },
+      app: { css: `${line} >> .nt-bell-tile` },
+      differs: { what: ["font-size"], by: ICON_TILE },
+    },
+    {
+      name: `${what}, its area`,
+      mockup: { css: `${line} >> .nt-bell-text > b` },
+      app: { css: `${line} >> .nt-bell-text > b` },
+      followsText: "start",
+      differs: { what: ["font-weight", "background"], by: `${BOLD_600}; ${GLASS_SEES_THROUGH}` },
+    },
+    {
+      name: `${what}, how it ended and the day`,
+      mockup: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      app: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+    {
+      name: `${what}, its ×`,
+      mockup: { css: `${line} >> .nt-bell-remove` },
+      app: { css: `${line} >> .nt-bell-remove` },
+      differs: {
+        what: ["font-size", "font-weight", "background"],
+        by: `${ICON_BUTTON}; ${GLASS_SEES_THROUGH}`,
+      },
+    },
+    ...(more
+      ? [
+          {
+            name: `${what}, its N more`,
+            mockup: { css: `${line} >> .nt-bell-more` },
+            app: { css: `${line} >> .nt-bell-more` },
+            followsText: "start",
+            differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+          } satisfies Region,
+        ]
+      : []),
   ];
 }
 
-/**
- * The bell open on the text's next version, then the ends of goals, the newest first; on the
- * computer's window app's pop-over hangs from the bell's start, where the mockup's ends at its end.
- */
-function bellEnded(device: Device, ends: number): Region[] {
-  const names = [
-    "Numbers reached",
-    "Creativity with nothing left",
-    "Logic removed",
-    "Space's month over",
-  ];
-  const regions = [
-    ...BELL,
-    ...bellLine(0, "the text's next version", "Read version 3"),
-    ...names
-      .slice(0, ends)
-      .flatMap((name, i) => bellLine(i + 1, `the end «${name}»`, "Open the cognitive map")),
-  ];
+/** The goals of the board's ends, newest first, as `cog-bell` shows them: one line each. */
+const BOARD_GOALS = [
+  "Numbers and counting",
+  "Creativity",
+  "Logic and reasoning",
+  "Space and shapes",
+] as const;
+
+/** On the computer's window app's pop-over hangs from the bell's start, where the mockup's ends at its end. */
+function hungOn(device: Device, regions: readonly Region[]): Region[] {
   return device === "desktop"
     ? regions.map((region) => (region === BELL[0] ? region : differing(region, ["x"], HUNG)))
-    : regions;
+    : [...regions];
 }
+
+/**
+ * The bell open on the text's next version under Documents, then under Goals a line for each of
+ * the first `goals` of the board, the newest first; the first, Numbers, folding its earlier ends
+ * where `more` says so.
+ */
+function bellEnded(device: Device, goals: number, more = false): Region[] {
+  return bellGoals(device, BOARD_GOALS.slice(0, goals), more);
+}
+
+/** The bell open on the text's next version, then a line for each of these goals. */
+function bellGoals(device: Device, names: readonly string[], more = false): Region[] {
+  return hungOn(device, [
+    ...BELL,
+    BELL_CLEAR,
+    bellCaption(0, "Documents"),
+    ...BELL_TEXT,
+    bellCaption(1, "Goals"),
+    ...names.flatMap((name, i) => bellGoal(i, `«${name}»`, more && i === 0)),
+  ]);
+}
+
+/** The bell of `cog-bell` with its first goal's earlier ends unfolded: each with its day and time. */
+function bellEarlier(device: Device): Region[] {
+  return [
+    ...bellEnded(device, 4, true),
+    ...hungOn(
+      device,
+      [0, 1, 2].map(
+        (n): Region => ({
+          name: `the earlier end ${n + 1} of Numbers`,
+          mockup: { css: `.nt-bell-earlier > li >> nth=${n}` },
+          app: { css: `.nt-bell-earlier > li >> nth=${n}` },
+          differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+        }),
+      ),
+    ),
+  ];
+}
+
+/** The bar of a removal at the pop-over's foot: its words and Undo. */
+function bellUndo(device: Device): Region[] {
+  return hungOn(device, [
+    {
+      name: "the bar of a removal",
+      mockup: { css: ".nt-bell-undo" },
+      app: { css: ".nt-bell-undo" },
+    },
+    {
+      name: "the bar's words",
+      mockup: { css: ".nt-bell-undo > span" },
+      app: { css: ".nt-bell-undo > span" },
+      followsText: "start",
+    },
+    {
+      name: "Undo",
+      mockup: { css: ".nt-bell-undo > button" },
+      app: { css: ".nt-bell-undo > button" },
+      followsText: "end",
+    },
+  ]);
+}
+
+/** The bell with nothing in it: "Nothing new yet". */
+const BELL_NONE: Region = {
+  name: "Nothing new yet",
+  mockup: { css: ".nt-bell-none" },
+  app: { css: ".nt-bell-none" },
+  differs: { what: ["background", "font-size"], by: `${GLASS_SEES_THROUGH}; ${NO_TEXT}` },
+};
 
 /** The ring of tutor time at the top right, a fifth used, and its pop-over. */
 const QUOTA: readonly Region[] = [
@@ -3013,6 +3167,30 @@ function HomeOrMap({ map }: { readonly map: ReactNode }) {
     </div>
   );
 }
+
+/** The cognitive map of Sam, whose goals ended as the board's seven ends. */
+const boardEnded = cognitiveMap(
+  4,
+  BRIEF_GOAL,
+  "brief",
+  "brief",
+  undefined,
+  "answered",
+  samEnded(GOAL_ENDS),
+);
+
+/** The bell opened on the map once its profile is drawn, its goals' lines shown. */
+async function bellOnMap() {
+  await profileDrawn();
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  await screen.findByText("Removed: a month passed");
+}
+
+/** api of the frame whose legal texts have no next version. */
+const NO_NEXT_API = routedApi((router: ConnectRouter) => {
+  router.service(AccountService, { getQuota: () => quotaAnswer() });
+  router.service(LegalService, { getLegalTexts: () => ({ texts: [], nextTexts: [] }) });
+});
 
 /** Home of `homeEnded`, the map behind its bell's end. */
 function homeThenMap() {
@@ -5881,7 +6059,25 @@ const SCREENS: readonly Compared[] = [
     state: "home-bell",
     draw: home,
     settle: () => userEvent.click(screen.getByRole("button", { name: "Notifications" })),
-    regions: BELL,
+    regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
+  },
+  {
+    state: "home-bell-keep",
+    draw: () => framed("home", <OwnHome />, LEGAL_API, { ...SAM, storing: true }),
+    settle: async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+      await screen.findByText(/turn that off in Settings/);
+    },
+    regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
+  },
+  {
+    state: "home-bell-none",
+    draw: () => framed("home", <OwnHome />, NO_NEXT_API),
+    settle: async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+      await screen.findByText("Nothing new yet");
+    },
+    regions: [...BELL, BELL_NONE],
   },
   {
     state: "home-bell-goal",
@@ -5901,9 +6097,7 @@ const SCREENS: readonly Compared[] = [
       draw: homeThenMap,
       settle: async () => {
         await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-        await userEvent.click(
-          await screen.findByRole("button", { name: "Open the cognitive map" }),
-        );
+        await userEvent.click(await screen.findByRole("button", { name: /^Numbers and counting/ }));
         await goalDrawn();
       },
       regions: [...cogHead(device, true), ...cogGoal(device, true), ...cogProfile(device)],
@@ -5913,21 +6107,50 @@ const SCREENS: readonly Compared[] = [
     (device): Compared => ({
       state: "cog-bell",
       devices: [device],
-      draw: cognitiveMap(
-        4,
-        BRIEF_GOAL,
-        "brief",
-        "brief",
-        undefined,
-        "answered",
-        samEnded(GOAL_ENDS),
-      ),
-      settle: async () => {
-        await profileDrawn();
-        await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-        await screen.findByText("Goal “Space and shapes” removed: a month passed");
-      },
+      draw: boardEnded,
+      settle: bellOnMap,
       regions: bellEnded(device, 4),
+    }),
+  ),
+  ...(Object.keys(SIZES) as Device[]).map(
+    (device): Compared => ({
+      state: "cog-bell-more",
+      devices: [device],
+      draw: boardEnded,
+      settle: async () => {
+        await bellOnMap();
+        await userEvent.click(screen.getByRole("button", { name: "3 more" }));
+      },
+      regions: bellEarlier(device),
+    }),
+  ),
+  ...(Object.keys(SIZES) as Device[]).map(
+    (device): Compared => ({
+      state: "cog-bell-removed",
+      devices: [device],
+      draw: boardEnded,
+      settle: async () => {
+        await bellOnMap();
+        await userEvent.click(
+          screen.getByRole("button", { name: "Remove the notifications of the goal “Creativity”" }),
+        );
+      },
+      regions: [
+        ...bellGoals(device, ["Numbers and counting", "Logic and reasoning", "Space and shapes"]),
+        ...bellUndo(device),
+      ],
+    }),
+  ),
+  ...(Object.keys(SIZES) as Device[]).map(
+    (device): Compared => ({
+      state: "cog-bell-cleared",
+      devices: [device],
+      draw: boardEnded,
+      settle: async () => {
+        await bellOnMap();
+        await userEvent.click(screen.getByRole("button", { name: "Remove all notifications" }));
+      },
+      regions: hungOn(device, [...BELL, BELL_NONE, ...bellUndo(device)]),
     }),
   ),
   {

@@ -502,6 +502,12 @@ export const ICONS = {
       "M9 18h6q.425 0 .713-.288T16 17t-.288-.712T15 16H9q-.425 0-.712.288T8 17t.288.713T9 18m0-4h6q.425 0 .713-.288T16 13t-.288-.712T15 12H9q-.425 0-.712.288T8 13t.288.713T9 14m-3 8q-.825 0-1.412-.587T4 20V4q0-.825.588-1.412T6 2h7.175q.4 0 .763.15t.637.425l4.85 4.85q.275.275.425.638t.15.762V20q0 .825-.587 1.413T18 22zm7-14q0 .425.288.713T14 9h4l-5-5z",
     ],
   },
+  "delete-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M7 21q-.825 0-1.412-.587T5 19V6q-.425 0-.712-.288T4 5t.288-.712T5 4h4q0-.425.288-.712T10 3h4q.425 0 .713.288T15 4h4q.425 0 .713.288T20 5t-.288.713T19 6v13q0 .825-.587 1.413T17 21zM17 6H7v13h10zm-6.287 10.713Q11 16.425 11 16V9q0-.425-.288-.712T10 8t-.712.288T9 9v7q0 .425.288.713T10 17t.713-.288m4 0Q15 16.426 15 16V9q0-.425-.288-.712T14 8t-.712.288T13 9v7q0 .425.288.713T14 17t.713-.288M7 6v13z",
+    ],
+  },
   "schedule-outline-rounded": {
     viewBox: "0 0 24 24",
     paths: [
@@ -866,6 +872,7 @@ export const VALUES = {
     filled: "description-rounded",
     mirrored: false,
   },
+  trash: { outline: "delete-outline-rounded", filled: "delete-outline-rounded", mirrored: false },
   "set-time": { outline: "schedule-outline-rounded", filled: "schedule-rounded", mirrored: false },
   "quota-fresh": {
     outline: "auto-awesome-outline-rounded",

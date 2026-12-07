@@ -124,6 +124,39 @@ describe("the profile's database", () => {
     expect(await profile.goalEndsSeen()).toEqual([reached]);
   });
 
+  it("keeps the lines removed from the bell, each profile its own, and takes them back", async () => {
+    const { device, profile, state } = await setUp();
+    const at = (days: number) => new Date(state.time - days * DAY).toISOString();
+    expect(await profile.bellGone()).toEqual([]);
+    const month = `space|2|${at(30)}`;
+    const reached = `numbers|1|${at(1)}`;
+    expect(await profile.removeFromBell([month, reached, "privacy-policy@3"])).toBe("saved");
+    expect(await profile.removeFromBell([reached])).toBe("saved");
+    expect(await profile.bellGone()).toEqual([month, reached, "privacy-policy@3"]);
+    // What the bell has shown is another record.
+    expect(await profile.goalEndsSeen()).toEqual([]);
+    expect(await profile.restoreToBell([reached])).toBe("saved");
+    expect(await profile.bellGone()).toEqual([month, "privacy-policy@3"]);
+    // A newer version of a text removed leaves only its own key; another text keeps its own.
+    expect(await profile.removeFromBell(["privacy-policy@4", "terms-of-use@2"])).toBe("saved");
+    expect(await profile.bellGone()).toEqual([month, "privacy-policy@4", "terms-of-use@2"]);
+    expect(await profile.removeFromBell(["privacy-policy@3"])).toBe("saved");
+    expect(await profile.bellGone()).toEqual([month, "privacy-policy@4", "terms-of-use@2"]);
+    // A month and two days on, the month's end is past what api keeps; one with no moment too.
+    state.time += 2 * DAY;
+    expect(await profile.removeFromBell(["logic|3|"])).toBe("saved");
+    expect(await profile.bellGone()).toEqual(["privacy-policy@4", "terms-of-use@2", "logic|3|"]);
+    expect(await profile.restoreToBell([])).toBe("saved");
+    expect(await profile.bellGone()).toEqual(["privacy-policy@4", "terms-of-use@2"]);
+    // Each profile its own; a record this build does not read is none.
+    expect(await (await addProfile(device, "p2"))?.bellGone()).toEqual([]);
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGone", "privacy-policy@4"));
+    expect(await profile.bellGone()).toEqual([]);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "bellGone", [reached, 3]));
+    expect(await profile.bellGone()).toEqual([reached]);
+  });
+
   it("adds what each historychange tells, as the canvas gave it, and changes the attempt", async () => {
     const { profile, state } = await setUp();
     state.time += 1000;
