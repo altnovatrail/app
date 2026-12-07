@@ -314,7 +314,7 @@ export const LETTER_WORDS_LIMIT = 8000;
 /**
  * The letter's words as the card shows them, for a report of it: its paragraphs, each piece's words
  * as they stand, a chip's too; then each book shown, its title, author and why; each in lines of
- * its own, and cut to the contract's most. The screen's own words, as "Read together", are none of
+ * its own, and cut to the contract's most. The screen's own words, as "What to read", are none of
  * the letter's, whose language they may not be.
  */
 export function letterWords(letter: PortraitLetter): string {

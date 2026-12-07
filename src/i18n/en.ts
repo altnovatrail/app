@@ -1195,7 +1195,7 @@ export const en = {
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
   /** The books beside the letter, and where they come from. */
-  "cognitive.letter-books": "Read together",
+  "cognitive.letter-books": "What to read",
   "cognitive.letter-books-note":
     "The books come from the lists the subjects' authors attached; the tutor only picks from them and says why.",
   /** The letter's action: the skills due. */
@@ -1238,7 +1238,7 @@ export const en = {
   /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
   "cognitive.letter-none": "No portrait yet",
   "cognitive.letter-none-text":
-    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read together. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
+    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

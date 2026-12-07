@@ -4059,7 +4059,7 @@ function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): R
       ? [
           { name: "the books", mockup: { css: ".cm-books" }, app: { css: ".nt-letter-books" } },
           {
-            name: "Read together",
+            name: "What to read",
             mockup: { css: ".cm-books-title" },
             app: { css: ".nt-letter-books-title" },
             followsText: "start" as const,
