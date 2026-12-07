@@ -1,6 +1,7 @@
 // The skill map, the learner's second way in beside Home, in the language of the learner's
 // screens. `#/skill-map/<module>` is the map of a module's current version, the learner's view of
-// skill-map's element, by `GetSkillMap` and the open views of its graph and manifest. Practise on
+// skill-map's element, by `GetSkillMap` and the open views of its graph and manifest; once it is
+// drawn, the examples of its skills, which a card opened shows, come beside it. Practise on
 // the map makes the skill chosen the module's task skill, `SetTaskSkill`, and solves: `ChooseNext`
 // among the module's tasks, as Solve on its card on Home, going to what the engine gives; the skill
 // holds until the learner gives the choice back to the tutor on the card. The press is taken at
@@ -54,7 +55,15 @@ import { ModuleTile } from "../subjects/ModuleTile.tsx";
 import { byTitle, cardOf, cardsOf } from "../subjects/modules.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import { LevelSetBy } from "./Level.tsx";
-import { type ModuleMap, type OpenMap, offeredModules, openMapOf, readModuleMap } from "./map.ts";
+import {
+  examplesOf,
+  type MapExamples,
+  type ModuleMap,
+  type OpenMap,
+  offeredModules,
+  openMapOf,
+  readModuleMap,
+} from "./map.ts";
 import { MapLoading, ModuleSkillMap, mapTitle } from "./SkillMap.tsx";
 
 /** The map of a module, by its ID. */
@@ -322,6 +331,8 @@ function Offered({
 /** The map of a module not connected, and the grade whose Connect it offers, where a course names it. */
 interface OffMap {
   readonly map: OpenMap;
+  /** The digest of the version the catalog gives, whose map it is. */
+  readonly digest: string;
   readonly offer?: { readonly grade: GradeCard };
 }
 
@@ -356,9 +367,10 @@ async function readOffMap(
     .map(courseOf)
     .find((each) => each.grades.some((grade) => grade.moduleId === moduleId));
   const grade = course?.grades.find((each) => each.moduleId === moduleId)?.grade;
-  if (course === undefined || grade === undefined) return { map };
+  if (course === undefined || grade === undefined) return { map, digest };
   return {
     map,
+    digest,
     offer: { grade: { grade, moduleId, connected: false, card } },
   };
 }
@@ -373,6 +385,17 @@ type Read =
       /** The modules offered when the map was read: a module connected meanwhile stays on. */
       readonly offered: readonly string[];
     };
+
+/** A read with the examples of its version beside its map; a read of another version stays as it is. */
+function withExamples(read: Read, examples: MapExamples): Read {
+  if (read.status === "done" && read.map.skillMap.packageDigest === examples.digest) {
+    return { ...read, map: { ...read.map, examples } };
+  }
+  if (read.status === "off" && read.off.digest === examples.digest) {
+    return { ...read, off: { ...read.off, map: { ...read.off.map, examples } } };
+  }
+  return read;
+}
 
 /** `#/skill-map/<module>`: the module's map, the choice of a skill on it, and the modules offered. */
 function MapOfModule({
@@ -398,9 +421,18 @@ function MapOfModule({
   useEffect(() => {
     let current = true;
     setRead({ status: "loading" });
+    // The examples of a map drawn, by its digest: a map with no graph has no card to show them.
+    const addExamples = (map: ModuleMap | OpenMap, digest: string) => {
+      if (map.graph === undefined) return;
+      void examplesOf(views, digest).then((examples) => {
+        if (current && examples !== undefined) setRead((held) => withExamples(held, examples));
+      });
+    };
     readModuleMap(api, views, { profileId, moduleId, action: Action.LEARNING }).then(
       (map) => {
-        if (current) setRead({ status: "done", map, offered: offeredModules(map.skillMap) });
+        if (!current) return;
+        setRead({ status: "done", map, offered: offeredModules(map.skillMap) });
+        addExamples(map, map.skillMap.packageDigest);
       },
       (reason: unknown) => {
         const failure = parseFailure(reason);
@@ -410,7 +442,10 @@ function MapOfModule({
         if (!notConnected(failure)) return failed();
         readOffMap(api, views, profileId, moduleId).then((off) => {
           if (off === undefined) failed();
-          else if (current) setRead({ status: "off", off });
+          else if (current) {
+            setRead({ status: "off", off });
+            addExamples(off.map, off.digest);
+          }
         }, failed);
       },
     );

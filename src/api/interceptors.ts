@@ -40,12 +40,14 @@ const OPEN = new Set([
   "novatrail.api.v1.PackageService/GetTechniques",
   "novatrail.api.v1.PackageService/GetSolvingSteps",
   "novatrail.api.v1.PackageService/GetExamples",
+  "novatrail.api.v1.PackageService/GetSkillExamples",
   "novatrail.api.v1.LegalService/GetLegalTexts",
 ]);
 
 /**
  * The methods whose absence is no build older than api: an api on an older tag of spec has no
- * legal texts in force and answers them `unimplemented`, nor a share of the quota to give;
+ * legal texts in force and answers them `unimplemented`, nor a share of the quota to give, nor
+ * the examples of a module or of its skills, which the screens then leave out;
  * an api with no `WorkService` keeps no work, which then stays on the device alone; and an
  * api beside the stub of tutor has no debug mode, which every build asks of it.
  */
@@ -55,6 +57,7 @@ const MAY_BE_ABSENT = new Set([
   "novatrail.api.v1.WorkService/PutWork",
   "novatrail.api.v1.DebugService/GetDebug",
   "novatrail.api.v1.PackageService/GetExamples",
+  "novatrail.api.v1.PackageService/GetSkillExamples",
 ]);
 
 /** The pauses before each repeat, ms: 7.5 s in all, "for a short while". */

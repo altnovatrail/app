@@ -3,8 +3,9 @@
 // once by the cover of a task's opening, its window after 0.3 s — to
 // SetTaskSkill with the skill, ChooseNext among the module's tasks and what the engine gives, the
 // attempt open closed at once, nothing to give, the modules that teach an anchor skill whose
-// holding is unknown with Connect, a module with no skill graph and a refusal — with api on
-// connect-es's router and the open views on the device's memory.
+// holding is unknown with Connect, a module with no skill graph and a refusal, and the examples
+// of a skill on its card, with their pictures — with api on connect-es's router, the open views on
+// the device's memory and the files of the device part by the test's own fetch.
 import "@altnovatrail/skill-map";
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -22,7 +23,10 @@ import {
   type CourseSchema,
   ModuleService,
 } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
-import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
+import {
+  type GetSkillExamplesResponseSchema,
+  PackageService,
+} from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
   AnchorSkillHolding,
   type GetSkillMapRequest,
@@ -54,6 +58,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading, held } from "../test/loading.ts";
 import "../theme/theme.css";
+import { localSkill } from "./SkillMap.tsx";
 import { moduleMapRoute, SkillMapRoute } from "./SkillMapScreen.tsx";
 
 const SHARES = "example/fair-shares";
@@ -130,11 +135,16 @@ interface Setup {
   readonly courses?: MessageInitShape<typeof CourseSchema>[];
   /** ListCourses refuses, as an api without it would. */
   readonly noCourses?: true;
+  /** What GetSkillExamples gives; none by default, and throwing makes it fail. */
+  readonly skillExamples?: () => MessageInitShape<typeof GetSkillExamplesResponseSchema>;
+  /** The answer to a file of the device part, by its address; 404 by default. */
+  readonly file?: (url: string) => Promise<Response>;
   /** What GetSkillMap, ListConnectedModules and ListCatalog answer only once each is given. */
   readonly held?: {
     readonly map?: Promise<void>;
     readonly list?: Promise<void>;
     readonly catalog?: Promise<void>;
+    readonly examples?: Promise<void>;
   };
 }
 
@@ -166,6 +176,7 @@ async function renderMap(
   const maps: GetSkillMapRequest[] = [];
   const chosen: ChooseNextRequest[] = [];
   const asked: string[] = [];
+  const fetched: string[] = [];
   const answers = setup.maps ?? [() => ({ packageDigest: D1 })];
   const routes = (router: ConnectRouter) => {
     router.service(ProgressService, {
@@ -211,6 +222,10 @@ async function renderMap(
       getManifest: (request) => ({ manifest: view(MANIFESTS[request.packageDigest]) }),
       getSkillGraph: (request) =>
         request.packageDigest === D1 ? { skillGraph: view(GRAPH), skillTiers: TIERS } : {},
+      async getSkillExamples() {
+        await setup.held?.examples;
+        return setup.skillExamples?.() ?? {};
+      },
     });
   };
   const api = createApi({
@@ -223,7 +238,14 @@ async function renderMap(
   const packages = {
     views: new OpenViews({ api, device, stale: () => {} }),
     checks: new PackageChecks(api, device),
-    files: new DeviceFiles({ api: "https://api.example.org", withdrawn: () => {} }),
+    files: new DeviceFiles({
+      api: "https://api.example.org",
+      withdrawn: () => {},
+      fetch: async (url) => {
+        fetched.push(String(url));
+        return (await setup.file?.(String(url))) ?? new Response(null, { status: 404 });
+      },
+    }),
   };
   const learner = create(ProfileSchema, {
     profileId: "p1",
@@ -246,7 +268,7 @@ async function renderMap(
       language,
     ),
   );
-  return { device, maps, chosen, asked };
+  return { device, maps, chosen, asked, fetched };
 }
 
 /** The element on the screen, once it has drawn its map. */
@@ -256,6 +278,16 @@ async function drawn(): Promise<NovatrailSkillMap> {
     if (element?.shadowRoot?.querySelector("button.tile") == null) throw new Error("no map yet");
     return element;
   });
+}
+
+/** Opens the card of a skill on the map by its tile. */
+function openCard(element: NovatrailSkillMap, title: string) {
+  const root = element.shadowRoot as ShadowRoot;
+  const tile = [...root.querySelectorAll<HTMLButtonElement>("button.tile")].find((button) =>
+    button.textContent?.startsWith(title),
+  );
+  if (tile === undefined) throw new Error(`no tile ${title}`);
+  tile.click();
 }
 
 /** Opens a skill on the map, and presses its Practise. */
@@ -327,6 +359,141 @@ describe("<novatrail-skill-map> in JSX", () => {
       "function",
       "function",
     ]);
+  });
+});
+
+describe("a skill's examples on its card", () => {
+  /** An example whose statement holds a picture that comes and one that does not. */
+  const PICTURED = {
+    id: "t1",
+    statement: [
+      { text: "Share the sweets. " },
+      { picture: "sweets.png", alt: "Six sweets", width: 240, height: 80 },
+      { picture: "gone.png", alt: "Two plates" },
+      { text: " " },
+    ],
+  };
+  const PLAIN = { id: "t2", statement: [{ text: "Count to five." }] };
+  const LOADING = {
+    skill: `${SHARES}/skill/counting`,
+    state: "loading",
+    tasks: [
+      {
+        lang: "en",
+        statement: [
+          { text: "Share the sweets." },
+          { picture: null, alt: "Six sweets", width: 240, height: 80 },
+          { picture: null, alt: "Two plates" },
+        ],
+      },
+      { lang: "en", statement: [{ text: "Count to five." }] },
+    ],
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("knows a skill of the module by its full ID, and none of another's", () => {
+    expect(localSkill(SHARES, `${SHARES}/skill/counting`)).toBe("counting");
+    expect(localSkill(SHARES, `${TABLES}/skill/counting`)).toBeUndefined();
+  });
+
+  it("gives the examples of the skill opened, by its local ID: their text at once, each picture loading, then its blob: address", async () => {
+    const picture = held();
+    const made = vi.spyOn(URL, "createObjectURL");
+    const revoked = vi.spyOn(URL, "revokeObjectURL");
+    const { fetched } = await renderMap(moduleMapRoute(SHARES), {
+      skillExamples: () => ({
+        skills: {
+          counting: { tasks: [view(PICTURED), view(PLAIN)] },
+          halves: { tasks: [view(PLAIN)] },
+        },
+      }),
+      file: async (url) => {
+        if (!url.endsWith("/media/sweets.png")) return new Response(null, { status: 404 });
+        await picture.given;
+        return new Response(new Blob(["png"], { type: "image/png" }));
+      },
+    });
+    const element = await drawn();
+    expect(element.examples).toBeNull();
+    openCard(element, "Counting");
+    await vi.waitFor(() => expect(element.examples).toEqual(LOADING));
+    // Another card opened meanwhile: its examples, with no picture, are ready at once, and the
+    // pictures of the first make no address when they come.
+    openCard(element, "Halves");
+    await vi.waitFor(() =>
+      expect(element.examples).toEqual({
+        skill: `${SHARES}/skill/halves`,
+        state: "ready",
+        tasks: [{ lang: "en", statement: [{ text: "Count to five." }] }],
+      }),
+    );
+    picture.give();
+    await vi.waitFor(() => expect(fetched.filter((url) => url.endsWith(".png"))).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(made).not.toHaveBeenCalled();
+    expect(element.examples?.skill).toBe(`${SHARES}/skill/halves`);
+    openCard(element, "Counting");
+    await vi.waitFor(() =>
+      expect(element.examples).toMatchObject({ skill: `${SHARES}/skill/counting`, state: "ready" }),
+    );
+    const parts = element.examples?.tasks[0]?.statement;
+    const url = made.mock.results[0]?.value as string;
+    expect(url).toMatch(/^blob:/);
+    expect(parts).toEqual([
+      { text: "Share the sweets." },
+      { picture: url, alt: "Six sweets", width: 240, height: 80 },
+      { picture: null, alt: "Two plates" },
+    ]);
+    expect(fetched).toContain(
+      `https://api.example.org/packages/${D1.replace(":", "-")}/device/media/sweets.png`,
+    );
+    // The card of the skill before lets its addresses go.
+    expect(revoked).not.toHaveBeenCalled();
+    openCard(element, "Halves");
+    await vi.waitFor(() => expect(element.examples?.skill).toBe(`${SHARES}/skill/halves`));
+    expect(revoked).toHaveBeenCalledWith(url);
+  });
+
+  it("draws the map before the examples come, and gives them to a card opened meanwhile", async () => {
+    const examples = held();
+    await renderMap(moduleMapRoute(SHARES), {
+      held: { examples: examples.given },
+      skillExamples: () => ({ skills: { halves: { tasks: [view(PLAIN)] } } }),
+    });
+    const element = await drawn();
+    openCard(element, "Halves");
+    await vi.waitFor(() =>
+      expect(element.shadowRoot?.querySelector("button.practise")).not.toBeNull(),
+    );
+    expect(element.examples).toBeNull();
+    examples.give();
+    await vi.waitFor(() =>
+      expect(element.examples).toEqual({
+        skill: `${SHARES}/skill/halves`,
+        state: "ready",
+        tasks: [{ lang: "en", statement: [{ text: "Count to five." }] }],
+      }),
+    );
+  });
+
+  it("draws the map without examples where they do not come, and gives none when a card opens", async () => {
+    const { asked } = await renderMap(moduleMapRoute(SHARES), {
+      skillExamples: () => {
+        throw new ConnectError("down", Code.Unavailable);
+      },
+    });
+    const element = await drawn();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    openCard(element, "Counting");
+    await vi.waitFor(() =>
+      expect(element.shadowRoot?.querySelector("button.practise")).not.toBeNull(),
+    );
+    expect(element.examples).toBeNull();
+    expect(asked).toEqual([]);
   });
 });
 

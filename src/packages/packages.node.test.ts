@@ -5,6 +5,7 @@ import {
   CheckPackagesResponseSchema,
   GetExamplesResponseSchema,
   GetManifestResponseSchema,
+  GetSkillExamplesResponseSchema,
   GetSkillGraphResponseSchema,
   GetSolvingStepsResponseSchema,
   GetTechniquesResponseSchema,
@@ -337,6 +338,48 @@ describe("OpenViews of the module page", () => {
       }),
     );
     await expect(views.examples(D1)).rejects.toBeInstanceOf(ApiError);
+    expect(apiStale).not.toHaveBeenCalled();
+    expect(stale).not.toHaveBeenCalled();
+  });
+});
+
+describe("OpenViews.skillExamples", () => {
+  it("gives each skill's examples by its local ID, in api's order, each read by the window of versions", async () => {
+    let version = "0.6";
+    let calls = 0;
+    const OTHER = { ...TASK, id: "other" };
+    const { views, stale } = await harness(({ service }) =>
+      service(PackageService, {
+        getSkillExamples(request) {
+          calls += 1;
+          expect(request.packageDigest).toBe(D1);
+          return create(GetSkillExamplesResponseSchema, {
+            skills: { adding: { tasks: [view(OTHER, version), view(TASK, version)] } },
+          });
+        },
+      }),
+    );
+    expect(await views.skillExamples(D1)).toEqual({ adding: [OTHER, TASK] });
+    // No view the cache keeps: asked anew.
+    version = "0.9";
+    const error = await views.skillExamples(D1).catch((reason: unknown) => reason);
+    expect((error as ApiError).failure).toEqual({ kind: "stale" });
+    expect(stale).toHaveBeenCalledOnce();
+    expect(calls).toBe(2);
+  });
+
+  it("goes with no token, and offers no reload where api has not GetSkillExamples yet", async () => {
+    const tokens: (string | null)[] = [];
+    const { views, stale, apiStale } = await harness(({ service }) =>
+      service(PackageService, {
+        getSkillExamples(_request, context) {
+          tokens.push(context.requestHeader.get("authorization"));
+          throw new ConnectError("unimplemented", Code.Unimplemented);
+        },
+      }),
+    );
+    await expect(views.skillExamples(D1)).rejects.toBeInstanceOf(ApiError);
+    expect(tokens).toEqual([null]);
     expect(apiStale).not.toHaveBeenCalled();
     expect(stale).not.toHaveBeenCalled();
   });

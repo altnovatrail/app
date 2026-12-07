@@ -6257,6 +6257,8 @@ const SCREENS: readonly Compared[] = [
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-skill-locked", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
+  // Its examples whose pictures load: the sheet in the card is skill-map's too.
+  { state: "map-skill-examples-loading", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   // A skill with no tasks for the profile: grey, its legend's line and its card are skill-map's.
   { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },

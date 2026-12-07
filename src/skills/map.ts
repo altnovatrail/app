@@ -4,7 +4,8 @@
 // its tiers and of its manifest, from the shared cache or api. And the modules the answer offers
 // beside an anchor skill whose holding is unknown: skill-map does not show `teaching_modules`, so
 // app does, beside the map. A module not connected has its map with no state, by the version the
-// catalog gives. No DOM.
+// catalog gives. The examples of each skill, by the same digest, the screen asks for once the map
+// is drawn: a map waits for none, and examples that do not come leave it without them. No DOM.
 import type { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   AnchorSkillHolding,
@@ -14,12 +15,21 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { Api } from "../api/client.ts";
 import type { Opened, OpenViews } from "../packages/views.ts";
 
+/** The example tasks of each skill of a version, and the digest whose media their pictures are. */
+export interface MapExamples {
+  readonly digest: string;
+  /** By the skill's local ID; a skill with none is no key. */
+  readonly bySkill: Readonly<Record<string, readonly open.Task[]>>;
+}
+
 /** A module's map: its state, and its graph and manifest, which a module may not have. */
 export interface ModuleMap {
   readonly skillMap: GetSkillMapResponse;
   /** The skill graph with its tiers; none when the module has no skill graph. */
   readonly graph?: Opened<"skill-graph">;
   readonly manifest?: open.Manifest;
+  /** The examples of its skills, once they came. */
+  readonly examples?: MapExamples;
 }
 
 /**
@@ -30,6 +40,19 @@ export interface OpenMap {
   readonly skillMap: null;
   readonly graph?: Opened<"skill-graph">;
   readonly manifest?: open.Manifest;
+  readonly examples?: MapExamples;
+}
+
+/** The examples of a version's skills; none where they did not come, and the map stands without them. */
+export async function examplesOf(
+  views: OpenViews,
+  digest: string,
+): Promise<MapExamples | undefined> {
+  try {
+    return { digest, bySkill: await views.skillExamples(digest) };
+  } catch {
+    return undefined;
+  }
 }
 
 /** The map with no state of a version of a module, by its digest. */

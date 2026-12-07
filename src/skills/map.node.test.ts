@@ -16,7 +16,7 @@ import { ApiError } from "../api/failure.ts";
 import { OpenViews } from "../packages/views.ts";
 import { setAccount } from "../storage/registry.ts";
 import { memoryDevice } from "../test/device.ts";
-import { offeredModules, readModuleMap } from "./map.ts";
+import { examplesOf, offeredModules, readModuleMap } from "./map.ts";
 
 const D1 = `sha256:${"1".repeat(64)}`;
 
@@ -80,6 +80,31 @@ describe("readModuleMap", () => {
       "map p1 example/fair-shares 1",
       "map p1 example/fair-shares 2",
     ]);
+  });
+
+  it("reads no examples with the map, which come by its digest apart, and none where they fail", async () => {
+    const TASK = { id: "t1", statement: [{ text: "Share six." }] };
+    let fail = false;
+    let asked = 0;
+    const { api, views } = await harness((router) => {
+      router.service(ProgressService, { getSkillMap: () => ({ packageDigest: D1 }) });
+      router.service(PackageService, {
+        getManifest: () => ({ manifest: view(MANIFEST) }),
+        getSkillGraph: () => ({ skillGraph: view(GRAPH), skillTiers: { halves: 1 } }),
+        getSkillExamples(request) {
+          asked += 1;
+          expect(request.packageDigest).toBe(D1);
+          if (fail) throw new ConnectError("down", Code.Unavailable);
+          return { skills: { halves: { tasks: [view(TASK)] } } };
+        },
+      });
+    });
+    const request = { profileId: "p1", moduleId: "example/fair-shares", action: Action.LEARNING };
+    expect(await readModuleMap(api, views, request)).not.toHaveProperty("examples");
+    expect(asked).toBe(0);
+    expect(await examplesOf(views, D1)).toEqual({ digest: D1, bySkill: { halves: [TASK] } });
+    fail = true;
+    expect(await examplesOf(views, D1)).toBeUndefined();
   });
 
   it("has no graph for a module with none, and passes a refusal on", async () => {
