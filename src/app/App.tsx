@@ -14,6 +14,7 @@
 // speech stops when the screen changes. With no learner — a screen's own test — the home
 // is a bare screen.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { useEffect } from "react";
 import { type Learner, useLearner } from "../account/AccountGate.tsx";
 import { useStorage } from "../boot/Boot.tsx";
 import { CognitiveMapRoute } from "../cognitive/CognitiveMapScreen.tsx";
@@ -94,8 +95,15 @@ export function LearnerBar() {
 /** The screens of a learner chosen, by the route, with the voicing of the learner's profile. */
 function LearnerScreens({ route, chosen }: { readonly route: Route; readonly chosen: Learner }) {
   const { device } = useStorage();
-  const { learner } = chosen;
+  const { learner, takeAccount } = chosen;
   const adult = learner.ageCategory === "adult";
+  // On a task, a lesson or the camera api may end the goal: the account the session read is no
+  // longer the frame's, and the bell of the frame that opens after reads its own.
+  const unframed =
+    route.screen === TASK.screen || route.screen === LESSON.screen || route.screen === PAPER.screen;
+  useEffect(() => {
+    if (unframed) takeAccount?.();
+  }, [unframed, takeAccount]);
   return (
     <VoicingProvider
       profile={learner}

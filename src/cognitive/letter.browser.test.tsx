@@ -285,7 +285,7 @@ describe("the tutor's letter", () => {
     expect(card.querySelectorAll(".nt-letter-p")[0]).toHaveTextContent(
       "Logic is going best: Counting holds.",
     );
-    expect(within(card).getByRole("heading", { name: "Read together" })).toBeVisible();
+    expect(within(card).getByRole("heading", { name: "What to read" })).toBeVisible();
     expect(card.querySelectorAll(".nt-letter-book")).toHaveLength(2);
     expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
       /^Written by AI on (December 15|15 December), from 46 tasks and 3 essays · may be wrong — something is wrong here$/,
@@ -305,7 +305,7 @@ describe("the tutor's letter", () => {
     expect(refresh(card)).toHaveAttribute("aria-disabled", "true");
     // Three books, each its cover and two lines.
     expect(card.querySelectorAll(".nt-letter-book .nt-sk")).toHaveLength(9);
-    expect(within(card).getByRole("heading", { name: "Read together" })).toBeVisible();
+    expect(within(card).getByRole("heading", { name: "What to read" })).toBeVisible();
   });
 
   it("writes the month's letter once, when it is due, its shapes standing while the tutor writes", async () => {
@@ -630,11 +630,11 @@ describe("the tutor's letter", () => {
     expect(asked.reads.map((each) => each.profileId)).toEqual(["p1", "p2"]);
   });
 
-  it("stands with no books across the card, and no Read together", async () => {
+  it("stands with no books across the card, and no What to read", async () => {
     renderMap({ reads: [() => ({ letter: { ...DECEMBER, books: [] } })] });
     await openPortrait();
     const card = await letterDrawn();
-    expect(within(card).queryByRole("heading", { name: "Read together" })).toBeNull();
+    expect(within(card).queryByRole("heading", { name: "What to read" })).toBeNull();
   });
 
   it("is neither read nor drawn where the learner is not its reader", async () => {

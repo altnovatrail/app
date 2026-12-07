@@ -7,7 +7,8 @@
 // focus where it was, and it closes once the pointer has left both the button and it, or on Escape;
 // a click, or a finger's tap, which has no hover, opens it modal, and a click while it is open on
 // hover makes it modal. Given what it hangs beside — the square under the pointer —, it hangs at that
-// square's side from 600 CSS px, and moves as that changes.
+// square's side from 600 CSS px, and moves as that changes; a tap outside it that its owner takes —
+// on another square — leaves it open.
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -82,7 +83,7 @@ export interface PopOverProps {
   readonly fitAnchor?: boolean;
   /**
    * What it hangs beside, from 600 CSS px, in place of below its button, and the side asked: the
-   * square under the pointer, whose legend is never over it, and `clear`, CSS px it keeps clear
+   * square under the pointer, whose hint is never over it, and `clear`, CSS px it keeps clear
    * beyond the square on either side — the next square. It moves when this changes; where neither
    * side has room, it hangs from its button.
    */
@@ -98,8 +99,16 @@ export interface PopOverProps {
   readonly holds?: boolean;
   /** Told when it closes, by whatever closed it. */
   readonly onClosed?: () => void;
-  /** It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. */
-  readonly hover?: boolean;
+  /**
+   * It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. "wide" opens
+   * it so only from 600 CSS px, where it hangs: below, it is a sheet, which a tap alone opens.
+   */
+  readonly hover?: boolean | "wide";
+  /**
+   * Asked of a tap outside it, before the tap closes it: true where the tap is taken, and it stays
+   * open — a tap on another square, which moves a skill's hint there.
+   */
+  readonly takes?: (tap: { readonly clientX: number; readonly clientY: number }) => boolean;
   /** The button's data attributes, as the kind a mark's style takes. */
   readonly buttonData?: Readonly<Record<`data-${string}`, string>>;
   /** What the pop-over holds; given `close`, a choice can close it once it is made. */
@@ -124,6 +133,7 @@ export function PopOver({
   holds = false,
   onClosed,
   hover = false,
+  takes,
   buttonData,
   beside,
   children,
@@ -163,6 +173,8 @@ export function PopOver({
   held.current = holds;
   const closed = useRef(onClosed);
   closed.current = onClosed;
+  const taken = useRef(takes);
+  taken.current = takes;
   const next = useRef(beside);
   next.current = beside;
   // Places it again where it is shown: set while it is open.
@@ -229,7 +241,7 @@ export function PopOver({
       pressed = beyond(event);
     };
     const outside = (event: MouseEvent) => {
-      if (pressed && beyond(event)) close();
+      if (pressed && beyond(event) && taken.current?.(event) !== true) close();
       pressed = false;
     };
     shown.addEventListener("pointerdown", press);
@@ -405,12 +417,12 @@ function place(
 /**
  * The hover of a pop-over that opens on it: the pointer of a mouse or a stylus that stays
  * TIP_DELAY_MS on the button opens it, and one that has left both the button and it for LEAVE_MS
- * closes it, while it is `shown` on hover. A finger has no hover. The button takes the enter and the
- * leave; the pop-over takes the leave too, and `stay` for its enter, which keeps it open and opens
- * nothing.
+ * closes it, while it is `shown` on hover. A finger has no hover, nor has a window under 600 CSS px
+ * where `on` is "wide". The button takes the enter and the leave; the pop-over takes the leave too,
+ * and `stay` for its enter, which keeps it open and opens nothing.
  */
 function useHoverOpen(
-  on: boolean,
+  on: boolean | "wide",
   shown: boolean,
   toggle: (open: boolean) => void,
 ): {
@@ -429,6 +441,7 @@ function useHoverOpen(
     onPointerEnter: (event) => {
       clearTimeout(timer.current);
       if (event.pointerType === "touch" || now.current) return;
+      if (on === "wide" && document.documentElement.clientWidth < 600) return;
       timer.current = setTimeout(() => then.current(true), TIP_DELAY_MS);
     },
     onPointerLeave: () => {

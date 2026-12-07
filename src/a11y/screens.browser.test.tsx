@@ -112,7 +112,7 @@ const OWNER = create(ProfileSchema, {
   ageCategory: "adult",
 });
 
-/** The owner, whose goals ended by each reason, the newest first. */
+/** The owner, whose goals ended by each reason, the newest first, one goal twice. */
 const ENDED = create(ProfileSchema, {
   profileId: "p1",
   owner: true,
@@ -123,6 +123,11 @@ const ENDED = create(ProfileSchema, {
       area: "numbers",
       reason: GoalEndReason.REACHED,
       endedAt: timestampFromDate(new Date(2026, 10, 30)),
+    },
+    {
+      area: "numbers",
+      reason: GoalEndReason.REMOVED,
+      endedAt: timestampFromDate(new Date(2026, 10, 27, 18, 42)),
     },
     {
       area: "logic",
@@ -1086,7 +1091,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ],
   ["Home with the profile's menu open", ...homeWith("button.nt-learner-pill")],
   [
-    "Home with the bell open on the goal's ends",
+    "Home with the bell open on the goal's ends, a goal's earlier ones unfolded and the bar of a removal",
     () => (
       <ApiProvider value={{} as Api}>
         <LearnerProvider value={{ ...CHOSEN, learner: ENDED }}>
@@ -1101,6 +1106,9 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       // The dot stands on the bell while its ends are new.
       await userEvent.click(document.querySelector("button.nt-bell-new") as HTMLElement);
       await expect.element(page.getByRole("dialog")).toBeVisible();
+      await userEvent.click(document.querySelector("button.nt-bell-more") as HTMLElement);
+      await userEvent.click(document.querySelectorAll("button.nt-bell-remove")[1] as HTMLElement);
+      await expect.element(page.getByRole("status")).toBeVisible();
     },
   ],
   [
@@ -1911,6 +1919,13 @@ function spaced(text: string): string {
     .join("\\s*");
 }
 
+/** The words a button shows, but those it hides from assistive technology: a dot between two. */
+function shownWords(button: Element): string {
+  const copy = button.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent ?? "";
+}
+
 describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
   // A screen whose words are not ready yet shows nothing for a moment: none of these is so.
   it.each(SCREENS)(
@@ -1933,7 +1948,7 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
         // A button of the closed list is named by its caption, which it does not show; one
         // named beside its words, as the profile's pill, has its words in its name (2.5.3).
         const label = button.getAttribute("aria-label");
-        const text = button.textContent ?? "";
+        const text = shownWords(button);
         // A name from the words runs them on with a space between the button's blocks, where
         // its text has none: the words, whatever space there is between them.
         await expect

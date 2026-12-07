@@ -39,10 +39,50 @@ export function countsOf(statuses: ReadonlyMap<string, SkillStatus>): SkillCount
   return counts as SkillCounts;
 }
 
+/** How many tasks of a skill's pool the learner has solved, of how many it holds. */
+export interface TasksDone {
+  readonly done: number;
+  readonly all: number;
+}
+
 /** A skill as its cell on the card names it: its title and its state or mark. */
 export interface SkillDot {
   readonly title: string;
   readonly status: SkillStatus;
+  /**
+   * The tasks of its pool done; none for a skill with a mark, for one with no tasks for the
+   * profile, and where the answer names no pool, as that of an `api` that does not count it yet.
+   */
+  readonly tasks?: TasksDone;
+}
+
+/** The states whose skills have tasks to count: those with a verdict whose pool is not empty. */
+const COUNTED = new Set<SkillStatus>([
+  "mastered",
+  "time-to-review",
+  "in-progress",
+  "ready-to-start",
+  "locked",
+]);
+
+/**
+ * The tasks done of each skill whose pool the answer of GetSkillMap names, by its first record, as
+ * skill-map reads it: the pool of at least one task, and of it the tasks the learner has solved,
+ * never more than it holds.
+ */
+export function tasksDoneOf(skillMap: GetSkillMapResponse): ReadonlyMap<string, TasksDone> {
+  const tasks = new Map<string, TasksDone>();
+  const seen = new Set<string>();
+  for (const record of skillMap.skills) {
+    if (seen.has(record.skill)) continue;
+    seen.add(record.skill);
+    if (record.poolTasks <= 0) continue;
+    tasks.set(record.skill, {
+      done: Math.max(0, Math.min(record.solvedTasks, record.poolTasks)),
+      all: record.poolTasks,
+    });
+  }
+  return tasks;
 }
 
 /** A tier of a module's skills as its card groups their cells: its number and name, and its skills. */
@@ -57,19 +97,29 @@ export interface DotTier {
  * The skills in the order of their cells on the card: by tier, as the skill map stands them, the
  * skills without one last; within a tier in the order of the statuses, so that a skill's cell keeps
  * its place as its state changes. A status the build does not know is left out, as countsOf does,
- * and a skill the graph does not name goes by its ID.
+ * and a skill the graph does not name goes by its ID. A skill in a state that counts tasks takes
+ * the tasks done of its pool, where `tasks` has them.
  */
 export function dotsOf(
   graph: open.SkillGraph,
   statuses: ReadonlyMap<string, SkillStatus>,
   tiers: Readonly<Record<string, number>>,
+  tasks: ReadonlyMap<string, TasksDone> = new Map(),
 ): DotTier[] {
   const known = new Set<string>([...STATES, ...MARKS]);
   const by = new Map<number, SkillDot[]>();
   for (const [id, status] of statuses) {
     if (!known.has(status)) continue;
     const tier = tiers[id] ?? Number.MAX_SAFE_INTEGER;
-    by.set(tier, [...(by.get(tier) ?? []), { title: graph.skills[id]?.title ?? id, status }]);
+    const done = COUNTED.has(status) ? tasks.get(id) : undefined;
+    by.set(tier, [
+      ...(by.get(tier) ?? []),
+      {
+        title: graph.skills[id]?.title ?? id,
+        status,
+        ...(done === undefined ? {} : { tasks: done }),
+      },
+    ]);
   }
   return [...by.keys()]
     .sort((a, b) => a - b)

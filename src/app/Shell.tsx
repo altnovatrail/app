@@ -5,27 +5,33 @@
 // and the profile's menu, which holds Settings and Help —, on a phone the three places as a tab bar
 // at the bottom and the mark at the top left. A place is a link of the hash, the page shown marked
 // as current.
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { GoalEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { GoalMark } from "../cognitive/GoalBar.tsx";
 import {
   areaTitle,
+  type GoalEndGroup,
   goalDay,
   goalEndedAt,
+  goalEndGroups,
   goalEndKey,
-  goalEndsShown,
   goalEndWords,
+  goalMoment,
   goalState,
 } from "../cognitive/goal.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { nextPage } from "../legal/LegalPages.tsx";
-import { dayText, pageNext, readLegal, versionsOf } from "../legal/texts.ts";
+import { dayText, type PageLegalText, pageNext, readLegal, versionsOf } from "../legal/texts.ts";
 import { Spark } from "./Brand.tsx";
 import { BELOW_BAR } from "./hang.ts";
 import { formatHash } from "./hash.ts";
 import { Icon } from "./Icon.tsx";
+import { IconButton } from "./IconButton.tsx";
 import type { IconValue } from "./icons.ts";
 import { LearnerMenu } from "./LearnerMenu.tsx";
 import { captionHidden, NavCaption } from "./NavCaption.tsx";
@@ -112,40 +118,265 @@ function Seen({ shown, onSeen }: { readonly shown: string; readonly onSeen: () =
   return null;
 }
 
-/** A line of the bell: its tile, its title, what it says under it, and its button. */
-function BellItem({
-  tile,
-  title,
-  titleId,
-  children,
-}: {
-  readonly tile: ReactNode;
-  readonly title: string;
-  readonly titleId?: string;
-  readonly children: ReactNode;
-}) {
+/** What names a legal text's next version among the lines the bell has shown or lost. */
+function textKey(next: PageLegalText): string {
+  return `${next.id}@${next.version}`;
+}
+
+/** The tick of a goal reached, in a 24 × 24 box. */
+function GoalTick() {
   return (
-    <div className="nt-bell-item">
-      <span className="nt-bell-tile">{tile}</span>
-      <span className="nt-bell-text">
-        <b id={titleId}>{title}</b>
-        {children}
-      </span>
-    </div>
+    <svg
+      className="nt-goal-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6.5 12.5l3.8 3.8l7.2-8" />
+    </svg>
+  );
+}
+
+/** A legal text's next version the bell tells, and the version in force till then. */
+interface BellText {
+  readonly next: PageLegalText;
+  readonly current: LegalText | undefined;
+}
+
+/** What was just removed, which the bar's Undo puts back. */
+interface Removed {
+  readonly keys: readonly string[];
+  readonly many: boolean;
+}
+
+/**
+ * The open window of the bell: its heading with the trash while a line is there, then under
+ * "Documents" a line for each legal text's next version, and under "Goals" a line for each goal,
+ * its earlier ends folded behind "N more", each line with its ×; with none, "Nothing new yet". A
+ * removal shows its bar, whose Undo puts back what it took, with no timer: a bar that went by
+ * itself would set the learner a time limit, as nothing else puts a line back. The next removal
+ * replaces it; the window closed, the bar goes and the ends fold.
+ */
+function BellWindow({
+  texts,
+  goals,
+  storing,
+  close,
+  onSeen,
+  remove,
+  restore,
+  openLegal,
+}: {
+  readonly texts: readonly BellText[];
+  readonly goals: readonly GoalEndGroup[];
+  readonly storing: boolean;
+  readonly close: () => void;
+  readonly onSeen: () => void;
+  readonly remove: (keys: readonly string[]) => void;
+  readonly restore: (keys: readonly string[]) => void;
+  readonly openLegal: ((page: Route) => void) | undefined;
+}) {
+  const { language, words } = useLanguage();
+  const [unfolded, setUnfolded] = useState<readonly string[]>([]);
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  // The button pressed is gone with its line: the focus goes to the list, or with none to the window.
+  const head = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (moved === 0) return;
+    (list.current ?? head.current?.closest<HTMLElement>(".nt-pop-content"))?.focus();
+  }, [moved]);
+  const drop = (keys: readonly string[], many: boolean) => {
+    remove(keys);
+    setRemoved({ keys, many });
+    setMoved((n) => n + 1);
+  };
+  const shown = [...texts.map(({ next }) => textKey(next)), ...goals.flatMap(({ keys }) => keys)];
+  return (
+    <>
+      <div ref={head} className="nt-bell-head">
+        <h2 className="nt-pop-heading">{words.text("bell.title")}</h2>
+        {shown.length > 0 ? (
+          <IconButton
+            value="remove-notifications"
+            className="nt-bell-clear"
+            onClick={() => drop(shown, true)}
+          />
+        ) : null}
+      </div>
+      {shown.length === 0 ? (
+        <div className="nt-bell-none">
+          <span className="nt-bell-sign">
+            <Icon value="notifications" />
+          </span>
+          <b>{words.text("bell.none")}</b>
+          <span>{words.text("bell.later")}</span>
+        </div>
+      ) : (
+        <section
+          ref={list}
+          className="nt-bell-list"
+          aria-label={words.text("bell.list")}
+          // Out of the tab order, as each line's buttons are in it: the focus comes here only when the
+          // button pressed went with its line, and Safari scrolls the box from the keyboard once it has it.
+          tabIndex={-1}
+        >
+          <Seen shown={shown.join(" ")} onSeen={onSeen} />
+          {texts.length > 0 ? (
+            <h3 className="nt-bell-caption">{words.text("bell.documents")}</h3>
+          ) : null}
+          {texts.map(({ next, current }) => {
+            const name = words.text(`legal.${next.id}`);
+            const version = String(next.version);
+            const title = words.text("bell.next-title", { text: name, version });
+            return (
+              <div key={next.id} className="nt-bell-item">
+                <span className="nt-bell-tile" data-kind="doc">
+                  <Icon value="bell-text" />
+                </span>
+                <span className="nt-bell-text">
+                  <b>{title}</b>
+                  <span>
+                    {words.text("bell.next-when", { date: dayText(language, next.inForceSince) })}
+                    {current === undefined
+                      ? null
+                      : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
+                  </span>
+                  {storing ? <span>{words.text("bell.next-storage")}</span> : null}
+                  <button
+                    type="button"
+                    className="nt-bell-read"
+                    aria-label={words.text("legal.next-open", { text: name, version })}
+                    onClick={() => openLegal?.(nextPage(next.id))}
+                  >
+                    {words.text("legal.next-read", { version })}
+                  </button>
+                </span>
+                <IconButton
+                  value="remove-notification"
+                  className="nt-bell-remove"
+                  captionValues={{ title }}
+                  onClick={() => drop([textKey(next)], false)}
+                />
+              </div>
+            );
+          })}
+          {goals.length > 0 ? (
+            <h3 className="nt-bell-caption">{words.text("bell.goals")}</h3>
+          ) : null}
+          {goals.map(({ area, latest, earlier, keys }) => {
+            const title = areaTitle(area, language);
+            const kind = latest.reason === GoalEndReason.REACHED ? "reached" : "ended";
+            const at = goalEndedAt(latest);
+            const open = unfolded.includes(area);
+            return (
+              <div key={area} className="nt-bell-goal">
+                <div className="nt-bell-item">
+                  <button
+                    type="button"
+                    className="nt-bell-open"
+                    onClick={() => {
+                      close();
+                      openSkills();
+                    }}
+                  >
+                    <span className="nt-bell-tile" data-kind={kind}>
+                      {kind === "reached" ? <GoalTick /> : <GoalMark />}
+                    </span>
+                    <span className="nt-bell-text">
+                      <b>{title}</b>
+                      <span data-kind={kind}>
+                        <span>{words.text(goalEndWords(latest.reason))}</span>
+                        {at === null ? null : (
+                          <span className="nt-bell-day">
+                            <span aria-hidden="true">·</span> {goalDay(at, language)}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                  <IconButton
+                    value="remove-notification"
+                    caption="bell.remove-goal"
+                    className="nt-bell-remove"
+                    captionValues={{ area: title }}
+                    onClick={() => drop(keys, keys.length > 1)}
+                  />
+                </div>
+                {earlier.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      className="nt-bell-more"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setUnfolded((was) =>
+                          open ? was.filter((each) => each !== area) : [...was, area],
+                        )
+                      }
+                    >
+                      <span>{words.text("bell.more", { count: String(earlier.length) })}</span>
+                      <Icon value="menu-open" />
+                    </button>
+                    {open ? (
+                      <ul className="nt-bell-earlier">
+                        {earlier.map((end) => {
+                          const when = goalEndedAt(end);
+                          return (
+                            <li key={goalEndKey(end)}>
+                              <span>{words.text(goalEndWords(end.reason))}</span>
+                              <span>{when === null ? "" : goalMoment(when, language)}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            );
+          })}
+        </section>
+      )}
+      {removed === null ? null : (
+        <div className="nt-bell-undo">
+          <span role="status">
+            {words.text(removed.many ? "bell.removed-many" : "bell.removed-one")}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              restore(removed.keys);
+              setRemoved(null);
+              setMoved((n) => n + 1);
+            }}
+          >
+            {words.text("bell.undo")}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
 /**
- * The notifications, a bell of spec's closed list of icon buttons, inside the app alone: first the
- * next version of each legal text that is a page, with the day it applies from, the version in
- * force till then and the way to its page, and, while a profile of the account keeps its works on
- * the server, that this can be turned off in Settings before then; then the ends of the profile's
- * goal for the tutor, the newest first, each with its day in the device's time zone and the way to
- * the cognitive map's Skills. A red dot, and the button's description, while a notice is one this
- * device has not shown — a text's in `localStorage`, the device's, a goal's end in the profile's
- * database —; opened, the dot goes. As the frame opens it reads the account too, and gives the
- * session the profile whose goal or ends changed. An api that gives no next version, or a read that failed,
- * leaves the ends alone, and with none "Nothing new yet".
+ * The notifications, a bell of spec's closed list of icon buttons, inside the app alone: under
+ * "Documents" the next version of each legal text that is a page, with the day it applies from, the
+ * version in force till then and the way to its page, and, while a profile of the account keeps its
+ * works on the server, that this can be turned off in Settings before then; under "Goals" a line for
+ * each goal of the profile by its latest end, with its day in the device's time zone and the way to
+ * the cognitive map's Skills, the newest first. A red dot, and the button's description, while a
+ * line holds what this device has not shown — a text's in `localStorage`, the device's, a goal's
+ * ends in the profile's database —; opened, the dot goes. A line the learner removes stays removed
+ * in the profile's database, a text's too. As the frame opens it reads the account too, and gives
+ * the session the profile whose goal or ends changed — but for the frame that opens first on the
+ * account the session has just read, whose profile is that reading. An api that gives no next
+ * version, or a read that failed, leaves the ends alone, and with none "Nothing new yet".
  */
 export function Bell() {
   const { language, words } = useLanguage();
@@ -163,14 +394,21 @@ export function Bell() {
   );
   const answer = useRequest(read);
   // The profile as api holds it now, read as the frame opens: api ends a goal after an answer and
-  // once its month is over, which the session's profile, read at the start, does not know.
+  // once its month is over, which the session's profile, read at the start, does not know. The
+  // frame that opens first on the session's reading has it already: one GetAccount a start.
   const profileId = chosen?.learner.profileId;
+  const takeAccount = chosen?.takeAccount;
+  // Asked once for this opening of the frame: StrictMode runs the effect that reads twice.
+  const atStart = useRef<boolean | undefined>(undefined);
   const readProfile = useCallback(
-    async (api: Api) =>
-      (await api.account.getAccount({})).account?.profiles.find(
+    async (api: Api) => {
+      atStart.current ??= takeAccount?.() ?? false;
+      if (atStart.current) return undefined;
+      return (await api.account.getAccount({})).account?.profiles.find(
         (profile) => profile.profileId === profileId,
-      ),
-    [profileId],
+      );
+    },
+    [profileId, takeAccount],
   );
   const account = useRequest(readProfile);
   const now = account.status === "done" ? account.value : undefined;
@@ -185,20 +423,23 @@ export function Bell() {
       chosen.onSaved(now);
     }
   }, [now, chosen]);
-  const news = answer.status === "done" ? answer.value : [];
-  const keys = news.map(({ next }) => `${next.id}@${next.version}`);
+  const kept = useGoalEndsSeen(chosen?.learner.profileId ?? "", chosen?.device);
+  const texts = (answer.status === "done" ? answer.value : []).filter(
+    ({ next }) => !kept.gone.includes(textKey(next)),
+  );
+  const keys = texts.map(({ next }) => textKey(next));
+  const goals = goalEndGroups(chosen?.learner.goalEnds ?? [], kept.gone);
   const [seen, setSeen] = useState(seenHere);
-  const ends = goalEndsShown(chosen?.learner.goalEnds ?? []);
-  const endKeys = ends.map(goalEndKey);
-  const endsSeen = useGoalEndsSeen(chosen?.learner.profileId ?? "", chosen?.device);
   const fresh =
     keys.filter((key) => !seen.includes(key)).length +
-    (endsSeen.ready ? endKeys.filter((key) => !endsSeen.seen.includes(key)).length : 0);
+    (kept.ready
+      ? goals.filter((goal) => goal.keys.some((key) => !kept.seen.includes(key))).length
+      : 0);
   const see = () => {
     const all = [...new Set([...seenHere(), ...keys])];
     keepSeen(all);
     setSeen(all);
-    endsSeen.see(endKeys);
+    kept.see(goals.flatMap((goal) => goal.keys));
   };
   return (
     <>
@@ -211,79 +452,16 @@ export function Bell() {
         gap={BELOW_BAR}
       >
         {(close) => (
-          <>
-            <h2 className="nt-pop-heading">{words.text("bell.title")}</h2>
-            {news.length === 0 && ends.length === 0 ? (
-              <div className="nt-bell-none">
-                <span className="nt-bell-sign">
-                  <Icon value="notifications" />
-                </span>
-                <b>{words.text("bell.none")}</b>
-                <span>{words.text("bell.later")}</span>
-              </div>
-            ) : (
-              <>
-                <Seen shown={[...keys, ...endKeys].join(" ")} onSeen={see} />
-                {news.map(({ next, current }) => {
-                  const name = words.text(`legal.${next.id}`);
-                  const version = String(next.version);
-                  return (
-                    <BellItem
-                      key={next.id}
-                      tile={<Icon value="bell-text" />}
-                      title={words.text("bell.next-title", { text: name, version })}
-                    >
-                      <span>
-                        {words.text("bell.next-when", {
-                          date: dayText(language, next.inForceSince),
-                        })}
-                        {current === undefined
-                          ? null
-                          : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
-                      </span>
-                      {chosen?.storing === true ? (
-                        <span>{words.text("bell.next-storage")}</span>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="nt-bell-read"
-                        aria-label={words.text("legal.next-open", { text: name, version })}
-                        onClick={() => chosen?.openLegal(nextPage(next.id))}
-                      >
-                        {words.text("legal.next-read", { version })}
-                      </button>
-                    </BellItem>
-                  );
-                })}
-                {ends.map((end, index) => {
-                  const at = goalEndedAt(end);
-                  return (
-                    <BellItem
-                      key={goalEndKey(end)}
-                      titleId={`${id}-end-${index}`}
-                      tile={<GoalMark />}
-                      title={words.text(goalEndWords(end.reason), {
-                        area: areaTitle(end.area, language),
-                      })}
-                    >
-                      {at === null ? null : <span>{goalDay(at, language)}</span>}
-                      <button
-                        type="button"
-                        className="nt-bell-read"
-                        aria-describedby={`${id}-end-${index}`}
-                        onClick={() => {
-                          close();
-                          openSkills();
-                        }}
-                      >
-                        {words.text("bell.goal-open")}
-                      </button>
-                    </BellItem>
-                  );
-                })}
-              </>
-            )}
-          </>
+          <BellWindow
+            texts={texts}
+            goals={goals}
+            storing={chosen?.storing === true}
+            close={close}
+            onSeen={see}
+            remove={kept.remove}
+            restore={kept.restore}
+            openLegal={chosen?.openLegal}
+          />
         )}
       </PopOver>
       {fresh > 0 ? (

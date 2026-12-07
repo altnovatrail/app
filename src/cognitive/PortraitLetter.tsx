@@ -5,7 +5,7 @@
 // The letter: its title with the month it was written in, "Refresh", three paragraphs whose names
 // of skills and areas are chips — a skill mastered green, the hardest place orange, an area blue,
 // any other grey, each opening on Skills the window of its ability where the profile shows it, else
-// Skills —, its actions, the books to read together beside it, or under it where both do not fit,
+// Skills —, its actions, the books to read beside it, or under it where both do not fit,
 // and the line of who wrote it with "something is wrong here". Its action, "Review N skills", the
 // map's due, asks a task of the skill due the longest; the goal is set in an ability's window alone. "something is wrong here" opens
 // the form "Report a problem" of the tutor's words with the letter's paragraphs and books as the
@@ -443,7 +443,7 @@ function Piece({
   );
 }
 
-/** A book to read together, or its shapes while the letter is read or written. */
+/** A book to read, or its shapes while the letter is read or written. */
 function Book({ book, place }: { readonly book: LetterBook | undefined; readonly place: number }) {
   const cover = COVERS[place % COVERS.length];
   const [title, why] = BOOK_SHAPES[place % BOOK_SHAPES.length] ?? ["70%", "86%"];

@@ -69,6 +69,12 @@ export interface Learner {
   readonly onSaved: (profile: Profile) => void;
   /** A request of a learner's screen about the profile did not go through. */
   readonly onFailed: (failure: Failure) => void;
+  /**
+   * Whether the profile is as `GetAccount` just named it to the session, true once a reading: the
+   * bell of the frame that opens first on it reads no account again, and a screen where api may end
+   * a goal takes it before the frame does. None in a screen's own test, whose bell reads.
+   */
+  readonly takeAccount?: () => boolean;
   /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
   readonly storing?: boolean;
   /**
@@ -158,6 +164,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     [session],
   );
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
+  const takeAccount = useCallback(() => session.takeReading(), [session]);
   // The screen they close to is Home while a learner is chosen, in their language.
   if (route.screen === MODULE_LICENSE.screen || route.screen === TUTOR.screen) {
     const pages =
@@ -264,6 +271,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               openLegal: (page) => openLegal(HOME, page),
               onSaved,
               onFailed,
+              takeAccount,
               storing: state.account.profiles.some((each) => each.workStorage),
               device,
             }}

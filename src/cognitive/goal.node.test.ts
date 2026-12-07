@@ -1,6 +1,6 @@
 // The goal's rules without the DOM: area titles and initials, the skill due the longest, whether an
 // area has a skill left to learn, the profile's goal read as one area, the day its month ends, and
-// the goal's ends as the bell tells them.
+// the goal's ends as the bell tells them, a line for each goal.
 
 import {
   GoalEndReason,
@@ -12,16 +12,19 @@ import { GetCognitiveMapResponseSchema } from "@altnovatrail/contracts/novatrail
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
+import { WORDS } from "../i18n/words.ts";
 import {
   areaItem,
   areaLeft,
   areaTitle,
   goalDay,
   goalEndedAt,
+  goalEndGroups,
   goalEndKey,
   goalEndsShown,
   goalEndWords,
   goalItems,
+  goalMoment,
   goalOf,
   goalState,
   initials,
@@ -223,10 +226,53 @@ describe("the goal's ends in the bell", () => {
 
   it("words each reason, and one it does not know as removed, with no month", () => {
     expect(goalEndWords(GoalEndReason.REACHED)).toBe("bell.goal-reached");
+    expect(goalEndWords(GoalEndReason.NOTHING_LEFT)).toBe("bell.goal-nothing-left");
     expect(goalEndWords(GoalEndReason.MONTH_OVER)).toBe("bell.goal-month");
     expect(goalEndWords(GoalEndReason.REMOVED)).toBe("bell.goal-removed");
     expect(goalEndWords(GoalEndReason.UNSPECIFIED)).toBe("bell.goal-removed");
     expect(goalEndWords(7 as GoalEndReason)).toBe("bell.goal-removed");
+  });
+
+  it("says of a goal with nothing left to do that it was removed and why, never that it was reached", () => {
+    const line = (language: "en" | "ru") =>
+      WORDS[language].text(goalEndWords(GoalEndReason.NOTHING_LEFT));
+    expect(line("en")).toBe("Removed: nothing is left to do");
+    expect(line("ru")).toBe("Снята: не осталось занятий");
+  });
+
+  it("are a line for each goal by its latest end, the earlier ones under it, the newest line first", () => {
+    const numbers = end("numbers", GoalEndReason.REACHED, "2026-11-30T16:05:00Z");
+    const creativity = end("creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29T09:12:00Z");
+    const numbers3 = end("numbers", GoalEndReason.REMOVED, "2026-11-27T18:42:00Z");
+    const numbers2 = end("numbers", GoalEndReason.REMOVED, "2026-11-27T18:40:00Z");
+    const logic = end("logic", GoalEndReason.REMOVED, "2026-11-27T18:20:00Z");
+    const all = [logic, numbers2, creativity, numbers, numbers3, numbers];
+    expect(goalEndGroups(all)).toEqual([
+      {
+        area: "numbers",
+        latest: numbers,
+        earlier: [numbers3, numbers2],
+        keys: [numbers, numbers3, numbers2].map(goalEndKey),
+      },
+      { area: "creativity", latest: creativity, earlier: [], keys: [goalEndKey(creativity)] },
+      { area: "logic", latest: logic, earlier: [], keys: [goalEndKey(logic)] },
+    ]);
+    expect(goalEndGroups([])).toEqual([]);
+  });
+
+  it("leave out the ends removed, and give a goal removed a line again by an end that came after", () => {
+    const numbers = end("numbers", GoalEndReason.REMOVED, "2026-11-27T18:42:00Z");
+    const earlier = end("numbers", GoalEndReason.REMOVED, "2026-11-27T18:40:00Z");
+    const logic = end("logic", GoalEndReason.REMOVED, "2026-11-27T18:20:00Z");
+    const gone = [numbers, earlier].map(goalEndKey);
+    expect(goalEndGroups([numbers, earlier, logic], gone).map((goal) => goal.area)).toEqual([
+      "logic",
+    ]);
+    const again = end("numbers", GoalEndReason.REACHED, "2026-12-01T10:00:00Z");
+    expect(goalEndGroups([again, numbers, earlier, logic], gone)).toEqual([
+      { area: "numbers", latest: again, earlier: [], keys: [goalEndKey(again)] },
+      { area: "logic", latest: logic, earlier: [], keys: [goalEndKey(logic)] },
+    ]);
   });
 
   it("are the newest first, each once, none of no area, one with no moment last", () => {
@@ -260,5 +306,7 @@ describe("the goal's ends in the bell", () => {
     expect(goalDay(at as Date, "en", "UTC")).toBe("November 30");
     expect(goalDay(at as Date, "en", "Asia/Tokyo")).toBe("December 1");
     expect(goalDay(at as Date, "ru", "Asia/Tokyo")).toBe("1 декабря");
+    expect(goalMoment(at as Date, "en", "UTC")).toBe("November 30, 11:30 PM");
+    expect(goalMoment(at as Date, "ru", "Asia/Tokyo")).toBe("1 декабря, 8:30");
   });
 });

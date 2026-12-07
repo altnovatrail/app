@@ -1,6 +1,6 @@
 // The pointer at the top left corner of the page, over nothing. The browser keeps it where the last
-// test left it, and a card drawn under it opens the legend of its squares on hover — in Firefox even
-// with no move —, a pop-over that stays over the rest of the card while the pointer does not move.
+// test left it, and a card drawn under it opens the pop-over of its squares on hover — in Firefox even
+// with no move —, which stays over the rest of the card while the pointer does not move.
 import { userEvent } from "vitest/browser";
 
 /** Moves the pointer to the top left corner of the page, over nothing. */

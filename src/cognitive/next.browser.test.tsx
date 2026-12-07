@@ -23,7 +23,7 @@ import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_p
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create } from "@bufbuild/protobuf";
-import { type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -32,6 +32,7 @@ import { createApi } from "../api/client.ts";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP, TASK } from "../app/router.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
+import type { Language } from "../i18n/language.ts";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
 import { originOf } from "../next/origin.ts";
 import { PackageChecks } from "../packages/checks.ts";
@@ -73,8 +74,10 @@ const full = (skill: string) => `${SHARES}/skill/${skill}`;
 interface Setup {
   /** The goal's area. */
   readonly goal?: string;
-  /** The skills of the preview; none, Thirds and Halves. */
+  /** The skills of the preview, or its failure thrown; none, Thirds and Halves. */
   readonly preview?: () => { skill: string }[];
+  /** The language of the screen; none, English. */
+  readonly language?: Language;
   /** The attempt the learner has open outside a lesson. */
   readonly attempt?: string;
   /** ChooseNext answers only once this is given. */
@@ -192,6 +195,7 @@ async function renderNext(setup: Setup = {}) {
           </AttemptProvider>
         </PackagesProvider>
       </ApiProvider>,
+      setup.language,
     ),
   );
   return log;
@@ -307,15 +311,50 @@ describe("Next on the cognitive map", () => {
     expect(log.previews[1]?.profileId).toBe("p1");
   });
 
-  it("says where no skill leads to the goal now that every subject is led evenly", async () => {
+  it("names the goal alone, promising no list, where no skill leads to it now", async () => {
     await renderNext({ goal: "logic", preview: () => [] });
     const none = await openNext();
+    expect(none.querySelector(".nt-cog-queue-sub")?.textContent).toBe(
+      "The goal “Logic and reasoning”",
+    );
     expect(
       within(none).getByText(
         "No skill leads to the goal now: the tutor leads every subject evenly",
       ),
     ).toBeVisible();
     expect(none.querySelector(".nt-goal-qi")).toBeNull();
+    expect(within(none).queryByText(/^Two tasks of three/)).toBeNull();
+    expect(within(none).getByRole("button", { name: "Start" })).toBeVisible();
+  });
+
+  it("keeps the words of a list over a preview that failed, which Try again may still bring", async () => {
+    let down = true;
+    await renderNext({
+      goal: "logic",
+      preview: () => {
+        if (down) throw new ConnectError("down", Code.Unavailable);
+        return [];
+      },
+    });
+    const pop = await openNext();
+    const by = pop.querySelector(".nt-cog-queue-sub");
+    expect(by?.textContent).toBe(
+      "The tutor will start with these, toward the goal “Logic and reasoning”",
+    );
+    down = false;
+    await userEvent.click(within(pop).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(by?.textContent).toBe("The goal “Logic and reasoning”"));
+  });
+
+  it("names the goal alone in Russian too", async () => {
+    await renderNext({ goal: "logic", preview: () => [], language: "ru" });
+    await userEvent.click(await next());
+    const pop = await screen.findByRole("dialog", { name: "Дальше от наставника" });
+    await waitFor(() =>
+      expect(pop.querySelector(".nt-cog-queue-sub")?.textContent).toBe(
+        "Цель «Логика и рассуждение»",
+      ),
+    );
   });
 
   it("with no goal says the tutor leads every subject evenly, Start alone", async () => {

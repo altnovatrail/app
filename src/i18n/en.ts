@@ -416,11 +416,24 @@ export const en = {
   "bell.next-until": "Until then, version {version} is in force.",
   "bell.next-storage":
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
-  /** A notice of the end of the profile's goal, by its area's title, and its way to the map. */
-  "bell.goal-reached": "Goal “{area}” reached",
-  "bell.goal-month": "Goal “{area}” removed: a month passed",
-  "bell.goal-removed": "Goal “{area}” removed",
-  "bell.goal-open": "Open the cognitive map",
+  /** How a goal of the profile ended, under its area's title, and an earlier end of it. */
+  "bell.goal-reached": "Reached",
+  "bell.goal-nothing-left": "Removed: nothing is left to do",
+  "bell.goal-month": "Removed: a month passed",
+  "bell.goal-removed": "Removed",
+  /** The captions of the bell's sections, its scrolling list, and "N more" of a goal's earlier ends. */
+  "bell.documents": "Documents",
+  "bell.goals": "Goals",
+  "bell.list": "List of notifications",
+  "bell.more": "{count} more",
+  /** The trash of the heading, and the × of a line, named with what it removes. */
+  "bell.clear": "Remove all notifications",
+  "bell.remove-line": "Remove the notification: {title}",
+  "bell.remove-goal": "Remove the notifications of the goal “{area}”",
+  /** The bar of a removal, and its way back. */
+  "bell.removed-one": "Notification removed",
+  "bell.removed-many": "Notifications removed",
+  "bell.undo": "Undo",
   /** The tooltip of the tutor's button at the top right of Home, shut until the tutor comes there. */
   "tutor-home.later": "Tutor — comes later",
   /** The heading of the learner's home: the modules connected to the profile. */
@@ -469,8 +482,6 @@ export const en = {
   "home.grades-link": "Connect grades in Subjects",
   /** Under a course's title, after how much of the grade shown is mastered. */
   "home.course-more": plural({ one: "{count} more grade", other: "{count} more grades" }),
-  /** The legend of a course's squares: the skills of the grade shown. */
-  "home.dots-grade": "Skills of grade {grade}",
   /** The mark of a course AI runs, the name of its button, and its pop-over. */
   "home.evolving": "Evolving",
   "home.evolving-what": "{kind}: AI runs this course. What it means",
@@ -479,19 +490,20 @@ export const en = {
   "home.evolving-improves":
     "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
   "home.evolving-check": "Whether a solution is right, a program checks, not AI",
-  /** The legend of a card's squares, opened from them: of its skills, then of the tasks on the sheet. */
-  "home.dots-skills": "The module's skills",
-  "home.dots-skills-sub": plural({
-    one: "Each square is one skill, {count} in all",
-    other: "Each square is one skill, {count} in all",
-  }),
+  /**
+   * The hint of a skill, opened from its cell on a card: its name, the skill and its state; what the
+   * state means for that one skill; and how many tasks of its pool have had an attempt.
+   */
+  "home.dots-name": "{skill}, {state}",
   "home.dots-mastered": "The learner solves such tasks with confidence",
   "home.dots-time-to-review": "Mastered, but not met for a while: the tutor will give a task soon",
-  "home.dots-in-progress": "The tutor gives tasks on these skills now",
+  "home.dots-in-progress": "The tutor gives tasks on this skill now",
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
   "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
-  "home.dots-skills-hint": "The squares go by the tiers of the skill map, the first one first.",
+  "home.dots-done": "Tasks done",
+  "home.dots-done-count": "{done} of {all}",
+  /** The legend of the squares of a card on the sheet, opened from them: its tasks. */
   "home.dots-tasks": "The module's tasks",
   "home.dots-tasks-sub": plural({
     one: "Each square is one task, {count} in order",
@@ -1012,12 +1024,14 @@ export const en = {
   /** The phone card's Next with a goal whose preview is empty. */
   "cognitive.next-goal-nothing": "nothing toward the goal now",
   /**
-   * Next on the cognitive map: its button, its pop-over's title, the goal it is by, its list empty,
-   * Start, which chooses across all the subjects, and the line under Start, with a goal and with none.
+   * Next on the cognitive map: its button, its pop-over's title, the goal it is by — over a list,
+   * and alone over an empty one, which has no list to promise —, its list empty, Start, which
+   * chooses across all the subjects, and the line under Start, with a goal and with none.
    */
   "cognitive.next-button": "Next",
   "cognitive.next-title": "Next from the tutor",
   "cognitive.next-by": "The tutor will start with these, toward the goal “{area}”",
+  "cognitive.next-by-nothing": "The goal “{area}”",
   "cognitive.next-nothing": "No skill leads to the goal now: the tutor leads every subject evenly",
   "cognitive.next-start": "Start",
   "cognitive.next-note-goal":
@@ -1181,7 +1195,7 @@ export const en = {
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
   /** The books beside the letter, and where they come from. */
-  "cognitive.letter-books": "Read together",
+  "cognitive.letter-books": "What to read",
   "cognitive.letter-books-note":
     "The books come from the lists the subjects' authors attached; the tutor only picks from them and says why.",
   /** The letter's action: the skills due. */
@@ -1224,7 +1238,7 @@ export const en = {
   /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
   "cognitive.letter-none": "No portrait yet",
   "cognitive.letter-none-text":
-    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read together. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
+    "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

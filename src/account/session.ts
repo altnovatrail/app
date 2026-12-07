@@ -104,6 +104,8 @@ export class Session {
    * so through the making of its owner's profile, until a learner is chosen.
    */
   private fresh: string | undefined;
+  /** api named the account, and no screen of the learner's has taken that answer yet. */
+  private named = false;
 
   constructor(options: SessionOptions) {
     this.options = options;
@@ -219,6 +221,7 @@ export class Session {
     }
     if (run !== this.run) return;
     const owner = account.profiles.find((profile) => profile.owner);
+    this.named = true;
     this.set(
       owner === undefined
         ? { step: "owner-profile", account }
@@ -367,6 +370,18 @@ export class Session {
         ? { ...state, account, owner: swap(state.owner) }
         : { ...state, account, learner: swap(state.learner) },
     );
+  }
+
+  /**
+   * Whether the profiles are as api just named them to the session, no screen of the learner's
+   * having taken that answer: true once an answer, to the first that asks. The frame's bell, asking
+   * as it opens, then reads no account of its own — one `GetAccount` a start —, and a screen where
+   * api may end a goal takes the answer away from the frame that opens after it.
+   */
+  takeReading(): boolean {
+    const named = this.named;
+    this.named = false;
+    return named;
   }
 
   /** Back to the choice of the learner: "Switch learner". */

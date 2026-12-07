@@ -107,6 +107,11 @@ export interface Profile {
   /** The areas with no task in them, in the answer's order. */
   readonly gone: readonly string[];
   readonly tasks: number;
+  /**
+   * `mastered` of `skills`: the skills with a verdict of the modules chosen, those of an area
+   * with no row too, so that over all the modules they are the two numbers of the map's own line
+   * on Progress and Portrait.
+   */
   readonly mastered: number;
   readonly skills: number;
 }
@@ -220,6 +225,7 @@ export function profileOf(
   );
   const chosen = chosenOf(kept, modules);
   const areas = [...new Set(pairs.map((pair) => pair.area))];
+  const counted = pairs.filter((pair) => chosen.includes(pair.moduleId));
   const order = (id: string) => modules.indexOf(id);
   const built = areas.map((area) =>
     abilityOf(
@@ -242,8 +248,8 @@ export function profileOf(
     rows: rows.map((row) => ({ ...row, tag: tags.get(row.area) ?? null })),
     gone: areas.filter((_, at) => built[at] === null),
     tasks: rows.reduce((sum, row) => sum + row.tasks, 0),
-    mastered: rows.reduce((sum, row) => sum + row.mastered, 0),
-    skills: rows.reduce((sum, row) => sum + row.skills, 0),
+    mastered: counted.reduce((sum, pair) => sum + pair.masteredSkills, 0),
+    skills: counted.reduce((sum, pair) => sum + pair.skillCount, 0),
   };
 }
 

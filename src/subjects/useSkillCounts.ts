@@ -3,8 +3,9 @@
 // the learner's action, and the open view of the skill graph of the version that answer names, as
 // the skill map reads them —, counted by the function ./states of skill-map at the time of
 // the device; from the same map and graph, the skills its choice of tasks offers, by tier and
-// suggested. A map that does not come, or a module with no skill graph, leaves its card with no
-// bar; a map on its way gives its card the mark that it is being counted, for the card's skeleton.
+// suggested, and each skill's cell with the tasks of its pool done, as the answer counts them. A map
+// that does not come, or a module with no skill graph, leaves its card with no bar; a map on its
+// way gives its card the mark that it is being counted, for the card's skeleton.
 // The next lists read — a retry, a connection — ask again for a map that failed, and never
 // again for one that came.
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -14,13 +15,21 @@ import type { Api } from "../api/client.ts";
 import type { OpenViews } from "../packages/views.ts";
 import { readModuleMap } from "../skills/map.ts";
 import type { ModuleCard, SkillPicks } from "./modules.ts";
-import { countsOf, type DotTier, dotsOf, noTasksOf, picksOf, type SkillCounts } from "./states.ts";
+import {
+  countsOf,
+  type DotTier,
+  dotsOf,
+  noTasksOf,
+  picksOf,
+  type SkillCounts,
+  tasksDoneOf,
+} from "./states.ts";
 
 /** What a card shows of a module's skills: their counts, and the choice of its task skill. */
 export interface Counted {
   readonly counts: SkillCounts;
   readonly picks: SkillPicks;
-  /** The skills by tier, in the order of their cells, which the legend names under the pointer. */
+  /** The skills by tier, in the order of their cells, each as its hint tells it. */
   readonly dots: readonly DotTier[];
 }
 
@@ -44,7 +53,7 @@ export async function countsOfModule(
       map.graph.skillTiers,
       noTasksOf(map.graph.view, map.skillMap),
     ),
-    dots: dotsOf(map.graph.view, statuses, map.graph.skillTiers),
+    dots: dotsOf(map.graph.view, statuses, map.graph.skillTiers, tasksDoneOf(map.skillMap)),
   };
 }
 

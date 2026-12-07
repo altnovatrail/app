@@ -65,9 +65,9 @@ export type Side = "left" | "right";
  * The place of a pop-over of `width` × `height` beside `box`, GAP from it: on the `side` asked where
  * it fits the window, else on the other, else none — the caller hangs it from its button then. Its
  * top is at the box's top, inside the window by its margin; it grows from its corner nearest the
- * box. A legend so placed beside the square under the pointer never covers that square; given
+ * box. A pop-over so placed beside the square under the pointer never covers that square; given
  * `clear`, the room of a square and the space between two, it keeps the next square on either side
- * clear too, which a pointer that jumps one square toward it lands on, not on the legend.
+ * clear too, which a pointer that jumps one square toward it lands on, not on the pop-over.
  */
 export function beside(
   box: Box,

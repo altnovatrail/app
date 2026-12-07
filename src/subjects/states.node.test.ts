@@ -16,6 +16,7 @@ import {
   picksOf,
   type SkillStatus,
   skillCounts,
+  tasksDoneOf,
 } from "./states.ts";
 
 describe("the states of a module's skills", () => {
@@ -252,6 +253,51 @@ describe("the skills in the order of their cells", () => {
       // The format names fewer tiers than it numbers: this one goes by its number.
       { tier: 3, dots: [{ title: "D", status: "in-progress" }] },
       { dots: [{ title: "gone", status: "not-assessed" }] },
+    ]);
+  });
+
+  it("takes a skill's tasks done from its first record: the pool of a task at least, and no more attempts than it holds", () => {
+    const answer = create(GetSkillMapResponseSchema, {
+      packageDigest: "d",
+      skills: [
+        { skill: "a", poolTasks: 8, solvedTasks: 3 },
+        { skill: "a", poolTasks: 2, solvedTasks: 2 },
+        // More attempts than the pool holds, as a pool that has shrunk since, and fewer than none.
+        { skill: "b", poolTasks: 4, solvedTasks: 9 },
+        { skill: "c", poolTasks: 5, solvedTasks: -1 },
+        // An empty pool, and the answer of an api that counts none.
+        { skill: "d", noTasks: true },
+        { skill: "e" },
+      ],
+    });
+    expect([...tasksDoneOf(answer)]).toEqual([
+      ["a", { done: 3, all: 8 }],
+      ["b", { done: 4, all: 4 }],
+      ["c", { done: 0, all: 5 }],
+    ]);
+  });
+
+  it("gives a cell its skill's tasks done in a state that counts them, and none to a mark or a skill with no tasks", () => {
+    const graph = {
+      skills: { a: { title: "A" }, b: { title: "B" }, c: { title: "C" }, d: { title: "D" } },
+    } as unknown as Parameters<typeof dotsOf>[0];
+    const statuses = new Map<string, SkillStatus>([
+      ["a", "in-progress"],
+      ["b", "locked"],
+      ["c", "feedback-by-criteria"],
+      ["d", "no-tasks"],
+    ]);
+    const tasks = new Map(["a", "c", "d"].map((id) => [id, { done: 1, all: 4 }] as const));
+    expect(dotsOf(graph, statuses, {}, tasks)).toEqual([
+      {
+        dots: [
+          { title: "A", status: "in-progress", tasks: { done: 1, all: 4 } },
+          // No pool named for it: no count.
+          { title: "B", status: "locked" },
+          { title: "C", status: "feedback-by-criteria" },
+          { title: "D", status: "no-tasks" },
+        ],
+      },
     ]);
   });
 
