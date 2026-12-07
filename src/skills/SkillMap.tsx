@@ -19,7 +19,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from "re
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
-import { usePackages } from "../packages/PackagesContext.tsx";
+import { useOptionalPackages } from "../packages/PackagesContext.tsx";
 import type { HeadingLevel } from "./jsx.ts";
 import type { MapExamples, ModuleMap, OpenMap } from "./map.ts";
 
@@ -60,7 +60,8 @@ function useSkillExamples(map: ModuleMap | OpenMap): {
   readonly examples: SkillExamples | null;
   readonly open: (skill: string) => void;
 } {
-  const { files } = usePackages();
+  // A map drawn outside the packages, as a test draws it, has no files: its pictures stay their alt.
+  const files = useOptionalPackages()?.files;
   const [examples, setExamples] = useState<SkillExamples | null>(null);
   /** Counts the cards opened: a load for a card no longer open makes no address. */
   const opened = useRef(0);
@@ -101,7 +102,7 @@ function useSkillExamples(map: ModuleMap | OpenMap): {
       const paths = tasks.flatMap((task) =>
         task.statement.flatMap((part) => (part.picture === undefined ? [] : [part.picture])),
       );
-      if (paths.length === 0) {
+      if (paths.length === 0 || files === undefined) {
         setExamples({ skill, state: "ready", tasks: shown });
         return;
       }
