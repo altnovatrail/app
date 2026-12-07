@@ -23,7 +23,7 @@ package-lock.json, with the NOTICE of each package that holds one, as it is.
 @iconify-json/material-symbols 1.2.99 — Apache-2.0 — Material Symbols, by Google: https://github.com/google/material-design-icons
 @iconify/types 2.0.0 — MIT — Copyright (c) 2021 - 2022 Vjacheslav Trushkin / Iconify OÜ
 idb 7.1.1 — ISC — Copyright (c) 2016, Jake Archibald <jaffathecake@gmail.com>
-marked 18.3.0 — MIT — Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); its code from Markdown, under the license of Markdown below: Copyright © 2004, John Gruber, http://daringfireball.net/, All rights reserved.
+marked 18.4.0 — MIT — Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); its code from Markdown, under the license of Markdown below: Copyright © 2004, John Gruber, http://daringfireball.net/, All rights reserved.
 perfect-freehand 1.2.3 — MIT — Copyright (c) 2021 Stephen Ruiz Ltd
 quickselect 3.0.0 — ISC — Copyright (c) 2024, Vladimir Agafonkin
 rbush 4.0.1 — MIT — Copyright (c) 2024 Volodymyr Agafonkin
