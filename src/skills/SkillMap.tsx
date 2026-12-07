@@ -3,15 +3,141 @@
 // the section for adults —, its tiers' headings at the level the screen gives. The view is the
 // screen's: the learner's, whose Practise sends the skill chosen, or the adult's, which shows more
 // and chooses nothing. The element loads nothing and keeps nothing beyond
-// its memory; a module with no skill graph has no map, and the screen says so. The heading of a
-// map's screen is the module's title, here too.
-import type { SkillMapView } from "@altnovatrail/skill-map";
-import type { CSSProperties } from "react";
+// its memory; a module with no skill graph has no map, and the screen says so. When a skill's card
+// opens, the element tells it by skillopen, and where the map came with the examples of its skills,
+// app gives that skill's: their text at once, each picture's place a skeleton, then the pictures as
+// blob: addresses, which the CSP lets <img> take; the addresses of the skill before are let go. The
+// heading of a map's screen is the module's title, here too.
+import type {
+  ExamplePart,
+  ExampleTask,
+  SkillExamples,
+  SkillMapView,
+} from "@altnovatrail/skill-map";
+import type * as open from "@altnovatrail/spec/formatv0/open";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
+import { useOptionalPackages } from "../packages/PackagesContext.tsx";
 import type { HeadingLevel } from "./jsx.ts";
-import type { ModuleMap, OpenMap } from "./map.ts";
+import type { MapExamples, ModuleMap, OpenMap } from "./map.ts";
+
+/** How many examples a card flips: api gives no more, and app loads the pictures of no more. */
+const EXAMPLES = 3;
+
+/** The local ID of a skill of the module by its full ID, `<module>/skill/<skill>`; none for another's. */
+export function localSkill(moduleId: string, skill: string): string | undefined {
+  const prefix = `${moduleId}/skill/`;
+  return skill.startsWith(prefix) ? skill.slice(prefix.length) : undefined;
+}
+
+/** A statement's parts as the card shows them: each paragraph, and each picture with no address yet. */
+function partsOf(task: open.Task): ExamplePart[] {
+  return task.statement.flatMap((part): ExamplePart[] => {
+    if (part.picture !== undefined) {
+      return [
+        {
+          picture: null,
+          alt: part.alt?.trim() ?? "",
+          ...(part.width === undefined ? {} : { width: part.width }),
+          ...(part.height === undefined ? {} : { height: part.height }),
+        },
+      ];
+    }
+    const text = part.text?.trim() ?? "";
+    return text === "" ? [] : [{ text }];
+  });
+}
+
+/**
+ * The examples of the skill whose card is open, and what takes skillopen. The pictures of a skill
+ * come as blobs, and their addresses are made only while its card is still the one open; a picture
+ * that does not come keeps `picture: null`, and the element shows its alt. The same card opened
+ * again keeps what it has; examples that come after a card opened are given to it then.
+ */
+function useSkillExamples(map: ModuleMap | OpenMap): {
+  readonly examples: SkillExamples | null;
+  readonly open: (skill: string) => void;
+} {
+  // A map drawn outside the packages, as a test draws it, has no files: its pictures stay their alt.
+  const files = useOptionalPackages()?.files;
+  const [examples, setExamples] = useState<SkillExamples | null>(null);
+  /** Counts the cards opened: a load for a card no longer open makes no address. */
+  const opened = useRef(0);
+  const made = useRef<string[]>([]);
+  /** The skill opened last, and the examples its sheet was made of. */
+  const sheet = useRef<{ skill: string; from: MapExamples | undefined } | undefined>(undefined);
+  const letGo = useCallback(() => {
+    for (const url of made.current) URL.revokeObjectURL(url);
+    made.current = [];
+  }, []);
+  useEffect(
+    () => () => {
+      opened.current += 1;
+      letGo();
+    },
+    [letGo],
+  );
+  const open = useCallback(
+    (skill: string) => {
+      const { examples: read, manifest } = map;
+      if (sheet.current?.skill === skill && sheet.current.from === read) return;
+      sheet.current = { skill, from: read };
+      opened.current += 1;
+      const turn = opened.current;
+      letGo();
+      const local = manifest === undefined ? undefined : localSkill(manifest.id, skill);
+      // A local ID may be a key of every object, as "constructor": only the answer's own keys count.
+      const tasks =
+        read === undefined || local === undefined || !Object.hasOwn(read.bySkill, local)
+          ? []
+          : (read.bySkill[local] ?? []).slice(0, EXAMPLES);
+      if (manifest === undefined || read === undefined || tasks.length === 0) {
+        setExamples(null);
+        return;
+      }
+      const lang = manifest.languages.explanation;
+      const shown: ExampleTask[] = tasks.map((task) => ({ lang, statement: partsOf(task) }));
+      const paths = tasks.flatMap((task) =>
+        task.statement.flatMap((part) => (part.picture === undefined ? [] : [part.picture])),
+      );
+      if (paths.length === 0 || files === undefined) {
+        setExamples({ skill, state: "ready", tasks: shown });
+        return;
+      }
+      setExamples({ skill, state: "loading", tasks: shown });
+      const media = files.media(read.digest);
+      void Promise.all(paths.map((path) => media(path).catch(() => undefined))).then((blobs) => {
+        if (opened.current !== turn) return;
+        const urls = blobs.map((blob) => {
+          if (blob === undefined) return null;
+          const url = URL.createObjectURL(blob);
+          made.current.push(url);
+          return url;
+        });
+        let next = 0;
+        const loaded = shown.map((task) => ({
+          ...task,
+          statement: task.statement.map((part) =>
+            "picture" in part ? { ...part, picture: urls[next++] ?? null } : part,
+          ),
+        }));
+        setExamples({ skill, state: "ready", tasks: loaded });
+      });
+    },
+    [map, files, letGo],
+  );
+  // Examples that came after the card opened: its skill is opened again with them.
+  const latest = useRef(open);
+  latest.current = open;
+  useEffect(() => {
+    if (map.examples !== undefined && sheet.current !== undefined) {
+      latest.current(sheet.current.skill);
+    }
+  }, [map.examples]);
+  return { examples, open };
+}
 
 /** The title of a module's map, "Skill map: {module}", or "Skill map" while its manifest is unknown. */
 export function mapTitle(map: ModuleMap | OpenMap | undefined, words: Words): string {
@@ -35,6 +161,7 @@ export function ModuleSkillMap({
   readonly onChoose?: (skill: string) => void;
 }) {
   const { language, words } = useLanguage();
+  const { examples, open } = useSkillExamples(map);
   const { graph, manifest, skillMap } = map;
   if (graph === undefined || manifest === undefined) return <p>{words.text("skillmap.none")}</p>;
   return (
@@ -46,6 +173,8 @@ export function ModuleSkillMap({
       tiers={graph.skillTiers}
       manifest={manifest}
       skillMap={skillMap}
+      examples={examples}
+      onskillopen={(event) => open(event.detail.skill)}
       {...(onChoose === undefined
         ? {}
         : {

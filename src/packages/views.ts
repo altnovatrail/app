@@ -4,8 +4,8 @@
 // `FORMATS`; a view in another version is the build's to give up on: a reload is offered,
 // and the cache keeps none of it. A part the module does not have is no view, and the
 // cache keeps that too. Beside a manifest come the counts of the package's tasks, all and by skill;
-// where they are wanted, a manifest kept without them is asked for again. The example tasks of a package are no view the
-// cache keeps: each is the open view of a task with its band, difficulty and skills, asked anew. A call waits 30 s at most, by its own signal: a deadline in a header would
+// where they are wanted, a manifest kept without them is asked for again. The example tasks of a package, and those of
+// each of its skills, are no view the cache keeps: each is the open view of a task, asked anew. A call waits 30 s at most, by its own signal: a deadline in a header would
 // make the request one with a preflight. No DOM.
 import type { OpenView } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -248,6 +248,25 @@ export class OpenViews {
               skillIds: example.skillIds,
             },
           ],
+    );
+  }
+
+  /**
+   * The example tasks of each skill of a package, by the skill's local ID, in the order api picked
+   * them: a skill with none is no key. Each task's view is read by the window of versions, as an
+   * attempt's; the HTTP cache, not the cache of views, keeps the answer.
+   */
+  async skillExamples(digest: string): Promise<Readonly<Record<string, readonly open.Task[]>>> {
+    const answer = await inTime(this.timeoutMs, (signal) =>
+      this.options.api.views.getSkillExamples({ packageDigest: digest }, { signal }),
+    );
+    return Object.fromEntries(
+      Object.entries(answer.skills).map(([skill, examples]) => [
+        skill,
+        examples.tasks.map(
+          (task) => this.parseView(task.json, task.moduleFormatVersion) as open.Task,
+        ),
+      ]),
     );
   }
 
