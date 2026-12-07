@@ -118,9 +118,6 @@ function Seen({ shown, onSeen }: { readonly shown: string; readonly onSeen: () =
   return null;
 }
 
-/** How long the bar of a removal stands, while the pop-over stays open. */
-const UNDO_MS = 7000;
-
 /** What names a legal text's next version among the lines the bell has shown or lost. */
 function textKey(next: PageLegalText): string {
   return `${next.id}@${next.version}`;
@@ -160,8 +157,9 @@ interface Removed {
  * The open window of the bell: its heading with the trash while a line is there, then under
  * "Documents" a line for each legal text's next version, and under "Goals" a line for each goal,
  * its earlier ends folded behind "N more", each line with its ×; with none, "Nothing new yet". A
- * removal shows its bar for 7 seconds, whose Undo puts back what it took; the window closed, the
- * bar goes and the ends fold.
+ * removal shows its bar, whose Undo puts back what it took, with no timer: a bar that went by
+ * itself would set the learner a time limit, as nothing else puts a line back. The next removal
+ * replaces it; the window closed, the bar goes and the ends fold.
  */
 function BellWindow({
   texts,
@@ -185,11 +183,6 @@ function BellWindow({
   const { language, words } = useLanguage();
   const [unfolded, setUnfolded] = useState<readonly string[]>([]);
   const [removed, setRemoved] = useState<Removed | null>(null);
-  useEffect(() => {
-    if (removed === null) return;
-    const ends = window.setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => window.clearTimeout(ends);
-  }, [removed]);
   // The button pressed is gone with its line: the focus goes to the list, or with none to the window.
   const head = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);

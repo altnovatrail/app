@@ -489,28 +489,54 @@ describe("the frame of Home", () => {
     window.localStorage.removeItem("novatrail.bell.seen");
   });
 
-  it("ends the bar of a removal after 7 seconds", async () => {
+  it("keeps the bar of a removal with no timer, the next removal its own, till the window closes", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       renderBar(
-        learnerWith(undefined, [end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z")]),
+        learnerWith(undefined, [
+          end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z"),
+          end("creativity", GoalEndReason.NOTHING_LEFT, "2026-11-29T09:00:00Z"),
+        ]),
       );
       fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+      const dialog = screen.getByRole("dialog", { name: "Notifications" });
+      const bell = within(dialog);
       fireEvent.click(
-        screen.getByRole("button", {
+        bell.getByRole("button", { name: "Remove the notifications of the goal “Creativity”" }),
+      );
+      expect(bell.getByRole("status")).toHaveTextContent("Notification removed");
+      act(() => vi.advanceTimersByTime(10 * 60 * 1000));
+      expect(bell.getByRole("status")).toBeVisible();
+
+      // The next removal replaces the bar, and its Undo gives back that removal alone.
+      fireEvent.click(
+        bell.getByRole("button", {
           name: "Remove the notifications of the goal “Numbers and counting”",
         }),
       );
-      const bell = within(screen.getByRole("dialog", { name: "Notifications" }));
-      expect(bell.getByRole("status")).toHaveTextContent("Notification removed");
-      act(() => vi.advanceTimersByTime(6900));
-      expect(bell.getByRole("status")).toBeVisible();
-      act(() => vi.advanceTimersByTime(200));
-      expect(bell.queryByRole("status")).toBeNull();
+      expect(bell.getAllByRole("status")).toHaveLength(1);
       expect(bell.getByText("Nothing new yet")).toBeVisible();
+      act(() => vi.advanceTimersByTime(10 * 60 * 1000));
+      fireEvent.click(bell.getByRole("button", { name: "Undo" }));
+      expect(bell.queryByRole("status")).toBeNull();
+      await vi.waitFor(() => expect(titles(dialog)).toEqual(["Numbers and counting"]));
     } finally {
       vi.useRealTimers();
     }
+
+    // Closed, the bar goes, and what it would have given back stays removed.
+    const bell = within(screen.getByRole("dialog", { name: "Notifications" }));
+    await userEvent.click(
+      bell.getByRole("button", {
+        name: "Remove the notifications of the goal “Numbers and counting”",
+      }),
+    );
+    expect(bell.getByRole("status")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    const again = within(screen.getByRole("dialog", { name: "Notifications" }));
+    expect(again.queryByRole("status")).toBeNull();
+    expect(again.getByText("Nothing new yet")).toBeVisible();
   });
 
   it("tells of a goal's end with no legal text read, in the profile's language", async () => {
