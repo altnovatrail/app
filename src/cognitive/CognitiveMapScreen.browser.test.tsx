@@ -361,10 +361,10 @@ async function renderMap(
   };
 }
 
-/** The rows of the profile: each its name and tag, its word, its level and its change. */
+/** The rows of the profile: each its name and tag, its step and the chip of its month. */
 function rows(card: HTMLElement): string[] {
   return [...card.querySelectorAll<HTMLElement>("button.nt-cog-ab")].map((row) =>
-    [".nt-cog-ab-n", ".nt-cog-ab-tag", ".nt-cog-ab-word", ".nt-cog-ab-num", ".nt-cog-ab-delta"]
+    [".nt-cog-ab-n", ".nt-cog-ab-tag", ".nt-cog-step", ".nt-cog-trend"]
       .map((part) => row.querySelector(part)?.textContent ?? "")
       .filter((text) => text !== "")
       .join(" | "),
@@ -496,8 +496,8 @@ describe("the profile of abilities", () => {
       "2 abilities across 1 module · 55 tasks · 3 of 5 skills mastered",
     );
     expect(rows(card)).toEqual([
-      `${NUMBERS} | strength | confident | 85 of 100 | +10`,
-      `${LOGIC} | room to grow | good | 70 of 100 | +10`,
+      `${NUMBERS} | strength | Mastery | ↑ new step`,
+      `${LOGIC} | room to grow | Good | ↑ new step`,
     ]);
     expect(screen.getByRole("region", { name: "Abilities" })).toBe(card);
   });
@@ -512,35 +512,98 @@ describe("the profile of abilities", () => {
     }
   });
 
-  it("draws a row's level, its band and the tick of a month ago where the level was", async () => {
+  it("draws a row's step, the chip of its month and the bar of four steps, its end green or red", async () => {
+    const STRATEGY = areaTitle("strategy", "en");
     await renderMap({
       abilities: [
-        ability("logic", SHARES, 70, 30, { levelLow: 62, levelHigh: 77, windowStartLevel: 69 }),
+        ability("logic", SHARES, 70, 30, { windowStartLevel: 69 }),
+        ability("strategy", SHARES, 75, 30, { windowStartLevel: 66 }),
         ability("numbers", SHARES, 40, 22, { windowStartLevel: undefined }),
-        ability("space", SHARES, 55, 12),
+        ability("space", SHARES, 55, 30, { windowStartLevel: 60 }),
       ],
     });
     const card = await drawnProfile();
     expect(rows(card)).toEqual([
-      `${LOGIC} | good | 70 of 100 | no change`,
-      `${SPACE} | few data — 12 tasks | developing | 55 of 100 | +10`,
-      `${NUMBERS} | new ability | taking shape | 40 of 100 | first time`,
+      `${STRATEGY} | strength | Good | ↑ higher than a month ago`,
+      `${LOGIC} | Good | no change`,
+      `${SPACE} | room to grow | Foundation | ↓ lower than a month ago`,
+      `${NUMBERS} | new ability | Beginning | first month`,
     ]);
-    const logic = rowOf(card, LOGIC);
-    const style = (part: string) => (logic.querySelector(part) as HTMLElement).style;
-    expect(style(".nt-cog-fill").inlineSize).toBe("70%");
-    expect([style(".nt-cog-band").insetInlineStart, style(".nt-cog-band").inlineSize]).toEqual([
-      "62%",
-      "15%",
-    ]);
-    expect(style(".nt-cog-tick").insetInlineStart).toBe("calc(69% - 1px)");
-    expect(rowOf(card, NUMBERS).querySelector(".nt-cog-tick")).toBeNull();
+    // Each segment its own share of its step, the month's end after the lower of the two levels, in
+    // % to a tenth, as each engine writes its own digits.
+    const pc = (value: string) => `${Math.round(Number.parseFloat(value || "0") * 10) / 10}`;
+    const bar = (title: string) =>
+      [...rowOf(card, title).querySelectorAll<HTMLElement>(".nt-cog-seg")].map((segment) =>
+        [...segment.querySelectorAll<HTMLElement>("span")].map(
+          (part) =>
+            `${part.dataset.end ?? "b"} ${pc(part.style.insetInlineStart)} ${pc(part.style.inlineSize)}`,
+        ),
+      );
+    expect(bar(LOGIC)).toEqual([["b 0 100"], ["b 0 100"], ["b 0 33.3"], ["b 0 0"]]);
+    expect(bar(NUMBERS)).toEqual([["b 0 80"], ["b 0 0"], ["b 0 0"], ["b 0 0"]]);
+    expect(bar(STRATEGY)).toEqual([["b 0 100"], ["b 0 100"], ["b 0 6.7", "up 6.7 60"], ["b 0 0"]]);
+    expect(bar(SPACE)).toEqual([["b 0 100"], ["b 0 33.3", "down 33.3 33.3"], ["b 0 0"], ["b 0 0"]]);
+    const end = (title: string, part: string) =>
+      getComputedStyle(rowOf(card, title).querySelector(part) as HTMLElement).backgroundColor;
+    expect(end(STRATEGY, ".nt-cog-seg-e")).toBe("rgb(36, 138, 61)");
+    expect(end(SPACE, ".nt-cog-seg-e")).toBe("rgb(215, 0, 21)");
+    expect(end(SPACE, ".nt-cog-trend")).toBe("rgb(253, 236, 236)");
+    expect(end(STRATEGY, ".nt-cog-trend")).toBe("rgb(229, 246, 233)");
+  });
+
+  it("describes a row by its level's tooltip, shown with the keyboard's focus and under the pointer", async () => {
+    await renderMap({
+      abilities: [
+        ability("logic", SHARES, 70, 30),
+        ability("numbers", SHARES, 85, 25, { windowStartLevel: 84 }),
+        ability("space", SHARES, 33, 30, { windowStartLevel: undefined }),
+        ability("strategy", SHARES, 49, 30, { windowStartLevel: 52 }),
+      ],
+    });
+    const card = await drawnProfile();
+    const tip = (title: string) => {
+      const row = rowOf(card, title);
+      const id = row.getAttribute("aria-describedby") ?? "";
+      const found = document.getElementById(id);
+      expect(found).toHaveAttribute("role", "tooltip");
+      expect(row.contains(found)).toBe(true);
+      return found as HTMLElement;
+    };
+    expect(tip(LOGIC).textContent).toBe(
+      "Step “Good”, 70 of 100 To “Mastery” — 10 points of 100. The level grows with each task solved. This month the level rose by 10",
+    );
+    expect(tip(NUMBERS).textContent).toBe(
+      "Step “Mastery”, 85 of 100 The level grows with each task solved. The level is unchanged this month",
+    );
+    expect(tip(SPACE).textContent).toBe(
+      "Step “Beginning”, 33 of 100 To “Foundation” — 17 points of 100. The level grows with each task solved. No level a month ago yet",
+    );
+    expect(tip(areaTitle("strategy", "en")).textContent).toBe(
+      "Step “Beginning”, 49 of 100 To “Foundation” — 1 point of 100. The level grows with each task solved. This month the level fell by 3",
+    );
+    expect(tip(LOGIC).querySelector('i[data-end="up"]')).not.toBeNull();
+    expect(tip(NUMBERS).querySelector("i")).toBeNull();
+    // Hidden at rest, its words out of the row's name.
+    expect(tip(LOGIC)).not.toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Logic and reasoning/ }),
+    ).toHaveAccessibleDescription(tip(LOGIC).textContent ?? "");
+    // From the keyboard: Shift+Tab from Logic to Numbers, the row above it.
+    rowOf(card, LOGIC).focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(rowOf(card, NUMBERS)).toHaveFocus();
+    await waitFor(() => expect(tip(NUMBERS)).toBeVisible());
+    expect(tip(LOGIC)).not.toBeVisible();
+    rowOf(card, NUMBERS).blur();
+    await waitFor(() => expect(tip(NUMBERS)).not.toBeVisible());
+    await userEvent.hover(rowOf(card, SPACE).querySelector(".nt-cog-steps") as HTMLElement);
+    await waitFor(() => expect(tip(SPACE)).toBeVisible());
   });
 
   it("names the area of the goal by the tag before any other", async () => {
     await renderMap({ abilities: [ability("logic", SHARES, 70, 12)], goal: "logic" });
     const card = await drawnProfile();
-    expect(rows(card)).toEqual([`${LOGIC} | ★ the tutor’s goal | good | 70 of 100 | +10`]);
+    expect(rows(card)).toEqual([`${LOGIC} | ★ the tutor’s goal | Good | ↑ new step`]);
     expect(rowOf(card, LOGIC)).toHaveAttribute("data-goal");
   });
 
@@ -563,10 +626,10 @@ describe("the profile of abilities", () => {
     await userEvent.click(row);
     const pop = within(await screen.findByRole("dialog", { name: LOGIC }));
     expect(row).toHaveAttribute("aria-expanded", "true");
-    expect(pop.getByText("good · 70 of 100 · a month ago 60 · over 30 tasks")).toBeVisible();
+    expect(pop.getByText("Good · 70 of 100 · a month ago 60 · over 30 tasks")).toBeVisible();
     expect(pop.getByText("By module")).toBeVisible();
     expect(pop.getByText("Fair shares")).toBeVisible();
-    expect(pop.getByText("good · 30")).toBeVisible();
+    expect(pop.getByText("Good · 30")).toBeVisible();
     expect(pop.getByText("60%")).toBeVisible();
     expect(pop.getByText("20%")).toBeVisible();
     expect((pop.getByText("Strongest:").parentElement as HTMLElement).textContent?.trim()).toBe(
@@ -591,7 +654,7 @@ describe("the profile of abilities", () => {
     await userEvent.click(rowOf(card, LOGIC));
     const pop = within(await screen.findByRole("dialog", { name: LOGIC }));
     expect(pop.getByText("few tasks · 10")).toBeVisible();
-    expect(pop.getByText("good · 30")).toBeVisible();
+    expect(pop.getByText("Good · 30")).toBeVisible();
     expect(pop.queryByText("Strongest:")).toBeNull();
     expect(pop.queryByText("Hardest:")).toBeNull();
   });
@@ -678,9 +741,8 @@ describe("the filter of modules", () => {
     await waitFor(() => expect(filterButton()).toHaveTextContent("Other shares"));
     expect(filterButton()).toHaveAttribute("data-on");
     expect(rows(card).map((row) => row.split(" | ")[0])).toEqual([NUMBERS, SPACE]);
-    expect(card.querySelector(".nt-cog-gone")).toHaveTextContent(
-      `No tasks in the chosen modules: ${LOGIC}.`,
-    );
+    // An area with no task in the modules chosen is not shown, nor named.
+    expect(card).not.toHaveTextContent(LOGIC);
     expect(document.querySelector(".nt-cog-sum")).toHaveTextContent(
       "2 abilities across 1 module of 3 · 45 tasks · 4 of 8 skills mastered",
     );
@@ -809,7 +871,7 @@ describe("the tabs and the legend", () => {
     expect(card).not.toBeVisible();
   });
 
-  it("opens the legend of the profile on Skills: the level, a month ago, a pale part, the tags", async () => {
+  it("opens the legend of the profile on Skills: the steps, the ends of the month, a pale part, the tags", async () => {
     await renderMap({ maps: [() => MAP_THREE], abilities: ABILITIES_THREE });
     await drawnProfile();
     await userEvent.click(
@@ -817,8 +879,9 @@ describe("the tabs and the legend", () => {
     );
     const legend = within(screen.getByRole("dialog", { name: "What the colours and marks mean" }));
     expect(legend.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
-      "The level, 0 to 100, and how sure it is: the light bandconfident from 80 · good from 65 · developing from 50 · taking shape below",
-      "The level a month ago",
+      "The level, one of four stepsBeginning below 50 · Foundation from 50 · Good from 65 · Mastery from 80",
+      "The green end: higher than a month ago",
+      "The red end: lower than a month ago",
       "A pale part: a module with fewer than 15 tasks yet",
       "★ the tutor’s goal — the area the tutor leads to for a month",
       "few data — fewer than 20 tasks: the level may still move",
@@ -1137,6 +1200,60 @@ describe("the profile across the widths", () => {
       if (size !== undefined) expect(Math.abs(now - size), `at ${width} px`).toBeLessThan(1);
       size = now;
     }
+  });
+
+  it("shows the tasks beside the level alone, with their head, and each step's name over its segment", async () => {
+    await renderMap({ maps: [() => MAP_THREE], abilities: ABILITIES_THREE });
+    const card = await drawnProfile();
+    const head = card.querySelector(".nt-cog-ab-head") as HTMLElement;
+    const row = card.querySelector("button.nt-cog-ab") as HTMLElement;
+    const box = (element: Element) => element.getBoundingClientRect();
+    const shown = (element: Element | null) => (element as HTMLElement).offsetParent !== null;
+    const seen = new Set<boolean>();
+    for (let width = 390; width <= 1400; width += 20) {
+      await page.viewport(width, 900);
+      for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+      const tasks = row.querySelector(".nt-cog-ab-src");
+      seen.add(shown(tasks));
+      if (width < 600) {
+        expect(shown(tasks), `at ${width} px`).toBe(false);
+        continue;
+      }
+      expect(shown(head.querySelector(".nt-cog-ab-src")), `at ${width} px`).toBe(shown(tasks));
+      if (shown(tasks)) {
+        const level = box(row.querySelector(".nt-cog-ab-lvl") as HTMLElement);
+        const by = box(tasks as HTMLElement);
+        expect(Math.abs(by.top + by.height / 2 - (level.top + level.height / 2))).toBeLessThan(2);
+      }
+      const names = [...head.querySelectorAll(".nt-cog-h-steps > span")].map(box);
+      const segments = [...row.querySelectorAll(".nt-cog-seg")].map(box);
+      for (const [at, segment] of segments.entries()) {
+        expect(Math.abs((names[at]?.left ?? 0) - segment.left), `at ${width} px`).toBeLessThan(1);
+        expect(Math.abs((names[at]?.width ?? 0) - segment.width), `at ${width} px`).toBeLessThan(1);
+      }
+    }
+    // The sweep met both: the tasks beside the level, and none.
+    expect([...seen].sort()).toEqual([false, true]);
+  });
+
+  it("stands a row's tooltip over the rows after it", async () => {
+    await page.viewport(1194, 834);
+    await renderMap({ maps: [() => MAP_THREE], abilities: ABILITIES_THREE });
+    const card = await drawnProfile();
+    const [first, second] = card.querySelectorAll<HTMLElement>("button.nt-cog-ab");
+    (second as HTMLElement).focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(first).toHaveFocus();
+    const tip = (first as HTMLElement).querySelector(".nt-cog-lt") as HTMLElement;
+    await waitFor(() => expect(getComputedStyle(tip).opacity).toBe("1"));
+    const over = tip.getBoundingClientRect();
+    const next = (second as HTMLElement).getBoundingClientRect();
+    expect(over.bottom).toBeGreaterThan(next.top + 4);
+    // A point of the tooltip over the next row: the tooltip's, taking no pointer only to be found.
+    tip.style.pointerEvents = "auto";
+    const found = document.elementFromPoint(over.left + 8, Math.max(over.top, next.top) + 2);
+    tip.style.pointerEvents = "";
+    expect(tip.contains(found)).toBe(true);
   });
 
   it("keeps a module's long title inside the card at 320 CSS px, in the rows and on the filter", async () => {

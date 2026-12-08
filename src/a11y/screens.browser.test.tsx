@@ -1919,10 +1919,17 @@ function spaced(text: string): string {
     .join("\\s*");
 }
 
-/** The words a button shows, but those it hides from assistive technology: a dot between two. */
+/**
+ * The words a button shows, but those it hides from assistive technology — a dot between two — and
+ * those it does not render at this width, as the tasks of an ability's row too narrow for them.
+ */
 function shownWords(button: Element): string {
   const copy = button.cloneNode(true) as Element;
-  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  const copies = [...copy.querySelectorAll("*")];
+  for (const [at, each] of [...button.querySelectorAll("*")].entries()) {
+    if (each.getAttribute("aria-hidden") === "true" || !each.checkVisibility())
+      copies[at]?.remove();
+  }
   return copy.textContent ?? "";
 }
 

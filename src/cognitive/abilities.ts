@@ -1,9 +1,10 @@
 // The profile of abilities of the cognitive map's tab Skills, from `GetAbilityProfile`: each pair
 // of an area and a module as api counts it, added up here over the modules the filter chose, each
-// weighed by its tasks — the level, its band and the level at the start of the window, the shares
-// right at the first try and with a hint —, so that the filter asks api for nothing. Then a row per
-// area with tasks in them, the highest level first, its one tag, its change over the month, its
-// parts by module; and the filter's own rule of what a tap on a module chooses. No DOM.
+// weighed by its tasks — the level and the level at the start of the window, the shares right at
+// the first try and with a hint —, so that the filter asks api for nothing. Then a row per area with
+// tasks in them, the highest level first, its one tag, its change over the month, its parts by
+// module; the level's step and the bar of the four steps; and the filter's own rule of what a tap
+// on a module chooses. No DOM.
 import type {
   AbilityTrap,
   ModuleAbility,
@@ -12,28 +13,40 @@ import type { SkillStatus } from "@altnovatrail/skill-map/states";
 import { areaLeft, type MapSkill } from "./goal.ts";
 
 /**
- * The numbers of the profile: a level's words from 80, 65 and 50 up; "few data" below 20 tasks; a
- * module's part pale below 15; a change over the month told as such from 2 points, green from 5.
- * api's rules and the screen's mockup hold the same, so that a goal ends where its row says so.
+ * The numbers of the profile: the steps Foundation, Good and Mastery from 50, 65 and 80; "few data"
+ * below 20 tasks; a module's part pale below 15; a change over the month told as such from 2
+ * points. api's rules and the screen's mockup hold the same, so that a goal ends where its row says
+ * so.
  */
 export const PROFILE = {
-  confident: 80,
+  mastery: 80,
   good: 65,
-  developing: 50,
+  foundation: 50,
   fewTasks: 20,
   paleTasks: 15,
   change: 2,
-  gain: 5,
 } as const;
 
-/** A level's word. */
-export type LevelWord = "confident" | "good" | "developing" | "shaping";
+/** A level's step, of four. */
+export type Step = "beginning" | "foundation" | "good" | "mastery";
 
-export function levelWord(level: number): LevelWord {
-  if (level >= PROFILE.confident) return "confident";
-  if (level >= PROFILE.good) return "good";
-  if (level >= PROFILE.developing) return "developing";
-  return "shaping";
+/** The four steps, the lowest first, each from its threshold to the next one's, the last to 100. */
+export const STEPS: readonly { readonly step: Step; readonly from: number; readonly to: number }[] =
+  [
+    { step: "beginning", from: 0, to: PROFILE.foundation },
+    { step: "foundation", from: PROFILE.foundation, to: PROFILE.good },
+    { step: "good", from: PROFILE.good, to: PROFILE.mastery },
+    { step: "mastery", from: PROFILE.mastery, to: 100 },
+  ];
+
+/** The place of a level's step in `STEPS`, by the level as rounded. */
+export function stepAt(level: number): number {
+  return STEPS.reduce((found, each, at) => (level >= each.from ? at : found), 0);
+}
+
+/** A level's step. */
+export function stepOf(level: number): Step {
+  return (STEPS[stepAt(level)] as (typeof STEPS)[number]).step;
 }
 
 /** `sum ÷ weight` to the nearest whole number, half up, as api rounds: exact on whole numbers. */
@@ -64,18 +77,20 @@ export interface Part {
 /** The one tag of a row, the first that fits. */
 export type Tag = "goal" | "few" | "new" | "strength" | "room";
 
-/** The change of a level over the month. */
+/**
+ * The change of a level over the month: none known for a new ability; told as none below 2 points
+ * either way; else up — to a new step or within one — or down, by how much.
+ */
 export type Change =
   | { readonly kind: "first" }
   | { readonly kind: "same" }
-  | { readonly kind: "moved"; readonly by: number; readonly gain: boolean };
+  | { readonly kind: "up"; readonly by: number; readonly newStep: boolean }
+  | { readonly kind: "down"; readonly by: number };
 
 /** An area's ability over the modules chosen. */
 export interface Ability {
   readonly area: string;
   readonly level: number;
-  readonly low: number;
-  readonly high: number;
   /** The level at the start of the window; null for a new ability. */
   readonly start: number | null;
   readonly tasks: number;
@@ -104,8 +119,6 @@ export interface Profile {
   readonly all: boolean;
   /** A row per area with tasks in them, the highest level first, a tie in the answer's order. */
   readonly rows: readonly Ability[];
-  /** The areas with no task in them, in the answer's order. */
-  readonly gone: readonly string[];
   readonly tasks: number;
   /**
    * `mastered` of `skills`: the skills with a verdict of the modules chosen, those of an area
@@ -145,12 +158,9 @@ function abilityOf(area: string, pairs: readonly ModuleAbility[]): Omit<Ability,
     (pair) => pair.hardestSkill,
     (pair) => pair.hardestMissed,
   );
-  const moved = start === null ? 0 : level - start;
   return {
     area,
     level,
-    low: weighed(pairs.map((pair) => [pair.levelLow, pair.taskCount])) ?? level,
-    high: weighed(pairs.map((pair) => [pair.levelHigh, pair.taskCount])) ?? level,
     start,
     tasks,
     mastered: pairs.reduce((sum, pair) => sum + pair.masteredSkills, 0),
@@ -168,12 +178,47 @@ function abilityOf(area: string, pairs: readonly ModuleAbility[]): Omit<Ability,
         level: pair.level ?? null,
         pale: pair.taskCount < PROFILE.paleTasks,
       })),
-    change:
-      start === null
-        ? { kind: "first" }
-        : Math.abs(moved) < PROFILE.change
-          ? { kind: "same" }
-          : { kind: "moved", by: moved, gain: moved >= PROFILE.gain },
+    change: changeOf(level, start),
+  };
+}
+
+function changeOf(level: number, start: number | null): Change {
+  if (start === null) return { kind: "first" };
+  const moved = level - start;
+  if (moved >= PROFILE.change) {
+    return { kind: "up", by: moved, newStep: stepAt(level) > stepAt(start) };
+  }
+  if (moved <= -PROFILE.change) return { kind: "down", by: -moved };
+  return { kind: "same" };
+}
+
+/** A segment of the bar, a step: its fill to the lower level, then the month's end, in % of it. */
+export interface Segment {
+  readonly fill: number;
+  readonly end: number;
+}
+
+/**
+ * The bar of an ability's four steps, each segment filled by its own share of its step: to the
+ * lower of the levels now and at the window's start, then the change's end to the higher of them —
+ * green after a rise, red after a fall; with no change told, to the level, and no end.
+ */
+export function barOf(row: Pick<Ability, "level" | "start" | "change">): {
+  readonly segments: readonly Segment[];
+  readonly end: "up" | "down" | null;
+} {
+  const end = row.change.kind === "up" || row.change.kind === "down" ? row.change.kind : null;
+  const was = end === null ? row.level : (row.start ?? row.level);
+  const low = Math.min(row.level, was);
+  const high = Math.max(row.level, was);
+  const share = (each: (typeof STEPS)[number], level: number) =>
+    (100 * Math.max(0, Math.min(each.to - each.from, level - each.from))) / (each.to - each.from);
+  return {
+    segments: STEPS.map((each) => ({
+      fill: share(each, low),
+      end: share(each, high) - share(each, low),
+    })),
+    end,
   };
 }
 
@@ -246,7 +291,6 @@ export function profileOf(
     chosen,
     all: chosen.length === modules.length,
     rows: rows.map((row) => ({ ...row, tag: tags.get(row.area) ?? null })),
-    gone: areas.filter((_, at) => built[at] === null),
     tasks: rows.reduce((sum, row) => sum + row.tasks, 0),
     mastered: counted.reduce((sum, pair) => sum + pair.masteredSkills, 0),
     skills: counted.reduce((sum, pair) => sum + pair.skillCount, 0),
@@ -256,10 +300,10 @@ export function profileOf(
 /**
  * What an ability's window offers for the goal: Remove the goal on the goal's own ability; else
  * the star, setting the goal or replacing it; and none where the goal would end at once, as api
- * ends it — the ability confident already with enough tasks over every module (`whole`, the profile
+ * ends it — the ability at Mastery already with enough tasks over every module (`whole`, the profile
  * over all of them), or with no skill left to learn on the map.
  */
-export type GoalChoice = "remove" | "set" | "instead" | "confident" | "none-left";
+export type GoalChoice = "remove" | "set" | "instead" | "mastery" | "none-left";
 
 export function goalChoice(
   area: string,
@@ -269,8 +313,8 @@ export function goalChoice(
 ): GoalChoice {
   if (area === goal) return "remove";
   const row = whole.rows.find((each) => each.area === area);
-  if (row !== undefined && row.level >= PROFILE.confident && row.tasks >= PROFILE.fewTasks) {
-    return "confident";
+  if (row !== undefined && row.level >= PROFILE.mastery && row.tasks >= PROFILE.fewTasks) {
+    return "mastery";
   }
   if (!areaLeft(area, skills)) return "none-left";
   return goal === null ? "set" : "instead";

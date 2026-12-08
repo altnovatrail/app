@@ -21,7 +21,7 @@
 // the goal changes. The goal for the tutor, one ability or none, stands over the tabs, its bar; in
 // the owner's profile an ability's window makes it the goal or removes it, and so does the bar's
 // Remove the goal — the window closed, the press taken at once, "Saving the goal…" —, but for an
-// ability whose goal would end at once, confident already or with no skill left to learn. A change
+// ability whose goal would end at once, at Mastery already or with no skill left to learn. A change
 // that did not go through says so over the map, with Try again. While
 // the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
 // to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
@@ -93,6 +93,7 @@ import {
   moduleTasks,
   PROFILE,
   profileOf,
+  STEPS,
   skillsOf,
   toggled,
 } from "./abilities.ts";
@@ -212,7 +213,7 @@ function Tabs({
 /** The tags of the profile's rows, as the legend of Skills explains them. */
 const TAGS = ["goal", "few", "new", "strength", "room"] as const;
 
-/** The legend of Skills: the level and its band, the tick of a month ago, a pale part, the tags. */
+/** The legend of Skills: the four steps, the green and the red end of the month, a pale part, the tags. */
 function ProfileLegend({ many }: { readonly many: boolean }) {
   const { words } = useLanguage();
   return (
@@ -220,31 +221,45 @@ function ProfileLegend({ many }: { readonly many: boolean }) {
       <ul className="nt-cog-legend-rows">
         <li className="nt-cog-legend-row">
           <span className="nt-cog-leg-sq" aria-hidden="true">
-            <span className="nt-cog-track">
-              <span
-                className="nt-cog-band"
-                style={{ insetInlineStart: "40%", inlineSize: "44%" }}
-              />
-              <span className="nt-cog-fill" style={{ inlineSize: "62%" }} />
+            <span className="nt-cog-steps nt-cog-leg-steps">
+              {STEPS.map(({ step }, at) => (
+                <span key={step} className="nt-cog-seg">
+                  {at < 2 ? (
+                    <span
+                      className="nt-cog-seg-b"
+                      style={{ inlineSize: at === 0 ? "100%" : "40%" }}
+                    />
+                  ) : null}
+                </span>
+              ))}
             </span>
           </span>
           <span>
-            {words.text("cognitive.legend-level")}
+            {words.text("cognitive.legend-steps")}
             <span className="nt-cog-legend-sub">
-              {words.text("cognitive.legend-words", {
-                confident: PROFILE.confident,
+              {words.text("cognitive.legend-steps-line", {
+                foundation: PROFILE.foundation,
                 good: PROFILE.good,
-                developing: PROFILE.developing,
+                mastery: PROFILE.mastery,
               })}
             </span>
           </span>
         </li>
-        <li className="nt-cog-legend-row">
-          <span className="nt-cog-leg-sq" aria-hidden="true">
-            <i className="nt-cog-leg-tick" />
-          </span>
-          {words.text("cognitive.legend-ago")}
-        </li>
+        {(["up", "down"] as const).map((end) => (
+          <li key={end} className="nt-cog-legend-row">
+            <span className="nt-cog-leg-sq" aria-hidden="true">
+              <span className="nt-cog-seg">
+                <span className="nt-cog-seg-b" style={{ inlineSize: "50%" }} />
+                <span
+                  className="nt-cog-seg-e"
+                  data-end={end}
+                  style={{ insetInlineStart: "50%", inlineSize: "30%" }}
+                />
+              </span>
+            </span>
+            {words.text(`cognitive.legend-${end}`)}
+          </li>
+        ))}
         {many ? (
           <li className="nt-cog-legend-row">
             <span className="nt-cog-leg-sq" aria-hidden="true">
@@ -725,7 +740,7 @@ export function CognitiveMapScreen({
   // The goal's button of an ability's window, for the owner: Remove the goal on the goal's own, else
   // the star; or, where the goal would end at once, why there is none.
   const goalActions = (choice: GoalChoice, of: string) =>
-    choice === "confident" || choice === "none-left"
+    choice === "mastery" || choice === "none-left"
       ? { note: words.text(`cognitive.goal-${choice}`) }
       : {
           actions: (

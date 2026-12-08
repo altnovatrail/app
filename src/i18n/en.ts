@@ -906,16 +906,17 @@ export const en = {
   /**
    * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
    * button shows (WCAG 2.5.3). Off Skills, after the states of the skills, the mark of the area in
-   * the goal. On Skills: the level and its band, the words' thresholds, the tick of a month ago, a
+   * the goal. On Skills: the four steps and their thresholds, the green and the red end of a bar, a
    * pale part of a module, and each tag — its word, then what it means.
    */
   "cognitive.legend": "What the colours and marks mean",
   "cognitive.legend-open": "What do the colours and marks mean?",
   "cognitive.legend-goal-area": "The area in the goal",
-  "cognitive.legend-level": "The level, 0 to 100, and how sure it is: the light band",
-  "cognitive.legend-words":
-    "confident from {confident} · good from {good} · developing from {developing} · taking shape below",
-  "cognitive.legend-ago": "The level a month ago",
+  "cognitive.legend-steps": "The level, one of four steps",
+  "cognitive.legend-steps-line":
+    "Beginning below {foundation} · Foundation from {foundation} · Good from {good} · Mastery from {mastery}",
+  "cognitive.legend-up": "The green end: higher than a month ago",
+  "cognitive.legend-down": "The red end: lower than a month ago",
   "cognitive.legend-pale": "A pale part: a module with fewer than {count} tasks yet",
   "cognitive.tag-few-alone": "few data",
   "cognitive.legend-tag-goal": "the area the tutor leads to for a month",
@@ -926,9 +927,9 @@ export const en = {
   /**
    * Skills, the profile of abilities: the card's name; the line under the heading, its parts joined
    * by " · " — the abilities shown and the modules chosen, of all the modules where some are left
-   * out, the tasks, the skills mastered of all of them —; the heads of the columns; a level's
-   * words; a level of 100; the tags of a row; its change over the month, where it has a level a
-   * month ago; the areas the modules chosen give no task, and those no module gives any yet.
+   * out, the tasks, the skills mastered of all of them —; the heads of the columns; the four steps;
+   * the tooltip of a level — its step, what is left to the next, its change over the month —; a
+   * level of 100; the tags of a row; the chip of its change over the month.
    */
   "cognitive.abilities": "Abilities",
   "cognitive.profile-abilities": plural({ one: "{count} ability", other: "{count} abilities" }),
@@ -946,15 +947,22 @@ export const en = {
     other: "{mastered} of {count} skills mastered",
   }),
   "cognitive.ab-head": "Ability",
-  "cognitive.level-head": "Level",
-  "cognitive.month-ago": "a month ago",
-  "cognitive.month-head": "This month",
-  "cognitive.from-head": "By module, in tasks",
+  "cognitive.from-head": "Tasks from modules",
   "cognitive.skills-head": "Skills",
-  "cognitive.word-confident": "confident",
-  "cognitive.word-good": "good",
-  "cognitive.word-developing": "developing",
-  "cognitive.word-shaping": "taking shape",
+  "cognitive.step-beginning": "Beginning",
+  "cognitive.step-foundation": "Foundation",
+  "cognitive.step-good": "Good",
+  "cognitive.step-mastery": "Mastery",
+  "cognitive.tip-step": "Step “{step}”, {level} of 100",
+  "cognitive.tip-next": plural({
+    one: "To “{step}” — {count} point of 100.",
+    other: "To “{step}” — {count} points of 100.",
+  }),
+  "cognitive.tip-grows": "The level grows with each task solved.",
+  "cognitive.tip-rose": "This month the level rose by {count}",
+  "cognitive.tip-fell": "This month the level fell by {count}",
+  "cognitive.tip-same": "The level is unchanged this month",
+  "cognitive.tip-first": "No level a month ago yet",
   "cognitive.of-100": "{level} of 100",
   "cognitive.tag-goal": "★ the tutor’s goal",
   "cognitive.tag-few": plural({
@@ -964,10 +972,11 @@ export const en = {
   "cognitive.tag-new": "new ability",
   "cognitive.tag-strength": "strength",
   "cognitive.tag-room": "room to grow",
-  "cognitive.change-first": "first time",
-  "cognitive.change-same": "no change",
-  "cognitive.gone": "No tasks in the chosen modules: {areas}.",
-  "cognitive.gone-all": "No tasks yet: {areas}.",
+  "cognitive.trend-up": "↑ higher than a month ago",
+  "cognitive.trend-new-step": "↑ new step",
+  "cognitive.trend-down": "↓ lower than a month ago",
+  "cognitive.trend-same": "no change",
+  "cognitive.trend-first": "first month",
   /**
    * The filter of modules: its button with all of them and how many, with some of them; the list's
    * name; its first item.
@@ -1016,7 +1025,7 @@ export const en = {
    */
   "cognitive.goal-set": "★ Make it the goal",
   "cognitive.goal-instead": "★ Make it the goal instead",
-  "cognitive.goal-confident": "Confident already: a goal here would be reached at once",
+  "cognitive.goal-mastery": "At “Mastery” already: a goal here would be reached at once",
   "cognitive.goal-none-left": "Nothing left to learn here: a goal here would be reached at once",
   "cognitive.next": "Next:",
   "cognitive.next-even": "Every subject evenly",
