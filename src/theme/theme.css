@@ -10044,7 +10044,9 @@ button.nt-cog-ab[data-goal] {
   min-inline-size: 0;
 }
 .nt-cog-ab-lvl.nt-cog-h {
-  display: block;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
 }
 .nt-cog-ab-lw {
   display: flex;
