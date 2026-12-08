@@ -906,7 +906,7 @@ export const en = {
   /**
    * The legend: its heading, and the name of "?", which opens it, a question ending in the "?" the
    * button shows (WCAG 2.5.3). Off Skills, after the states of the skills, the mark of the area in
-   * the goal. On Skills: the level and its band, the words' thresholds, the tick of a month ago, a
+   * the goal. On Skills: the four steps and their thresholds, the green and the red end of a bar, a
    * pale part of a module, and each tag — its word, then what it means.
    */
   "cognitive.legend": "What the colours and marks mean",
@@ -927,9 +927,9 @@ export const en = {
   /**
    * Skills, the profile of abilities: the card's name; the line under the heading, its parts joined
    * by " · " — the abilities shown and the modules chosen, of all the modules where some are left
-   * out, the tasks, the skills mastered of all of them —; the heads of the columns; a level's
-   * words; a level of 100; the tags of a row; its change over the month, where it has a level a
-   * month ago; the areas the modules chosen give no task, and those no module gives any yet.
+   * out, the tasks, the skills mastered of all of them —; the heads of the columns; the four steps;
+   * the tooltip of a level — its step, what is left to the next, its change over the month —; a
+   * level of 100; the tags of a row; the chip of its change over the month.
    */
   "cognitive.abilities": "Abilities",
   "cognitive.profile-abilities": plural({ one: "{count} ability", other: "{count} abilities" }),
