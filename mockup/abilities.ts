@@ -97,7 +97,7 @@ const ABIL: readonly (readonly [string, Partial<Record<Code, Row>>])[] = [
       om: [
         0.52,
         14,
-        0.49,
+        0.58,
         55,
         25,
         ["Symmetry", 85],

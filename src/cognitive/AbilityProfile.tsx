@@ -1,13 +1,18 @@
-// The tab Skills of the cognitive map: the profile of abilities, one card with a row per area — its
-// name and tag, its level with its band and the tick of a month ago, its change over the month, and
-// where its tasks come from, each module a part in its colour, pale below 15 tasks; with one module
-// the skills mastered in its place, and no filter. A row opens the ability's window at the card's
-// top right: its line, its level by module, the shares right at the first try and with a hint, its
-// strongest and hardest skill, the goal's button the screen gives, and "Skills: N of M", which opens
-// the sheet of its skills by module, each a way to its module's skill map. With two modules or more, the filter's button at the card's
-// top right opens the list of the modules: what it chooses asks api for nothing, and is kept on the
-// device for the profile by the screen. While the map is read, the shapes of four rows.
-import type { ReactNode, RefObject } from "react";
+// The tab Skills of the cognitive map: the profile of abilities, one card with a row per area with
+// tasks — its name and tag, its level's step with the chip of the month over the bar of four steps,
+// the month's change its end in green or red, and the tasks from its modules, each module a part in
+// its colour, pale below 15 tasks; with one module the skills mastered in its place, and no filter.
+// Where the level and the tasks do not fit side by side, and on the phone, the row has no tasks: the
+// window has them. An area with no task is not shown. The level's tooltip — its step, the points to
+// the next and the month's change — stands under the pointer on the level and with the row's
+// keyboard focus; a tap opens the row's window, as on touch: at the card's top right, its line,
+// its level by module, the shares right at the first try and with a hint, its strongest and hardest
+// skill, the goal's button the screen gives, and "Skills: N of M", which opens the sheet of its
+// skills by module, each a way to its module's skill map. With two modules or more, the filter's
+// button at the card's top right opens the list of the modules: what it chooses asks api for
+// nothing, and is kept on the device for the profile by the screen. While the map is read, the
+// shapes of four rows.
+import { type ReactNode, type RefObject, useId } from "react";
 import { IconButton } from "../app/IconButton.tsx";
 import { navigate } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
@@ -17,10 +22,12 @@ import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { Cell } from "../subjects/SkillCells.tsx";
 import {
   type Ability,
-  type Change,
-  levelWord,
+  barOf,
   type ModuleSkills,
   type Profile,
+  STEPS,
+  stepAt,
+  stepOf,
   type Tag,
 } from "./abilities.ts";
 import { areaTitle } from "./goal.ts";
@@ -46,16 +53,30 @@ function Dot({ at, pale = false }: { readonly at: number; readonly pale?: boolea
   );
 }
 
-/** The level's word. */
-function wordOf(level: number, words: Words): string {
-  return words.text(`cognitive.word-${levelWord(level)}`);
+/** A level's step by name. */
+function stepName(level: number, words: Words): string {
+  return words.text(`cognitive.step-${stepOf(level)}`);
 }
 
-/** A change over the month: "+12", "−4", "no change", "first time". */
-function changeText(change: Change, words: Words): string {
-  if (change.kind === "first") return words.text("cognitive.change-first");
-  if (change.kind === "same") return words.text("cognitive.change-same");
-  return change.by > 0 ? `+${change.by}` : `−${-change.by}`;
+/** The chip of the month: higher, a new step, lower, no change, the first month; and its tone. */
+function trendOf(row: Ability, words: Words): { text: string; tone: "up" | "down" | "flat" } {
+  const { change } = row;
+  if (change.kind === "up") {
+    return {
+      text: words.text(change.newStep ? "cognitive.trend-new-step" : "cognitive.trend-up"),
+      tone: "up",
+    };
+  }
+  if (change.kind === "down") return { text: words.text("cognitive.trend-down"), tone: "down" };
+  return { text: words.text(`cognitive.trend-${change.kind}`), tone: "flat" };
+}
+
+/** The tooltip's line of the month, beside the swatch of its end where there is one. */
+function monthLine(row: Ability, words: Words): string {
+  const { change } = row;
+  if (change.kind === "up") return words.text("cognitive.tip-rose", { count: change.by });
+  if (change.kind === "down") return words.text("cognitive.tip-fell", { count: change.by });
+  return words.text(`cognitive.tip-${change.kind}`);
 }
 
 /** A row's tag in words; none for none. */
@@ -72,36 +93,66 @@ function Heads({ many }: { readonly many: boolean }) {
     <div className="nt-cog-ab nt-cog-ab-head" aria-hidden="true">
       <span className="nt-cog-ab-name nt-cog-h">{words.text("cognitive.ab-head")}</span>
       <span className="nt-cog-ab-rest">
-        <span className="nt-cog-ab-lvl nt-cog-h">
-          {words.text("cognitive.level-head")}
-          <span className="nt-cog-h-key">
-            <i />
-            {words.text("cognitive.month-ago")}
-          </span>
+        <span className="nt-cog-ab-lvl nt-cog-h nt-cog-h-steps">
+          {STEPS.map(({ step }) => (
+            <span key={step}>{words.text(`cognitive.step-${step}`)}</span>
+          ))}
         </span>
-        <span className="nt-cog-ab-more">
-          <span className="nt-cog-ab-delta nt-cog-h">{words.text("cognitive.month-head")}</span>
-          <span className="nt-cog-ab-src nt-cog-h">
-            {words.text(many ? "cognitive.from-head" : "cognitive.skills-head")}
-          </span>
+        <span className="nt-cog-ab-src nt-cog-h">
+          {words.text(many ? "cognitive.from-head" : "cognitive.skills-head")}
         </span>
       </span>
     </div>
   );
 }
 
-/** A level's track: the fill, the band of how sure it is, and the tick of a month ago. */
-function Track({ row }: { readonly row: Ability }) {
+/** The bar of the four steps: each segment its share in blue, then the month's end in its colour. */
+function Steps({ row }: { readonly row: Ability }) {
+  const bar = barOf(row);
   return (
-    <span className="nt-cog-track" aria-hidden="true">
-      <span
-        className="nt-cog-band"
-        style={{ insetInlineStart: `${row.low}%`, inlineSize: `${row.high - row.low}%` }}
-      />
-      <span className="nt-cog-fill" style={{ inlineSize: `${row.level}%` }} />
-      {row.start === null ? null : (
-        <span className="nt-cog-tick" style={{ insetInlineStart: `calc(${row.start}% - 1px)` }} />
-      )}
+    <span className="nt-cog-steps" aria-hidden="true">
+      {bar.segments.map((segment, at) => (
+        <span key={STEPS[at]?.step} className="nt-cog-seg">
+          <span className="nt-cog-seg-b" style={{ inlineSize: `${segment.fill}%` }} />
+          {bar.end === null || segment.end === 0 ? null : (
+            <span
+              className="nt-cog-seg-e"
+              data-end={bar.end}
+              style={{ insetInlineStart: `${segment.fill}%`, inlineSize: `${segment.end}%` }}
+            />
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The level's tooltip: its step and level, the points to the next step and how the level grows —
+ * at Mastery that alone —, and the month's change, the swatch of its end where there is one.
+ */
+function LevelTip({ row, id }: { readonly row: Ability; readonly id: string }) {
+  const { words } = useLanguage();
+  const next = STEPS[stepAt(row.level) + 1];
+  const grows = words.text("cognitive.tip-grows");
+  const end = barOf(row).end;
+  return (
+    <span className="nt-cog-lt" role="tooltip" id={id} aria-hidden="true">
+      <span className="nt-cog-lt-t">
+        {words.text("cognitive.tip-step", { step: stepName(row.level, words), level: row.level })}
+      </span>{" "}
+      <span>
+        {next === undefined
+          ? grows
+          : `${words.text("cognitive.tip-next", {
+              step: words.text(`cognitive.step-${next.step}`),
+              count: next.from - row.level,
+            })} ${grows}`}
+      </span>{" "}
+      <span className="nt-cog-lt-c">
+        {end === null ? null : <i data-end={end} />}
+        {monthLine(row, words)}
+      </span>
     </span>
   );
 }
@@ -125,6 +176,8 @@ function Row({
 }) {
   const { language, words } = useLanguage();
   const many = shown.profile.modules.length > 1;
+  const tip = useId();
+  const trend = trendOf(row, words);
   return (
     <button
       type="button"
@@ -133,6 +186,7 @@ function Row({
       data-goal={row.tag === "goal" ? "" : undefined}
       aria-haspopup="dialog"
       aria-expanded={open}
+      aria-describedby={tip}
       onClick={onOpen}
     >
       <span className="nt-cog-ab-name">
@@ -144,55 +198,48 @@ function Row({
       <span className="nt-cog-ab-rest">
         <span className="nt-cog-ab-lvl">
           <span className="nt-cog-ab-lw">
-            <span className="nt-cog-ab-word">{wordOf(row.level, words)}</span>
-            <span className="nt-cog-ab-num">
-              {words.text("cognitive.of-100", { level: row.level })}
+            <span className="nt-cog-step">{stepName(row.level, words)}</span>
+            <span className="nt-cog-trend" data-tone={trend.tone}>
+              {trend.text}
             </span>
           </span>
-          <Track row={row} />
+          <Steps row={row} />
+          <LevelTip row={row} id={tip} />
         </span>
-        <span className="nt-cog-ab-more">
-          <span
-            className="nt-cog-ab-delta"
-            data-gain={row.change.kind === "moved" && row.change.gain ? "" : undefined}
-          >
-            {changeText(row.change, words)}
-          </span>
-          {many ? (
-            <span className="nt-cog-ab-src">
-              <span className="nt-cog-stack" aria-hidden="true">
-                {row.parts.map((part) => (
-                  <span
-                    key={part.moduleId}
-                    data-mod={colour(shown.profile, part.moduleId)}
-                    data-pale={part.pale ? "" : undefined}
-                    style={{ flexGrow: part.tasks }}
-                  />
-                ))}
-              </span>
-              <span className="nt-cog-src-l">
-                {row.parts.map((part) => (
-                  <span key={part.moduleId}>
-                    <Dot at={colour(shown.profile, part.moduleId)} pale={part.pale} />
-                    {`${shown.title(part.moduleId)} ${part.tasks}`}
-                  </span>
-                ))}
-              </span>
-            </span>
-          ) : (
-            <span className="nt-cog-ab-src">
-              <span className="nt-cog-track nt-cog-track-thin" aria-hidden="true">
+        {many ? (
+          <span className="nt-cog-ab-src">
+            <span className="nt-cog-stack" aria-hidden="true">
+              {row.parts.map((part) => (
                 <span
-                  className="nt-cog-fill nt-cog-fill-known"
-                  style={{
-                    inlineSize: `${row.skills === 0 ? 0 : Math.round((100 * row.mastered) / row.skills)}%`,
-                  }}
+                  key={part.moduleId}
+                  data-mod={colour(shown.profile, part.moduleId)}
+                  data-pale={part.pale ? "" : undefined}
+                  style={{ flexGrow: part.tasks }}
                 />
-              </span>
-              <span className="nt-cog-src-l">{masteredText(row.mastered, row.skills, words)}</span>
+              ))}
             </span>
-          )}
-        </span>
+            <span className="nt-cog-src-l">
+              {row.parts.map((part) => (
+                <span key={part.moduleId}>
+                  <Dot at={colour(shown.profile, part.moduleId)} pale={part.pale} />
+                  {`${shown.title(part.moduleId)} ${part.tasks}`}
+                </span>
+              ))}
+            </span>
+          </span>
+        ) : (
+          <span className="nt-cog-ab-src">
+            <span className="nt-cog-track nt-cog-track-thin" aria-hidden="true">
+              <span
+                className="nt-cog-fill nt-cog-fill-known"
+                style={{
+                  inlineSize: `${row.skills === 0 ? 0 : Math.round((100 * row.mastered) / row.skills)}%`,
+                }}
+              />
+            </span>
+            <span className="nt-cog-src-l">{masteredText(row.mastered, row.skills, words)}</span>
+          </span>
+        )}
       </span>
       <svg className="nt-cog-ab-chev" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M8 5l5 5-5 5" />
@@ -345,7 +392,7 @@ export function AbilityWindow({
 }) {
   const { language, words } = useLanguage();
   const line = [
-    wordOf(row.level, words),
+    stepName(row.level, words),
     words.text("cognitive.of-100", { level: row.level }),
     ...(row.start === null ? [] : [words.text("cognitive.ab-ago", { level: row.start })]),
     words.text("cognitive.ab-over", { count: row.tasks }),
@@ -381,7 +428,7 @@ export function AbilityWindow({
               {`${
                 part.pale || part.level === null
                   ? words.text("cognitive.few-tasks")
-                  : wordOf(part.level, words)
+                  : stepName(part.level, words)
               } · ${part.tasks}`}
             </span>
           </div>
@@ -508,7 +555,7 @@ export function SkillsList({
 
 /**
  * The card of the profile: the filter's button where there are two modules or more, the heads,
- * a row per ability, and the areas the modules chosen give no task, named under them.
+ * and a row per ability.
  */
 export function AbilityProfile({
   card,
@@ -525,7 +572,7 @@ export function AbilityProfile({
   /** The filter's button and its list, by the screen. */
   readonly filter: ReactNode;
 }) {
-  const { language, words } = useLanguage();
+  const { words } = useLanguage();
   const { profile } = shown;
   const many = profile.modules.length > 1;
   return (
@@ -541,23 +588,16 @@ export function AbilityProfile({
           onOpen={() => onOpen(row.area)}
         />
       ))}
-      {profile.gone.length === 0 ? null : (
-        <p className="nt-cog-gone">
-          {words.text(profile.all ? "cognitive.gone-all" : "cognitive.gone", {
-            areas: profile.gone.map((area) => areaTitle(area, language)).join(", "),
-          })}
-        </p>
-      )}
     </section>
   );
 }
 
-/** The widths of the shapes of the rows' name, tag and source while the map is read. */
+/** The widths of the shapes of the rows' name, tag, source and chip while the map is read. */
 const LOADING_ROWS = [
-  ["46%", "38%", "62%"],
-  ["58%", "30%", "70%"],
-  ["52%", "44%", "56%"],
-  ["40%", "34%", "66%"],
+  ["46%", "38%", "62%", "9.375rem"],
+  ["58%", "30%", "70%", "9.375rem"],
+  ["52%", "44%", "56%", "4.5rem"],
+  ["40%", "34%", "66%", "5rem"],
 ] as const;
 
 /** The card while the map is read: the filter's shape, the heads, four rows' shapes. */
@@ -568,7 +608,7 @@ export function ProfileLoading() {
         <Sk className="nt-cog-sk-filter" height="2.75rem" radius="1.375rem" />
       </div>
       <Heads many />
-      {LOADING_ROWS.map(([name, tag, src]) => (
+      {LOADING_ROWS.map(([name, tag, src, trend]) => (
         <div key={name + src} className="nt-cog-ab" aria-hidden="true">
           <span className="nt-cog-ab-name">
             <span className="nt-cog-ab-n">
@@ -581,20 +621,19 @@ export function ProfileLoading() {
           <span className="nt-cog-ab-rest">
             <span className="nt-cog-ab-lvl">
               <span className="nt-cog-ab-lw">
-                <Sk width="5.25rem" height="0.8125rem" className="nt-cog-sk-lw" />
-                <Sk width="4rem" height="0.8125rem" className="nt-cog-sk-lw" />
+                <Sk width="5.25rem" height="0.875rem" className="nt-cog-sk-step" />
+                <Sk width={trend} height="1.375rem" radius="0.6875rem" />
               </span>
-              <Sk className="nt-cog-track" height="0.625rem" />
+              <span className="nt-cog-steps">
+                {STEPS.map(({ step }) => (
+                  <Sk key={step} className="nt-cog-seg" height="0.625rem" />
+                ))}
+              </span>
             </span>
-            <span className="nt-cog-ab-more">
-              <span className="nt-cog-ab-delta">
-                <Sk width="2.5rem" height="0.875rem" className="nt-cog-sk-delta" />
-              </span>
-              <span className="nt-cog-ab-src">
-                <Sk className="nt-cog-stack" height="0.5rem" />
-                <span className="nt-cog-src-l">
-                  <Sk width={src} height="0.75rem" className="nt-cog-sk-src" />
-                </span>
+            <span className="nt-cog-ab-src">
+              <Sk className="nt-cog-stack" height="0.5rem" />
+              <span className="nt-cog-src-l">
+                <Sk width={src} height="0.75rem" className="nt-cog-sk-src" />
               </span>
             </span>
           </span>

@@ -362,7 +362,7 @@ describe("an ability's window", () => {
     let window = await windowOf("Numbers and counting");
     expect(within(window).queryByRole("button", { name: /goal/ })).toBeNull();
     expect(window.querySelector(".nt-cog-ap-note")).toHaveTextContent(
-      "Confident already: a goal here would be reached at once",
+      "At “Mastery” already: a goal here would be reached at once",
     );
     await userEvent.keyboard("{Escape}");
     window = await windowOf("Language and speech");

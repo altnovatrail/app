@@ -121,7 +121,7 @@ describe("one profile's skills mastered of all", () => {
 
     const profile = profileOf(pairs(), null, null);
     // Strategy and Space have no task and no row, and their skills are still the map's.
-    expect(profile.gone).toEqual(["strategy", "space"]);
+    expect(profile.rows.map((row) => row.area)).not.toContain("strategy");
     expect([profile.mastered, profile.skills]).toEqual([map.mastered, map.graded]);
 
     const [tile] = portraitTiles(INDICATORS, map.graded, WORDS.en);

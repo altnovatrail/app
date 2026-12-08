@@ -1,5 +1,5 @@
 // The profile of abilities without the DOM: the pairs added up by their tasks and rounded half up,
-// the words at their thresholds, few data, a new ability, the one tag of a row, the rows' order,
+// the steps at their thresholds and the bar of them, few data, a new ability, the one tag of a row, the rows' order,
 // the filter's choice, the skills of an ability's sheet, and what its window offers for the goal.
 import {
   AbilityTrapSchema,
@@ -9,14 +9,16 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
+  barOf,
   chosenOf,
   goalChoice,
   halfUp,
-  levelWord,
   moduleTasks,
   PROFILE,
   profileOf,
+  STEPS,
   skillsOf,
+  stepOf,
   toggled,
 } from "./abilities.ts";
 import type { MapSkill } from "./goal.ts";
@@ -51,22 +53,111 @@ describe("the numbers", () => {
     expect(halfUp(5, 3)).toBe(2);
   });
 
-  it("words a level at 80, 65 and 50", () => {
-    expect([100, 80, 79, 65, 64, 50, 49, 0].map(levelWord)).toEqual([
-      "confident",
-      "confident",
+  it("steps a level at 80, 65 and 50", () => {
+    expect([100, 80, 79, 65, 64, 50, 49, 0].map(stepOf)).toEqual([
+      "mastery",
+      "mastery",
       "good",
       "good",
-      "developing",
-      "developing",
-      "shaping",
-      "shaping",
+      "foundation",
+      "foundation",
+      "beginning",
+      "beginning",
+    ]);
+    expect(STEPS.map((each) => [each.from, each.to])).toEqual([
+      [0, 50],
+      [50, 65],
+      [65, 80],
+      [80, 100],
     ]);
   });
 });
 
+describe("barOf", () => {
+  /** The segments rounded to a tenth of a percent, and the end. */
+  const bar = (level: number, start: number | null) => {
+    const { segments, end } = barOf(
+      profileOf(
+        [
+          pair({
+            area: "logic",
+            moduleId: A,
+            level,
+            taskCount: 30,
+            ...(start === null ? {} : { windowStartLevel: start }),
+            windowStartTaskCount: start === null ? 0 : 30,
+          }),
+        ],
+        null,
+        null,
+      ).rows[0] as Parameters<typeof barOf>[0],
+    );
+    return {
+      segments: segments.map(({ fill, end }) => [
+        Math.round(fill * 10) / 10,
+        Math.round(end * 10) / 10,
+      ]),
+      end,
+    };
+  };
+
+  it("fills each step by its own share, with no end for a new ability", () => {
+    expect(bar(33, null)).toEqual({
+      segments: [
+        [66, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ],
+      end: null,
+    });
+    expect(bar(90, null).segments).toEqual([
+      [100, 0],
+      [100, 0],
+      [100, 0],
+      [50, 0],
+    ]);
+  });
+
+  it("ends green from the level at the window's start to the level, across the steps", () => {
+    expect(bar(75, 64)).toEqual({
+      segments: [
+        [100, 0],
+        [93.3, 6.7],
+        [0, 66.7],
+        [0, 0],
+      ],
+      end: "up",
+    });
+  });
+
+  it("ends red from the level to the level at the window's start", () => {
+    expect(bar(52, 58)).toEqual({
+      segments: [
+        [100, 0],
+        [13.3, 40],
+        [0, 0],
+        [0, 0],
+      ],
+      end: "down",
+    });
+  });
+
+  it("draws no end for a change below 2", () => {
+    expect(bar(60, 59)).toEqual({
+      segments: [
+        [100, 0],
+        [66.7, 0],
+        [0, 0],
+        [0, 0],
+      ],
+      end: null,
+    });
+  });
+});
+
 describe("profileOf", () => {
-  it("adds up the modules chosen by their tasks: the level, its band, the window's start by its own tasks", () => {
+  it("adds up the modules chosen by their tasks: the level, the window's start by its own tasks", () => {
     const pairs = [
       pair({
         area: "logic",
@@ -97,13 +188,10 @@ describe("profileOf", () => {
       }),
     ];
     const [row] = profileOf(pairs, null, null).rows;
-    // (74·70 + 81·18) / 88 = 75.43; the band (70·70 + 70·18) / 88 = 70 and (78·70 + 92·18) / 88 =
-    // 80.86.
+    // (74·70 + 81·18) / 88 = 75.43, Good; 64 at the window's start, Foundation.
     expect(row).toMatchObject({
       area: "logic",
       level: 75,
-      low: 70,
-      high: 81,
       start: 64,
       tasks: 88,
       mastered: 8,
@@ -114,7 +202,7 @@ describe("profileOf", () => {
         { moduleId: A, tasks: 70, level: 74, pale: false },
         { moduleId: B, tasks: 18, level: 81, pale: false },
       ],
-      change: { kind: "moved", by: 11, gain: true },
+      change: { kind: "up", by: 11, newStep: true },
     });
   });
 
@@ -126,7 +214,6 @@ describe("profileOf", () => {
     ];
     const [row] = profileOf(pairs, null, null).rows;
     expect(row?.level).toBe(52);
-    expect(row?.low).toBe(52);
     expect(row?.tasks).toBe(20);
     expect(row?.parts.map((part) => [part.moduleId, part.level, part.pale])).toEqual([
       [A, 52, true],
@@ -136,7 +223,7 @@ describe("profileOf", () => {
     expect(row?.change).toEqual({ kind: "first" });
   });
 
-  it("takes an area with no task, or no level, in the modules chosen off the rows, named as gone", () => {
+  it("takes an area with no task, or no level, in the modules chosen off the rows, naming it nowhere", () => {
     const pairs = [
       steady("logic", A, 70, 30),
       pair({ area: "numbers", moduleId: A, taskCount: 0 }),
@@ -145,10 +232,8 @@ describe("profileOf", () => {
     ];
     const all = profileOf(pairs, null, null);
     expect(all.rows.map((row) => row.area)).toEqual(["logic", "strategy"]);
-    expect(all.gone).toEqual(["numbers", "space"]);
     const one = profileOf(pairs, [A], null);
     expect(one.rows.map((row) => row.area)).toEqual(["logic"]);
-    expect(one.gone).toEqual(["numbers", "space", "strategy"]);
     expect([one.tasks, one.all, one.chosen]).toEqual([30, false, [A]]);
   });
 
@@ -219,7 +304,7 @@ describe("profileOf", () => {
     expect(profileOf(pairs, null, "numbers").rows[0]?.tag).toBe("goal");
   });
 
-  it("tells a change below 2 as none, and greens one from 5", () => {
+  it("tells a change below 2 as none, a rise to another step as a new step", () => {
     const at = (start: number) =>
       profileOf(
         [
@@ -237,9 +322,11 @@ describe("profileOf", () => {
       ).rows[0]?.change;
     expect(at(59)).toEqual({ kind: "same" });
     expect(at(61)).toEqual({ kind: "same" });
-    expect(at(58)).toEqual({ kind: "moved", by: 2, gain: false });
-    expect(at(55)).toEqual({ kind: "moved", by: 5, gain: true });
-    expect(at(64)).toEqual({ kind: "moved", by: -4, gain: false });
+    expect(at(58)).toEqual({ kind: "up", by: 2, newStep: false });
+    expect(at(50)).toEqual({ kind: "up", by: 10, newStep: false });
+    expect(at(49)).toEqual({ kind: "up", by: 11, newStep: true });
+    expect(at(62)).toEqual({ kind: "down", by: 2 });
+    expect(at(70)).toEqual({ kind: "down", by: 10 });
   });
 
   it("picks the strongest by its level and the hardest by its misses over the modules, a tie to the first", () => {
@@ -375,7 +462,7 @@ describe("the goal's button of an ability's window", () => {
   });
 
   it("has no star from 80 with 20 tasks over every module, the goal ending at once", () => {
-    expect(of(80, 20)).toBe("confident");
+    expect(of(80, 20)).toBe("mastery");
     expect(of(79, 20)).toBe("set");
     expect(of(80, 19)).toBe("set");
   });
@@ -384,7 +471,7 @@ describe("the goal's button of an ability's window", () => {
     // Over A alone Logic is 90 on 19 tasks: few data. Over A and B, 20 tasks at 85.
     const pairs = [steady("logic", A, 90, 19), steady("logic", B, 0, 1)];
     expect(profileOf(pairs, [A], null).rows[0]?.tasks).toBe(19);
-    expect(goalChoice("logic", null, profileOf(pairs, null, null), left)).toBe("confident");
+    expect(goalChoice("logic", null, profileOf(pairs, null, null), left)).toBe("mastery");
   });
 
   it("has no star where the map has no skill of the ability left to learn", () => {
@@ -393,6 +480,6 @@ describe("the goal's button of an ability's window", () => {
   });
 });
 
-it("keeps the thresholds the profile words its levels by", () => {
-  expect(PROFILE).toMatchObject({ confident: 80, good: 65, developing: 50, fewTasks: 20 });
+it("keeps the thresholds the profile steps its levels by", () => {
+  expect(PROFILE).toMatchObject({ mastery: 80, good: 65, foundation: 50, fewTasks: 20, change: 2 });
 });

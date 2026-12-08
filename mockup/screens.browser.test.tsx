@@ -3348,15 +3348,15 @@ function cogGoal(device: Device, chips: boolean, busy = false): Region[] {
 
 /**
  * The profile of abilities on Skills: its card, the filter's button where there are two modules or
- * more, the heads, the first row and its parts, the last row, and the line under the rows where the
- * modules chosen leave an area out. While it is read, the shapes of the filter and of the rows. The
- * phone has no heads.
+ * more, the heads, the first row and its parts — its name, tag, step, chip of the month, four steps
+ * and, but on the phone, modules —, and the last row. While it is read, the shapes of the filter and
+ * of the rows. The phone has no heads.
  */
 function cogProfile(
   device: Device,
-  options: { readonly busy?: boolean; readonly filter?: boolean; readonly gone?: boolean } = {},
+  options: { readonly busy?: boolean; readonly filter?: boolean } = {},
 ): Region[] {
-  const { busy = false, filter = true, gone = false } = options;
+  const { busy = false, filter = true } = options;
   const heads: Region[] =
     device === "phone"
       ? []
@@ -3421,36 +3421,36 @@ function cogProfile(
       followsText: "start",
     },
     {
-      name: "the first row's bar",
-      mockup: { css: "button.cm-ab .cm-track >> nth=0" },
-      app: { css: "button.nt-cog-ab .nt-cog-track >> nth=0" },
-    },
-    {
-      name: "the first row's change",
-      mockup: { css: "button.cm-ab .cm-ab-delta >> nth=0" },
-      app: { css: "button.nt-cog-ab .nt-cog-ab-delta >> nth=0" },
+      name: "the first row's step",
+      mockup: { css: "button.cm-ab .cm-step >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-step >> nth=0" },
       followsText: "start",
     },
     {
-      name: "the first row's modules",
-      mockup: { css: "button.cm-ab .cm-ab-src >> nth=0" },
-      app: { css: "button.nt-cog-ab .nt-cog-ab-src >> nth=0" },
+      name: "the first row's chip of the month",
+      mockup: { css: "button.cm-ab .cm-trend >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-trend >> nth=0" },
+      followsText: "end",
     },
+    {
+      name: "the first row's four steps",
+      mockup: { css: "button.cm-ab .cm-steps >> nth=0" },
+      app: { css: "button.nt-cog-ab .nt-cog-steps >> nth=0" },
+    },
+    ...(device === "phone"
+      ? []
+      : [
+          {
+            name: "the first row's modules",
+            mockup: { css: "button.cm-ab .cm-ab-src >> nth=0" },
+            app: { css: "button.nt-cog-ab .nt-cog-ab-src >> nth=0" },
+          },
+        ]),
     {
       name: "the last row",
       mockup: { css: "button.cm-ab >> nth=-1" },
       app: { css: "button.nt-cog-ab >> nth=-1" },
     },
-    ...(gone
-      ? [
-          {
-            name: "the areas left out",
-            mockup: { css: ".cm-gone" },
-            app: { css: ".nt-cog-gone" },
-            followsText: "start" as const,
-          },
-        ]
-      : []),
   ];
 }
 
@@ -4452,9 +4452,14 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     draw: cognitiveMap(4),
     settle: async () => {
       await filterChosen("Visual geometry", "Algorithmics");
-      await screen.findByText("No tasks in the chosen modules: Numbers and counting.");
+      // Numbers and counting has no task in them: its row goes, and nothing names it.
+      await waitFor(() =>
+        expect(document.querySelector(".nt-cog-prof")).not.toHaveTextContent(
+          "Numbers and counting",
+        ),
+      );
     },
-    regions: [...cogProfile(device, { gone: true }), ...FILTER_LIST],
+    regions: [...cogProfile(device), ...FILTER_LIST],
   },
   {
     state: "cog-filter-one",
