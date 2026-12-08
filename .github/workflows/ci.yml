@@ -18,17 +18,17 @@ concurrency:
 jobs:
   secrets:
     name: Secrets
-    uses: altnovatrail/.github/.github/workflows/secrets.yml@715094abb7c5d6dbcfa37f374ded17621d1288d5 # v0.1.36
+    uses: altnovatrail/.github/.github/workflows/secrets.yml@af2e166dac9b32c0b7bbe0050a19a2840ef07e2f # v0.1.37
 
   # A pull request's commits are what it checks; a push to main has been checked as one.
   dco:
     name: DCO
     if: github.event_name == 'pull_request'
-    uses: altnovatrail/.github/.github/workflows/dco.yml@715094abb7c5d6dbcfa37f374ded17621d1288d5 # v0.1.36
+    uses: altnovatrail/.github/.github/workflows/dco.yml@af2e166dac9b32c0b7bbe0050a19a2840ef07e2f # v0.1.37
 
   documents:
     name: Documents
-    uses: altnovatrail/.github/.github/workflows/documents.yml@715094abb7c5d6dbcfa37f374ded17621d1288d5 # v0.1.36
+    uses: altnovatrail/.github/.github/workflows/documents.yml@af2e166dac9b32c0b7bbe0050a19a2840ef07e2f # v0.1.37
 
   # The app's TypeScript code, by its own ci- recipes, and the coverage of its tests, which the
   # shared workflow sends to Codecov. lint, vuln and licenses run in the stage
@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: altnovatrail/.github/.github/workflows/typescript.yml@715094abb7c5d6dbcfa37f374ded17621d1288d5 # v0.1.36
+    uses: altnovatrail/.github/.github/workflows/typescript.yml@af2e166dac9b32c0b7bbe0050a19a2840ef07e2f # v0.1.37
     with:
       engines: true
 
@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
 
       - name: Toolchain image
-        uses: altnovatrail/.github/.github/actions/toolchain@715094abb7c5d6dbcfa37f374ded17621d1288d5 # v0.1.36
+        uses: altnovatrail/.github/.github/actions/toolchain@af2e166dac9b32c0b7bbe0050a19a2840ef07e2f # v0.1.37
         with:
           check: mockup
 
