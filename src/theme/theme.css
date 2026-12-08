@@ -93,6 +93,10 @@
   --nt-tasks-tint: #f0f8f2;
   --nt-not-yet: #c93400;
   --nt-error: #c93400;
+  /* An ability's level on Skills: the track of a step, and the bar's end of the month on it. */
+  --nt-cog-track: #e8e8ed;
+  --nt-cog-up: #248a3d;
+  --nt-cog-down: #d70015;
   --nt-hint: rgba(255, 204, 0, 0.2);
   --nt-hint-text: #9a5b00;
   --nt-next: #a85a00;
@@ -10100,7 +10104,7 @@ button.nt-cog-ab:focus-visible {
   min-inline-size: 0;
   block-size: 0.625rem;
   border-radius: 0.3125rem;
-  background: #e8e8ed;
+  background: var(--nt-cog-track);
   overflow: hidden;
 }
 .nt-cog-seg > span {
@@ -10113,10 +10117,10 @@ button.nt-cog-ab:focus-visible {
 }
 /* The month's end, each 3:1 on the track: green after a rise, red after a fall. */
 [data-end="up"] {
-  --nt-cog-end: #248a3d;
+  --nt-cog-end: var(--nt-cog-up);
 }
 [data-end="down"] {
-  --nt-cog-end: #d70015;
+  --nt-cog-end: var(--nt-cog-down);
 }
 .nt-cog-seg-e {
   background: var(--nt-cog-end);

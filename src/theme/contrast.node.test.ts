@@ -52,6 +52,8 @@ const GROUPS: readonly [number, string, string][] = [
   // The edge of a field against its own fill, white; the segments of a module's bar and the
   // legend's swatches, on a card.
   [EDGE, "edge state-mastered state-review state-progress state-ready state-locked", "card"],
+  // An ability's level: the bar's green or red end of the month, on the track of its step.
+  [EDGE, "cog-up cog-down", "cog-track"],
   // A button's icon alone, grey or in the accent, under the pointer's wash; a switch that is
   // on, the accent on its tint, on a card and on the tutor's panel.
   [EDGE, "text-muted accent", "grey-08/card grey-08/page"],
