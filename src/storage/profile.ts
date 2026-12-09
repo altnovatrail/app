@@ -281,6 +281,8 @@ export interface LessonState {
   readonly place: number;
   /** How far each worked example's demo is open, by its segment. */
   readonly demo: Readonly<Record<number, DemoState>>;
+  /** Of a lesson that goes by stages: the furthest stop of its way reached, from 0. */
+  readonly walk?: { readonly stop: number };
   readonly changedAt: number;
 }
 

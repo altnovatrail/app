@@ -37,7 +37,7 @@ import {
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -98,6 +98,7 @@ import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
+import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
 import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
 import {
@@ -289,6 +290,109 @@ function lessonEnd() {
     </ApiProvider>,
   );
 }
+
+/**
+ * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
+ * that its cards did not load, and Pip, "my pick", the count of the box and "Call a grown-up" are
+ * still to come (Д65).
+ */
+const SIGNS_UNTIL = "the lesson by stages without its widget, Pip and the box's count (Д65)";
+
+/** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
+function signs(setup: WalkSetup = {}) {
+  return () => inLanguage(walkFixture(setup).element);
+}
+
+/** The lesson on signs drawn: its title, and the tutor's panel with its first words. */
+async function signsShown() {
+  await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+  await within(screen.getByRole("complementary", { name: "Tutor" })).findByRole("button", {
+    name: /^(Next|Check|Put it in the box)$/,
+  });
+}
+
+/** A stage of the lesson on signs opened from the line under its title. */
+async function signsStage(name: string) {
+  await signsShown();
+  await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
+  const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
+  await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d? ?${name}`) }));
+}
+
+/** The panel's main button pressed. */
+async function signsPress(name: string) {
+  const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
+  await userEvent.click(await panel.findByRole("button", { name }));
+}
+
+/** Key's first step checked, the element's verdict on its marks as `verdict` says. */
+async function signsKey(verdict: MarksVerdict) {
+  await signsStage("Key");
+  await waitFor(() =>
+    expect(
+      (document.querySelector("novatrail-canvas") as CanvasElement | null)?.paper?.source,
+    ).toBe("lesson"),
+  );
+  vi.spyOn(
+    document.querySelector("novatrail-canvas") as CanvasElement,
+    "checkMarks",
+  ).mockReturnValue(verdict);
+  await signsPress("Check");
+}
+
+/** The Box put in, to the technique's card; to the end too where `end`. */
+async function signsBoxed(end: boolean) {
+  await signsStage("Box");
+  await signsPress("Next");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
+  );
+  await signsPress("Put it in the box");
+  await screen.findByRole("heading", { level: 2, name: "Tick them off" });
+  if (!end) return;
+  await signsPress("Next");
+  await screen.findByRole("heading", { level: 2, name: "Lesson complete" });
+}
+
+/** The regions of the lesson on signs: its bar, the sheet and the tutor's panel. */
+const SIGNS_REGIONS: readonly Region[] = [
+  {
+    name: "the stages of the lesson, under its title",
+    mockup: { css: 'button[aria-label^="The stages of the lesson"]' },
+    app: { css: 'button[aria-label^="The stages of the lesson"]' },
+    followsText: "start",
+  },
+  {
+    name: "the sheet",
+    mockup: { css: '[data-sheet="1"]' },
+    app: { css: ".nt-walk-sheet" },
+  },
+  {
+    name: "the verdict",
+    mockup: { css: '[role="status"]' },
+    app: { css: ".nt-walk-verdict" },
+  },
+];
+
+/** The regions of the lesson's end: its heading and the two pop-overs' buttons. */
+const SIGNS_END: readonly Region[] = [
+  {
+    name: "Lesson complete",
+    mockup: { css: ':text-is("Lesson complete")' },
+    app: { css: "#nt-walk-end-title" },
+    followsText: "centre",
+  },
+  {
+    name: "Techniques",
+    mockup: { role: "button", name: "Techniques" },
+    app: { role: "button", name: "Techniques" },
+  },
+  {
+    name: "For the grown-up",
+    mockup: { role: "button", name: "For the grown-up" },
+    app: { role: "button", name: "For the grown-up" },
+  },
+];
 
 /** The element's own buttons drawn, its shadow tree holding the toolbar. */
 async function canvasDrawn() {
@@ -2305,6 +2409,65 @@ function homeCourse() {
           }
         />
       }
+    />,
+  );
+}
+
+/**
+ * Home with the course on grade 1 once its lessons are open, as where a widgets' domain is set:
+ * its lesson Find it by its signs, begun, and the grade's other lessons in its squares by tier.
+ */
+function homeCourseSigns() {
+  vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:5174");
+  const first = COURSE_MODULES[0] as ModuleCard;
+  const id = (name: string) => `${first.moduleId}/lesson/${name}`;
+  const grade1: ModuleCard = {
+    ...first,
+    lesson: {
+      ...(first.lesson as NonNullable<ModuleCard["lesson"]>),
+      lesson: id("attributes"),
+      title: "Find it by its signs",
+      step: 2,
+      segments: 9,
+      passed: 1,
+      lessons: 4,
+      squares: [
+        {
+          lesson: id("counting"),
+          title: "Counting in order",
+          state: "passed",
+          tier: 1,
+          step: 1,
+          segments: 3,
+        },
+        {
+          lesson: id("attributes"),
+          title: "Find it by its signs",
+          state: "begun",
+          tier: 1,
+          step: 2,
+          segments: 9,
+        },
+        { lesson: id("patterns"), title: "Patterns", state: "new", tier: 2, step: 1, segments: 4 },
+        {
+          lesson: id("logic"),
+          title: "First logic puzzles",
+          state: "new",
+          tier: 2,
+          step: 1,
+          segments: 4,
+        },
+      ],
+    },
+  };
+  return framed(
+    "home",
+    <HomeScreen
+      connected={[grade1, ...COURSE_CONNECTED.slice(1), ...MODULES]}
+      courses={[COURSE]}
+      grades={new Map([[COURSE_ID, 1]])}
+      onGrade={() => {}}
+      onFile={() => {}}
     />,
   );
 }
@@ -6304,10 +6467,126 @@ const SCREENS: readonly Compared[] = [
     regions: [...LESSON_BAR, ...exampleRow(device, true)],
   })),
   { state: "lesson-end", draw: lessonEnd, regions: LESSON_END },
+  {
+    state: "home-course-signs",
+    until: SIGNS_UNTIL,
+    draw: homeCourseSigns,
+    settle: () =>
+      userEvent.click(
+        within(
+          within(document.querySelector(".nt-subject") as HTMLElement).getByRole("group", {
+            name: "What the squares show",
+          }),
+        ).getByRole("button", {
+          name: "Lessons",
+        }),
+      ),
+    regions: [
+      {
+        name: "the course's card",
+        mockup: { css: ".nt-subject:first-child" },
+        app: { css: ".nt-subject:first-child" },
+      },
+    ],
+  },
+  {
+    state: "signs-riddle",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: signsShown,
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-stages",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: async () => {
+      await signsShown();
+      await userEvent.click(
+        screen.getByRole("button", { name: /^The stages of the lesson: now / }),
+      );
+    },
+    regions: [
+      ...SIGNS_REGIONS.slice(0, 1),
+      {
+        name: "the pop-over of the stages",
+        mockup: { role: "dialog", name: "The stages of the lesson" },
+        app: { role: "dialog", name: "The stages of the lesson" },
+      },
+    ],
+  },
+  {
+    state: "signs-empty",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: () => signsKey({ verdict: "empty" }),
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-key-1-right",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: () => signsKey({ verdict: "right" }),
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-box-card",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5] }),
+    settle: () => signsBoxed(false),
+    regions: [
+      {
+        name: "the technique's title",
+        mockup: { css: ':text-is("Tick them off")' },
+        app: { css: "#nt-technique-title" },
+        followsText: "start",
+      },
+    ],
+  },
+  {
+    state: "signs-end",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5] }),
+    settle: () => signsBoxed(true),
+    regions: SIGNS_END,
+  },
+  {
+    state: "signs-end-techniques",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5] }),
+    settle: async () => {
+      await signsBoxed(true);
+      await userEvent.click(screen.getByRole("button", { name: "Techniques" }));
+    },
+    regions: [
+      {
+        name: "the pop-over of the techniques",
+        mockup: { role: "dialog", name: "Techniques" },
+        app: { role: "dialog", name: "Techniques" },
+      },
+    ],
+  },
+  {
+    state: "signs-end-adult",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5] }),
+    settle: async () => {
+      await signsBoxed(true);
+      await userEvent.click(screen.getByRole("button", { name: "For the grown-up" }));
+    },
+    regions: [
+      {
+        name: "the grown-up's card",
+        mockup: { role: "dialog", name: "For the grown-up" },
+        app: { role: "dialog", name: "For the grown-up" },
+      },
+    ],
+  },
 ];
 
 afterEach(() => {
   window.location.hash = "";
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   for (const letGo of heldWritings.splice(0)) letGo();
 });

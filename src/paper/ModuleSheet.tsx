@@ -12,9 +12,9 @@
 // with a rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas";
+import type { HistoryChangeEvent, HistoryEvent, Widget } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
@@ -64,6 +64,21 @@ export interface Opened {
   readonly essay?: { readonly submissions: number };
   /** How it began, where this device began it. */
   readonly origin?: AttemptOrigin;
+  /** The widget of a task on a widget, served from the widgets' domain, and whether it takes the pointers. */
+  readonly widget?: { readonly widget: Widget; readonly active: boolean };
+}
+
+/**
+ * A task of a lesson's stage of practice: Back leads to the lesson, the pill says which task of the
+ * stage it is, and once it is solved Next goes on with the lesson, not to the engine's next task.
+ */
+export interface LessonSide {
+  readonly onBack: () => void;
+  readonly onNext: () => void;
+  readonly pill: ReactNode;
+  /** The lesson's title, and its heading in the top bar. */
+  readonly title: string;
+  readonly heading: ReactNode;
 }
 
 /** The one task of the sheet, by the key the screen of solving knows it by. */
@@ -79,6 +94,7 @@ export function ModuleSheet({
   device,
   opened,
   onAttempt,
+  lesson,
 }: {
   readonly profileId: string;
   readonly attemptId: string;
@@ -87,6 +103,8 @@ export function ModuleSheet({
   readonly opened: Opened;
   /** The learner's open attempt changed: one begun anew on this sheet, `inPlace`, stays on it. */
   readonly onAttempt: (attemptId: string | undefined, inPlace?: true) => void;
+  /** The lesson whose task it is, if it is one. */
+  readonly lesson?: LessonSide | undefined;
 }) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -324,23 +342,31 @@ export function ModuleSheet({
       begun={begun}
       onKeep={keep}
       onRenew={renew}
-      onHome={() => navigate(origin?.map === true ? COGNITIVE_MAP : HOME)}
+      onHome={lesson?.onBack ?? (() => navigate(origin?.map === true ? COGNITIVE_MAP : HOME))}
       onHistory={onHistory}
       module={{
         task,
-        ...(origin?.map === true ? { back: "map" as const } : {}),
+        ...(lesson !== undefined
+          ? { back: "lesson" as const, nextCaption: "lesson.next" as const }
+          : origin?.map === true
+            ? { back: "map" as const }
+            : {}),
+        ...(opened.widget === undefined ? {} : { widget: opened.widget }),
         ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,
         statementWidth: opened.statementWidth,
-        pill: <SkillPill card={card} onTaskSkill={onTaskSkill} />,
+        pill: lesson?.pill ?? <SkillPill card={card} onTaskSkill={onTaskSkill} />,
+        ...(lesson === undefined
+          ? {}
+          : { lessonHead: { title: lesson.title, heading: lesson.heading } }),
         essay: opened.essay,
         onSolved: solved,
-        onNext,
-        nexting,
-        nextNote,
+        onNext: lesson?.onNext ?? onNext,
+        nexting: lesson === undefined && nexting,
+        nextNote: lesson === undefined ? nextNote : undefined,
       }}
     />
   );

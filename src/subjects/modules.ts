@@ -93,6 +93,19 @@ export interface LessonTile {
   /** How many of the module's lessons are passed, and how many it has: the tile's ring. */
   readonly passed: number;
   readonly lessons: number;
+  /** Each of the module's lessons as a square, in the order `ListLessons` gives them. */
+  readonly squares?: readonly LessonSquare[];
+}
+
+/** A lesson of a module as its square on the card: its state, its tier and its step. */
+export interface LessonSquare {
+  readonly lesson: string;
+  readonly title: string;
+  readonly state: "passed" | "begun" | "new";
+  /** Its tier in the skill graph, from 1; 0 when no skill of it has a tier. */
+  readonly tier: number;
+  readonly step: number;
+  readonly segments: number;
 }
 
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */

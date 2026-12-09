@@ -34,6 +34,8 @@ import { addProfile, type LessonState, openProfile, type Profile } from "../stor
 import { ModuleTile } from "../subjects/ModuleTile.tsx";
 import { Example } from "./Example.tsx";
 import { Explanation } from "./Explanation.tsx";
+import { Walk } from "./interactive/Walk.tsx";
+import { walks } from "./interactive/walk.ts";
 import type { LessonOpen, RunRef } from "./LessonContext.tsx";
 import { LessonNext } from "./LessonNext.tsx";
 import { ContinueButton, LessonLoading, LessonScreen } from "./LessonScreen.tsx";
@@ -41,7 +43,7 @@ import { type Course, continueFrom, firstOpenTask, mayContinue, openingPlace } f
 import { demoOf, endChoiceOf, endedOf, endKey, fullId, kindOf, moduleOf, runEndOf } from "./run.ts";
 
 /** What the player has read of the run. */
-interface Opened {
+export interface Opened {
   readonly runId: string;
   readonly lesson: open.Lesson;
   readonly digest: string;
@@ -51,6 +53,8 @@ interface Opened {
   readonly profile: Profile | undefined;
   readonly kept: LessonState | undefined;
   readonly ended: readonly number[];
+  /** The attempt of a task segment the run has open, and its segment. */
+  readonly openAttempt?: { readonly attemptId: string; readonly segment: number };
 }
 
 type Read =
@@ -66,6 +70,8 @@ export interface LessonProps {
   readonly profileId: string;
   readonly open: LessonOpen;
   readonly device: Device;
+  /** Whether the learner is of the category `adult`: a task of the lesson's practice is theirs. */
+  readonly adult?: boolean;
   /** api gave the run: it is open. */
   readonly onBegan: (run: RunRef) => void;
   /** The run ended, by whatever reason. */
@@ -164,6 +170,14 @@ export function Lesson(props: LessonProps) {
         profile,
         kept,
         ended: run.endedSegments,
+        ...(run.openAttempt?.segment === undefined
+          ? {}
+          : {
+              openAttempt: {
+                attemptId: run.openAttempt.attemptId,
+                segment: run.openAttempt.segment.segment,
+              },
+            }),
       };
     }
   }, [api, holder, views, device, profileId, what, attempt]);
@@ -192,6 +206,18 @@ export function Lesson(props: LessonProps) {
             choice={read.choice}
           />
         }
+      />
+    );
+  }
+  if (walks(read.opened.lesson)) {
+    return (
+      <Walk
+        key={read.opened.runId}
+        profileId={profileId}
+        adult={props.adult ?? false}
+        device={device}
+        opened={read.opened}
+        onEnded={onEnded}
       />
     );
   }

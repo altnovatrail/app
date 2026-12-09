@@ -18,6 +18,7 @@ export const KIND_KEYS = {
   explanation: "lesson.explanation",
   example: "lesson.example",
   task: "lesson.task",
+  interactive: "lesson.interactive",
 } as const satisfies Record<Kind, string>;
 
 /** The line of the screen when a row that does not open is pressed, by why. */

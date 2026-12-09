@@ -7,6 +7,7 @@
 // number, the next one ringed.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import type { LessonSquare } from "./modules.ts";
 import { type DotTier, doneOf, type SkillStatus } from "./states.ts";
 
 /** The shut lock under the icons of a locked skill and of one ready to start, in a 12 × 12 box. */
@@ -33,6 +34,20 @@ const ICONS: Partial<Record<SkillStatus | "solved", { d: string; fill?: string; 
     "feedback-by-criteria": { d: "M2.4 2.8h7.2v5H5.4L3.4 9.4V7.8h-1z", width: 1.3 },
   };
 
+/** The icons of a lesson's square, by its state: passed, begun and not begun. */
+const LESSON_ICONS: Record<string, { d: string; fill?: string; width: number }> = {
+  "lesson-passed": TICK,
+  "lesson-begun": {
+    d: "M9.6 6a3.6 3.6 0 1 1-7.2 0a3.6 3.6 0 1 1 7.2 0",
+    fill: "M6 2.4a3.6 3.6 0 0 1 0 7.2z",
+    width: 1.4,
+  },
+  "lesson-new": {
+    d: "M6 3.4C4.9 2.6 3.5 2.4 2.2 2.6v6.2c1.3-.2 2.7 0 3.8.8 1.1-.8 2.5-1 3.8-.8V2.6C8.5 2.4 7.1 2.6 6 3.4zM6 3.4v6.2",
+    width: 1.2,
+  },
+};
+
 /**
  * A cell: its state's fill and icon, or else its label, as a task's number; `n` is its place, which
  * its pop-over reads under the pointer, and `next` rings the next task.
@@ -48,7 +63,7 @@ export function Cell({
   readonly label?: string;
   readonly next?: boolean;
 }) {
-  const icon = ICONS[status as SkillStatus];
+  const icon = ICONS[status as SkillStatus] ?? LESSON_ICONS[status];
   return (
     <i
       className="nt-cell"
@@ -165,6 +180,70 @@ export function SkillCells({
           </span>
         ),
       )}
+    </span>
+  );
+}
+
+/** A tier's name and its count of lessons passed, as a tier of skills names its count mastered. */
+function LessonTierName({
+  name,
+  done,
+  all,
+}: {
+  readonly name: string;
+  readonly done: number;
+  readonly all: number;
+}) {
+  return (
+    <span className="nt-cells-name">
+      <span>{name}</span>
+      <span className="nt-cells-count">
+        <b>{done}</b>/{all}
+      </span>
+    </span>
+  );
+}
+
+/** A tier of a module's lessons: its name and its squares, each with its place among all. */
+export interface LessonTier {
+  /** Its number on the skill map, 0 for the lessons with no tier. */
+  readonly tier: number;
+  readonly name: string;
+  readonly squares: readonly { readonly square: LessonSquare; readonly n: number }[];
+}
+
+/**
+ * The squares of a module's lessons by the tiers of the skill map, in the order of the lessons,
+ * each tier named with how many of its lessons are passed: one passed graphite with a tick, one
+ * begun white in a graphite frame with half a circle, one not begun white in a grey frame with a
+ * book, and the lesson of the tile ringed as next.
+ */
+export function LessonCells({
+  tiers,
+  next,
+  onPoint,
+}: {
+  readonly tiers: readonly LessonTier[];
+  /** The place of the lesson of the tile. */
+  readonly next: number;
+  readonly onPoint?: (event: Pointed) => void;
+}) {
+  return (
+    <span className="nt-cells" data-layout="rows" onPointerMove={onPoint} onPointerDown={onPoint}>
+      {tiers.map((tier) => (
+        <span key={tier.tier} className="nt-cells-tier">
+          <LessonTierName
+            name={tier.name}
+            done={tier.squares.filter(({ square }) => square.state === "passed").length}
+            all={tier.squares.length}
+          />
+          <span className="nt-cells-row">
+            {tier.squares.map(({ square, n }) => (
+              <Cell key={square.lesson} status={`lesson-${square.state}`} n={n} next={n === next} />
+            ))}
+          </span>
+        </span>
+      ))}
     </span>
   );
 }

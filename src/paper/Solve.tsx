@@ -65,6 +65,7 @@ import type {
   PaperTask,
   TracingChangeEvent,
   TracingReading,
+  Widget,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -87,6 +88,7 @@ import { failureText, outcomeText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
+import { LearnerMenu } from "../app/LearnerMenu.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { Screen } from "../app/Screen.tsx";
@@ -231,12 +233,25 @@ export interface ModuleSide {
   readonly catalog: open.Techniques | undefined;
   /** The width its statement is drawn at, px; the device's if none. */
   readonly statementWidth?: number | undefined;
-  /** Back leads to the cognitive map, which began it, not Home. */
-  readonly back?: "map";
+  /** Back leads to the cognitive map, which began it, or to the lesson it is a task of, not Home. */
+  readonly back?: "map" | "lesson";
+  /**
+   * The widget its statement stands on, a task on a widget, in one panel of its tracing paper;
+   * `active` where its answer is the widget's state, so that every pointer over the panel is the
+   * widget's: otherwise the pen marks the sheet over it.
+   */
+  readonly widget?: { readonly widget: Widget; readonly active: boolean } | undefined;
+  /** The words of its button after it is solved: "Next" in a lesson; "Next task" otherwise. */
+  readonly nextCaption?: "next.task" | "lesson.next";
   /** The goal for the tutor it leads to, "To the goal · Logic and reasoning" (origin.ts). */
   readonly goalSign?: string;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;
+  /**
+   * The lesson whose task it is: its title, and its heading in the top bar's pill, with `pill` under
+   * it and the profile's menu at the bar's end, as on the lesson's other steps.
+   */
+  readonly lessonHead?: { readonly title: string; readonly heading: ReactNode } | undefined;
   /** Its attempt closed correct: what api said comes next. */
   readonly onSolved: (next: Next | undefined) => void;
   /** Next task, the engine's in the task skill, once the task is solved. */
@@ -1535,15 +1550,25 @@ export function Solve({
       title={
         module === undefined
           ? nameOf(task)
-          : [words.text("paper.module-task"), module.goalSign].filter(Boolean).join(" · ")
+          : (module.lessonHead?.title ??
+            [words.text("paper.module-task"), module.goalSign].filter(Boolean).join(" · "))
       }
+      {...(module?.lessonHead === undefined
+        ? { unseen: true }
+        : { heading: module.lessonHead.heading })}
       layout="task"
-      unseen
       bar={{
+        ...(module?.lessonHead === undefined ? {} : { under: module.pill }),
         back: (
           <IconButton
             value="back"
-            caption={module?.back === "map" ? "task.map" : "task.home"}
+            caption={
+              module?.back === "map"
+                ? "task.map"
+                : module?.back === "lesson"
+                  ? "lesson.leave"
+                  : "task.home"
+            }
             onClick={onHome}
           />
         ),
@@ -1563,6 +1588,8 @@ export function Solve({
                   onClick={() => go(after)}
                 />
               </div>
+            ) : module.lessonHead !== undefined ? (
+              <LearnerMenu />
             ) : (
               <div className="nt-solve-nav nt-glass">{module.pill}</div>
             )}
@@ -1592,6 +1619,9 @@ export function Solve({
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
+            {...(module?.widget === undefined
+              ? {}
+              : { widget: module.widget.widget, widgetActive: module.widget.active })}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}
             ontracingread={recognise}
@@ -1745,7 +1775,7 @@ export function Solve({
             <BarButton
               icon="continue"
               iconLast
-              caption={words.text("next.task")}
+              caption={words.text(module?.nextCaption ?? "next.task")}
               className="nt-check-button nt-row-next"
               disabled={pending || module?.nexting === true}
               onClick={onward}

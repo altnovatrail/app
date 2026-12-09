@@ -3,8 +3,10 @@
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   CheckPackagesResponseSchema,
+  GetClassesResponseSchema,
   GetExamplesResponseSchema,
   GetManifestResponseSchema,
+  GetMemoResponseSchema,
   GetSkillExamplesResponseSchema,
   GetSkillGraphResponseSchema,
   GetSolvingStepsResponseSchema,
@@ -96,7 +98,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.6"]);
+    expect(FORMATS).toEqual(["0.6", "0.7"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -118,6 +120,14 @@ describe("OpenViews", () => {
           calls.push("steps");
           return create(GetSolvingStepsResponseSchema, { solvingSteps: view({ steps: [] }) });
         },
+        getClasses() {
+          calls.push("classes");
+          return create(GetClassesResponseSchema, { classes: view({ classes: {} }, "0.7") });
+        },
+        getMemo() {
+          calls.push("memo");
+          return create(GetMemoResponseSchema, {});
+        },
       }),
     );
     expect(await views.get(D1, "skill-graph")).toEqual({
@@ -131,7 +141,9 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "skill-graph")).toMatchObject({
       skillTiers: { "counting-gaps": 0 },
     });
-    expect(calls).toEqual(["graph", "techniques", "steps"]);
+    expect(await views.get(D1, "classes")).toEqual({ view: { classes: {} }, skillTiers: {} });
+    expect(await views.get(D1, "memo")).toBeUndefined();
+    expect(calls).toEqual(["graph", "techniques", "steps", "classes", "memo"]);
   });
 
   it("offers a reload for a version of the format the build does not read, and keeps nothing of it", async () => {

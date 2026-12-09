@@ -11,13 +11,14 @@ import type { DemoState } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { Failure } from "../api/failure.ts";
 
-/** The kind of a segment: exactly one of the three the format knows. */
-export type Kind = "explanation" | "example" | "task";
+/** The kind of a segment: exactly one of the four the format knows. */
+export type Kind = "explanation" | "example" | "task" | "interactive";
 
 /** A segment's kind; a segment of a kind this build does not know reads as an explanation. */
 export function kindOf(segment: open.Segment): Kind {
   if (segment.worked_example !== undefined) return "example";
   if (segment.task !== undefined) return "task";
+  if (segment.interactive !== undefined) return "interactive";
   return "explanation";
 }
 

@@ -258,7 +258,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       drawn.getContext("2d").fillRect(0, 0, 2, 2);
       const picture = await drawn.convertToBlob({ type: "image/png" });
       sheet.manifest = {
-        module_format_version: "0.6",
+        module_format_version: "0.7",
         id: "example/probe",
         version: "1.0.0",
         title: "Probe",
@@ -411,7 +411,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       });
       const manifest = new TextEncoder().encode(
         JSON.stringify({
-          module_format_version: "0.6",
+          module_format_version: "0.7",
           id: "novatrail/olympiad-math",
           version: "1.2.0",
           title: "Olympiad maths",
@@ -423,7 +423,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
         `${ORIGIN}/novatrail.api.v1.PackageService/GetManifest?**`,
         async (route) => {
           const answer = create(GetManifestResponseSchema, {
-            manifest: { json: manifest, moduleFormatVersion: "0.6" },
+            manifest: { json: manifest, moduleFormatVersion: "0.7" },
           });
           await route.fulfill({
             contentType: "application/proto",
@@ -490,7 +490,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       };
       map.tiers = { counting: 1, halves: 2 };
       map.manifest = {
-        module_format_version: "0.6",
+        module_format_version: "0.7",
         id: "example/probe",
         version: "1.0.0",
         title: "Probe",

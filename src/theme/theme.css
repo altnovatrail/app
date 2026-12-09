@@ -3508,6 +3508,24 @@ span.nt-lessons-row {
 .nt-cell[data-state="not-yet"] {
   color: #3a3a3c;
 }
+/*
+ * A lesson's square: passed graphite with a tick, begun white in a graphite frame with half a circle,
+ * not begun white in a grey frame with a book.
+ */
+.nt-cell[data-state="lesson-passed"] {
+  background: #3a3a3c;
+  color: #fff;
+}
+.nt-cell[data-state="lesson-begun"] {
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1.5px #3a3a3c;
+  color: #3a3a3c;
+}
+.nt-cell[data-state="lesson-new"] {
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1px #c7c7cc;
+  color: #8e8e93;
+}
 .nt-cell[data-next] {
   box-shadow: inset 0 0 0 2px var(--nt-accent);
 }
@@ -12259,5 +12277,483 @@ button.nt-letter-wrong::after {
   }
   .nt-cog-mark > .nt-cog-dot {
     border: 1px solid CanvasText;
+  }
+}
+/*
+ * A lesson that goes by stages (the mockup's `signs-*`): under its title in the bar the stage's line
+ * and a dot of 6 for each stage — 22 wide for the one shown, green for one passed —; its pop-over a
+ * row of 52 for each stage, its number in a circle of 28, its name at 15 semibold, what it asks at
+ * 12.5 and its minutes at its end. In the panel the step's line — "Step 2 of 4", a bar of 22 × 5 a
+ * step and the role's chip, the trap's on orange —, the verdict's card of radius 14 in its colours,
+ * the options of a fork, Hint on yellow and the primary button of 52, filling the foot. In place of
+ * the sheet, the technique's card on violet and the lesson's end.
+ */
+/*
+ * The heading of a lesson by stages, as the mockup's bar: the title at 14 semibold and under it
+ * the stage's line at 12.5 semibold in blue, one button over both, and the stages' bars beside
+ * them, in the middle of the two lines. The wrapper gives way, so that the line's button shares the
+ * title's cell, as on any lesson's bar.
+ */
+.nt-top-heading:has(> .nt-stage-bar) {
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+.nt-stage-bar {
+  display: contents;
+}
+.nt-top .nt-top-heading:has(> .nt-stage-bar) > h1 {
+  margin-block-start: 0.3125rem;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.0625rem;
+}
+.nt-stage-bar > button.nt-segments-open {
+  align-items: center;
+  gap: 0.3125rem;
+  padding-block-start: 1.4375rem;
+  color: var(--nt-accent-text);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-stage-dots {
+  display: flex;
+  grid-area: 1 / 2;
+  gap: 0.25rem;
+}
+.nt-stage-dots > span {
+  inline-size: 0.875rem;
+  block-size: 0.375rem;
+  border-radius: 0.1875rem;
+  background: rgba(118, 118, 128, 0.24);
+}
+.nt-stage-dots > span[data-state="now"] {
+  inline-size: 1.375rem;
+  background: var(--nt-accent);
+}
+.nt-stage-dots > span[data-state="passed"] {
+  background: #34c759;
+}
+/* On a phone the lesson's bar is the row's whole: the profile is behind Back, as the mockup has it. */
+@media (width < 600px) {
+  .nt-top:has(.nt-stage-bar) > .nt-top-end {
+    display: none;
+  }
+}
+.nt-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+button.nt-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-text);
+  font-weight: 400;
+  text-align: start;
+}
+button.nt-stage[data-state="now"] {
+  background: var(--nt-accent-tint);
+}
+.nt-stage-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 0.875rem;
+  background: rgba(118, 118, 128, 0.14);
+  color: var(--nt-segmented);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-heading);
+}
+button.nt-stage[data-state="now"] > .nt-stage-mark {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+button.nt-stage[data-state="passed"] > .nt-stage-mark {
+  background: var(--nt-correct);
+  color: var(--nt-on-fill);
+}
+.nt-stage-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-stage-name {
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+  line-height: 1.1875rem;
+}
+button.nt-stage[data-state="now"] .nt-stage-name {
+  font-weight: var(--nt-weight-heading);
+}
+.nt-stage-about,
+.nt-stage-minutes {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+  line-height: 1rem;
+}
+.nt-stage-minutes {
+  flex: none;
+}
+.nt-walk-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.625rem 0.5rem;
+  color: var(--nt-segmented);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-medium);
+}
+.nt-walk-step-bars {
+  display: flex;
+  gap: 0.1875rem;
+}
+.nt-walk-step-bars > span {
+  inline-size: 1.375rem;
+  block-size: 0.3125rem;
+  border-radius: 0.1875rem;
+  background: rgba(118, 118, 128, 0.24);
+}
+.nt-walk-step-bars > span[data-state="passed"] {
+  background: var(--nt-correct);
+}
+.nt-walk-step-bars > span[data-state="now"] {
+  background: var(--nt-accent);
+}
+.nt-walk-role {
+  padding: 0.1875rem 0.5625rem;
+  border-radius: var(--nt-radius-round);
+  background: #e5f0ff;
+  color: #0058b8;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-walk-role[data-trap="true"] {
+  background: #fff1eb;
+  color: var(--nt-not-yet);
+}
+.nt-walk-said:empty {
+  display: none;
+}
+.nt-walk-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.nt-walk-verdict-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-walk-verdict-title::before {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 0.25rem;
+  background: currentColor;
+  content: "";
+}
+.nt-walk-verdict[data-kind="ok"] {
+  background: #e3f5e8;
+}
+.nt-walk-verdict[data-kind="ok"] > .nt-walk-verdict-title {
+  color: var(--nt-correct);
+}
+.nt-walk-verdict[data-kind="no"] {
+  background: #fff1eb;
+}
+.nt-walk-verdict[data-kind="no"] > .nt-walk-verdict-title {
+  color: var(--nt-not-yet);
+}
+.nt-walk-verdict[data-kind="keep"] {
+  background: #e5f0ff;
+}
+.nt-walk-verdict[data-kind="keep"] > .nt-walk-verdict-title {
+  color: #0058b8;
+}
+.nt-walk-signals {
+  margin-block-start: 0.5rem;
+  font-size: 0.875rem;
+}
+.nt-walk-signals-title {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-walk-signals ul {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+.nt-walk-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.125rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.nt-walk-choices > legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-choice {
+  min-block-size: 3rem;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1px #d1d1d6;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+  line-height: 1.35;
+  text-align: start;
+}
+button.nt-walk-choice[data-tone="right"] {
+  background: #e3f5e8;
+  box-shadow: inset 0 0 0 2px #248a3d;
+  color: #1f5f2c;
+}
+button.nt-walk-choice[data-tone="wrong"] {
+  background: #fff1eb;
+  box-shadow: inset 0 0 0 2px var(--nt-not-yet);
+  color: #9f2a00;
+}
+.nt-walk .nt-tutor-acts,
+.nt-tutor-panel:has(.nt-walk-primary) .nt-tutor-acts {
+  flex-wrap: nowrap;
+  gap: 0.625rem;
+}
+button.nt-walk-hint {
+  flex: none;
+  min-block-size: 3.25rem;
+  padding: 0 1rem;
+  border-radius: 0.875rem;
+  background: var(--nt-hint);
+  color: var(--nt-hint-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-primary {
+  flex: 1 1 auto;
+  min-block-size: 3.25rem;
+  border-radius: 0.875rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-primary[aria-disabled="true"] {
+  background: rgba(118, 118, 128, 0.12);
+  color: #8e8e93;
+}
+.nt-walk-sheet {
+  box-sizing: border-box;
+  block-size: 100%;
+  overflow: auto;
+  padding: 5rem 1rem 1rem 4.25rem;
+  background-color: var(--nt-card);
+  background-image: radial-gradient(circle, #c5cedb 1px, transparent 1.4px);
+  background-size: 1.5rem 1.5rem;
+}
+/*
+ * A lesson's panel is always open: the sheet ends where it begins, so that the tracing paper the
+ * element lays at the top right of the sheet in sight, and the widget under it, stand beside the
+ * panel, as the mockup's `signs-*` states draw them. The panel is 400 wide on an iPad held
+ * sideways and narrows with the window down to 280, so that the sheet keeps room for the paper.
+ */
+@media (width >= 600px) {
+  main:has(.nt-walk) {
+    --nt-walk-panel: clamp(17.5rem, 34vw, 25rem);
+  }
+  main:has(.nt-walk) .nt-tutor-panel {
+    inline-size: var(--nt-walk-panel);
+  }
+  .nt-walk-sheet {
+    padding-inline-end: calc(var(--nt-walk-panel) + 1rem);
+  }
+  .nt-walk > .nt-task-work > novatrail-canvas {
+    margin-inline-end: calc(var(--nt-walk-panel) + 1rem);
+  }
+}
+.nt-technique {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  inline-size: min(100%, 29.375rem);
+  padding: 1.375rem;
+  border-radius: 1.375rem;
+  background: #f7f2fe;
+  box-shadow:
+    0 0 0 1px #d9c8f5,
+    0 0.75rem 2rem rgba(103, 61, 201, 0.14);
+}
+.nt-technique-chip,
+.nt-box-new {
+  align-self: flex-start;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--nt-radius-round);
+  background: #5b2fb0;
+  color: var(--nt-on-fill);
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-technique-title {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.025rem;
+  line-height: 1.15;
+}
+.nt-technique-text {
+  margin: 0;
+  color: #3a3a3c;
+  line-height: 1.4;
+}
+.nt-technique-part h3 {
+  margin: 0 0 0.25rem;
+  color: #5b2fb0;
+  font-size: 0.78125rem;
+}
+.nt-technique-part p {
+  margin: 0;
+  line-height: 1.4;
+}
+.nt-walk-end h2 {
+  margin: 0.875rem 0 0;
+  font-size: 1.875rem;
+  letter-spacing: -0.0375rem;
+}
+.nt-walk-end-tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: 50%;
+  background: #e3f5e8;
+  color: #248a3d;
+}
+.nt-walk-end-sub {
+  margin: 0.25rem 0 0;
+  color: var(--nt-text-muted);
+}
+.nt-walk-end-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-block-start: 1.125rem;
+}
+button.nt-walk-end-button {
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1.375rem;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-medium);
+}
+.nt-walk-end-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-walk-end-stages > li {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  block-size: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 0.875rem;
+  background: #f5f5f7;
+  color: #3a3a3c;
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-medium);
+}
+.nt-walk-end-box {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f7f2fe;
+}
+.nt-pop-walk-head {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: 0.75rem;
+}
+.nt-box-technique {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f7f2fe;
+  box-shadow: inset 0 0 0 1px #d9c8f5;
+}
+.nt-box-technique p {
+  margin: 0.25rem 0 0;
+}
+.nt-box-technique-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-box-from {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+}
+.nt-adult-part {
+  margin-block-end: 0.875rem;
+}
+.nt-adult-part h3 {
+  margin: 0 0 0.3125rem;
+  color: #b3305a;
+  font-size: 0.8125rem;
+}
+.nt-adult-part p {
+  margin: 0;
+  line-height: 1.45;
+}
+.nt-adult-items {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  line-height: 1.45;
+}
+button.nt-adult-memo {
+  padding: 0;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font-weight: var(--nt-weight-medium);
+}
+@media (width >= 600px) {
+  dialog.nt-pop-walk {
+    inline-size: 25rem;
+    max-block-size: 70dvh;
+    overflow: auto;
   }
 }

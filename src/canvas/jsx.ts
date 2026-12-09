@@ -19,6 +19,8 @@ import type {
   ToolChangeEvent,
   TracingChangeEvent,
   TracingReadEvent,
+  WidgetFailEvent,
+  WidgetStateEvent,
 } from "@altnovatrail/spec/canvas";
 import type { Key, ReactNode, Ref } from "react";
 import type { Language } from "../i18n/language.ts";
@@ -56,6 +58,10 @@ export interface CanvasProps
       | "chosen"
       | "optionVerdicts"
       | "optionChecking"
+      | "widget"
+      | "widgetMode"
+      | "widgetView"
+      | "widgetActive"
     >
   > {
   readonly key?: Key;
@@ -75,6 +81,8 @@ export interface CanvasProps
   readonly ongridchange?: (event: GridChangeEvent) => void;
   readonly onpenchange?: (event: PenChangeEvent) => void;
   readonly onoptiontap?: (event: OptionTapEvent) => void;
+  readonly onwidgetstate?: (event: WidgetStateEvent) => void;
+  readonly onwidgetfail?: (event: WidgetFailEvent) => void;
 }
 
 declare module "react" {

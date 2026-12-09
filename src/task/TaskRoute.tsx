@@ -25,11 +25,13 @@ import { useStorage } from "../boot/Boot.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { keyFor } from "../i18n/codes.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { seedOf } from "../lesson/interactive/walk.ts";
+import { bundleSrc, readKind, widgetsOrigin } from "../lesson/interactive/widget.ts";
 import { type AttemptOrigin, noteOrigin, originOf } from "../next/origin.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { isEssay } from "../paper/essay.ts";
-import { ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
+import { type LessonSide, ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
@@ -98,12 +100,14 @@ export interface TaskProps {
    * sheet, `inPlace`, stays on it.
    */
   readonly onAttempt: (attemptId: string | undefined, inPlace?: true) => void;
+  /** The lesson whose task it is, in its stage of practice. */
+  readonly lesson?: LessonSide;
 }
 
 /** The attempt read, on its sheet, or the screen of what became of it. */
-export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskProps) {
+export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }: TaskProps) {
   const api = useApi();
-  const { views, checks } = usePackages();
+  const { views, checks, files } = usePackages();
   const { words } = useLanguage();
   const works = useWorks(profileId);
   const [read, setRead] = useState<Read>({ status: "loading" });
@@ -159,9 +163,10 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
       }
       const task = views.parseView(start.task.json, start.task.moduleFormatVersion) as open.Task;
       const digest = start.packageDigest;
-      const [manifest, catalog] = await Promise.all([
+      const [manifest, catalog, widget] = await Promise.all([
         views.get(digest, "manifest"),
         views.get(digest, "techniques"),
+        widgetOf(task, digest, start.widgetSeed),
       ]);
       const profile =
         (await openProfile(device, profileId).catch(() => undefined)) ??
@@ -194,9 +199,38 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
         ...(isEssay(task) ? { essay: { submissions: answer.essaySubmissions.length } } : {}),
+        ...(widget === undefined ? {} : { widget }),
       };
     }
-  }, [api, views, device, profileId, attemptId, attempt]);
+
+    /**
+     * The widget of a task on a widget, from the widgets' domain this build has, by the kind its
+     * package pins and the seed api drew for the attempt, else one the attempt's ID gives; none
+     * without a widgets' domain. A kind whose files do not load leaves the task without its widget
+     * unless an answer slot is on it.
+     */
+    async function widgetOf(task: open.Task, digest: string, seed: string) {
+      const origin = widgetsOrigin();
+      if (task.widget === undefined || origin === undefined) return undefined;
+      const active = task.items.some((item) =>
+        item.answer_slots?.some((slot) => slot.binding === "widget"),
+      );
+      const kind = await readKind(files, digest, task.widget.kind).catch((reason: unknown) => {
+        if (active) throw reason;
+        return undefined;
+      });
+      if (kind === undefined) return undefined;
+      return {
+        widget: {
+          src: bundleSrc(origin, digest, task.widget.kind),
+          bundle: kind.bundle,
+          scene: task.widget.scene,
+          seed: seed === "" ? seedOf(attemptId) : seed,
+        },
+        active,
+      };
+    }
+  }, [api, views, files, device, profileId, attemptId, attempt]);
 
   const again = useAgain(
     profileId,
@@ -259,6 +293,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt }: TaskPro
       device={device}
       opened={read.opened}
       onAttempt={onAttempt}
+      lesson={lesson}
     />
   );
 }

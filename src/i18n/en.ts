@@ -540,6 +540,23 @@ export const en = {
   "home.cells-choice": "What the squares show",
   "home.cells-skills": "Skills",
   "home.cells-lessons": "Lessons",
+  /** The legend of a module's lessons as squares: its title, its line, each state and what it means. */
+  "home.lessons-title": "The module’s lessons",
+  "home.lessons-sub": "Each square is one lesson, {count} in all",
+  "home.lesson-passed": "Passed",
+  "home.lesson-begun": "Begun",
+  "home.lesson-new": "Not begun",
+  "home.lesson-begun-step": "Begun · step {step} of {steps}",
+  "home.lesson-is-next": "{state} · next",
+  "home.lesson-passed-line": "Every step of the lesson is behind; the tasks of its skill keep it",
+  "home.lesson-begun-line":
+    "It opens at the step where it stopped. The ringed lesson is next: Continue opens it",
+  "home.lesson-new-line": "Not opened yet",
+  "home.lessons-hint":
+    "The squares go in the order of the lessons: by the tiers of the skill map, the first one first.",
+  /** The name of the lessons' squares: how many in each state. */
+  "home.lessons-squares": "All the lessons: {list}",
+  "home.lessons-count": "{state}: {count}",
   /** The tile of a module's tasks: its eyebrow, while the tutor chooses their skill and once the learner has. */
   "home.tasks": "Tasks",
   "home.tasks-own": "Tasks · your skill",
@@ -874,6 +891,91 @@ export const en = {
   "lesson.ended-abandoned": "The lesson wasn't opened for 30 days",
   /** A lesson ended for a reason this build has no words for. */
   "lesson.ended": "This lesson is over",
+  /** The kind of a segment that walks through a lesson's way by stages, over a widget. */
+  "lesson.interactive": "Walkthrough",
+  /** On a task of a lesson's stage of practice: on to the lesson's next stop. */
+  "lesson.next": "Next",
+  /** The stages of a lesson that goes by stages, as the line under its title and its pop-over name them. */
+  "walk.stage.riddle": "Riddle",
+  "walk.stage.key": "Key",
+  "walk.stage.fork": "Fork",
+  "walk.stage.practice": "On your own",
+  "walk.stage.recognize": "Recognize",
+  "walk.stage.box": "Box",
+  /** What each stage asks, under its name in the stages' pop-over. */
+  "walk.about.riddle": "guess which one — no score",
+  "walk.about.key": "underline, cross out, circle, fill the table",
+  "walk.about.fork": "your own way on the sheet — the trap shows",
+  "walk.about.practice": "tasks on the sheet, with the hint ladder",
+  "walk.about.recognize": "tap the task of today’s kind — no solving",
+  "walk.about.box": "cross out the odd ones, say why, keep the technique",
+  /** Under the lesson's title: the stage shown, its place and how many stages there are. */
+  "walk.where": "{stage} · {n} of {total}",
+  /** Under the lesson's title once every stage is passed. */
+  "walk.where-done": "Lesson complete · {total} of {total}",
+  /** The stages' pop-over: its name, the name of the line that opens it, and its line. */
+  "walk.stages": "The stages of the lesson",
+  "walk.stages-open": "The stages of the lesson: now {stage}",
+  "walk.stages-done": "The stages of the lesson: now its end",
+  "walk.stages-sub": "about 15 minutes · open any of them",
+  /** Beside a stage in the pop-over: about how long it takes. */
+  "walk.minutes": "{n} min",
+  /** The line under the tutor's name in a lesson: the stage it leads. */
+  "walk.leads": "leads the lesson · {stage}",
+  /** Above a step's lines: its place among the stage's steps. */
+  "walk.step": "Step {n} of {total}",
+  /** The chip of a step's role, or of the trap a wrong mark fell into. */
+  "walk.role.notice": "Notice",
+  "walk.role.try": "Try",
+  "walk.role.conclude": "Conclude",
+  "walk.role.record": "Record",
+  "walk.trap": "Trap",
+  /** The verdicts of a step, each its title and, where the lesson has none, its words. */
+  "walk.correct": "Correct",
+  "walk.not-yet": "Not yet",
+  "walk.empty": "The sheet is empty",
+  "walk.empty-line": "First mark the sheet: circle, cross out or underline.",
+  "walk.kept": "Kept",
+  "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
+  "walk.fine": "Fine",
+  "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  /** A step whose widget failed: the way on. */
+  "walk.failed": "The cards didn’t load. Go on to the next step.",
+  /** The buttons of the panel's foot. */
+  "walk.hint": "Hint",
+  "walk.check": "Check",
+  "walk.next-step": "Next step",
+  "walk.next": "Next",
+  "walk.to-box": "Put it in the box",
+  "walk.home": "Back to Home",
+  /** The name of a step's options in the panel. */
+  "walk.choose": "Choose",
+  /** The class's signals, under a Recognize done. */
+  "walk.signals": "How to spot it: {title}",
+  /** The technique's card, after the Box. */
+  "walk.new-technique": "New technique",
+  "walk.new-line": "A new technique for your box: {title}.",
+  "walk.when": "When it helps",
+  "walk.example": "Example",
+  /** The end of a lesson that goes by stages. */
+  "walk.all-stages": "all {n} stages",
+  "walk.well-done": "Well done — every stage is passed.",
+  "walk.techniques": "Techniques",
+  "walk.techniques-sub": "from the lesson {title}",
+  "walk.new": "new",
+  "walk.box-line": "A new technique in the box:",
+  "walk.for-adult": "For the grown-up",
+  "walk.adult-sub": "{title} · for the one beside the child",
+  "walk.adult.idea": "Today’s idea",
+  "walk.adult.drawing": "How to draw it on paper",
+  "walk.adult.spot": "How to spot such a task",
+  "walk.adult.ask": "Ask, don’t tell",
+  "walk.adult.mistakes": "Frequent mistakes, and what to say",
+  "walk.adult.avoid": "Please don’t",
+  "walk.adult.game": "A game for 5 minutes, no screen",
+  "walk.adult.praise": "How to praise",
+  "walk.mistake": "{mistake} — {say}",
+  "walk.memo": "The memo: how to help with any task",
   /** Goes to what the engine chooses; it asks api first when no answer said it yet. */
   "next.what": "What's next",
   /** Goes to the lesson the engine chose. */

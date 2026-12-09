@@ -8,7 +8,14 @@ import { useStorage } from "../boot/Boot.tsx";
 import { Lesson } from "./Lesson.tsx";
 import { useLessons } from "./LessonContext.tsx";
 
-export function LessonRoute({ profileId }: { readonly profileId: string }) {
+export function LessonRoute({
+  profileId,
+  adult = false,
+}: {
+  readonly profileId: string;
+  /** Whether the learner is of the category `adult`. */
+  readonly adult?: boolean;
+}) {
   const { device } = useStorage();
   const lessons = useLessons();
   // The run the learner chose, until they choose another — the module's next lesson, from the end
@@ -29,6 +36,7 @@ export function LessonRoute({ profileId }: { readonly profileId: string }) {
             : `lesson ${shown.lesson}`
       }
       profileId={profileId}
+      adult={adult}
       open={shown}
       device={device}
       onBegan={lessons?.began ?? noop}

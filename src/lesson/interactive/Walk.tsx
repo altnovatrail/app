@@ -1,0 +1,857 @@
+// The player of a lesson that goes by stages, as the mockup's `signs-*`: the lesson's way, its
+// steps over a module's widget and its tasks, stage by stage — Riddle, Key, Fork, On your own,
+// Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it, and at its end
+// the technique's card and "Lesson complete". A step's picture on the tracing paper is app's
+// (picture.ts); the widget is the module's, from the widgets' domain, laid by the step's view; who
+// takes the pointers is the step's — the sheet while it waits on marks, the widget while it waits on
+// a state or a guess. A step is judged on the device at once and nothing of it leaves the device:
+// marks by canvas, a state and a fork's pick by the lesson's data. Hint gives the step's leading
+// question once, and shows on the widget what its hint names. The strokes stay from step to step
+// within a stage, and each stage has its own. A task of the stage of practice is a task of a module
+// on its own sheet (SelfTask.tsx). The run's last step is "lesson done", `CompleteLesson`, sent once
+// the technique's card is read; a task not ended takes the learner to it.
+import {
+  type EngineChoice,
+  RunEndReason,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type {
+  CanvasElement,
+  HistoryEvent,
+  PaperTask,
+  Widget,
+  WidgetFailEvent,
+  WidgetStateEvent,
+} from "@altnovatrail/spec/canvas";
+import type * as open from "@altnovatrail/spec/formatv0/open";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useApi } from "../../api/ApiContext.tsx";
+import { type Failure, parseFailure } from "../../api/failure.ts";
+import { failureText } from "../../api/words.ts";
+import { IconButton } from "../../app/IconButton.tsx";
+import { LearnerMenu } from "../../app/LearnerMenu.tsx";
+import { HOME, navigate } from "../../app/router.ts";
+import { Screen } from "../../app/Screen.tsx";
+import { useLanguage } from "../../i18n/LanguageContext.tsx";
+import type { Key } from "../../i18n/words.ts";
+import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
+import { usePackages } from "../../packages/PackagesContext.tsx";
+import { TutorPanel } from "../../solving/TutorPanel.tsx";
+import type { Device } from "../../storage/device.ts";
+import { LessonEnd, type Opened } from "../Lesson.tsx";
+import { LessonNext } from "../LessonNext.tsx";
+import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
+import { TechniqueCard, WalkEnd } from "./Done.tsx";
+import { stepPicture } from "./picture.ts";
+import { SelfTask } from "./SelfTask.tsx";
+import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
+import {
+  CHIPS,
+  chosenOf,
+  forkPick,
+  lessonSeed,
+  marksOnWords,
+  openingStop,
+  type Stop,
+  segmentOf,
+  stageAt,
+  stagesOf,
+  stateVerdict,
+  stepOf,
+  stopsOf,
+  widgetWaits,
+} from "./walk.ts";
+import { bundleSrc, type Kind, readKind, widgetsOrigin } from "./widget.ts";
+
+export interface WalkProps {
+  readonly profileId: string;
+  /** Whether the learner is of the category `adult`. */
+  readonly adult: boolean;
+  readonly device: Device;
+  readonly opened: Opened;
+  /** The run ended, by whatever reason. */
+  readonly onEnded: (lessonRunId: string) => void;
+}
+
+/** What a step came to, as the panel says it. */
+interface Verdict {
+  readonly kind: "ok" | "no" | "info" | "keep";
+  readonly title: "walk.correct" | "walk.not-yet" | "walk.empty" | "walk.kept" | "walk.fine";
+  readonly text: string;
+  /** Its words are the lesson's, in the module's language. */
+  readonly lesson: boolean;
+}
+
+/** A step as the learner has left it. */
+interface StepState {
+  readonly verdict?: Verdict;
+  readonly right: boolean;
+  /** The wrong mark fell into the step's trap: its chip says so. */
+  readonly trap: boolean;
+  readonly hinted: boolean;
+  /** A fork's options picked, and the words of the last. */
+  readonly picked: readonly number[];
+  readonly said?: string;
+  /** The last option picked whose move the widget lays. */
+  readonly option?: number;
+  /** A guess with no score: what the widget's state says is chosen. */
+  readonly pick?: string;
+}
+
+const FRESH: StepState = { right: false, trap: false, hinted: false, picked: [] };
+
+/** The role chip's words. */
+const ROLE_KEYS = {
+  notice: "walk.role.notice",
+  try: "walk.role.try",
+  conclude: "walk.role.conclude",
+  record: "walk.role.record",
+} as const satisfies Record<NonNullable<open.WalkthroughStep["role"]>, Key>;
+
+/** The guess that is no card: the widget's option "Not sure yet". */
+const UNSURE = "unsure";
+
+type Phase = "walk" | "technique" | "end";
+
+export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
+  const api = useApi();
+  const holder = useKeyHolder();
+  const { views, files, checks } = usePackages();
+  const { words, language: screenLanguage } = useLanguage();
+  const { lesson, digest, manifest, id, profile, runId } = opened;
+  const language = manifest?.languages.explanation;
+  const lang = language === undefined ? {} : { lang: language };
+  const stops = useMemo(() => stopsOf(lesson), [lesson]);
+  const stages = useMemo(() => stagesOf(stops), [stops]);
+  const [ended, setEnded] = useState<ReadonlySet<number>>(() => new Set(opened.ended));
+  const [at, setAt] = useState(() =>
+    openingStop(stops, opened.kept?.walk?.stop, opened.ended, opened.openAttempt?.segment),
+  );
+  const [reached, setReached] = useState(at);
+  const [phase, setPhase] = useState<Phase>("walk");
+  // A run api ended otherwise than passed: its reason, and what the engine chose next.
+  const [unusual, setUnusual] = useState<
+    { readonly reason: RunEndReason; readonly choice?: EngineChoice } | undefined
+  >(undefined);
+  const [steps, setSteps] = useState<Readonly<Record<number, StepState>>>({});
+  const [seed] = useState(() => lessonSeed());
+  const [kinds, setKinds] = useState<Readonly<Record<string, Kind | "failed">>>({});
+  const [failed, setFailed] = useState<ReadonlySet<number>>(() => new Set());
+  const [paper, setPaper] = useState<{ readonly stop: number; readonly paper: PaperTask }>();
+  const [unsaved, setUnsaved] = useState(profile === undefined || id === undefined);
+  const [note, setNote] = useState<string | undefined>(undefined);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [catalogs, setCatalogs] = useState<{
+    readonly classes?: open.Classes;
+    readonly techniques?: open.Techniques;
+    readonly memo?: open.Memo;
+  }>({});
+  const sheet = useRef<CanvasElement>(null);
+  const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
+  const stop: Stop | undefined = stops[at];
+  const step = stepOf(lesson, stop);
+  const stageIndex = stageAt(stages, at);
+  const stage = stages[stageIndex];
+  const state = steps[at] ?? FRESH;
+  const latest = useRef({ at, stop, step });
+  latest.current = { at, stop, step };
+  const media = useMemo(() => files.media(digest), [files, digest]);
+  const origin = widgetsOrigin();
+
+  // The kinds of the lesson's widgets, each from the package's device part once.
+  useEffect(() => {
+    let current = true;
+    const names = new Set(
+      lesson.segments.flatMap((segment) =>
+        segment.interactive === undefined ? [] : [segment.interactive.kind],
+      ),
+    );
+    for (const name of names) {
+      readKind(files, digest, name).then(
+        (kind) => {
+          if (current) setKinds((was) => ({ ...was, [name]: kind }));
+        },
+        () => {
+          if (current) setKinds((was) => ({ ...was, [name]: "failed" }));
+        },
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [files, digest, lesson]);
+
+  // The class, the techniques and the memo, for the lesson's end; none where the package has none.
+  useEffect(() => {
+    let current = true;
+    void Promise.all([
+      views.get(digest, "classes").catch(() => undefined),
+      views.get(digest, "techniques").catch(() => undefined),
+      views.get(digest, "memo").catch(() => undefined),
+    ]).then(([classes, techniques, memo]) => {
+      if (!current) return;
+      setCatalogs({
+        ...(classes === undefined ? {} : { classes: classes.view }),
+        ...(techniques === undefined ? {} : { techniques: techniques.view }),
+        ...(memo === undefined ? {} : { memo: memo.view }),
+      });
+    });
+    return () => {
+      current = false;
+    };
+  }, [views, digest]);
+
+  // The widget of each segment over one: its bundle, its segment and the lesson's seed.
+  const widgets = useMemo(() => {
+    const made: Record<number, Widget> = {};
+    if (origin === undefined) return made;
+    lesson.segments.forEach((segment, i) => {
+      const interactive = segment.interactive;
+      const kind = interactive === undefined ? undefined : kinds[interactive.kind];
+      if (interactive === undefined || kind === undefined || kind === "failed") return;
+      made[i + 1] = {
+        src: bundleSrc(origin, digest, interactive.kind),
+        bundle: kind.bundle,
+        segment: segmentOf(interactive),
+        seed,
+      };
+    });
+    return made;
+  }, [origin, lesson, kinds, digest, seed]);
+
+  const segmentKind =
+    stop?.kind === "step"
+      ? kinds[lesson.segments[stop.segment - 1]?.interactive?.kind ?? ""]
+      : undefined;
+  const widget = stop?.kind === "step" ? widgets[stop.segment] : undefined;
+  // The widget cannot serve the step — no widgets' domain, its kind unread, or it failed — and the
+  // step needs it: it waits on the widget, or its marks name a part of it.
+  const down =
+    stop?.kind === "step" &&
+    step !== undefined &&
+    (origin === undefined || segmentKind === "failed" || failed.has(stop.segment)) &&
+    (widgetWaits(step) || (step.marks !== undefined && !marksOnWords(step)));
+
+  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn.
+  useEffect(() => {
+    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
+      return;
+    }
+    let current = true;
+    const own = stops.flatMap((each, i) =>
+      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
+        ? [stepOf(lesson, each)].filter((found) => found !== undefined)
+        : [],
+    );
+    void stepPicture(step, own, {
+      text: words.text(STAGE_KEYS[stage.key]),
+      colours: CHIPS[stage.key],
+    }).then(
+      (picture) => {
+        if (current) {
+          setPaper({
+            stop: at,
+            paper: { statement: picture.statement, source: "lesson", words: picture.words },
+          });
+        }
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [phase, at, stop, step, stage, stops, lesson, words]);
+
+  // Each stage has its own strokes: a new stage gives the sheet the ones it left there.
+  const stageKey = stage?.key;
+  const history = useMemo(
+    () => (stageKey === undefined ? [] : (histories.current[stageKey] ?? [])),
+    [stageKey],
+  );
+
+  /** The state of the lesson on the device, written as the learner gets further. */
+  const persist = useCallback(
+    (to: number) => {
+      if (profile === undefined || id === undefined) {
+        setUnsaved(true);
+        return;
+      }
+      const segment = stops[to]?.segment ?? 1;
+      void profile
+        .saveLesson({
+          lessonId: id,
+          digest,
+          passageId: runId,
+          view: lesson,
+          place: segment,
+          demo: {},
+          walk: { stop: to },
+        })
+        .then((saved) => {
+          if (saved === "unsaved") setUnsaved(true);
+        });
+    },
+    [profile, id, digest, runId, lesson, stops],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the lesson opens.
+  useEffect(() => {
+    persist(at);
+  }, []);
+
+  const change = useCallback((place: number, next: (was: StepState) => StepState) => {
+    setSteps((was) => ({ ...was, [place]: next(was[place] ?? FRESH) }));
+  }, []);
+
+  const go = useCallback(
+    (to: number) => {
+      setNote(undefined);
+      setFailure(undefined);
+      setPhase("walk");
+      setAt(to);
+      if (to > reached) {
+        setReached(to);
+        persist(to);
+      }
+    },
+    [reached, persist],
+  );
+
+  /** The run ended: its state goes, and the end is shown. */
+  const finish = useCallback(
+    async (reason: RunEndReason, choice?: EngineChoice) => {
+      if (id !== undefined) await profile?.lessonEnded(id).catch(() => {});
+      onEnded(runId);
+      if (reason === RunEndReason.UNCHECKED) void checks.check();
+      if (reason === RunEndReason.PASSED) setPhase("end");
+      else setUnusual({ reason, ...(choice === undefined ? {} : { choice }) });
+    },
+    [id, profile, onEnded, runId, checks],
+  );
+
+  /** The task segments that ended, as api says, and the first of them still open, if any. */
+  const learn = useCallback(
+    (places: readonly number[]) => {
+      const now = new Set(places);
+      setEnded(now);
+      return stops.findIndex((each) => each.kind === "task" && !now.has(each.segment));
+    },
+    [stops],
+  );
+
+  /**
+   * The task segments that ended, as api says now; "over" when the run has ended, which the end
+   * shows; none when the run could not be read.
+   */
+  const endedNow = useCallback(async (): Promise<readonly number[] | "over" | undefined> => {
+    try {
+      const run = (
+        await api.learning.getLessonRun({
+          profileId,
+          lessonRunId: runId,
+          ...holder.routeFields(profileId),
+        })
+      ).run;
+      return run?.endedSegments;
+    } catch (reason) {
+      const runEnd = runEndOf(parseFailure(reason));
+      if (runEnd === undefined) return undefined;
+      void finish(runEnd, endChoiceOf(parseFailure(reason)));
+      return "over";
+    }
+  }, [api, holder, profileId, runId, finish]);
+
+  const complete = useCallback(() => {
+    setPending(true);
+    setFailure(undefined);
+    void api.learning
+      .completeLesson({ profileId, lessonRunId: runId, ...holder.routeFields(profileId) })
+      .then(
+        (answer) => void finish(answer.end?.reason ?? RunEndReason.PASSED, answer.end?.choice),
+        async (reason: unknown) => {
+          const found = parseFailure(reason);
+          const runEnd = runEndOf(found);
+          const said = endedOf(found);
+          if (runEnd !== undefined) void finish(runEnd, endChoiceOf(found));
+          else if (said === undefined) setFailure(found);
+          else {
+            // A refusal that names no segment: the run, read again, says which ended.
+            const places = said === "unsaid" ? await endedNow() : said;
+            if (places === "over") return;
+            if (places === undefined) {
+              setFailure(found);
+              return;
+            }
+            const open = learn(places);
+            if (open >= 0) {
+              go(open);
+              setNote(words.text("lesson.task-left"));
+            } else setFailure(found);
+          }
+        },
+      )
+      .finally(() => setPending(false));
+  }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
+
+  const next = useCallback(() => {
+    if (phase === "technique") complete();
+    else if (phase === "end") navigate(HOME);
+    else if (at < stops.length - 1) go(at + 1);
+    else setPhase("technique");
+  }, [phase, at, stops.length, go, complete]);
+
+  /** A task of the stage of practice done: what ended, as api says, and on. */
+  const taskDone = useCallback(async () => {
+    const places = await endedNow();
+    if (places === "over") return;
+    if (places !== undefined) learn(places);
+    next();
+  }, [endedNow, learn, next]);
+
+  const check = useCallback(() => {
+    const element = sheet.current;
+    if (element === null || step?.marks === undefined || paper?.stop !== at) return;
+    let verdict: ReturnType<CanvasElement["checkMarks"]>;
+    try {
+      verdict = element.checkMarks(step.marks);
+    } catch {
+      // The widget is not ready or its parts still move: the check waits for it.
+      return;
+    }
+    change(at, (was) => {
+      if (verdict.verdict === "empty") {
+        return {
+          ...was,
+          trap: false,
+          verdict: {
+            kind: "info",
+            title: "walk.empty",
+            text: words.text("walk.empty-line"),
+            lesson: false,
+          },
+        };
+      }
+      if (verdict.verdict === "right") {
+        return {
+          ...was,
+          right: true,
+          trap: false,
+          verdict: { kind: "ok", title: "walk.correct", text: step.praise ?? "", lesson: true },
+        };
+      }
+      return {
+        ...was,
+        trap: verdict.trap,
+        verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
+      };
+    });
+  }, [step, paper, at, change, words]);
+
+  const hint = useCallback(() => {
+    if (step === undefined) return;
+    change(at, (was) => ({ ...was, hinted: true }));
+    const call = step.hint;
+    const kind = segmentKind;
+    if (call === undefined || kind === undefined || kind === "failed") return;
+    if (!kind.show.has(call.handle)) return;
+    const args =
+      typeof call.arguments === "object" && call.arguments !== null
+        ? (call.arguments as Readonly<Record<string, unknown>>)
+        : {};
+    sheet.current?.showHint({ handle: call.handle, arguments: args }).catch(() => {});
+  }, [step, at, change, segmentKind]);
+
+  const pickOption = useCallback(
+    (option: number) => {
+      const fork = step?.fork;
+      if (fork === undefined) return;
+      const chosen = fork.options[option];
+      change(at, (was) => {
+        if (was.right) return was;
+        const picked = forkPick(fork, was.picked, option);
+        return {
+          ...was,
+          picked: picked.picked,
+          right: picked.done,
+          ...(chosen?.feedback === undefined ? {} : { said: chosen.feedback }),
+          ...(chosen?.move === undefined ? {} : { option }),
+        };
+      });
+    },
+    [step, at, change],
+  );
+
+  const onWidgetState = useCallback(
+    (event: WidgetStateEvent) => {
+      const { at: place, step: now } = latest.current;
+      if (now === undefined || event.detail.event.by !== "learner") return;
+      if (now.state !== undefined) {
+        const check = now.state;
+        const verdict = stateVerdict(check, event.detail.state);
+        change(place, (was) =>
+          verdict.verdict === "right"
+            ? {
+                ...was,
+                right: true,
+                verdict: {
+                  kind: "ok",
+                  title: "walk.correct",
+                  text: now.praise ?? "",
+                  lesson: true,
+                },
+              }
+            : {
+                ...was,
+                right: false,
+                verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
+              },
+        );
+      } else if (widgetWaits(now)) {
+        const [pick] = chosenOf(event.detail.state);
+        change(place, (was) => {
+          if (pick === undefined) {
+            const { pick: _, verdict: __, ...rest } = was;
+            return rest;
+          }
+          return {
+            ...was,
+            pick,
+            verdict:
+              pick === UNSURE
+                ? {
+                    kind: "keep",
+                    title: "walk.fine",
+                    text: words.text("walk.fine-line"),
+                    lesson: false,
+                  }
+                : {
+                    kind: "keep",
+                    title: "walk.kept",
+                    text: words.text("walk.kept-line", { pick }),
+                    lesson: false,
+                  },
+          };
+        });
+      }
+    },
+    [change, words],
+  );
+
+  const onWidgetFail = useCallback((_: WidgetFailEvent) => {
+    const now = latest.current.stop;
+    if (now?.kind === "step") setFailed((was) => new Set([...was, now.segment]));
+  }, []);
+
+  const onHistory = useCallback(() => {
+    const element = sheet.current;
+    if (element !== null && stageKey !== undefined) {
+      histories.current[stageKey] = element.history;
+    }
+  }, [stageKey]);
+
+  const leave = useCallback(() => navigate(HOME), []);
+  const done = phase === "end";
+  const passed = done ? stages.length : stageAt(stages, reached);
+  const bar = (
+    <StageBar
+      stages={stages}
+      shown={done ? stages.length - 1 : stageIndex}
+      passed={passed}
+      done={done}
+      onGoTo={(i) => {
+        const to = stages[i]?.first;
+        if (to !== undefined && !done) go(to);
+      }}
+    />
+  );
+
+  // A run ended otherwise than passed: the lesson's end as any lesson's, with what comes next.
+  if (unusual !== undefined) {
+    return (
+      <LessonEnd
+        reason={unusual.reason}
+        title={lesson.title}
+        language={language}
+        module={manifest === undefined ? undefined : { id: manifest.id, title: manifest.title }}
+        next={
+          <LessonNext
+            profileId={profileId}
+            device={device}
+            moduleId={manifest?.id ?? (id === undefined ? undefined : moduleOf(id))}
+            lesson={id}
+            choice={unusual.choice}
+          />
+        }
+      />
+    );
+  }
+
+  // A task of the stage of practice not ended is a task of a module, on its own sheet.
+  if (phase === "walk" && stop?.kind === "task" && !ended.has(stop.segment)) {
+    const held = opened.openAttempt;
+    return (
+      <SelfTask
+        key={stop.segment}
+        profileId={profileId}
+        adult={adult}
+        device={device}
+        lessonRunId={runId}
+        segment={stop.segment}
+        held={held?.segment === stop.segment ? held.attemptId : undefined}
+        onDone={() => void taskDone()}
+        onLeave={leave}
+        pill={bar}
+        title={lesson.title}
+        heading={
+          <span className="nt-top-title" {...lang}>
+            {lesson.title}
+          </span>
+        }
+      />
+    );
+  }
+
+  const technique =
+    lesson.technique === undefined ? undefined : catalogs.techniques?.techniques[lesson.technique];
+  const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
+  const stageName = stage === undefined ? "" : words.text(STAGE_KEYS[stage.key]);
+
+  // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
+  const lines: { readonly text: string; readonly lesson: boolean }[] =
+    phase === "technique"
+      ? [
+          {
+            text: words.text("walk.new-line", { title: technique?.title ?? "" }),
+            lesson: false,
+          },
+        ]
+      : done
+        ? [{ text: words.text("walk.well-done"), lesson: false }]
+        : stop?.kind === "task"
+          ? [{ text: words.text("lesson.task-over"), lesson: false }]
+          : [
+              ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
+              ...(state.hinted && !state.right && step?.leading_question !== undefined
+                ? [{ text: step.leading_question, lesson: true }]
+                : []),
+              ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
+            ];
+  const verdict: Verdict | undefined =
+    phase === "walk" && down
+      ? { kind: "info", title: "walk.not-yet", text: words.text("walk.failed"), lesson: false }
+      : phase === "walk"
+        ? state.verdict
+        : undefined;
+
+  // The primary button: Check while marks wait, else on — once the step is done.
+  const waiting = phase === "walk" && stop?.kind === "step" && step !== undefined && !down;
+  const stepDone =
+    !waiting ||
+    step === undefined ||
+    state.right ||
+    (step.marks === undefined &&
+      step.state === undefined &&
+      step.fork === undefined &&
+      state.pick !== undefined);
+  const checking = waiting && step?.marks !== undefined && !state.right;
+  const stageSteps = stage === undefined ? 0 : stage.last - stage.first + 1;
+  const lastOfStage = stage !== undefined && at === stage.last;
+  const primary: "walk.home" | "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = done
+    ? "walk.home"
+    : checking
+      ? "walk.check"
+      : phase === "walk" && stage?.key === "box" && step?.fork !== undefined
+        ? "walk.to-box"
+        : phase === "walk" && stage?.key === "key" && !lastOfStage
+          ? "walk.next-step"
+          : "walk.next";
+  const primaryOff = pending || (checking ? paper?.stop !== at : !stepDone);
+  const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
+  const role = step?.role;
+
+  return (
+    <Screen
+      title={lesson.title}
+      heading={
+        <span className="nt-top-title" {...lang}>
+          {lesson.title}
+        </span>
+      }
+      layout="task"
+      bar={{
+        back: <IconButton value="back" caption="lesson.leave" onClick={leave} />,
+        under: bar,
+        end: (
+          <div className="nt-top-end">
+            <LearnerMenu />
+          </div>
+        ),
+      }}
+    >
+      <div className="nt-task nt-task-paper nt-walk" data-beside="panel" data-phase={phase}>
+        <div className="nt-task-work">
+          {phase === "walk" && stop?.kind === "step" ? (
+            <novatrail-canvas
+              ref={sheet}
+              lang={screenLanguage}
+              {...(paper === undefined ? {} : { paper: paper.paper })}
+              history={history}
+              {...(paper === undefined || widget === undefined || down ? {} : { widget })}
+              {...(paper === undefined || widget === undefined || down || stop === undefined
+                ? {}
+                : {
+                    widgetView: {
+                      step: stop.step,
+                      ...(state.option === undefined ? {} : { option: state.option }),
+                    },
+                    widgetActive: step !== undefined && widgetWaits(step),
+                  })}
+              onhistorychange={onHistory}
+              onwidgetstate={onWidgetState}
+              onwidgetfail={onWidgetFail}
+            />
+          ) : (
+            <div className="nt-walk-sheet">
+              {phase === "technique" && technique !== undefined ? (
+                <TechniqueCard technique={technique} kind={kind} language={language} />
+              ) : done ? (
+                <WalkEnd
+                  lesson={lesson}
+                  stages={stages}
+                  technique={technique}
+                  kind={kind}
+                  memo={catalogs.memo}
+                  language={language}
+                  media={media}
+                />
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="nt-task-foot" data-beside="panel">
+        <p role="status" className="nt-error">
+          {unsaved ? words.text("task.not-saved") : ""}
+        </p>
+        <p role="status" className="nt-hint">
+          {note ?? ""}
+        </p>
+        {failure === undefined ? null : (
+          <p role="alert" className="nt-error">
+            {failureText(failure, words)}
+          </p>
+        )}
+      </div>
+      <TutorPanel
+        kit={{ voicing: { language } }}
+        status={words.text("walk.leads", {
+          stage: done ? words.text("lesson.complete") : stageName,
+        })}
+        above={
+          phase === "walk" && role !== undefined && stage !== undefined ? (
+            <div className="nt-walk-step">
+              <span>{words.text("walk.step", { n: at - stage.first + 1, total: stageSteps })}</span>
+              <span className="nt-walk-step-bars" aria-hidden="true">
+                {Array.from({ length: stageSteps }, (_, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: one bar a step, in order.
+                    key={i}
+                    data-state={
+                      stage.first + i < at ? "passed" : stage.first + i === at ? "now" : "later"
+                    }
+                  />
+                ))}
+              </span>
+              <span className="nt-walk-role" data-trap={state.trap}>
+                {words.text(state.trap ? "walk.trap" : ROLE_KEYS[role])}
+              </span>
+            </div>
+          ) : undefined
+        }
+        talk={
+          <>
+            {phase === "walk" && step !== undefined ? (
+              <p className="nt-hidden-label" {...lang}>
+                {[...(step.statement ?? []).map((piece) => piece.text), " ", step.instruction ?? ""]
+                  .join("")
+                  .trim()}
+              </p>
+            ) : null}
+            {lines.map((line, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one step, in order.
+              <p key={i} className="nt-bubble" {...(line.lesson ? lang : {})}>
+                {line.text}
+              </p>
+            ))}
+            <div role="status" className="nt-walk-said">
+              {verdict === undefined ? null : (
+                <div className="nt-walk-verdict" data-kind={verdict.kind}>
+                  <span className="nt-walk-verdict-title">{words.text(verdict.title)}</span>
+                  <span {...(verdict.lesson ? lang : {})}>{verdict.text}</span>
+                </div>
+              )}
+              {phase === "walk" &&
+              stage?.key === "recognize" &&
+              state.right &&
+              kind !== undefined ? (
+                <div className="nt-walk-signals">
+                  <span className="nt-walk-signals-title">
+                    {words.text("walk.signals", { title: kind.title })}
+                  </span>
+                  <ul {...lang}>
+                    {kind.signals.map((signal) => (
+                      <li key={signal}>{signal}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+            {waiting && step?.fork !== undefined ? (
+              <fieldset className="nt-walk-choices">
+                <legend>{words.text("walk.choose")}</legend>
+                {step.fork.options.map((option, i) => {
+                  const picked = state.picked.includes(i);
+                  return (
+                    <button
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the options never move.
+                      key={i}
+                      type="button"
+                      className="nt-walk-choice"
+                      aria-pressed={picked}
+                      data-tone={picked ? (option.right === true ? "right" : "wrong") : undefined}
+                      onClick={() => pickOption(i)}
+                      {...lang}
+                    >
+                      {option.text}
+                    </button>
+                  );
+                })}
+              </fieldset>
+            ) : null}
+          </>
+        }
+        acts={
+          <>
+            {mayHint ? (
+              <button type="button" className="nt-walk-hint" onClick={hint}>
+                {words.text("walk.hint")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="nt-walk-primary"
+              aria-disabled={primaryOff}
+              onClick={() => {
+                if (primaryOff) return;
+                if (checking) check();
+                else next();
+              }}
+            >
+              {words.text(primary)}
+            </button>
+          </>
+        }
+      />
+    </Screen>
+  );
+}

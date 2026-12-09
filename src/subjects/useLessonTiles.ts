@@ -22,16 +22,34 @@ export function tileOf(answer: ListLessonsResponse): LessonTile | null {
   const lesson = answer.lessons.find((each) => each.lesson === answer.tileLesson);
   if (lesson === undefined) return null;
   const open = lesson.state === LessonState.OPEN;
-  const last = open ? Math.max(0, ...lesson.endedSegments) : 0;
   return {
     lesson: lesson.lesson,
     title: lesson.title,
-    step: Math.max(1, Math.min(last + 1, lesson.segments)),
+    step: stepOf(lesson),
     segments: lesson.segments,
     open,
     passed: answer.lessons.filter((each) => each.state === LessonState.PASSED).length,
     lessons: answer.lessons.length,
+    squares: answer.lessons.map((each) => ({
+      lesson: each.lesson,
+      title: each.title,
+      state:
+        each.state === LessonState.PASSED
+          ? "passed"
+          : each.state === LessonState.OPEN
+            ? "begun"
+            : "new",
+      tier: each.tier,
+      step: stepOf(each),
+      segments: each.segments,
+    })),
   };
+}
+
+/** The step a lesson goes on with: after the last task segment of its open run that ended. */
+function stepOf(lesson: ListLessonsResponse["lessons"][number]): number {
+  const last = lesson.state === LessonState.OPEN ? Math.max(0, ...lesson.endedSegments) : 0;
+  return Math.max(1, Math.min(last + 1, lesson.segments));
 }
 
 /** A card's key: the profile, the module and its version. */

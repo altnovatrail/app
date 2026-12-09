@@ -9,7 +9,13 @@ import { addDatabase, readRegistry } from "./registry.ts";
 import { CACHE, CACHE_SCHEMA } from "./schema.ts";
 
 /** The open views of a package app keeps. */
-export type ViewKind = "manifest" | "skill-graph" | "techniques" | "solving-steps";
+export type ViewKind =
+  | "manifest"
+  | "skill-graph"
+  | "techniques"
+  | "solving-steps"
+  | "classes"
+  | "memo";
 
 /** A view as api gave it; without `json`, a part the module does not have. */
 export interface CachedView {

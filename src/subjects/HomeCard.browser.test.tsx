@@ -293,6 +293,56 @@ describe("a module's card on Home", () => {
     expect(window.location.hash).toContain("#/lessons/");
   });
 
+  it("shows its lessons in the squares once they are open: by tier, the tile's next, and their legend", async () => {
+    const squares = [
+      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, segments: 3 },
+      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, segments: 4 },
+      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, segments: 5 },
+      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, segments: 2 },
+    ] as const;
+    const article = card(
+      {
+        ...MATH,
+        skillDots: [{ tier: 1, name: "Basics", dots: [] }],
+        lesson: { ...LESSON, lesson: "m/lesson/b", passed: 1, lessons: 4, squares },
+      },
+      { lessonsOpen: true },
+    );
+    const choice = within(article).getByRole("group", { name: "What the squares show" });
+    const skills = within(choice).getByRole("button", { name: "Skills" });
+    expect(skills).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(choice).getByRole("button", { name: "Lessons" }));
+    expect(skills).toHaveAttribute("aria-pressed", "false");
+    expect(article.querySelector(".nt-subject-stat")).toHaveTextContent("1 of 4 lessons passed");
+    const open = within(article).getByRole("button", {
+      name: "All the lessons: Passed: 1, Begun: 1, Not begun: 2",
+    });
+    const cells = [...open.querySelectorAll("i.nt-cell")];
+    expect(cells.map((cell) => cell.getAttribute("data-state"))).toEqual([
+      "lesson-passed",
+      "lesson-begun",
+      "lesson-new",
+      "lesson-new",
+    ]);
+    expect(cells[1]).toHaveAttribute("data-next");
+    // Each tier named by the skill map, or by its number, and the lessons with no tier last.
+    expect(
+      [...open.querySelectorAll(".nt-cells-name > span:first-child")].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual(["Basics", "Tier 2", expect.any(String)]);
+    await userEvent.click(open);
+    const legend = await screen.findByRole("dialog", { name: "The module’s lessons" });
+    expect(within(legend).getByText("Each square is one lesson, 4 in all")).toBeVisible();
+    expect(within(legend).getByText("Bravo")).toBeVisible();
+    expect(within(legend).getByText("Begun · step 2 of 4 · next")).toBeVisible();
+    expect(within(legend).getByText("Not opened yet")).toBeVisible();
+    await userEvent.click(within(legend).getByRole("button", { name: "All lessons" }));
+    expect(window.location.hash).toContain("#/lessons/");
+    await userEvent.click(within(choice).getByRole("button", { name: "Skills" }));
+    expect(within(article).queryByRole("button", { name: /^All the lessons/ })).toBeNull();
+  });
+
   it("names a lesson not begun by its steps, with no arc while none is passed, and speaks Russian", async () => {
     const article = card(
       { ...MATH, lesson: { ...LESSON, open: false, step: 1, passed: 0, lessons: 30 } },
