@@ -1951,6 +1951,16 @@ export const SIGNS_TECHNIQUES: open.Techniques = {
       description:
         "Tick or cross out each thing once it is counted, added or done. It helps when the things are mixed, and when a long list is to be followed.",
     },
+    "point-say": {
+      title: "Point and say",
+      description:
+        "Touch each thing in turn with a finger and say it aloud. It helps with every first try.",
+    },
+    swap: {
+      title: "Swap it",
+      description:
+        "Put in place of a thing what it is equal to, so that the balance stays true and gets easier.",
+    },
   },
 };
 

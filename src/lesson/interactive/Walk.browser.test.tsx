@@ -154,6 +154,7 @@ describe("a lesson that goes by stages", () => {
     // The technique's card, in place of the sheet.
     expect(await screen.findByRole("heading", { level: 2, name: "Tick them off" })).toBeVisible();
     expect(screen.getByText("New technique")).toBeVisible();
+    expect(screen.getByText("3 in your box now")).toBeVisible();
     expect(screen.getByText("When it helps")).toBeVisible();
     expect(panel().getByText("A new technique for your box: Tick them off.")).toBeVisible();
     await userEvent.click(await primary("Next"));
@@ -167,8 +168,16 @@ describe("a lesson that goes by stages", () => {
     ).toHaveTextContent("Lesson complete · 6 of 6");
     await userEvent.click(screen.getByRole("button", { name: "Techniques" }));
     const box = await screen.findByRole("dialog", { name: "Techniques" });
-    expect(within(box).getByText("new")).toBeVisible();
-    expect(within(box).getByText("from the lesson Find it by its signs")).toBeVisible();
+    expect(within(box).getByText("Olympiad tasks · 3 techniques")).toBeVisible();
+    expect(
+      within(box)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Tick them offnew.*from the lesson Find it by its signs · today$/),
+      expect.stringMatching(/^Point and say.*from the lesson Counting in a picture$/),
+      expect.stringMatching(/^Swap it.*from the lesson Which is heavier$/),
+    ]);
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "For the grown-up" }));
     const adult = await screen.findByRole("dialog", { name: "For the grown-up" });
@@ -247,6 +256,15 @@ describe("a lesson that goes by stages", () => {
       } else expect(await screen.findByRole("alert")).toBeVisible();
     },
   );
+
+  it("keeps this lesson's technique alone in the box where the module's lessons cannot be read", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], lessonsDown: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    expect(await screen.findByText("1 in your box now")).toBeVisible();
+  });
 
   it("ends without the technique's card where the package's catalogs cannot be read", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], noCatalogs: true, kept: 12 });

@@ -1,9 +1,15 @@
 // The way through the lesson on signs: its stops and stages, a state and a fork judged by the
 // lesson's data, the segment the widget takes, and the seed the host draws.
+import {
+  LessonState,
+  ModuleLessonSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { SIGNS } from "../../test/lesson.ts";
 import {
+  boxOf,
   chosenOf,
   forkPick,
   lessonSeed,
@@ -225,5 +231,63 @@ describe("stops and marks beyond the lesson on signs", () => {
     expect(marksOnWords(step)).toBe(true);
     const { statement: _, ...bare } = step;
     expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
+  });
+});
+
+describe("the box of techniques", () => {
+  const catalog: open.Techniques = {
+    techniques: {
+      "mark-off": { title: "Tick them off" },
+      "point-say": { title: "Point and say" },
+      swap: { title: "Swap it" },
+    },
+  };
+  const listed = (lesson: string, state: LessonState, technique: string) =>
+    create(ModuleLessonSchema, { lesson: `m/lesson/${lesson}`, title: lesson, state, technique });
+
+  it("holds this lesson's technique first, then those of the lessons passed, each once", () => {
+    const box = boxOf(
+      SIGNS,
+      "m/lesson/attributes",
+      [
+        listed("counting", LessonState.PASSED, "point-say"),
+        listed("heavier", LessonState.OPEN, "swap"),
+        listed("again", LessonState.PASSED, "point-say"),
+        listed("plain", LessonState.PASSED, ""),
+        listed("gone", LessonState.PASSED, "unknown"),
+        listed("attributes", LessonState.PASSED, "swap"),
+      ],
+      catalog,
+    );
+    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
+      ["mark-off", SIGNS.title, true],
+      ["point-say", "counting", false],
+    ]);
+  });
+
+  it("holds a technique a lesson passed before gave as that lesson's, not as a new one", () => {
+    const box = boxOf(
+      SIGNS,
+      "m/lesson/attributes",
+      [
+        listed("counting", LessonState.PASSED, "point-say"),
+        listed("same", LessonState.PASSED, "mark-off"),
+      ],
+      catalog,
+    );
+    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
+      ["point-say", "counting", false],
+      ["mark-off", "same", false],
+    ]);
+  });
+
+  it("is empty with no catalog, and holds the lessons passed where this lesson names none", () => {
+    expect(boxOf(SIGNS, undefined, [], undefined)).toEqual([]);
+    const { technique: _, ...plain } = SIGNS;
+    expect(
+      boxOf(plain, undefined, [listed("heavier", LessonState.PASSED, "swap")], catalog).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["swap"]);
   });
 });

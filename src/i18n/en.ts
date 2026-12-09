@@ -962,6 +962,14 @@ export const en = {
   "walk.well-done": "Well done — every stage is passed.",
   "walk.techniques": "Techniques",
   "walk.techniques-sub": "from the lesson {title}",
+  "walk.techniques-today": "from the lesson {title} · today",
+  /** Under the heading of the box: the module's title and how many techniques it holds. */
+  "walk.techniques-count": plural({
+    one: "{module} · {count} technique",
+    other: "{module} · {count} techniques",
+  }),
+  /** On the technique's card: how many techniques the box holds with it. */
+  "walk.box-count": "{count} in your box now",
   "walk.new": "new",
   "walk.box-line": "A new technique in the box:",
   "walk.for-adult": "For the grown-up",

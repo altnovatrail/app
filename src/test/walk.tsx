@@ -12,6 +12,7 @@ import {
 import {
   type BeginAttemptRequest,
   LearningService,
+  LessonState,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -33,6 +34,27 @@ import { memoryDevice } from "./device.ts";
 import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TASK, SIGNS_TECHNIQUES } from "./lesson.ts";
 
 export const SIGNS_ID = "olympiad-tasks-1/lesson/attributes";
+/** The module's lessons: this one open, and two passed that give the box their techniques. */
+const LESSONS = [
+  {
+    lesson: SIGNS_ID,
+    title: "Find it by its signs",
+    state: LessonState.OPEN,
+    technique: "mark-off",
+  },
+  {
+    lesson: "olympiad-tasks-1/lesson/counting",
+    title: "Counting in a picture",
+    state: LessonState.PASSED,
+    technique: "point-say",
+  },
+  {
+    lesson: "olympiad-tasks-1/lesson/balance",
+    title: "Which is heavier",
+    state: LessonState.PASSED,
+    technique: "swap",
+  },
+];
 const DIGEST = `sha256:${"2".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.7" });
@@ -68,6 +90,8 @@ export interface WalkSetup {
   readonly reread?: "gone" | "down";
   /** The open attempt is read as the lesson's task on the cards, with this seed of api's; "" for none. */
   readonly task?: string;
+  /** The module's lessons cannot be read. */
+  readonly lessonsDown?: boolean;
   /** The package's classes, techniques and memo cannot be read. */
   readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
@@ -171,6 +195,10 @@ export function walkFixture(setup: WalkSetup = {}) {
           );
         }
         return { end: { reason: RunEndReason.PASSED } };
+      },
+      listLessons() {
+        if (setup.lessonsDown === true) throw new ConnectError("down", Code.Unavailable);
+        return { lessons: LESSONS, tileLesson: SIGNS_ID };
       },
       beginAttempt(request) {
         begun.push(request);

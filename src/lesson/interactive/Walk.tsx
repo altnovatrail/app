@@ -1,7 +1,8 @@
 // The player of a lesson that goes by stages, as the mockup's `signs-*`: the lesson's way, its
 // steps over a module's widget and its tasks, stage by stage — Riddle, Key, Fork, On your own,
 // Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it, and at its end
-// the technique's card and "Lesson complete". A step's picture on the tracing paper is app's
+// the technique's card and "Lesson complete", with the box of the techniques of the lessons passed,
+// as `ListLessons` names them. A step's picture on the tracing paper is app's
 // (picture.ts); the widget is the module's, from the widgets' domain, laid by the step's view; who
 // takes the pointers is the step's — the sheet while it waits on marks, the widget while it waits on
 // a state or a guess. A step is judged on the device at once and nothing of it leaves the device:
@@ -14,6 +15,7 @@ import {
   type EngineChoice,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import type {
   CanvasElement,
   HistoryEvent,
@@ -45,6 +47,7 @@ import { stepPicture } from "./picture.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
+  boxOf,
   CHIPS,
   chosenOf,
   forkPick,
@@ -141,6 +144,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const [note, setNote] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  // The lessons of the module, of which the box of techniques takes those passed; none while they come.
+  const [listed, setListed] = useState<readonly ModuleLesson[] | undefined>(undefined);
   const [catalogs, setCatalogs] = useState<{
     readonly classes?: open.Classes;
     readonly techniques?: open.Techniques;
@@ -157,6 +162,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   latest.current = { at, stop, step };
   const media = useMemo(() => files.media(digest), [files, digest]);
   const origin = widgetsOrigin();
+  const moduleId = manifest?.id ?? (id === undefined ? undefined : moduleOf(id));
 
   // The kinds of the lesson's widgets, each from the package's device part once.
   useEffect(() => {
@@ -200,6 +206,27 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       current = false;
     };
   }, [views, digest]);
+
+  // The lessons of the module, for the box; where they fail, the box holds this lesson's technique
+  // alone.
+  useEffect(() => {
+    if (moduleId === undefined) {
+      setListed([]);
+      return;
+    }
+    let current = true;
+    api.learning.listLessons({ profileId, moduleId }).then(
+      (answer) => {
+        if (current) setListed(answer.lessons);
+      },
+      () => {
+        if (current) setListed([]);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, profileId, moduleId]);
 
   // The widget of each segment over one: its bundle, its segment and the lesson's seed.
   const widgets = useMemo(() => {
@@ -579,7 +606,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           <LessonNext
             profileId={profileId}
             device={device}
-            moduleId={manifest?.id ?? (id === undefined ? undefined : moduleOf(id))}
+            moduleId={moduleId}
             lesson={id}
             choice={unusual.choice}
           />
@@ -616,6 +643,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const technique =
     lesson.technique === undefined ? undefined : catalogs.techniques?.techniques[lesson.technique];
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
+  const box = listed === undefined ? undefined : boxOf(lesson, id, listed, catalogs.techniques);
   const stageName = stage === undefined ? "" : words.text(STAGE_KEYS[stage.key]);
 
   // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
@@ -717,12 +745,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ) : (
             <div className="nt-walk-sheet">
               {phase === "technique" && technique !== undefined ? (
-                <TechniqueCard technique={technique} kind={kind} language={language} />
+                <TechniqueCard
+                  technique={technique}
+                  kind={kind}
+                  count={box?.length}
+                  language={language}
+                />
               ) : done ? (
                 <WalkEnd
                   lesson={lesson}
                   stages={stages}
                   technique={technique}
+                  box={box}
+                  module={manifest?.title}
                   kind={kind}
                   memo={catalogs.memo}
                   language={language}

@@ -12613,6 +12613,17 @@ button.nt-walk-primary[aria-disabled="true"] {
     0 0 0 1px #d9c8f5,
     0 0.75rem 2rem rgba(103, 61, 201, 0.14);
 }
+.nt-technique-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.nt-technique-count {
+  color: #5b2fb0;
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-bold);
+}
 .nt-technique-chip,
 .nt-box-new {
   align-self: flex-start;
@@ -12708,9 +12719,20 @@ button.nt-walk-end-button {
   flex-direction: column;
   margin-block-end: 0.75rem;
 }
+.nt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .nt-box-technique {
   padding: 0.75rem 0.875rem;
   border-radius: 0.875rem;
+  background: #f5f5f7;
+}
+.nt-box-fresh {
   background: #f7f2fe;
   box-shadow: inset 0 0 0 1px #d9c8f5;
 }

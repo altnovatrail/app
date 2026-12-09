@@ -293,10 +293,17 @@ function lessonEnd() {
 
 /**
  * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
- * that its cards did not load, and Pip, "my pick", the count of the box and "Call a grown-up" are
- * still to come (Д65).
+ * that its cards did not load, and Pip, "my pick" and "Call a grown-up" are still to come (Д65).
  */
-const SIGNS_UNTIL = "the lesson by stages without its widget, Pip and the box's count (Д65)";
+const SIGNS_UNTIL = "the lesson by stages without its widget and Pip (Д65)";
+
+/**
+ * The technique's card and the box of techniques hold what the mockup draws, the techniques of the
+ * lessons passed among them, but not where the mockup lays them: the card's place and its title's
+ * weight, and on the phone its size; the pop-over's place, radius and border (Д65).
+ */
+const BOX_UNTIL =
+  "the technique's card and the box's pop-over where the lesson by stages lays them (Д65)";
 
 /** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
 function signs(setup: WalkSetup = {}) {
@@ -6531,7 +6538,7 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-box-card",
-    until: SIGNS_UNTIL,
+    until: BOX_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5] }),
     settle: () => signsBoxed(false),
     regions: [
@@ -6552,7 +6559,7 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-end-techniques",
-    until: SIGNS_UNTIL,
+    until: BOX_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5] }),
     settle: async () => {
       await signsBoxed(true);
