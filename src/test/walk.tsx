@@ -30,7 +30,7 @@ import { OpenViews } from "../packages/views.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { memoryDevice } from "./device.ts";
-import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TECHNIQUES } from "./lesson.ts";
+import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TASK, SIGNS_TECHNIQUES } from "./lesson.ts";
 
 export const SIGNS_ID = "olympiad-tasks-1/lesson/attributes";
 const DIGEST = `sha256:${"2".repeat(64)}`;
@@ -62,6 +62,14 @@ export interface WalkSetup {
   readonly kept?: number;
   /** api ended the run by this reason: "lesson done" is refused with it. */
   readonly over?: RunEndReason;
+  /** "Lesson done" is refused as a task not ended, naming no segment: the run, read again, says. */
+  readonly unsaid?: boolean;
+  /** After "lesson done" is refused, the run read again is refused as ended, or cannot be read. */
+  readonly reread?: "gone" | "down";
+  /** The open attempt is read as the lesson's task on the cards, with this seed of api's; "" for none. */
+  readonly task?: string;
+  /** The package's classes, techniques and memo cannot be read. */
+  readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
   readonly files?: Readonly<Record<string, string>>;
 }
@@ -95,6 +103,7 @@ export function walkFixture(setup: WalkSetup = {}) {
   const begun: BeginAttemptRequest[] = [];
   const endedRuns: string[] = [];
   let refusedDone = false;
+  let reread = false;
   const runOf = () => ({
     lessonRunId: "r1",
     lesson: view(SIGNS),
@@ -115,6 +124,19 @@ export function walkFixture(setup: WalkSetup = {}) {
     router.service(LearningService, {
       getLessonRun(request) {
         asked.push(`run ${request.lessonRunId}`);
+        if (reread && setup.reread === "gone") {
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, {
+              cause: Cause.RUN_ENDED,
+              data: {
+                case: "runEnd",
+                value: create(RunEndSchema, { reason: RunEndReason.ABANDONED }),
+              },
+            }),
+          );
+        }
+        if (reread && setup.reread === "down") throw new ConnectError("down", Code.Unavailable);
         return { run: runOf() };
       },
       completeLesson() {
@@ -126,6 +148,13 @@ export function walkFixture(setup: WalkSetup = {}) {
               cause: Cause.RUN_ENDED,
               data: { case: "runEnd", value: create(RunEndSchema, { reason: setup.over }) },
             }),
+          );
+        }
+        if (setup.unsaid === true) {
+          reread = true;
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, { cause: Cause.SEGMENTS_NOT_ENDED }),
           );
         }
         if (setup.taskLeft !== undefined && !refusedDone) {
@@ -152,14 +181,26 @@ export function walkFixture(setup: WalkSetup = {}) {
       },
       getOpenAttempt(request) {
         asked.push(`attempt ${request.attemptId}`);
+        if (setup.task !== undefined) {
+          return {
+            attempt: {
+              wrongAnswers: 0,
+              start: { task: view(SIGNS_TASK), packageDigest: DIGEST, widgetSeed: setup.task },
+            },
+          };
+        }
         throw new ConnectError("down", Code.Unavailable);
       },
     });
+    const catalog = <T,>(value: T) => {
+      if (setup.noCatalogs === true) throw new ConnectError("gone", Code.NotFound);
+      return value;
+    };
     router.service(PackageService, {
       getManifest: () => ({ manifest: view(MANIFEST) }),
-      getClasses: () => ({ classes: view(SIGNS_CLASSES) }),
-      getTechniques: () => ({ techniques: view(SIGNS_TECHNIQUES) }),
-      getMemo: () => ({ memo: view(SIGNS_MEMO) }),
+      getClasses: () => catalog({ classes: view(SIGNS_CLASSES) }),
+      getTechniques: () => catalog({ techniques: view(SIGNS_TECHNIQUES) }),
+      getMemo: () => catalog({ memo: view(SIGNS_MEMO) }),
     });
   };
   const api = createApi({

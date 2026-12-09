@@ -2,9 +2,10 @@
 // the one its file pins; anything else 404 or 502; and the origin the page learns, on the
 // development server alone.
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bundleAt,
   bundleFileOf,
@@ -146,6 +147,25 @@ describe("the widgets' domain of a local run", () => {
       expect(again.listening).toBe(false);
       expect(twice.listening).toBe(true);
       expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(404);
+    } finally {
+      await stop(port);
+    }
+  });
+
+  it("runs beside the development server and stops as its server closes", async () => {
+    const probe = await listen("http://127.0.0.1:1", 0);
+    const { port } = probe.address() as AddressInfo;
+    await new Promise((closed) => probe.close(closed));
+    const plugin = widgets("http://127.0.0.1:1", port);
+    const httpServer = new EventEmitter();
+    const configure = plugin.configureServer as (dev: {
+      httpServer: EventEmitter;
+    }) => Promise<void>;
+    await configure({ httpServer });
+    try {
+      expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(404);
+      httpServer.emit("close");
+      await vi.waitFor(() => expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow());
     } finally {
       await stop(port);
     }

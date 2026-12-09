@@ -10,6 +10,7 @@ import {
   marksOnWords,
   openingStop,
   sameJson,
+  seedOf,
   segmentOf,
   stageAt,
   stagesOf,
@@ -196,5 +197,33 @@ describe("where a lesson opens", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("a seed a text gives", () => {
+  it("is the same for the same text, in decimal digits, and differs for another", () => {
+    expect(seedOf("a1")).toBe(seedOf("a1"));
+    expect(seedOf("a1")).toMatch(/^\d+$/);
+    expect(seedOf("a1")).not.toBe(seedOf("a2"));
+    expect(seedOf("")).toBe(String(0x811c9dc5));
+  });
+});
+
+describe("stops and marks beyond the lesson on signs", () => {
+  it("stops at no segment that is neither walked nor a task", () => {
+    const lesson = { ...SIGNS, segments: [{ explanation: [{ text: "A" }] }, ...SIGNS.segments] };
+    expect(stopsOf(lesson as open.Lesson)).toHaveLength(stopsOf(SIGNS).length);
+  });
+
+  it("takes marks by a group on the words, and none on a step with no statement", () => {
+    const step = {
+      stage: "key",
+      lines: [],
+      marks: { places: [{ group: ["a", "b"] }] },
+      statement: [{ text: "x " }, { text: "a", word: "a" }, { text: "b", word: "b" }],
+    } as unknown as open.WalkthroughStep;
+    expect(marksOnWords(step)).toBe(true);
+    const { statement: _, ...bare } = step;
+    expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
   });
 });

@@ -123,6 +123,8 @@ describe("a lesson that goes by stages", () => {
     // The run names no open attempt of this segment: the refusal stands, with a retry.
     expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
     expect(asked.filter((each) => each === "run r1").length).toBeGreaterThanOrEqual(2);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(begun).toHaveLength(2));
   });
 
   it("opens at the task the run has open, which it takes without a begin", async () => {
@@ -217,6 +219,65 @@ describe("a lesson that goes by stages", () => {
       expect(begun.at(-1)?.start.value).toEqual(expect.objectContaining({ segment: 4 })),
     );
   });
+
+  it("reads the run again where lesson done is refused naming no task, and says so where none is left", async () => {
+    const { asked } = await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    const before = asked.filter((each) => each === "run r1").length;
+    await userEvent.click(await primary("Next"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(asked.filter((each) => each === "run r1").length).toBe(before + 1);
+    expect(screen.queryByRole("heading", { level: 2, name: "Lesson complete" })).toBeNull();
+  });
+
+  it.each(["gone", "down"] as const)(
+    "ends as any lesson where the run read again after a refusal is %s, else says it failed",
+    async (reread) => {
+      await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, reread, kept: 12 });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      const choices = within(await panel().findByRole("group", { name: "Choose" }));
+      await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+      await userEvent.click(await primary("Put it in the box"));
+      await userEvent.click(await primary("Next"));
+      if (reread === "gone") {
+        expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
+      } else expect(await screen.findByRole("alert")).toBeVisible();
+    },
+  );
+
+  it("ends without the technique's card where the package's catalogs cannot be read", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], noCatalogs: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    expect(screen.queryByText("New technique")).toBeNull();
+    await userEvent.click(await primary("Next"));
+    expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Techniques" })).toBeNull();
+  });
+
+  it("keeps a stage's strokes for its return, and waits where the widget cannot yet judge", async () => {
+    await renderWalk({ kept: 1 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    canvas()?.dispatchEvent(new Event("historychange"));
+    const element = canvas() as CanvasElement;
+    const marks = vi.spyOn(element, "checkMarks").mockImplementation(() => {
+      throw new Error("not ready");
+    });
+    await userEvent.click(await primary("Check"));
+    expect(marks).toHaveBeenCalled();
+    expect(panel().queryByText("Not yet")).toBeNull();
+    expect(panel().queryByText("Correct")).toBeNull();
+    await stage("Riddle");
+    await stage("Key");
+    await waitFor(() => expect(Array.isArray(canvas()?.history)).toBe(true));
+  });
 });
 
 /** The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` a handle that shows. */
@@ -240,6 +301,29 @@ function told(chosen: readonly string[], by: "learner" | "host" = "learner") {
 }
 
 describe("a lesson that goes by stages, with a widgets' domain", () => {
+  it("lays the cards of a task of the stage of practice, seeded by its attempt where api drew none", async () => {
+    const { asked } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      task: "",
+      files: CARDS,
+    });
+    await waitFor(() => expect(asked).toContain("attempt a7"));
+    await waitFor(() => expect(canvas()?.widget?.seed).toMatch(/^\d+$/));
+    expect(canvas()?.widget?.src).toContain("/device/widgets/cards.html");
+  });
+
+  it("seeds the cards of a task of the stage of practice by api's seed", async () => {
+    await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42", files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+  });
+
+  it("lays a task of the stage of practice without its cards where their files do not load", async () => {
+    const { asked } = await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42" });
+    await waitFor(() => expect(asked).toContain("attempt a7"));
+    await waitFor(() => expect(canvas()?.paper).toBeDefined());
+    expect(canvas()?.widget).toBeUndefined();
+  });
+
   beforeEach(() => {
     vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:1");
   });
