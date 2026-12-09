@@ -6039,10 +6039,10 @@ main.nt-task-screen > .nt-task-foot {
 /*
  * A reading gone on to a later model (the mockup's `task-reading-closer`): its ring on the accent's
  * tint, whose edge pulses out to 9 every 1.3 s; under the line the track of the models, 5 below
- * it, a mark each with a chevron of 10 between, 6 apart — a dot of 9, or for an account with the
- * debug mode a pill of 22 with the model's name at 12 semibold —, done grey with a tick, the one
- * that reads the accent on its tint with the pulse, ahead an outline; each steps in from 6 to the
- * left in 0.35 s, 0.12 s after the one before.
+ * it, a pill of 22 a model with its step's word at 12 semibold and a chevron of 10 between, 6
+ * apart, wrapping where the card is narrow: done grey with a tick, the one that reads the accent on
+ * its tint with the pulse, ahead an outline; each steps in from 6 to the left in 0.35 s, 0.12 s
+ * after the one before.
  */
 .nt-card-verdict[data-closer] > .nt-card-sign {
   background: rgba(0, 113, 227, 0.1);
@@ -6059,12 +6059,6 @@ main.nt-task-screen > .nt-task-foot {
   color: #aeaeb2;
   font-size: 0.625rem;
 }
-.nt-track-dot {
-  box-sizing: border-box;
-  inline-size: 0.5625rem;
-  block-size: 0.5625rem;
-  border-radius: 50%;
-}
 .nt-track-pill {
   display: inline-flex;
   align-items: center;
@@ -6080,18 +6074,9 @@ main.nt-task-screen > .nt-task-foot {
   display: inline-flex;
   font-size: 0.6875rem;
 }
-.nt-track-dot[data-at="done"] {
-  background: var(--nt-edge);
-}
-.nt-track-dot[data-at="now"] {
-  background: var(--nt-accent);
-}
-.nt-track-dot[data-at="ahead"] {
-  box-shadow: inset 0 0 0 0.09375rem #aeaeb2;
-}
 .nt-track-pill[data-at="done"] {
   background: rgba(118, 118, 128, 0.16);
-  color: var(--nt-text-muted);
+  color: var(--nt-text-muted-on-grey);
 }
 .nt-track-pill[data-at="now"] {
   background: rgba(0, 113, 227, 0.12);
@@ -6128,7 +6113,6 @@ main.nt-task-screen > .nt-task-foot {
   .nt-track > [data-at="ahead"] {
     animation-delay: 0.24s;
   }
-  .nt-track-dot[data-at="now"],
   .nt-track-pill[data-at="now"] {
     animation:
       nt-step-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s backwards,

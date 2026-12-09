@@ -812,6 +812,12 @@ export const en = {
   "task.reading-closer": "Looking more closely…",
   /** Under "Looking more closely…". */
   "task.reading-closer-line": "The first look wasn’t sure — now a closer one.",
+  /** The track's first step, the model asked first: a step is named by its place, never by its model. */
+  "task.track-quick": "Quick look",
+  /** A step of the track between the first and the last. */
+  "task.track-closer": "Closer look",
+  /** The track's last step, the model asked last. */
+  "task.track-closest": "Closest look",
   /** The screen's status, unseen, while an option tapped is checked by the key: no work is read. */
   "task.checking-option": "Checking your answer…",
   /** Puts the card of "Not yet" away, back to the work. */

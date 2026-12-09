@@ -745,7 +745,7 @@ async function closerCard(): Promise<HTMLElement> {
   );
 }
 
-it("says the Check went on to a later model, its track dots, and the verdict once it came", async () => {
+it("says the Check went on to a later model, its track the steps in words, and the verdict once it came", async () => {
   let answer: (a: MessageInitShape<typeof SubmitWorkResponseSchema>) => void = () => {};
   await solving({
     checked: () =>
@@ -760,11 +760,17 @@ it("says the Check went on to a later model, its track dots, and the verdict onc
   const card = await closerCard();
   expect(within(card).getByText("Looking more closely…")).toBeVisible();
   expect(within(card).getByText("The first look wasn’t sure — now a closer one.")).toBeVisible();
-  // The track: three dots, the first done, the second reading, the third to come; no name.
+  // The track: a step a model, the first done, the second reading, the third to come.
   expect(
-    [...card.querySelectorAll<HTMLElement>(".nt-track-dot")].map((dot) => dot.dataset.at),
-  ).toEqual(["done", "now", "ahead"]);
-  expect(card.querySelector(".nt-track-pill")).toBeNull();
+    [...card.querySelectorAll<HTMLElement>(".nt-track-pill")].map((pill) => [
+      pill.textContent,
+      pill.dataset.at,
+    ]),
+  ).toEqual([
+    ["Quick look", "done"],
+    ["Closer look", "now"],
+    ["Closest look", "ahead"],
+  ]);
   expect(card.querySelector(".nt-track")).toHaveAttribute("aria-hidden", "true");
   expect(
     screen.getAllByRole("status").some((each) => each.textContent === "Looking more closely…"),
@@ -783,7 +789,7 @@ it("says the Check went on to a later model, its track dots, and the verdict onc
   expect(document.querySelector(".nt-track")).toBeNull();
 });
 
-it("names the models of the track for an account with the debug mode, as admitted", async () => {
+it("names no model on the track for an account with the debug mode either, two models a quick and a closest look", async () => {
   const check = (model: string) => ({ kind: DebugCallKind.TASK_CHECKING, model: { model } });
   let answer: (a: MessageInitShape<typeof SubmitWorkResponseSchema>) => void = () => {};
   await solving({
@@ -800,17 +806,17 @@ it("names the models of the track for an account with the debug mode, as admitte
       new Promise((resolve) => {
         answer = resolve;
       }),
-    progress: () => ({ going: true, model: 1, models: 3 }),
+    progress: () => ({ going: true, model: 1, models: 2 }),
   });
   writeOn(sheet());
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
-  await closerCard();
-  const pills = [...document.querySelectorAll<HTMLElement>(".nt-track-pill")];
+  const card = await closerCard();
+  const pills = [...card.querySelectorAll<HTMLElement>(".nt-track-pill")];
   expect(pills.map((pill) => [pill.textContent, pill.dataset.at])).toEqual([
-    ["Haiku 5.5", "done"],
-    ["Sonnet 5.5", "now"],
-    ["Opus 5.5", "ahead"],
+    ["Quick look", "done"],
+    ["Closest look", "now"],
   ]);
+  expect(card.textContent).not.toMatch(/Haiku|Sonnet|Opus/);
   answer({ items: [] });
   await waitFor(() => expect(document.querySelector(".nt-track")).toBeNull());
 });

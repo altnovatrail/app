@@ -5736,10 +5736,6 @@ const ROW_NEXT: Region = {
   differs: { what: ["x"], by: ROW_APART },
 };
 
-/** Why the card of a Check gone on to a later model is lower than the mockup's. */
-const TRACK_DOTS =
-  "the track's dots: the models' names stand on it only where the debug mode names the Check's models, which the state's does not, where the mockup draws them as pills";
-
 /** Why the card of a Check the quota left unread stands apart from the mockup's. */
 const QUOTA_CARD =
   "the card of a task from paper: its line says when the tutor's time comes back, and Hint stands in it";
@@ -5867,7 +5863,7 @@ const MODULE_TASKS: readonly Compared[] = [
         { timeout: 10_000 },
       );
     },
-    regions: [card(TRACK_DOTS), differing(CARD_TITLE, ["y"], TRACK_DOTS)],
+    regions: [card(), CARD_TITLE],
   },
   ...DEVICES.map(
     (device): Compared => ({

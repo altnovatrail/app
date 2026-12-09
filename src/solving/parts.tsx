@@ -5,6 +5,7 @@ import { Fragment, type ReactNode, type RefObject, useLayoutEffect, useRef } fro
 import { Icon } from "../app/Icon.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { stepWord } from "./track.ts";
 
 /** What "Hint" needs: whether an action is under way, and what it does. */
 export interface HintParts {
@@ -69,47 +70,43 @@ const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   grown: "grown-up",
 };
 
-/** A reading gone on to a later model: the place of the one that now reads, from 0, of models, and their names for an account with the debug mode. */
+/** A reading gone on to a later model: the place of the one that now reads, from 0, of models. */
 export interface CardTrack {
   readonly model: number;
   readonly models: number;
-  readonly names?: readonly string[] | undefined;
 }
 
 /**
- * The track of the models of a reading, the mockup's: one mark a model, a chevron between — a dot,
- * or a pill with the model's name where the card has names —, those done grey, the one that reads
- * the accent with its ring pulsing, those ahead an outline; each steps in after the one before.
+ * The track of the steps of a reading, the mockup's: a pill a model with its step's word, a chevron
+ * between, those done grey with a tick, the one that reads the accent with its ring pulsing, those
+ * ahead an outline; each steps in after the one before. `drawn`: the words drawn by CSS from
+ * `data-word`, as the room's unseen cards have them.
  */
-function ModelTrack({ model, models, names }: CardTrack) {
+function ModelTrack({ model, models, drawn = false }: CardTrack & { readonly drawn?: boolean }) {
+  const { words } = useLanguage();
   return (
     <span className="nt-track" aria-hidden="true">
-      {Array.from({ length: models }, (_, place) => ({ place, name: names?.[place] })).map(
-        ({ place, name }) => {
-          const at = place < model ? "done" : place === model ? "now" : "ahead";
-          return (
-            <Fragment key={place}>
-              {place === 0 ? null : (
-                <span className="nt-track-sep" data-at={at}>
-                  <Icon value="more" />
+      {Array.from({ length: models }, (_, place) => place).map((place) => {
+        const at = place < model ? "done" : place === model ? "now" : "ahead";
+        const word = words.text(stepWord(place, models));
+        return (
+          <Fragment key={place}>
+            {place === 0 ? null : (
+              <span className="nt-track-sep" data-at={at}>
+                <Icon value="more" />
+              </span>
+            )}
+            <span className="nt-track-pill" data-at={at}>
+              {at === "done" ? (
+                <span className="nt-track-tick">
+                  <Icon value="ticked" />
                 </span>
-              )}
-              {name === undefined ? (
-                <span className="nt-track-dot" data-at={at} />
-              ) : (
-                <span className="nt-track-pill" data-at={at}>
-                  {at === "done" ? (
-                    <span className="nt-track-tick">
-                      <Icon value="ticked" />
-                    </span>
-                  ) : null}
-                  {name}
-                </span>
-              )}
-            </Fragment>
-          );
-        },
-      )}
+              ) : null}
+              {drawn ? <span data-word={word} /> : word}
+            </span>
+          </Fragment>
+        );
+      })}
     </span>
   );
 }
@@ -189,7 +186,7 @@ export interface RoomCard {
   readonly kind: Exclude<CardKind, "grown">;
   readonly title: string;
   readonly line: string;
-  /** A reading's track of models, its marks the dots of an account without the debug mode. */
+  /** A reading's track, of as many models. */
   readonly models?: number;
   /** Each button's word, and whether it is a link, as Hint is, or a button on the accent's tint. */
   readonly buttons: readonly { readonly word: string; readonly link?: boolean }[];
@@ -266,7 +263,7 @@ export function CardRoom({
             <span className="nt-card-line" data-word={card.line} />
             {/* Every model done: no mark pulses while nobody sees it. */}
             {card.models === undefined ? null : (
-              <ModelTrack model={card.models} models={card.models} />
+              <ModelTrack model={card.models} models={card.models} drawn />
             )}
           </div>
           {card.buttons.map(({ word, link }) => (

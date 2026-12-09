@@ -124,7 +124,7 @@ import {
   withVerdict,
 } from "./moduleTask.ts";
 import { numbers, type PageTask } from "./page.ts";
-import { trackNames, watchProgress } from "./progress.ts";
+import { watchProgress } from "./progress.ts";
 import { SolveTutor } from "./SolveTutor.tsx";
 import {
   type BegunTask,
@@ -1165,12 +1165,11 @@ export function Solve({
               checkingOn.current === undefined
                 ? undefined
                 : { profileId, attemptId: checkingOn.current },
-            (step) =>
-              void trackNames(step.models, narrow).then((names) => {
-                if (!live) return;
-                setCloser({ ...step, names });
-                setTold(words.text("task.reading-closer"));
-              }),
+            (step) => {
+              if (!live) return;
+              setCloser(step);
+              setTold(words.text("task.reading-closer"));
+            },
           );
     const stopThis = () => {
       live = false;
