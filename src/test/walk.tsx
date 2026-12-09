@@ -62,6 +62,8 @@ export interface WalkSetup {
   readonly kept?: number;
   /** api ended the run by this reason: "lesson done" is refused with it. */
   readonly over?: RunEndReason;
+  /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
+  readonly files?: Readonly<Record<string, string>>;
 }
 
 /** Its children once `ready` has settled, nothing before. */
@@ -173,7 +175,11 @@ export function walkFixture(setup: WalkSetup = {}) {
     files: new DeviceFiles({
       api: "https://api.example.org",
       withdrawn: () => {},
-      fetch: async () => new Response("", { status: 404 }),
+      fetch: async (input) => {
+        const url = String(input);
+        const found = Object.entries(setup.files ?? {}).find(([end]) => url.endsWith(end));
+        return found === undefined ? new Response("", { status: 404 }) : new Response(found[1]);
+      },
     }),
   };
   const holder = new KeyHolder({

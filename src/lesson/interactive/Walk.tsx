@@ -550,6 +550,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [stageKey]);
 
   const leave = useCallback(() => navigate(HOME), []);
+  // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
+  const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
   const done = phase === "end";
   const passed = done ? stages.length : stageAt(stages, reached);
   const bar = (
@@ -696,16 +698,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               lang={screenLanguage}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
-              {...(paper === undefined || widget === undefined || down ? {} : { widget })}
-              {...(paper === undefined || widget === undefined || down || stop === undefined
-                ? {}
-                : {
-                    widgetView: {
+              // Each of the widget's properties is always given: one left out goes to undefined,
+              // which widgetActive refuses.
+              widget={laid ? widget : undefined}
+              widgetView={
+                laid
+                  ? {
                       step: stop.step,
                       ...(state.option === undefined ? {} : { option: state.option }),
-                    },
-                    widgetActive: step !== undefined && widgetWaits(step),
-                  })}
+                    }
+                  : undefined
+              }
+              widgetActive={laid && step !== undefined && widgetWaits(step)}
               onhistorychange={onHistory}
               onwidgetstate={onWidgetState}
               onwidgetfail={onWidgetFail}

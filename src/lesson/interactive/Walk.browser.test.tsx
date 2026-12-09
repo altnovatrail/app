@@ -9,7 +9,7 @@ import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, MarksVerdict } from "@altnovatrail/spec/canvas";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS } from "../../test/lesson.ts";
@@ -216,5 +216,81 @@ describe("a lesson that goes by stages", () => {
     await waitFor(() =>
       expect(begun.at(-1)?.start.value).toEqual(expect.objectContaining({ segment: 4 })),
     );
+  });
+});
+
+/** The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` a handle that shows. */
+const CARDS = {
+  "widgets/cards.bundle.json": JSON.stringify({
+    kind: "cards",
+    kind_version: "1.2",
+    protocol: "1.2",
+    digest: `sha256:${"4".repeat(64)}`,
+    script: `sha256-${"A".repeat(43)}=`,
+    style: `sha256-${"B".repeat(43)}=`,
+  }),
+  "widgets/cards.handles.json": JSON.stringify({ handles: [{ name: "highlight", class: "show" }] }),
+};
+
+/** The widget told the player a state, as the learner left it or as the host set it. */
+function told(chosen: readonly string[], by: "learner" | "host" = "learner") {
+  canvas()?.dispatchEvent(
+    new CustomEvent("widgetstate", { detail: { version: 1, state: { chosen }, event: { by } } }),
+  );
+}
+
+describe("a lesson that goes by stages, with a widgets' domain", () => {
+  beforeEach(() => {
+    vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:1");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("lays the widget under the paper: a pick kept, Hint shown on it, a state judged, and on past its failure", async () => {
+    await renderWalk({ files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    // The Riddle's step waits on the widget, which is given its bundle on the widgets' domain.
+    await waitFor(() =>
+      expect(canvas()?.widget?.src).toMatch(
+        /^http:\/\/127\.0\.0\.1:1\/.*\/device\/widgets\/cards\.html$/,
+      ),
+    );
+    expect(canvas()?.widgetActive).toBe(true);
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "true");
+    // A state the host set is no pick; the learner's is kept, with no score.
+    told(["c"], "host");
+    expect(panel().queryByText("Kept")).toBeNull();
+    told(["c"]);
+    expect(await panel().findByText("Kept")).toBeVisible();
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");
+    told([]);
+    await waitFor(() => expect(panel().queryByText("Kept")).toBeNull());
+    // Hint calls the step's handle on the widget, where its kind lets it show.
+    const shown = vi
+      .spyOn(canvas() as CanvasElement, "showHint")
+      .mockResolvedValue({ outcome: "done", version: 1 });
+    await userEvent.click(await primary("Hint"));
+    expect(shown).toHaveBeenCalledWith({ handle: "highlight", arguments: { parts: ["bips"] } });
+
+    // Recognize: the widget's state judged by the step's check, its wrong state's words, then Correct.
+    await stage("Recognize");
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(
+      panel().getByText("That one counts one kind of thing — it is Counting in a picture."),
+    ).toBeVisible();
+    told(["th1"]);
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().getByText(/Several signs at once/)).toBeVisible();
+
+    // The widget failed: a step that waits on it says so, and the way goes on.
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { reason: "timeout" } }));
+    expect(
+      await panel().findByText("The cards didn’t load. Go on to the next step."),
+    ).toBeVisible();
   });
 });
