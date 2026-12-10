@@ -489,28 +489,47 @@ function lessonTiers(
   }));
 }
 
-/** The word of a lesson's state on its square, its step where begun, "next" on the tile's. */
+/** The word of a lesson's state, "next" on the tile's. */
 function lessonWord(square: LessonSquare, next: boolean, words: Words): string {
-  const state =
-    square.state === "begun"
-      ? words.text("home.lesson-begun-step", { step: square.step, steps: square.segments })
-      : words.text(square.state === "passed" ? "home.lesson-passed" : "home.lesson-new");
+  const state = words.text(`home.lesson-${square.state}`);
   return next ? words.text("home.lesson-is-next", { state }) : state;
 }
 
 /**
- * The squares of a module's lessons on Home, by the tiers of its skill map, and their legend: how
- * many lessons, the lesson under the pointer — the tile's, next, until the pointer is on another —,
- * the three states with their counts and what each means, the order of the squares, All lessons
- * and "Got it".
+ * What a lesson's state means for it: passed, every step behind; begun, the step it opens at; new,
+ * not opened yet; and on the tile's, that Continue opens it.
  */
-function LessonLegend({
-  card,
-  lesson,
-}: {
-  readonly card: ModuleCard;
-  readonly lesson: LessonTile;
-}) {
+function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
+  if (square.state === "passed") {
+    return words.text(next ? "home.lesson-passed-line-next" : "home.lesson-passed-line");
+  }
+  if (square.state === "begun") {
+    return words.text(next ? "home.lesson-begun-line-next" : "home.lesson-begun-line", {
+      step: square.step,
+    });
+  }
+  return words.text(next ? "home.lesson-new-line-next" : "home.lesson-new-line");
+}
+
+/**
+ * How many steps of a lesson are passed: all of a passed one; of a begun one those before the step
+ * it goes on with; none of a new one.
+ */
+function stepsPassed(square: LessonSquare): number {
+  if (square.state === "passed") return square.segments;
+  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.segments);
+  return 0;
+}
+
+/**
+ * The squares of a module's lessons on Home, by the tiers of its skill map, and the hint of one
+ * lesson, the one under the pointer — the tile's, next, while none is —, as a skill's: the cell of
+ * its state beside its title, in the module's explanation language, and the state's word, "next" on
+ * the tile's; what the state means for it; and "Steps passed", how many of its steps of how many,
+ * over a bar of a segment a step, those passed filled and the one a begun lesson opens at framed.
+ * The states have no legend here, and All lessons stays on the tile.
+ */
+function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly lesson: LessonTile }) {
   const { words } = useLanguage();
   const squares = lesson.squares ?? [];
   const names = new Map(
@@ -525,73 +544,77 @@ function LessonLegend({
   );
   const count = (state: LessonSquare["state"]) =>
     squares.filter((square) => square.state === state).length;
-  const states = [
-    ["passed", "home.lesson-passed", "home.lesson-passed-line"],
-    ["begun", "home.lesson-begun", "home.lesson-begun-line"],
-    ["new", "home.lesson-new", "home.lesson-new-line"],
-  ] as const;
-  const title = words.text("home.lessons-title");
+  const named = (["passed", "begun", "new"] as const)
+    .map((state) =>
+      words.text("home.lessons-count", {
+        state: words.text(`home.lesson-${state}`),
+        count: count(state),
+      }),
+    )
+    .join(", ");
   return (
     <SquaresLegend
-      name={words.text("home.lessons-squares", {
-        list: states
-          .map(([state, word]) =>
-            words.text("home.lessons-count", { state: words.text(word), count: count(state) }),
-          )
-          .join(", "),
-      })}
-      label={() => title}
-      caption={(point) => <LessonCells tiers={tiers} next={next} onPoint={point} />}
-      className="nt-dots-open nt-cells-open"
-    >
-      {(at, close) => {
+      name={words.text("home.lessons-squares", { list: named })}
+      label={(at) => {
         const n = at ?? next;
         const square = squares[n];
+        return square === undefined
+          ? ""
+          : words.text("home.lesson-name", {
+              lesson: square.title,
+              state: lessonWord(square, n === next, words),
+            });
+      }}
+      caption={(point) => <LessonCells tiers={tiers} next={next} onPoint={point} />}
+      className="nt-dots-open nt-cells-open"
+      popClassName="nt-skill-hint"
+      first={next}
+    >
+      {(at) => {
+        const n = at ?? next;
+        const square = squares[n];
+        if (square === undefined) return null;
+        const done = stepsPassed(square);
+        // The step a begun lesson opens at, from 1.
+        const here = square.state === "begun" ? done + 1 : 0;
         return (
-          <>
-            <div className="nt-kind-top">
-              <div>
-                <h2 className="nt-kind-name">{title}</h2>
-                <p className="nt-kind-sub">
-                  {words.text("home.lessons-sub", { count: squares.length })}
-                </p>
+          <div className="nt-hint-parts">
+            <div className="nt-hint-head">
+              <span className="nt-cell-sw" aria-hidden="true">
+                <Cell status={`lesson-${square.state}`} next={n === next} />
+              </span>
+              <div className="nt-hint-words">
+                <b className="nt-hint-title" {...langOf(card.language)}>
+                  {square.title}
+                </b>
+                <span className="nt-hint-state">{lessonWord(square, n === next, words)}</span>
               </div>
             </div>
-            {square === undefined ? null : (
-              <KeyHere
-                state={`lesson-${square.state}`}
-                name={square.title}
-                word={lessonWord(square, n === next, words)}
-              />
-            )}
-            <ul className="nt-key">
-              {states.map(([state, word, line]) => (
-                <KeyRow
-                  key={state}
-                  state={`lesson-${state}`}
-                  word={words.text(word)}
-                  count={count(state)}
-                  line={words.text(line)}
-                />
-              ))}
-            </ul>
-            <p className="nt-key-hint">{words.text("home.lessons-hint")}</p>
-            <div className="nt-key-acts">
-              <button
-                type="button"
-                className="nt-kind-ok"
-                onClick={() => {
-                  close();
-                  navigate(lessonsRoute(card.moduleId));
-                }}
-              >
-                {words.text("home.lessons-all-short")}
-              </button>
-              <button type="button" className="nt-kind-ok nt-key-quiet" onClick={close}>
-                {words.text("home.kind-ok")}
-              </button>
-            </div>
-          </>
+            <p className="nt-hint-line">{lessonLine(square, n === next, words)}</p>
+            {square.segments > 0 ? (
+              <>
+                <div className="nt-hint-count">
+                  <span>{words.text("home.lesson-steps-passed")}</span>
+                  <b className="nt-hint-done">
+                    {words.text("home.dots-done-count", { done, all: square.segments })}
+                  </b>
+                </div>
+                <div className="nt-hint-bar nt-hint-steps" aria-hidden="true">
+                  {Array.from({ length: square.segments }, (_, i) => i + 1).map((step) => (
+                    <i
+                      key={step}
+                      className="nt-hint-step"
+                      {...(step <= done
+                        ? { "data-done": "" }
+                        : step === here
+                          ? { "data-here": "" }
+                          : {})}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
         );
       }}
     </SquaresLegend>
@@ -1456,7 +1479,7 @@ export function HomeCard({
           </Loading>
         ) : null}
         {showLessons && lessonSquares !== undefined ? (
-          <LessonLegend card={card} lesson={lessonSquares} />
+          <LessonHint card={card} lesson={lessonSquares} />
         ) : card.sheet === true ? (
           tasks === undefined || tasks.length === 0 ? null : (
             <TaskLegend solved={tasks} onSolve={onSolve} />

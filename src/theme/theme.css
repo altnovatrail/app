@@ -4885,7 +4885,7 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   background: transparent;
 }
 /*
- * A skill's hint, from its cell on a module's card (the mockup's `home-dots`): beside the cell from
+ * A skill's or a lesson's hint, from its cell on a module's card (the mockup's `home-dots`): beside the cell from
  * 600 CSS px, 268 wide, its padding 14; the sheet of every pop-over below. Its sizes are the same in both: the cell of the state at 20 beside the title, 15 semibold,
  * and the state's word under it; the state's line; "Tasks done" with its count at the row's end in
  * tabular numerals; a bar 6 high, filled in the green of a mastered skill as wide as the share done,
@@ -4956,13 +4956,45 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   border-radius: 0.1875rem;
   background: var(--nt-state-mastered);
 }
+/*
+ * A lesson's steps: a segment a step, 3 apart, on no grey of their own; a step passed graphite, as a
+ * passed lesson's cell, the step a begun lesson opens at framed in graphite.
+ */
+.nt-hint-steps {
+  display: flex;
+  gap: 0.1875rem;
+  background: transparent;
+}
+.nt-hint-step {
+  flex: 1;
+  border-radius: 0.1875rem;
+  background: #e5e5ea;
+}
+.nt-hint-step[data-done] {
+  background: #3a3a3c;
+}
+.nt-hint-step[data-here] {
+  box-shadow: inset 0 0 0 1.5px #3a3a3c;
+}
 @media (forced-colors: active) {
   .nt-hint-bar {
     border: 1px solid CanvasText;
   }
-  .nt-hint-fill {
+  .nt-hint-fill,
+  .nt-hint-step[data-done] {
     background: Highlight;
     forced-color-adjust: none;
+  }
+  .nt-hint-steps {
+    border: 0;
+  }
+  .nt-hint-step {
+    border: 1px solid CanvasText;
+  }
+  /* The frame is a shadow, which forced colours drop. */
+  .nt-hint-step[data-here] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
   }
 }
 /*

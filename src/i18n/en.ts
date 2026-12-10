@@ -540,20 +540,19 @@ export const en = {
   "home.cells-choice": "What the squares show",
   "home.cells-skills": "Skills",
   "home.cells-lessons": "Lessons",
-  /** The legend of a module's lessons as squares: its title, its line, each state and what it means. */
-  "home.lessons-title": "The module’s lessons",
-  "home.lessons-sub": "Each square is one lesson, {count} in all",
+  /** The hint of a lesson's square: its name, its state, what the state means and its steps passed. */
+  "home.lesson-name": "{lesson}, {state}",
   "home.lesson-passed": "Passed",
   "home.lesson-begun": "Begun",
   "home.lesson-new": "Not begun",
-  "home.lesson-begun-step": "Begun · step {step} of {steps}",
   "home.lesson-is-next": "{state} · next",
   "home.lesson-passed-line": "Every step of the lesson is behind; the tasks of its skill keep it",
-  "home.lesson-begun-line":
-    "It opens at the step where it stopped. The ringed lesson is next: Continue opens it",
+  "home.lesson-passed-line-next": "Every step of the lesson is behind. Continue opens it again",
+  "home.lesson-begun-line": "It opens at step {step}, where it stopped",
+  "home.lesson-begun-line-next": "It opens at step {step}, where it stopped. Continue opens it",
   "home.lesson-new-line": "Not opened yet",
-  "home.lessons-hint":
-    "The squares go in the order of the lessons: by the tiers of the skill map, the first one first.",
+  "home.lesson-new-line-next": "Not opened yet. Continue opens it",
+  "home.lesson-steps-passed": "Steps passed",
   /** The name of the lessons' squares: how many in each state. */
   "home.lessons-squares": "All the lessons: {list}",
   "home.lessons-count": "{state}: {count}",
