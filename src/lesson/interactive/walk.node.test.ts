@@ -157,6 +157,22 @@ describe("what the widget takes", () => {
     expect(JSON.stringify(segment)).not.toContain("Underline");
   });
 
+  it("gives a step the parts its view hides", () => {
+    const hiding: open.Interactive = {
+      ...interactive(0),
+      walkthrough: {
+        steps: [
+          { stage: "key", lines: ["x"], view: { scene: "key", moves: [] } },
+          { stage: "key", lines: ["y"], view: { scene: "key", moves: [], hidden: ["B", "C"] } },
+        ],
+      },
+    };
+    expect(segmentOf(hiding).steps).toEqual([
+      { scene: "key", moves: [] },
+      { scene: "key", moves: [], hidden: ["B", "C"] },
+    ]);
+  });
+
   it("draws a seed of 64 bits in decimal digits", () => {
     expect(lessonSeed((words) => words.fill(0xffffffff))).toBe("18446744073709551615");
     expect(lessonSeed((words) => words.fill(0))).toBe("0");
