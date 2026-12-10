@@ -8,8 +8,9 @@
 // a state or a guess. A step is judged on the device at once and nothing of it leaves the device:
 // marks by canvas, a state and a fork's pick by the lesson's data. Hint gives the step's leading
 // question once, and shows on the widget what its hint names. The strokes stay from step to step
-// within a stage, and each stage has its own. A task of the stage of practice is a task of a module
-// on its own sheet (SelfTask.tsx). The run's last step is "lesson done", `CompleteLesson`, sent once
+// within a stage, and each stage has its own; but those on the statement's words go as a step
+// moves on, the words it expects marked staying under the marker. A task of the stage of practice
+// is a task of a module on its own sheet (SelfTask.tsx). The run's last step is "lesson done", `CompleteLesson`, sent once
 // the technique's card is read; a task not ended takes the learner to it.
 import {
   type EngineChoice,
@@ -62,6 +63,7 @@ import {
   stepOf,
   stopsOf,
   widgetWaits,
+  wordsKept,
 } from "./walk.ts";
 import { bundleSrc, type Kind, readKind, widgetsOrigin } from "./widget.ts";
 
@@ -421,11 +423,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
 
   const next = useCallback(() => {
+    // The step moves on: the words it expects marked stay under the marker, and every stroke on
+    // the statement leaves it, so that the next step's question reads clean; the history keeps both.
+    const element = sheet.current;
+    if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
+      try {
+        element.keepWords(wordsKept(step));
+      } catch {
+        // The element holds no step of a lesson now: the strokes stay, and the way goes on.
+      }
+    }
     if (phase === "technique") complete();
     else if (phase === "end") navigate(HOME);
     else if (at < stops.length - 1) go(at + 1);
     else setPhase("technique");
-  }, [phase, at, stops.length, go, complete]);
+  }, [phase, at, stops.length, go, complete, step, paper]);
 
   /** A task of the stage of practice done: what ended, as api says, and on. */
   const taskDone = useCallback(async () => {

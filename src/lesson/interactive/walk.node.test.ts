@@ -25,6 +25,7 @@ import {
   stopsOf,
   walks,
   widgetWaits,
+  wordsKept,
 } from "./walk.ts";
 
 const interactive = (at: number) => {
@@ -247,6 +248,24 @@ describe("stops and marks beyond the lesson on signs", () => {
     expect(marksOnWords(step)).toBe(true);
     const { statement: _, ...bare } = step;
     expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
+  });
+
+  it("keeps the words a step expects marked, and none of a step without marks", () => {
+    const step = {
+      stage: "key",
+      lines: [],
+      marks: {
+        places: [
+          { place: "horns", mark: "mark" },
+          { place: "hat", mark: "mark" },
+          { place: "a", mark: "cross_out" },
+          { group: ["b", "c"] },
+        ],
+      },
+    } as unknown as open.WalkthroughStep;
+    expect(wordsKept(step)).toEqual(["horns", "hat"]);
+    const { marks: _, ...bare } = step;
+    expect(wordsKept(bare as open.WalkthroughStep)).toEqual([]);
   });
 });
 

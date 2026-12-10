@@ -261,6 +261,16 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
   return named.length > 0 && named.every((place) => words.has(place));
 }
 
+/**
+ * The words a step expects marked, which stay under the marker as the step moves on: those its
+ * marks give the mark of a word. A word marked that the step does not expect goes with its stroke.
+ */
+export function wordsKept(step: open.WalkthroughStep): string[] {
+  return (step.marks?.places ?? []).flatMap((mark) =>
+    mark.mark === "mark" && mark.place !== undefined ? [mark.place] : [],
+  );
+}
+
 /** A technique of the box of techniques: the catalog's entry, the lesson it came from, and whether this lesson gave it. */
 export interface BoxEntry {
   readonly id: string;

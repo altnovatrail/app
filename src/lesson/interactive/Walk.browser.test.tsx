@@ -1,10 +1,10 @@
 // The player of a lesson that goes by stages, in the browser with the canvas element itself, on the
 // synthetic lesson on signs: its stages under the title and their pop-over, a step the widget would
 // serve while no widgets' domain is set, a step's marks on its words judged — the trap on the
-// step's chip, Hint's question once, Correct —, a task of the stage of practice begun for its
-// segment, a fork's options with their words, the technique's card, "lesson done" and the end with
-// its techniques and the grown-up's card — with api on connect-es's router and the storage on the
-// device's memory.
+// step's chip, Hint's question once, Correct — and its words kept as it moves on, a task of the
+// stage of practice begun for its segment, a fork's options with their words, the technique's card,
+// "lesson done" and the end with its techniques and the grown-up's card — with api on connect-es's
+// router and the storage on the device's memory.
 import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, MarksVerdict } from "@altnovatrail/spec/canvas";
@@ -91,7 +91,13 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText("Correct")).toBeVisible();
     expect(panel().getByText(/Two signs to check on every card/)).toBeVisible();
     expect(panel().getByText("Notice")).toBeVisible();
+    // Moving on keeps the words the step expects marked under the marker, and takes its strokes on
+    // words off, before the next step is laid; an element that cannot keep them stops nothing.
+    const keep = vi.spyOn(canvas() as CanvasElement, "keepWords").mockImplementation(() => {
+      throw new TypeError("no step of a lesson");
+    });
     await userEvent.click(await primary("Next step"));
+    expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
     // Its marks are on the cards: without the widget the step goes on.
     expect(
