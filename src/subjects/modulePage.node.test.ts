@@ -12,7 +12,7 @@ function manifest(more: Partial<open.Manifest> = {}): open.Manifest {
   return {
     module_format_version: "1.0",
     id: "novatrail/test",
-    title: "Olympiad maths",
+    title: "Number puzzles",
     subject: "mathematics",
     audience: { age_categories: ["under_13"], grades: [1, 2, 3] },
     version: "1.2.0",
@@ -26,7 +26,7 @@ function manifest(more: Partial<open.Manifest> = {}): open.Manifest {
 const CARD: ModuleCard = {
   moduleId: "novatrail/test",
   digest: `sha256:${"1".repeat(64)}`,
-  title: "Olympiad maths",
+  title: "Number puzzles",
 };
 
 function counts(more: Partial<Record<keyof SkillCounts, number>>): SkillCounts {

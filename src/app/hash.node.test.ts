@@ -82,8 +82,8 @@ describe("formatHash", () => {
 
   it("knows the skill map, and a module's by its ID, which is content, not the learner", () => {
     expect(formatHash(SKILL_MAP)).toBe("#/skill-map");
-    const route = { ...SKILL_MAP, parts: ["novatrail/olympiad-math"] };
-    expect(formatHash(route)).toBe("#/skill-map/novatrail%2Folympiad-math");
+    const route = { ...SKILL_MAP, parts: ["example/number-puzzles"] };
+    expect(formatHash(route)).toBe("#/skill-map/example%2Fnumber-puzzles");
     expect(parseHash(formatHash(route))).toEqual(route);
   });
 

@@ -52,23 +52,21 @@ function viewsOf(
 
 describe("the cards of modules", () => {
   it("name a module by its current manifest, in its explanation language", async () => {
-    const views = viewsOf({ [D1]: manifest("Olympiad maths") });
-    expect(await cardOf(views, { moduleId: "novatrail/olympiad-math", packageDigest: D1 })).toEqual(
-      {
-        moduleId: "novatrail/olympiad-math",
-        digest: D1,
-        title: "Olympiad maths",
-        language: "en",
-        about: {
-          subject: "mathematics",
-          ageCategories: ["under_13"],
-          grades: [],
-          version: "1.0.0",
-          authors: ["The NovaTrail authors"],
-          license: "Apache-2.0",
-        },
+    const views = viewsOf({ [D1]: manifest("Number puzzles") });
+    expect(await cardOf(views, { moduleId: "example/number-puzzles", packageDigest: D1 })).toEqual({
+      moduleId: "example/number-puzzles",
+      digest: D1,
+      title: "Number puzzles",
+      language: "en",
+      about: {
+        subject: "mathematics",
+        ageCategories: ["under_13"],
+        grades: [],
+        version: "1.0.0",
+        authors: ["The NovaTrail authors"],
+        license: "Apache-2.0",
       },
-    );
+    });
   });
 
   it("stand without the manifest's facts where it lacks the ones they need", async () => {

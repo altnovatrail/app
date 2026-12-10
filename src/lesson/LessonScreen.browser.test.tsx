@@ -50,7 +50,7 @@ function lesson(language: "en" | "ru" = "en") {
       <LessonScreen
         title="Number patterns"
         language="en"
-        module="Olympiad maths 1–6"
+        module="Number puzzles"
         course={{ kinds: ["explanation", "example", "task", "task"], ended: new Set() }}
         place={2}
         shown={2}
@@ -93,7 +93,7 @@ describe("the lesson's top bar", () => {
     expect(Math.round(dialog.getBoundingClientRect().left)).toBe(Math.round(pill.left));
     expect(Math.round(dialog.getBoundingClientRect().top)).toBe(Math.round(pill.bottom + 6));
     // The lesson and its module, in the module's language.
-    expect(within(dialog).getByText("Olympiad maths 1–6")).toHaveAttribute("lang", "en");
+    expect(within(dialog).getByText("Number puzzles")).toHaveAttribute("lang", "en");
     const rows = within(dialog).getAllByRole("listitem");
     expect(rows[1]).toHaveAttribute("aria-current", "step");
     expect(within(rows[0] as HTMLElement).getByRole("button")).toHaveAccessibleName(
@@ -135,7 +135,7 @@ describe("the end of a lesson", () => {
           reason={RunEndReason.PASSED}
           title="Number patterns"
           language="en"
-          module={{ id: "olympiad-math", title: "Olympiad maths 1–6" }}
+          module={{ id: "number-puzzles", title: "Number puzzles" }}
         />,
       ),
     );
@@ -143,7 +143,7 @@ describe("the end of a lesson", () => {
     const tile = card.querySelector(".nt-end-tile") as HTMLElement;
     expect(tile).toHaveAttribute("aria-hidden", "true");
     expect(tile).toHaveAttribute("data-glyph", "O");
-    expect(within(card).getByText("Olympiad maths 1–6")).toHaveAttribute("lang", "en");
+    expect(within(card).getByText("Number puzzles")).toHaveAttribute("lang", "en");
     expect(within(card).getByRole("heading", { level: 1, name: "Number patterns" })).toBeVisible();
     const done = within(card).getByText("Lesson complete");
     expect(done.querySelector("svg")).not.toBeNull();

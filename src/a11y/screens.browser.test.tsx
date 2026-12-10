@@ -609,7 +609,7 @@ const LICENSED = {
   views: {
     get: async () => ({
       view: {
-        title: "Olympiad maths",
+        title: "Number puzzles",
         version: "1.2.0",
         license: "Apache-2.0",
         languages: { explanation: "en" },
@@ -631,7 +631,7 @@ const LICENSED = {
 const PICKS = {
   suggested: [
     {
-      skill: "novatrail/olympiad-math/skill/gaps",
+      skill: "example/number-puzzles/skill/gaps",
       title: "Gaps",
       status: "time-to-review" as const,
     },
@@ -641,12 +641,12 @@ const PICKS = {
       name: "Warm-up",
       skills: [
         {
-          skill: "novatrail/olympiad-math/skill/gaps",
+          skill: "example/number-puzzles/skill/gaps",
           title: "Gaps",
           status: "time-to-review" as const,
         },
         {
-          skill: "novatrail/olympiad-math/skill/towers",
+          skill: "example/number-puzzles/skill/towers",
           title: "Towers",
           status: "locked" as const,
         },
@@ -1010,9 +1010,9 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
             <HomeScreen
               connected={[
                 {
-                  moduleId: "novatrail/olympiad-math",
+                  moduleId: "example/number-puzzles",
                   digest: "sha256:1",
-                  title: "Olympiad maths",
+                  title: "Number puzzles",
                   language: "en",
                   skills: {
                     mastered: 14,
@@ -1026,7 +1026,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                   },
                   picks: PICKS,
                   lesson: {
-                    lesson: "novatrail/olympiad-math/lesson/gaps",
+                    lesson: "example/number-puzzles/lesson/gaps",
                     title: "Gaps and posts",
                     step: 2,
                     segments: 6,
@@ -1052,7 +1052,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "not-assessed": 0,
                   },
                   picks: PICKS,
-                  taskSkill: "novatrail/olympiad-math/skill/gaps",
+                  taskSkill: "example/number-puzzles/skill/gaps",
                   lesson: null,
                 },
                 {
@@ -1117,9 +1117,9 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       <HomeScreen
         connected={[
           {
-            moduleId: "novatrail/olympiad-math",
+            moduleId: "example/number-puzzles",
             digest: "sha256:1",
-            title: "Olympiad maths",
+            title: "Number puzzles",
             language: "en",
             picks: PICKS,
             lesson: null,
@@ -1323,7 +1323,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         course: { kinds: ["explanation", "example", "task", "explanation"], ended: new Set([3]) },
         place: 4,
         shown: 1,
-        module: "Olympiad maths 1–6",
+        module: "Number puzzles",
       }),
     async () => {
       await userEvent.click(
@@ -1376,7 +1376,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         reason={RunEndReason.PASSED}
         title="Gaps and posts"
         language="en"
-        module={{ id: "olympiad-math", title: "Olympiad maths 1–6" }}
+        module={{ id: "number-puzzles", title: "Number puzzles" }}
         next={nextStep({ choice: choice(ChoiceKind.LESSON) })}
       />
     ),
@@ -1594,9 +1594,9 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       <CatalogScreen
         connected={[
           {
-            moduleId: "novatrail/olympiad-math",
+            moduleId: "example/number-puzzles",
             digest: D1,
-            title: "Olympiad maths",
+            title: "Number puzzles",
             language: "en",
             sequential: true,
             about: CATALOG_ABOUT,

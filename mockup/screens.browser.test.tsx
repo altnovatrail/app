@@ -278,7 +278,7 @@ function lessonEnd() {
         reason={RunEndReason.PASSED}
         title="Number patterns"
         language="en"
-        module={{ id: "olympiad-math", title: "Olympiad maths 1–6" }}
+        module={{ id: "number-puzzles", title: "Olympiad maths 1–6" }}
         next={
           <LessonNext
             profileId="p1"
@@ -1164,7 +1164,7 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
   };
 }
 
-const OLYMPIAD = "novatrail/olympiad-math";
+const OLYMPIAD = "example/number-puzzles";
 
 /**
  * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
@@ -3135,7 +3135,7 @@ function skillMap(title: string) {
       <MapScreen
         title={`Skill map: ${title}`}
         profileId="p1"
-        module={{ moduleId: "novatrail/olympiad-math", title, language: "en" }}
+        module={{ moduleId: "example/number-puzzles", title, language: "en" }}
       >
         <p>Choose a skill on the map to practise it.</p>
       </MapScreen>,

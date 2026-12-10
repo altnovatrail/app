@@ -52,7 +52,7 @@ const NONE: SkillCounts = {
 };
 /** The frame of a skill not assessed: #8e8e93, 3.26:1 on white. */
 const FRAME = "rgb(142, 142, 147)";
-const M = "novatrail/olympiad-math";
+const M = "example/number-puzzles";
 const PICKS: SkillPicks = {
   suggested: [{ skill: `${M}/skill/gaps`, title: "Counting gaps", status: "time-to-review" }],
   tiers: [
@@ -78,7 +78,7 @@ const LESSON: LessonTile = {
 const MATH: ModuleCard = {
   moduleId: M,
   digest: D1,
-  title: "Olympiad maths",
+  title: "Number puzzles",
   language: "en",
   skills: { ...NONE, mastered: 3, "time-to-review": 2, locked: 5 },
   picks: PICKS,
@@ -253,18 +253,18 @@ describe("a module's card on Home", () => {
     expect(
       within(lesson).getByRole("button", {
         name: "Lesson · Soon Patterns that grow",
-        description: "Every lesson of Olympiad maths",
+        description: "Every lesson of Number puzzles",
       }),
     ).toBeDisabled();
     const tasks = within(article).getByRole("region", { name: "Tasks" });
     expect(within(tasks).getByText(/^The tutor picks the skill/)).toBeVisible();
     expect(within(tasks).getByText("As the work goes, by your progress")).toBeVisible();
     await userEvent.click(
-      within(tasks).getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      within(tasks).getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     expect(onSolve).toHaveBeenCalledOnce();
     const map = within(article).getByRole("button", { name: "Skill map" });
-    expect(map).toHaveAccessibleDescription("Olympiad maths");
+    expect(map).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(map);
     expect(window.location.hash).toContain("novatrail");
   });
@@ -288,7 +288,7 @@ describe("a module's card on Home", () => {
     await userEvent.click(
       within(lesson).getByRole("button", {
         name: "Lesson · Next Patterns that grow",
-        description: "Every lesson of Olympiad maths",
+        description: "Every lesson of Number puzzles",
       }),
     );
     expect(window.location.hash).toContain("#/lessons/");
@@ -557,7 +557,7 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Solved 3 of 5 · next, task 3")).toBeVisible();
     expect(screen.queryByRole("button", { description: "Choose which tasks to solve" })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      screen.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     ).toBeVisible();
   });
 
@@ -588,7 +588,7 @@ describe("a module's card on Home", () => {
     const article = card({ ...MATH, sheet: true, sheetSolved: [true, false, false] });
     expect(getComputedStyle(article.closest("li") as Element).userSelect).toBe("none");
     // Clicks held on the words select none of them.
-    await userEvent.tripleClick(within(article).getByText("Olympiad maths"));
+    await userEvent.tripleClick(within(article).getByText("Number puzzles"));
     expect(document.getSelection()?.toString()).toBe("");
     // A tap on a square opens its legend; closed by a tap, the squares take the focus back unringed.
     const squares = within(article).getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
@@ -743,7 +743,7 @@ describe("a module's card on Home", () => {
     const hint = screen.getByRole("dialog", { name: "A proof, Not assessed" });
     expect(against(hint, cellsOf(skillCells())[5] as Element)).not.toBe("over");
     // The pointer off the cells closes it.
-    await userEvent.hover(screen.getByRole("heading", { name: "Olympiad maths" }));
+    await userEvent.hover(screen.getByRole("heading", { name: "Number puzzles" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

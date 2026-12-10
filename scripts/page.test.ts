@@ -402,7 +402,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       const { page, violations, requests } = await open();
       const hex = "1".repeat(64);
       const license = "Apache License\n                           Version 2.0, January 2004\n";
-      const notice = "Olympiad maths\nCopyright 2026 The NovaTrail authors\n";
+      const notice = "Number puzzles\nCopyright 2026 The NovaTrail authors\n";
       // api is this origin: vite preview has none, so the test answers for it.
       await page.route(`${ORIGIN}/packages/**`, async (route) => {
         const path = new URL(route.request().url()).pathname;
@@ -412,9 +412,9 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       const manifest = new TextEncoder().encode(
         JSON.stringify({
           module_format_version: "0.7",
-          id: "novatrail/olympiad-math",
+          id: "example/number-puzzles",
           version: "1.2.0",
-          title: "Olympiad maths",
+          title: "Number puzzles",
           languages: { explanation: "en" },
           license: "Apache-2.0",
         }),
@@ -435,7 +435,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       const files = page.locator("pre");
       await files.nth(1).waitFor();
       expect(await files.allTextContents()).toEqual([license, notice]);
-      await page.getByText("Olympiad maths", { exact: true }).waitFor();
+      await page.getByText("Number puzzles", { exact: true }).waitFor();
       expect(await page.locator("a").count()).toBe(0);
       const own = requests.filter((path) => !path.startsWith("/assets/") && path !== "/");
       expect(own.sort()).toEqual(

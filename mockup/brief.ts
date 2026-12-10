@@ -48,7 +48,7 @@ const RAW: readonly (readonly [string, string])[] = [
 
 /** The brief's modules: their codes, IDs and titles, each with a digest of its own. */
 const MODULES = {
-  om: { id: "example/olympiad-maths", title: "Olympiad maths" },
+  om: { id: "example/number-puzzles", title: "Olympiad maths" },
   ch: { id: "example/chess", title: "Chess" },
   es: { id: "example/spanish-a1", title: "Spanish A1" },
   ess: { id: "example/short-essays", title: "Short essays" },

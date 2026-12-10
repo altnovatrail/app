@@ -20,7 +20,7 @@ type Pair = MessageInitShape<typeof ModuleAbilitySchema>;
 
 /** The four modules in the mockup's order, each the stage it is connected at. */
 const MODULES = {
-  om: { id: "example/olympiad-maths", title: "Olympiad maths", stage: 1 },
+  om: { id: "example/number-puzzles", title: "Olympiad maths", stage: 1 },
   geo: { id: "example/plane-geometry", title: "Visual geometry", stage: 2 },
   alg: { id: "example/robot-algorithms", title: "Algorithmics", stage: 3 },
   ma: { id: "example/soroban", title: "Mental arithmetic", stage: 4 },

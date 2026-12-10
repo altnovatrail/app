@@ -11,7 +11,7 @@ import { asGiven } from "../account/settings.ts";
 /** An open lesson run, as `LessonRunRef` names it. */
 export interface RunRef {
   readonly lessonRunId: string;
-  /** The lesson's full ID, "novatrail/olympiad-math/lesson/counting-gaps-1". */
+  /** The lesson's full ID, "example/number-puzzles/lesson/counting-gaps-1". */
   readonly lesson: string;
   readonly packageDigest: string;
 }

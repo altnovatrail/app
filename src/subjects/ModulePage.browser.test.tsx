@@ -16,7 +16,7 @@ import type { ModuleCard } from "./modules.ts";
 import type { SkillCounts } from "./states.ts";
 import type { PageParts, PageRead } from "./useModulePage.ts";
 
-const M = "novatrail/olympiad-math";
+const M = "example/number-puzzles";
 const D1 = `sha256:${"1".repeat(64)}`;
 const NONE: SkillCounts = {
   mastered: 0,

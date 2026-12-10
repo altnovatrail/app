@@ -22,9 +22,9 @@ const refusal = (cause: Cause, data: Extract<Failure, { kind: "refused" }>["data
 
 describe("a lesson run", () => {
   it("names the lesson by its full ID, as LessonRunRef does, and its module by it", () => {
-    const id = fullId("novatrail/olympiad-math", "counting-gaps-1");
-    expect(id).toBe("novatrail/olympiad-math/lesson/counting-gaps-1");
-    expect(moduleOf(id)).toBe("novatrail/olympiad-math");
+    const id = fullId("example/number-puzzles", "counting-gaps-1");
+    expect(id).toBe("example/number-puzzles/lesson/counting-gaps-1");
+    expect(moduleOf(id)).toBe("example/number-puzzles");
     expect(moduleOf("not-a-full-id")).toBe("not-a-full-id");
   });
 

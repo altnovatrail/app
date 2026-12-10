@@ -30,7 +30,7 @@ const SLOW = `sha256:${"3".repeat(64)}`;
 const UNNAMED = `sha256:${"9".repeat(64)}`;
 const LICENSE =
   "Apache License\n                           Version 2.0, January 2004\n\n   1. Definitions.\n";
-const NOTICE = "Olympiad maths\nCopyright 2026 The NovaTrail authors\n";
+const NOTICE = "Number puzzles\nCopyright 2026 The NovaTrail authors\n";
 
 function manifest(id: string, title: string, explanation: string) {
   const json = {
@@ -45,7 +45,7 @@ function manifest(id: string, title: string, explanation: string) {
 }
 
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
-  [D1]: manifest("novatrail/olympiad-math", "Olympiad maths", "en"),
+  [D1]: manifest("example/number-puzzles", "Number puzzles", "en"),
   [D2]: manifest("novatrail/physics", "Физика", "ru"),
 };
 
@@ -146,7 +146,7 @@ describe("the page of a module's license", () => {
     expect(screen.getByRole("heading", { level: 2, name: "License (LICENSE)" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Notices (NOTICE)" })).toBeTruthy();
     // The module, by its manifest: its title in its own language.
-    const title = await screen.findByText("Olympiad maths");
+    const title = await screen.findByText("Number puzzles");
     expect(title.getAttribute("lang")).toBe("en");
     expect(screen.getByText("1.2.0")).toBeTruthy();
     expect(screen.getByText("Apache-2.0")).toBeTruthy();
