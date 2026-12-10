@@ -16,8 +16,7 @@
 // did on the sheet are marked, and the head says "Writing on the sheet…" till they come. A task
 // from paper is in no module: its words are in the language of the interface. A task of a module
 // has its hint before the first wrong answer — the givens, the techniques, the leading question —,
-// and its words in the module's language. An essay has a greeting of its own, its feedback marked
-// so, once Done ends it what Done gave, and no field but in grown-up mode.
+// and its words in the module's language.
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { ReactNode, Ref } from "react";
 import type { Failure } from "../api/failure.ts";
@@ -118,17 +117,11 @@ export function SolveTutor({
   readonly onGrown?: ((on: boolean) => void) | undefined;
   /** A request in grown-up mode is on its way, its act to be drawn on the sheet. */
   readonly writing?: boolean;
-  /**
-   * On a task of a module: whether the field stands, its hint, the language of its words, and of an
-   * essay what Done gave.
-   */
+  /** On a task of a module: its hint, and the language of its words. */
   readonly module?:
     | {
-        readonly ask: boolean;
         readonly hint?: ReactNode;
         readonly language: string;
-        readonly essay?: boolean;
-        readonly finished?: ReactNode;
       }
     | undefined;
 }) {
@@ -160,26 +153,22 @@ export function SolveTutor({
         ...(grown === undefined || onGrown === undefined
           ? {}
           : { grown: { on: grown, onChange: onGrown } }),
-        ...(module !== undefined && !module.ask
-          ? {}
-          : {
-              ask: {
-                label: words.text("paper.question-label"),
-                placeholder: words.text(
-                  grown === true ? "grown.placeholder" : "paper.question-placeholder",
-                ),
-                max: MAX_QUESTION,
-                ready: questionOf,
-                off: askOff,
-                microphone: adult,
-                language: screen,
-                onSend: onAsk,
-                ...(again === undefined ? {} : { again }),
-                ...(onStop === undefined ? {} : { onStop }),
-              },
-            }),
+        ask: {
+          label: words.text("paper.question-label"),
+          placeholder: words.text(
+            grown === true ? "grown.placeholder" : "paper.question-placeholder",
+          ),
+          max: MAX_QUESTION,
+          ready: questionOf,
+          off: askOff,
+          microphone: adult,
+          language: screen,
+          onSend: onAsk,
+          ...(again === undefined ? {} : { again }),
+          ...(onStop === undefined ? {} : { onStop }),
+        },
       }}
-      greeting={words.text(module?.essay === true ? "paper.essay-hello" : "paper.solve-hello")}
+      greeting={words.text("paper.solve-hello")}
       talk={
         <>
           {/* Drawn alone, as the card: the screen's status line tells the verdict. */}
@@ -190,24 +179,12 @@ export function SolveTutor({
               line={words.text(closer ? "task.reading-closer-line" : "task.reading-line")}
             />
           ) : verdict === undefined ? null : (
-            <VerdictLine
-              {...paperCard(verdict, words)}
-              // Feedback that came is the bubble under it: the card's line says it is here.
-              {...(verdict.kind === "feedback" && verdict.note === undefined
-                ? { line: undefined }
-                : {})}
-            />
+            <VerdictLine {...paperCard(verdict, words)} />
           )}
           {checkSaid === undefined ? null : (
-            <TutorWords
-              words={checkSaid.text}
-              feedback={checkSaid.reply === TutorReply.ESSAY_FEEDBACK}
-              language={language}
-              {...report(checkSaid)}
-            />
+            <TutorWords words={checkSaid.text} language={language} {...report(checkSaid)} />
           )}
           {module?.hint}
-          {module?.finished}
           <TutorWords
             words={said?.text}
             rung={said?.reply !== TutorReply.CORRECT_ANSWER}

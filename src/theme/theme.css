@@ -108,8 +108,6 @@
   --nt-grown-text: #8a3b00;
   --nt-pin: #faf9f6;
   --nt-tutor-words: #23308c;
-  /* A skill with a rubric, and the sign of an essay's feedback: 6.76:1 on its tint #f7f0fc. */
-  --nt-rubric: #7a2ea8;
   /*
    * A course AI runs, the mark Evolving: purple text on its tint, apart from the blue of
    * Adaptive, the stops of its sparkle's gradient, a mark against the tint and a card, and the
@@ -2594,10 +2592,6 @@ button.nt-subject-kind[data-kind] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.nt-subject-kind[data-kind="rubric"] {
-  background: #f6ecfc;
-  color: var(--nt-rubric);
-}
 /*
  * A course: its mark Evolving, purple beside the blue Adaptive, its sparkle in a gradient; on
  * Home the grade it shows behind a grey pill, and the pop-over of its grades.
@@ -3434,9 +3428,6 @@ span.nt-lessons-row {
 .nt-dots i[data-state="solved"] {
   background: var(--nt-state-mastered);
 }
-.nt-dots i[data-state="feedback-by-criteria"] {
-  background: #d9b3f0;
-}
 /* A skill with no estimate: white, its frame the 3:1 on white a mark the eye must find needs. */
 .nt-dots i[data-state="not-assessed"] {
   border: 1px solid var(--nt-edge);
@@ -3460,8 +3451,8 @@ span.nt-lessons-row {
 /*
  * A skill's cell, as the cognitive map draws it: its state's fill and its state's icon in the
  * state's ink — mastered green, to review orange, in progress blue, ready to start light blue,
- * locked grey; one with no tasks for the profile grey by a ring, one with a rubric lilac by a frame,
- * one not assessed only its frame. Its ink on its fill holds 3:1.
+ * locked grey; one with no tasks for the profile grey by a ring, one not assessed only its frame.
+ * Its ink on its fill holds 3:1.
  */
 .nt-cell {
   box-sizing: border-box;
@@ -3499,11 +3490,6 @@ span.nt-lessons-row {
 }
 .nt-cell[data-state="no-tasks"] {
   border: 1.5px solid #aeaeb2;
-}
-.nt-cell[data-state="feedback-by-criteria"] {
-  border: 1.5px solid #7a2ea8;
-  background: #f7f0fc;
-  color: #7a2ea8;
 }
 .nt-cell[data-state="not-assessed"] {
   border: 1px solid var(--nt-edge);
@@ -5013,11 +4999,10 @@ button[aria-disabled="true"] {
 .nt-seg button[aria-disabled="true"] {
   background: transparent;
 }
-/* Check, which a learner reads before the work opens it, and an essay's Done before its first
-   submission, in the muted text's grey, as the mockup has them; in forced colours GrayText, as below. */
+/* Check, which a learner reads before the work opens it, in the muted text's grey, as the mockup
+   has it; in forced colours GrayText, as below. */
 @media not (forced-colors: active) {
-  .nt-task-row button.nt-check-button[aria-disabled="true"],
-  .nt-task-row button.nt-row-button.nt-done[aria-disabled="true"] {
+  .nt-task-row button.nt-check-button[aria-disabled="true"] {
     color: var(--nt-text-muted);
   }
 }
@@ -5025,10 +5010,6 @@ button[aria-disabled="true"] {
   button:disabled,
   button[aria-disabled="true"] {
     border-color: GrayText;
-    color: GrayText;
-  }
-  /* The rule of an essay's Done gives its colour over the one above. */
-  .nt-task-row button.nt-row-button.nt-done[aria-disabled="true"] {
     color: GrayText;
   }
 }
@@ -5807,8 +5788,7 @@ main.nt-task-screen > .nt-top {
 }
 /*
  * The canvas takes what the window leaves, but never less than 20rem or half of it: what stands
- * under it — what an essay was read as — scrolls with it, in the task's one
- * scroll, instead.
+ * under it scrolls with it, in the task's one scroll, instead.
  */
 .nt-task-work {
   display: grid;
@@ -5821,9 +5801,6 @@ main.nt-task-screen > .nt-top {
   flex-direction: column;
   block-size: 100%;
   min-block-size: 0;
-}
-.nt-task-work > .nt-essay-text {
-  margin: 0.5rem 1rem 0;
 }
 /*
  * Beside the open panel: the panel opens over the canvas, as the debug panel, and moves no
@@ -5921,11 +5898,6 @@ main.nt-task-screen > .nt-task-foot {
 }
 .nt-task-row button.nt-row-button > svg {
   font-size: 1.0625rem;
-}
-/* An essay's Done, semibold: the accent's words once it opens, the muted text's till then. */
-.nt-task-row button.nt-row-button.nt-done {
-  color: var(--nt-accent-text);
-  font-weight: var(--nt-weight-bold);
 }
 .nt-task-row button.nt-icon-button > svg:last-child:not(:first-child) {
   color: var(--nt-text-muted);
@@ -6050,11 +6022,6 @@ main.nt-task-screen > .nt-task-foot {
 .nt-card-verdict[data-kind="nokey"] > .nt-card-sign {
   background: rgba(118, 118, 128, 0.14);
   color: var(--nt-segmented);
-}
-/* An essay's feedback, the rubric's purple of the skill map. */
-.nt-card-verdict[data-kind="feedback"] > .nt-card-sign {
-  background: rgba(175, 82, 222, 0.14);
-  color: var(--nt-rubric);
 }
 .nt-card-sign > .nt-spin {
   inline-size: 1.375rem;
@@ -9217,41 +9184,6 @@ dialog.nt-pop.nt-pop-bell .nt-pop-content {
   outline-offset: -2px;
 }
 
-/*
- * An essay on the sheet, in the tutor's panel: the mark of its feedback in the rubric's purple, and
- * once Done ends it the criteria of its rubric on a white card of their own, a hairline between
- * them, as the mockup's `essay-sheet-done`.
- */
-.nt-bubble-label[data-feedback="true"] {
-  color: var(--nt-rubric);
-}
-.nt-criteria {
-  align-self: stretch;
-  margin: 0.25rem 0;
-  padding: 0.75rem 0.875rem;
-  border-radius: 1rem;
-  background: var(--nt-card);
-  box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.08),
-    0 1px 3px rgba(0, 0, 0, 0.05);
-}
-.nt-tutor-panel .nt-talk .nt-criteria > h3 {
-  margin: 0 0 0.375rem;
-  color: var(--nt-rubric);
-  font-size: 0.75rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-criteria > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-tutor-panel .nt-criteria > ul > li {
-  padding: 0.375rem 0;
-  border-block-start: 0.5px solid rgba(0, 0, 0, 0.06);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
 /*
  * The module page (the mockup's `module-page`): over Subjects and the row of places, a screen of
  * its own that scrolls, on the page's grey; its top row of two pills stays as it scrolls; a column

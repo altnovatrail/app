@@ -2,8 +2,7 @@
 // its own — its tile, its title in its own explanation language, its kind, how many of its skills
 // are mastered, those to review among them, the way to its skill map —, under them a square for each skill in the colour of its
 // state, which opens the hint of that one skill, and the module's two ways in. The kind is "Fixed set" for a module solved on the sheet,
-// "Sequential" where its skills go in a chain, "Feedback by criteria" where no skill has a
-// verdict, and "Adaptive" otherwise; the line
+// "Sequential" where its skills go in a chain, and "Adaptive" otherwise; the line
 // under the title names the explanation language when it is not the screen's, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, shut while the lessons are remade — grey under "Lesson · Soon", its row and Continue
@@ -769,7 +768,7 @@ export function KindMark({
 
 /**
  * The pill of a kind beside a title: Adaptive and the fixed set explain themselves in a pop-over,
- * a chain and feedback by criteria are words alone. Its word is `nt-kind-word`, which a row too
+ * a chain is words alone. Its word is `nt-kind-word`, which a row too
  * narrow for its marks hides from the eye, never from a screen reader (`useTightMarks`).
  */
 export function KindPill({ kind }: { readonly kind: Kind }) {
@@ -777,10 +776,10 @@ export function KindPill({ kind }: { readonly kind: Kind }) {
   if (kind === "adaptive" || kind === "sheet") {
     return <KindMark kind={kind} icon={kind === "adaptive" ? "engine" : "sheet"} />;
   }
-  const name = words.text(kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`);
+  const name = words.text(`home.${kind}`);
   return (
-    <span className="nt-subject-kind" data-kind={kind} title={kind === "rubric" ? undefined : name}>
-      {kind === "rubric" ? null : <Icon value="chain" />}
+    <span className="nt-subject-kind" data-kind={kind} title={name}>
+      <Icon value="chain" />
       <span className="nt-kind-word">{name}</span>
     </span>
   );
@@ -1384,14 +1383,7 @@ export function HomeCard({
   const [lessonsShown, setLessonsShown] = useState(false);
   const showLessons = lessonsShown && lessonSquares !== undefined;
   const all = counts === undefined ? 0 : judged(counts);
-  const kind =
-    card.sheet === true
-      ? "sheet"
-      : counts !== undefined && all === 0
-        ? "rubric"
-        : card.sequential === true
-          ? "sequential"
-          : "adaptive";
+  const kind = card.sheet === true ? "sheet" : card.sequential === true ? "sequential" : "adaptive";
   // A module solved on the sheet counts its tasks, not its skills: its solved tasks master none.
   const tasks = card.sheet === true ? card.sheetSolved : undefined;
   const explanation = card.language;
@@ -1406,7 +1398,7 @@ export function HomeCard({
         : showLessons && lesson
           ? [words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons })]
           : all === 0
-            ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
+            ? []
             : [words.text("subjects.mastered", masteredOf(counts))]),
     ...(more > 0 ? [words.text("home.course-more", { count: more })] : []),
     ...(explanation === undefined || isScreenLanguage(explanation, language)

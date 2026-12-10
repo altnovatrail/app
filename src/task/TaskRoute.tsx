@@ -2,8 +2,8 @@
 // paper. It shows the last attempt open until the learner leaves it — one begun anew on the sheet
 // stays on that sheet, and one begun by "Try it again" or the engine's next task takes its place.
 // `GetOpenAttempt` gives the attempt's start — the open view of its task and its package — with
-// what api keeps of it: the option tapped by its last submission, its wrong answers and an essay's
-// submissions; the screen takes the package's manifest and technique catalog from the shared cache,
+// what api keeps of it: the option tapped by its last submission and its wrong answers; the screen
+// takes the package's manifest and technique catalog from the shared cache,
 // and the history of writing this device keeps from the profile's database. An attempt found closed
 // is a screen of its own, with why, "Try it again" and Home, and one closed unchecked asks
 // CheckPackages; one api does not know, or with no attempt open, goes home in place of itself, so
@@ -30,7 +30,6 @@ import { bundleSrc, readKind, widgetsOrigin } from "../lesson/interactive/widget
 import { type AttemptOrigin, noteOrigin, originOf } from "../next/origin.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
-import { isEssay } from "../paper/essay.ts";
 import { type LessonSide, ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
@@ -198,7 +197,6 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         options: start.answerOptions,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
-        ...(isEssay(task) ? { essay: { submissions: answer.essaySubmissions.length } } : {}),
         ...(widget === undefined ? {} : { widget }),
       };
     }

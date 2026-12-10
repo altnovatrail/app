@@ -30,7 +30,7 @@ const MODULES = [
         a: { title: "Counting", assessability: "verdict" },
         b: { title: "Thirds", assessability: "verdict", prerequisites: ["a"] },
         c: { title: "Halves", assessability: "verdict" },
-        h: { title: "Story", assessability: "rubric" },
+        h: { title: "Story", assessability: "none" },
       },
     },
     tiers: { a: 1, b: 2, c: 1, h: 1 },
@@ -79,7 +79,7 @@ describe("the chart's weeks", () => {
   it("count each week's skills mastered, the whole map's and each area's, by skill-map's rule", () => {
     const weeks = chartWeeks(MODULES, FOUR.weeks, null, NOW);
     expect(weeks.map((week) => week.mastered)).toEqual([0, 1, 1, 3]);
-    // The rubric's skill has no verdict, and is not of those counted.
+    // The skill not assessed has no verdict, and is not of those counted.
     expect(weeks.map((week) => week.graded)).toEqual([3, 3, 3, 3]);
     expect(weeks.map((week) => week.areas.get("logic"))).toEqual([0, 1, 1, 2]);
     expect(weeks.map((week) => week.areas.get("numbers"))).toEqual([0, 0, 0, 1]);

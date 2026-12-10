@@ -7,10 +7,7 @@ import {
   AccountService,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import {
-  AttemptService,
-  SubmissionEnd,
-} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { AttemptService } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   type Goal,
@@ -1149,8 +1146,8 @@ const WAY_IN: readonly Compared[] = [
   },
 ];
 
-/** The counts of a module's skills: the five states, then the two marks. */
-function counts(states: readonly number[], rubric = 0): SkillCounts {
+/** The counts of a module's skills: the five states, then the marks. */
+function counts(states: readonly number[]): SkillCounts {
   const [mastered = 0, review = 0, progress = 0, ready = 0, locked = 0] = states;
   return {
     mastered,
@@ -1159,7 +1156,6 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
     "ready-to-start": ready,
     locked,
     "no-tasks": 0,
-    "feedback-by-criteria": rubric,
     "not-assessed": 0,
   };
 }
@@ -1271,31 +1267,6 @@ function poolFrom(tiers: readonly (readonly [string, string])[]): {
 }
 
 /**
- * The mockup's 18 skills of short essays as Home names them, in the order of their cells: those of
- * its map, then the rest. Each has a rubric, and the demo's map does not tier them.
- */
-const ESSAY_CELLS = [
-  "Sentence ends",
-  "Joining sentences",
-  "Topic sentence",
-  "Supporting details",
-  "Opening and ending",
-  "Order of ideas",
-  "Linking words",
-  "Word choice",
-  "Capital letters",
-  "Commas in a list",
-  "Describing a place",
-  "Describing a person",
-  "Giving a reason",
-  "An example for an idea",
-  "Paragraph breaks",
-  "A title that fits",
-  "Varying sentences",
-  "Checking your own text",
-];
-
-/**
  * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
  * whose tasks the tutor alone reads, has no tasks for her, and the skills built on it are ready to
  * start.
@@ -1310,7 +1281,7 @@ const NO_TASKS_TIERS = OLYMPIAD_TIERS.map(
     ] as const,
 );
 
-/** The mockup's two modules of the first slice: the states of their skills, the lesson each tile names. */
+/** The mockup's module of the first slice: the states of its skills, the lesson its tile names. */
 const MODULES: readonly ModuleCard[] = [
   {
     moduleId: OLYMPIAD,
@@ -1324,26 +1295,6 @@ const MODULES: readonly ModuleCard[] = [
       title: "Number patterns",
       step: 2,
       segments: 4,
-      open: true,
-      passed: 1,
-      lessons: 8,
-    },
-  },
-  {
-    moduleId: "novatrail/short-essays",
-    title: "Short essays",
-    skills: counts([], 18),
-    skillDots: [
-      { dots: ESSAY_CELLS.map((title) => ({ title, status: "feedback-by-criteria" as const })) },
-    ],
-    picks: picksOf("novatrail/short-essays", [
-      ["Tier 1", "Topic sentence:s|Order of ideas:s|Linking words:s"],
-    ]),
-    lesson: {
-      lesson: "novatrail/short-essays/lesson/first-sentences",
-      title: "First sentences",
-      step: 1,
-      segments: 3,
       open: true,
       passed: 1,
       lessons: 8,
@@ -1586,7 +1537,7 @@ function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: L
 }
 
 /**
- * Home with the mockup's three modules, a fifth of today's tutor time used in the ring of its frame;
+ * Home with the mockup's module, a fifth of today's tutor time used in the ring of its frame;
  * "Solving history" stands for its pop-over, which reads the device's pages: its button and the mockup's two pages on its corner.
  */
 function home() {
@@ -2275,25 +2226,17 @@ function aboutOf(subject: string, grades: number[]): ModuleAbout {
 }
 
 /** Skills of a module by tier: the three the mockup's card names first, and the rest to its count. */
-function skillsOf(named: string[], count: number, rubric = false): SkillList {
+function skillsOf(named: string[], count: number): SkillList {
   const rest = Array.from({ length: count - named.length }, (_, i) => `Skill ${i + 1}`);
-  return { tiers: [{ tier: 1, skills: [...named, ...rest] }], count, rubric };
+  return { tiers: [{ tier: 1, skills: [...named, ...rest] }], count };
 }
 
-/** Subjects, the catalog, with the three modules connected and the check board to connect. */
+/** Subjects, the catalog, with the mockup's module connected and the check board to connect. */
 function subjects() {
   const about: readonly Pick<ModuleCard, "about" | "skillList">[] = [
     {
       about: aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
       skillList: skillsOf(["Number patterns", "Logic puzzles", "Perimeter"], 45),
-    },
-    {
-      about: aboutOf("mathematics", [3]),
-      skillList: skillsOf(["Numbers to 1000", "Multiplying by 6–9", "Hours and minutes"], 36),
-    },
-    {
-      about: { ...aboutOf("writing", []), ageCategories: ["from_13_to_consent", "adult"] },
-      skillList: skillsOf(["Topic sentence", "Order of ideas", "Linking words"], 18, true),
     },
   ];
   const connected = MODULES.map((card, i) => ({ ...card, ...about[i] }));
@@ -2762,89 +2705,6 @@ const OLYMPIAD_PAGE: PageParts = {
   lessons: 8,
 };
 
-const ESSAY_SKILLS = [
-  [
-    "Sentences",
-    ["Sentence ends", "Joining sentences", "First sentences", "Capital letters", "Commas in lists"],
-  ],
-  ["Paragraphs", ["Topic sentence", "Supporting details", "Paragraphs", "Examples that fit"]],
-  [
-    "Structure",
-    [
-      "Opening and ending",
-      "Order of ideas",
-      "A plan before writing",
-      "Staying on the topic",
-      "Answering the question",
-    ],
-  ],
-  ["Style", ["Linking words", "Word choice", "Varying sentences", "A voice of your own"]],
-] as const;
-
-const ESSAY_PAGE: PageParts = {
-  manifest: {
-    ...OLYMPIAD_PAGE_MANIFEST,
-    id: "novatrail/short-essays",
-    title: "Short essays",
-    tagline: "Write short essays, and see how each one meets its criteria.",
-    description: [
-      "Short essays on topics a learner can picture — a talking umbrella, a day worth remembering —, each written by hand on a lined sheet.",
-      "There is no mark out of ten: the feedback goes criterion by criterion — the structure, the ideas and the words — and says what to try next.",
-    ],
-    subject: "writing",
-    audience: { age_categories: ["teen_13_15", "adult"] },
-    bands: [
-      { id: "e1", title: "First steps" },
-      { id: "e2", title: "Whole essays" },
-    ],
-    dependencies: undefined,
-  } as unknown as open.Manifest,
-  ...graphOf(ESSAY_SKILLS, (n) => 2 + (n % 3)),
-  techniques: {
-    techniques: { a: { title: "Start in the middle" }, b: { title: "Read it aloud" } },
-  } as unknown as open.Techniques,
-  examples: [
-    {
-      task: exampleTask(
-        "umbrella",
-        "A shop sells an umbrella that can talk, but only when it rains. Write three different first sentences for an essay about it. Then put a ring round the one you would keep.",
-      ),
-      bandId: "e1",
-      difficulty: 2,
-      skillIds: ["first-sentences"],
-    },
-    {
-      task: exampleTask(
-        "day",
-        "Write a short essay about a day of your life that you remember well.",
-      ),
-      bandId: "e2",
-      difficulty: 1,
-      skillIds: ["paragraphs"],
-    },
-  ],
-  lessons: 4,
-};
-
-const ESSAY_CARD: ModuleCard = {
-  ...(MODULES[1] as ModuleCard),
-  skills: counts([], 18),
-  skillList: skillsOf([], 18, true),
-  picks: {
-    suggested: [],
-    tiers: ESSAY_SKILLS.map(([name, titles]) => ({
-      name,
-      skills: titles.map(
-        (title): SkillPick => ({
-          skill: `novatrail/short-essays/skill/${title.toLowerCase().replaceAll(" ", "-")}`,
-          title,
-          status: "feedback-by-criteria",
-        }),
-      ),
-    })),
-  },
-};
-
 const BOARD_SKILLS = [["Tasks", ["Arithmetic", "Word problems", "Equations"]]] as const;
 const BOARD_COUNTS = [4, 5, 2];
 
@@ -3085,10 +2945,6 @@ function pageHead(map: boolean, read: boolean): Region[] {
 const PAGE_TEXTS =
   "the blocks above hold the synthetic module's texts, and its examples no picture, which the mockup draws";
 
-/** Why the facts of short essays are lower on the phone. */
-const AGE_WORD =
-  'app names the age group 13–17, as Subjects does, which does not wrap where the mockup\'s "13 and up" does';
-
 /** Disconnect the module, at the foot of a connected module's page. */
 const PAGE_OFF: Region = {
   name: "Disconnect the module",
@@ -3097,19 +2953,6 @@ const PAGE_OFF: Region = {
   followsText: "start",
   differs: { what: ["y"], by: PAGE_TEXTS },
 };
-
-/** The regions of a page with one of them reported, not held, on the phone alone. */
-function onPhone(
-  device: Device,
-  regions: readonly Region[],
-  name: string,
-  what: NonNullable<Region["differs"]>["what"],
-  by: string,
-): Region[] {
-  return regions.map((region) =>
-    device === "phone" && region.name === name ? differing(region, what, by) : region,
-  );
-}
 
 /** The shapes of the page while the module is read. */
 const PAGE_LOADING: readonly Region[] = [
@@ -5460,8 +5303,6 @@ interface ModuleDrawn {
   readonly answer?: "not-yet" | "correct" | "unchecked";
   /** The Check goes on to a later model while it is read. */
   readonly closer?: boolean;
-  /** An essay's feedback to its submission, and the criteria Done gives. */
-  readonly essay?: { readonly feedback: string; readonly criteria: readonly string[] };
   /** How this tab began the attempt: from the map, across the modules, toward an item. */
   readonly origin?: AttemptOrigin;
 }
@@ -5509,15 +5350,7 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
-/** The dots' options, but none for a task written on the sheet, as an essay, whose answer has none. */
-function optionsOf(task: open.Task): string[] {
-  const onSheet = task.items.some((item) =>
-    (item.answer_slots ?? []).some((slot) => slot.binding === "sheet"),
-  );
-  return onSheet ? [] : [...DOTS_OPTIONS];
-}
-
-function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDrawn) {
+function moduleApi({ task = DOTS, own, answer, closer = false }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
   const taskSkill =
@@ -5542,7 +5375,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             attemptId: request.attemptId,
             task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
-            answerOptions: task === MONTHS ? ["October", "December", "January"] : optionsOf(task),
+            answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
           },
         },
       }),
@@ -5561,8 +5394,6 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         };
       },
       ...(closer ? { getCheckProgress: () => ({ going: true, model: 1, models: 3 }) } : {}),
-      submitEssay: () => ({ end: SubmissionEnd.FEEDBACK, feedback: essay?.feedback ?? "" }),
-      done: () => ({ solved: { criteria: [...(essay?.criteria ?? [])] } }),
       getRungWords: () => ({ rung: 1, words: DOTS_RUNG }),
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
       explainDifferently: () => ({ words: DOTS_ALT }),
@@ -5999,144 +5830,6 @@ const MODULE_TASKS: readonly Compared[] = [
   },
 ];
 
-/** The mockup's short essays, on the lined sheet: the talking umbrella, and the day remembered. */
-const UMBRELLA: open.Task = {
-  id: "umbrella",
-  statement: [
-    {
-      text: "A shop sells an umbrella that can talk, but only when it rains. Write three different first sentences for an essay about it. Then put a ring round the one you would keep.",
-    },
-  ],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-const A_DAY: open.Task = {
-  id: "a-day",
-  statement: [{ text: "Write a short essay about a day of your life that you remember well." }],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-
-/** The mockup's feedback on the umbrella, and the criteria of its rubric. */
-const UMBRELLA_ESSAY = {
-  feedback:
-    "“The umbrella cleared its throat” makes a reader want to know why. The other two tell what happens before it happens. Which one did you ring?",
-  criteria: [
-    "Three different first sentences",
-    "Each makes a reader want to go on",
-    "One sentence is ringed",
-  ],
-};
-
-/** Done in the row of an essay, between Hint and Check: grey till the essay is sent. */
-const ROW_DONE: Region = {
-  name: "Done",
-  mockup: { css: '.ph-row button:text-is("Done")' },
-  app: { css: ".nt-task-row button.nt-done" },
-  followsText: "start",
-  differs: { what: ["x"], by: ROW_APART },
-};
-
-/** Done in the row once the essay was sent: in the accent. */
-const ROW_DONE_OPEN: Region = { ...ROW_DONE, contrast: ACCENT_TEXT };
-
-/** Done on the card of an essay's feedback. */
-const CARD_DONE: Region = {
-  name: "Done on the card",
-  mockup: { css: '.ph-verdict button:text-is("Done")' },
-  app: { css: `${VERDICT_CARD} button:text-is("Done")` },
-  followsText: "end",
-  contrast: ACCENT_TEXT,
-};
-
-/** Next task at the panel's foot, once Done ended the essay. */
-const NEXT_ACT: Region = {
-  name: "Next task, at the panel's foot",
-  mockup: { css: '.ph-tutor button:text-is("Next task")' },
-  app: { css: '.nt-tutor-acts button:text-is("Next task")' },
-  followsText: "start",
-  contrast: ACCENT_TEXT,
-};
-
-/** The criteria of the rubric in the panel, once Done ended the essay. */
-const CRITERIA: Region = {
-  name: "the criteria of the rubric",
-  mockup: { css: '.ph-tutor div.nt-in:has-text("Marks by the author")' },
-  app: { css: ".nt-tutor-panel .nt-criteria" },
-  differs: {
-    what: ["y", "height", "font-size"],
-    by: `the contract gives the criteria without their marks: app lists them under a heading of its own, with no mark and no line under them, and its line of the end stands above them; ${NO_TEXT}`,
-  },
-};
-
-/** An essay's Check, its feedback come. */
-async function essayChecked() {
-  await checked();
-  await waitFor(() =>
-    expect(document.querySelector(VERDICT_CARD)).toHaveAttribute("data-kind", "feedback"),
-  );
-}
-
-/** The states of the mockup's short essay, on the sheet of a task from paper. */
-const ESSAY_TASKS: readonly Compared[] = [
-  {
-    state: "essay-sheet",
-    draw: aModule({ task: UMBRELLA }),
-    settle: moduleDrawn,
-    regions: [...SHEET_BAR, ...SHEET_ROW, ROW_DONE, SKILL_PILL],
-  },
-  {
-    state: "essay-sheet-feedback",
-    draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-    settle: essayChecked,
-    regions: [...SHEET_ROW, ROW_DONE_OPEN, card(), CARD_TITLE, CARD_DONE],
-  },
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "essay-sheet-panel",
-      devices: [device],
-      draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-      settle: async () => {
-        await essayChecked();
-        await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(UMBRELLA_ESSAY.feedback);
-      },
-      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, REPORT_OPEN),
-    }),
-  ),
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "essay-sheet-done",
-      devices: [device],
-      draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-      settle: async () => {
-        await essayChecked();
-        const card = document.querySelector(VERDICT_CARD) as HTMLElement;
-        await userEvent.click(within(card).getByRole("button", { name: "Done" }));
-        await waitFor(() => expect(document.querySelector(".nt-criteria")).toBeTruthy());
-      },
-      regions: [
-        ...sheetPanelOf(device, PANEL_HEAD, CRITERIA, NEXT_ACT),
-        ...(device === "phone"
-          ? []
-          : [
-              differing(
-                ROW_NEXT,
-                ["x"],
-                "beside the open panel the row stands in the middle of the room the panel leaves, as on every task on the sheet, where the mockup centres it in the window",
-              ),
-            ]),
-      ],
-    }),
-  ),
-  {
-    state: "essay-sheet-next",
-    draw: aModule({ task: A_DAY }),
-    settle: moduleDrawn,
-    regions: [...SHEET_ROW, ROW_DONE],
-  },
-];
-
 const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
@@ -6160,13 +5853,6 @@ const SCREENS: readonly Compared[] = [
       draw: home,
       settle: hintOf("Logic puzzles", "In progress"),
       regions: hintRegions("Logic puzzles", "In progress", ["line", "count"]),
-    },
-    {
-      state: "home-dots-rubric",
-      devices: [device],
-      draw: home,
-      settle: hintOf("Topic sentence", "Feedback by criteria"),
-      regions: hintRegions("Topic sentence", "Feedback by criteria"),
     },
     {
       state: "later-home-dots-no-tasks",
@@ -6404,21 +6090,6 @@ const SCREENS: readonly Compared[] = [
     settle: pageIn,
     regions: PAGE_LOADING,
   },
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "module-page-essays",
-      devices: [device],
-      draw: modulePage(ESSAY_CARD, ESSAY_PAGE, true),
-      settle: pageIn,
-      regions: onPhone(
-        device,
-        [...pageHead(true, true), PAGE_OFF],
-        "the facts",
-        ["height"],
-        AGE_WORD,
-      ),
-    }),
-  ),
   {
     state: "module-page-connect",
     draw: modulePage(BOARD_CARD, BOARD_PAGE, false),
@@ -6449,7 +6120,6 @@ const SCREENS: readonly Compared[] = [
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   // A skill of an ability's sheet tapped: its module's skill map.
   { state: "cog-skills-map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
-  { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-skill-locked", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
@@ -6459,7 +6129,6 @@ const SCREENS: readonly Compared[] = [
   { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
-  ...ESSAY_TASKS,
   {
     state: "lesson",
     until: TUTOR_IN_ROW,

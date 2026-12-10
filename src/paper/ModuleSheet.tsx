@@ -8,8 +8,7 @@
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
 // leads Back to the map, and one chosen toward the goal for the tutor has the words of its area,
-// "To the goal · Logic and reasoning". An essay, a task
-// with a rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
+// "To the goal · Logic and reasoning".
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { HistoryChangeEvent, HistoryEvent, Widget } from "@altnovatrail/spec/canvas";
@@ -60,8 +59,6 @@ export interface Opened {
   readonly answers: readonly ItemVerdict[];
   /** Its wrong answers, as api counts them. */
   readonly wrongAnswers: number;
-  /** Of an essay: how many submissions api counts. */
-  readonly essay?: { readonly submissions: number };
   /** How it began, where this device began it. */
   readonly origin?: AttemptOrigin;
   /** The widget of a task on a widget, served from the widgets' domain, and whether it takes the pointers. */
@@ -362,7 +359,6 @@ export function ModuleSheet({
         ...(lesson === undefined
           ? {}
           : { lessonHead: { title: lesson.title, heading: lesson.heading } }),
-        essay: opened.essay,
         onSolved: solved,
         onNext: lesson?.onNext ?? onNext,
         nexting: lesson === undefined && nexting,

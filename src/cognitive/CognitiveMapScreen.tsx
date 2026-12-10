@@ -290,8 +290,8 @@ function ProfileLegend({ many }: { readonly many: boolean }) {
 
 /**
  * "?" and the legend it opens. On Skills, the profile's. Elsewhere the skills' states, a skill that
- * needs the tutor and one not assessed only where the map has one, the rubric's mark, then the mark
- * of an area in the goal.
+ * needs the tutor and one not assessed only where the map has one, then the mark of an area in the
+ * goal.
  */
 function Legend({
   skills,

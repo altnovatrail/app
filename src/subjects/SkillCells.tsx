@@ -31,7 +31,6 @@ const ICONS: Partial<Record<SkillStatus | "solved", { d: string; fill?: string; 
       d: "M3.25 1.75h5.5M3.25 10.25h5.5M4 1.75v1.5a2 2 0 0 0 4 0v-1.5M4 10.25v-1.5a2 2 0 0 1 4 0v1.5",
       width: 1.3,
     },
-    "feedback-by-criteria": { d: "M2.4 2.8h7.2v5H5.4L3.4 9.4V7.8h-1z", width: 1.3 },
   };
 
 /** The icons of a lesson's square, by its state: passed, begun and not begun. */

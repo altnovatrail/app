@@ -328,13 +328,13 @@ describe("PutWork", () => {
 });
 
 describe("switching the storage on", () => {
-  it("sends every work the profile keeps, an essay's with the contexts of its submissions", async () => {
+  it("sends every work the profile keeps, with the contexts of its submissions", async () => {
     const profile = await profileWithWork();
     await profile.beginAttempt({ attemptId: "e1", digest: "d1" });
     await profile.replaceHistory("e1", [stroke(1), stroke(2)]);
     await profile.addSubmission("e1", CONTEXT, 1);
     await profile.addSubmission("e1", CONTEXT, 2);
-    // An essay ended is off the device, as any attempt is: nothing of it goes.
+    // An attempt ended is off the device: nothing of it goes.
     await profile.beginAttempt({ attemptId: "e2", digest: "d1" });
     await profile.replaceHistory("e2", [stroke(1)]);
     await profile.addSubmission("e2", CONTEXT, 1);
@@ -344,9 +344,9 @@ describe("switching the storage on", () => {
     const { works, asked } = sender(() => {});
     await works.putAll(profile);
     expect(asked.map((one) => one.work?.attemptId).sort()).toEqual(["a1", "e1"]);
-    const essay = asked.find((one) => one.work?.attemptId === "e1")?.work;
-    expect(essay?.submissions.map((one) => one.historyLength)).toEqual([1, 2]);
-    expect(JSON.parse(decoder.decode(essay?.submissions[1]?.context as Uint8Array))).toEqual(
+    const sentWork = asked.find((one) => one.work?.attemptId === "e1")?.work;
+    expect(sentWork?.submissions.map((one) => one.historyLength)).toEqual([1, 2]);
+    expect(JSON.parse(decoder.decode(sentWork?.submissions[1]?.context as Uint8Array))).toEqual(
       CONTEXT,
     );
     expect((await profile.usage()).stored).toBe(true);
@@ -357,7 +357,7 @@ describe("switching the storage on", () => {
 });
 
 describe("an attempt that closes", () => {
-  it("goes to the server as it was at the end, then off the device, an essay as any other", async () => {
+  it("goes to the server as it was at the end, then off the device", async () => {
     const { device } = memoryDevice();
     await setAccount(device, "account-1");
     const profile = await addProfile(device, "p1");

@@ -46,16 +46,8 @@ export function RowLine() {
   return <span className="nt-row-line" aria-hidden="true" />;
 }
 
-/** What the verdict's card tells: its sign, which `IconValue` draws, or the turning of a reading; an essay's feedback has a card of the same kind, and a task from paper with no key one of its own. */
-export type CardKind =
-  | "correct"
-  | "not-yet"
-  | "so-far"
-  | "write"
-  | "reading"
-  | "feedback"
-  | "nokey"
-  | "grown";
+/** What the verdict's card tells: its sign, which `IconValue` draws, or the turning of a reading; a task from paper with no key has one of its own. */
+export type CardKind = "correct" | "not-yet" | "so-far" | "write" | "reading" | "nokey" | "grown";
 
 const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   correct: "ticked",
@@ -63,7 +55,6 @@ const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   // A task from paper with no answer yet and no mistake: the tick, quiet on its tint.
   "so-far": "ticked",
   write: "write",
-  feedback: "feedback",
   // A task from paper with no key: a question of its own, as the mockup draws it.
   nokey: "help",
   // Grown-up mode turned on or off, a line of the conversation: its key.

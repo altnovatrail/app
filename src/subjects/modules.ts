@@ -76,7 +76,7 @@ export interface SkillPick {
 
 /**
  * The skills of a module for the choice of its task skill: those the tutor suggests, the first
- * three due for review, then begun, then ready to start, then with a rubric; and every skill by the
+ * three due for review, then begun, then ready to start; and every skill by the
  * tiers of its graph, each tier named where the graph names it, in the graph's order.
  */
 export interface SkillPicks {
@@ -134,8 +134,6 @@ export interface SkillList {
   }[];
   /** How many skills it has. */
   readonly count: number;
-  /** No skill has a verdict, and one at least a rubric: the kind "Feedback by criteria". */
-  readonly rubric: boolean;
 }
 
 /**
@@ -173,7 +171,6 @@ export function skillListOf(
     by.set(tier, [...(by.get(tier) ?? []), (graph.skills[id] as open.Skill).title]);
   }
   const order = [...by.keys()].sort((a, b) => a - b);
-  const kinds = ids.map((id) => (graph.skills[id] as open.Skill).assessability);
   return {
     tiers: order.map((tier) => {
       // The format numbers the tiers from 1 and names them in that order.
@@ -186,7 +183,6 @@ export function skillListOf(
       };
     }),
     count: ids.length,
-    rubric: kinds.includes("rubric") && !kinds.includes("verdict"),
   };
 }
 

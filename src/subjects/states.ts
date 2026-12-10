@@ -1,7 +1,7 @@
 // The states of a module's skills on its card: the state or mark of each skill is
 // what the function ./states of skill-map gives — the very rule its map draws by —,
 // so that the card and the map never part, and the card counts them: the six states of a skill
-// with a verdict on its bar, in the order of the mockup's legend, and the two marks of the rest
+// with a verdict on its bar, in the order of the mockup's legend, and the mark of the rest
 // beside it; the skills the choice of a module's task skill offers; and the tasks its tile of
 // tasks counts. No DOM.
 import type { GetSkillMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
@@ -21,11 +21,8 @@ export const STATES = [
   "no-tasks",
 ] as const satisfies readonly SkillStatus[];
 
-/** The marks of a skill with a rubric and of one not assessed, after the states in the legend. */
-export const MARKS = [
-  "feedback-by-criteria",
-  "not-assessed",
-] as const satisfies readonly SkillStatus[];
+/** The mark of a skill not assessed, after the states in the legend. */
+export const MARKS = ["not-assessed"] as const satisfies readonly SkillStatus[];
 
 /** How many of a module's skills have each state or mark. */
 export type SkillCounts = Readonly<Record<SkillStatus, number>>;
@@ -189,12 +186,7 @@ export function judged(counts: SkillCounts): number {
 }
 
 /** The states whose skills the tutor suggests for a module's tasks, in that order. */
-const SUGGESTED: readonly SkillStatus[] = [
-  "time-to-review",
-  "in-progress",
-  "ready-to-start",
-  "feedback-by-criteria",
-];
+const SUGGESTED: readonly SkillStatus[] = ["time-to-review", "in-progress", "ready-to-start"];
 
 /**
  * The skills of the graph with a verdict the deployment can give the profile no task of, by the first

@@ -94,7 +94,6 @@ describe("the cells of a module's skills by tier", () => {
       "ready-to-start",
       "locked",
       "no-tasks",
-      "feedback-by-criteria",
       "not-assessed",
     ] as const;
     const { cells } = cellsIn(900, [
@@ -103,7 +102,7 @@ describe("the cells of a module's skills by tier", () => {
     const drawn = [...cells.querySelectorAll(".nt-cell")].map(
       (cell) => cell.querySelector("svg") !== null,
     );
-    expect(drawn).toEqual([true, true, true, true, true, true, true, false]);
+    expect(drawn).toEqual([true, true, true, true, true, true, false]);
     // A tier the graph does not name goes by its number; its count is of the six with a verdict.
     expect(cells.querySelector(".nt-cells-name")).toHaveTextContent("Tier 12/6");
   });

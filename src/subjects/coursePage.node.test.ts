@@ -29,7 +29,7 @@ function grade(n: number, skills?: number): ModuleCard {
       authors: ["The NovaTrail authors"],
       license: "Apache-2.0",
     },
-    ...(skills === undefined ? {} : { skillList: { tiers: [], count: skills, rubric: false } }),
+    ...(skills === undefined ? {} : { skillList: { tiers: [], count: skills } }),
   };
 }
 
@@ -112,8 +112,8 @@ describe("the course's page of a course of another kind", () => {
 
   it("says one grade as a grade, and the kind of its first grade's module", () => {
     expect(of({ sheet: true }).line).toBe("Mathematics · Grade 4 · Fixed set · Evolving · English");
-    const list = { tiers: [], count: 5, rubric: true };
-    expect(of({ skillList: list }).line).toContain("Feedback by criteria");
+    const list = { tiers: [], count: 5 };
+    expect(of({ skillList: list }).line).toContain("Adaptive");
     expect(of({ sequential: true }).line).toContain("Sequential");
     // A course of grades of two kinds says its first grade's.
     const two: CourseInfo = {

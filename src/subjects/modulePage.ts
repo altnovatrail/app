@@ -112,11 +112,10 @@ function nameOf(tag: string, language: Language): string {
   }
 }
 
-/** The kind of a module as its card on Home names it: a fixed set, by a rubric, in order, adaptive. */
+/** The kind of a module as its card on Home names it: a fixed set, in order, adaptive. */
 function kindOf(card: ModuleCard, words: Words): string | undefined {
   if (card.sheet === true) return words.text("home.sheet");
   if (card.skillList === undefined) return undefined;
-  if (card.skillList.rubric) return words.text("skill-state.feedback-by-criteria");
   return words.text(card.sequential === true ? "home.sequential" : "home.adaptive");
 }
 
@@ -209,7 +208,7 @@ function progressOf(card: ModuleCard, words: Words): string | undefined {
   const counts = card.skills;
   if (counts === undefined) return undefined;
   const all = judged(counts);
-  if (all === 0) return words.text("subjects.rubric", { count: counts["feedback-by-criteria"] });
+  if (all === 0) return undefined;
   // Those due for review are mastered once: the review keeps them so.
   const mastered = counts.mastered + counts["time-to-review"];
   const going = counts["in-progress"];

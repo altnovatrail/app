@@ -39,7 +39,7 @@ const MONTHS: open.Task = {
   ],
   canvas: { kind: "handwriting_sheet" },
   items: [
-    { text: "Write it.", answer_slots: [{ binding: "sheet" }] },
+    { text: "Write it.", answer_slots: [{ binding: "anywhere" }] },
     { answer_slots: [{ binding: "choice", options: [" ", "October", "December"] }] },
   ],
 };

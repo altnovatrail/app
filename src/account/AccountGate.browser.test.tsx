@@ -833,7 +833,7 @@ function moduleRoutes(state?: LessonState): Record<string, Route> {
   };
 }
 
-/** An open attempt of an essay of a module, and its views: `#/task` opens it on the sheet. */
+/** An open attempt of a task of a module, and its views: `#/task` opens it on the sheet. */
 const ATTEMPT_ROUTES: Record<string, Route> = {
   getOpenAttempt: () =>
     message(GetOpenAttemptResponseSchema, {
@@ -842,10 +842,10 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
           attemptId: "a1",
           task: {
             json: encode({
-              id: "essay",
-              statement: [{ text: "Write about your day." }],
+              id: "hours",
+              statement: [{ text: "How many hours are in a day?" }],
               canvas: { kind: "handwriting_sheet" },
-              items: [{ answer_slots: [{ binding: "sheet" }] }],
+              items: [{ answer_slots: [{ binding: "anywhere" }] }],
             }),
             moduleFormatVersion: "0.6",
           },

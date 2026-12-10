@@ -111,7 +111,6 @@ function letterOf(at: string, words = "Counting"): Letter {
     hardSkill: THIRDS,
     writtenAt: timestampFromDate(new Date(at)),
     taskCount: 46,
-    essayCount: 3,
     language: "en",
   };
 }
@@ -288,7 +287,7 @@ describe("the tutor's letter", () => {
     expect(within(card).getByRole("heading", { name: "What to read" })).toBeVisible();
     expect(card.querySelectorAll(".nt-letter-book")).toHaveLength(2);
     expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
-      /^Written by AI on (December 15|15 December), from 46 tasks and 3 essays · may be wrong — something is wrong here$/,
+      /^Written by AI on (December 15|15 December), from 46 tasks · may be wrong — something is wrong here$/,
     );
     // Refresh open: nothing shuts it, and no line under the letter.
     expect(refresh(card)).not.toHaveAttribute("aria-disabled");

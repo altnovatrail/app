@@ -14,7 +14,6 @@ export const CLOSED_KEYS = {
   [CloseReason.ABANDONED]: "task.closed-abandoned",
   [CloseReason.UNCHECKED]: "task.unchecked",
   [CloseReason.NOT_SUITABLE]: "task.closed-not-suitable",
-  [CloseReason.DONE]: "task.closed-done",
 } as const;
 
 /** The close reason a refusal `CAUSE_ATTEMPT_CLOSED` tells, if it is one. */

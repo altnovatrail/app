@@ -166,7 +166,6 @@ const COURSE_CARDS: ModuleCard[] = [
       "ready-to-start": 1,
       locked: 4,
       "no-tasks": 0,
-      "feedback-by-criteria": 0,
       "not-assessed": 0,
     },
     about: {
@@ -274,20 +273,8 @@ const CHOICE_TASK: open.Task = {
   items: [{ answer_slots: [{ binding: "choice", options: ["4", "5"] }] }],
 };
 
-/** A short essay, with a rubric, on the lined sheet. */
-const ESSAY_TASK: open.Task = {
-  id: "essay",
-  statement: [{ text: "Write about your favourite season." }],
-  canvas: { kind: "handwriting_sheet" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-
 /** The sheet of a task of a module, its one task begun as given, with an api it never reaches. */
-function moduleSheet(
-  begun: Partial<BegunTask> = {},
-  side: Partial<ModuleSide> = {},
-  task: open.Task = CHOICE_TASK,
-) {
+function moduleSheet(begun: Partial<BegunTask> = {}, side: Partial<ModuleSide> = {}) {
   const frame = { ymin: 0, xmin: 0, ymax: 1000, xmax: 1000 };
   return (
     <ApiProvider value={{} as Api}>
@@ -310,10 +297,8 @@ function moduleSheet(
         onRenew={() => new Promise(() => {})}
         onHome={() => {}}
         module={{
-          task,
-          ...(task === CHOICE_TASK
-            ? { choice: { item: 1, slot: 1, options: ["4", "5"] }, writes: false }
-            : { writes: true }),
+          task: CHOICE_TASK,
+          writes: false,
           language: "en",
           catalog: undefined,
           pill: null,
@@ -590,7 +575,6 @@ const CATALOG_SKILLS: SkillList = {
     { tier: 2, skills: ["Number patterns", "Logic puzzles"] },
   ],
   count: 5,
-  rubric: false,
 };
 /** No skill in any state or mark. */
 const NO_SKILLS: SkillCounts = {
@@ -600,7 +584,6 @@ const NO_SKILLS: SkillCounts = {
   "ready-to-start": 0,
   locked: 0,
   "no-tasks": 0,
-  "feedback-by-criteria": 0,
   "not-assessed": 0,
 };
 
@@ -863,7 +846,6 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
             hardSkill: "example/fair-shares/skill/thirds",
             writtenAt: timestampFromDate(new Date(Date.UTC(2026, 11, 1, 10))),
             taskCount: 46,
-            essayCount: 3,
             language: "en",
           },
           closed: Cause.NO_NEW_TASKS,
@@ -1021,7 +1003,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "ready-to-start": 9,
                     locked: 13,
                     "no-tasks": 0,
-                    "feedback-by-criteria": 2,
                     "not-assessed": 1,
                   },
                   picks: PICKS,
@@ -1048,28 +1029,10 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "ready-to-start": 1,
                     locked: 4,
                     "no-tasks": 0,
-                    "feedback-by-criteria": 0,
                     "not-assessed": 0,
                   },
                   picks: PICKS,
                   taskSkill: "example/number-puzzles/skill/gaps",
-                  lesson: null,
-                },
-                {
-                  moduleId: "novatrail/short-essays",
-                  digest: "sha256:3",
-                  title: "Short essays",
-                  language: "en",
-                  skills: {
-                    mastered: 0,
-                    "time-to-review": 0,
-                    "in-progress": 0,
-                    "ready-to-start": 0,
-                    locked: 0,
-                    "no-tasks": 0,
-                    "feedback-by-criteria": 18,
-                    "not-assessed": 0,
-                  },
                   lesson: null,
                 },
                 { moduleId: "novatrail/gone", title: "novatrail/gone" },
@@ -1295,10 +1258,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       await press("report.button");
       await press("report.send");
     },
-  ],
-  [
-    "the sheet of a short essay, lined, with Done",
-    () => moduleSheet({}, { essay: { submissions: 1 } }, ESSAY_TASK),
   ],
   [
     "lesson on an explanation, with its picture and numbered list",

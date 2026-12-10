@@ -411,7 +411,6 @@ describe("skillsOf", () => {
   it("lists by module chosen the area's skills with a verdict, with api's counts", () => {
     const skills = new Map([
       skill(A, "if", "logic", "mastered"),
-      skill(A, "essay", "logic", "feedback-by-criteria"),
       skill(A, "count", "numbers", "mastered"),
       skill(B, "and", "logic", "in-progress"),
       skill(C, "or", "logic", "locked"),

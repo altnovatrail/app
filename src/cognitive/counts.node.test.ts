@@ -19,7 +19,7 @@ const B = "example/b";
 const NOW = new Date("2026-12-03T12:00:00Z");
 
 /**
- * Two modules of five skills with a verdict in four areas, and one with a rubric, which no count
+ * Two modules of five skills with a verdict in four areas, and one not assessed, which no count
  * takes.
  */
 const MODULES = [
@@ -30,7 +30,7 @@ const MODULES = [
         deduction: { title: "Deduction", assessability: "verdict" },
         sums: { title: "Sums", assessability: "verdict" },
         plans: { title: "Plans", assessability: "verdict" },
-        story: { title: "Story", assessability: "rubric" },
+        story: { title: "Story", assessability: "none" },
       },
     },
     tiers: { deduction: 1, sums: 1, plans: 2, story: 1 },

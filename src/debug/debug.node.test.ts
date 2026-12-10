@@ -136,7 +136,6 @@ describe("the figures", () => {
     expect(named(DebugCallKind.TASK_CHECKING)).toBe("Check");
     expect(named(DebugCallKind.DRAWING)).toBe("Drawing");
     expect(named(DebugCallKind.WORK_READING)).toBe("Reading");
-    expect(named(DebugCallKind.ESSAY_ASSESSMENT)).toBe("Essay assessment");
     // A kind api no longer records is a call.
     expect(named(DebugCallKind.SOLVER)).toBe("Call");
     expect(named(DebugCallKind.UNSPECIFIED)).toBe("Call");
@@ -369,7 +368,7 @@ describe("the tab's memory", () => {
     expect(snapshot().actions).toEqual([]);
   });
 
-  it("counts the calls of a task of a module and of an essay in the session's total", async () => {
+  it("counts the calls of a task of a module and of a task from paper in the session's total", async () => {
     await load(client({ get: async () => create(GetDebugResponseSchema, { models }) }).client);
     const reading = (reader: number) =>
       create(DebugCallSchema, { kind: DebugCallKind.WORK_READING, reader, costMicroUsd: 1500n });
@@ -383,18 +382,18 @@ describe("the tab's memory", () => {
       attemptId: "m",
       calls: [create(DebugCallSchema, { kind: DebugCallKind.TUTOR_WORDS, costMicroUsd: 700n })],
     });
-    const essay = create(DebugActionSchema, {
+    const paper = create(DebugActionSchema, {
       kind: DebugActionKind.CHECK,
-      attemptId: "e",
+      attemptId: "p",
       calls: [
         create(DebugCallSchema, { kind: DebugCallKind.WORK_READING, costMicroUsd: 900n }),
-        create(DebugCallSchema, { kind: DebugCallKind.ESSAY_ASSESSMENT, costMicroUsd: 400n }),
+        create(DebugCallSchema, { kind: DebugCallKind.TASK_CHECKING, costMicroUsd: 400n }),
       ],
     });
     began();
     await take(
       client({
-        take: async () => create(TakeDebugCallsResponseSchema, { actions: [sheet, words, essay] }),
+        take: async () => create(TakeDebugCallsResponseSchema, { actions: [sheet, words, paper] }),
       }).client,
     );
     const now = snapshot();

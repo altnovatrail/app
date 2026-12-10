@@ -1,8 +1,8 @@
 // The cognitive map of the mockup's brief for app's screen: the same six areas and their skills,
 // synthetic, each skill a skill of its first module of the five — Olympiad maths, Chess, Spanish
-// A1, Short essays and Drawing —, its tier by the depth of what it builds on, as the mockup lays
-// its cells, and its state as the brief has it: mastered, mastered and due for review, begun, or
-// with a rubric; the rest skill-map finds ready or locked by what they build on. Built from the
+// A1, Words and sentences and Drawing —, its tier by the depth of what it builds on, as the mockup lays
+// its cells, and its state as the brief has it: mastered, mastered and due for review, or begun;
+// the rest skill-map finds ready or locked by what they build on. Built from the
 // brief's own table, so that the areas hold the mockup's cells. Its history, Progress's, replays the
 // same map over twelve weeks as the mockup does, and a profile younger than a week has the first;
 // its indicators, Portrait's, are counted from it as the mockup counts them.
@@ -34,7 +34,7 @@ const RAW: readonly (readonly [string, string])[] = [
   ],
   [
     "language",
-    "Full sentences:M:ess:A|New words:M:es|Main idea:M:ess::Full sentences|Questions in Spanish:P:es::New words|Listening:O:es::New words|Describing a picture:O:es::New words;Full sentences|Spelling:R:ess::Main idea|Linking words:P:ess::Main idea|Beginning, middle, end:C:ess::Main idea|Ser and estar:L:es::Questions in Spanish|Opinion essay:C:ess::Linking words|Past tense:L:es::Ser and estar",
+    "Full sentences:M:ws:A|New words:M:es|Main idea:M:ws::Full sentences|Questions in Spanish:P:es::New words|Listening:O:es::New words|Describing a picture:O:es::New words;Full sentences|Spelling:R:ws::Main idea|Linking words:P:ws::Main idea|Ser and estar:L:es::Questions in Spanish|Past tense:L:es::Ser and estar",
   ],
   [
     "strategy",
@@ -42,7 +42,7 @@ const RAW: readonly (readonly [string, string])[] = [
   ],
   [
     "creativity",
-    "Mixing colours:P:art|Shapes into objects:M:art::Shapes|Proportions:M:art::Shapes|Vivid details:C:ess::Main idea|Light and shade:O:art::Shapes into objects|Hatching:O:art::Shapes into objects|Perspective:L:art::Light and shade;Fractions",
+    "Mixing colours:P:art|Shapes into objects:M:art::Shapes|Proportions:M:art::Shapes|Light and shade:O:art::Shapes into objects|Hatching:O:art::Shapes into objects|Perspective:L:art::Light and shade;Fractions",
   ],
 ];
 
@@ -51,7 +51,7 @@ const MODULES = {
   om: { id: "example/number-puzzles", title: "Olympiad maths" },
   ch: { id: "example/chess", title: "Chess" },
   es: { id: "example/spanish-a1", title: "Spanish A1" },
-  ess: { id: "example/short-essays", title: "Short essays" },
+  ws: { id: "example/words-and-sentences", title: "Words and sentences" },
   art: { id: "example/drawing", title: "Drawing" },
 } as const;
 
@@ -137,7 +137,7 @@ export const BRIEF_MODULES: readonly BriefModule[] = (Object.keys(MODULES) as Co
             skill.id,
             {
               title: skill.name,
-              assessability: skill.state === "C" ? "rubric" : "verdict",
+              assessability: "verdict",
               prerequisites: skill.prerequisites
                 .map((name) => BY_NAME.get(name))
                 .filter((before) => before?.module === code)
@@ -158,20 +158,19 @@ export const BRIEF_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
     .map((code) => ({
       moduleId: MODULES[code].id,
       packageDigest: digestOf(code),
-      skills: SKILLS.filter((skill) => skill.module === code && skill.state !== "C").flatMap(
-        (skill) =>
-          skill.state === "M" || skill.state === "R"
-            ? [
-                {
-                  skill: skill.id,
-                  evidenceCount: 6,
-                  masteryBand: "b1",
-                  reviewDue: skill.state === "R",
-                },
-              ]
-            : skill.state === "P"
-              ? [{ skill: skill.id, evidenceCount: 3 }]
-              : [],
+      skills: SKILLS.filter((skill) => skill.module === code).flatMap((skill) =>
+        skill.state === "M" || skill.state === "R"
+          ? [
+              {
+                skill: skill.id,
+                evidenceCount: 6,
+                masteryBand: "b1",
+                reviewDue: skill.state === "R",
+              },
+            ]
+          : skill.state === "P"
+            ? [{ skill: skill.id, evidenceCount: 3 }]
+            : [],
       ),
     }))
     .sort((a, b) => (a.moduleId < b.moduleId ? -1 : 1)),
@@ -288,16 +287,14 @@ function modulesAt(week: number) {
     .map((code) => ({
       moduleId: MODULES[code].id,
       packageDigest: digestOf(code),
-      skills: SKILLS.filter((skill) => skill.module === code && skill.state !== "C").flatMap(
-        (skill) => {
-          const state = stateAt(skill, week);
-          return state === "M" || state === "R"
-            ? [{ skill: skill.id, evidenceCount: 6, masteryBand: "b1", reviewDue: state === "R" }]
-            : state === "P"
-              ? [{ skill: skill.id, evidenceCount: 3 }]
-              : [];
-        },
-      ),
+      skills: SKILLS.filter((skill) => skill.module === code).flatMap((skill) => {
+        const state = stateAt(skill, week);
+        return state === "M" || state === "R"
+          ? [{ skill: skill.id, evidenceCount: 6, masteryBand: "b1", reviewDue: state === "R" }]
+          : state === "P"
+            ? [{ skill: skill.id, evidenceCount: 3 }]
+            : [];
+      }),
     }))
     .sort((a, b) => (a.moduleId < b.moduleId ? -1 : 1));
 }
@@ -449,7 +446,7 @@ export const YOUNG_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
  * The letter of the brief, as the mockup words it: its paragraphs of words, an area by its code and
  * skills by their names — the hardest place, Division with remainder, its `hard_skill` —, the
  * brief's three books from the Olympiad maths' list, or none; written on 1 December, December's
- * from 46 tasks and 3 essays, on 3 December, today's, from 48, or on 2 November, from 41 and 2.
+ * from 46 tasks, on 3 December, today's, from 48, or on 2 November, from 41.
  */
 const LETTER_WORDS: readonly (readonly (string | readonly [string, "area" | "skill"])[])[] = [
   [
@@ -474,7 +471,7 @@ const LETTER_WORDS: readonly (readonly (string | readonly [string, "area" | "ski
     ["Division with remainder", "skill"],
     " to the goal, and once a week take a task from “Language and speech”, so that ",
     ["Linking words", "skill"],
-    " in essays are not forgotten.",
+    " are not forgotten.",
   ],
 ];
 
@@ -497,16 +494,16 @@ const LETTER_BOOKS = [
 ];
 
 const LETTERS = {
-  dec: { at: new Date(2026, 11, 1, 10), tasks: 46, essays: 3 },
-  now: { at: new Date(2026, 11, 3, 10), tasks: 48, essays: 3 },
-  nov: { at: new Date(2026, 10, 2, 10), tasks: 41, essays: 2 },
+  dec: { at: new Date(2026, 11, 1, 10), tasks: 46 },
+  now: { at: new Date(2026, 11, 3, 10), tasks: 48 },
+  nov: { at: new Date(2026, 10, 2, 10), tasks: 41 },
 } as const;
 
 export function briefLetter(
   which: keyof typeof LETTERS,
   books = true,
 ): MessageInitShape<typeof PortraitLetterSchema> {
-  const { at, tasks, essays } = LETTERS[which];
+  const { at, tasks } = LETTERS[which];
   const piece = (
     part: string | readonly [string, "area" | "skill"],
   ): MessageInitShape<typeof LetterPieceSchema> =>
@@ -521,7 +518,6 @@ export function briefLetter(
     hardSkill: briefSkill("Division with remainder"),
     writtenAt: timestampFromDate(at),
     taskCount: tasks,
-    essayCount: essays,
     language: "en",
   };
 }

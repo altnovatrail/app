@@ -2,8 +2,8 @@
 // them: its statement in pieces for the picture of statement.ts — its paragraphs and its pictures
 // from the module's media, in their order —, the options of the answer api gives with the attempt,
 // which canvas keeps behind "Answer options" on the tracing paper, the option tapped as
-// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper,
-// an essay's too. Options stand on a task of one answer slot alone. No DOM.
+// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper.
+// Options stand on a task of one answer slot alone. No DOM.
 import type {
   ItemVerdict,
   WorkSchema,
@@ -120,10 +120,9 @@ export function choseOf(verdict: PaperVerdict, option: string | undefined): Pape
 
 /**
  * The crop of the strokes alone, without the tracing paper, a PNG: the handwriting of a task of a
- * module, which `SubmitWork` takes as `SheetWork.crop` and `SubmitEssay` as its crop; none with no
- * stroke.
+ * module, which `SubmitWork` takes as `SheetWork.crop`; none with no stroke.
  */
-export async function strokesCropOf(work: ExportedWork | null): Promise<Uint8Array | undefined> {
+async function strokesCropOf(work: ExportedWork | null): Promise<Uint8Array | undefined> {
   if (work === null || !("strokes" in work) || work.strokes === undefined) return undefined;
   return new Uint8Array(await work.strokes.arrayBuffer());
 }

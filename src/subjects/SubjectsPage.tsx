@@ -153,7 +153,7 @@ function Progress({ card }: { readonly card: ModuleCard }) {
   const verdicts = judged(counts);
   const parts =
     verdicts === 0
-      ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
+      ? []
       : [
           words.text("subjects.mastered", masteredOf(counts)),
           ...(counts["in-progress"] > 0

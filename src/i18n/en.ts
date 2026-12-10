@@ -352,7 +352,7 @@ export const en = {
   "help.ai-text":
     "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task",
   "help.name": "Your name is made up",
-  "help.name-text": "Write no real names in the work — in an essay either",
+  "help.name-text": "Write no real names in the work",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
@@ -635,11 +635,6 @@ export const en = {
   "subjects.paper-open": "Open camera",
   /** On a module's card under its bar: of its skills with a verdict, how many are mastered. */
   "subjects.mastered": "{mastered} of {count} mastered",
-  /** On the card of a module whose skills have a rubric and no verdict. */
-  "subjects.rubric": plural({
-    one: "{count} skill, with a rubric",
-    other: "{count} skills, each with a rubric",
-  }),
   /** The name of a module's bar: {list} is each state and mark of its skills with its count. */
   "subjects.skills": "All the skills: {list}",
   /** One state or mark in the bar's name; {state} is its word below. */
@@ -746,7 +741,7 @@ export const en = {
   "module.info": "Information",
   "module.disconnect": "Disconnect the module",
   /**
-   * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
+   * The states of a skill and the mark of a skill not assessed, the words
    * that spec holds for every package, which the skill map shows too.
    */
   "skill-state.mastered": "Mastered",
@@ -755,7 +750,6 @@ export const en = {
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
   "skill-state.no-tasks": "Needs the tutor",
-  "skill-state.feedback-by-criteria": "Feedback by criteria",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */
   "skillmap.title": "Skill map",
@@ -804,7 +798,6 @@ export const en = {
   "task.closed-left": "Another task was begun",
   "task.closed-abandoned": "Nothing was done on it for 7 days",
   "task.closed-not-suitable": "It doesn't suit this profile any more",
-  "task.closed-done": "It was finished with Done",
   /** What was read in a slot written by hand: the reading, as the learner sees it. */
   "task.read": "Read: {text}",
   /** Why a slot could not be read: nothing is written in it. */
@@ -843,26 +836,10 @@ export const en = {
   "task.explain": "Explain differently",
   /** "Explain differently" gave the words the learner reads already. */
   "task.no-other-words": "The tutor has no other words for this",
-  /** A task with a rubric has no solution to show: "Done" ends it. */
+  /** api has no solution to show of the task. */
   "task.no-showing": "This task has no solution to show",
   /** A child asks for the solution before the hint ladder is passed. */
   "task.ladder-not-passed": "The solution can be shown after a few more answers",
-  /** Ends the attempt of an essay: open once it was sent at least once. */
-  "task.done": "Done",
-  "task.done-locked": "Done opens once the essay has been sent",
-  /** Under "Done opens once…" in the card, once Done is pressed before the first submission. */
-  "task.done-locked-line": "Write the essay, then send it with Check.",
-  /** The card of an essay whose feedback came: it says where the words are, the tutor's panel. */
-  "task.feedback": "Feedback",
-  "task.feedback-line": "The feedback is in the tutor's panel. Write again, or tap Done.",
-  /** The line in the tutor's panel of an essay finished by Done. */
-  "task.essay-done": "It was finished with Done",
-  /** The feedback whose words did not pass the checks of api. */
-  "task.feedback-none": "No feedback this time",
-  /** A repeat of a submission whose answer was lost: the words are nowhere on the server. */
-  "task.feedback-lost": "The feedback was lost on the way. Send the essay again to get it",
-  /** The criteria of the rubric, once the essay is finished: what the feedback looked at. */
-  "task.criteria": "What the feedback looked at",
   /** The chips of what the statement gives. */
   "steps.givens": "What we know",
   /** The chip of what the task asks to find. */
@@ -1321,12 +1298,10 @@ export const en = {
   "cognitive.letter-writing": "The tutor is writing the letter anew…",
   /**
    * The line under the letter, "something is wrong here" after it: {date} the day it was written,
-   * "1 December"; {tasks} and {essays} the phrases below. With no essay, the line without them.
+   * "1 December"; {tasks} the phrase below.
    */
-  "cognitive.letter-by": "Written by AI on {date}, from {tasks} and {essays} · may be wrong — ",
-  "cognitive.letter-by-tasks": "Written by AI on {date}, from {tasks} · may be wrong — ",
+  "cognitive.letter-by": "Written by AI on {date}, from {tasks} · may be wrong — ",
   "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
-  "cognitive.letter-essays": plural({ one: "{count} essay", other: "{count} essays" }),
   "cognitive.letter-wrong": "something is wrong here",
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
@@ -1841,14 +1816,8 @@ export const en = {
   "paper.choose-first": "Choose an answer first",
   "paper.choose-first-line": "Tap the list button on the task and choose one.",
   "paper.chose": "You chose {text}",
-  /** An essay on the sheet: Check pressed with nothing written. */
-  "paper.essay-first": "Write your essay first",
-  "paper.essay-first-line": "Write it here with the pen, then Check.",
   /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",
-  /** The tutor's first line on an essay of a module. */
-  "paper.essay-hello":
-    "Take a hint, or Check: the tutor gives feedback by the essay's criteria, and never writes it for you.",
   "paper.skill-tutor": "The tutor picks",
   /** The card of a Check of a task from paper that read nothing of a solution in any task. */
   "paper.no-key": "Couldn't check this one",

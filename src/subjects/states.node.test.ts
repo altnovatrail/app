@@ -29,7 +29,7 @@ describe("the states of a module's skills", () => {
         ["a", "mastered"],
         ["b", "mastered"],
         ["c", "locked"],
-        ["d", "feedback-by-criteria"],
+        ["d", "not-assessed"],
         ["e", "sleeping" as SkillStatus],
         ["f", "no-tasks"],
       ]),
@@ -41,8 +41,7 @@ describe("the states of a module's skills", () => {
       "ready-to-start": 0,
       locked: 1,
       "no-tasks": 1,
-      "feedback-by-criteria": 1,
-      "not-assessed": 0,
+      "not-assessed": 1,
     });
     expect(judged(counts)).toBe(4);
   });
@@ -148,14 +147,14 @@ describe("the states of a module's skills", () => {
 
     it("is taken, as skill-map takes it, of a skill with a verdict by its first record", () => {
       const more = {
-        skills: { ...graph.skills, essay: { title: "Essay", assessability: "rubric" } },
+        skills: { ...graph.skills, drawing: { title: "Drawing", assessability: "none" } },
       } as Parameters<typeof skillStates>[0];
       const answer = create(GetSkillMapResponseSchema, {
         packageDigest: "d",
         skills: [
           { skill: "taking-turns" },
           { skill: "taking-turns", noTasks: true },
-          { skill: "essay", noTasks: true },
+          { skill: "drawing", noTasks: true },
           { skill: "posts-and-gaps", noTasks: true },
         ],
       });
@@ -199,7 +198,7 @@ describe("the skills the choice of a module's task skill offers", () => {
       a: { title: "A", assessability: "verdict" },
       b: { title: "B", assessability: "verdict" },
       c: { title: "C", assessability: "verdict" },
-      d: { title: "D", assessability: "rubric" },
+      d: { title: "D", assessability: "none" },
       e: { title: "E", assessability: "verdict" },
     },
   } as unknown as Parameters<typeof picksOf>[1];
@@ -207,12 +206,12 @@ describe("the skills the choice of a module's task skill offers", () => {
     ["a", "mastered"],
     ["b", "ready-to-start"],
     ["c", "in-progress"],
-    ["d", "feedback-by-criteria"],
+    ["d", "not-assessed"],
     ["e", "time-to-review"],
   ]);
   const full = (id: string) => `m/skill/${id}`;
 
-  it("suggests three: due for review, then begun, then ready to start, then with a rubric", () => {
+  it("suggests three: due for review, then begun, then ready to start", () => {
     const picks = picksOf("m", graph, statuses, { a: 1, b: 1, c: 2, d: 2, e: 3 });
     expect(picks.suggested.map((pick) => pick.skill)).toEqual([full("e"), full("c"), full("b")]);
     expect(picks.suggested[0]).toEqual({ skill: full("e"), title: "E", status: "time-to-review" });
@@ -287,7 +286,7 @@ describe("the skills in the order of their cells", () => {
     const statuses = new Map<string, SkillStatus>([
       ["a", "in-progress"],
       ["b", "locked"],
-      ["c", "feedback-by-criteria"],
+      ["c", "not-assessed"],
       ["d", "no-tasks"],
     ]);
     const tasks = new Map(["a", "c", "d"].map((id) => [id, { done: 1, all: 4 }] as const));
@@ -297,7 +296,7 @@ describe("the skills in the order of their cells", () => {
           { title: "A", status: "in-progress", tasks: { done: 1, all: 4 } },
           // No pool named for it: no count.
           { title: "B", status: "locked" },
-          { title: "C", status: "feedback-by-criteria" },
+          { title: "C", status: "not-assessed" },
           { title: "D", status: "no-tasks" },
         ],
       },
@@ -310,7 +309,7 @@ describe("the skills in the order of their cells", () => {
         { title: "A", status: "mastered" },
         { title: "B", status: "time-to-review" },
         { title: "C", status: "locked" },
-        { title: "D", status: "feedback-by-criteria" },
+        { title: "D", status: "not-assessed" },
       ]),
     ).toEqual({ done: 2, judged: 3 });
   });
@@ -347,7 +346,7 @@ describe("the tasks the tile of a module's tasks counts", () => {
   });
 
   it("counts none for an own skill with no pool, a module with none, one on the sheet, or before its map", () => {
-    expect(tileTasksOf({ ...CARD, taskSkill: `${M}/skill/rubric` })).toBeUndefined();
+    expect(tileTasksOf({ ...CARD, taskSkill: `${M}/skill/unpooled` })).toBeUndefined();
     const { tasks: _, ...empty } = CARD;
     expect(tileTasksOf(empty)).toBeUndefined();
     expect(tileTasksOf({ ...CARD, sheet: true })).toBeUndefined();

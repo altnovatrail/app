@@ -1013,7 +1013,7 @@ describe("the tutor time", () => {
   });
 });
 
-/** Six skills of one graph, one in each state and one with a rubric. */
+/** Six skills of one graph, one in each state and one not assessed. */
 const SKILLS = {
   skills: {
     counting: { title: "Counting", assessability: "verdict" },
@@ -1021,7 +1021,7 @@ const SKILLS = {
     patterns: { title: "Patterns", assessability: "verdict", prerequisites: ["counting"] },
     rows: { title: "Sums of rows", assessability: "verdict", prerequisites: ["patterns"] },
     cycles: { title: "Days and cycles", assessability: "verdict" },
-    words: { title: "Wording", assessability: "rubric" },
+    words: { title: "Wording", assessability: "none" },
   },
 };
 const SKILL_TIERS = { counting: 1, halves: 1, patterns: 2, rows: 3, cycles: 1, words: 1 };
@@ -1037,7 +1037,7 @@ const STATED: MessageInitShape<typeof GetSkillMapResponseSchema> = {
   ],
 };
 const ALL_STATES =
-  "All the skills: Mastered: 1, Time to review: 1, In progress: 1, Ready to start: 1, Locked: 1, Feedback by criteria: 1";
+  "All the skills: Mastered: 1, Time to review: 1, In progress: 1, Ready to start: 1, Locked: 1, Not assessed: 1";
 
 describe("the states of the skills", () => {
   it("are on a card connected as its map has them, by the learner's action, on Home and on Subjects", async () => {
@@ -1059,7 +1059,7 @@ describe("the states of the skills", () => {
       "mastered",
       "time-to-review",
       "ready-to-start",
-      "feedback-by-criteria",
+      "not-assessed",
       "in-progress",
       "locked",
     ]);
@@ -1103,7 +1103,7 @@ describe("the states of the skills", () => {
       "In progress": 0,
       "Ready to start": 0,
       Locked: 0,
-      "Feedback by criteria": 0,
+      "Not assessed": 0,
     };
     await waitFor(() => {
       const tiles = [...(element?.shadowRoot?.querySelectorAll("button[aria-expanded]") ?? [])];
@@ -1119,11 +1119,11 @@ describe("the states of the skills", () => {
       "In progress": 1,
       "Ready to start": 1,
       Locked: 1,
-      "Feedback by criteria": 1,
+      "Not assessed": 1,
     });
   });
 
-  it("are the mark of criteria for a module whose skills have a rubric and no verdict, with no strip below", async () => {
+  it("are the mark of a skill not assessed for a module whose skills have no verdict, with no strip below", async () => {
     await renderSubjects(
       {
         connected: [{ moduleId: MATH, packageDigest: D1 }],
@@ -1131,8 +1131,8 @@ describe("the states of the skills", () => {
         graphs: {
           [D1]: {
             skills: {
-              a: { title: "A", assessability: "rubric" },
-              b: { title: "B", assessability: "rubric" },
+              a: { title: "A", assessability: "none" },
+              b: { title: "B", assessability: "none" },
             },
           },
         },
@@ -1141,17 +1141,10 @@ describe("the states of the skills", () => {
       "ru",
     );
     const math = await card("Number puzzles");
-    expect(await math.findByText("Отзыв по критериям")).toBeVisible();
-    expect(
-      math.getByText("2 навыка, у каждого — критерии · Язык объяснений: английский"),
-    ).toBeVisible();
-    const squares = [
-      ...math.getByRole("button", { name: /^Все навыки/ }).querySelectorAll("i"),
-    ] as HTMLElement[];
-    expect(squares.map((square) => square.dataset.state)).toEqual([
-      "feedback-by-criteria",
-      "feedback-by-criteria",
-    ]);
+    const dots = await math.findByRole("button", { name: /^Все навыки/ });
+    expect(math.getByText("Язык объяснений: английский")).toBeVisible();
+    const squares = [...dots.querySelectorAll("i")] as HTMLElement[];
+    expect(squares.map((square) => square.dataset.state)).toEqual(["not-assessed", "not-assessed"]);
     expect(math.queryByText("Наставник выбирает")).toBeNull();
     expect(math.queryByText("Текущий навык")).toBeNull();
   });

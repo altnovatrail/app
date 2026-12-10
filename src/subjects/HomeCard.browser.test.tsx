@@ -47,7 +47,6 @@ const NONE: SkillCounts = {
   "ready-to-start": 0,
   locked: 0,
   "no-tasks": 0,
-  "feedback-by-criteria": 0,
   "not-assessed": 0,
 };
 /** The frame of a skill not assessed: #8e8e93, 3.26:1 on white. */
@@ -1098,8 +1097,9 @@ describe("a module's card on Home", () => {
 
   it("has no way in, nor a map, with no current version", () => {
     const { digest: _, ...unversioned } = MATH;
-    const article = card({ ...unversioned, skills: { ...NONE, "feedback-by-criteria": 4 } });
-    expect(within(article).getByText("Feedback by criteria")).toBeVisible();
+    // In order: its kind is words alone, no button of what it means.
+    const article = card({ ...unversioned, sequential: true });
+    expect(within(article).getByText("Sequential")).toBeVisible();
     expect(within(article).getByText(/Not available now/)).toBeVisible();
     expect(within(article).queryByRole("button")).toBeNull();
   });

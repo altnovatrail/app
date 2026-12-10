@@ -271,7 +271,7 @@ function RowsLoading({
             </span>
           </span>
           <span className="nt-prog-cells">
-            {Array.from({ length: area.graded + area.byCriteria + area.notAssessed }, (_, cell) => (
+            {Array.from({ length: area.graded + area.notAssessed }, (_, cell) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
               <Sk key={cell} className="nt-prog-cell" height="var(--nt-prog-cell)" />
             ))}

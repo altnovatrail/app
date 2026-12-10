@@ -37,7 +37,6 @@ function counts(more: Partial<Record<keyof SkillCounts, number>>): SkillCounts {
     "ready-to-start": 0,
     locked: 0,
     "no-tasks": 0,
-    "feedback-by-criteria": 0,
     "not-assessed": 0,
     ...more,
   };
@@ -166,7 +165,7 @@ describe("the module page", () => {
     const card: ModuleCard = {
       ...CARD,
       skills: counts({ mastered: 1, "time-to-review": 1, "in-progress": 1 }),
-      skillList: { rubric: false, tiers: [] } as unknown as NonNullable<ModuleCard["skillList"]>,
+      skillList: { tiers: [] } as unknown as NonNullable<ModuleCard["skillList"]>,
       picks: {
         suggested: [],
         tiers: [
@@ -204,11 +203,12 @@ describe("the module page", () => {
       own: true,
     });
     expect(done.progress).toBe(WORDS.en.text("module.progress", { mastered: 3, count: 3 }));
-    const rubric = page({
-      card: { ...card, skills: counts({ "feedback-by-criteria": 4 }) },
+    // A module with no skill of a verdict has no progress to say.
+    const unjudged = page({
+      card: { ...card, skills: counts({ "not-assessed": 4 }) },
       own: true,
     });
-    expect(rubric.progress).toBe(WORDS.en.text("subjects.rubric", { count: 4 }));
+    expect(unjudged.progress).toBeUndefined();
   });
 
   it("gives a module on the sheet no states and no map, and its progress in tasks solved", () => {
@@ -293,13 +293,10 @@ describe("the module page of a module that says less", () => {
     expect(ageless.facts.map((fact) => fact.name)).toEqual(["Language"]);
   });
 
-  it("names its kind by a rubric or in order, once its graph has come", () => {
-    const list = (rubric: boolean) =>
-      ({ rubric, tiers: [], count: 0 }) as NonNullable<ModuleCard["skillList"]>;
-    expect(page({ card: { ...CARD, skillList: list(true) } }).line).toContain(
-      "Feedback by criteria",
-    );
-    expect(page({ card: { ...CARD, skillList: list(false), sequential: true } }).line).toContain(
+  it("names its kind adaptive or in order, once its graph has come", () => {
+    const list = { tiers: [], count: 0 } as NonNullable<ModuleCard["skillList"]>;
+    expect(page({ card: { ...CARD, skillList: list } }).line).toContain("Adaptive");
+    expect(page({ card: { ...CARD, skillList: list, sequential: true } }).line).toContain(
       "Sequential",
     );
   });

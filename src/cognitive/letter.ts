@@ -300,9 +300,7 @@ export function byLine(letter: PortraitLetter, zone: string, words: Words): stri
           at,
         );
   const tasks = words.text("cognitive.letter-tasks", { count: letter.taskCount });
-  if (letter.essayCount <= 0) return words.text("cognitive.letter-by-tasks", { date, tasks });
-  const essays = words.text("cognitive.letter-essays", { count: letter.essayCount });
-  return words.text("cognitive.letter-by", { date, tasks, essays });
+  return words.text("cognitive.letter-by", { date, tasks });
 }
 
 /** The most books the card shows. */

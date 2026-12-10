@@ -915,7 +915,6 @@ describe("the tabs and the legend", () => {
       "In progress",
       "Ready to start",
       "Locked",
-      "Feedback by criteria",
       "The area in the goal",
     ]);
   });

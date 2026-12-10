@@ -188,7 +188,7 @@ describe('the mark "in order"', () => {
 });
 
 describe("a module's skills on its card of Subjects", () => {
-  const skill = (title: string, assessability: "verdict" | "rubric" | "none" = "verdict") =>
+  const skill = (title: string, assessability: "verdict" | "none" = "verdict") =>
     ({ title, assessability }) as open.Skill;
 
   it("go by tier from the first, each tier named where the graph names it, its skills by title", () => {
@@ -204,19 +204,7 @@ describe("a module's skills on its card of Subjects", () => {
         { skills: ["Delta"] },
       ],
       count: 4,
-      rubric: false,
     });
-  });
-
-  it("are by a rubric only where no skill has a verdict and one has a rubric", () => {
-    const of = (...kinds: ("verdict" | "rubric" | "none")[]) =>
-      skillListOf(
-        { skills: Object.fromEntries(kinds.map((kind, i) => [`s${i}`, skill(`S${i}`, kind)])) },
-        {},
-      ).rubric;
-    expect(of("rubric", "none")).toBe(true);
-    expect(of("rubric", "verdict")).toBe(false);
-    expect(of("none")).toBe(false);
   });
 
   it("come with the mark from the graph, and are none for a graph that cannot be had", async () => {
@@ -229,7 +217,7 @@ describe("a module's skills on its card of Subjects", () => {
     } as unknown as OpenViews;
     expect(await graphFactsOf(views, D1)).toEqual({
       sequential: false,
-      skillList: { tiers: [{ tier: 1, skills: ["A"] }], count: 1, rubric: false },
+      skillList: { tiers: [{ tier: 1, skills: ["A"] }], count: 1 },
     });
     expect(await graphFactsOf(views, D2)).toEqual({ sequential: false });
     expect(await graphFactsOf(views, `sha256:${"3".repeat(64)}`)).toEqual({ sequential: false });

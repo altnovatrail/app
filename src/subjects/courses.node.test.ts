@@ -51,10 +51,10 @@ describe("a course's card", () => {
     const one = card("novatrail/olympiad-tasks-1");
     const three = card("novatrail/olympiad-tasks-3");
     const two = card("novatrail/olympiad-tasks-2");
-    const essays = card("novatrail/english-essays");
+    const other = card("example/number-puzzles");
     const board = card("novatrail/check-board");
-    const found = grouped([COURSE], [three, essays, one], [one, two, three, board]);
-    expect(found.connected).toEqual([essays]);
+    const found = grouped([COURSE], [three, other, one], [one, two, three, board]);
+    expect(found.connected).toEqual([other]);
     expect(found.catalog).toEqual([board]);
     expect(found.courses).toEqual([
       {
