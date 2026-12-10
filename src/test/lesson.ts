@@ -15,7 +15,7 @@ export const SIGNS: open.Lesson = {
       text: "Cards down the side, signs on top, a tick or a cross in each square. The row with every tick is the one.",
     },
     ask: [
-      "Which words are the signs? Underline them.",
+      "Which words are the signs? Mark them.",
       "Cross out every card without the first sign. Which did you cross out?",
       "Now the second sign. Who is left?",
       "Does it have every sign?",
@@ -760,8 +760,10 @@ export const SIGNS: open.Lesson = {
                   text: "?",
                 },
               ],
-              instruction: "Underline the two signs in the question.",
-              lines: ["First find the signs. Underline them in the question."],
+              instruction: "Underline or circle the two signs in the question.",
+              lines: [
+                "Find the two signs in the question and mark them with the pen, any way: underline or circle.",
+              ],
               leading_question: "What must the creature have? And what must it not have?",
               praise: "Yes: horns — yes, hat — no. Two signs to check on every card.",
               view: {
@@ -772,27 +774,27 @@ export const SIGNS: open.Lesson = {
                 places: [
                   {
                     place: "horns",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "no-hat",
-                    mark: "underline",
+                    mark: "mark",
                   },
                 ],
                 wrong: [
                   {
                     place: "no-hat",
                     mark: "none",
-                    text: "You underlined horns. What does the question say about the hat?",
+                    text: "Horns, yes. And what does the question say about the hat? Mark that too.",
                   },
                   {
                     place: "horns",
                     mark: "none",
-                    text: "You underlined no hat. What else must the creature have?",
+                    text: "What must the creature have? Mark that word in the question.",
                   },
                 ],
                 otherwise:
-                  "Underline the words that tell what the creature must have — and must not have.",
+                  "Mark the words that tell what the creature must have — and must not have.",
               },
             },
             {
@@ -835,11 +837,11 @@ export const SIGNS: open.Lesson = {
                 places: [
                   {
                     place: "horns",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "no-hat",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "C",
@@ -922,11 +924,11 @@ export const SIGNS: open.Lesson = {
                 places: [
                   {
                     place: "horns",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "no-hat",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "C",
@@ -1029,11 +1031,11 @@ export const SIGNS: open.Lesson = {
                 places: [
                   {
                     place: "horns",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "no-hat",
-                    mark: "underline",
+                    mark: "mark",
                   },
                   {
                     place: "C",
