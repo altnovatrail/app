@@ -911,7 +911,9 @@ export const en = {
   "walk.stages": "The stages of the lesson",
   "walk.stages-open": "The stages of the lesson: now {stage}",
   "walk.stages-done": "The stages of the lesson: now its end",
-  "walk.stages-sub": "about 15 minutes · open any of them",
+  "walk.stages-sub": "about 15 minutes · go back to any passed",
+  /** In the screen's line when a stage not open yet is pressed in the pop-over. */
+  "walk.stage-shut": "The stage {stage} is not open yet",
   /** Beside a stage in the pop-over: about how long it takes. */
   "walk.minutes": "{n} min",
   /** The line under the tutor's name in a lesson: the stage it leads. */

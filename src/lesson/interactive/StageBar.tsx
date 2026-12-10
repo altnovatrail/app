@@ -1,8 +1,10 @@
 // The stages of a lesson that goes by stages, under its title in the top bar, as the mockup's
 // `signs-stages`: the line of the stage shown — its name, its place and how many there are —, a
 // dot for each stage, and behind the line a pop-over of the stages, each a button with what it asks
-// and about how long it takes, any of them opened afresh. The one shown is `aria-current`; a stage
-// passed has a tick in place of its number.
+// and about how long it takes. A stage passed and the one reached open afresh, so the lesson's order
+// holds and a passed one can be gone through again; a stage after the one reached is
+// `aria-disabled`, a lock in place of its number, and a press says so in the line of the screen.
+// The one shown is `aria-current`; a stage passed has a tick in place of its number.
 import { BELOW_BAR } from "../../app/hang.ts";
 import { Icon } from "../../app/Icon.tsx";
 import { PopOver } from "../../app/PopOver.tsx";
@@ -38,9 +40,11 @@ export interface StageBarProps {
   /** Every stage is passed: the line says the lesson is complete. */
   readonly done: boolean;
   readonly onGoTo: (stage: number) => void;
+  /** A stage not open yet was pressed: why, in words. */
+  readonly onClosed: (why: string) => void;
 }
 
-export function StageBar({ stages, shown, passed, done, onGoTo }: StageBarProps) {
+export function StageBar({ stages, shown, passed, done, onGoTo, onClosed }: StageBarProps) {
   const { words } = useLanguage();
   const total = stages.length;
   const now = stages[shown];
@@ -75,22 +79,35 @@ export function StageBar({ stages, shown, passed, done, onGoTo }: StageBarProps)
             <ol className="nt-stage-list">
               {stages.map((stage, i) => {
                 const ticked = i < passed && i !== shown;
+                const shut = !done && i > passed;
+                const stageName = words.text(STAGE_KEYS[stage.key]);
                 return (
                   <li key={stage.key} {...(i === shown && !done ? { "aria-current": "step" } : {})}>
+                    {/* Not disabled when shut: a disabled button would drop the focus. */}
                     <button
                       type="button"
                       className="nt-stage"
-                      data-state={i === shown && !done ? "now" : ticked ? "passed" : "later"}
+                      data-state={
+                        i === shown && !done ? "now" : ticked ? "passed" : shut ? "locked" : "later"
+                      }
+                      {...(shut ? { "aria-disabled": true } : {})}
                       onClick={() => {
                         close();
-                        onGoTo(i);
+                        if (shut) onClosed(words.text("walk.stage-shut", { stage: stageName }));
+                        else onGoTo(i);
                       }}
                     >
                       <span className="nt-stage-mark" aria-hidden="true">
-                        {ticked ? <Icon value="ticked" /> : i + 1}
+                        {ticked ? (
+                          <Icon value="ticked" />
+                        ) : shut ? (
+                          <Icon value="state-locked" />
+                        ) : (
+                          i + 1
+                        )}
                       </span>
                       <span className="nt-stage-words">
-                        <span className="nt-stage-name">{words.text(STAGE_KEYS[stage.key])}</span>
+                        <span className="nt-stage-name">{stageName}</span>
                         <span className="nt-stage-about">{words.text(ABOUT_KEYS[stage.key])}</span>
                       </span>
                       <span className="nt-stage-minutes">

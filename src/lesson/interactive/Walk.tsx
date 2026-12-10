@@ -591,6 +591,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         const to = stages[i]?.first;
         if (to !== undefined && !done) go(to);
       }}
+      onClosed={setNote}
     />
   );
 

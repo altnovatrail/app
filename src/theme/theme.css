@@ -12357,6 +12357,21 @@ button.nt-stage[data-state="passed"] > .nt-stage-mark {
 button.nt-stage[data-state="now"] .nt-stage-name {
   font-weight: var(--nt-weight-heading);
 }
+/* A stage not open yet: no fill of the disabled button's, its name in the muted grey beside its
+   lock; in forced colours GrayText, by the rule of a disabled button. */
+button.nt-stage[aria-disabled="true"] {
+  background: transparent;
+  color: var(--nt-text);
+}
+button.nt-stage[aria-disabled="true"] .nt-stage-name {
+  color: var(--nt-text-muted);
+}
+@media (forced-colors: active) {
+  button.nt-stage[aria-disabled="true"],
+  button.nt-stage[aria-disabled="true"] span {
+    color: GrayText;
+  }
+}
 .nt-stage-about,
 .nt-stage-minutes {
   color: var(--nt-text-muted);
