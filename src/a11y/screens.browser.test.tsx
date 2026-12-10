@@ -146,7 +146,7 @@ const ENDED = create(ProfileSchema, {
 const A11Y_COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -157,7 +157,7 @@ const COURSE_CARDS: ModuleCard[] = [
   {
     moduleId: "novatrail/olympiad-tasks-1",
     digest: "sha256:1",
-    title: "Olympiad tasks, grade 1",
+    title: "Olympiad Maths, grade 1",
     language: "en",
     skills: {
       mastered: 3,
@@ -1844,7 +1844,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
           {
             moduleId: "novatrail/olympiad-tasks-2",
             digest: D2,
-            title: "Olympiad tasks, grade 2",
+            title: "Olympiad Maths, grade 2",
             about: CATALOG_ABOUT,
             skillList: CATALOG_SKILLS,
           },

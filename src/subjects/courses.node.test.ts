@@ -8,7 +8,7 @@ const COURSE = courseOf(
   create(CourseSchema, {
     courseId: "novatrail/olympiad-tasks",
     version: "1.0.0",
-    title: "Olympiad tasks",
+    title: "Olympiad Maths",
     description: "Tasks of olympiads, a module a grade.",
     subject: "mathematics",
     language: "en",
@@ -33,7 +33,7 @@ describe("a course's card", () => {
     expect(COURSE).toEqual({
       courseId: "novatrail/olympiad-tasks",
       version: "1.0.0",
-      title: "Olympiad tasks",
+      title: "Olympiad Maths",
       description: "Tasks of olympiads, a module a grade.",
       subject: "mathematics",
       language: "en",

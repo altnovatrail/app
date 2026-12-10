@@ -7,7 +7,7 @@ import type { ModuleCard } from "./modules.ts";
 const COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -20,7 +20,7 @@ function grade(n: number, skills?: number): ModuleCard {
   return {
     moduleId: `novatrail/olympiad-tasks-${n}`,
     digest: `sha256:${String(n).repeat(64)}`,
-    title: `Olympiad tasks, grade ${n}`,
+    title: `Olympiad Maths, grade ${n}`,
     about: {
       subject: "mathematics",
       ageCategories: ["under_13"],
@@ -48,7 +48,7 @@ function cardOf(skills: readonly (number | undefined)[], connected: readonly num
 describe("the course's page", () => {
   it("says the course's subject, grades, kinds and language, and how many grades are connected", () => {
     const view = coursePageOf(cardOf([14, 16, 18], [1, 2]), WORDS.en, "en");
-    expect(view.title).toBe("Olympiad tasks");
+    expect(view.title).toBe("Olympiad Maths");
     expect(view.line).toBe("Mathematics · Grades 1–3 · Adaptive · Evolving · English");
     expect(view.progress).toBe("2 of 3 grades connected");
     expect(view.facts).toEqual([

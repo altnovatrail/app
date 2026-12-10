@@ -81,7 +81,7 @@ const [G1, G2, G3] = [3, 4, 5].map((n) => `sha256:${String(n).repeat(64)}`) as [
 const COURSE = {
   courseId: COURSE_ID,
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -110,9 +110,9 @@ function manifest(id: string, title: string, explanation: string, tagline?: stri
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
   [D1]: manifest(MATH, "Number puzzles", "en"),
   [D2]: manifest(PHYSICS, "Физика", "ru"),
-  [G1]: manifest(GRADES[0], "Olympiad tasks, grade 1", "en"),
-  [G2]: manifest(GRADES[1], "Olympiad tasks, grade 2", "en", "Even and odd, and simple logic"),
-  [G3]: manifest(GRADES[2], "Olympiad tasks, grade 3", "en"),
+  [G1]: manifest(GRADES[0], "Olympiad Maths, grade 1", "en"),
+  [G2]: manifest(GRADES[1], "Olympiad Maths, grade 2", "en", "Even and odd, and simple logic"),
+  [G3]: manifest(GRADES[2], "Olympiad Maths, grade 3", "en"),
 };
 
 function refused(code: Code, cause: Cause): ConnectError {
@@ -1415,17 +1415,17 @@ describe("a course", () => {
       courses: [COURSE],
     };
     const first = await renderSubjects(setup);
-    const course = await card("Olympiad tasks");
+    const course = await card("Olympiad Maths");
     // The course comes first, and its grades have no card of their own.
     const titles = () =>
       screen.getAllByRole("article").map((article) => article.getAttribute("aria-labelledby"));
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Olympiad tasks",
+      "Olympiad Maths",
       "Number puzzles",
     ]);
     expect(titles()).toHaveLength(2);
     await userEvent.click(course.getByRole("button", { name: "Grade 3: choose the grade" }));
-    const list = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+    const list = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
     expect(within(list).getByRole("button", { name: /^3 Grade 3/ })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -1453,7 +1453,7 @@ describe("a course", () => {
     // Home again on the same device: the grade chosen, not the profile's.
     await renderSubjects(setup);
     expect(
-      await (await card("Olympiad tasks")).findByRole("button", {
+      await (await card("Olympiad Maths")).findByRole("button", {
         name: "Grade 1: choose the grade",
       }),
     ).toBeVisible();
@@ -1474,17 +1474,17 @@ describe("a course", () => {
     };
     const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     const home = await renderSubjects(setup);
-    const course = await card("Olympiad tasks");
+    const course = await card("Olympiad Maths");
     await card("A physics course");
-    expect(titles()).toEqual(["A physics course", "Olympiad tasks"]);
+    expect(titles()).toEqual(["A physics course", "Olympiad Maths"]);
     await userEvent.click(await course.findByRole("button", { name: "Solve" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(GRADES[0]));
     home.unmount();
 
     await renderSubjects({ ...setup, page: "subjects", catalog: grades([G1, G2, G3]) });
-    await card("Olympiad tasks");
+    await card("Olympiad Maths");
     await card("A physics course");
-    expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad tasks"));
+    expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad Maths"));
   });
 
   it("is one card on Subjects, a tile a grade, which connects a grade at once and disconnects one", async () => {
@@ -1497,7 +1497,7 @@ describe("a course", () => {
       graphs: { [G2]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
     });
     const mine = within(await screen.findByRole("region", { name: "Connected · 1" }));
-    const course = within(await mine.findByRole("article", { name: "Olympiad tasks" }));
+    const course = within(await mine.findByRole("article", { name: "Olympiad Maths" }));
     expect(course.getByText("Mathematics · Grades 1–3 · 1 of 3 connected")).toBeVisible();
     expect(course.getByText("Tasks of olympiads, a module a grade.")).toHaveAttribute("lang", "en");
     expect(course.getByRole("button", { name: /^Evolving/ })).toBeVisible();
@@ -1531,8 +1531,8 @@ describe("a course", () => {
     const toCourse = course.getByRole("button", { name: "About the course" });
     await userEvent.click(toCourse);
     expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
-    let coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
-    const heading = coursePage.getByRole("heading", { level: 1, name: "Olympiad tasks" });
+    let coursePage = within(await screen.findByRole("region", { name: "Olympiad Maths" }));
+    const heading = coursePage.getByRole("heading", { level: 1, name: "Olympiad Maths" });
     await vi.waitFor(() => expect(document.activeElement).toBe(heading));
     expect(coursePage.getByText("1 of 3 grades connected")).toBeVisible();
     const info = within(coursePage.getByRole("region", { name: "Information" }));
@@ -1548,17 +1548,17 @@ describe("a course", () => {
       onPage.getAllByRole("button", { name: "About the module" })[1] as HTMLElement,
     );
     const gradePage = within(
-      await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }),
+      await screen.findByRole("region", { name: "Olympiad Maths, grade 2" }),
     );
-    await userEvent.click(gradePage.getByRole("button", { name: "Olympiad tasks" }));
-    coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
+    await userEvent.click(gradePage.getByRole("button", { name: "Olympiad Maths" }));
+    coursePage = within(await screen.findByRole("region", { name: "Olympiad Maths" }));
     expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
     await vi.waitFor(() =>
       expect(document.activeElement).toHaveAttribute("data-module", GRADES[1]),
     );
     await userEvent.click(coursePage.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Olympiad tasks" })).toBeNull(),
+      expect(screen.queryByRole("region", { name: "Olympiad Maths" })).toBeNull(),
     );
     await vi.waitFor(() => expect(document.activeElement).toBe(toCourse));
 
@@ -1576,7 +1576,7 @@ describe("a course", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(toPage));
 
     await userEvent.click(toPage);
-    const page = within(await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }));
+    const page = within(await screen.findByRole("region", { name: "Olympiad Maths, grade 2" }));
     await userEvent.click(await page.findByRole("button", { name: "Disconnect the module" }));
     await vi.waitFor(() => expect(asked).toContain(`disconnect ${GRADES[1]}`));
     const again = await course.findByRole("button", { name: "Connect", description: "Grade 2" });
@@ -1592,7 +1592,7 @@ describe("a course", () => {
       tiers: { [G1]: { a: 1 } },
       graphs: { [G1]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
     });
-    const course = within(await screen.findByRole("article", { name: "Olympiad tasks" }));
+    const course = within(await screen.findByRole("article", { name: "Olympiad Maths" }));
     const adaptive = await course.findByRole("button", { name: "Adaptive: what it means" });
     await userEvent.hover(adaptive);
     const shown = await screen.findByRole("dialog", { name: "Adaptive" });
@@ -1606,7 +1606,7 @@ describe("a course", () => {
     expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
     const more = within(screen.getByRole("region", { name: "More on this server" }));
     expect(
-      within(await more.findByRole("article", { name: "Olympiad tasks" })).getByText(
+      within(await more.findByRole("article", { name: "Olympiad Maths" })).getByText(
         "Mathematics · Grades 1–2 · 0 of 2 connected",
       ),
     ).toBeVisible();
@@ -1618,7 +1618,7 @@ describe("a course", () => {
       courses: [COURSE],
       noCourses: true,
     });
-    expect(await screen.findByRole("article", { name: "Olympiad tasks, grade 1" })).toBeVisible();
+    expect(await screen.findByRole("article", { name: "Olympiad Maths, grade 1" })).toBeVisible();
     expect(screen.getByRole("article", { name: "Number puzzles" })).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -1633,13 +1633,13 @@ describe("a course", () => {
         if (digest === G2) throw new ConnectError("down", Code.Unavailable);
       },
     });
-    expect(await screen.findByRole("article", { name: "Olympiad tasks" })).toBeVisible();
+    expect(await screen.findByRole("article", { name: "Olympiad Maths" })).toBeVisible();
     expect(screen.getByText("The names of some modules didn't come")).toBeVisible();
   });
 
   it("is no card on Home with no grade connected", async () => {
     await renderSubjects({ device: memoryDevice().device, courses: [COURSE] });
     expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
-    expect(screen.queryByRole("article", { name: "Olympiad tasks" })).toBeNull();
+    expect(screen.queryByRole("article", { name: "Olympiad Maths" })).toBeNull();
   });
 });

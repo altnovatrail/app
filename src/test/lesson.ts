@@ -1,4 +1,4 @@
-// The lesson of the course Olympiad tasks, grade 1, on signs, as api gives its open view: a copy
+// The lesson of the course Olympiad Maths, grade 1, on signs, as api gives its open view: a copy
 // of the module's lesson, which the screens of the lesson and their tests draw, with no scene's
 // key; one of its tasks of On your own, its class catalog, its technique and its memo, open.
 // Synthetic content of a module, no learner's.

@@ -63,7 +63,7 @@ const MANIFEST: open.Manifest = {
   module_format_version: "0.7",
   id: "olympiad-tasks-1",
   version: "3.1.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   subject: "mathematics",
   audience: { age_categories: ["under_13"] },
   languages: { explanation: "en" },

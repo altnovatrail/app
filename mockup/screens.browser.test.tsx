@@ -2341,7 +2341,7 @@ const SUBJECTS_REGIONS: readonly Region[] = [
   },
 ];
 
-/** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
+/** The mockup's course "Olympiad Maths": each grade, its version, its skills by state and its lesson. */
 const COURSE_ID = "novatrail/olympiad-tasks";
 
 const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string, string])[] = [
@@ -2380,9 +2380,9 @@ const COURSE_GRADES: readonly (readonly [number, string, readonly number[], stri
 const COURSE: CourseInfo = {
   courseId: COURSE_ID,
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description:
-    "Olympiad tasks by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
+    "Olympiad problems by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
   subject: "mathematics",
   language: "en",
   evolving: true,
@@ -2396,7 +2396,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
     const total = states.reduce((sum, each) => sum + each, 0);
     return {
       moduleId,
-      title: `Olympiad tasks, grade ${grade}`,
+      title: `Olympiad Maths, grade ${grade}`,
       digest: `sha256:${String(grade).repeat(64)}`,
       language: "en",
       skills: counts(states),
@@ -2548,7 +2548,7 @@ const HOME_COURSE = (device: Device): readonly Region[] => [
     differs: { what: ["height", "y", "radius"], by: TARGET_44 },
   },
   ...placed(device, [
-    popOver("the grades of the course", "Grades of Olympiad tasks"),
+    popOver("the grades of the course", "Grades of Olympiad Maths"),
     {
       name: "the grade shown, ticked",
       mockup: { css: 'button.nt-grade-opt[aria-selected="true"]' },
@@ -2899,8 +2899,8 @@ const GRADE_PAGE: PageParts = {
   manifest: {
     ...OLYMPIAD_PAGE_MANIFEST,
     id: `${COURSE_ID}/grade-6`,
-    title: "Olympiad tasks, grade 6",
-    tagline: "Olympiad tasks for grade 6, which AI writes from the idea of each topic.",
+    title: "Olympiad Maths, grade 6",
+    tagline: "Olympiad problems for grade 6, which AI writes from the idea of each topic.",
     description: [COURSE.description],
     audience: { age_categories: ["under_13"], grades: [6] },
     bands: [{ id: "b1", title: "Grade 6" }],
@@ -6434,7 +6434,7 @@ const SCREENS: readonly Compared[] = [
   { state: "course-page", draw: coursePage, settle: pageIn, regions: COURSE_PAGE },
   {
     state: "course-page-grade",
-    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad tasks"),
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad Maths"),
     settle: pageIn,
     regions: pageHead(false, true),
   },

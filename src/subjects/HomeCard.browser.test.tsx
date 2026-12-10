@@ -1039,7 +1039,7 @@ describe("the choice on a module's tile, by its map", () => {
     return {
       moduleId: GRADE_1,
       digest: D1,
-      title: "Olympiad tasks, grade 1",
+      title: "Olympiad Maths, grade 1",
       language: "en",
       lesson: null,
       skills: got.counts,
@@ -1213,7 +1213,7 @@ describe("the choice on a module's tile, by its map", () => {
 const COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -1223,7 +1223,7 @@ const COURSE: CourseInfo = {
 const GRADE = (grade: number, skills: Partial<SkillCounts>): ModuleCard => ({
   moduleId: `novatrail/olympiad-tasks-${grade}`,
   digest: D1,
-  title: `Olympiad tasks, grade ${grade}`,
+  title: `Olympiad Maths, grade ${grade}`,
   language: "en",
   skills: { ...NONE, ...skills },
   lesson: null,
@@ -1252,13 +1252,13 @@ function course(frame: Partial<CourseFrame> = {}) {
       </ul>,
     ),
   );
-  return { article: screen.getByRole("article", { name: "Olympiad tasks" }), onGrade };
+  return { article: screen.getByRole("article", { name: "Olympiad Maths" }), onGrade };
 }
 
 describe("a course's card on Home", () => {
   it("shows one grade under the course's title: its pill, its kind, Evolving, its mastered and the grades beside it", () => {
     const { article } = course();
-    expect(within(article).getByRole("heading", { name: "Olympiad tasks" })).toHaveAttribute(
+    expect(within(article).getByRole("heading", { name: "Olympiad Maths" })).toHaveAttribute(
       "lang",
       "en",
     );
@@ -1322,7 +1322,7 @@ describe("a course's card on Home", () => {
     expect(
       within(lesson).getByRole("button", {
         name: "Lesson · Soon Counting in a picture",
-        description: "Every lesson of Olympiad tasks, grade 3",
+        description: "Every lesson of Olympiad Maths, grade 3",
       }),
     ).toBeDisabled();
     expect(within(article).getByRole("region", { name: "Tasks" })).toBeVisible();
@@ -1331,7 +1331,7 @@ describe("a course's card on Home", () => {
     const bare = course().article;
     expect(
       within(within(bare).getByRole("region", { name: "Lesson" })).getByText(
-        "Olympiad tasks, grade 3",
+        "Olympiad Maths, grade 3",
       ),
     ).toBeVisible();
   });
@@ -1341,7 +1341,7 @@ describe("a course's card on Home", () => {
     await userEvent.click(
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
     );
-    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
     const one = within(grades).getByRole("button", { name: /^1 Grade 1/ });
     const three = within(grades).getByRole("button", { name: /^3 Grade 3/ });
     expect(within(one).getByText("14 of 14 mastered · your grade")).toBeVisible();
@@ -1368,7 +1368,7 @@ describe("a course's card on Home", () => {
       await userEvent.click(
         within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
       );
-      const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+      const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
       await userEvent.click(within(grades).getByRole("button", { name }));
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(window.location.hash).toBe("#/subjects");
@@ -1442,7 +1442,7 @@ describe("a course's card on Home", () => {
       expect(within(article).getByRole("button", { name })).toBeVisible();
     }
     // The marks stand beside the title, on its line.
-    const title = within(article).getByRole("heading", { name: "Olympiad tasks" });
+    const title = within(article).getByRole("heading", { name: "Olympiad Maths" });
     const mark = within(article).getByRole("button", { name: /^Evolving/ });
     expect(mark.getBoundingClientRect().top).toBeLessThan(title.getBoundingClientRect().bottom);
     // Narrower still, the icons go to the next line together, never one by one. The choice and the

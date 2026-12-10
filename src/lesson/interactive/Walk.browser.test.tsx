@@ -168,7 +168,7 @@ describe("a lesson that goes by stages", () => {
     ).toHaveTextContent("Lesson complete · 6 of 6");
     await userEvent.click(screen.getByRole("button", { name: "Techniques" }));
     const box = await screen.findByRole("dialog", { name: "Techniques" });
-    expect(within(box).getByText("Olympiad tasks · 3 techniques")).toBeVisible();
+    expect(within(box).getByText("Olympiad Maths · 3 techniques")).toBeVisible();
     expect(
       within(box)
         .getAllByRole("listitem")
