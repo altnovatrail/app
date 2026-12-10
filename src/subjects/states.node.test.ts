@@ -7,16 +7,19 @@ import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api
 import { skillStates } from "@altnovatrail/skill-map/states";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
+import type { ModuleCard } from "./modules.ts";
 import {
   countsOf,
   doneOf,
   dotsOf,
   judged,
+  moduleTasksOf,
   noTasksOf,
   picksOf,
   type SkillStatus,
   skillCounts,
   tasksDoneOf,
+  tileTasksOf,
 } from "./states.ts";
 
 describe("the states of a module's skills", () => {
@@ -310,5 +313,45 @@ describe("the skills in the order of their cells", () => {
         { title: "D", status: "feedback-by-criteria" },
       ]),
     ).toEqual({ done: 2, judged: 3 });
+  });
+});
+
+describe("the tasks the tile of a module's tasks counts", () => {
+  it("takes the module's pool from the answer, each task once, no more done than it holds, none when empty", () => {
+    const of = (poolTasks: number, solvedTasks: number) =>
+      moduleTasksOf(
+        create(GetSkillMapResponseSchema, { packageDigest: "d", poolTasks, solvedTasks }),
+      );
+    expect(of(186, 14)).toEqual({ done: 14, all: 186 });
+    expect(of(8, 9)).toEqual({ done: 8, all: 8 });
+    expect(of(8, -1)).toEqual({ done: 0, all: 8 });
+    // An empty pool, and the answer of an api that does not count it.
+    expect(of(0, 0)).toBeUndefined();
+    expect(moduleTasksOf(create(GetSkillMapResponseSchema, {}))).toBeUndefined();
+  });
+
+  const M = "example/number-puzzles";
+  const CARD: ModuleCard = {
+    moduleId: M,
+    title: "M",
+    tasks: { done: 14, all: 186 },
+    skillTasks: new Map([["pairs", { done: 2, all: 8 }]]),
+  };
+
+  it("counts the learner's own skill by its pool, and the module's while the tutor chooses", () => {
+    expect(tileTasksOf({ ...CARD, taskSkill: `${M}/skill/pairs` })).toEqual({
+      tasks: { done: 2, all: 8 },
+      scope: "skill",
+    });
+    expect(tileTasksOf(CARD)).toEqual({ tasks: { done: 14, all: 186 }, scope: "module" });
+  });
+
+  it("counts none for an own skill with no pool, a module with none, one on the sheet, or before its map", () => {
+    expect(tileTasksOf({ ...CARD, taskSkill: `${M}/skill/rubric` })).toBeUndefined();
+    const { tasks: _, ...empty } = CARD;
+    expect(tileTasksOf(empty)).toBeUndefined();
+    expect(tileTasksOf({ ...CARD, sheet: true })).toBeUndefined();
+    expect(tileTasksOf({ ...CARD, sheet: true, taskSkill: `${M}/skill/pairs` })).toBeUndefined();
+    expect(tileTasksOf({ moduleId: M, title: "M", taskSkill: `${M}/skill/pairs` })).toBeUndefined();
   });
 });

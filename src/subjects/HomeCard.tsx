@@ -59,7 +59,15 @@ import {
   TaskCells,
 } from "./SkillCells.tsx";
 import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
-import { type DotTier, judged, MARKS, type SkillCounts, type SkillDot, STATES } from "./states.ts";
+import {
+  type DotTier,
+  judged,
+  MARKS,
+  type SkillCounts,
+  type SkillDot,
+  STATES,
+  tileTasksOf,
+} from "./states.ts";
 
 /** A module's skills with no map to group them: one group, in the order of the states and marks. */
 function tiersOf(counts: SkillCounts): DotTier[] {
@@ -950,19 +958,74 @@ function LessonMode({
   );
 }
 
-/**
- * The ring of a module's lessons passed, "3/30", an arc of the share passed, with how many in words
- * and the step of the tile's lesson under them; the ring is named by its words.
- */
+/** The ring of a module's lessons passed, with how many in words and the step of the tile's lesson. */
 function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
   const { words } = useLanguage();
-  const line = words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons });
+  return (
+    <WayRing
+      done={lesson.passed}
+      all={lesson.lessons}
+      line={words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons })}
+      sub={
+        lesson.open
+          ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
+          : words.text("home.lesson-steps", { count: lesson.segments })
+      }
+    />
+  );
+}
+
+/**
+ * The ring of the tasks solved, of the learner's own skill or of the whole module, with how many
+ * in words and, under them, how many are left on the skill or that they are the module's.
+ */
+function TasksRing({ tasks, scope }: NonNullable<ReturnType<typeof tileTasksOf>>) {
+  const { words } = useLanguage();
+  const all = tasks.done >= tasks.all;
+  return (
+    <WayRing
+      done={tasks.done}
+      all={tasks.all}
+      line={words.text("home.tasks-solved", { count: tasks.done, total: tasks.all })}
+      sub={
+        scope === "skill"
+          ? all
+            ? words.text("home.tasks-all-own")
+            : words.text("home.tasks-left-own", { count: tasks.all - tasks.done })
+          : words.text(all ? "home.tasks-all-module" : "home.tasks-module")
+      }
+    />
+  );
+}
+
+/**
+ * A tile's ring, "3/30", an arc of the share done, with its words beside it: the line that names
+ * the ring and the one under it.
+ */
+function WayRing({
+  done,
+  all,
+  line,
+  sub,
+}: {
+  readonly done: number;
+  readonly all: number;
+  readonly line: string;
+  readonly sub: string;
+}) {
   // The circumference of the ring's radius of 15 in its box of 36.
   const round = 2 * Math.PI * 15;
-  const arc = lesson.lessons === 0 ? 0 : (lesson.passed / lesson.lessons) * round;
+  const arc = all === 0 ? 0 : (done / all) * round;
+  const text = `${done}/${all}`;
   return (
     <div className="nt-way-prog">
-      <span className="nt-lesson-ring" role="img" aria-label={line}>
+      <span
+        className="nt-lesson-ring"
+        role="img"
+        aria-label={line}
+        // Past four characters the count no longer fits the ring at its own size.
+        data-small={text.length > 4 ? "true" : undefined}
+      >
         <svg className="nt-lesson-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
           <circle className="nt-lesson-ring-track" cx="18" cy="18" r="15" />
           {arc > 0 ? (
@@ -976,17 +1039,11 @@ function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
             />
           ) : null}
         </svg>
-        <b aria-hidden="true">
-          {lesson.passed}/{lesson.lessons}
-        </b>
+        <b aria-hidden="true">{text}</b>
       </span>
       <span className="nt-way-prog-words">
         <strong>{line}</strong>
-        <span>
-          {lesson.open
-            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
-            : words.text("home.lesson-steps", { count: lesson.segments })}
-        </span>
+        <span>{sub}</span>
       </span>
     </div>
   );
@@ -1000,7 +1057,10 @@ function comingLesson(card: ModuleCard): string {
   return card.picks?.tiers[0]?.skills[0]?.title ?? card.title;
 }
 
-/** The tile of a module's tasks: its row to the choice of their skill, the way back to the tutor's, Solve. */
+/**
+ * The tile of a module's tasks: its row to the choice of their skill, the way back to the tutor's,
+ * the ring of the tasks solved where their pool is counted, else a line, and Solve.
+ */
 function TasksMode({
   card,
   titleId,
@@ -1023,6 +1083,7 @@ function TasksMode({
   const next = solved?.indexOf(false) ?? -1;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Solve.
   const shut = ownHasNoTasks(card, own);
+  const counted = shut ? undefined : tileTasksOf(card);
   const note = shut
     ? words.text("home.dots-no-tasks")
     : card.sheet === true
@@ -1091,7 +1152,11 @@ function TasksMode({
         </span>
       )}
       <div className="nt-way-foot">
-        <div className="nt-way-note">{note}</div>
+        {counted === undefined ? (
+          <div className="nt-way-note">{note}</div>
+        ) : (
+          <TasksRing {...counted} />
+        )}
         <button
           type="button"
           className="nt-way-go"

@@ -1,7 +1,8 @@
 // A module's card on Home: its kind, how many are mastered, its map described by its title, a
 // square for each skill, and its two ways in — the tile of its lesson, shut while the lessons are
 // remade, the choice of what its squares show with Lessons shut as well, and the tile of its
-// tasks, with Solve and the choice of their skill: the
+// tasks, with Solve, the ring of the tasks solved of the learner's own skill or of the whole
+// module, and the choice of their skill: the
 // tutor's, the skills suggested and each tier's, a locked one shut, and the learner's own, given
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
@@ -470,6 +471,79 @@ describe("a module's card on Home", () => {
     expect(screen.queryByRole("button", { description: "Choose which tasks to solve" })).toBeNull();
   });
 
+  it("rings the tasks solved of the learner's own skill, with how many are left, and every one solved", () => {
+    const own = { ...MATH, taskSkill: `${M}/skill/pairs`, tasks: { done: 14, all: 186 } };
+    card({ ...own, skillTasks: new Map([["pairs", { done: 2, all: 8 }]]) });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const ring = within(tasks).getByRole("img", { name: "2 of 8 tasks solved" });
+    expect(ring).toHaveTextContent("2/8");
+    expect(ring).not.toHaveAttribute("data-small");
+    expect(ring.querySelector(".nt-lesson-ring-arc")).not.toBeNull();
+    // Its track green-tinted on the green tile.
+    expect(getComputedStyle(ring.querySelector(".nt-lesson-ring-track") as Element).stroke).toBe(
+      "rgb(207, 229, 214)",
+    );
+    expect(within(tasks).getByText("6 left · on this skill alone")).toBeVisible();
+    expect(within(tasks).queryByText("Tasks on this skill alone")).toBeNull();
+    cleanup();
+    card({ ...own, skillTasks: new Map([["pairs", { done: 8, all: 8 }]]) });
+    expect(screen.getByRole("img", { name: "8 of 8 tasks solved" })).toBeVisible();
+    expect(screen.getByText("Every task of the skill solved")).toBeVisible();
+    // An own skill with no pool counted keeps its line, the module's count notwithstanding.
+    cleanup();
+    card({ ...own, skillTasks: new Map() });
+    const bare = screen.getByRole("region", { name: "Tasks" });
+    expect(within(bare).queryByRole("img")).toBeNull();
+    expect(within(bare).getByText("Tasks on this skill alone")).toBeVisible();
+  });
+
+  it("rings the module's tasks solved while the tutor picks, smaller past four characters, and none on the sheet", () => {
+    card({ ...MATH, tasks: { done: 14, all: 186 } });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const ring = within(tasks).getByRole("img", { name: "14 of 186 tasks solved" });
+    expect(ring).toHaveTextContent("14/186");
+    expect(ring).toHaveAttribute("data-small", "true");
+    expect(getComputedStyle(ring.querySelector("b") as Element).fontSize).toBe("9px");
+    expect(within(tasks).getByText("In the whole module · as the work goes")).toBeVisible();
+    expect(within(tasks).queryByText("As the work goes, by your progress")).toBeNull();
+    cleanup();
+    card({ ...MATH, tasks: { done: 186, all: 186 } });
+    expect(screen.getByText("Every task of the module solved")).toBeVisible();
+    // A module on the sheet counts its page, not its pool.
+    cleanup();
+    card({ ...MATH, sheet: true, sheetSolved: [true, false], tasks: { done: 1, all: 2 } });
+    const sheet = screen.getByRole("region", { name: "Tasks" });
+    expect(within(sheet).queryByRole("img")).toBeNull();
+    expect(within(sheet).getByText("Solved 1 of 2 · next, task 2")).toBeVisible();
+  });
+
+  it("says the tasks solved in Russian, by the forms of the number", () => {
+    const say = (value: ModuleCard) => {
+      cleanup();
+      card(value, {}, "ru");
+      return screen.getByRole("region", { name: "Задачи" });
+    };
+    const own = (done: number): ModuleCard => ({
+      ...MATH,
+      taskSkill: `${M}/skill/pairs`,
+      skillTasks: new Map([["pairs", { done, all: 8 }]]),
+    });
+    let tile = say(own(1));
+    expect(within(tile).getByRole("img", { name: "Решена 1 задача из 8" })).toBeVisible();
+    expect(within(tile).getByText("Осталось 7 · только на этот навык")).toBeVisible();
+    tile = say(own(2));
+    expect(within(tile).getByRole("img", { name: "Решено 2 задачи из 8" })).toBeVisible();
+    tile = say(own(7));
+    expect(within(tile).getByText("Осталась 1 · только на этот навык")).toBeVisible();
+    tile = say(own(8));
+    expect(within(tile).getByText("Все задачи навыка решены")).toBeVisible();
+    tile = say({ ...MATH, tasks: { done: 14, all: 186 } });
+    expect(within(tile).getByRole("img", { name: "Решено 14 задач из 186" })).toBeVisible();
+    expect(within(tile).getByText("Во всём модуле · по ходу работы")).toBeVisible();
+    tile = say({ ...MATH, tasks: { done: 186, all: 186 } });
+    expect(within(tile).getByText("Все задачи модуля решены")).toBeVisible();
+  });
+
   it("has the tile of its tasks alone with no lessons, and no choice on the sheet", () => {
     card({
       ...MATH,
@@ -784,6 +858,23 @@ describe("a module's card on Home", () => {
     await page.viewport(390, 844);
     await userEvent.click(within(hint).getByRole("button", { name: "Close" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps the ring of the tasks and its words inside their tile at every width, the tiles stacked on a phone", async () => {
+    card({ ...MATH, tasks: { done: 14, all: 186 } }, { lessonsOpen: true });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const foot = tasks.querySelector(".nt-way-foot") as HTMLElement;
+    for (const width of [320, 390, 599, 600, 768, 1194]) {
+      await page.viewport(width, 844);
+      const box = tasks.getBoundingClientRect();
+      for (const part of foot.querySelectorAll(".nt-lesson-ring, strong, .nt-way-go")) {
+        const at = part.getBoundingClientRect();
+        expect(at.left, `at ${width}`).toBeGreaterThanOrEqual(box.left);
+        expect(at.right, `at ${width}`).toBeLessThanOrEqual(box.right);
+      }
+      expect(foot.scrollWidth, `at ${width}`).toBeLessThanOrEqual(foot.clientWidth);
+    }
+    await page.viewport(390, 844);
   });
 
   it("tells a cell by its state alone where no map names the module's skills", async () => {

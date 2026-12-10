@@ -565,6 +565,18 @@ export const en = {
   /** Under it: how the skill is chosen, by the tutor or the learner. */
   "home.tasks-sub-tutor": "As the work goes, by your progress",
   "home.tasks-sub-own": "Tasks on this skill alone",
+  /** The ring of the tasks solved, of the learner's own skill or of the whole module, and the line under it. */
+  "home.tasks-solved": plural({
+    one: "{count} of {total} tasks solved",
+    other: "{count} of {total} tasks solved",
+  }),
+  "home.tasks-left-own": plural({
+    one: "{count} left · on this skill alone",
+    other: "{count} left · on this skill alone",
+  }),
+  "home.tasks-all-own": "Every task of the skill solved",
+  "home.tasks-module": "In the whole module · as the work goes",
+  "home.tasks-all-module": "Every task of the module solved",
   /** What the tile's row leads to, said beside its name: the choice of the skill. */
   "home.tasks-pick": "Choose which tasks to solve",
   /** The tile's button: a task of the module alone. */

@@ -1250,6 +1250,27 @@ function dotsFrom(tiers: readonly (readonly [string, string])[]): DotTier[] {
 }
 
 /**
+ * A module's pool from its tiers, as the mockup's demo counts it for the ring of its tasks: each
+ * skill's by its local ID, and the module's the sum of them — the demo's skills share no task.
+ */
+function poolFrom(tiers: readonly (readonly [string, string])[]): {
+  readonly tasks: TasksDone;
+  readonly skillTasks: ReadonlyMap<string, TasksDone>;
+} {
+  const skillTasks = new Map<string, TasksDone>();
+  for (const [, list] of tiers) {
+    for (const each of list.split("|")) {
+      const [title = "", state = "s"] = each.split(":");
+      const tasks = tasksOf(title, STATUS[state] ?? "ready-to-start");
+      if (tasks !== undefined) skillTasks.set(title.toLowerCase().replaceAll(" ", "-"), tasks);
+    }
+  }
+  const pools = [...skillTasks.values()];
+  const sum = (key: keyof TasksDone) => pools.reduce((total, each) => total + each[key], 0);
+  return { tasks: { done: sum("done"), all: sum("all") }, skillTasks };
+}
+
+/**
  * The mockup's 18 skills of short essays as Home names them, in the order of their cells: those of
  * its map, then the rest. Each has a rubric, and the demo's map does not tier them.
  */
@@ -1297,6 +1318,7 @@ const MODULES: readonly ModuleCard[] = [
     skills: counts([14, 3, 6, 9, 13]),
     picks: picksOf(OLYMPIAD, OLYMPIAD_TIERS),
     skillDots: dotsFrom(OLYMPIAD_TIERS),
+    ...poolFrom(OLYMPIAD_TIERS),
     lesson: {
       lesson: `${OLYMPIAD}/lesson/number-patterns`,
       title: "Number patterns",
@@ -1583,6 +1605,7 @@ function homeNoTasks() {
               skills: { ...counts([14, 3, 5, 12, 10]), "no-tasks": 1 },
               picks: picksOf(OLYMPIAD, NO_TASKS_TIERS),
               skillDots: dotsFrom(NO_TASKS_TIERS),
+              ...poolFrom(NO_TASKS_TIERS),
             }
           : card,
       )}
@@ -2378,6 +2401,8 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
       language: "en",
       skills: counts(states),
       picks: picksOf(moduleId, [["Tier 1", "Number patterns:r|Enumeration:p|Parity:s"]]),
+      // The demo's grade has no tasks of its own: its tile counts those of olympiad maths.
+      ...poolFrom(OLYMPIAD_TIERS),
       lesson: {
         lesson: `${moduleId}/lesson/first`,
         title: lesson,

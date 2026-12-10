@@ -8,10 +8,10 @@
 // card back, and one that cannot be had marks nothing. Subjects says more of a module: the facts of
 // its manifest — its subject, whom it is for, its version, authors and license — and its skills by
 // tier, from the same graph. A card of Home also holds the module's task skill, the skills it
-// offers for it, and the tile of its lesson. No DOM.
+// offers for it, the tasks done of its pool and of each skill's, and the tile of its lesson. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { OpenViews } from "../packages/views.ts";
-import type { DotTier, SkillCounts, SkillStatus } from "./states.ts";
+import type { DotTier, SkillCounts, SkillStatus, TasksDone } from "./states.ts";
 
 export interface ModuleCard {
   readonly moduleId: string;
@@ -35,6 +35,10 @@ export interface ModuleCard {
   readonly picks?: SkillPicks;
   /** Its skills by tier, in the order of their cells, once its map has come. */
   readonly skillDots?: readonly DotTier[];
+  /** The tasks done of its pool, each task once, once its map has come; none for an empty pool. */
+  readonly tasks?: TasksDone;
+  /** The tasks done of each skill whose pool is not empty, by its local ID, once its map has come. */
+  readonly skillTasks?: ReadonlyMap<string, TasksDone>;
   /**
    * The lesson its tile shows, once its lessons have come; null for a module with none, and for
    * one whose lessons could not be had: its card has the tile of its tasks alone.

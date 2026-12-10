@@ -2987,7 +2987,8 @@ div.nt-way-row {
 /*
  * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
  * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
- * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one.
+ * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one. The
+ * tile of tasks has the same ring of the tasks solved, its track green-tinted on the green tile.
  */
 .nt-way-all {
   align-self: center;
@@ -3019,6 +3020,9 @@ div.nt-way-row {
 .nt-lesson-ring-track {
   stroke: #dbe4f0;
 }
+.nt-way[data-mode="tasks"] .nt-lesson-ring-track {
+  stroke: #cfe5d6;
+}
 .nt-lesson-ring-arc {
   stroke: #2c2c2e;
   stroke-linecap: round;
@@ -3033,6 +3037,10 @@ div.nt-way-row {
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: var(--nt-weight-bold);
+}
+/* A count longer than "3/30" fits the ring only smaller. */
+.nt-lesson-ring[data-small="true"] b {
+  font-size: 0.5625rem;
 }
 .nt-way-prog-words {
   display: flex;
@@ -3049,7 +3057,8 @@ div.nt-way-row {
   font-size: 0.75rem;
 }
 @media (forced-colors: active) {
-  .nt-lesson-ring-track {
+  .nt-lesson-ring-track,
+  .nt-way[data-mode="tasks"] .nt-lesson-ring-track {
     stroke: GrayText;
   }
   .nt-lesson-ring-arc {

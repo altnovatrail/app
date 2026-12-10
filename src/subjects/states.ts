@@ -2,11 +2,12 @@
 // what the function ./states of skill-map gives — the very rule its map draws by —,
 // so that the card and the map never part, and the card counts them: the six states of a skill
 // with a verdict on its bar, in the order of the mockup's legend, and the two marks of the rest
-// beside it; and the skills the choice of a module's task skill offers. No DOM.
+// beside it; the skills the choice of a module's task skill offers; and the tasks its tile of
+// tasks counts. No DOM.
 import type { GetSkillMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { type SkillStatus, skillStates } from "@altnovatrail/skill-map/states";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { SkillPick, SkillPicks } from "./modules.ts";
+import type { ModuleCard, SkillPick, SkillPicks } from "./modules.ts";
 
 export type { SkillStatus };
 
@@ -83,6 +84,35 @@ export function tasksDoneOf(skillMap: GetSkillMapResponse): ReadonlyMap<string, 
     });
   }
   return tasks;
+}
+
+/**
+ * The tasks done of a module's pool as the answer of GetSkillMap counts them, each task once: none
+ * for an empty pool, as that of an `api` that does not count it yet, never more done than it holds.
+ */
+export function moduleTasksOf(skillMap: GetSkillMapResponse): TasksDone | undefined {
+  if (skillMap.poolTasks <= 0) return undefined;
+  return {
+    done: Math.max(0, Math.min(skillMap.solvedTasks, skillMap.poolTasks)),
+    all: skillMap.poolTasks,
+  };
+}
+
+/**
+ * The tasks the tile of a module's tasks counts on its ring: of the learner's own skill, by its
+ * pool; of the whole module while the tutor chooses. None for a module solved on the sheet, which
+ * counts its page, and none where the pool is empty or not counted: the tile keeps its line.
+ */
+export function tileTasksOf(
+  card: ModuleCard,
+): { readonly tasks: TasksDone; readonly scope: "skill" | "module" } | undefined {
+  if (card.sheet === true) return undefined;
+  if (card.taskSkill === undefined) {
+    return card.tasks === undefined ? undefined : { tasks: card.tasks, scope: "module" };
+  }
+  const local = card.taskSkill.slice(card.taskSkill.lastIndexOf("/skill/") + "/skill/".length);
+  const tasks = card.skillTasks?.get(local);
+  return tasks === undefined ? undefined : { tasks, scope: "skill" };
 }
 
 /** A tier of a module's skills as its card groups their cells: its number and name, and its skills. */
