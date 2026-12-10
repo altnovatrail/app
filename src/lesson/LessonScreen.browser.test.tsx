@@ -142,7 +142,7 @@ describe("the end of a lesson", () => {
     const card = document.querySelector(".nt-end > .nt-column") as HTMLElement;
     const tile = card.querySelector(".nt-end-tile") as HTMLElement;
     expect(tile).toHaveAttribute("aria-hidden", "true");
-    expect(tile).toHaveAttribute("data-glyph", "O");
+    expect(tile).toHaveAttribute("data-glyph", "N");
     expect(within(card).getByText("Number puzzles")).toHaveAttribute("lang", "en");
     expect(within(card).getByRole("heading", { level: 1, name: "Number patterns" })).toBeVisible();
     const done = within(card).getByText("Lesson complete");
