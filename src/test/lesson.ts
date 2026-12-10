@@ -819,8 +819,10 @@ export const SIGNS: open.Lesson = {
                   text: "?",
                 },
               ],
-              instruction: "Cross out every creature without horns.",
-              lines: ["First sign: horns. Cross out every creature that has no horns."],
+              instruction: "Tap every creature without horns.",
+              lines: [
+                "First sign: horns. Tap every creature that has no horns, and it goes. Tap it again to bring it back.",
+              ],
               leading_question: "Point at each card and ask: horns?",
               praise: "Yes: C and D have no horns. Out they go.",
               view: {
@@ -834,6 +836,7 @@ export const SIGNS: open.Lesson = {
                 },
               },
               marks: {
+                tap: "cross_out",
                 places: [
                   {
                     place: "horns",
@@ -856,17 +859,17 @@ export const SIGNS: open.Lesson = {
                   {
                     place: "A",
                     mark: "cross_out",
-                    text: "A has horns. Cross out only the ones without horns.",
+                    text: "A has horns. Tap only the ones without horns.",
                   },
                   {
                     place: "B",
                     mark: "cross_out",
-                    text: "B has horns. Cross out only the ones without horns.",
+                    text: "B has horns. Tap only the ones without horns.",
                   },
                   {
                     place: "E",
                     mark: "cross_out",
-                    text: "E has horns. Cross out only the ones without horns.",
+                    text: "E has horns. Tap only the ones without horns.",
                   },
                   {
                     place: "C",
@@ -904,10 +907,8 @@ export const SIGNS: open.Lesson = {
                   text: "?",
                 },
               ],
-              instruction: "Cross out every creature with a hat. Circle the one that is left.",
-              lines: [
-                "Second sign: no hat. Cross out every creature with a hat. Who is left? Circle it.",
-              ],
+              instruction: "Tap every creature with a hat. The one that is left is the answer.",
+              lines: ["Second sign: no hat. Tap every creature with a hat. Who is left?"],
               leading_question: "Point at each card that is left and ask: a hat?",
               praise: "Only B: horns, and no hat.",
               view: {
@@ -921,6 +922,7 @@ export const SIGNS: open.Lesson = {
                 },
               },
               marks: {
+                tap: "cross_out",
                 places: [
                   {
                     place: "horns",
@@ -946,6 +948,8 @@ export const SIGNS: open.Lesson = {
                     place: "E",
                     mark: "cross_out",
                   },
+                ],
+                lays: [
                   {
                     place: "B",
                     mark: "loop",
@@ -953,36 +957,21 @@ export const SIGNS: open.Lesson = {
                 ],
                 wrong: [
                   {
+                    place: "B",
+                    mark: "cross_out",
+                    text: "B has no hat. Tap only the ones with a hat.",
+                  },
+                  {
                     place: "A",
-                    mark: "loop",
+                    mark: "none",
                     trap: true,
                     text: "A has horns — and a hat as well. One sign is not enough.",
                   },
                   {
                     place: "E",
-                    mark: "loop",
+                    mark: "none",
                     trap: true,
                     text: "E has horns — and a hat as well. One sign is not enough.",
-                  },
-                  {
-                    place: "B",
-                    mark: "cross_out",
-                    text: "B has no hat. Cross out only the ones with a hat.",
-                  },
-                  {
-                    place: "A",
-                    mark: "none",
-                    text: "A creature with a hat is still there. Check every card that is left.",
-                  },
-                  {
-                    place: "E",
-                    mark: "none",
-                    text: "A creature with a hat is still there. Check every card that is left.",
-                  },
-                  {
-                    place: "B",
-                    mark: "none",
-                    text: "Who is left? Circle it.",
                   },
                 ],
                 otherwise: "Look at each card again: horns, and no hat.",

@@ -423,12 +423,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
 
   const next = useCallback(() => {
-    // The step moves on: the words it expects marked stay under the marker, and every stroke on
-    // the statement leaves it, so that the next step's question reads clean; the history keeps both.
+    // The step moves on: the words it expects marked stay under the marker, every stroke on the
+    // statement leaves it, so that the next step's question reads clean, and the cards it tapped
+    // out stay out, taking no tap on the next; the history keeps all of it.
     const element = sheet.current;
     if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
       try {
-        element.keepWords(wordsKept(step));
+        element.keepStep(wordsKept(step));
       } catch {
         // The element holds no step of a lesson now: the strokes stay, and the way goes on.
       }
@@ -751,6 +752,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   : undefined
               }
               widgetActive={laid && step !== undefined && widgetWaits(step)}
+              // A step of tap sifts the widget's parts by taps, its strokes on them scratch.
+              tapMark={step?.marks?.tap}
               onhistorychange={onHistory}
               onwidgetstate={onWidgetState}
               onwidgetfail={onWidgetFail}

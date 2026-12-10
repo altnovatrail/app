@@ -91,14 +91,18 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText("Correct")).toBeVisible();
     expect(panel().getByText(/Two signs to check on every card/)).toBeVisible();
     expect(panel().getByText("Notice")).toBeVisible();
+    // Step 1 is drawn: no tap puts a mark on a card.
+    expect((canvas() as CanvasElement).tapMark).toBeUndefined();
     // Moving on keeps the words the step expects marked under the marker, and takes its strokes on
     // words off, before the next step is laid; an element that cannot keep them stops nothing.
-    const keep = vi.spyOn(canvas() as CanvasElement, "keepWords").mockImplementation(() => {
+    const keep = vi.spyOn(canvas() as CanvasElement, "keepStep").mockImplementation(() => {
       throw new TypeError("no step of a lesson");
     });
     await userEvent.click(await primary("Next step"));
     expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    // Step 2 sifts the cards by taps.
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
     // Its marks are on the cards: without the widget the step goes on.
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
