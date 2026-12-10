@@ -266,7 +266,7 @@ describe("a module's card on Home", () => {
     const map = within(article).getByRole("button", { name: "Skill map" });
     expect(map).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(map);
-    expect(window.location.hash).toContain("novatrail");
+    expect(window.location.hash).toBe("#/skill-map/example%2Fnumber-puzzles");
   });
 
   it("opens its lesson's tile once the lessons are open: the ring of the lessons passed, the step, All lessons and Continue", async () => {
