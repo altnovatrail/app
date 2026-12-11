@@ -957,6 +957,7 @@ export const en = {
   "walk.not-yet": "Not yet",
   "walk.empty": "The sheet is empty",
   "walk.empty-line": "First mark the sheet: circle, cross out or underline.",
+  "walk.empty-tap-line": "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
   "walk.kept": "Kept",
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",

@@ -153,6 +153,8 @@ describe("a lesson that goes by stages", () => {
     const { asked, endedRuns } = await renderWalk({ ended: [2, 3, 4, 5] });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await stage("Box");
+    // The Box sifts the cards by taps, as Key does.
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));

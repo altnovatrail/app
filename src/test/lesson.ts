@@ -1131,9 +1131,9 @@ export const SIGNS: open.Lesson = {
                   text: "How many creatures have spots and two eyes?",
                 },
               ],
-              instruction: "Circle every creature with spots and two eyes.",
+              instruction: "Tap every creature with spots and two eyes.",
               lines: [
-                "How many creatures have spots and two eyes? Choose your own way — and circle each of them.",
+                "How many creatures have spots and two eyes? Work it out your own way — the pen is yours — then tap each of them, and it gets a ring. Tap it again to take the ring off.",
               ],
               leading_question: "Which two signs does the question name? Check both on every card.",
               praise: "Yes — two of them: A and B. Each has both signs.",
@@ -1148,6 +1148,7 @@ export const SIGNS: open.Lesson = {
                 },
               },
               marks: {
+                tap: "loop",
                 places: [
                   {
                     place: "A",
@@ -1183,15 +1184,15 @@ export const SIGNS: open.Lesson = {
                   {
                     place: "A",
                     mark: "none",
-                    text: "One more has spots and two eyes. Check every card.",
+                    text: "A creature with spots and two eyes has no ring yet. Check every card.",
                   },
                   {
                     place: "B",
                     mark: "none",
-                    text: "One more has spots and two eyes. Check every card.",
+                    text: "A creature with spots and two eyes has no ring yet. Check every card.",
                   },
                 ],
-                otherwise: "Circle every creature with spots and two eyes.",
+                otherwise: "Tap every creature with spots and two eyes.",
               },
             },
           ],
@@ -1567,9 +1568,9 @@ export const SIGNS: open.Lesson = {
                   text: "These are Bips. These are not Bips. Which one is a Bip?",
                 },
               ],
-              instruction: "Cross out every one that is not a Bip. Circle the Bip.",
+              instruction: "Tap every one that is not a Bip. The one that is left is the Bip.",
               lines: [
-                "Bips again! Now check every sign: cross out the ones that are not Bips, and circle the Bip.",
+                "Bips again! Now check every sign: tap the ones that are not Bips, and they go. Who is left?",
               ],
               leading_question: "What do all three Bips have? Check those signs on A, then on B…",
               praise: "Yes! C has stripes and two eyes — like every Bip.",
@@ -1584,6 +1585,7 @@ export const SIGNS: open.Lesson = {
                 },
               },
               marks: {
+                tap: "cross_out",
                 places: [
                   {
                     place: "A",
@@ -1601,6 +1603,8 @@ export const SIGNS: open.Lesson = {
                     place: "E",
                     mark: "cross_out",
                   },
+                ],
+                lays: [
                   {
                     place: "C",
                     mark: "loop",
@@ -1608,57 +1612,57 @@ export const SIGNS: open.Lesson = {
                 ],
                 wrong: [
                   {
-                    place: "A",
-                    mark: "loop",
-                    text: "A has stripes — but three eyes. What do all three Bips have?",
-                  },
-                  {
-                    place: "B",
-                    mark: "loop",
-                    text: "B has spots, not stripes. What do all three Bips have?",
-                  },
-                  {
-                    place: "D",
-                    mark: "loop",
-                    text: "D has no stripes. What do all three Bips have?",
-                  },
-                  {
-                    place: "E",
-                    mark: "loop",
-                    text: "E has three eyes — and a hat. What do all three Bips have?",
-                  },
-                  {
                     place: "C",
                     mark: "cross_out",
                     text: "C has stripes and two eyes — like every Bip. Is it out?",
                   },
                   {
+                    place: "b1",
+                    mark: "cross_out",
+                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
+                  },
+                  {
+                    place: "b2",
+                    mark: "cross_out",
+                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
+                  },
+                  {
+                    place: "b3",
+                    mark: "cross_out",
+                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
+                  },
+                  {
+                    place: "n1",
+                    mark: "cross_out",
+                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
+                  },
+                  {
+                    place: "n2",
+                    mark: "cross_out",
+                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
+                  },
+                  {
                     place: "A",
                     mark: "none",
-                    text: "Cross out every one that is not a Bip. Check each sign on each card.",
+                    text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
                   },
                   {
                     place: "B",
                     mark: "none",
-                    text: "Cross out every one that is not a Bip. Check each sign on each card.",
+                    text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
                   },
                   {
                     place: "D",
                     mark: "none",
-                    text: "Cross out every one that is not a Bip. Check each sign on each card.",
+                    text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
                   },
                   {
                     place: "E",
                     mark: "none",
-                    text: "Cross out every one that is not a Bip. Check each sign on each card.",
-                  },
-                  {
-                    place: "C",
-                    mark: "none",
-                    text: "Now circle the Bip.",
+                    text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
                   },
                 ],
-                otherwise: "Cross out every one that is not a Bip. Check each sign on each card.",
+                otherwise: "Tap every one that is not a Bip. Check each sign on each card.",
               },
             },
             {
