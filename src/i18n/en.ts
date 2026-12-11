@@ -834,6 +834,22 @@ export const en = {
   "task.hint-none": "This task has nothing more to hint",
   /** The same rung in other words: one call of AI on a rung. */
   "task.explain": "Explain differently",
+  /** The line marker of "Show where" under the line of the first mistake, for a screen reader: a tap opens the hint. */
+  "task.marker-name": "Tutor's mark: where the mistake is. Open the hint",
+  /** The card of "Not yet" under "Show where", once the line marker stands. */
+  "task.marker-tap": "Tap the yellow marker for a hint",
+  /** The card of "Not yet" under "Show where", while the rung's words and the place of the mistake come. */
+  "task.marker-finding": "The tutor is finding the place of the mistake…",
+  /** The head of the line marker's pop-over: who speaks. */
+  "task.marker-tutor": "Tutor",
+  /** The rung of the ladder the words are, of how many it has. */
+  "task.marker-step": "Hint {n} of {of}",
+  /** The name of the line marker's pop-over, for a screen reader. */
+  "task.marker-hint": "Tutor's hint, hint {n} of {of}",
+  /** Before the words "Explain differently" gave: the same rung put another way. */
+  "task.other-words": "In other words ·",
+  /** Raises the rung by one with no new wrong answer: the next hint of the ladder. */
+  "task.more-hint": "More hint",
   /** "Explain differently" gave the words the learner reads already. */
   "task.no-other-words": "The tutor has no other words for this",
   /** api has no solution to show of the task. */
@@ -1868,7 +1884,6 @@ export const en = {
   /** The tick and the cross by an answer on the crop, for a screen reader; {n} is the task's number in the frame. */
   "paper.mark-correct": "Task {n}: correct",
   "paper.mark-not-yet": "Task {n}: not yet",
-  "paper.mark-wavy": "Tutor's mark: where the mistake is",
   /** The cards of a work with no final answer, or more than one: written, or one option circled. */
   "paper.no-answer": "No answer found",
   "paper.no-answer-line": "Write your answer, or circle one option, then Check.",

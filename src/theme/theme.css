@@ -6552,6 +6552,134 @@ button.nt-act[aria-disabled="true"] {
   background: var(--nt-grey-12);
   color: var(--nt-text-muted);
 }
+/* "More hint" at the panel's foot and in the marker's pop-over: the hint's yellow tint, its bulb. */
+button.nt-act-more,
+button.nt-marker-more {
+  display: inline-flex;
+  align-items: center;
+  background: var(--nt-hint);
+  box-shadow: none;
+  color: var(--nt-hint-text);
+}
+/*
+ * The line marker's pop-over, the mockup's `module-task-marker`: from 600 CSS px white, 300 wide,
+ * radius 18, under the marker or above it; below 600 the sheet of every pop-over. Its head of 44:
+ * "Tutor" at 13 semibold in the hint's amber, the ladder's dots of 7 — those reached filled, the
+ * rest a grey ring —, "Hint 1 of 3" at 12 muted, and the close; the words at 15 over 1.4; while
+ * words come three dots of 6 that pulse in turn, still under reduced motion, and "The tutor is
+ * writing…" at 13; its two buttons 40 high, 6 apart, wrapping.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-pop-marker {
+    inline-size: 18.75rem;
+    min-inline-size: 0;
+    border-radius: 1.125rem;
+  }
+  dialog.nt-pop.nt-pop-marker.nt-glass {
+    background: var(--nt-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.nt-marker {
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem 0.375rem 0.625rem 0.875rem;
+}
+.nt-marker:focus {
+  outline: none;
+}
+.nt-marker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+}
+.nt-marker-who {
+  color: var(--nt-hint-text);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-marker-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-marker-dot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--nt-edge);
+}
+.nt-marker-dot[data-on] {
+  background: var(--nt-hint-text);
+  box-shadow: none;
+}
+.nt-marker-step {
+  flex: 1;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+.nt-marker-words,
+.nt-marker-writing {
+  margin: 0;
+  padding-inline-end: 0.5rem;
+}
+.nt-marker-words {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.nt-marker-other {
+  color: var(--nt-hint-text);
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-marker-writing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-marker-typing {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-marker-pulse {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--nt-edge);
+}
+@keyframes nt-typing {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-marker-pulse {
+    animation: nt-typing 1.2s ease-in-out infinite;
+  }
+  .nt-marker-pulse:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .nt-marker-pulse:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+.nt-marker-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-block-start: 0.625rem;
+}
+.nt-marker-acts button.nt-act {
+  min-block-size: var(--nt-target);
+  font-size: 0.875rem;
+}
+.nt-marker > button.nt-report-open {
+  margin: 0.25rem 0 -0.375rem;
+}
 /*
  * Hint stands at the panel's foot on a phone alone: from 600 px the row's Hint beside Check stays in
  * sight beside the open panel, and a second would only repeat it; on a phone the open sheet hides

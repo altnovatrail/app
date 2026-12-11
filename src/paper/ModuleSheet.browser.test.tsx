@@ -4,11 +4,15 @@
 // it, the options as the attempt left them, the line of an own key's limit on a Check not checked,
 // Check on a slot bound choice, "You chose" and Try again, Correct and Next task by the engine,
 // Check after Correct on a written answer, the pill of the task skill, the
-// module's own hint, the panel's question field, and grown-up mode on its attempt; a task begun on
+// module's own hint, the panel's question field, and grown-up mode on its attempt; under "Show
+// where" the rung's words asked at once with the strokes, an option tapped's too, the line marker
+// laid from the crop of the strokes onto the work, its pop-over and More hint, and under
+// "Questions only" the words and More hint in the panel; a task begun on
 // the cognitive map, its way back to the map,
 // Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
+import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -16,6 +20,8 @@ import {
   type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
+  MarkKind,
+  type RaiseRungRequest,
   type SubmitWorkRequest,
   type SubmitWorkResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -23,6 +29,7 @@ import {
   Cause,
   ChoiceKind,
   LimitCause,
+  RefusalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   type BeginAttemptRequest,
@@ -36,13 +43,14 @@ import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progre
 import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
@@ -153,6 +161,10 @@ interface Setup {
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
+  /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
+  readonly questionsOnly?: true;
+  /** The words of a rung come with the line marker at this box of the crop of the strokes sent. */
+  readonly marker?: readonly [number, number, number, number];
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
@@ -188,6 +200,7 @@ async function renderSheet(setup: Setup = {}) {
   const chosen: ChooseNextRequest[] = [];
   const rungs: GetRungWordsRequest[] = [];
   const corrects: GetCorrectAnswerWordsRequest[] = [];
+  const raises: RaiseRungRequest[] = [];
   const grown: AskGrownUpRequest[] = [];
   const asked: AskTutorRequest[] = [];
   const progress: GetCheckProgressRequest[] = [];
@@ -196,6 +209,18 @@ async function renderSheet(setup: Setup = {}) {
   let taskSkill = "";
   let wrong = 0;
   const refused = (call: "begin" | "skill") => setup.refuse?.includes(call) === true;
+  // The model places the first mistake only by the work sent.
+  const marksOf = (worked: boolean) => {
+    const box = setup.marker;
+    if (box === undefined || !worked) return [];
+    const [ymin, xmin, ymax, xmax] = box;
+    return [
+      {
+        kind: MarkKind.LINE_MARKER,
+        place: { case: "cropBox" as const, value: { ymin, xmin, ymax, xmax } },
+      },
+    ];
+  };
   const api = routedApi((router) => {
     router.service(WorkService, {
       putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
@@ -266,7 +291,20 @@ async function renderSheet(setup: Setup = {}) {
       },
       getRungWords(request) {
         rungs.push(request);
-        return { rung: request.wrongAnswers ?? 1, words: "Count the months from January." };
+        return {
+          rung: request.wrongAnswers ?? 1,
+          words: "Count the months from January.",
+          marks: marksOf(request.work !== undefined),
+        };
+      },
+      raiseRung(request) {
+        raises.push(request);
+        if (request.rung >= 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        return {
+          rung: request.rung + 1,
+          words: `Hint ${request.rung + 1}: count on from November.`,
+          marks: marksOf(request.work !== undefined),
+        };
       },
       getCorrectAnswerWords(request) {
         corrects.push(request);
@@ -343,14 +381,24 @@ async function renderSheet(setup: Setup = {}) {
       onAttempt={(id) => attempts.push(id)}
     />
   );
+  const learner = {
+    learner: { profileId: "p1", hintMode: HintMode.QUESTIONS_ONLY },
+  } as unknown as Learner;
+  const opening = () => (
+    <TaskOpeningProvider>
+      {setup.undrawn ? <Pressed /> : null}
+      {taskOf()}
+    </TaskOpeningProvider>
+  );
   const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <TaskOpeningProvider>
-            {setup.undrawn ? <Pressed /> : null}
-            {taskOf()}
-          </TaskOpeningProvider>
+          {setup.questionsOnly ? (
+            <LearnerProvider value={learner}>{opening()}</LearnerProvider>
+          ) : (
+            opening()
+          )}
         </PackagesProvider>
       </ApiProvider>,
       language,
@@ -376,6 +424,7 @@ async function renderSheet(setup: Setup = {}) {
     chosen,
     rungs,
     corrects,
+    raises,
     grown,
     asked,
     skills,
@@ -385,11 +434,38 @@ async function renderSheet(setup: Setup = {}) {
   };
 }
 
+/** A refusal for this cause, as api sends one. */
+function refusalOf(cause: Cause): ConnectError {
+  return new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+    { desc: RefusalSchema, value: create(RefusalSchema, { cause }) },
+  ]);
+}
+
 /** The sheet shown. */
 function sheet(): CanvasElement {
   const element = document.querySelector<CanvasElement>("novatrail-canvas");
   if (element === null) throw new Error("no sheet");
   return element;
+}
+
+/**
+ * The tracing paper where the element lays it once its picture is read, a little after the sheet
+ * is drawn: an option tapped before then comes on a paper about to move, and the marks of its
+ * words would stand on a work the sheet no longer shows.
+ */
+async function paperLaid(): Promise<void> {
+  let was: string | undefined;
+  await expect
+    .poll(
+      () => {
+        const now = JSON.stringify(sheet().tracing);
+        const still = now === was;
+        was = now;
+        return still;
+      },
+      { interval: 250 },
+    )
+    .toBe(true);
 }
 
 /** A tap on an option of the tracing paper, as the element tells one. */
@@ -399,23 +475,38 @@ function tap(option: number) {
   );
 }
 
-/** A stroke on the sheet, given to it and told as the element tells one. */
+/**
+ * A stroke on the sheet after those it holds, a line lower each, given to it and told as the
+ * element tells one.
+ */
 function writeOn(element: CanvasElement) {
+  const from = element.history.length;
   const write: HistoryEvent = {
     kind: "write",
-    t: 30,
+    t: 30 + from,
     stroke: {
-      id: 1,
+      id: from + 1,
       kind: "pen",
       points: [
-        { x: 300, y: 900, t: 10, p: 0.5 },
-        { x: 340, y: 960, t: 30, p: 0.5 },
+        { x: 300, y: 900 + 100 * from, t: 10, p: 0.5 },
+        { x: 340, y: 960 + 100 * from, t: 30, p: 0.5 },
       ],
     },
   };
-  element.history = [write];
+  element.history = [...element.history, write];
   element.dispatchEvent(
-    new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
+    new CustomEvent("historychange", { detail: { from, events: [write] }, bubbles: true }),
+  );
+}
+
+/** A press of the line marker, as the element tells one, at this place of the viewport. */
+function pressMarker() {
+  sheet().dispatchEvent(
+    new CustomEvent("markpress", {
+      detail: { mark: 0, rect: { x: 300, y: 300, width: 300, height: 44 } },
+      bubbles: true,
+      composed: true,
+    }),
   );
 }
 
@@ -797,8 +888,12 @@ it("says to write first on a task whose answer is written", async () => {
   expect(await screen.findByText("Read: 32")).toBeVisible();
 });
 
-it("asks the rung's words once the panel opens, and the words after Correct, with no work beside an option", async () => {
-  const { rungs, corrects } = await renderSheet();
+it("asks the rung's words once the panel opens under Questions only, and the words after Correct, with no work beside an option", async () => {
+  const { rungs, corrects, raises } = await renderSheet({
+    questionsOnly: true,
+    marker: [0, 0, 500, 1000],
+  });
+  writeOn(sheet());
   tap(0);
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(rungs).toHaveLength(0);
@@ -806,11 +901,96 @@ it("asks the rung's words once the panel opens, and the words after Correct, wit
   expect(await panel().findByText("Count the months from January.")).toBeVisible();
   expect(rungs[0]?.wrongAnswers).toBe(1);
   expect(rungs[0]?.work).toBeUndefined();
+  // No marker: More hint stands at the panel's foot, and sends no work either.
+  expect(sheet().marks).toBeUndefined();
+  await userEvent.click(panel().getByRole("button", { name: "More hint" }));
+  expect(await panel().findByText("Hint 2: count on from November.")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  expect(raises[0]?.work).toBeUndefined();
   tap(1);
   expect(await panel().findByText("Well done: December closes the year.")).toBeVisible();
   expect(corrects).toHaveLength(1);
   expect(corrects[0]?.attemptId).toBe("a1");
   expect(corrects[0]?.work).toBeUndefined();
+});
+
+it("asks the rung's words at once under Show where, and lays the line marker from the strokes' crop on the work", async () => {
+  const { rungs, raises, submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 500, 1000],
+  });
+  writeOn(sheet());
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await expect.poll(() => submitted.length).toBe(1);
+  // The words are asked at once, the panel closed, with the strokes the Check sent.
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(rungs[0]?.work).toEqual(submitted[0]?.work);
+  expect(rungs[0]?.work?.surface.case).toBe("sheet");
+  expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+  expect(
+    await screen.findByText("Tap the yellow marker for a hint", { selector: ".nt-card-line" }),
+  ).toBeVisible();
+  // The model's box, the upper half of the strokes' crop, lies where that crop lies on the work.
+  const work = await sheet().exportWork();
+  if (work === null || !("strokesBox" in work) || work.strokesBox === undefined)
+    throw new Error("no crop of the strokes");
+  const [top, left, bottom, right] = work.strokesBox;
+  await waitFor(() =>
+    expect(sheet().marks?.marks).toEqual([
+      {
+        kind: "line_marker",
+        at: { box: [top, left, Math.round(top + (bottom - top) / 2), right] },
+        name: "Tutor's mark: where the mistake is. Open the hint",
+      },
+    ]),
+  );
+  expect(sheet().marks?.submission).toEqual(work.submission);
+  // Its press opens the rung's words at it; the panel keeps none of them.
+  pressMarker();
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  expect(within(hint).getByText("Count the months from January.")).toBeVisible();
+  // More hint sends the Check's work again, the sheet as it was.
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+  expect(within(second).getByText("Hint 2: count on from November.")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  expect(raises[0]?.work).toEqual(submitted[0]?.work);
+  await userEvent.click(within(second).getByRole("button", { name: "More hint" }));
+  const last = await screen.findByRole("dialog", { name: "Tutor's hint, hint 3 of 3" });
+  expect(within(last).queryByRole("button", { name: "More hint" })).toBeNull();
+  // Escape closes it; the press of the marker opens it again.
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Other work takes the marker away: the rung's words stand in the panel then.
+  writeOn(sheet());
+  await waitFor(() => expect(sheet().marks).toBeUndefined());
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(await panel().findByText("Hint 3: count on from November.")).toBeVisible();
+  expect(raises).toHaveLength(2);
+});
+
+it("sends the strokes on the sheet with the words of an option tapped under Show where", async () => {
+  const { rungs, submitted, raises } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  // The tap goes alone; its rung's words read the strokes, so that the model places the mistake.
+  expect(submitted[0]?.work).toBeUndefined();
+  expect(submitted[0]?.tappedChoices[0]?.value).toBe("12");
+  expect(rungs[0]?.work?.surface.case).toBe("sheet");
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  // Hint opens the marker's pop-over, where the words are.
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  expect(within(hint).getByText("Count the months from January.")).toBeVisible();
+  expect(raises).toHaveLength(0);
 });
 
 it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {

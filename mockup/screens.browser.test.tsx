@@ -7,7 +7,7 @@ import {
   AccountService,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { AttemptService } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   type Goal,
@@ -1444,13 +1444,6 @@ const EXPLAIN_ACT: Region = {
   followsText: "start",
   contrast: ACCENT_TEXT,
 };
-
-/**
- * Why "Explain differently" is not in sight once said: app shows it only while it takes a press,
- * where the mockup greys it.
- */
-const EXPLAINED =
-  'app hides "Explain differently" while it takes no press, where the mockup greys it';
 
 /** "Report a problem" under the tutor's newest words. */
 const REPORT_OPEN: Region = {
@@ -5305,7 +5298,20 @@ interface ModuleDrawn {
   readonly closer?: boolean;
   /** How this tab began the attempt: from the map, across the modules, toward an item. */
   readonly origin?: AttemptOrigin;
+  /** The words of a rung, and of More hint, never come: the tutor is finding, or writing. */
+  readonly finding?: boolean;
+  readonly writing?: boolean;
 }
+
+/** The line marker of "Show where" under the first line of the strokes sent, the upper half. */
+const DOTS_MARKER = [
+  {
+    kind: MarkKind.LINE_MARKER,
+    place: { case: "cropBox" as const, value: { ymin: 0, xmin: 0, ymax: 500, xmax: 1000 } },
+  },
+];
+/** The second rung's words, which More hint brings. */
+const DOTS_RUNG_2 = "Row 1 has its 2 dots already: how many steps of 3 come after it?";
 
 /** The skills of the olympiad module as api gives them: its graph, its tiers and the learner's map. */
 function olympiadSkills() {
@@ -5350,7 +5356,14 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
-function moduleApi({ task = DOTS, own, answer, closer = false }: ModuleDrawn) {
+function moduleApi({
+  task = DOTS,
+  own,
+  answer,
+  closer = false,
+  finding = false,
+  writing = false,
+}: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
   const taskSkill =
@@ -5394,7 +5407,22 @@ function moduleApi({ task = DOTS, own, answer, closer = false }: ModuleDrawn) {
         };
       },
       ...(closer ? { getCheckProgress: () => ({ going: true, model: 1, models: 3 }) } : {}),
-      getRungWords: () => ({ rung: 1, words: DOTS_RUNG }),
+      getRungWords: (request) =>
+        finding
+          ? new Promise<never>(() => {})
+          : {
+              rung: 1,
+              words: DOTS_RUNG,
+              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+            },
+      raiseRung: (request) =>
+        writing
+          ? new Promise<never>(() => {})
+          : {
+              rung: request.rung + 1,
+              words: DOTS_RUNG_2,
+              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+            },
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
       explainDifferently: () => ({ words: DOTS_ALT }),
       getHint: () => ({
@@ -5523,6 +5551,57 @@ async function checked(choose?: number) {
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
   await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
+
+/** "Not yet", and the line marker under the first line once the rung's words came. */
+async function marked() {
+  await checked();
+  await screen.findByText(
+    "Tap the yellow marker for a hint",
+    { exact: false },
+    { timeout: 10_000 },
+  );
+}
+
+/** The line marker pressed, as the element tells a press at it: its pop-over, open. */
+async function markerOpened(): Promise<HTMLElement> {
+  await marked();
+  const element = document.querySelector<CanvasElement>("novatrail-canvas");
+  const node = element?.shadowRoot?.querySelector("g.marker");
+  await waitFor(() => expect(node?.getBoundingClientRect().width).toBeGreaterThan(0));
+  const { x, y, width, height } = node?.getBoundingClientRect() ?? new DOMRect();
+  element?.dispatchEvent(
+    new CustomEvent("markpress", {
+      detail: { mark: 0, rect: { x, y, width, height } },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  return screen.findByRole("dialog", { name: /^Tutor's hint/ });
+}
+
+/** The line marker's pop-over. */
+const MARKER_POP: Region = {
+  name: "the line marker's pop-over",
+  mockup: { css: 'div.nt-in[role="dialog"]' },
+  app: { css: "dialog.nt-pop-marker" },
+  differs: { what: ["font-size"], by: NO_TEXT },
+};
+
+/** "More hint" in it. */
+const MORE_HINT: Region = {
+  name: "More hint",
+  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("More hint")' },
+  app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
+  followsText: "start",
+};
+
+/** "Explain differently" in it. */
+const MARKER_EXPLAIN: Region = {
+  name: "Explain differently, in the pop-over",
+  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("Explain differently")' },
+  app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
+  followsText: "start",
+};
 
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
 function inTutor(region: Region): Region {
@@ -5691,7 +5770,7 @@ const MODULE_TASKS: readonly Compared[] = [
   {
     state: "module-task-not-yet",
     draw: aModule({ answer: "not-yet" }),
-    settle: () => checked(),
+    settle: marked,
     regions: [...SHEET_ROW, card(), CARD_TITLE, TRY_AGAIN],
   },
   {
@@ -5721,17 +5800,62 @@ const MODULE_TASKS: readonly Compared[] = [
     },
     regions: [card(), CARD_TITLE],
   },
+  {
+    state: "module-task-finding",
+    draw: aModule({ answer: "not-yet", finding: true }),
+    settle: async () => {
+      await checked();
+      await screen.findByText("The tutor is finding the place of the mistake…", { exact: false });
+    },
+    regions: [...SHEET_ROW, card(), CARD_TITLE, TRY_AGAIN],
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-marker",
+      devices: [device],
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        await markerOpened();
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-more-writing",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", writing: true }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await within(pop).findByText("The tutor is writing…");
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-marker-2",
+      devices: [device],
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await screen.findByText(DOTS_RUNG_2);
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-rung",
       devices: [device],
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
-        await checked();
+        await marked();
         await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(DOTS_RUNG);
       },
-      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, EXPLAIN_ACT, REPORT_OPEN),
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),
     }),
   ),
   ...DEVICES.map(
@@ -5740,29 +5864,19 @@ const MODULE_TASKS: readonly Compared[] = [
       devices: [device],
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
-        await checked();
-        await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(DOTS_RUNG);
-        await userEvent.click(screen.getByRole("button", { name: "Explain differently" }));
-        await screen.findByText(DOTS_ALT);
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "Explain differently" }));
+        await within(pop).findByText(DOTS_ALT);
       },
-      regions: sheetPanelOf(
-        device,
-        PANEL_HEAD,
-        HINT_ACT,
-        differing(EXPLAIN_ACT, ["missing"], EXPLAINED),
-        REPORT_OPEN,
-      ),
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
     }),
   ),
   {
     state: "module-task-report",
     draw: aModule({ answer: "not-yet" }),
     settle: async () => {
-      await checked();
-      await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-      await screen.findByText(DOTS_RUNG);
-      await userEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+      const pop = await markerOpened();
+      await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
     },
     regions: [
       {
@@ -5781,12 +5895,11 @@ const MODULE_TASKS: readonly Compared[] = [
     devices: ["phone"],
     draw: aModule({ answer: "not-yet" }),
     settle: async () => {
-      await checked();
+      await marked();
       await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-      await screen.findByText(DOTS_RUNG);
       await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
     },
-    regions: sheetPanelOf("phone", PANEL_HEAD, HINT_ACT, EXPLAIN_ACT, REPORT_OPEN),
+    regions: sheetPanelOf("phone", PANEL_HEAD, HINT_ACT),
   },
   {
     state: "module-task-quota",

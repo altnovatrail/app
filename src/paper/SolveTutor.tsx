@@ -6,7 +6,9 @@
 // problem" below them for a learner of the category adult, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
-// differently" once on a rung, and the next task once it is solved. After them the learner's
+// differently" once on a rung, "More hint" below the last rung, and the next task once it is
+// solved. The rung's words at a line marker of "Show where" stand in the marker's pop-over, not
+// here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
 // for a learner of the category adult, and under the conversation the panel's field
 // of a question, with its microphone for a learner of the category adult. In the head, before the
@@ -21,6 +23,7 @@ import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.
 import type { ReactNode, Ref } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
+import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { HintButton, VerdictLine } from "../solving/parts.tsx";
 import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
@@ -44,6 +47,7 @@ export function SolveTutor({
   wordsNote,
   explaining,
   onExplain,
+  onMore,
   failure,
   pending,
   onHint,
@@ -87,6 +91,8 @@ export function SolveTutor({
   readonly explaining: boolean;
   /** "Explain differently", while the rung has the right to it; none, and its button is not drawn. */
   readonly onExplain?: (() => void) | undefined;
+  /** "More hint", below the ladder's last rung; none, and its button is not drawn. */
+  readonly onMore?: (() => void) | undefined;
   /** What the last Check or Hint failed with. */
   readonly failure: Failure | undefined;
   readonly pending: boolean;
@@ -235,6 +241,19 @@ export function SolveTutor({
           ) : null}
           {onExplain === undefined ? null : (
             <ExplainButton explaining={explaining} onExplain={onExplain} />
+          )}
+          {onMore === undefined ? null : (
+            <button
+              type="button"
+              className="nt-act nt-act-more"
+              aria-disabled={explaining}
+              onClick={() => {
+                if (!explaining) onMore();
+              }}
+            >
+              <Icon value="hint" />
+              {words.text("task.more-hint")}
+            </button>
           )}
           {acts.next && onNext !== undefined ? (
             <button

@@ -6,7 +6,7 @@
 // the verdict of each task's answer slot, and a tick or a cross by each answer on the crop of the
 // work; a task with no answer yet and no mistake in its solution is "So far correct", with no mark;
 // none when the Check read nothing of a solution; after Not yet, in the mode "Show where", the
-// tutor's wavy line under the first mistake. No DOM.
+// tutor's line marker under the line of the first mistake. No DOM.
 import {
   type AnswerSlotVerdict,
   type Mark as ContractMark,
@@ -19,12 +19,12 @@ import type {
   DrawingCover,
   HistoryChange,
   HistoryEvent,
+  LineMarkerMark,
   Marks,
   OptionVerdict,
   PaperSubmission,
   TracingState,
   VerdictMark,
-  WavyLineMark,
 } from "@altnovatrail/spec/canvas";
 import type { ReadOutcome } from "../api/outcome.ts";
 import { outcomeText } from "../api/words.ts";
@@ -300,15 +300,44 @@ export function checkReply(
 export type Box = readonly [number, number, number, number];
 
 /**
- * The box of the tutor's wavy line among the marks of a rung's words: none when api sent none —
- * in the mode "Questions only", and with a fallback text — or only marks of a place the build
- * knows not.
+ * The line marker of "Show where": the box of the first mistake on the crop of a submission's work,
+ * and the context of that work, which the marker stands on.
  */
-export function wavyOf(marks: readonly ContractMark[]): Box | undefined {
+export interface LineMarker {
+  readonly box: Box;
+  readonly on: PaperSubmission;
+}
+
+/**
+ * A box given in thousandths of an inner crop laid on the crop that holds it, by where the inner
+ * one lies on it, `within`, in thousandths too: rounded to whole thousandths, kept within the outer
+ * crop, and at least a thousandth across either way, as the canvas takes a box.
+ */
+export function laidOn(box: Box, within: Box): Box {
+  const [top, left, bottom, right] = within;
+  const at = (start: number, end: number, value: number) =>
+    Math.min(1000, Math.max(0, Math.round(start + ((end - start) * value) / 1000)));
+  const span = (from: number, to: number): readonly [number, number] => {
+    if (from < to) return [from, to];
+    return from < 1000 ? [from, from + 1] : [999, 1000];
+  };
+  const [ymin, ymax] = span(at(top, bottom, box[0]), at(top, bottom, box[2]));
+  const [xmin, xmax] = span(at(left, right, box[1]), at(left, right, box[3]));
+  return [ymin, xmin, ymax, xmax];
+}
+
+/**
+ * The box of the tutor's line marker among the marks of a rung's words, on the crop of the work:
+ * none when api sent none — in the mode "Questions only", with a fallback text and in a repeat — or
+ * only marks of a place the build knows not. A task of a module sends its strokes alone, so the box
+ * the model gives on their crop is laid on the work's by where that crop lies on it, `strokesBox`.
+ */
+export function lineMarkerOf(marks: readonly ContractMark[], strokesBox?: Box): Box | undefined {
   for (const mark of marks) {
-    if (mark.kind === MarkKind.WAVY_LINE && mark.place.case === "cropBox") {
+    if (mark.kind === MarkKind.LINE_MARKER && mark.place.case === "cropBox") {
       const { ymin, xmin, ymax, xmax } = mark.place.value;
-      return [ymin, xmin, ymax, xmax];
+      const box: Box = [ymin, xmin, ymax, xmax];
+      return strokesBox === undefined ? box : laidOn(box, strokesBox);
     }
   }
   return undefined;
@@ -317,33 +346,38 @@ export function wavyOf(marks: readonly ContractMark[]): Box | undefined {
 /**
  * The ticks and crosses of a task's last Check on the crop of its work: one by each answer that was
  * correct or not yet and whose place the Check read, named for a screen reader by its task's number
- * in the frame — a task so far correct has none —; and the tutor's wavy line under the first
- * mistake, `wavy`, which stands on the same work. None without a Check that judged one, or its
- * context.
+ * in the frame — a task so far correct has none —; and the tutor's line marker under the line of
+ * the first mistake, which stands on the work its words were asked with: the ticks go with it only
+ * while that is the Check's work. None without a Check that judged one, or its context, and no
+ * marker.
  */
 export function verdictMarks(
   task: Pick<BegunTask, "verdict" | "checked">,
   words: Words,
-  wavy?: Box,
+  marker?: LineMarker,
 ): Marks | undefined {
   const { verdict, checked } = task;
-  if (
-    checked === undefined ||
-    (verdict?.kind !== "correct" && verdict?.kind !== "not-yet" && verdict?.kind !== "so-far")
-  )
-    return undefined;
-  const marks = verdict.parts.flatMap(({ verdict: part, box }, n): VerdictMark[] => {
-    if (box === undefined) return [];
-    const correct = part === "correct";
-    const name = words.text(correct ? "paper.mark-correct" : "paper.mark-not-yet", { n: n + 1 });
-    return [{ kind: "verdict", at: { box }, correct, name }];
-  });
-  const line: WavyLineMark[] =
-    wavy === undefined || verdict.kind !== "not-yet"
+  const judged =
+    checked !== undefined &&
+    (marker === undefined || marker.on === checked) &&
+    (verdict?.kind === "correct" || verdict?.kind === "not-yet" || verdict?.kind === "so-far");
+  const marks = !judged
+    ? []
+    : verdict.parts.flatMap(({ verdict: part, box }, n): VerdictMark[] => {
+        if (box === undefined) return [];
+        const correct = part === "correct";
+        const name = words.text(correct ? "paper.mark-correct" : "paper.mark-not-yet", {
+          n: n + 1,
+        });
+        return [{ kind: "verdict", at: { box }, correct, name }];
+      });
+  const line: LineMarkerMark[] =
+    marker === undefined
       ? []
-      : [{ kind: "wavy_line", at: { box: wavy }, name: words.text("paper.mark-wavy") }];
+      : [{ kind: "line_marker", at: { box: marker.box }, name: words.text("task.marker-name") }];
   const all = [...marks, ...line];
-  return all.length === 0 ? undefined : { submission: checked, marks: all };
+  const submission = marker?.on ?? checked;
+  return all.length === 0 || submission === undefined ? undefined : { submission, marks: all };
 }
 
 /** The words of each reason a work on paper was not read for that are its own. */

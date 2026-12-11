@@ -14,6 +14,7 @@ import type {
   DemoChangeEvent,
   GridChangeEvent,
   HistoryChangeEvent,
+  MarkPressEvent,
   OptionTapEvent,
   PenChangeEvent,
   ToolChangeEvent,
@@ -82,6 +83,7 @@ export interface CanvasProps
   readonly ongridchange?: (event: GridChangeEvent) => void;
   readonly onpenchange?: (event: PenChangeEvent) => void;
   readonly onoptiontap?: (event: OptionTapEvent) => void;
+  readonly onmarkpress?: (event: MarkPressEvent) => void;
   readonly onwidgetstate?: (event: WidgetStateEvent) => void;
   readonly onwidgetfail?: (event: WidgetFailEvent) => void;
 }
