@@ -47,7 +47,15 @@ export function RowLine() {
 }
 
 /** What the verdict's card tells: its sign, which `IconValue` draws, or the turning of a reading; a task from paper with no key has one of its own. */
-export type CardKind = "correct" | "not-yet" | "so-far" | "write" | "reading" | "nokey" | "grown";
+export type CardKind =
+  | "correct"
+  | "not-yet"
+  | "so-far"
+  | "write"
+  | "reading"
+  | "nokey"
+  | "grown"
+  | "used-up";
 
 const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   correct: "ticked",
@@ -59,6 +67,8 @@ const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   nokey: "help",
   // Grown-up mode turned on or off, a line of the conversation: its key.
   grown: "grown-up",
+  // A task whose answers were used up: a calm sign of a task that comes back, not Not yet's.
+  "used-up": "used-up",
 };
 
 /** A reading gone on to a later model: the place of the one that now reads, from 0, of models. */
@@ -113,12 +123,18 @@ export function VerdictCard({
   kind,
   title,
   line,
+  gone,
+  tail,
   track,
   children,
 }: {
   readonly kind: CardKind;
   readonly title: string;
   readonly line?: string | undefined;
+  /** An option taken out of the band, struck out after the line. */
+  readonly gone?: string | undefined;
+  /** Words after the option struck out. */
+  readonly tail?: string | undefined;
   /** A reading's track, once it went on to a later model. */
   readonly track?: CardTrack | undefined;
   /** Its buttons. */
@@ -132,11 +148,36 @@ export function VerdictCard({
       </span>
       <div className="nt-card-words">
         <span className="nt-card-title">{title}</span>
-        {line === undefined || line === "" ? null : <span className="nt-card-line">{line}</span>}
+        <CardLine line={line} gone={gone} tail={tail} />
         {kind === "reading" && track !== undefined ? <ModelTrack {...track} /> : null}
       </div>
       {children}
     </div>
+  );
+}
+
+/** A card's line, and the option taken out of the band after it, struck out. */
+function CardLine({
+  line,
+  gone,
+  tail,
+}: {
+  readonly line?: string | undefined;
+  readonly gone?: string | undefined;
+  readonly tail?: string | undefined;
+}) {
+  if (line === undefined || line === "") return null;
+  return (
+    <span className="nt-card-line">
+      {line}
+      {gone === undefined ? null : (
+        <>
+          {" "}
+          <del className="nt-card-gone">{gone}</del>
+        </>
+      )}
+      {tail}
+    </span>
   );
 }
 
@@ -148,10 +189,12 @@ export function VerdictLine({
   kind,
   title,
   line,
+  gone,
 }: {
   readonly kind: CardKind;
   readonly title: string;
   readonly line?: string | undefined;
+  readonly gone?: string | undefined;
 }) {
   return (
     <div className="nt-verdict-line" data-kind={kind}>
@@ -160,7 +203,7 @@ export function VerdictLine({
       </span>
       <span className="nt-card-words">
         <span className="nt-card-title">{title}</span>
-        {line === undefined || line === "" ? null : <span className="nt-card-line">{line}</span>}
+        <CardLine line={line} gone={gone} />
       </span>
     </div>
   );
@@ -177,10 +220,17 @@ export interface RoomCard {
   readonly kind: Exclude<CardKind, "grown">;
   readonly title: string;
   readonly line: string;
+  /** An option taken out of the band, struck out after the line. */
+  readonly gone?: string;
   /** A reading's track, of as many models. */
   readonly models?: number;
   /** Each button's word, and whether it is a link, as Hint is, or a button on the accent's tint. */
-  readonly buttons: readonly { readonly word: string; readonly link?: boolean }[];
+  readonly buttons: readonly {
+    readonly word: string;
+    readonly link?: boolean;
+    /** A button in the accent itself, as Next task on the card of the answers used up. */
+    readonly main?: boolean;
+  }[];
 }
 
 /**
@@ -251,18 +301,26 @@ export function CardRoom({
           </span>
           <div className="nt-card-words">
             <span className="nt-card-title" data-word={card.title} />
-            <span className="nt-card-line" data-word={card.line} />
+            <span className="nt-card-line" data-word={card.line}>
+              {card.gone === undefined ? null : (
+                <>
+                  {" "}
+                  <del className="nt-card-gone" data-word={card.gone} />
+                </>
+              )}
+            </span>
             {/* Every model done: no mark pulses while nobody sees it. */}
             {card.models === undefined ? null : (
               <ModelTrack model={card.models} models={card.models} drawn />
             )}
           </div>
-          {card.buttons.map(({ word, link }) => (
+          {card.buttons.map(({ word, link, main }) => (
             <button
               key={word}
               type="button"
               tabIndex={-1}
               className={link === true ? "nt-card-link" : "nt-card-button"}
+              data-main={main === true || undefined}
               data-word={word}
             />
           ))}

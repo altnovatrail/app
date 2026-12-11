@@ -76,6 +76,20 @@ export interface BegunTask {
   readonly chosen?: number;
   /** On a task of a module, what each option of its tracing paper came to, by its index. */
   readonly optionVerdicts?: readonly (OptionVerdict | null)[];
+  /**
+   * On a task of a module with answer options, the last answer api gave after the first wrong
+   * option tapped: the options left, in their order, which the tracing paper shows, and the one
+   * taken out, which the card of "Not yet" names struck out.
+   */
+  readonly lastAnswer?: LastTry;
+  /** Its answers were used up: api closed its attempt, with no key, and it comes back later. */
+  readonly usedUp?: true;
+}
+
+/** The last answer of a task with answer options: the options left, and the one taken out. */
+export interface LastTry {
+  readonly options: readonly string[];
+  readonly removed: string;
 }
 
 /**
@@ -200,7 +214,10 @@ export type PaperVerdict =
       readonly parts: readonly PaperPart[];
       /** What was read is an option the learner chose on a task of a module, not a reading. */
       readonly chose?: true;
+      /** The option a first wrong tap took out of the band, which the card shows struck out. */
+      readonly gone?: string;
     }
+  | { readonly kind: "used-up" }
   | { readonly kind: "unreadable"; readonly reason: string }
   | { readonly kind: "unchecked"; readonly outcome: ReadOutcome | undefined }
   | { readonly kind: "nokey" };
@@ -256,9 +273,12 @@ export type TaskState = "solved" | "not-yet" | "so-far" | "no-key" | "closed" | 
  * yet; so far correct; one the Check has no key to; closed unsolved, as api or a page of the history
  * says; else still to do, a Check that read nothing too.
  */
-export function taskState(task: Pick<BegunTask, "verdict" | "over" | "solved">): TaskState {
+export function taskState(
+  task: Pick<BegunTask, "verdict" | "over" | "solved" | "usedUp">,
+): TaskState {
   const kind = task.verdict?.kind;
   if (task.solved === true || kind === "correct") return "solved";
+  if (task.usedUp === true) return "closed";
   if (kind === "not-yet") return "not-yet";
   if (kind === "nokey") return "no-key";
   if (task.over === true) return "closed";
@@ -269,14 +289,16 @@ export function taskState(task: Pick<BegunTask, "verdict" | "over" | "solved">):
  * The buttons of the screen of solving and at the foot of the tutor's panel, by the task's last
  * Check: Hint while the task is not solved, one the Check read nothing of too, whose hints still
  * work, and while a solved task is solved again, after a Check that was not correct; and the way to
- * the next task once the task is solved, here or before, or after a Check that read nothing.
+ * the next task once the task is solved, here or before, after a Check that read nothing, or once
+ * its answers are used up, which no hint helps.
  */
-export function tutorActs(task: Pick<BegunTask, "verdict" | "solved">): {
+export function tutorActs(task: Pick<BegunTask, "verdict" | "solved" | "usedUp">): {
   readonly hint: boolean;
   readonly next: boolean;
 } {
   const kind = task.verdict?.kind;
   const solved = task.solved === true || kind === "correct";
+  if (task.usedUp === true) return { hint: false, next: true };
   return {
     hint: kind === undefined ? !solved : kind !== "correct",
     next: solved || kind === "nokey",
@@ -397,9 +419,10 @@ export function paperCard(
   verdict: PaperVerdict,
   words: Words,
 ): {
-  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey";
+  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up";
   title: string;
   line: string | undefined;
+  gone?: string;
 } {
   switch (verdict.kind) {
     case "so-far": {
@@ -410,8 +433,21 @@ export function paperCard(
         line: words.text("paper.so-far-line"),
       };
     }
+    case "used-up":
+      return {
+        kind: "used-up",
+        title: words.text("task.used-up"),
+        line: words.text("task.used-up-line"),
+      };
     case "correct":
     case "not-yet": {
+      if (verdict.gone !== undefined)
+        return {
+          kind: "not-yet",
+          title: words.text("task.not-yet"),
+          line: words.text("task.answer-removed"),
+          gone: verdict.gone,
+        };
       if (verdict.parts.length > 1) return partsCard(verdict.kind, verdict.parts, words);
       return {
         kind: verdict.kind,

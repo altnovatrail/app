@@ -226,6 +226,12 @@ export const ICONS = {
       "M9 18h6q.425 0 .713-.288T16 17t-.288-.712T15 16H9q-.425 0-.712.288T8 17t.288.713T9 18m0-4h6q.425 0 .713-.288T16 13t-.288-.712T15 12H9q-.425 0-.712.288T8 13t.288.713T9 14m-3 8q-.825 0-1.412-.587T4 20V4q0-.825.588-1.412T6 2h7.175q.4 0 .763.15t.637.425l4.85 4.85q.275.275.425.638t.15.762V20q0 .825-.587 1.413T18 22zm7-14V4H6v16h12V9h-4q-.425 0-.712-.288T13 8M6 4v5zv16z",
     ],
   },
+  "replay-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M8.488 21.288q-1.638-.713-2.85-1.925t-1.925-2.85T3 13q0-.425.288-.712T4 12t.713.288T5 13q0 2.925 2.038 4.963T12 20t4.963-2.037T19 13t-2.037-4.962T12 6h-.15l.85.85q.3.3.288.7t-.288.7q-.3.3-.712.313t-.713-.288L8.7 5.7q-.3-.3-.3-.7t.3-.7l2.575-2.575q.3-.3.713-.288t.712.313q.275.3.288.7t-.288.7l-.85.85H12q1.875 0 3.513.713t2.85 1.925t1.925 2.85T21 13t-.712 3.513t-1.925 2.85t-2.85 1.925T12 22t-3.512-.712",
+    ],
+  },
   "photo-library-outline-rounded": {
     viewBox: "0 0 24 24",
     paths: [
@@ -708,6 +714,11 @@ export const VALUES = {
   shown: {
     outline: "description-outline-rounded",
     filled: "description-outline-rounded",
+    mirrored: false,
+  },
+  "used-up": {
+    outline: "replay-outline-rounded",
+    filled: "replay-outline-rounded",
     mirrored: false,
   },
   photos: {

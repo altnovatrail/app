@@ -26,6 +26,7 @@ import {
   lineMarkerOf,
   notBegun,
   onList,
+  type PaperVerdict,
   paperCard,
   paperVerdictOf,
   pixelsPerMm,
@@ -130,6 +131,14 @@ describe("the list of the tasks begun", () => {
     expect(taskState({ verdict: { kind: "unreadable", reason: "" } })).toBe("to-do");
     expect(taskState({ over: true })).toBe("closed");
     expect(taskState({ over: true, solved: true })).toBe("solved");
+    expect(taskState({ over: true, usedUp: true, verdict: { kind: "used-up" } })).toBe("closed");
+  });
+
+  it("has Next task alone once the answers are used up", () => {
+    expect(tutorActs({ usedUp: true, verdict: { kind: "used-up" } })).toEqual({
+      hint: false,
+      next: true,
+    });
   });
 
   it("goes to the task before and after, and not past either end", () => {
@@ -211,6 +220,21 @@ describe("what a Check of a task from paper came to", () => {
     const wrong = paperVerdictOf(slot("not_yet", { value: "84" }), undefined, false);
     expect(paperCard(wrong, en)).toEqual({ kind: "not-yet", title: "Not yet", line: "Read: 84" });
     expect(paperCard({ kind: "not-yet", read: undefined, parts: [] }, en).line).toBeUndefined();
+  });
+
+  it("strikes out the option a last answer took out, and is calm once the answers are used up", () => {
+    const removed = { kind: "not-yet", read: "October", parts: [], chose: true, gone: "October" };
+    expect(paperCard(removed as PaperVerdict, en)).toEqual({
+      kind: "not-yet",
+      title: "Not yet",
+      line: "Answer removed",
+      gone: "October",
+    });
+    expect(paperCard({ kind: "used-up" }, WORDS.ru)).toEqual({
+      kind: "used-up",
+      title: "Пока не получилось",
+      line: "Эта задача вернётся позже — тогда получится",
+    });
   });
 
   /** The items of a frame of several tasks: each verdict, with its value and its box. */

@@ -59,6 +59,7 @@ export interface CanvasProps
       | "chosen"
       | "optionVerdicts"
       | "optionChecking"
+      | "optionTries"
       | "widget"
       | "widgetMode"
       | "widgetView"

@@ -35,11 +35,11 @@ import { SkillPill } from "../subjects/SkillPick.tsx";
 import { useModules } from "../subjects/useModules.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { rowFrame } from "./module.ts";
-import { answerOptionsOf, judgedOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
+import { answerOptionsOf, judgedOf, shownOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
 import { SheetLoading } from "./PaperScreen.tsx";
 import type { PageTask } from "./page.ts";
 import { Solve } from "./Solve.tsx";
-import type { BegunTask } from "./solve.ts";
+import type { BegunTask, LastTry } from "./solve.ts";
 import { statementPictureOf } from "./statement.ts";
 
 /** What the screen read of the attempt the sheet opens. */
@@ -59,6 +59,8 @@ export interface Opened {
   readonly answers: readonly ItemVerdict[];
   /** Its wrong answers, as api counts them. */
   readonly wrongAnswers: number;
+  /** Its last answer, once a wrong option was tapped: the options left and the one taken out. */
+  readonly lastAnswer?: LastTry;
   /** How it began, where this device began it. */
   readonly origin?: AttemptOrigin;
   /** The widget of a task on a widget, served from the widgets' domain, and whether it takes the pointers. */
@@ -150,7 +152,8 @@ export function ModuleSheet({
             crop,
             history: opened.history,
             wrongAnswers: opened.wrongAnswers,
-            ...judgedOf(options, opened.answers),
+            ...(opened.lastAnswer === undefined ? {} : { lastAnswer: opened.lastAnswer }),
+            ...judgedOf(shownOf(options, opened.lastAnswer), opened.answers),
           },
         ]);
       })
@@ -234,7 +237,10 @@ export function ModuleSheet({
     [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
   );
 
-  /** Solved: the attempt is over, its work off the device and on the server while the storage is on. */
+  /**
+   * Solved, or its answers used up: the attempt is over, its work off the device and on the server
+   * while the storage is on.
+   */
   const solved = useCallback(
     (comes: Next | undefined) => {
       if (comes?.next.case === "choice") setNext(comes.next.value);

@@ -28,6 +28,7 @@ import {
 import {
   Cause,
   ChoiceKind,
+  CloseReason,
   LimitCause,
   RefusalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -144,6 +145,8 @@ interface Setup {
   readonly options?: readonly string[];
   /** The verdicts of the attempt's last submission, as it opens. */
   readonly answers?: MessageInitShape<typeof OpenAttemptSchema>["items"];
+  /** The attempt's last answer, as it opens: the options left and the one taken out. */
+  readonly lastAnswer?: { readonly answerOptions: string[]; readonly removedOption: string };
   readonly adult?: boolean;
   /** The calls api refuses, as unavailable. */
   readonly refuse?: readonly ("begin" | "skill")[];
@@ -235,7 +238,8 @@ async function renderSheet(setup: Setup = {}) {
             answerOptions: [...(setup.options ?? (task === CHOICE ? MONTHS : []))],
           },
           items: setup.answers ?? [],
-          wrongAnswers: 0,
+          wrongAnswers: setup.lastAnswer === undefined ? 0 : 1,
+          ...(setup.lastAnswer === undefined ? {} : { lastAnswer: setup.lastAnswer }),
         },
       }),
       beginAttempt(request) {
@@ -662,6 +666,11 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
   expect(screen.getByText("You chose 12")).toBeVisible();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null, null, null]);
+  // The answer's work goes on after its card — the strokes beside it under Show where —: a tap
+  // waits for it.
+  await waitFor(() =>
+    expect(row().getByRole("button", { name: "Check" })).toHaveAttribute("aria-disabled", "false"),
+  );
   tap(2);
   await expect.poll(() => submitted.length).toBe(2);
   expect(submitted[1]?.tappedChoices[0]?.value).toBe("10");
@@ -717,6 +726,151 @@ it("opens the options as the attempt's last submission left them", async () => {
   });
   await waitFor(() => expect(sheet().chosen).toBe(0));
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+});
+
+/**
+ * The answers of `CHOICE` as api gives them under its last answer: October, the first wrong option,
+ * taken out, January and December left in that order; the key solves, and a wrong last answer — or
+ * on a choice of two, `two`, the first wrong tap — uses the answers up, with the engine's next.
+ */
+function lastAnswered(two = false) {
+  let wrong = 0;
+  return (request: SubmitWorkRequest): MessageInitShape<typeof SubmitWorkResponseSchema> => {
+    const value = request.tappedChoices[0]?.value ?? "";
+    const right = value === "December";
+    if (!right) wrong += 1;
+    const verdict = right ? "correct" : "not_yet";
+    const next = {
+      next: { case: "choice" as const, value: { kind: ChoiceKind.TASK, choiceId: "choice-2" } },
+    };
+    return {
+      items: [{ verdict, answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict, value }] }],
+      wrongAnswers: wrong,
+      ...(right
+        ? { solved: {}, closed: CloseReason.CORRECT, next }
+        : wrong === 1 && !two
+          ? { lastAnswer: { answerOptions: ["January", "December"], removedOption: value } }
+          : { closed: CloseReason.ANSWERS_USED_UP, next }),
+    };
+  };
+}
+
+it("gives the last answer on a wrong option: it leaves the band, the others blue under their line, and the card strikes it out", async () => {
+  const { submitted, rungs } = await renderSheet({ answer: lastAnswered() });
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  expect(screen.getByText("Answer removed")).toBeVisible();
+  const gone = document.querySelector(".nt-card-verdict del.nt-card-gone");
+  expect(gone?.textContent).toBe("October");
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  expect(sheet().optionTries).toEqual({
+    state: "last",
+    tries: 2,
+    line: "One more try — the last one",
+  });
+  expect(sheet().chosen).toBeUndefined();
+  expect(sheet().optionVerdicts).toEqual([null, null]);
+  // The rung's words of the wrong answer, as always.
+  await expect.poll(() => rungs.length).toBe(1);
+  // The last answer: the second option is December now.
+  tap(1);
+  await expect.poll(() => submitted.length).toBe(2);
+  expect(submitted[1]?.tappedChoices[0]?.value).toBe("December");
+  expect(await screen.findByText("Correct")).toBeVisible();
+  expect(sheet().optionTries).toBeUndefined();
+  expect(sheet().optionVerdicts).toEqual([null, "correct"]);
+});
+
+it("uses the answers up on a wrong last answer: a calm card with Next task alone, the band grey, Check reading nothing", async () => {
+  const { submitted, rungs, begun } = await renderSheet({ answer: lastAnswered() });
+  tap(0);
+  expect(await screen.findByText("Answer removed")).toBeVisible();
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  await expect.poll(() => rungs.length).toBe(1);
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  // Another option at the same place is another answer, under a key of its own.
+  expect(submitted[1]?.tappedChoices[0]?.value).toBe("January");
+  expect(submitted[1]?.idempotencyKey).not.toBe(submitted[0]?.idempotencyKey);
+  expect(screen.getByText("This task will come back later — you’ll get it then")).toBeVisible();
+  expect(document.querySelector(".nt-card-verdict")?.getAttribute("data-kind")).toBe("used-up");
+  expect(sheet().optionTries).toEqual({ state: "spent", tries: 2, line: "No tries left" });
+  expect(sheet().optionVerdicts).toEqual(["not_yet", null]);
+  // No hint and no Try again; the card's Next task, and none in the row while the card stands.
+  expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(row().queryByRole("button", { name: "Next task" })).toBeNull();
+  const check = row().getByRole("button", { name: "Check" });
+  expect(check.getAttribute("aria-disabled")).toBe("true");
+  // Pressed all the same, as a screen reader may: it sends nothing.
+  check.click();
+  expect(submitted).toHaveLength(2);
+  // No words of a rung after the answers are used up.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(rungs).toHaveLength(1);
+  // A stroke takes the card away: Next task stands in the row then.
+  writeOn(sheet());
+  await waitFor(() => expect(row().getByRole("button", { name: "Next task" })).toBeVisible());
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  // The wait for the next task covers the sheet, as after Correct.
+  expect(document.querySelector(".nt-opening")).not.toBeNull();
+  await expect.poll(() => begun.length).toBe(1);
+  expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-2" });
+});
+
+it("uses the answers of a choice of two up at its first wrong option, under one pip", async () => {
+  await renderSheet({ answer: lastAnswered(true) });
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  expect(sheet().paper?.options).toEqual(MONTHS);
+  expect(sheet().optionTries).toEqual({ state: "spent", tries: 1, line: "No tries left" });
+  expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+  expect(screen.queryByText("Answer removed")).toBeNull();
+});
+
+it("takes a refusal that the answers were used up for the close, and begins no attempt anew", async () => {
+  const { submitted, begun, attempts } = await renderSheet({
+    answer: () => {
+      throw new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+        {
+          desc: RefusalSchema,
+          value: create(RefusalSchema, {
+            cause: Cause.ATTEMPT_CLOSED,
+            data: { case: "closeReason", value: CloseReason.ANSWERS_USED_UP },
+          }),
+        },
+      ]);
+    },
+  });
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  expect(sheet().optionTries?.state).toBe("spent");
+  expect(submitted).toHaveLength(1);
+  expect(begun).toHaveLength(0);
+  // Over on this device too.
+  await waitFor(() => expect(attempts).toEqual([undefined]));
+});
+
+it("tells a screen reader which option the last answer took out", async () => {
+  await renderSheet({ answer: lastAnswered(), questionsOnly: true });
+  tap(0);
+  await screen.findByText("Answer removed");
+  expect(screen.getByText("Not yet. Answer removed: October")).toHaveAttribute("role", "status");
+});
+
+it("opens on the last answer api keeps: the options left, blue, none chosen", async () => {
+  await renderSheet({
+    lastAnswer: { answerOptions: ["December", "January"], removedOption: "October" },
+    answers: [
+      {
+        verdict: "not_yet",
+        answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict: "not_yet", value: "October" }],
+      },
+    ],
+  });
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["December", "January"]));
+  expect(sheet().optionTries?.state).toBe("last");
+  expect(sheet().chosen).toBeUndefined();
 });
 
 it("says when access comes back beside the tier's ceiling of an own key, and none beside the owner's limit", async () => {
@@ -821,6 +975,24 @@ for (const [width, height] of [
       // The room's cards are no text of the page, nor any button.
       expect(screen.getAllByText(words.text("task.not-yet"))).toHaveLength(1);
       expect(screen.getAllByRole("button", { name: words.text("task.try-again") })).toHaveLength(1);
+    });
+
+for (const [width, height] of [
+  [1194, 834],
+  [390, 844],
+  [320, 640],
+] as const)
+  for (const language of ["en", "ru"] as const)
+    it(`keeps the cards of the last answer and of the answers used up within the room, at ${width} × ${height} in ${language}`, async () => {
+      await page.viewport(width, height);
+      const words = WORDS[language];
+      await renderSheet({ language, answer: lastAnswered() });
+      tap(0);
+      await screen.findByText(words.text("task.answer-removed"));
+      expect(await cardTop(words.text("task.not-yet"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+      await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+      tap(0);
+      expect(await cardTop(words.text("task.used-up"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
     });
 
 for (const [width, height] of [
@@ -1016,8 +1188,9 @@ it("measures the room of the cards of two options with the same words, each a ca
   onTestFinished(() => errors.mockRestore());
   await renderSheet({ options: ["May", "May", "June"] });
   const room = document.querySelector(".nt-card-room");
-  // "You chose" each option, three, and "Choose an answer first".
-  expect(room?.children).toHaveLength(4);
+  // "You chose" each option, three, "Answer removed" with each, the answers used up, and "Choose an
+  // answer first".
+  expect(room?.children).toHaveLength(8);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
 });
 

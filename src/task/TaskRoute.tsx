@@ -31,6 +31,7 @@ import { type AttemptOrigin, noteOrigin, originOf } from "../next/origin.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { type LessonSide, ModuleSheet, type Opened } from "../paper/ModuleSheet.tsx";
+import { lastTryOf } from "../paper/moduleTask.ts";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
@@ -161,6 +162,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         throw new Error("api: an open attempt without its start");
       }
       const task = views.parseView(start.task.json, start.task.moduleFormatVersion) as open.Task;
+      const last = lastTryOf(answer.lastAnswer);
       const digest = start.packageDigest;
       const [manifest, catalog, widget] = await Promise.all([
         views.get(digest, "manifest"),
@@ -197,6 +199,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         options: start.answerOptions,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
+        ...(last === undefined ? {} : { lastAnswer: last }),
         ...(widget === undefined ? {} : { widget }),
       };
     }

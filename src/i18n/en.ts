@@ -798,6 +798,7 @@ export const en = {
   "task.closed-left": "Another task was begun",
   "task.closed-abandoned": "Nothing was done on it for 7 days",
   "task.closed-not-suitable": "It doesn't suit this profile any more",
+  "task.closed-used-up": "Its answers were used up",
   /** What was read in a slot written by hand: the reading, as the learner sees it. */
   "task.read": "Read: {text}",
   /** Why a slot could not be read: nothing is written in it. */
@@ -826,6 +827,15 @@ export const en = {
   "task.checking-option": "Checking your answer…",
   /** Puts the card of "Not yet" away, back to the work. */
   "task.try-again": "Try again",
+  /** On the card of "Not yet" of a wrong option tapped first: the option, struck out, left the options. */
+  "task.answer-removed": "Answer removed",
+  /** Over the options left on the last answer, beside its pips. */
+  "task.last-try": "One more try — the last one",
+  /** Over the options once the answers are used up, beside its grey pips. */
+  "task.no-tries": "No tries left",
+  /** The card of the answers used up: no key is shown, and the task comes back. */
+  "task.used-up": "Not this time",
+  "task.used-up-line": "This task will come back later — you’ll get it then",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
   "task.words-waiting": "The tutor is writing…",
   /** Asks for a hint: what the task gives and asks, its technique and question, or the rung again. */
