@@ -108,6 +108,12 @@ describe("a lesson that goes by stages", () => {
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
     await waitFor(async () => expect((await kept())?.walk).toEqual({ stop: 2 }));
+    // Step 4 fills the table in by taps, ✓ and then ✗ in a cell.
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 3 of 4")).toBeVisible();
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 4 of 4")).toBeVisible();
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
   });
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {

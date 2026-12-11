@@ -999,9 +999,9 @@ export const SIGNS: open.Lesson = {
                   text: "?",
                 },
               ],
-              instruction: "Put ✓ or ✗ in every cell of the table.",
+              instruction: "Tap every cell of the table: once for ✓, twice for ✗.",
               lines: [
-                "Now the same as a table, as in your notebook: ✓ if the card fits the sign, ✗ if not.",
+                "Now the same as a table, as in your notebook: ✓ if the card fits the sign, ✗ if not. Tap a cell once for ✓, again for ✗, and once more to empty it.",
               ],
               leading_question: "Row A: horns? Then: no hat?",
               praise:
@@ -1017,6 +1017,8 @@ export const SIGNS: open.Lesson = {
                 },
               },
               marks: {
+                tap: "tick",
+                others: "ignored",
                 places: [
                   {
                     place: "horns",
@@ -1025,26 +1027,6 @@ export const SIGNS: open.Lesson = {
                   {
                     place: "no-hat",
                     mark: "mark",
-                  },
-                  {
-                    place: "C",
-                    mark: "cross_out",
-                  },
-                  {
-                    place: "D",
-                    mark: "cross_out",
-                  },
-                  {
-                    place: "A",
-                    mark: "cross_out",
-                  },
-                  {
-                    place: "E",
-                    mark: "cross_out",
-                  },
-                  {
-                    place: "B",
-                    mark: "loop",
                   },
                   {
                     place: "cell:A:horns",
