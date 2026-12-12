@@ -957,7 +957,8 @@ export const en = {
   "walk.not-yet": "Not yet",
   "walk.empty": "The sheet is empty",
   "walk.empty-line": "First mark the words of the question: underline or circle them.",
-  "walk.empty-tap-line": "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
+  "walk.empty-tap-line":
+    "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
   "walk.kept": "Kept",
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",
@@ -981,8 +982,6 @@ export const en = {
   "walk.when": "When it helps",
   "walk.example": "Example",
   /** The end of a lesson that goes by stages. */
-  "walk.all-stages": "all {n} stages",
-  "walk.well-done": "Well done — every stage is passed.",
   "walk.techniques": "Techniques",
   "walk.techniques-sub": "from the lesson {title}",
   "walk.techniques-today": "from the lesson {title} · today",
@@ -994,7 +993,7 @@ export const en = {
   /** On the technique's card: how many techniques the box holds with it. */
   "walk.box-count": "{count} in your box now",
   "walk.new": "new",
-  "walk.box-line": "A new technique in the box:",
+  "walk.in-box": "In your box of techniques",
   "walk.for-adult": "For the grown-up",
   "walk.adult-sub": "{title} · for the one beside the child",
   "walk.adult.idea": "Today’s idea",

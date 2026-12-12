@@ -1,14 +1,16 @@
-// What a lesson that goes by stages gives at its end, on the sheet's place, as the mockup's
-// `signs-box-card`, `signs-end` and `signs-end-techniques`: the technique's card — "New technique",
-// how many techniques the box holds now, its title, what it does, its picture, when it helps, by the
-// lesson's class, and an example where the catalog has one —; and the end — "Lesson complete", the lesson's
-// title and its stages ticked, the new technique in the box, and two pop-overs, the techniques of
-// the box, each with its picture, this lesson's marked new and those of the lessons passed, and the grown-up's card of the
-// lesson, its parts in a fixed order with the class's signals, and the module's memo behind a link.
+// What a lesson that goes by stages gives at its end, as the mockup's `signs-box-card`, `signs-end`,
+// `signs-end-techniques` and `signs-end-adult`: the technique's card on the sheet's place — "New
+// technique", how many techniques the box holds now, its title, what it does, its picture, when it
+// helps, by the lesson's class, and an example where the catalog has one —; the end over the whole
+// screen — "Lesson complete" and the stages ticked on the sky, the technique rising out of the box
+// with what it does, and Back to Home —; and two pop-overs, each behind its button: the techniques
+// of the box, each with its picture, this lesson's marked new and those of the lessons passed, and
+// the grown-up's card of the lesson, its parts in a fixed order with the class's signals, and the
+// module's memo behind a link.
 
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "../../app/Icon.tsx";
 import { PopOver } from "../../app/PopOver.tsx";
 import { Sk } from "../../app/Skeleton.tsx";
@@ -81,129 +83,212 @@ export function TechniqueCard({
 }
 
 export interface WalkEndProps {
-  readonly lesson: open.Lesson;
   readonly stages: readonly Stage[];
   readonly technique: open.Technique | undefined;
-  /** The box of techniques, this lesson's first; none while the lessons passed come. */
-  readonly box: readonly BoxEntry[] | undefined;
-  /** The module's title, under the box's heading. */
-  readonly module: string | undefined;
-  readonly kind: open.Class | undefined;
-  readonly memo: open.Memo | undefined;
+  /** Whether the technique is still being read: the box is a skeleton meanwhile. */
+  readonly reading: boolean;
   readonly language: string | undefined;
   readonly media: Media;
+  /** Back to Home. */
+  readonly onHome: () => void;
 }
 
-/** The end of the lesson, on the sheet's place. */
-export function WalkEnd({
-  lesson,
-  stages,
-  technique,
-  box,
-  module,
-  kind,
-  memo,
-  language,
-  media,
-}: WalkEndProps) {
+/** The stars of the end's sky, each its centre in the sky's share, its radius and opacity. */
+const STARS: readonly (readonly [string, string, number, number])[] = [
+  ["13%", "23%", 1.6, 0.8],
+  ["19%", "63%", 1.2, 0.6],
+  ["26%", "40%", 1, 0.5],
+  ["9%", "77%", 1.4, 0.7],
+  ["77%", "19%", 1.6, 0.75],
+  ["86%", "46%", 1.1, 0.6],
+  ["90%", "71%", 1.4, 0.7],
+  ["71%", "63%", 1, 0.5],
+  ["33%", "17%", 0.9, 0.6],
+  ["66%", "33%", 1.2, 0.55],
+  ["95%", "29%", 1, 0.5],
+  ["5%", "44%", 1.1, 0.6],
+];
+
+/**
+ * The end of the lesson, over the whole screen under the top bar: the sky of the way in with
+ * "Lesson complete" and the stages ticked, the technique rising out of the box — its title, "new"
+ * and its picture — with what it does on the box's front, and Back to Home.
+ */
+export function WalkEnd({ stages, technique, reading, language, media, onHome }: WalkEndProps) {
   const { words } = useLanguage();
   const lang = langOf(language);
+  // The panel whose button ended the lesson is gone: the heading takes the focus and is read.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
   return (
     <section className="nt-walk-end" aria-labelledby="nt-walk-end-title">
-      <span className="nt-walk-end-tick" aria-hidden="true">
-        <Icon value="ticked" />
-      </span>
-      <h2 id="nt-walk-end-title">{words.text("lesson.complete")}</h2>
-      <p className="nt-walk-end-sub">
-        <span {...lang}>{lesson.title}</span>
-        {" · "}
-        {words.text("walk.all-stages", { n: stages.length })}
-      </p>
-      <div className="nt-walk-end-buttons">
-        {technique === undefined && (box === undefined || box.length === 0) ? null : (
-          <PopOver
-            label={words.text("walk.techniques")}
-            caption={words.text("walk.techniques")}
-            className="nt-walk-end-button"
-            popClassName="nt-pop-walk"
-          >
-            <div className="nt-pop-walk-head">
-              <span className="nt-segments-title">{words.text("walk.techniques")}</span>
-              {module === undefined || box === undefined ? null : (
-                <span className="nt-segments-module">
-                  {words.text("walk.techniques-count", { module, count: box.length })}
-                </span>
-              )}
-            </div>
-            {box === undefined ? (
-              <Sk height="5.5rem" radius="0.875rem" />
-            ) : (
-              <ul className="nt-box">
-                {box.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className={entry.fresh ? "nt-box-technique nt-box-fresh" : "nt-box-technique"}
-                  >
-                    <TechniquePicture
-                      picture={entry.technique.picture}
-                      media={media}
-                      language={language}
-                      className="nt-technique-thumb"
-                    />
-                    <div>
-                      <p className="nt-box-technique-title">
-                        <span {...lang}>{entry.technique.title}</span>
-                        {entry.fresh ? (
-                          <span className="nt-box-new">{words.text("walk.new")}</span>
-                        ) : null}
-                      </p>
-                      {entry.technique.description === undefined ? null : (
-                        <p {...lang}>{entry.technique.description}</p>
-                      )}
-                      <p className="nt-box-from">
-                        {words.text(entry.fresh ? "walk.techniques-today" : "walk.techniques-sub", {
-                          title: entry.from,
-                        })}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </PopOver>
-        )}
-        {lesson.for_adult === undefined ? null : (
-          <PopOver
-            label={words.text("walk.for-adult")}
-            caption={words.text("walk.for-adult")}
-            className="nt-walk-end-button"
-            popClassName="nt-pop-walk"
-          >
-            <ForAdult
-              lesson={lesson}
-              adult={lesson.for_adult}
-              kind={kind}
-              memo={memo}
-              language={language}
-              media={media}
-            />
-          </PopOver>
-        )}
+      <div className="nt-walk-end-sky" aria-hidden="true">
+        <svg className="nt-walk-end-stars" aria-hidden="true" focusable="false">
+          {STARS.map(([x, y, r, a]) => (
+            <circle key={`${x} ${y}`} cx={x} cy={y} r={r} opacity={a} />
+          ))}
+        </svg>
       </div>
+      <h2 id="nt-walk-end-title" className="nt-walk-end-title" tabIndex={-1} ref={title}>
+        {words.text("lesson.complete")}
+      </h2>
       <ul className="nt-walk-end-stages">
         {stages.map((stage) => (
-          <li key={stage.key}>
-            <Icon value="ticked" />
+          <li key={stage.key} className="nt-walk-end-stage">
+            <span className="nt-walk-end-tick">
+              <Icon value="ticked" />
+            </span>
             {words.text(STAGE_KEYS[stage.key])}
           </li>
         ))}
       </ul>
-      {technique === undefined ? null : (
-        <p className="nt-walk-end-box">
-          {words.text("walk.box-line")} <b {...lang}>{technique.title}</b>
-        </p>
+      {reading ? (
+        <div className="nt-walk-end-box" aria-hidden="true">
+          <div className="nt-walk-end-card">
+            <Sk width="60%" height="1.5rem" />
+            <Sk width="100%" height="7rem" className="nt-walk-end-pic" />
+          </div>
+          <div className="nt-walk-end-front">
+            <Sk width="70%" height="1.25rem" />
+            <Sk width="90%" height="2.5rem" />
+          </div>
+        </div>
+      ) : technique === undefined ? null : (
+        <div className="nt-walk-end-box">
+          <div className="nt-walk-end-card">
+            <p className="nt-walk-end-card-title">
+              <span {...lang}>{technique.title}</span>
+              <span className="nt-walk-end-new">{words.text("walk.new")}</span>
+            </p>
+            <TechniquePicture
+              picture={technique.picture}
+              media={media}
+              language={language}
+              className="nt-walk-end-pic"
+            />
+          </div>
+          <div className="nt-walk-end-front">
+            <p className="nt-walk-end-front-title">{words.text("walk.in-box")}</p>
+            {technique.description === undefined ? null : (
+              <p className="nt-walk-end-front-text" {...lang}>
+                {technique.description}
+              </p>
+            )}
+          </div>
+        </div>
       )}
+      <button type="button" className="nt-main nt-walk-end-home" onClick={onHome}>
+        {words.text("walk.home")}
+      </button>
     </section>
+  );
+}
+
+/** The box of techniques of the lessons passed, this lesson's first, behind its button. */
+export function TechniquesPop({
+  box,
+  module,
+  language,
+  media,
+}: {
+  /** The box of techniques, this lesson's first; none while the lessons passed come. */
+  readonly box: readonly BoxEntry[] | undefined;
+  /** The module's title, under the box's heading. */
+  readonly module: string | undefined;
+  readonly language: string | undefined;
+  readonly media: Media;
+}) {
+  const { words } = useLanguage();
+  const lang = langOf(language);
+  return (
+    <PopOver
+      label={words.text("walk.techniques")}
+      caption={words.text("walk.techniques")}
+      className="nt-walk-end-button"
+      popClassName="nt-pop-walk"
+    >
+      <div className="nt-pop-walk-head">
+        <span className="nt-segments-title">{words.text("walk.techniques")}</span>
+        {module === undefined || box === undefined ? null : (
+          <span className="nt-segments-module">
+            {words.text("walk.techniques-count", { module, count: box.length })}
+          </span>
+        )}
+      </div>
+      {box === undefined ? (
+        <Sk height="5.5rem" radius="0.875rem" />
+      ) : (
+        <ul className="nt-box">
+          {box.map((entry) => (
+            <li
+              key={entry.id}
+              className={entry.fresh ? "nt-box-technique nt-box-fresh" : "nt-box-technique"}
+            >
+              <TechniquePicture
+                picture={entry.technique.picture}
+                media={media}
+                language={language}
+                className="nt-technique-thumb"
+              />
+              <div>
+                <p className="nt-box-technique-title">
+                  <span {...lang}>{entry.technique.title}</span>
+                  {entry.fresh ? (
+                    <span className="nt-box-new">{words.text("walk.new")}</span>
+                  ) : null}
+                </p>
+                {entry.technique.description === undefined ? null : (
+                  <p {...lang}>{entry.technique.description}</p>
+                )}
+                <p className="nt-box-from">
+                  {words.text(entry.fresh ? "walk.techniques-today" : "walk.techniques-sub", {
+                    title: entry.from,
+                  })}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PopOver>
+  );
+}
+
+/** The grown-up's card of the lesson behind its button. */
+export function GrownUpPop({
+  lesson,
+  adult,
+  kind,
+  memo,
+  language,
+  media,
+}: {
+  readonly lesson: open.Lesson;
+  readonly adult: open.ForAdult;
+  readonly kind: open.Class | undefined;
+  readonly memo: open.Memo | undefined;
+  readonly language: string | undefined;
+  readonly media: Media;
+}) {
+  const { words } = useLanguage();
+  return (
+    <PopOver
+      label={words.text("walk.for-adult")}
+      caption={words.text("walk.for-adult")}
+      className="nt-walk-end-button"
+      popClassName="nt-pop-walk"
+    >
+      <ForAdult
+        lesson={lesson}
+        adult={adult}
+        kind={kind}
+        memo={memo}
+        language={language}
+        media={media}
+      />
+    </PopOver>
   );
 }
 

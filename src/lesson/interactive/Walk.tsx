@@ -1,8 +1,8 @@
 // The player of a lesson that goes by stages, as the mockup's `signs-*`: the lesson's way, its
 // steps over a module's widget and its tasks, stage by stage — Riddle, Key, Fork, On your own,
-// Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it, and at its end
-// the technique's card and "Lesson complete", with the box of the techniques of the lessons passed,
-// as `ListLessons` names them. A step's picture on the tracing paper is app's
+// Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it; then the
+// technique's card, with how many techniques the box holds by the lessons passed, as `ListLessons`
+// names them, and "Lesson complete" over the whole screen, with no sheet and no panel. A step's picture on the tracing paper is app's
 // (picture.ts); the widget is the module's, from the widgets' domain, laid by the step's view; who
 // takes the pointers is the step's — the sheet while it waits on marks, the widget while it waits on
 // a state or a guess. A step is judged on the device at once and nothing of it leaves the device:
@@ -154,10 +154,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   // The lessons of the module, of which the box of techniques takes those passed; none while they come.
   const [listed, setListed] = useState<readonly ModuleLesson[] | undefined>(undefined);
+  // The catalogs, `read` once their answers have come, either way.
   const [catalogs, setCatalogs] = useState<{
+    readonly read?: true;
     readonly classes?: open.Classes;
     readonly techniques?: open.Techniques;
-    readonly memo?: open.Memo;
   }>({});
   const sheet = useRef<CanvasElement>(null);
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
@@ -195,19 +196,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
   }, [files, digest, lesson]);
 
-  // The class, the techniques and the memo, for the lesson's end; none where the package has none.
+  // The class and the techniques, for the technique's card; none where the package has none.
   useEffect(() => {
     let current = true;
     void Promise.all([
       views.get(digest, "classes").catch(() => undefined),
       views.get(digest, "techniques").catch(() => undefined),
-      views.get(digest, "memo").catch(() => undefined),
-    ]).then(([classes, techniques, memo]) => {
+    ]).then(([classes, techniques]) => {
       if (!current) return;
       setCatalogs({
+        read: true,
         ...(classes === undefined ? {} : { classes: classes.view }),
         ...(techniques === undefined ? {} : { techniques: techniques.view }),
-        ...(memo === undefined ? {} : { memo: memo.view }),
       });
     });
     return () => {
@@ -441,7 +441,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       }
     }
     if (phase === "technique") complete();
-    else if (phase === "end") navigate(HOME);
     else if (at < stops.length - 1) go(at + 1);
     else setPhase("technique");
   }, [phase, at, stops.length, go, complete, step, paper]);
@@ -667,11 +666,58 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   }
 
+  const topBar = {
+    back: <IconButton value="back" caption="lesson.leave" onClick={leave} />,
+    under: bar,
+    end: (
+      <div className="nt-top-end">
+        <LearnerMenu />
+      </div>
+    ),
+  };
+  const heading = (
+    <span className="nt-top-title" {...lang}>
+      {lesson.title}
+    </span>
+  );
+  const foot = (beside: "panel" | undefined) => (
+    <div className="nt-task-foot" data-beside={beside}>
+      <p role="status" className="nt-error">
+        {unsaved ? words.text("task.not-saved") : ""}
+      </p>
+      <p role="status" className="nt-hint">
+        {note ?? ""}
+      </p>
+      {failure === undefined ? null : (
+        <p role="alert" className="nt-error">
+          {failureText(failure, words)}
+        </p>
+      )}
+    </div>
+  );
+
   const technique =
     lesson.technique === undefined ? undefined : catalogs.techniques?.techniques[lesson.technique];
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
   const box = listed === undefined ? undefined : boxOf(lesson, id, listed, catalogs.techniques);
   const stageName = stage === undefined ? "" : words.text(STAGE_KEYS[stage.key]);
+
+  // The lesson passed: its end over the whole screen under the top bar, with no sheet and no panel.
+  if (done) {
+    return (
+      <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
+        <WalkEnd
+          stages={stages}
+          technique={technique}
+          reading={lesson.technique !== undefined && catalogs.read !== true}
+          language={language}
+          media={media}
+          onHome={leave}
+        />
+        {foot(undefined)}
+      </Screen>
+    );
+  }
 
   // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
   const lines: { readonly text: string; readonly lesson: boolean }[] =
@@ -682,17 +728,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             lesson: false,
           },
         ]
-      : done
-        ? [{ text: words.text("walk.well-done"), lesson: false }]
-        : stop?.kind === "task"
-          ? [{ text: words.text("lesson.task-over"), lesson: false }]
-          : [
-              ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
-              ...(state.hinted && !state.right && step?.leading_question !== undefined
-                ? [{ text: step.leading_question, lesson: true }]
-                : []),
-              ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
-            ];
+      : stop?.kind === "task"
+        ? [{ text: words.text("lesson.task-over"), lesson: false }]
+        : [
+            ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
+            ...(state.hinted && !state.right && step?.leading_question !== undefined
+              ? [{ text: step.leading_question, lesson: true }]
+              : []),
+            ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
+          ];
   const verdict: Verdict | undefined =
     phase === "walk" && down
       ? { kind: "info", title: "walk.not-yet", text: words.text("walk.failed"), lesson: false }
@@ -713,38 +757,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const checking = waiting && step?.marks !== undefined && !state.right;
   const stageSteps = stage === undefined ? 0 : stage.last - stage.first + 1;
   const lastOfStage = stage !== undefined && at === stage.last;
-  const primary: "walk.home" | "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = done
-    ? "walk.home"
-    : checking
-      ? "walk.check"
-      : phase === "walk" && stage?.key === "box" && step?.fork !== undefined
-        ? "walk.to-box"
-        : phase === "walk" && stage?.key === "key" && !lastOfStage
-          ? "walk.next-step"
-          : "walk.next";
+  const primary: "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = checking
+    ? "walk.check"
+    : phase === "walk" && stage?.key === "box" && step?.fork !== undefined
+      ? "walk.to-box"
+      : phase === "walk" && stage?.key === "key" && !lastOfStage
+        ? "walk.next-step"
+        : "walk.next";
   const primaryOff = pending || (checking ? paper?.stop !== at : !stepDone);
   const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
   const role = step?.role;
 
   return (
-    <Screen
-      title={lesson.title}
-      heading={
-        <span className="nt-top-title" {...lang}>
-          {lesson.title}
-        </span>
-      }
-      layout="task"
-      bar={{
-        back: <IconButton value="back" caption="lesson.leave" onClick={leave} />,
-        under: bar,
-        end: (
-          <div className="nt-top-end">
-            <LearnerMenu />
-          </div>
-        ),
-      }}
-    >
+    <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
       <div className="nt-task nt-task-paper nt-walk" data-beside="panel" data-phase={phase}>
         <div className="nt-task-work">
           {phase === "walk" && stop?.kind === "step" ? (
@@ -783,40 +808,16 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   language={language}
                   media={media}
                 />
-              ) : done ? (
-                <WalkEnd
-                  lesson={lesson}
-                  stages={stages}
-                  technique={technique}
-                  box={box}
-                  module={manifest?.title}
-                  kind={kind}
-                  memo={catalogs.memo}
-                  language={language}
-                  media={media}
-                />
               ) : null}
             </div>
           )}
         </div>
       </div>
-      <div className="nt-task-foot" data-beside="panel">
-        <p role="status" className="nt-error">
-          {unsaved ? words.text("task.not-saved") : ""}
-        </p>
-        <p role="status" className="nt-hint">
-          {note ?? ""}
-        </p>
-        {failure === undefined ? null : (
-          <p role="alert" className="nt-error">
-            {failureText(failure, words)}
-          </p>
-        )}
-      </div>
+      {foot("panel")}
       <TutorPanel
         kit={{ voicing: { language } }}
         status={words.text("walk.leads", {
-          stage: done ? words.text("lesson.complete") : stageName,
+          stage: stageName,
         })}
         above={
           phase === "walk" && role !== undefined && stage !== undefined ? (

@@ -279,7 +279,8 @@ h2 {
   line-height: 1.25;
 }
 /* A screen's heading takes the focus to be read, not pressed: no ring, whatever the browser decides. */
-h1[tabindex="-1"]:focus {
+h1[tabindex="-1"]:focus,
+h2.nt-walk-end-title:focus {
   outline: none;
 }
 
@@ -12853,31 +12854,220 @@ button.nt-walk-primary[aria-disabled="true"] {
   flex: 1;
   min-inline-size: 0;
 }
-.nt-walk-end h2 {
-  margin: 0.875rem 0 0;
-  font-size: 1.875rem;
+/*
+ * The end of a lesson by stages, the mockup's `signs-end`: over the whole screen under the top bar,
+ * the sky of the way in, its foot an arc, with "Lesson complete" and the stages ticked; the
+ * technique's card rising out of the box, tilted, the box's lid behind it and its front over its
+ * foot, with what the technique does; and Back to Home. Each size runs along a line from the
+ * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes.
+ */
+main.nt-task-screen:has(> .nt-walk-end) {
+  position: relative;
+}
+main.nt-task-screen:has(> .nt-walk-end) > :is(.nt-top, .nt-task-foot) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+main.nt-task-screen:has(> .nt-walk-end) > :is(.nt-top, .nt-task-foot) > * {
+  pointer-events: auto;
+}
+/*
+ * The top bar on the sky is the way in's dark glass, white on it. The pop-over of the stages opens
+ * inside the pill and keeps the light glass's dark words: the white is set neither on it nor on what
+ * holds it, from which it would inherit.
+ */
+main.nt-task-screen:has(> .nt-walk-end) .nt-top-pill.nt-glass {
+  background: var(--nt-sky-pill);
+  color: var(--nt-on-fill);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+main.nt-task-screen:has(> .nt-walk-end)
+  .nt-top-pill.nt-glass
+  :not(:has(dialog.nt-pop), dialog.nt-pop, dialog.nt-pop *) {
+  --nt-text: var(--nt-on-fill);
+  --nt-accent-text: var(--nt-sky-link);
+}
+.nt-walk-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 5rem;
+  overflow: hidden auto;
+  background-color: var(--nt-card);
+  background-image: radial-gradient(circle, #c7c7cc 1.1px, rgba(199, 199, 204, 0) 1.4px);
+  background-size: 26px 26px;
+}
+.nt-walk-end-sky {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: -2.5rem;
+  block-size: clamp(30rem, 460.6px + 4.975vw, 32.5rem);
+  border-radius:
+    0 0 50% 50% / 0 0 clamp(60px, 45.45px + 3.731vw, 90px) clamp(60px, 45.45px + 3.731vw, 90px);
+  background-color: var(--nt-sky);
+  background-image:
+    radial-gradient(circle at 20% 30%, #5b5fe0 0, rgba(91, 95, 224, 0) 40%),
+    radial-gradient(circle at 85% 40%, #0a6bd6 0, rgba(10, 107, 214, 0) 36%),
+    radial-gradient(circle at 6% 110%, #b8325a 0, rgba(184, 50, 90, 0) 40%),
+    radial-gradient(circle at 60% 120%, #e0901e 0, rgba(224, 144, 30, 0) 46%);
+}
+.nt-walk-end-stars {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: #ffffff;
+}
+.nt-walk-end-title {
+  position: relative;
+  margin: 0;
+  color: var(--nt-on-fill);
+  font-size: clamp(2rem, 26.18px + 1.4925vw, 2.75rem);
+  line-height: clamp(2.5rem, 34.18px + 1.4925vw, 3.25rem);
   letter-spacing: -0.0375rem;
+  text-align: center;
+}
+.nt-walk-end-stages {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: clamp(0.75rem, 10.06px + 0.4975vw, 1rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-walk-end-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 1.875rem;
+  padding: 0 0.75rem;
+  border-radius: 0.9375rem;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
 }
 .nt-walk-end-tick {
   display: flex;
+  color: var(--nt-sky-correct);
+}
+/* The box: its card, its lid and the glow behind them in a stacking of its own, the front over the card's foot. */
+.nt-walk-end-box {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
+  margin-block-start: clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
+}
+.nt-walk-end-box::before {
+  position: absolute;
+  inset-block-start: clamp(-2.375rem, -23.15px - 1.244vw, -1.75rem);
+  inset-inline-start: 50%;
+  z-index: -1;
+  inline-size: clamp(20rem, 281.2px + 9.95vw, 25rem);
+  block-size: clamp(13.75rem, 200.6px + 4.975vw, 16.25rem);
   border-radius: 50%;
-  background: #e3f5e8;
-  color: #248a3d;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.55), rgba(255, 214, 120, 0));
+  transform: translateX(-50%);
+  content: "";
 }
-.nt-walk-end-sub {
-  margin: 0.25rem 0 0;
-  color: var(--nt-text-muted);
+.nt-walk-end-card {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: clamp(18.75rem, 261.2px + 9.95vw, 23.75rem);
+  max-inline-size: 100%;
+  padding: clamp(0.75rem, 11.03px + 0.2488vw, 0.875rem)
+    clamp(0.8125rem, 12.03px + 0.2488vw, 0.9375rem);
+  border-radius: 1.125rem;
+  background: #ffffff;
+  box-shadow: 0 18px 40px rgba(20, 10, 60, 0.35);
+  transform: rotate(-2deg);
 }
-.nt-walk-end-buttons {
+.nt-walk-end-card-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.625rem;
-  margin-block-start: 1.125rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: clamp(1.0625rem, 16.03px + 0.2488vw, 1.1875rem);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.5rem;
 }
+.nt-walk-end-new {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.625rem;
+  background: #f1ebfd;
+  color: #5b2fb0;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-technique-pic.nt-walk-end-pic {
+  inline-size: 100%;
+  margin-block-start: 0.625rem;
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+.nt-walk-end-front {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  inline-size: clamp(21.25rem, 281.8px + 14.925vw, 28.75rem);
+  max-inline-size: 100%;
+  min-block-size: clamp(9.375rem, 146.1px + 0.995vw, 9.875rem);
+  margin-block-start: clamp(-1.125rem, -20.91px + 0.7463vw, -0.75rem);
+  padding: clamp(1.125rem, 16.06px + 0.4975vw, 1.375rem) clamp(1.25rem, 16.12px + 0.995vw, 1.75rem);
+  border-radius: 0.625rem 0.625rem 1.75rem 1.75rem;
+  background: linear-gradient(180deg, #7c4ddf, #5b2fb0);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 20px 40px rgba(60, 20, 140, 0.35);
+  color: var(--nt-on-fill);
+  text-align: center;
+}
+/* The lid, behind the card, leaning from its right end. */
+.nt-walk-end-front::before {
+  position: absolute;
+  inset-block-start: -2.25rem;
+  inset-inline: 0;
+  z-index: -1;
+  block-size: clamp(2.25rem, 32.12px + 0.995vw, 2.75rem);
+  border-radius: 0.875rem;
+  background: linear-gradient(180deg, #6d44c9, #4b2596);
+  box-shadow: 0 8px 20px rgba(30, 10, 80, 0.35);
+  transform: rotate(-7deg);
+  transform-origin: 100% 100%;
+  content: "";
+}
+.nt-walk-end-front-text {
+  margin: 0;
+  font-size: clamp(0.875rem, 13.51px + 0.1244vw, 0.9375rem);
+  line-height: 1.35;
+}
+.nt-walk-end-front-title {
+  margin: 0;
+  font-size: clamp(1.125rem, 17.03px + 0.2488vw, 1.25rem);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.5rem;
+}
+button.nt-walk-end-home {
+  position: relative;
+  flex: none;
+  inline-size: clamp(17.5rem, 395.83px - 9.701vw, 22.375rem);
+  max-inline-size: 100%;
+  margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
+  border-radius: 1.625rem;
+  box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
+}
+/* The buttons of the pop-overs of the techniques and the grown-up. */
 button.nt-walk-end-button {
   min-block-size: 2.75rem;
   padding: 0 1rem;
@@ -12886,32 +13076,6 @@ button.nt-walk-end-button {
   color: var(--nt-text);
   font-size: 0.875rem;
   font-weight: var(--nt-weight-medium);
-}
-.nt-walk-end-stages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 1.75rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-walk-end-stages > li {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-  block-size: 1.75rem;
-  padding: 0 0.625rem;
-  border-radius: 0.875rem;
-  background: #f5f5f7;
-  color: #3a3a3c;
-  font-size: 0.8125rem;
-  font-weight: var(--nt-weight-medium);
-}
-.nt-walk-end-box {
-  margin: 1rem 0 0;
-  padding: 0.75rem 0.875rem;
-  border-radius: 0.875rem;
-  background: #f7f2fe;
 }
 .nt-pop-walk-head {
   display: flex;

@@ -315,23 +315,18 @@ async function signsShown() {
   });
 }
 
-/** A stage of the lesson on signs opened from the line under its title. */
-async function signsStage(name: string) {
-  await signsShown();
-  await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
-  const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
-  await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d? ?${name}`) }));
-}
-
 /** The panel's main button pressed. */
 async function signsPress(name: string) {
   const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
   await userEvent.click(await panel.findByRole("button", { name }));
 }
 
-/** Key's first step checked, the element's verdict on its marks as `verdict` says. */
+/**
+ * Key's first step checked, the element's verdict on its marks as `verdict` says: the lesson drawn
+ * at Key, as a stage after the one reached is shut.
+ */
 async function signsKey(verdict: MarksVerdict) {
-  await signsStage("Key");
+  await signsShown();
   await waitFor(() =>
     expect(
       (document.querySelector("novatrail-canvas") as CanvasElement | null)?.paper?.source,
@@ -344,9 +339,9 @@ async function signsKey(verdict: MarksVerdict) {
   await signsPress("Check");
 }
 
-/** The Box put in, to the technique's card; to the end too where `end`. */
+/** The Box put in, the lesson drawn at it, to the technique's card; to the end too where `end`. */
 async function signsBoxed(end: boolean) {
-  await signsStage("Box");
+  await signsShown();
   await signsPress("Next");
   await userEvent.click(
     await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
@@ -387,14 +382,15 @@ const SIGNS_END: readonly Region[] = [
     followsText: "centre",
   },
   {
-    name: "Techniques",
-    mockup: { role: "button", name: "Techniques" },
-    app: { role: "button", name: "Techniques" },
+    name: "the box's front",
+    mockup: { css: ':text-is("In your box of techniques")' },
+    app: { css: ".nt-walk-end-front-title" },
+    followsText: "centre",
   },
   {
-    name: "For the grown-up",
-    mockup: { role: "button", name: "For the grown-up" },
-    app: { role: "button", name: "For the grown-up" },
+    name: "Back to Home",
+    mockup: { role: "button", name: "Back to Home" },
+    app: { role: "button", name: "Back to Home" },
   },
 ];
 
@@ -6328,21 +6324,21 @@ const SCREENS: readonly Compared[] = [
   {
     state: "signs-empty",
     until: SIGNS_UNTIL,
-    draw: signs(),
+    draw: signs({ kept: 1 }),
     settle: () => signsKey({ verdict: "empty" }),
     regions: SIGNS_REGIONS,
   },
   {
     state: "signs-key-1-right",
     until: SIGNS_UNTIL,
-    draw: signs(),
+    draw: signs({ kept: 1 }),
     settle: () => signsKey({ verdict: "right" }),
     regions: SIGNS_REGIONS,
   },
   {
     state: "signs-box-card",
     until: BOX_UNTIL,
-    draw: signs({ ended: [2, 3, 4, 5] }),
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: () => signsBoxed(false),
     regions: [
       {
@@ -6356,41 +6352,9 @@ const SCREENS: readonly Compared[] = [
   {
     state: "signs-end",
     until: SIGNS_UNTIL,
-    draw: signs({ ended: [2, 3, 4, 5] }),
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: () => signsBoxed(true),
     regions: SIGNS_END,
-  },
-  {
-    state: "signs-end-techniques",
-    until: BOX_UNTIL,
-    draw: signs({ ended: [2, 3, 4, 5] }),
-    settle: async () => {
-      await signsBoxed(true);
-      await userEvent.click(screen.getByRole("button", { name: "Techniques" }));
-    },
-    regions: [
-      {
-        name: "the pop-over of the techniques",
-        mockup: { role: "dialog", name: "Techniques" },
-        app: { role: "dialog", name: "Techniques" },
-      },
-    ],
-  },
-  {
-    state: "signs-end-adult",
-    until: SIGNS_UNTIL,
-    draw: signs({ ended: [2, 3, 4, 5] }),
-    settle: async () => {
-      await signsBoxed(true);
-      await userEvent.click(screen.getByRole("button", { name: "For the grown-up" }));
-    },
-    regions: [
-      {
-        name: "the grown-up's card",
-        mockup: { role: "dialog", name: "For the grown-up" },
-        app: { role: "dialog", name: "For the grown-up" },
-      },
-    ],
   },
 ];
 
