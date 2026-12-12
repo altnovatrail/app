@@ -36,7 +36,7 @@ import { ICONS, VALUES } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { LESSON, navigate, SUBJECTS } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
-import { listFormat } from "../i18n/intl.ts";
+import { listFormat, percentText } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key, Words } from "../i18n/words.ts";
 import { useLessons } from "../lesson/LessonContext.tsx";
@@ -60,6 +60,7 @@ import {
   type DotTier,
   judged,
   MARKS,
+  ringShare,
   type SkillCounts,
   type SkillDot,
   STATES,
@@ -953,8 +954,11 @@ function TasksRing({ tasks, scope }: NonNullable<ReturnType<typeof tileTasksOf>>
 }
 
 /**
- * A tile's ring, "3/30", an arc of the share done, with its words beside it: the line that names
- * the ring and the one under it.
+ * A tile's ring, an arc of the share done in the tile's colour, with its words beside it: the line
+ * that names the count and the one under it. Inside the ring stands the share in whole percent,
+ * never the count, which the line already says and which outgrows the ring past four characters,
+ * and once all is done a tick; the words say it all, so the ring is hidden from assistive
+ * technology.
  */
 function WayRing({
   done,
@@ -967,19 +971,14 @@ function WayRing({
   readonly line: string;
   readonly sub: string;
 }) {
+  const { language } = useLanguage();
   // The circumference of the ring's radius of 15 in its box of 36.
   const round = 2 * Math.PI * 15;
-  const arc = all === 0 ? 0 : (done / all) * round;
-  const text = `${done}/${all}`;
+  const share = ringShare(done, all);
+  const arc = (share / 100) * round;
   return (
     <div className="nt-way-prog">
-      <span
-        className="nt-lesson-ring"
-        role="img"
-        aria-label={line}
-        // Past four characters the count no longer fits the ring at its own size.
-        data-small={text.length > 4 ? "true" : undefined}
-      >
+      <span className="nt-lesson-ring" aria-hidden="true">
         <svg className="nt-lesson-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
           <circle className="nt-lesson-ring-track" cx="18" cy="18" r="15" />
           {arc > 0 ? (
@@ -993,7 +992,13 @@ function WayRing({
             />
           ) : null}
         </svg>
-        <b aria-hidden="true">{text}</b>
+        {share === 100 ? (
+          <span className="nt-lesson-ring-tick">
+            <Icon value="ticked" />
+          </span>
+        ) : (
+          <b>{percentText(language, share)}</b>
+        )}
       </span>
       <span className="nt-way-prog-words">
         <strong>{line}</strong>

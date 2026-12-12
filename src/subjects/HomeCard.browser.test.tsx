@@ -2,7 +2,8 @@
 // square for each skill, and its two ways in — the tile of its lesson, the choice of what its squares
 // show where its lesson has them, and the tile of its
 // tasks, with Solve, the ring of the tasks solved of the learner's own skill or of the whole
-// module, and the choice of their skill: the
+// module — its share in percent, a tick once all are, never the count its words say —, and the
+// choice of their skill: the
 // tutor's, the skills suggested and each tier's, a locked one shut, and the learner's own, given
 // back by the tutor's in the pick. A module with no lessons, a course grade too, has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
@@ -83,6 +84,11 @@ const MATH: ModuleCard = {
   picks: PICKS,
   lesson: LESSON,
 };
+
+/** The ring of a tile: hidden from assistive technology, so found by its class. */
+function ringOf(tile: HTMLElement): HTMLElement {
+  return tile.querySelector(".nt-lesson-ring") as HTMLElement;
+}
 
 function card(
   value: ModuleCard,
@@ -310,10 +316,13 @@ describe("a module's card on Home", () => {
     const lesson = within(article).getByRole("region", { name: "Lesson" });
     expect(within(lesson).getByText("Lesson · Next")).toBeVisible();
     expect(within(lesson).getByRole("button", { name: "Continue" })).toBeEnabled();
-    // The ring of the lessons passed, named by its words, and the step of this lesson's open run.
-    const ring = within(lesson).getByRole("img", { name: "3 of 30 lessons passed" });
-    expect(ring).toHaveTextContent("3/30");
+    // The ring of the lessons passed, its share, hidden: its words say how many; and the step of
+    // this lesson's open run.
+    const ring = ringOf(lesson);
+    expect(ring).toHaveAttribute("aria-hidden", "true");
+    expect(ring).toHaveTextContent("10%");
     expect(ring.querySelector(".nt-lesson-ring-arc")).not.toBeNull();
+    expect(within(lesson).getByText("3 of 30 lessons passed")).toBeVisible();
     expect(within(lesson).getByText("This lesson: step 2 of 5")).toBeVisible();
     expect(within(lesson).getByText("All lessons")).toBeVisible();
     await userEvent.click(
@@ -370,8 +379,10 @@ describe("a module's card on Home", () => {
       ...MATH,
       lesson: { ...LESSON, open: false, step: 1, passed: 0, lessons: 30 },
     });
-    const ring = within(article).getByRole("img", { name: "0 of 30 lessons passed" });
+    const ring = ringOf(within(article).getByRole("region", { name: "Lesson" }));
+    expect(ring).toHaveTextContent("0%");
     expect(ring.querySelector(".nt-lesson-ring-arc")).toBeNull();
+    expect(within(article).getByText("0 of 30 lessons passed")).toBeVisible();
     expect(within(article).getByText("This lesson: 5 steps")).toBeVisible();
     cleanup();
     render(
@@ -382,7 +393,9 @@ describe("a module's card on Home", () => {
         "ru",
       ),
     );
-    expect(screen.getByRole("img", { name: "Пройдено 3 урока из 30" })).toBeVisible();
+    expect(screen.getByText("Пройдено 3 урока из 30")).toBeVisible();
+    // The share as Russian writes it, a space before its sign.
+    expect(ringOf(screen.getByRole("region", { name: "Урок" }))).toHaveTextContent("10 %");
     expect(screen.getByText("Этот урок: шаг 2 из 5")).toBeVisible();
     expect(screen.getByText("Урок · Следующий")).toBeVisible();
     expect(screen.getByText("Все уроки")).toBeVisible();
@@ -487,35 +500,42 @@ describe("a module's card on Home", () => {
     const own = { ...MATH, taskSkill: `${M}/skill/pairs`, tasks: { done: 14, all: 186 } };
     card({ ...own, skillTasks: new Map([["pairs", { done: 2, all: 8 }]]) });
     const tasks = screen.getByRole("region", { name: "Tasks" });
-    const ring = within(tasks).getByRole("img", { name: "2 of 8 tasks solved" });
-    expect(ring).toHaveTextContent("2/8");
-    expect(ring).not.toHaveAttribute("data-small");
-    expect(ring.querySelector(".nt-lesson-ring-arc")).not.toBeNull();
-    // Its track green-tinted on the green tile.
+    const ring = ringOf(tasks);
+    expect(ring).toHaveTextContent("25%");
+    expect(within(tasks).getByText("2 of 8 tasks solved")).toBeVisible();
+    // In the greens of the green tile: its track tinted, its arc Solve's, its share the eyebrow's.
     expect(getComputedStyle(ring.querySelector(".nt-lesson-ring-track") as Element).stroke).toBe(
       "rgb(207, 229, 214)",
     );
+    expect(getComputedStyle(ring.querySelector(".nt-lesson-ring-arc") as Element).stroke).toBe(
+      "rgb(30, 126, 52)",
+    );
+    expect(getComputedStyle(ring.querySelector("b") as Element).color).toBe("rgb(29, 107, 48)");
     expect(within(tasks).getByText("6 left · on this skill alone")).toBeVisible();
     expect(within(tasks).queryByText("Tasks on this skill alone")).toBeNull();
     cleanup();
     card({ ...own, skillTasks: new Map([["pairs", { done: 8, all: 8 }]]) });
-    expect(screen.getByRole("img", { name: "8 of 8 tasks solved" })).toBeVisible();
+    // All solved: a tick in place of the share.
+    expect(screen.getByText("8 of 8 tasks solved")).toBeVisible();
+    const whole = ringOf(screen.getByRole("region", { name: "Tasks" }));
+    expect(whole.querySelector(".nt-lesson-ring-tick svg")).not.toBeNull();
+    expect(whole.querySelector("b")).toBeNull();
     expect(screen.getByText("Every task of the skill solved")).toBeVisible();
     // An own skill with no pool counted keeps its line, the module's count notwithstanding.
     cleanup();
     card({ ...own, skillTasks: new Map() });
     const bare = screen.getByRole("region", { name: "Tasks" });
-    expect(within(bare).queryByRole("img")).toBeNull();
+    expect(ringOf(bare)).toBeNull();
     expect(within(bare).getByText("Tasks on this skill alone")).toBeVisible();
   });
 
-  it("rings the module's tasks solved while the tutor picks, smaller past four characters, and none on the sheet", () => {
+  it("rings the module's tasks solved while the tutor picks, and none on the sheet", () => {
     card({ ...MATH, tasks: { done: 14, all: 186 } });
     const tasks = screen.getByRole("region", { name: "Tasks" });
-    const ring = within(tasks).getByRole("img", { name: "14 of 186 tasks solved" });
-    expect(ring).toHaveTextContent("14/186");
-    expect(ring).toHaveAttribute("data-small", "true");
-    expect(getComputedStyle(ring.querySelector("b") as Element).fontSize).toBe("9px");
+    const ring = ringOf(tasks);
+    expect(ring).toHaveTextContent("7%");
+    expect(getComputedStyle(ring.querySelector("b") as Element).fontSize).toBe("11px");
+    expect(within(tasks).getByText("14 of 186 tasks solved")).toBeVisible();
     expect(within(tasks).getByText("In the whole module · as the work goes")).toBeVisible();
     expect(within(tasks).queryByText("As the work goes, by your progress")).toBeNull();
     cleanup();
@@ -525,8 +545,26 @@ describe("a module's card on Home", () => {
     cleanup();
     card({ ...MATH, sheet: true, sheetSolved: [true, false], tasks: { done: 1, all: 2 } });
     const sheet = screen.getByRole("region", { name: "Tasks" });
-    expect(within(sheet).queryByRole("img")).toBeNull();
+    expect(ringOf(sheet)).toBeNull();
     expect(within(sheet).getByText("Solved 1 of 2 · next, task 2")).toBeVisible();
+  });
+
+  it("keeps a long count out of the ring: 118 of 650 its words alone, its share inside the hole", () => {
+    card({ ...MATH, tasks: { done: 118, all: 650 } });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    expect(within(tasks).getByText("118 of 650 tasks solved")).toBeVisible();
+    const ring = ringOf(tasks);
+    expect(ring).toHaveTextContent("18%");
+    expect(ring).not.toHaveTextContent("650");
+    // The share's letters inside the ring's hole, 26 of its 36 across.
+    const letters = document.createRange();
+    letters.selectNodeContents(ring.querySelector("b") as Element);
+    const box = ring.getBoundingClientRect();
+    const hole = (box.width * 26) / 36;
+    const at = letters.getBoundingClientRect();
+    expect(at.width).toBeLessThanOrEqual(hole);
+    expect(at.left).toBeGreaterThanOrEqual(box.left + (box.width - hole) / 2);
+    expect(at.right).toBeLessThanOrEqual(box.right - (box.width - hole) / 2);
   });
 
   it("says the tasks solved in Russian, by the forms of the number", () => {
@@ -541,16 +579,16 @@ describe("a module's card on Home", () => {
       skillTasks: new Map([["pairs", { done, all: 8 }]]),
     });
     let tile = say(own(1));
-    expect(within(tile).getByRole("img", { name: "Решена 1 задача из 8" })).toBeVisible();
+    expect(within(tile).getByText("Решена 1 задача из 8")).toBeVisible();
     expect(within(tile).getByText("Осталось 7 · только на этот навык")).toBeVisible();
     tile = say(own(2));
-    expect(within(tile).getByRole("img", { name: "Решено 2 задачи из 8" })).toBeVisible();
+    expect(within(tile).getByText("Решено 2 задачи из 8")).toBeVisible();
     tile = say(own(7));
     expect(within(tile).getByText("Осталась 1 · только на этот навык")).toBeVisible();
     tile = say(own(8));
     expect(within(tile).getByText("Все задачи навыка решены")).toBeVisible();
     tile = say({ ...MATH, tasks: { done: 14, all: 186 } });
-    expect(within(tile).getByRole("img", { name: "Решено 14 задач из 186" })).toBeVisible();
+    expect(within(tile).getByText("Решено 14 задач из 186")).toBeVisible();
     expect(within(tile).getByText("Во всём модуле · по ходу работы")).toBeVisible();
     tile = say({ ...MATH, tasks: { done: 186, all: 186 } });
     expect(within(tile).getByText("Все задачи модуля решены")).toBeVisible();

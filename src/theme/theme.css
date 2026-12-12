@@ -3003,8 +3003,9 @@ div.nt-way-row {
 /*
  * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
  * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
- * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one. The
- * tile of tasks has the same ring of the tasks solved, its track green-tinted on the green tile.
+ * the tile's blue, its Continue's, from the top, the share in whole percent inside in the blue of
+ * its eyebrow, a tick in the arc's blue once all are passed —, beside how many are passed and the
+ * step of this one. The tile of tasks has the same ring of the tasks solved, in its greens.
  */
 .nt-way-all {
   align-self: center;
@@ -3040,8 +3041,11 @@ div.nt-way-row {
   stroke: #cfe5d6;
 }
 .nt-lesson-ring-arc {
-  stroke: #2c2c2e;
+  stroke: var(--nt-accent);
   stroke-linecap: round;
+}
+.nt-way[data-mode="tasks"] .nt-lesson-ring-arc {
+  stroke: var(--nt-tasks);
 }
 .nt-lesson-ring b {
   position: absolute;
@@ -3049,14 +3053,26 @@ div.nt-way-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--nt-text);
+  color: #0058b8;
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
 }
-/* A count longer than "3/30" fits the ring only smaller. */
-.nt-lesson-ring[data-small="true"] b {
-  font-size: 0.5625rem;
+.nt-way[data-mode="tasks"] .nt-lesson-ring b {
+  color: var(--nt-tasks-text);
+}
+.nt-lesson-ring-tick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nt-accent);
+  font-size: 1.125rem;
+}
+.nt-way[data-mode="tasks"] .nt-lesson-ring-tick {
+  color: var(--nt-tasks);
 }
 .nt-way-prog-words {
   display: flex;
@@ -3077,7 +3093,8 @@ div.nt-way-row {
   .nt-way[data-mode="tasks"] .nt-lesson-ring-track {
     stroke: GrayText;
   }
-  .nt-lesson-ring-arc {
+  .nt-lesson-ring-arc,
+  .nt-way[data-mode="tasks"] .nt-lesson-ring-arc {
     stroke: CanvasText;
   }
 }

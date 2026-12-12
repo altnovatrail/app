@@ -112,6 +112,16 @@ export function tileTasksOf(
   return tasks === undefined ? undefined : { tasks, scope: "skill" };
 }
 
+/**
+ * The share of a ring in whole percent, rounded down: 100 only once all is done, and at least 1
+ * once any is, so that a start shows and the end is never claimed early.
+ */
+export function ringShare(done: number, all: number): number {
+  if (all <= 0 || done <= 0) return 0;
+  if (done >= all) return 100;
+  return Math.max(1, Math.floor((done * 100) / all));
+}
+
 /** A tier of a module's skills as its card groups their cells: its number and name, and its skills. */
 export interface DotTier {
   /** Its number from 1; none for the skills without a tier. */
