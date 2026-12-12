@@ -60,7 +60,7 @@ describe("tarFiles", () => {
 describe("deploymentPart", () => {
   it("holds the part of the release file, by its paths within the part", () => {
     const part = deploymentPart();
-    expect(partText(part, "VERSION")).toBe("1\n");
+    expect(partText(part, "VERSION")).toBe("2\n");
     expect(part.has("schemas/deployment.schema.json")).toBe(true);
     expect(() => partText(part, "nothing")).toThrow(`${DEPLOYMENT_ARCHIVE} holds no nothing`);
   });
