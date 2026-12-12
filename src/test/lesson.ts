@@ -230,7 +230,7 @@ export const SIGNS: open.Lesson = {
                 },
                 {
                   id: "choices",
-                  label: "Which one is a Bip?",
+                  label: "A to E",
                   cards: [
                     {
                       id: "A",
@@ -837,6 +837,7 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "cross_out",
+                tap_on: ["cards"],
                 places: [
                   {
                     place: "horns",
@@ -923,6 +924,7 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "cross_out",
+                tap_on: ["cards"],
                 places: [
                   {
                     place: "horns",
@@ -1018,6 +1020,7 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "tick",
+                tap_on: ["col:horns", "col:no-hat"],
                 others: "ignored",
                 places: [
                   {
@@ -1149,6 +1152,7 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "loop",
+                tap_on: ["cards"],
                 places: [
                   {
                     place: "A",
@@ -1457,7 +1461,7 @@ export const SIGNS: open.Lesson = {
                 },
                 {
                   id: "choices",
-                  label: "Which one is a Bip?",
+                  label: "A to E",
                   cards: [
                     {
                       id: "A",
@@ -1568,9 +1572,9 @@ export const SIGNS: open.Lesson = {
                   text: "These are Bips. These are not Bips. Which one is a Bip?",
                 },
               ],
-              instruction: "Tap every one that is not a Bip. The one that is left is the Bip.",
+              instruction: "Find the Bip: tap away the others, one by one.",
               lines: [
-                "Bips again! Now check every sign: tap the ones that are not Bips, and they go. Who is left?",
+                "Bips again! Find the Bip: check every sign, and tap away the others, one by one. Who is left?",
               ],
               leading_question: "What do all three Bips have? Check those signs on A, then on B…",
               praise: "Yes! C has stripes and two eyes — like every Bip.",
@@ -1586,6 +1590,7 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "cross_out",
+                tap_on: ["choices"],
                 places: [
                   {
                     place: "A",
@@ -1617,31 +1622,6 @@ export const SIGNS: open.Lesson = {
                     text: "C has stripes and two eyes — like every Bip. Is it out?",
                   },
                   {
-                    place: "b1",
-                    mark: "cross_out",
-                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
-                  },
-                  {
-                    place: "b2",
-                    mark: "cross_out",
-                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
-                  },
-                  {
-                    place: "b3",
-                    mark: "cross_out",
-                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
-                  },
-                  {
-                    place: "n1",
-                    mark: "cross_out",
-                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
-                  },
-                  {
-                    place: "n2",
-                    mark: "cross_out",
-                    text: "The Bips and the not-Bips up top are the clue. Tap only the cards below.",
-                  },
-                  {
                     place: "A",
                     mark: "none",
                     text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
@@ -1662,7 +1642,7 @@ export const SIGNS: open.Lesson = {
                     text: "One that is not a Bip is still there. What do all three Bips have? Check each sign on each card.",
                   },
                 ],
-                otherwise: "Tap every one that is not a Bip. Check each sign on each card.",
+                otherwise: "Find the Bip: tap away the others. Check each sign on each card.",
               },
             },
             {

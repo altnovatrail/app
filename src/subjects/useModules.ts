@@ -32,7 +32,9 @@ const keyOf = (module: ModuleRef) => `${module.moduleId} ${module.packageDigest}
 
 /**
  * The modules of the profile; the catalog read too where `withCatalog` says so, and the courses
- * where `withCourses` does.
+ * where `withCourses` does. With the courses and no catalog — Home —, the catalog's modules of the
+ * courses' grades not connected are read too, for their icons in the list of grades, and a catalog
+ * that does not come leaves them out rather than failing the screen.
  */
 export function useModules(profileId: string, withCatalog: boolean, withCourses = false) {
   const api = useApi();
@@ -50,13 +52,28 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
     setRead({ status: "loading" });
     void Promise.all([
       api.module.listConnectedModules({ profileId }),
-      withCatalog ? api.module.listCatalog({ profileId }) : { modules: [] },
+      withCatalog
+        ? api.module.listCatalog({ profileId })
+        : withCourses
+          ? api.module.listCatalog({ profileId }).catch(() => ({ modules: [] }))
+          : { modules: [] },
       // A course only joins cards the other lists give: with no courses, each module is its own.
       withCourses
         ? api.module.listCourses({ profileId }).catch(() => ({ courses: [] }))
         : { courses: [] },
     ])
-      .then(async ([own, catalog, courses]) => {
+      .then(async ([own, listed, courses]) => {
+        const mine = new Set(own.modules.map((module) => module.moduleId));
+        const grades = new Set(
+          courses.courses.flatMap((course) => course.grades.map((grade) => grade.moduleId)),
+        );
+        const catalog = withCatalog
+          ? listed
+          : {
+              modules: listed.modules.filter(
+                (module) => grades.has(module.moduleId) && !mine.has(module.moduleId),
+              ),
+            };
         // One card for a module in both lists: its manifest is read once.
         const all = new Map<string, ModuleRef>();
         // The connected list's own, which says whether the module is solved on the sheet.
@@ -151,7 +168,9 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
   const own = useSequential(views, done ? read.connected : undefined);
   // The states of the skills, on Home's cards and on the connected cards of Subjects.
   const connected = useSkillCounts(api, views, profileId, own);
-  const catalog = useSequential(views, done ? read.catalog : undefined);
+  const sequential = useSequential(views, done && withCatalog ? read.catalog : undefined);
+  // Home's grades not connected show their icons alone: their graphs are not read.
+  const catalog = withCatalog ? sequential : done ? read.catalog : undefined;
   return {
     failed: read.status === "failed" ? read.failure : undefined,
     connected,

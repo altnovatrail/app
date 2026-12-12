@@ -13,8 +13,7 @@ import { type Kind, kindOf } from "./audience.ts";
 import { ConnectGrade } from "./ConnectGrade.tsx";
 import { type CourseCard, type GradeCard, gradeSpan } from "./courses.ts";
 import { masteredOf, SkillDots } from "./HomeCard.tsx";
-import { iconLook } from "./icons.ts";
-import { IconGlyph, iconStyle } from "./ModuleTile.tsx";
+import { GradeSign } from "./ModuleTile.tsx";
 import type { ModuleCard } from "./modules.ts";
 import { openModulePage } from "./pageRoute.ts";
 import { judged } from "./states.ts";
@@ -91,25 +90,15 @@ export function GradeTile({
         ? ""
         : words.text("subjects.skill-total", { count: list.count });
   const tagline = card?.about?.tagline;
-  const look = iconLook(card?.icon);
   return (
     <li className="nt-grade">
       <div className="nt-grade-top">
-        {look === undefined ? (
-          <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
-            {grade.grade}
-          </span>
-        ) : (
-          <span
-            className="nt-course-num"
-            data-off={String(!grade.connected)}
-            data-icon=""
-            aria-hidden="true"
-            style={iconStyle(look)}
-          >
-            <IconGlyph look={look} />
-          </span>
-        )}
+        <GradeSign
+          className="nt-course-num"
+          grade={grade.grade}
+          icon={card?.icon}
+          off={!grade.connected}
+        />
         <span className="nt-grade-words">
           <span id={id} className="nt-grade-name">
             {words.text("subjects.grade", { grade: grade.grade })}

@@ -93,6 +93,7 @@ describe("a lesson that goes by stages", () => {
     expect(panel().getByText("Notice")).toBeVisible();
     // Step 1 is drawn: no tap puts a mark on a card.
     expect((canvas() as CanvasElement).tapMark).toBeUndefined();
+    expect((canvas() as CanvasElement).tapOn).toBeUndefined();
     // Moving on keeps the words the step expects marked under the marker, and takes its strokes on
     // words off, before the next step is laid; an element that cannot keep them stops nothing.
     const keep = vi.spyOn(canvas() as CanvasElement, "keepStep").mockImplementation(() => {
@@ -101,8 +102,9 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    // Step 2 sifts the cards by taps.
+    // Step 2 sifts the cards by taps, its group's cards alone.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["cards"]);
     // Its marks are on the cards: without the widget the step goes on.
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
@@ -114,6 +116,7 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 4 of 4")).toBeVisible();
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["col:horns", "col:no-hat"]);
   });
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
@@ -174,8 +177,9 @@ describe("a lesson that goes by stages", () => {
     const { asked, endedRuns } = await renderWalk({ ended: [2, 3, 4, 5] });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await stage("Box");
-    // The Box sifts the cards by taps, as Key does.
+    // The Box sifts the cards by taps, as Key does: those under A to E, never the Bips over them.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["choices"]);
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));

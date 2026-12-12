@@ -417,10 +417,10 @@ describe("the way in", () => {
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
     // Each request of the way in, then the learner's home, in no order of their own — the bell's
-    // texts, the share of the quota for the ring of the frame's bar, the modules connected and the
-    // courses —, and no other: the account the bell tells the goal's ends of is the one the way in
-    // read last, the catalog is Subjects', the choice of the learner reads no text, and
-    // CheckPackages has no package to ask about.
+    // texts, the share of the quota for the ring of the frame's bar, the modules connected, the
+    // courses and the catalog, for the icons of a course's grades not connected —, and no other: the
+    // account the bell tells the goal's ends of is the one the way in read last, the choice of the
+    // learner reads no text, and CheckPackages has no package to ask about.
     expect(asked.slice(0, 7)).toEqual([
       "GetAccount",
       "GetLegalTexts",
@@ -433,6 +433,7 @@ describe("the way in", () => {
     expect(asked.slice(7).sort()).toEqual([
       "GetLegalTexts",
       "GetQuota",
+      "ListCatalog",
       "ListConnectedModules",
       "ListCourses",
     ]);

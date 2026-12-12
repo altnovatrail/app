@@ -19,6 +19,7 @@
 // mastered, and those not, which lead to Subjects —, the mark Evolving of a course AI runs says
 // what that means, and the line counts the grade's mastered skills, those to review among them,
 // and how many more grades are connected.
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import {
   type ReactNode,
   type RefCallback,
@@ -47,7 +48,7 @@ import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { lessonsRoute } from "./LessonsScreen.tsx";
 import { lessonsOpen as lessonsOpenNow } from "./lessonsOpen.ts";
-import { ModuleTile } from "./ModuleTile.tsx";
+import { GradeSign, ModuleTile } from "./ModuleTile.tsx";
 import type { LessonSquare, LessonTile, ModuleCard } from "./modules.ts";
 import {
   Cell,
@@ -1224,8 +1225,8 @@ export interface CourseFrame {
   readonly grade: number;
   /** The grades connected, each with its module's card, from the lowest. */
   readonly connected: readonly { readonly grade: number; readonly card: ModuleCard }[];
-  /** The grades not connected, from the lowest: Subjects connects them. */
-  readonly offered: readonly number[];
+  /** The grades not connected, from the lowest, each with its module's icon: Subjects connects them. */
+  readonly offered: readonly { readonly grade: number; readonly icon?: open.Icon }[];
   /** The profile's own grade, which its row names. */
   readonly profileGrade?: number;
   /** Another grade chosen to be shown. */
@@ -1293,7 +1294,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
                     if (!shown) frame.onGrade(grade);
                   }}
                 >
-                  <span className="nt-grade-num">{grade}</span>
+                  <GradeSign className="nt-grade-num" grade={grade} icon={card.icon} off={false} />
                   <span className="nt-grade-words">
                     <span className="nt-grade-name">{words.text("subjects.grade", { grade })}</span>
                     {sub === "" ? null : <span className="nt-grade-sub">{sub}</span>}
@@ -1311,7 +1312,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             <>
               <hr className="nt-grades-sep" />
               <div className="nt-grades-list">
-                {frame.offered.map((grade) => (
+                {frame.offered.map(({ grade, icon }) => (
                   <button
                     key={grade}
                     type="button"
@@ -1319,9 +1320,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
                     aria-describedby={linkId}
                     onClick={() => toSubjects(close)}
                   >
-                    <span className="nt-grade-num" data-off="true">
-                      {grade}
-                    </span>
+                    <GradeSign className="nt-grade-num" grade={grade} icon={icon} off />
                     <span className="nt-grade-words">
                       <span className="nt-grade-name">
                         {words.text("subjects.grade", { grade })}

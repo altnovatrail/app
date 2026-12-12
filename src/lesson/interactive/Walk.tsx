@@ -765,8 +765,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   : undefined
               }
               widgetActive={laid && step !== undefined && widgetWaits(step)}
-              // A step of tap sifts the widget's parts by taps, its strokes on them scratch.
+              // A step of tap sifts the widget's parts by taps, its strokes on them scratch; only the
+              // parts its tap_on names take a tap, never a card shown as a clue.
               tapMark={step?.marks?.tap}
+              tapOn={step?.marks?.tap_on}
               onhistorychange={onHistory}
               onwidgetstate={onWidgetState}
               onwidgetfail={onWidgetFail}

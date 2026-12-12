@@ -45,6 +45,40 @@ export function IconGlyph({ look }: { readonly look: IconLook }) {
 }
 
 /**
+ * A grade's sign of a course: its module's icon, or, where it has none, its number — on its tile in
+ * Subjects (`nt-course-num`) and in the list of grades of Home's card (`nt-grade-num`). A grade not
+ * connected draws the icon on white with a dashed edge, both in its colour's ink.
+ */
+export function GradeSign({
+  className,
+  grade,
+  icon,
+  off,
+}: {
+  readonly className: "nt-course-num" | "nt-grade-num";
+  readonly grade: number;
+  readonly icon?: IconCodes | undefined;
+  readonly off: boolean;
+}) {
+  const look = iconLook(icon);
+  return look === undefined ? (
+    <span className={className} data-off={String(off)} aria-hidden="true">
+      {grade}
+    </span>
+  ) : (
+    <span
+      className={className}
+      data-off={String(off)}
+      data-icon=""
+      aria-hidden="true"
+      style={iconStyle(look)}
+    >
+      <IconGlyph look={look} />
+    </span>
+  );
+}
+
+/**
  * A module's or a course's tile: decoration alone, which 1.4.3 excepts, hidden from assistive
  * technology, since the title beside it names the module. Its icon is drawn as an inline SVG; its
  * letter by CSS from `data-glyph`.

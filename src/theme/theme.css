@@ -2193,14 +2193,16 @@ p.nt-pages-kept {
  * a dashed edge in the colour's ink.
  */
 .nt-module-tile[data-icon],
-.nt-course-num[data-icon] {
+.nt-course-num[data-icon],
+.nt-grade-num[data-icon] {
   background: linear-gradient(135deg, var(--nt-icon-from) 0%, var(--nt-icon-to) 100%);
   color: #ffffff;
 }
 .nt-module-tile[data-icon]::before {
   content: none;
 }
-.nt-course-num[data-icon][data-off="true"] {
+.nt-course-num[data-icon][data-off="true"],
+.nt-grade-num[data-icon][data-off="true"] {
   border: 2px dashed var(--nt-icon-ink);
   background: var(--nt-card);
   color: var(--nt-icon-ink);

@@ -91,13 +91,20 @@ const COURSE = {
 
 const LEARNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
 
-function manifest(id: string, title: string, explanation: string, tagline?: string) {
+function manifest(
+  id: string,
+  title: string,
+  explanation: string,
+  tagline?: string,
+  icon?: { glyph: string; colour: string },
+) {
   const json = {
     module_format_version: "0.6",
     id,
     version: "1.0.0",
     title,
     ...(tagline === undefined ? {} : { tagline }),
+    ...(icon === undefined ? {} : { icon }),
     subject: "mathematics",
     audience: { age_categories: ["under_13"], grades: [1, 2, 3, 4, 5, 6] },
     languages: { explanation },
@@ -111,7 +118,10 @@ const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
   [D1]: manifest(MATH, "Number puzzles", "en"),
   [D2]: manifest(PHYSICS, "Физика", "ru"),
   [G1]: manifest(GRADES[0], "Olympiad Maths, grade 1", "en"),
-  [G2]: manifest(GRADES[1], "Olympiad Maths, grade 2", "en", "Even and odd, and simple logic"),
+  [G2]: manifest(GRADES[1], "Olympiad Maths, grade 2", "en", "Even and odd, and simple logic", {
+    glyph: "die",
+    colour: "orange",
+  }),
   [G3]: manifest(GRADES[2], "Olympiad Maths, grade 3", "en"),
 };
 
@@ -505,10 +515,10 @@ describe("Home", () => {
     await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
   });
 
-  it("drops the list of a screen gone before it came, and reads no catalog", async () => {
+  it("drops the list of a screen gone before it came", async () => {
     const { unmount, asked } = await renderSubjects({});
     unmount();
-    await vi.waitFor(() => expect(asked).toEqual(["list p1", "courses p1"]));
+    await vi.waitFor(() => expect(asked).toEqual(["list p1", "catalog p1", "courses p1"]));
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
@@ -1405,6 +1415,7 @@ describe("a course", () => {
       device,
       grade: 3,
       connected: [...grades([G1, G3]), { moduleId: MATH, packageDigest: D1 }],
+      catalog: grades([G2]),
       courses: [COURSE],
     };
     const first = await renderSubjects(setup);
@@ -1419,17 +1430,23 @@ describe("a course", () => {
     expect(titles()).toHaveLength(2);
     await userEvent.click(course.getByRole("button", { name: "Grade 3: choose the grade" }));
     const list = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
-    expect(within(list).getByRole("button", { name: /^3 Grade 3/ })).toHaveAttribute(
+    expect(within(list).getByRole("button", { name: /^Grade 3/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    const two = within(list).getByRole("button", {
+      name: /Grade 2.*Not connected/,
+      description: "Connect grades in Subjects",
+    });
+    expect(two).toBeVisible();
+    // A grade not connected is signed by the icon of its module, which the catalog gives.
+    expect(two.querySelector(".nt-grade-num[data-icon] svg")).not.toBeNull();
     expect(
-      within(list).getByRole("button", {
-        name: /Grade 2.*Not connected/,
-        description: "Connect grades in Subjects",
-      }),
-    ).toBeVisible();
-    await userEvent.click(within(list).getByRole("button", { name: /^1 Grade 1/ }));
+      within(list)
+        .getByRole("button", { name: /^Grade 1/ })
+        .querySelector("svg"),
+    ).toBeNull();
+    await userEvent.click(within(list).getByRole("button", { name: /^Grade 1/ }));
     expect(await course.findByRole("button", { name: "Grade 1: choose the grade" })).toBeVisible();
     await vi.waitFor(async () =>
       expect(await (await openProfile(device, "p1"))?.courseGrades()).toEqual(
@@ -1439,6 +1456,7 @@ describe("a course", () => {
     // Nothing of the choice goes to api.
     expect(first.asked.filter((call) => !/^(map|lessons) /.test(call))).toEqual([
       "list p1",
+      "catalog p1",
       "courses p1",
     ]);
     first.unmount();

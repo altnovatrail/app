@@ -1347,7 +1347,7 @@ function course(frame: Partial<CourseFrame> = {}) {
       { grade: 1, card: ONE },
       { grade: 3, card: THREE },
     ],
-    offered: [2],
+    offered: [{ grade: 2 }],
     onGrade,
     ...frame,
   };
@@ -1449,8 +1449,8 @@ describe("a course's card on Home", () => {
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
     );
     const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
-    const one = within(grades).getByRole("button", { name: /^1 Grade 1/ });
-    const three = within(grades).getByRole("button", { name: /^3 Grade 3/ });
+    const one = within(grades).getByRole("button", { name: /^Grade 1/ });
+    const three = within(grades).getByRole("button", { name: /^Grade 3/ });
     expect(within(one).getByText("14 of 14 mastered · your grade")).toBeVisible();
     expect(within(three).getByText("3 of 18 mastered")).toBeVisible();
     expect(three).toHaveAttribute("aria-pressed", "true");
@@ -1463,9 +1463,33 @@ describe("a course's card on Home", () => {
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
     );
     await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: /^1 Grade 1/ }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: /^Grade 1/ }),
     );
     expect(onGrade).toHaveBeenCalledWith(1);
+  });
+
+  it("signs each grade of its list by its module's icon, one not connected dashed, else by its number", async () => {
+    const { article } = course({
+      connected: [
+        { grade: 1, card: ONE },
+        { grade: 3, card: { ...THREE, icon: { glyph: "clock", colour: "green" } } },
+      ],
+      offered: [{ grade: 2, icon: { glyph: "die", colour: "orange" } }],
+    });
+    await userEvent.click(
+      within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+    );
+    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
+    const sign = (name: RegExp) =>
+      within(grades).getByRole("button", { name }).querySelector<HTMLElement>(".nt-grade-num");
+    expect(sign(/^Grade 1/)?.textContent).toBe("1");
+    expect(sign(/^Grade 3/)?.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(sign(/^Grade 3/) as HTMLElement).color).toBe("rgb(255, 255, 255)");
+    const two = sign(/^Grade 2/) as HTMLElement;
+    expect(two.getAttribute("aria-hidden")).toBe("true");
+    expect(two.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(two).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(two).borderTopColor).toBe("rgb(179, 95, 0)");
   });
 
   it("leads from a grade not connected and from its link to Subjects", async () => {

@@ -45,6 +45,8 @@ export interface HomeScreenProps {
   readonly connected: readonly ModuleCard[] | undefined;
   /** The courses of the profile's catalog: a course with a grade connected is one card. */
   readonly courses?: readonly CourseInfo[] | undefined;
+  /** The catalog's modules of the courses' grades not connected, whose icons the list of grades shows. */
+  readonly catalog?: readonly ModuleCard[] | undefined;
   /** The grade of each course chosen last on this device, by course ID. */
   readonly grades?: ReadonlyMap<string, number>;
   /** Another grade of a course chosen to be shown. */
@@ -71,6 +73,7 @@ export interface HomeScreenProps {
 export function HomeScreen({
   connected,
   courses,
+  catalog,
   grades,
   onGrade,
   failure,
@@ -89,7 +92,8 @@ export function HomeScreen({
   const picker = useRef<HTMLInputElement>(null);
   const compare = useMemo(() => collator(language).compare, [language]);
   const profileGrade = useLearner()?.learner.grade;
-  const groups = connected === undefined ? undefined : grouped(courses ?? [], connected);
+  const groups =
+    connected === undefined ? undefined : grouped(courses ?? [], connected, catalog ?? []);
   const mine = groups === undefined ? undefined : byTitle(groups.connected, compare);
   // A course with a grade connected, one card showing one grade, by the courses' titles.
   const own = [...(groups?.courses ?? [])]
@@ -105,7 +109,12 @@ export function HomeScreen({
       );
       const shown = on.find((each) => each.grade === grade);
       if (grade === undefined || shown === undefined) return [];
-      const offered = all.filter((each) => !each.connected).map((each) => each.grade);
+      const offered = all
+        .filter((each) => !each.connected)
+        .map(({ grade, card }) => ({
+          grade,
+          ...(card?.icon === undefined ? {} : { icon: card.icon }),
+        }));
       return [
         {
           card: shown.card,
@@ -312,6 +321,7 @@ export function MySubjects({
     <HomeScreen
       connected={connected}
       courses={modules.courses}
+      catalog={modules.catalog}
       grades={grades}
       onGrade={onGrade}
       onRetry={modules.retry}
