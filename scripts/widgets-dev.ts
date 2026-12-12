@@ -17,6 +17,19 @@ export const WIDGETS_PORT = 5174;
 /** The path of a bundle, with its package's digest and its kind. */
 const BUNDLE = /^\/packages\/(sha256-[0-9a-f]{64})\/device\/widgets\/([a-z][a-z0-9-]*)\.html$/;
 
+/** The characters of a package's digest in hex, and of a kind's name. */
+const HEX = "0123456789abcdef";
+const KIND = "abcdefghijklmnopqrstuvwxyz0123456789-";
+
+/**
+ * A part of the path taken anew from the characters of `alphabet`: the request reaches api at a
+ * URL built of the server's own characters, never of the page's, though BUNDLE has already held
+ * the part to them.
+ */
+function ofAlphabet(text: string, alphabet: string): string {
+  return Array.from(text, (c) => alphabet.charAt(alphabet.indexOf(c))).join("");
+}
+
 /** The members of a bundle's file the server reads. */
 interface BundleFile {
   readonly digest: string;
@@ -69,7 +82,8 @@ export async function bundleAt(
 ): Promise<Answer> {
   const found = BUNDLE.exec(path);
   if (found === null) return { status: 404, reason: "not a bundle's path" };
-  const [, digest, kind] = found;
+  const digest = `sha256-${ofAlphabet(found[1].slice("sha256-".length), HEX)}`;
+  const kind = ofAlphabet(found[2], KIND);
   const base = `${api.replace(/\/+$/, "")}/packages/${digest}/device/widgets/${kind}`;
   const [html, file] = await Promise.all([fetcher(`${base}.html`), fetcher(`${base}.bundle.json`)]);
   if (html.status === 404 || file.status === 404) return { status: 404, reason: "no such bundle" };
