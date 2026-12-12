@@ -294,6 +294,9 @@ function lessonEnd() {
  */
 const SIGNS_UNTIL = "the lesson by stages without its widget and Pip (Д65)";
 
+const MARKER_UNTIL =
+  "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
+
 /**
  * The technique's card and the box of techniques hold what the mockup draws, the techniques of the
  * lessons passed among them, but not where the mockup lays them: the card's place and its title's
@@ -2321,6 +2324,16 @@ const COURSE: CourseInfo = {
   grades: COURSE_GRADES.map(([grade]) => ({ grade, moduleId: `${COURSE_ID}/grade-${grade}` })),
 };
 
+/** Each grade's icon, as the mockup's course draws it: the glyph of its topic on a colour of its own. */
+const GRADE_ICONS = [
+  { glyph: "scales", colour: "pink" },
+  { glyph: "die", colour: "orange" },
+  { glyph: "clock", colour: "green" },
+  { glyph: "back-arrow", colour: "teal" },
+  { glyph: "pigeonholes", colour: "indigo" },
+  { glyph: "checkerboard", colour: "purple" },
+] as const;
+
 /** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
 const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
   ([grade, version, states, lesson, tagline]) => {
@@ -2329,6 +2342,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
     return {
       moduleId,
       title: `Olympiad Maths, grade ${grade}`,
+      icon: GRADE_ICONS[grade - 1],
       digest: `sha256:${String(grade).repeat(64)}`,
       language: "en",
       skills: counts(states),
@@ -2358,6 +2372,7 @@ function homeCourse() {
     "home",
     <HomeScreen
       connected={[...COURSE_CONNECTED, ...MODULES]}
+      catalog={COURSE_MODULES.slice(5)}
       courses={[COURSE]}
       grades={new Map([[COURSE_ID, 3]])}
       onGrade={() => {}}
@@ -5553,7 +5568,7 @@ async function marked() {
   await checked();
   await screen.findByText(
     "Tap the yellow marker for a hint",
-    { exact: false },
+    { exact: false, selector: ".nt-card-line" },
     { timeout: 10_000 },
   );
 }
@@ -5809,6 +5824,7 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-marker",
       devices: [device],
+      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         await markerOpened();
@@ -5820,6 +5836,7 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-more-writing",
       devices: [device],
+      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet", writing: true }),
       settle: async () => {
         const pop = await markerOpened();
@@ -5833,6 +5850,7 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-marker-2",
       devices: [device],
+      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
@@ -5858,6 +5876,7 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-alt",
       devices: [device],
+      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
@@ -5869,6 +5888,7 @@ const MODULE_TASKS: readonly Compared[] = [
   ),
   {
     state: "module-task-report",
+    until: MARKER_UNTIL,
     draw: aModule({ answer: "not-yet" }),
     settle: async () => {
       const pop = await markerOpened();
