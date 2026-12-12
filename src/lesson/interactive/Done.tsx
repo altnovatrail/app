@@ -1,9 +1,9 @@
 // What a lesson that goes by stages gives at its end, on the sheet's place, as the mockup's
 // `signs-box-card`, `signs-end` and `signs-end-techniques`: the technique's card — "New technique",
-// how many techniques the box holds now, its title, what it does, when it helps, by the lesson's
-// class, and an example where the catalog has one —; and the end — "Lesson complete", the lesson's
+// how many techniques the box holds now, its title, what it does, its picture, when it helps, by the
+// lesson's class, and an example where the catalog has one —; and the end — "Lesson complete", the lesson's
 // title and its stages ticked, the new technique in the box, and two pop-overs, the techniques of
-// the box, this lesson's marked new and those of the lessons passed, and the grown-up's card of the
+// the box, each with its picture, this lesson's marked new and those of the lessons passed, and the grown-up's card of the
 // lesson, its parts in a fixed order with the class's signals, and the module's memo behind a link.
 
 import type { Media } from "@altnovatrail/spec/canvas";
@@ -13,6 +13,7 @@ import { Icon } from "../../app/Icon.tsx";
 import { PopOver } from "../../app/PopOver.tsx";
 import { Sk } from "../../app/Skeleton.tsx";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
+import { TechniquePicture } from "../../solving/TechniquePicture.tsx";
 import { Explanation } from "../Explanation.tsx";
 import { STAGE_KEYS } from "./StageBar.tsx";
 import type { BoxEntry, Stage } from "./walk.ts";
@@ -28,12 +29,14 @@ export function TechniqueCard({
   kind,
   count,
   language,
+  media,
 }: {
   readonly technique: open.Technique;
   readonly kind: open.Class | undefined;
   /** How many techniques the box holds with this one; none while the lessons passed come. */
   readonly count: number | undefined;
   readonly language: string | undefined;
+  readonly media: Media;
 }) {
   const { words } = useLanguage();
   const lang = langOf(language);
@@ -55,6 +58,12 @@ export function TechniqueCard({
           {technique.description}
         </p>
       )}
+      <TechniquePicture
+        picture={technique.picture}
+        media={media}
+        language={language}
+        className="nt-technique-card-pic"
+      />
       {kind?.description === undefined ? null : (
         <div className="nt-technique-part">
           <h3>{words.text("walk.when")}</h3>
@@ -135,20 +144,28 @@ export function WalkEnd({
                     key={entry.id}
                     className={entry.fresh ? "nt-box-technique nt-box-fresh" : "nt-box-technique"}
                   >
-                    <p className="nt-box-technique-title">
-                      <span {...lang}>{entry.technique.title}</span>
-                      {entry.fresh ? (
-                        <span className="nt-box-new">{words.text("walk.new")}</span>
-                      ) : null}
-                    </p>
-                    {entry.technique.description === undefined ? null : (
-                      <p {...lang}>{entry.technique.description}</p>
-                    )}
-                    <p className="nt-box-from">
-                      {words.text(entry.fresh ? "walk.techniques-today" : "walk.techniques-sub", {
-                        title: entry.from,
-                      })}
-                    </p>
+                    <TechniquePicture
+                      picture={entry.technique.picture}
+                      media={media}
+                      language={language}
+                      className="nt-technique-thumb"
+                    />
+                    <div>
+                      <p className="nt-box-technique-title">
+                        <span {...lang}>{entry.technique.title}</span>
+                        {entry.fresh ? (
+                          <span className="nt-box-new">{words.text("walk.new")}</span>
+                        ) : null}
+                      </p>
+                      {entry.technique.description === undefined ? null : (
+                        <p {...lang}>{entry.technique.description}</p>
+                      )}
+                      <p className="nt-box-from">
+                        {words.text(entry.fresh ? "walk.techniques-today" : "walk.techniques-sub", {
+                          title: entry.from,
+                        })}
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ul>

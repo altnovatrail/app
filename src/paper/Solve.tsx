@@ -68,6 +68,7 @@ import type {
   GridChangeEvent,
   HistoryChangeEvent,
   MarkPressEvent,
+  Media,
   OptionTapEvent,
   PaperGrid,
   PaperSubmission,
@@ -282,6 +283,8 @@ export interface ModuleSide {
   readonly language: string | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
+  /** The files of its package: the pictures of the techniques a hint shows. */
+  readonly media?: Media | undefined;
   /** The width its statement is drawn at, px; the device's if none. */
   readonly statementWidth?: number | undefined;
   /** Back leads to the cognitive map, which began it, or to the lesson it is a task of, not Home. */
@@ -1998,6 +2001,7 @@ export function Solve({
                             task={module.task}
                             catalog={module.catalog}
                             language={module.language}
+                            media={module.media}
                           />
                         ),
                       }),

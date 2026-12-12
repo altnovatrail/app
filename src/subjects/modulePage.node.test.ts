@@ -117,7 +117,7 @@ describe("the module page", () => {
       counts: { tasks: 7, bySkill: { a: 4, z: 3 } },
       techniques: {
         techniques: { q: { title: "Pairs" }, p: { title: "Draw it" } },
-      } as open.Techniques,
+      } as unknown as open.Techniques,
     });
     expect(view.skillCount).toBe(3);
     expect(view.tiers).toEqual([

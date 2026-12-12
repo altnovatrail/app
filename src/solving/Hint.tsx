@@ -1,10 +1,12 @@
 // The hint asked for before the first wrong answer: what the task gives and asks
-// to find, from its open view; the cards of its techniques, which api gave, from the open catalog;
+// to find, from its open view; the cards of its techniques, which api gave, from the open catalog,
+// each with its picture;
 // and its leading question, the author's question that breaks the task down, in the module's
 // explanation language. After a wrong answer the hint is the words of the current rung again, which
 // the block "Tutor" shows. Nothing of it needs the key. "Read aloud" below it reads it all.
 // In the tutor's panel it is a bubble of the hint's tint, its heading the bubble's label with a
 // bulb, as the mockup's `task-hint`.
+import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useId } from "react";
 import { Icon } from "../app/Icon.tsx";
@@ -39,12 +41,15 @@ export function Hint({
   task,
   catalog,
   language,
+  media,
 }: {
   readonly hint: HintGiven;
   readonly task: open.Task;
   readonly catalog: open.Techniques | undefined;
   /** The module's explanation language. */
   readonly language: string | undefined;
+  /** The package's files, for the pictures of the techniques. */
+  readonly media: Media | undefined;
 }) {
   const { words } = useLanguage();
   const lang = language === undefined ? {} : { lang: language };
@@ -72,7 +77,7 @@ export function Hint({
           <p {...lang}>{task.unknown}</p>
         </>
       )}
-      <TechniqueCards ids={hint.techniques} catalog={catalog} language={language} />
+      <TechniqueCards ids={hint.techniques} catalog={catalog} language={language} media={media} />
       {hint.question === undefined ? null : <p {...lang}>{hint.question}</p>}
       {nothing ? <p className="nt-hint">{words.text("task.hint-none")}</p> : null}
       <ReadAloud

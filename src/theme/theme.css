@@ -12762,7 +12762,7 @@ button.nt-walk-primary[aria-disabled="true"] {
   font-size: 0.75rem;
   font-weight: var(--nt-weight-bold);
 }
-.nt-technique-title {
+.nt-technique > .nt-technique-title {
   margin: 0;
   font-size: 1.75rem;
   letter-spacing: -0.025rem;
@@ -12781,6 +12781,52 @@ button.nt-walk-primary[aria-disabled="true"] {
 .nt-technique-part p {
   margin: 0;
   line-height: 1.4;
+}
+/*
+ * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's
+ * own proportions from the start, the skeleton filling it until the file comes, a plain grey shape
+ * if it never does. In the card after
+ * Box it takes the card's width; in a row of the box and of a hint it is a thumbnail at the left.
+ */
+.nt-technique-pic {
+  display: block;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 0.875rem;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+}
+.nt-technique-pic > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.nt-technique-pic > .nt-sk {
+  display: block;
+}
+.nt-technique-pic-alt {
+  display: block;
+  block-size: 100%;
+  background: #f2f2f7;
+}
+.nt-technique-card-pic {
+  inline-size: 100%;
+}
+.nt-technique-thumb {
+  flex: none;
+  align-self: flex-start;
+  inline-size: 5.5rem;
+  border-radius: 0.5rem;
+}
+.nt-box-technique,
+.nt-technique-row {
+  display: flex;
+  gap: 0.75rem;
+}
+.nt-box-technique > div,
+.nt-technique-row > div {
+  flex: 1;
+  min-inline-size: 0;
 }
 .nt-walk-end h2 {
   margin: 0.875rem 0 0;

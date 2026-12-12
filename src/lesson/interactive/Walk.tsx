@@ -775,6 +775,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   kind={kind}
                   count={box?.length}
                   language={language}
+                  media={media}
                 />
               ) : done ? (
                 <WalkEnd

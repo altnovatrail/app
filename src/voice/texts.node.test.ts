@@ -6,10 +6,17 @@ import { examplePhrases, explanationPhrases, hintPhrases, lineText } from "./tex
 
 const texts = (phrases: readonly { text: string }[]) => phrases.map(({ text }) => text);
 
+/** The picture every technique has, which no phrase reads. */
+const PICTURE = { picture: "techniques/a.png", alt: "Dots in a row.", width: 2, height: 1 };
+
 const CATALOG: open.Techniques = {
   techniques: {
-    "count-up": { title: "Count up", description: "Say the table up to the product." },
-    halve: { title: "Halve" },
+    "count-up": {
+      title: "Count up",
+      description: "Say the table up to the product.",
+      picture: PICTURE,
+    },
+    halve: { title: "Halve", picture: PICTURE },
   },
 };
 

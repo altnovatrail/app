@@ -296,11 +296,17 @@ describe("stops and marks beyond the lesson on signs", () => {
 });
 
 describe("the box of techniques", () => {
+  const PICTURE = {
+    picture: "techniques/a.png",
+    alt: "A picture of it at work.",
+    width: 2,
+    height: 1,
+  };
   const catalog: open.Techniques = {
     techniques: {
-      "mark-off": { title: "Tick them off" },
-      "point-say": { title: "Point and say" },
-      swap: { title: "Swap it" },
+      "mark-off": { title: "Tick them off", picture: PICTURE },
+      "point-say": { title: "Point and say", picture: PICTURE },
+      swap: { title: "Swap it", picture: PICTURE },
     },
   };
   const listed = (lesson: string, state: LessonState, technique: string) =>

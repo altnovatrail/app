@@ -134,6 +134,9 @@ export function ModuleSheet({
   // The attempt the history goes to: the latest, also while React has not drawn it yet.
   const current = useRef(attemptId);
   const renewKey = useRef<string | undefined>(undefined);
+  // The package's files, for the pictures of the techniques a hint shows: one function for the
+  // package, so that a picture is not read again on every drawing.
+  const media = useMemo(() => files.media(opened.digest), [files, opened.digest]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
@@ -360,6 +363,7 @@ export function ModuleSheet({
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,
+        media,
         statementWidth: opened.statementWidth,
         pill: lesson?.pill ?? <SkillPill card={card} onTaskSkill={onTaskSkill} />,
         ...(lesson === undefined

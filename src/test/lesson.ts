@@ -1927,16 +1927,34 @@ export const SIGNS_TECHNIQUES: open.Techniques = {
       title: "Tick them off",
       description:
         "Tick or cross out each thing once it is counted, added or done. It helps when the things are mixed, and when a long list is to be followed.",
+      picture: {
+        picture: "techniques/mark-off.png",
+        alt: "A row of apples and pears; the pen has put a tick over each apple counted so far.",
+        width: 350,
+        height: 112,
+      },
     },
     "point-say": {
       title: "Point and say",
       description:
         "Touch each thing in turn with a finger and say it aloud. It helps with every first try.",
+      picture: {
+        picture: "techniques/point-say.png",
+        alt: "A row of toys; the pen puts a dot under each toy touched so far.",
+        width: 350,
+        height: 112,
+      },
     },
     swap: {
       title: "Swap it",
       description:
         "Put in place of a thing what it is equal to, so that the balance stays true and gets easier.",
+      picture: {
+        picture: "techniques/swap.png",
+        alt: "A pear drawn equal to a pair of apples.",
+        width: 350,
+        height: 112,
+      },
     },
   },
 };
