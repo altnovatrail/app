@@ -82,8 +82,9 @@ export async function bundleAt(
 ): Promise<Answer> {
   const found = BUNDLE.exec(path);
   if (found === null) return { status: 404, reason: "not a bundle's path" };
-  const digest = `sha256-${ofAlphabet(found[1].slice("sha256-".length), HEX)}`;
-  const kind = ofAlphabet(found[2], KIND);
+  const [, named = "", asked = ""] = found;
+  const digest = `sha256-${ofAlphabet(named.slice("sha256-".length), HEX)}`;
+  const kind = ofAlphabet(asked, KIND);
   const base = `${api.replace(/\/+$/, "")}/packages/${digest}/device/widgets/${kind}`;
   const [html, file] = await Promise.all([fetcher(`${base}.html`), fetcher(`${base}.bundle.json`)]);
   if (html.status === 404 || file.status === 404) return { status: 404, reason: "no such bundle" };
