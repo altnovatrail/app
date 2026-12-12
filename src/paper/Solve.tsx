@@ -22,11 +22,18 @@
 // hides the row and the canvas's bar of tools; while it is closed the verdict is a card above the
 // row, with the panel's buttons. The tutor's words are of AI: the Check's own words on the work
 // come with its verdict, in a bubble of the panel; Hint before the first Check sends the work as it
-// stands to the Check for the opening question, once on the attempt; after Not yet, with the panel
-// open — or once it opens — the words of the rung come from the hints the Check gave, and in the
-// mode "Show where" with the wavy line under the first mistake, which goes with other work or the
-// paper moved; "Explain differently" words the rung anew, once on it; and an adult may report a
-// problem with either words. The words stand till another task or Check, and what is said of them
+// stands to the Check for the opening question, once on the attempt. After Not yet, in the hint
+// mode "Show where", every profile's own unless an adult chose "Questions only", the words of the
+// rung are asked at once, the panel open or not — on a task from paper from the hints the Check
+// gave, on a task of a module by AI with the strokes sent, an option tapped's too —, and the card
+// says the tutor is finding the place of the mistake till they come with the line marker under the
+// line of it; the marker goes with other work, the paper moved, another Check or another task. Its
+// press opens its pop-over, where the rung's words stand, not in the panel: "Explain differently"
+// words the rung anew, once on it, and "More hint" raises it by one with no wrong answer, on a task
+// of a module with the work of the last Check while the sheet has not changed since. With
+// "Questions only", or where no marker came, the words of the rung stand in the panel, asked while
+// it is open — or once it opens —, with "Explain differently" and "More hint" at its foot; and an
+// adult may report a problem with any words. The words stand till another task or Check, and what is said of them
 // stops with another task or the panel closed. In the panel's field the learner asks about the task
 // by text, or an adult by voice too: the question goes with the last turns of the conversation and
 // the work as it stands, and the tutor's answer, by AI, stands under it and is said as a hint is;
@@ -43,13 +50,12 @@
 // tracing paper, a tap of one its answer at once, judged by the key with no work and no AI — so no
 // card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
 // a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
-// an option alone —, no ticks and no wavy line, and Next task, once it is solved, the engine's; its
+// an option alone —; the first wrong option tapped leaves the options api left for the last answer,
+// blue, and a wrong last answer uses the answers up, with Next task on its calm card; no ticks, the line marker laid from the crop of the strokes on the sheet, and
+// Next task, once it is solved, the engine's; its
 // unseen heading has the goal it leads to after "Task of the module", and its Back leads
-// to the cognitive map where the map began it. An
-// essay of a module is
-// written on a lined sheet: Check sends its strokes by `SubmitEssay`, its card says the feedback is
-// in the panel, where it stands marked, and Done, between Hint and Check, open once the attempt has
-// a submission, ends it by `Done`: the panel opens on the criteria of its rubric, and Next task.
+// to the cognitive map where the map began it.
+import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type Next,
   TutorReply,
@@ -58,13 +64,19 @@ import {
 import { Cause, CloseReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   CanvasElement,
+  ExportedWork,
   GridChangeEvent,
   HistoryChangeEvent,
+  MarkPressEvent,
+  Media,
   OptionTapEvent,
   PaperGrid,
+  PaperSubmission,
   PaperTask,
+  PictureBox,
   TracingChangeEvent,
   TracingReading,
+  Widget,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -78,6 +90,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLearner } from "../account/AccountGate.tsx";
+import { hintModeOf } from "../account/settings.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { expecting, GROWN_UP_TIMEOUT_MS, PAPER_TIMEOUT_MS } from "../api/interceptors.ts";
@@ -87,6 +101,7 @@ import { failureText, outcomeText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
+import { LearnerMenu } from "../app/LearnerMenu.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { Screen } from "../app/Screen.tsx";
@@ -105,24 +120,26 @@ import {
   type RoomCard,
   RowLine,
   VerdictCard,
-  VerdictLine,
 } from "../solving/parts.tsx";
 import { closedBy, useOwnVoicing } from "../solving/shared.ts";
 import { usePanelFocus, useQuotaLine } from "../solving/TutorPanel.tsx";
+import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
-import { essaySentOf } from "./essay.ts";
+import { MarkerHint } from "./MarkerHint.tsx";
 import {
   type AnswerOptions,
   choseOf,
+  lastTryOf,
   sheetWorkOf,
-  strokesCropOf,
+  shownOf,
   tappedOf,
+  triesOf,
   withVerdict,
 } from "./moduleTask.ts";
 import { numbers, type PageTask } from "./page.ts";
-import { trackNames, watchProgress } from "./progress.ts";
+import { watchProgress } from "./progress.ts";
 import { SolveTutor } from "./SolveTutor.tsx";
 import {
   type BegunTask,
@@ -130,8 +147,11 @@ import {
   besideTask,
   checkReply,
   coverOf,
+  type LineMarker,
+  lineMarkerOf,
   MAX_SHEET_STROKES,
   onList,
+  type PaperVerdict,
   paperCard,
   paperVerdictOf,
   pixelsPerMm,
@@ -143,7 +163,6 @@ import {
   turnsOf,
   tutorActs,
   verdictMarks,
-  wavyOf,
   withChange,
   withTurn,
 } from "./solve.ts";
@@ -173,13 +192,14 @@ function paperOf(
   options?: readonly string[],
   goal?: string,
 ): PaperTask {
-  // The sign over the task is part of the key: the same crop under other words is another paper.
+  // The sign over the task and the options are part of the key: the same crop under other words,
+  // or with the options a last answer left, is another paper.
   let byGoal = papers.get(crop);
   if (byGoal === undefined) {
     byGoal = new Map();
     papers.set(crop, byGoal);
   }
-  const key = source === "module" ? (goal ?? "") : "";
+  const key = source === "module" ? JSON.stringify([goal ?? "", options ?? []]) : "";
   let paper = byGoal.get(key);
   if (paper === undefined) {
     paper = Object.freeze(
@@ -202,17 +222,51 @@ export type PaperSource = NonNullable<PaperTask["source"]>;
 
 /**
  * A wrong answer whose rung's words are to be asked, and the key of the request, the same when it
- * goes again after a failure. The rung comes from the hints of the attempt's Check: no work goes.
+ * goes again after a failure. On a task from paper the rung comes from the hints of the attempt's
+ * Check: no work goes.
  */
 interface RungAsk {
   readonly attemptId: string;
   readonly wrongAnswers: number;
   readonly key: string;
-  /** On a task of a module, the work of the Check, which its words read again. */
+  /** On a task of a module, the work of the Check, or the strokes on the sheet beside an option tapped. */
   readonly work?: MessageInitShape<typeof WorkSchema>;
+  /** The work the line marker of the words stands on. */
+  readonly on?: MarkerWork;
   /** The words after a correct answer of a task of a module, in place of a rung's. */
   readonly correct?: true;
 }
+
+/**
+ * The work of a submission as the line marker stands on it: its context, which the canvas places
+ * marks by, and on a task of a module where the crop of its strokes alone, which the model saw,
+ * lies on the crop of that work.
+ */
+interface MarkerWork {
+  readonly context: PaperSubmission;
+  readonly strokesBox?: Box;
+}
+
+/**
+ * The last submission of the attempt, for "More hint": its work again while the sheet is as it was
+ * then — the history's length and the paper's place at its press.
+ */
+interface LastWork {
+  readonly attemptId: string;
+  readonly length: number;
+  readonly tracing: string;
+  readonly work?: MessageInitShape<typeof WorkSchema>;
+  readonly on?: MarkerWork;
+}
+
+/**
+ * The last rung of a ladder: a task from paper's Check may give fewer, which a refusal of "More hint"
+ * on its last tells.
+ */
+const LAST_RUNG = 3;
+
+/** The line marker's colour while its pop-over is open: the mockup's darker yellow. */
+const MARKER_OPEN = "#ffe066";
 
 /**
  * A task of a module, one at a time on the sheet as the engine gives it: what it needs of its own
@@ -229,32 +283,43 @@ export interface ModuleSide {
   readonly language: string | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
+  /** The files of its package: the pictures of the techniques a hint shows. */
+  readonly media?: Media | undefined;
   /** The width its statement is drawn at, px; the device's if none. */
   readonly statementWidth?: number | undefined;
-  /** Back leads to the cognitive map, which began it, not Home. */
-  readonly back?: "map";
+  /** Back leads to the cognitive map, which began it, or to the lesson it is a task of, not Home. */
+  readonly back?: "map" | "lesson";
+  /**
+   * The widget its statement stands on, a task on a widget, in one panel of its tracing paper;
+   * `active` where its answer is the widget's state, so that every pointer over the panel is the
+   * widget's: otherwise the pen marks the sheet over it.
+   */
+  readonly widget?: { readonly widget: Widget; readonly active: boolean } | undefined;
+  /** The words of its button after it is solved: "Next" in a lesson; "Next task" otherwise. */
+  readonly nextCaption?: "next.task" | "lesson.next";
   /** The goal for the tutor it leads to, "To the goal · Logic and reasoning" (origin.ts). */
   readonly goalSign?: string;
   /** The pill of its task skill, at the top right in place of the counter. */
   readonly pill: ReactNode;
-  /** Its attempt closed correct: what api said comes next. */
+  /**
+   * The lesson whose task it is: its title, and its heading in the top bar's pill, with `pill` under
+   * it and the profile's menu at the bar's end, as on the lesson's other steps.
+   */
+  readonly lessonHead?: { readonly title: string; readonly heading: ReactNode } | undefined;
+  /** Its attempt closed correct, or with its answers used up: what api said comes next. */
   readonly onSolved: (next: Next | undefined) => void;
-  /** Next task, the engine's in the task skill, once the task is solved. */
+  /** Next task, the engine's in the task skill, once the task is solved or its answers used up. */
   readonly onNext: () => void;
   /** Next task is on its way. */
   readonly nexting: boolean;
   /** What Next task came to, when it gave no task. */
   readonly nextNote?: string | undefined;
-  /** An essay, with a rubric: how many submissions api counted of its attempt as it opened. */
-  readonly essay?: { readonly submissions: number } | undefined;
 }
 
-/** What Check or Done found missing, and the words of the card that says so. */
+/** What Check found missing, and the words of the card that says so. */
 const MISSING = {
   write: { title: "paper.write-first", line: "paper.write-first-line" },
   choose: { title: "paper.choose-first", line: "paper.choose-first-line" },
-  essay: { title: "paper.essay-first", line: "paper.essay-first-line" },
-  done: { title: "task.done-locked", line: "task.done-locked-line" },
 } as const satisfies Record<string, { readonly title: Key; readonly line: Key }>;
 
 /** Causes of a refusal of "Explain differently" that say its right on this rung is spent or none. */
@@ -262,6 +327,9 @@ const SPENT: ReadonlySet<Cause> = new Set([Cause.ALREADY_ASKED, Cause.NOT_CURREN
 
 /** Causes of a refusal of the words of a rung that say there are none to show for this answer. */
 const QUIET = new Set([Cause.NOT_CURRENT, Cause.NO_RUNG, Cause.NO_MORE_WORDS]);
+
+/** Causes of a refusal of "More hint" that say the rung is not the one shown, or the last. */
+const RAISED = new Set([Cause.NOT_CURRENT, Cause.NO_RUNG, Cause.NO_MORE_WORDS]);
 
 export function Solve({
   profileId,
@@ -310,16 +378,17 @@ export function Solve({
         : undefined,
     [from, drawnAt],
   );
-  const essay = module?.essay;
   // The words of a module's task are in its language, a task from paper's in the screen's.
   const api = useApi();
   const holder = useKeyHolder();
   const { language, words } = useLanguage();
   const wordsLanguage = module?.language ?? language;
+  // The profile's hint mode: "Show where" for one that names none, and outside a learner's screens.
+  const learner = useLearner()?.learner;
+  const showWhere =
+    hintModeOf({ hintMode: learner?.hintMode ?? HintMode.UNSPECIFIED }) === HintMode.SHOW_WHERE;
   const narrow = useNarrow();
   const writeId = useId();
-  const doneId = useId();
-  const criteriaId = useId();
   const pens = usePens();
   const element = useRef<CanvasElement>(null);
   const [asked, setAsked] = useState<string | undefined>(undefined);
@@ -337,10 +406,7 @@ export function Solve({
   useEffect(() => () => stopProgress.current?.(), []);
   // The sheet's grid the learner turned, kept from task to task of the page while the screen is
   // open: it is the interface's, not the work's, and no store holds it.
-  // An essay's sheet is lined at first.
-  const [grid, setGrid] = useState<PaperGrid | undefined>(
-    essay === undefined ? undefined : "lines",
-  );
+  const [grid, setGrid] = useState<PaperGrid | undefined>(undefined);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   // The tutor's words in its panel, with the reply that brought them: the hint's, and the Check's.
   const [said, setSaid] = useState<Said | undefined>(undefined);
@@ -351,8 +417,20 @@ export function Solve({
   const [explaining, setExplaining] = useState(false);
   // "Explain differently" was asked on the current rung, whatever it gave.
   const [explained, setExplained] = useState(false);
-  // The box of the wavy line under the first mistake, of the words of the rung shown.
-  const [wavy, setWavy] = useState<Box | undefined>(undefined);
+  // The line marker under the line of the first mistake, of the words of the rung shown, and where
+  // it was pressed while its pop-over is open.
+  const [marker, setMarker] = useState<LineMarker | undefined>(undefined);
+  const [pressed, setPressed] = useState<PictureBox | undefined>(undefined);
+  // The rung "More hint" gave, while it is the attempt's: "Explain differently" names it.
+  const [raised, setRaised] = useState<number | undefined>(undefined);
+  // "More hint" is under way, and its key, kept till an answer, so that a press again after a
+  // failure repeats it.
+  const [raising, setRaising] = useState(false);
+  const raiseKey = useRef<{ readonly of: string; readonly key: string } | undefined>(undefined);
+  // The last rung of the ladder, once a refusal of "More hint" told it was reached.
+  const [lastRung, setLastRung] = useState<number | undefined>(undefined);
+  // The last submission of the attempt, whose work "More hint" sends again.
+  const lastWork = useRef<LastWork | undefined>(undefined);
   // The keys of the opening question and of "Explain differently", kept till an answer, so that a
   // press again after a failure repeats the action.
   const openingKey = useRef<{ readonly of: string; readonly key: string } | undefined>(undefined);
@@ -379,21 +457,21 @@ export function Solve({
   const { auto, prime, hush } = useOwnVoicing();
   // The verdict told to a screen reader: the card shows it, so it is not shown twice.
   const [told, setTold] = useState("");
-  // What Check found missing: a stroke, or on a task of a module with options the option; or the
-  // submission Done waits for.
+  // What Check found missing: a stroke, or on a task of a module with options the option.
   const [missing, setMissing] = useState<keyof typeof MISSING | undefined>(undefined);
-  // The attempts of an essay with a submission, which Done may end; and the criteria of its rubric
-  // once Done ended it, while the attempt it ended is the task's.
-  const [submitted, setSubmitted] = useState<ReadonlySet<string>>(() => {
-    const first = begun[0]?.attemptId;
-    return new Set(first !== undefined && (essay?.submissions ?? 0) > 0 ? [first] : []);
-  });
-  const [finished, setFinished] = useState<readonly string[] | undefined>(undefined);
   // A module's hint before its first wrong answer: its techniques and its leading question.
   const [hinted, setHinted] = useState<HintGiven | undefined>(undefined);
   const [written, setWritten] = useState(false);
   // The keys of the Checks whose work the page keeps: a repeat's answer is none of a new one.
   const kept = useRef(new Set<string>());
+  // The attempts whose answers were used up and that the sheet was told of: once each, though a
+  // request still on its way when they closed learns it again.
+  const overs = useRef(new Set<string>());
+  const usedUpOn = (attempt: string, next: Next | undefined) => {
+    if (overs.current.has(attempt)) return;
+    overs.current.add(attempt);
+    module?.onSolved(next);
+  };
   // The key of a check, kept while the work it sent is the same, so that a press again repeats it;
   // dropped after a failure of AI, which a press again asks anew.
   const sent = useRef<{ readonly of: string; readonly key: string } | undefined>(undefined);
@@ -444,14 +522,19 @@ export function Solve({
     setCheckSaid(undefined);
     setWordsNote(undefined);
     setExplained(false);
-    setWavy(undefined);
+    setMarker(undefined);
+    setPressed(undefined);
+    setRaised(undefined);
+    setRaising(false);
+    setLastRung(undefined);
+    raiseKey.current = undefined;
+    lastWork.current = undefined;
     setTold("");
     setMissing(undefined);
     setHinted(undefined);
     setAskNote(undefined);
     setAgain(undefined);
     setGrown(undefined);
-    setFinished(undefined);
     setWritten(element.current?.filled?.[0]?.[0] === true);
   }, [taskId]);
 
@@ -469,8 +552,9 @@ export function Solve({
       setWritten(sheet.filled?.[0]?.[0] === true);
       setMissing(undefined);
       setTold("");
-      // The wavy line stood under the work as it was.
-      setWavy(undefined);
+      // The line marker stood under the work as it was.
+      setMarker(undefined);
+      setPressed(undefined);
       onHistory?.(event);
     },
     [taskId, onKeep, onHistory],
@@ -483,20 +567,25 @@ export function Solve({
       // The canvas puts its marks away with the paper moved, and a mount again would give them
       // the context of a Check the tracing is no longer at.
       onKeep(taskId, (was) => ({ ...was, tracing, checked: undefined }));
-      setWavy(undefined);
+      setMarker(undefined);
+      setPressed(undefined);
     },
     [taskId, onKeep],
   );
 
   const verdict = task?.verdict;
   const checked = task?.checked;
-  // One object while the Check is the same, so that a render gives the element no new marks.
-  // The wavy line stands beside the words it underlines, in the open panel.
-  const line = open ? wavy : undefined;
+  // One object while the Check is the same, so that a render gives the element no new marks. The
+  // line marker stands whether the panel is open or not.
   const marks = useMemo(
-    () => verdictMarks({ verdict, checked }, words, line),
-    [verdict, checked, words, line],
+    () => verdictMarks({ verdict, checked }, words, marker),
+    [verdict, checked, words, marker],
   );
+  // A press of the line marker opens its pop-over there, or closes it while it is open.
+  const onMarkPress = useCallback((event: MarkPressEvent) => {
+    const at = event.detail.rect;
+    setPressed((was) => (was === undefined ? at : undefined));
+  }, []);
   // The marks go to the canvas after its paper, its history and the place of its paper, which React
   // gave it in the render, and before the screen is painted with the verdict. Marks it refuses — a
   // submission it cannot place on its strokes — are dropped, not a broken screen: the verdict and
@@ -515,6 +604,8 @@ export function Solve({
   // fits it anew by itself.
   useBarFit(row, [language, task === undefined].join(" "), fitRow);
   if (task === undefined || attemptId === undefined || taskId === undefined) return null;
+  // The options the band shows: on the last answer those api left, in its order.
+  const shown = shownOf(module?.options, task.lastAnswer);
   const order = numbers(tasks);
   const nameOf = (each: BegunTask) =>
     words.text(each.drawn ? "paper.your-frame" : "paper.task", { n: order.get(each.taskId) ?? 0 });
@@ -531,14 +622,26 @@ export function Solve({
    * An action of the learner that needs api, in the task's attempt: once it has closed, in a new
    * attempt of the task, begun first; and in another, begun then, when api refuses it as closed —
    * solved in another tab, or closed by another page's Start —, which marks a task solved so solved.
+   * A task whose answers were used up is not begun anew: the engine gives it again, later.
    */
   const inAttempt = async <T,>(act: (attemptId: string) => Promise<T>): Promise<T> => {
-    const now = task.over === true ? await onRenew(task) : attemptId;
+    const now = task.over === true && task.usedUp !== true ? await onRenew(task) : attemptId;
     try {
       return await act(now);
     } catch (reason) {
       const by = closedBy(parseFailure(reason));
       if (by === undefined) throw reason;
+      if (by === CloseReason.ANSWERS_USED_UP) {
+        // Used up elsewhere, as in another tab: over on this device too, the engine's next asked.
+        onKeep(taskId, (was) => ({
+          ...was,
+          over: true,
+          usedUp: true,
+          verdict: { kind: "used-up" },
+        }));
+        usedUpOn(now, undefined);
+        throw reason;
+      }
       if (by === CloseReason.CORRECT) onKeep(taskId, (was) => ({ ...was, solved: true }));
       return act(await onRenew({ ...task, attemptId: now }));
     }
@@ -554,15 +657,33 @@ export function Solve({
       return turns.at(-1)?.learner === true ? new Map(before).set(of, turns.slice(0, -1)) : before;
     });
 
-  /** The tutor's words shown: said by the voicing in the open panel, else told to a screen reader. */
-  const show = (next: Said) => {
+  /**
+   * The tutor's words shown: said by the voicing in the open panel, else told to a screen reader;
+   * words at a line marker, `marked`, stand in its pop-over, and the screen reader is told to open
+   * it.
+   */
+  const show = (next: Said, marked = false) => {
     remember(taskId, { learner: false, text: next.text, line: false });
     setSaid((before) =>
       // The words shown again stay the reply they came by, and a report begun on them stays open.
-      before?.text === next.text ? before : next,
+      before?.text === next.text && before.rung === next.rung ? before : next,
     );
-    if (isOpen.current) auto([{ text: next.text, language: wordsLanguage }]);
+    if (marked) setTold(words.text("task.marker-tap"));
+    else if (isOpen.current) auto([{ text: next.text, language: wordsLanguage }]);
     else setTold(next.text);
+  };
+
+  /**
+   * The line marker the marks of words bring, on the work they were asked with: none with no box,
+   * outside "Show where", and in a repeat, which holds no marks.
+   */
+  const markerOf = (
+    marks: Parameters<typeof lineMarkerOf>[0],
+    on: MarkerWork | undefined,
+  ): LineMarker | undefined => {
+    if (!showWhere || on === undefined) return undefined;
+    const box = lineMarkerOf(marks, on.strokesBox);
+    return box === undefined ? undefined : { box, on: on.context };
   };
 
   /** The words of the rung of a wrong answer, by AI with the work of its Check. */
@@ -592,9 +713,12 @@ export function Solve({
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           if (answer.words !== "") {
-            show({ text: answer.words, reply: TutorReply.RUNG, rung: answer.rung });
-            // A module's work went as the strokes alone: a box of it is none of the sheet's.
-            if (module === undefined) setWavy(wavyOf(answer.marks));
+            const line = answer.repeated ? undefined : markerOf(answer.marks, ask.on);
+            if (line !== undefined) setMarker(line);
+            show(
+              { text: answer.words, reply: TutorReply.RUNG, rung: answer.rung },
+              line !== undefined,
+            );
           }
           // The fallback text comes with an outcome: beside it stands why, when platform AI is
           // closed beyond this call.
@@ -751,6 +875,13 @@ export function Solve({
     if (pending || wordsWaiting) return;
     // Within the press: the words that come may be said (WebKit).
     prime();
+    // The rung's words at a line marker are its pop-over's: Hint opens it there.
+    const shown = element.current?.shadowRoot?.querySelector("g.marker")?.getBoundingClientRect();
+    if (marker !== undefined && rungShown !== undefined && shown !== undefined && shown.width > 0) {
+      const { x, y, width, height } = shown;
+      setPressed({ x, y, width, height });
+      return;
+    }
     setOpen(true);
     setFailure(undefined);
     setTold("");
@@ -1022,10 +1153,13 @@ export function Solve({
     })();
   };
 
-  /** "Explain differently": the same rung in other words, one call of AI on a rung, with no work. */
+  /**
+   * "Explain differently": the same rung in other words, one call of AI on a rung, with no work; of
+   * a rung "More hint" gave, by its number.
+   */
   const explain = () => {
     const wrongAnswers = task.wrongAnswers;
-    if (explaining || wrongAnswers === undefined) return;
+    if (explaining || raising || wrongAnswers === undefined) return;
     prime();
     explainKey.current ??= idempotencyKey();
     const key = explainKey.current;
@@ -1041,6 +1175,7 @@ export function Solve({
           idempotencyKey: key,
           wrongAnswers,
           wordsLanguage: language,
+          ...(raised === undefined ? {} : { rung: raised }),
           ...ai,
         },
         expecting(SPENT),
@@ -1078,6 +1213,114 @@ export function Solve({
       });
   };
 
+  /**
+   * "More hint": the next rung's words with no new wrong answer, up to the last. On a task of a
+   * module they come by AI, with the work of the last Check again while the sheet is as it was then
+   * and "Show where" is on, and with it a line marker; else with no work, and none. A rung that is
+   * no longer the attempt's gives the attempt's own, read again by Hint's request, with no AI.
+   */
+  const more = () => {
+    const rung = said?.rung ?? 0;
+    if (raising || explaining || rung < 1) return;
+    prime();
+    const of = JSON.stringify([attemptId, rung]);
+    if (raiseKey.current?.of !== of) raiseKey.current = { of, key: idempotencyKey() };
+    const key = raiseKey.current.key;
+    const sheet = element.current;
+    const last = lastWork.current;
+    const same =
+      showWhere &&
+      last !== undefined &&
+      last.attemptId === attemptId &&
+      sheet !== null &&
+      sheet.history.length === last.length &&
+      JSON.stringify(sheet.tracing) === last.tracing;
+    const work = module !== undefined && same ? last.work : undefined;
+    // On a task from paper the marker stands on the Check's crop, as the ladder's first.
+    const on =
+      module === undefined
+        ? marker?.on === undefined
+          ? undefined
+          : { context: marker.on }
+        : same
+          ? last.on
+          : undefined;
+    const asked = epoch.current;
+    setRaising(true);
+    setWordsNote(undefined);
+    const ai = holder.aiFields(profileId);
+    void watched(api, () =>
+      api.attempt.raiseRung(
+        {
+          profileId,
+          attemptId,
+          idempotencyKey: key,
+          rung,
+          ...(work === undefined ? {} : { work }),
+          wordsLanguage: language,
+          ...ai,
+        },
+        expecting(RAISED),
+      ),
+    )
+      .then(
+        (answer) => {
+          raiseKey.current = undefined;
+          const read = outcomeOf(answer.outcome);
+          holder.noteOutcome(profileId, read, ai);
+          if (asked !== epoch.current) return;
+          setRaised(answer.rung);
+          // A new rung: "Explain differently" is its own once more, with a key of its own.
+          setExplained(false);
+          explainKey.current = undefined;
+          const line = answer.repeated ? undefined : markerOf(answer.marks, on);
+          if (line !== undefined) setMarker(line);
+          const marked = line !== undefined || marker !== undefined;
+          if (answer.words !== "")
+            show({ text: answer.words, reply: TutorReply.RUNG, rung: answer.rung }, marked);
+          if (read !== undefined && (answer.words === "" || closesAI(read)))
+            setWordsNote(outcomeText(read, words));
+        },
+        (reason: unknown) => {
+          if (asked !== epoch.current) return;
+          const found = parseFailure(reason);
+          // Anything but a refusal may have reached api, and goes again with its key.
+          if (found.kind !== "refused") return setWordsNote(failureText(found, words));
+          raiseKey.current = undefined;
+          if (found.cause === Cause.NO_MORE_WORDS) return setLastRung(rung);
+          // The attempt moved on elsewhere: to a rung api names, or by another answer, when the
+          // refusal names none; its own rung is read again either way.
+          if (found.cause === Cause.NOT_CURRENT) return resync();
+          if (!RAISED.has(found.cause)) setWordsNote(failureText(found, words));
+        },
+      )
+      .finally(() => {
+        if (asked === epoch.current) setRaising(false);
+        setSpent((n) => n + 1);
+      });
+  };
+
+  /**
+   * The words of the attempt's own rung, which another tab, a lost answer or another answer moved
+   * past the one shown: Hint's request gives them, with no AI.
+   */
+  const resync = () => {
+    const asked = epoch.current;
+    setExplained(false);
+    explainKey.current = undefined;
+    void api.attempt.getHint({ profileId, attemptId, wordsLanguage: language }).then(
+      (answer) => {
+        if (asked !== epoch.current || answer.hint.case !== "rung") return;
+        const { words: text, rung: now } = answer.hint.value;
+        setRaised(now);
+        show({ text, reply: TutorReply.RUNG, rung: now }, marker !== undefined);
+      },
+      (reason: unknown) => {
+        if (asked === epoch.current) setWordsNote(failureText(parseFailure(reason), words));
+      },
+    );
+  };
+
   /** The attempt api closed though it was begun anew: the next action begins another. */
   const closed = (found: Failure) => {
     const reason = closedBy(found);
@@ -1086,20 +1329,17 @@ export function Solve({
         ...was,
         over: true,
         ...(reason === CloseReason.CORRECT ? { solved: true } : {}),
+        ...(reason === CloseReason.ANSWERS_USED_UP
+          ? { usedUp: true, verdict: { kind: "used-up" } }
+          : {}),
       }));
   };
 
   // What Check finds missing: a stroke, or on a slot bound `choice` an option tapped, which is
   // its answer alone. A module's Check stays open all the same, as the mockup draws it, and says so
   // on its press.
-  const lacking: "write" | "choose" | "essay" | undefined =
-    module?.options?.bound === true
-      ? "choose"
-      : written
-        ? undefined
-        : essay === undefined
-          ? "write"
-          : "essay";
+  const lacking: "write" | "choose" | undefined =
+    shown?.bound === true ? "choose" : written ? undefined : "write";
 
   // An option tapped is the answer at once: a submission of it alone, as Check's.
   const onOptionTap = (event: OptionTapEvent) => {
@@ -1107,16 +1347,19 @@ export function Solve({
     check(event.detail.option);
   };
 
-  /** Check, or with `tap` the option tapped sent as the answer, with no work. */
+  /**
+   * Check, or with `tap` the option tapped sent as the answer, with no work; under "Show where" the
+   * strokes on the sheet go with the words of its rung.
+   */
   const check = (tap?: number) => {
-    if (pending) return;
+    // Once the answers are used up, Check reads nothing more.
+    if (pending || task.usedUp === true) return;
     if (tap === undefined && lacking !== undefined) {
       setMissing(lacking);
       return;
     }
     const sheet = element.current;
     if (sheet === null) return;
-    if (essay !== undefined) return checkEssay(sheet);
     setPending(true);
     setChecking(tap === undefined);
     setTapping(tap !== undefined);
@@ -1125,14 +1368,20 @@ export function Solve({
     setSaid(undefined);
     setCheckSaid(undefined);
     setWordsNote(undefined);
-    setWavy(undefined);
+    setMarker(undefined);
+    setPressed(undefined);
     setWordsWaiting(false);
     setExplaining(false);
+    setRaising(false);
+    // A new Check brings a new ladder, whose length is learnt again.
+    setRaised(undefined);
+    setLastRung(undefined);
+    raiseKey.current = undefined;
     setTold(tap === undefined ? "" : words.text("task.checking-option"));
     epoch.current += 1;
     unasked.current = undefined;
     onKeep(taskId, (was) => withoutVerdict(tap === undefined ? was : { ...was, chosen: tap }));
-    const option = tap === undefined ? undefined : module?.options?.options[tap];
+    const option = tap === undefined ? undefined : shown?.options[tap];
     const wrongBefore = task.wrongAnswers ?? 0;
     // Other work is another action, with a key of its own: the history, and where the paper lay,
     // as they are at the press, before the work is read.
@@ -1150,12 +1399,11 @@ export function Solve({
               checkingOn.current === undefined
                 ? undefined
                 : { profileId, attemptId: checkingOn.current },
-            (step) =>
-              void trackNames(step.models, narrow).then((names) => {
-                if (!live) return;
-                setCloser({ ...step, names });
-                setTold(words.text("task.reading-closer"));
-              }),
+            (step) => {
+              if (!live) return;
+              setCloser(step);
+              setTold(words.text("task.reading-closer"));
+            },
           );
     const stopThis = () => {
       live = false;
@@ -1164,7 +1412,12 @@ export function Solve({
     stopProgress.current = stopThis;
     void (async () => {
       try {
-        // An option tapped goes alone; a module's Check sends its strokes alone.
+        // An option tapped goes alone; a module's Check sends its strokes alone. Under "Show where"
+        // the strokes beside an option tapped are taken as the tap is, for the words of its rung.
+        const beside =
+          tap !== undefined && module !== undefined && showWhere
+            ? sheet.exportWork().catch(() => null)
+            : undefined;
         const work = tap === undefined ? await sheet.exportWork() : null;
         const sheetWork =
           module === undefined || tap !== undefined ? undefined : await sheetWorkOf(work);
@@ -1177,7 +1430,7 @@ export function Solve({
           module === undefined && work !== null ? await workOf(work, task.instruction) : undefined;
         const surface = paperWork?.surface;
         const sentWork = surface?.case === "paper" ? surface.value : undefined;
-        const tapped = tappedOf(module?.options, tap);
+        const tapped = tappedOf(shown, tap);
         // A work AI reads goes with the key, or the clock's offset; an option alone names the
         // provider of the key, and never beside a work.
         const fields =
@@ -1187,7 +1440,8 @@ export function Solve({
               ? holder.routeFields(profileId)
               : { work: sheetWork, ...ai };
         const { answer, key, now } = await inAttempt(async (now) => {
-          const of = JSON.stringify([now, length, tracing, tap]);
+          // The option by its words: on the last answer another option stands at the same place.
+          const of = JSON.stringify([now, length, tracing, tap, option]);
           if (sent.current?.of !== of) sent.current = { of, key: idempotencyKey() };
           const key = sent.current.key;
           checkingOn.current = now;
@@ -1226,9 +1480,17 @@ export function Solve({
         // work would get it back with no call; the next press is a new action.
         if (read?.cause === Cause.AI_FAILURE) sent.current = undefined;
         const judged = paperVerdictOf(answer.items, read, answer.solved !== undefined);
-        const verdict = choseOf(judged, option);
+        // The first wrong option gives the last answer; a wrong last answer uses the answers up.
+        const last = lastTryOf(answer.lastAnswer);
+        const usedUp = answer.closed === CloseReason.ANSWERS_USED_UP;
+        const chose = choseOf(judged, option);
+        const verdict: PaperVerdict = usedUp
+          ? { kind: "used-up" }
+          : last !== undefined && chose.kind === "not-yet"
+            ? { ...chose, gone: last.removed }
+            : chose;
         const came =
-          verdict.kind === "correct" ? "correct" : verdict.kind === "not-yet" ? "not_yet" : null;
+          chose.kind === "correct" ? "correct" : chose.kind === "not-yet" ? "not_yet" : null;
         const context =
           work === null || "cells" in work || work.statement === undefined
             ? undefined
@@ -1239,16 +1501,15 @@ export function Solve({
           ...was,
           verdict,
           wrongAnswers: answer.wrongAnswers,
-          ...(tap === undefined || module?.options === undefined
-            ? {}
-            : {
-                optionVerdicts: withVerdict(
-                  was.optionVerdicts,
-                  module.options.options.length,
-                  tap,
-                  came,
-                ),
-              }),
+          // The last answer's options are new: none is chosen or judged on them yet.
+          ...(last !== undefined
+            ? { lastAnswer: last, chosen: undefined, optionVerdicts: undefined }
+            : tap === undefined || shown === undefined
+              ? {}
+              : {
+                  optionVerdicts: withVerdict(was.optionVerdicts, shown.options.length, tap, came),
+                }),
+          ...(usedUp ? { usedUp: true, over: true } : {}),
           // The ticks stand on a task from paper's work: a module's went as the strokes alone.
           ...(context === undefined || module !== undefined ? {} : { checked: context }),
           ...(context === undefined || !first
@@ -1257,7 +1518,8 @@ export function Solve({
           ...(verdict.kind === "correct" ? { over: true, solved: true } : {}),
         }));
         const card = paperCard(verdict, words);
-        setTold(card.line === undefined ? card.title : `${card.title}. ${card.line}`);
+        const line = card.gone === undefined ? card.line : `${card.line}: ${card.gone}`;
+        setTold(line === undefined ? card.title : `${card.title}. ${line}`);
         if (answer.tutorWords !== "") {
           remember(taskId, { learner: false, text: answer.tutorWords, line: false });
           setCheckSaid({ text: answer.tutorWords, ...checkReply(verdict, answer.wrongAnswers) });
@@ -1268,21 +1530,40 @@ export function Solve({
           verdict.kind === "not-yet" &&
           answer.wrongAnswers > 0 &&
           (module === undefined || answer.wrongAnswers > wrongBefore);
-        const asked = sheetWork === undefined ? {} : { work: sheetWork };
+        // The work the words of a rung read again, and the work their line marker stands on.
+        const strokes = beside === undefined ? null : await beside;
+        const wordsWork = sheetWork ?? (await sheetWorkOf(strokes));
+        const asked = wordsWork === undefined ? {} : { work: wordsWork };
+        const markerWork = markerWorkOf(strokes ?? work, module !== undefined);
+        lastWork.current = {
+          attemptId: now,
+          length,
+          tracing: JSON.stringify(tracing),
+          ...asked,
+          ...(markerWork === undefined ? {} : { on: markerWork }),
+        };
         if (rung) {
           // A new rung: "Explain differently" is its own once more, with a key of its own.
           setExplained(false);
           explainKey.current = undefined;
           setHinted(undefined);
-          // The words of the rung are asked at once while the panel is open, else once it opens.
-          const ask = {
+          setRaised(undefined);
+          // The words of the rung are asked at once while the panel is open, or under "Show where",
+          // whose line marker comes with them; else once the panel opens.
+          const ask: RungAsk = {
             attemptId: now,
             wrongAnswers: answer.wrongAnswers,
             key: idempotencyKey(),
             ...asked,
+            ...(markerWork === undefined ? {} : { on: markerWork }),
           };
-          if (isOpen.current) rungWords(ask);
+          if (isOpen.current || showWhere) rungWords(ask);
           else unasked.current = ask;
+        }
+        // The answers used up: Next task, which the engine gives, with no words of a rung.
+        if (module !== undefined && usedUp) {
+          usedUpOn(now, answer.next);
+          setHinted(undefined);
         }
         if (module !== undefined && verdict.kind === "correct") {
           module.onSolved(answer.next);
@@ -1292,7 +1573,8 @@ export function Solve({
             wrongAnswers: answer.wrongAnswers,
             key: idempotencyKey(),
             correct: true as const,
-            ...asked,
+            // An option tapped sends no work for the words after it.
+            ...(sheetWork === undefined ? {} : { work: sheetWork }),
           };
           if (isOpen.current) correctWords(ask);
           else unasked.current = ask;
@@ -1316,120 +1598,6 @@ export function Solve({
         setSpent((n) => n + 1);
       }
     })();
-  };
-
-  /**
-   * Check on an essay: the strokes alone by `SubmitEssay`, one request that reads and assesses
-   * them, with a key kept while the work is the same; each submission answered goes to the
-   * attempt's work, and its feedback to the panel, said while the panel is open. Another
-   * submission is another action: the work as it was goes again with a new key.
-   */
-  const checkEssay = (sheet: CanvasElement) => {
-    prime();
-    setPending(true);
-    setChecking(true);
-    setFailure(undefined);
-    setSaid(undefined);
-    setCheckSaid(undefined);
-    setWordsNote(undefined);
-    setTold("");
-    setFinished(undefined);
-    epoch.current += 1;
-    onKeep(taskId, withoutVerdict);
-    const length = sheet.history.length;
-    const tracing = sheet.tracing;
-    void (async () => {
-      try {
-        const work = await sheet.exportWork();
-        const crop = await strokesCropOf(work);
-        if (crop === undefined) {
-          setMissing("essay");
-          return;
-        }
-        const ai = holder.aiFields(profileId);
-        const { answer, key, now } = await inAttempt(async (now) => {
-          const of = JSON.stringify([now, length, tracing]);
-          if (sent.current?.of !== of) sent.current = { of, key: idempotencyKey() };
-          const key = sent.current.key;
-          const answer = await watched(api, () =>
-            api.attempt.submitEssay(
-              { profileId, attemptId: now, idempotencyKey: key, crop, ...ai },
-              { timeoutMs: PAPER_TIMEOUT_MS },
-            ),
-          );
-          return { answer, key, now };
-        });
-        sent.current = undefined;
-        holder.noteOutcome(profileId, outcomeOf(answer.outcome), ai);
-        const { verdict, feedback } = essaySentOf(answer);
-        const context =
-          work === null || "cells" in work || work.statement === undefined
-            ? undefined
-            : work.submission;
-        const first = !kept.current.has(key);
-        kept.current.add(key);
-        // api closed the attempt while it went: the next action begins another.
-        const over = answer.closed !== CloseReason.UNSPECIFIED;
-        onKeep(taskId, (was) => ({
-          ...was,
-          verdict,
-          ...(context === undefined || !first
-            ? {}
-            : { sent: [...(was.sent ?? []), { context, historyLength: length }] }),
-          ...(over ? { over: true } : {}),
-        }));
-        setSubmitted((before) => new Set(before).add(now));
-        const card = paperCard(verdict, words);
-        setTold(card.line === undefined ? card.title : `${card.title}. ${card.line}`);
-        if (feedback !== undefined) {
-          remember(taskId, { learner: false, text: feedback, line: false });
-          setCheckSaid({ text: feedback, reply: TutorReply.ESSAY_FEEDBACK, rung: 0 });
-          if (isOpen.current) auto([{ text: feedback, language: wordsLanguage }]);
-        }
-      } catch (reason) {
-        const found = parseFailure(reason);
-        setFailure(found);
-        closed(found);
-      } finally {
-        setPending(false);
-        setChecking(false);
-        setSpent((n) => n + 1);
-      }
-    })();
-  };
-
-  // Done on an essay: open once the attempt open has a submission.
-  const mayDone = essay !== undefined && task.over !== true && submitted.has(attemptId);
-  /**
-   * Done: the learner ends the essay's attempt, which solves it; the panel opens on the criteria of
-   * its rubric, and Next task is the engine's.
-   */
-  const finish = () => {
-    if (pending || module === undefined) return;
-    if (!mayDone) {
-      setMissing("done");
-      return;
-    }
-    setPending(true);
-    setFailure(undefined);
-    setMissing(undefined);
-    void api.attempt
-      .done({ profileId, attemptId, ...holder.routeFields(profileId) })
-      .then(
-        (answer) => {
-          onKeep(taskId, (was) => ({ ...was, over: true, solved: true }));
-          setFinished(answer.solved?.criteria ?? []);
-          setTold(words.text("task.essay-done"));
-          setOpen(true);
-          module.onSolved(answer.next);
-        },
-        (reason: unknown) => {
-          const found = parseFailure(reason);
-          setFailure(found);
-          closed(found);
-        },
-      )
-      .finally(() => setPending(false));
   };
 
   const counter = (
@@ -1520,10 +1688,40 @@ export function Solve({
       ? ahead === undefined
         ? undefined
         : () => go(ahead)
-      : taskState(task) === "solved"
+      : taskState(task) === "solved" || task.usedUp === true
         ? module.onNext
         : undefined;
+  // The card of the answers used up has Next task itself: the row's stands while that card does not.
+  const usedUpCard =
+    !open && !checking && missing === undefined && task.verdict?.kind === "used-up";
+  const rowOnward = usedUpCard ? undefined : onward;
   const missingCard = MISSING[missing ?? "write"];
+  // Under "Show where", after Not yet: the tutor finds the place of the mistake, then the card points
+  // to the marker.
+  const notYet = task.verdict?.kind === "not-yet";
+  const markerLine =
+    !notYet || !showWhere
+      ? undefined
+      : marker !== undefined
+        ? words.text("task.marker-tap")
+        : wordsWaiting && said === undefined
+          ? words.text("task.marker-finding")
+          : undefined;
+  // The rung shown, and the ladder's last: "More hint" stands below it.
+  const rungShown =
+    said !== undefined &&
+    (said.reply === TutorReply.RUNG || said.reply === TutorReply.EXPLAINED_DIFFERENTLY)
+      ? said.rung
+      : undefined;
+  const ladder = Math.max(lastRung ?? LAST_RUNG, rungShown ?? 0);
+  const onMore = rungShown !== undefined && rungShown < ladder ? more : undefined;
+  const onExplain = rungShown !== undefined && !explained ? explain : undefined;
+  // The canvas's style: the letters of a module's options, and the marker darker while its
+  // pop-over is open.
+  const style =
+    pressed === undefined || marker === undefined
+      ? letters
+      : { ...letters, "--novatrail-canvas-line-marker": MARKER_OPEN };
   const close = () => {
     hush();
     setOpen(false);
@@ -1535,15 +1733,25 @@ export function Solve({
       title={
         module === undefined
           ? nameOf(task)
-          : [words.text("paper.module-task"), module.goalSign].filter(Boolean).join(" · ")
+          : (module.lessonHead?.title ??
+            [words.text("paper.module-task"), module.goalSign].filter(Boolean).join(" · "))
       }
+      {...(module?.lessonHead === undefined
+        ? { unseen: true }
+        : { heading: module.lessonHead.heading })}
       layout="task"
-      unseen
       bar={{
+        ...(module?.lessonHead === undefined ? {} : { under: module.pill }),
         back: (
           <IconButton
             value="back"
-            caption={module?.back === "map" ? "task.map" : "task.home"}
+            caption={
+              module?.back === "map"
+                ? "task.map"
+                : module?.back === "lesson"
+                  ? "lesson.leave"
+                  : "task.home"
+            }
             onClick={onHome}
           />
         ),
@@ -1563,6 +1771,8 @@ export function Solve({
                   onClick={() => go(after)}
                 />
               </div>
+            ) : module.lessonHead !== undefined ? (
+              <LearnerMenu />
             ) : (
               <div className="nt-solve-nav nt-glass">{module.pill}</div>
             )}
@@ -1578,24 +1788,29 @@ export function Solve({
             ref={element}
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
-            paper={paperOf(task.crop, from, module?.options?.options, module?.goalSign)}
-            {...(letters === undefined ? {} : { style: letters })}
-            {...(module?.options === undefined
+            paper={paperOf(task.crop, from, shown?.options, module?.goalSign)}
+            {...(style === undefined ? {} : { style })}
+            {...(shown === undefined
               ? {}
               : {
                   chosen: task.chosen,
-                  optionVerdicts: task.optionVerdicts ?? module.options.options.map(() => null),
+                  optionVerdicts: task.optionVerdicts ?? shown.options.map(() => null),
                   optionChecking: tapping,
+                  optionTries: triesOf(task, words),
                   onoptiontap: onOptionTap,
                 })}
             history={task.history}
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
+            {...(module?.widget === undefined
+              ? {}
+              : { widget: module.widget.widget, widgetActive: module.widget.active })}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}
             ontracingread={recognise}
             ongridchange={onGridChange}
+            onmarkpress={onMarkPress}
             {...pens}
           />
         </div>
@@ -1635,27 +1850,29 @@ export function Solve({
             )}
             track={closer}
           />
-        ) : task.verdict === undefined || missing !== undefined || finished !== undefined ? null : (
-          <VerdictCard {...paperCard(task.verdict, words)}>
-            {/* An essay's feedback has Done alone: its words are in the panel. */}
-            {task.verdict.kind === "feedback" ? (
+        ) : task.verdict === undefined || missing !== undefined ? null : (
+          <VerdictCard {...withLine(paperCard(task.verdict, words), markerLine)}>
+            {/* The panel's buttons, and the card's own way to put it away. */}
+            {task.usedUp === true ? (
+              // Its answers used up: Next task alone, in the accent, which the row leaves to it.
               <button
                 type="button"
                 className="nt-card-button"
-                aria-disabled={!mayDone || pending}
-                onClick={finish}
+                data-main
+                aria-disabled={pending || module?.nexting === true}
+                onClick={() => {
+                  if (!pending && module?.nexting !== true) onward?.();
+                }}
               >
-                {words.text("task.done")}
+                {words.text(module?.nextCaption ?? "next.task")}
               </button>
-            ) : null}
-            {/* The panel's buttons, and the card's own way to put it away. */}
-            {task.verdict.kind === "feedback" ? null : acts.hint ? (
+            ) : acts.hint ? (
               <button type="button" className="nt-card-link" aria-disabled={busy} onClick={hint}>
                 {words.text("task.hint")}
               </button>
             ) : null}
             {/* A task solved has "Next task" in the row. */}
-            {task.verdict.kind === "feedback" ? null : acts.next &&
+            {task.usedUp === true ? null : acts.next &&
               onward === undefined &&
               module === undefined ? (
               after === undefined ? null : (
@@ -1708,31 +1925,14 @@ export function Solve({
             </>
           )}
           {acts.hint ? <HintButton parts={{ pending: busy, onHint: hint }} /> : null}
-          {essay === undefined || task.over === true ? null : (
-            <>
-              {mayDone ? null : (
-                <span id={doneId} className="nt-hidden-label">
-                  {words.text("task.done-locked")}
-                </span>
-              )}
-              {/* Not disabled while it is locked: a disabled button would drop the focus. */}
-              <button
-                type="button"
-                className="nt-row-button nt-done"
-                aria-disabled={!mayDone || pending}
-                {...(mayDone ? {} : { "aria-describedby": doneId })}
-                onClick={finish}
-              >
-                {words.text("task.done")}
-              </button>
-            </>
-          )}
           {acts.hint || !open ? <RowLine /> : null}
           {/* Not disabled while nothing is written: a disabled button would drop the focus. */}
           <button
             type="button"
             className={onward === undefined ? "nt-check-button" : "nt-row-button"}
-            aria-disabled={(module === undefined && lacking !== undefined) || pending}
+            aria-disabled={
+              (module === undefined && lacking !== undefined) || pending || task.usedUp === true
+            }
             {...(lacking === undefined || module !== undefined
               ? {}
               : { "aria-describedby": writeId })}
@@ -1741,14 +1941,14 @@ export function Solve({
             {words.text("task.check")}
           </button>
           {/* Its arrow alone, as Ask's icon, where the row does not fit one line with their words. */}
-          {onward === undefined ? null : (
+          {rowOnward === undefined ? null : (
             <BarButton
               icon="continue"
               iconLast
-              caption={words.text("next.task")}
+              caption={words.text(module?.nextCaption ?? "next.task")}
               className="nt-check-button nt-row-next"
               disabled={pending || module?.nexting === true}
-              onClick={onward}
+              onClick={rowOnward}
             />
           )}
         </div>
@@ -1758,7 +1958,7 @@ export function Solve({
             key={taskId}
             sheet={element}
             row={row}
-            cards={optionCards(module.options, words)}
+            cards={optionCards(module.options, words, module.nextCaption ?? "next.task")}
           />
         )}
       </div>
@@ -1771,15 +1971,17 @@ export function Solve({
           acts={acts}
           profileId={profileId}
           attemptId={attemptId}
-          said={said}
+          // The rung's words at a line marker stand in its pop-over alone.
+          said={marker === undefined ? said : undefined}
           checkSaid={checkSaid}
           adult={adult}
           wordsWaiting={wordsWaiting}
-          wordsNote={wordsNote}
-          explaining={explaining}
-          {...(said !== undefined && said.reply === TutorReply.RUNG && !explained
-            ? { onExplain: explain }
-            : {})}
+          wordsNote={marker === undefined ? wordsNote : undefined}
+          explaining={explaining || raising}
+          {...(marker !== undefined || said?.reply !== TutorReply.RUNG || onExplain === undefined
+            ? {}
+            : { onExplain })}
+          {...(marker !== undefined || onMore === undefined ? {} : { onMore })}
           failure={failure}
           pending={busy}
           onHint={hint}
@@ -1790,7 +1992,6 @@ export function Solve({
             ? {}
             : {
                 module: {
-                  ask: essay === undefined || grown === taskId,
                   ...(hinted === undefined
                     ? {}
                     : {
@@ -1800,30 +2001,11 @@ export function Solve({
                             task={module.task}
                             catalog={module.catalog}
                             language={module.language}
+                            media={module.media}
                           />
                         ),
                       }),
                   language: wordsLanguage,
-                  essay: essay !== undefined,
-                  ...(finished === undefined
-                    ? {}
-                    : {
-                        finished: (
-                          <>
-                            <VerdictLine kind="correct" title={words.text("task.essay-done")} />
-                            {finished.length === 0 ? null : (
-                              <section className="nt-criteria" aria-labelledby={criteriaId}>
-                                <h3 id={criteriaId}>{words.text("task.criteria")}</h3>
-                                <ul lang={wordsLanguage}>
-                                  {finished.map((criterion) => (
-                                    <li key={criterion}>{criterion}</li>
-                                  ))}
-                                </ul>
-                              </section>
-                            )}
-                          </>
-                        ),
-                      }),
                 },
               })}
           onClose={close}
@@ -1831,7 +2013,7 @@ export function Solve({
           turns={talks.get(taskId) ?? []}
           asking={asking === taskId}
           askNote={askNote}
-          askOff={asking !== undefined}
+          askOff={asking !== undefined || task.usedUp === true}
           again={again}
           onAsk={ask}
           onStop={stoppable === taskId ? stop : undefined}
@@ -1840,8 +2022,61 @@ export function Solve({
           writing={writing === taskId}
         />
       ) : null}
+      {pressed === undefined ||
+      marker === undefined ||
+      said === undefined ||
+      rungShown === undefined ? null : (
+        <MarkerHint
+          at={pressed}
+          sheet={element}
+          rung={said.rung}
+          of={ladder}
+          words={said.text}
+          other={said.reply === TutorReply.EXPLAINED_DIFFERENTLY}
+          language={wordsLanguage}
+          writing={raising || explaining}
+          note={wordsNote}
+          onExplain={onExplain}
+          onMore={onMore}
+          report={
+            adult ? (
+              <ReportProblem
+                key={`${said.reply} ${said.rung} ${said.text}`}
+                profileId={profileId}
+                attemptId={attemptId}
+                said={said}
+                language={wordsLanguage}
+              />
+            ) : undefined
+          }
+          onClose={() => setPressed(undefined)}
+        />
+      )}
     </Screen>
   );
+}
+
+/** A card's line with the marker's after it, " · " between. */
+function withLine<T extends { readonly line: string | undefined; readonly gone?: string }>(
+  card: T,
+  more: string | undefined,
+): T & { readonly tail?: string } {
+  if (more === undefined) return card;
+  // After an option struck out, the words go on after its chip.
+  if (card.gone !== undefined) return { ...card, tail: ` · ${more}` };
+  return { ...card, line: card.line === undefined ? more : `${card.line} · ${more}` };
+}
+
+/**
+ * The work a line marker stands on, of an exported work of a task from paper: its context, and on a
+ * task of a module, `strokes`, where the crop of its strokes alone, which the model sees, lies on
+ * it — none without strokes. None of another surface.
+ */
+function markerWorkOf(work: ExportedWork | null, strokes: boolean): MarkerWork | undefined {
+  if (work === null || !("statement" in work) || work.statement === undefined) return undefined;
+  const at = work.strokesBox;
+  if (!strokes) return { context: work.submission };
+  return at === undefined ? undefined : { context: work.submission, strokesBox: at };
 }
 
 /** A task without its verdict: its card put away, and its ticks and crosses. */
@@ -1852,7 +2087,9 @@ function withoutVerdict(task: BegunTask): BegunTask {
 
 /**
  * The cards that may stand above the row of a task with options, whose room the tracing paper
- * keeps clear of: "You chose" each option, with Hint and Try again, and on a slot bound `choice`,
+ * keeps clear of: "You chose" each option, with Hint and Try again; "Answer removed" with each
+ * option struck out, the first wrong tap's; the answers used up, with Next task; and on a slot
+ * bound `choice`,
  * whose Check asks for an option, "Choose an answer first"; on another, whose Check reads the
  * strokes, a reading gone on to later models with its track, "Read:" each option, no answer or
  * several, and "Write your solution first". A card of an outcome's words is not among them.
@@ -1860,6 +2097,7 @@ function withoutVerdict(task: BegunTask): BegunTask {
 function optionCards(
   options: { readonly options: readonly string[]; readonly bound: boolean },
   words: Words,
+  next: "next.task" | "lesson.next",
 ): RoomCard[] {
   const hint = { word: words.text("task.hint"), link: true };
   const again = [hint, { word: words.text("task.try-again") }];
@@ -1871,15 +2109,33 @@ function optionCards(
       line: words.text(key, { text }),
       buttons: again,
     }));
+  const lastTry: RoomCard[] = [
+    ...options.options.map(
+      (gone): RoomCard => ({
+        kind: "not-yet",
+        title: words.text("task.not-yet"),
+        line: words.text("task.answer-removed"),
+        gone,
+        buttons: again,
+      }),
+    ),
+    {
+      kind: "used-up",
+      title: words.text("task.used-up"),
+      line: words.text("task.used-up-line"),
+      buttons: [{ word: words.text(next), main: true }],
+    },
+  ];
   const missing = (kind: keyof typeof MISSING): RoomCard => ({
     kind: "write",
     title: words.text(MISSING[kind].title),
     line: words.text(MISSING[kind].line),
     buttons: ok,
   });
-  if (options.bound) return [...said("paper.chose"), missing("choose")];
+  if (options.bound) return [...said("paper.chose"), ...lastTry, missing("choose")];
   return [
     ...said("paper.chose"),
+    ...lastTry,
     ...said("task.read"),
     {
       kind: "reading",

@@ -420,18 +420,18 @@ describe("withdrawal and the term", () => {
   });
 });
 
-const ESSAY_TASK: open.Task = {
+const MODULE_TASK: open.Task = {
   id: "umbrella",
-  statement: [{ text: "Write three first sentences." }, { text: "Do not write names." }],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
+  statement: [{ text: "How many umbrellas are there?" }],
+  canvas: { kind: "handwriting_sheet" },
+  items: [{ answer_slots: [{ binding: "anywhere" }] }],
 };
 
-describe("an essay", () => {
-  async function withEssay() {
+describe("the submissions of a task of a module", () => {
+  async function withTask() {
     const setup = await setUp();
     const { profile } = setup;
-    expect(await profile.beginAttempt({ attemptId: "e1", digest: "d1", task: ESSAY_TASK })).toBe(
+    expect(await profile.beginAttempt({ attemptId: "e1", digest: "d1", task: MODULE_TASK })).toBe(
       "saved",
     );
     await profile.appendHistory("e1", { from: 0, events: [write(1, 0)] });
@@ -439,7 +439,7 @@ describe("an essay", () => {
   }
 
   it("keeps each submission's context and the history's length, without its crop, for the server", async () => {
-    const { profile } = await withEssay();
+    const { profile } = await withTask();
     expect(await profile.addSubmission("e1", CONTEXT, 1)).toBe("saved");
     expect(await profile.addSubmission("e1", CONTEXT, 1)).toBe("saved");
     expect((await profile.readAttempt("e1"))?.submissions).toEqual([
@@ -457,7 +457,7 @@ describe("an essay", () => {
   });
 
   it("takes no submission of an attempt not there, and says a refused one is not saved", async () => {
-    const { profile, backend } = await withEssay();
+    const { profile, backend } = await withTask();
     expect(await profile.addSubmission("none", CONTEXT, 0)).toBe("unsaved");
     backend.refuseWrites = true;
     expect(await profile.addSubmission("e1", CONTEXT, 1)).toBe("unsaved");
@@ -465,8 +465,8 @@ describe("an essay", () => {
     expect(backend.records(profileDatabase("p1"), "submissions")).toEqual([]);
   });
 
-  it("goes whole at the end of its attempt, as the work of any task", async () => {
-    const { profile, backend } = await withEssay();
+  it("goes whole at the end of its attempt", async () => {
+    const { profile, backend } = await withTask();
     await profile.addSubmission("e1", CONTEXT, 1);
     await profile.attemptEnded("e1");
     const name = profileDatabase("p1");
@@ -476,7 +476,7 @@ describe("an essay", () => {
   });
 
   it("goes whole with the term, and loses its task with a withdrawn version", async () => {
-    const { profile, state, backend } = await withEssay();
+    const { profile, state, backend } = await withTask();
     await profile.addSubmission("e1", CONTEXT, 1);
     await profile.withdraw(["d1"]);
     expect((await profile.readAttempt("e1"))?.attempt.task).toBeUndefined();
@@ -488,8 +488,8 @@ describe("an essay", () => {
     expect(backend.records(profileDatabase("p1"), "submissions")).toEqual([]);
   });
 
-  it("leaves no history whose attempt is gone, as an essay ended under schema versions 3 and 4 did", async () => {
-    const { profile, device, backend } = await withEssay();
+  it("leaves no history whose attempt is gone, as a store of schema versions 3 and 4 did", async () => {
+    const { profile, device, backend } = await withTask();
     const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
     await connection?.write(["history"], async (tx) => {
       for (const attemptId of ["0", "b1", "z9"]) {
@@ -512,7 +512,8 @@ describe("the schema's versions 5, 6 and 7", () => {
   const V4 = { version: 4, stores: { ...V5_STORES, essays: { digest: "digest" } } };
   const V5 = { version: 5, stores: V5_STORES };
 
-  it("takes off the store `essays` with every essay in it, and keeps the rest", async () => {
+  // Version 4's store `essays`, by its name on an old device, which no code reads now.
+  it("takes off version 4's store no code reads, with everything in it, and keeps the rest", async () => {
     const { device, backend } = memoryDevice();
     const name = profileDatabase("p1");
     await addDatabase(device, name, { kind: "profile", profileId: "p1" });

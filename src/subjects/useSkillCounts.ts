@@ -3,7 +3,8 @@
 // the learner's action, and the open view of the skill graph of the version that answer names, as
 // the skill map reads them —, counted by the function ./states of skill-map at the time of
 // the device; from the same map and graph, the skills its choice of tasks offers, by tier and
-// suggested, and each skill's cell with the tasks of its pool done, as the answer counts them. A map
+// suggested, and each skill's cell with the tasks of its pool done, as the answer counts them, and
+// the tasks done of the module's pool and of each skill's, which the tile of its tasks counts. A map
 // that does not come, or a module with no skill graph, leaves its card with no bar; a map on its
 // way gives its card the mark that it is being counted, for the card's skeleton.
 // The next lists read — a retry, a connection — ask again for a map that failed, and never
@@ -19,9 +20,11 @@ import {
   countsOf,
   type DotTier,
   dotsOf,
+  moduleTasksOf,
   noTasksOf,
   picksOf,
   type SkillCounts,
+  type TasksDone,
   tasksDoneOf,
 } from "./states.ts";
 
@@ -31,6 +34,10 @@ export interface Counted {
   readonly picks: SkillPicks;
   /** The skills by tier, in the order of their cells, each as its hint tells it. */
   readonly dots: readonly DotTier[];
+  /** The tasks done of the module's pool, each once; none for an empty pool. */
+  readonly tasks?: TasksDone;
+  /** The tasks done of each skill whose pool is not empty, by its local ID. */
+  readonly skillTasks: ReadonlyMap<string, TasksDone>;
 }
 
 /** The counts of a module's skills and the choice of its task skill, or none with no map to count. */
@@ -44,6 +51,8 @@ export async function countsOfModule(
   const map = await readModuleMap(api, views, { profileId, moduleId, action: Action.LEARNING });
   if (map.graph === undefined) return undefined;
   const statuses = skillStates(map.graph.view, map.skillMap, now());
+  const skillTasks = tasksDoneOf(map.skillMap);
+  const tasks = moduleTasksOf(map.skillMap);
   return {
     counts: countsOf(statuses),
     picks: picksOf(
@@ -53,7 +62,9 @@ export async function countsOfModule(
       map.graph.skillTiers,
       noTasksOf(map.graph.view, map.skillMap),
     ),
-    dots: dotsOf(map.graph.view, statuses, map.graph.skillTiers, tasksDoneOf(map.skillMap)),
+    dots: dotsOf(map.graph.view, statuses, map.graph.skillTiers, skillTasks),
+    skillTasks,
+    ...(tasks === undefined ? {} : { tasks }),
   };
 }
 
@@ -114,7 +125,14 @@ export function useSkillCounts(
         const got = counted.get(key);
         if (got === undefined) return failed.has(key) ? card : { ...card, counting: true as const };
         if (got === null) return card;
-        return { ...card, skills: got.counts, picks: got.picks, skillDots: got.dots };
+        return {
+          ...card,
+          skills: got.counts,
+          picks: got.picks,
+          skillDots: got.dots,
+          skillTasks: got.skillTasks,
+          ...(got.tasks === undefined ? {} : { tasks: got.tasks }),
+        };
       }),
     [cards, counted, failed, profileId],
   );

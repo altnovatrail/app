@@ -352,7 +352,7 @@ export const en = {
   "help.ai-text":
     "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task",
   "help.name": "Your name is made up",
-  "help.name-text": "Write no real names in the work — in an essay either",
+  "help.name-text": "Write no real names in the work",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
@@ -540,6 +540,22 @@ export const en = {
   "home.cells-choice": "What the squares show",
   "home.cells-skills": "Skills",
   "home.cells-lessons": "Lessons",
+  /** The hint of a lesson's square: its name, its state, what the state means and its steps passed. */
+  "home.lesson-name": "{lesson}, {state}",
+  "home.lesson-passed": "Passed",
+  "home.lesson-begun": "Begun",
+  "home.lesson-new": "Not begun",
+  "home.lesson-is-next": "{state} · next",
+  "home.lesson-passed-line": "Every step of the lesson is behind; the tasks of its skill keep it",
+  "home.lesson-passed-line-next": "Every step of the lesson is behind. Continue opens it again",
+  "home.lesson-begun-line": "It opens at step {step}, where it stopped",
+  "home.lesson-begun-line-next": "It opens at step {step}, where it stopped. Continue opens it",
+  "home.lesson-new-line": "Not opened yet",
+  "home.lesson-new-line-next": "Not opened yet. Continue opens it",
+  "home.lesson-steps-passed": "Steps passed",
+  /** The name of the lessons' squares: how many in each state. */
+  "home.lessons-squares": "All the lessons: {list}",
+  "home.lessons-count": "{state}: {count}",
   /** The tile of a module's tasks: its eyebrow, while the tutor chooses their skill and once the learner has. */
   "home.tasks": "Tasks",
   "home.tasks-own": "Tasks · your skill",
@@ -548,6 +564,18 @@ export const en = {
   /** Under it: how the skill is chosen, by the tutor or the learner. */
   "home.tasks-sub-tutor": "As the work goes, by your progress",
   "home.tasks-sub-own": "Tasks on this skill alone",
+  /** The ring of the tasks solved, of the learner's own skill or of the whole module, and the line under it. */
+  "home.tasks-solved": plural({
+    one: "{count} of {total} tasks solved",
+    other: "{count} of {total} tasks solved",
+  }),
+  "home.tasks-left-own": plural({
+    one: "{count} left · on this skill alone",
+    other: "{count} left · on this skill alone",
+  }),
+  "home.tasks-all-own": "Every task of the skill solved",
+  "home.tasks-module": "In the whole module · as the work goes",
+  "home.tasks-all-module": "Every task of the module solved",
   /** What the tile's row leads to, said beside its name: the choice of the skill. */
   "home.tasks-pick": "Choose which tasks to solve",
   /** The tile's button: a task of the module alone. */
@@ -607,11 +635,6 @@ export const en = {
   "subjects.paper-open": "Open camera",
   /** On a module's card under its bar: of its skills with a verdict, how many are mastered. */
   "subjects.mastered": "{mastered} of {count} mastered",
-  /** On the card of a module whose skills have a rubric and no verdict. */
-  "subjects.rubric": plural({
-    one: "{count} skill, with a rubric",
-    other: "{count} skills, each with a rubric",
-  }),
   /** The name of a module's bar: {list} is each state and mark of its skills with its count. */
   "subjects.skills": "All the skills: {list}",
   /** One state or mark in the bar's name; {state} is its word below. */
@@ -718,7 +741,7 @@ export const en = {
   "module.info": "Information",
   "module.disconnect": "Disconnect the module",
   /**
-   * The states of a skill and the marks of a skill with a rubric and of one not assessed, the words
+   * The states of a skill and the mark of a skill not assessed, the words
    * that spec holds for every package, which the skill map shows too.
    */
   "skill-state.mastered": "Mastered",
@@ -727,7 +750,6 @@ export const en = {
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
   "skill-state.no-tasks": "Needs the tutor",
-  "skill-state.feedback-by-criteria": "Feedback by criteria",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */
   "skillmap.title": "Skill map",
@@ -776,7 +798,7 @@ export const en = {
   "task.closed-left": "Another task was begun",
   "task.closed-abandoned": "Nothing was done on it for 7 days",
   "task.closed-not-suitable": "It doesn't suit this profile any more",
-  "task.closed-done": "It was finished with Done",
+  "task.closed-used-up": "Its answers were used up",
   /** What was read in a slot written by hand: the reading, as the learner sees it. */
   "task.read": "Read: {text}",
   /** Why a slot could not be read: nothing is written in it. */
@@ -795,10 +817,25 @@ export const en = {
   "task.reading-closer": "Looking more closely…",
   /** Under "Looking more closely…". */
   "task.reading-closer-line": "The first look wasn’t sure — now a closer one.",
+  /** The track's first step, the model asked first: a step is named by its place, never by its model. */
+  "task.track-quick": "Quick look",
+  /** A step of the track between the first and the last. */
+  "task.track-closer": "Closer look",
+  /** The track's last step, the model asked last. */
+  "task.track-closest": "Closest look",
   /** The screen's status, unseen, while an option tapped is checked by the key: no work is read. */
   "task.checking-option": "Checking your answer…",
   /** Puts the card of "Not yet" away, back to the work. */
   "task.try-again": "Try again",
+  /** On the card of "Not yet" of a wrong option tapped first: the option, struck out, left the options. */
+  "task.answer-removed": "Answer removed",
+  /** Over the options left on the last answer, beside its pips. */
+  "task.last-try": "One more try — the last one",
+  /** Over the options once the answers are used up, beside its grey pips. */
+  "task.no-tries": "No tries left",
+  /** The card of the answers used up: no key is shown, and the task comes back. */
+  "task.used-up": "Not this time",
+  "task.used-up-line": "This task will come back later — you’ll get it then",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
   "task.words-waiting": "The tutor is writing…",
   /** Asks for a hint: what the task gives and asks, its technique and question, or the rung again. */
@@ -807,28 +844,28 @@ export const en = {
   "task.hint-none": "This task has nothing more to hint",
   /** The same rung in other words: one call of AI on a rung. */
   "task.explain": "Explain differently",
+  /** The line marker of "Show where" under the line of the first mistake, for a screen reader: a tap opens the hint. */
+  "task.marker-name": "Tutor's mark: where the mistake is. Open the hint",
+  /** The card of "Not yet" under "Show where", once the line marker stands. */
+  "task.marker-tap": "Tap the yellow marker for a hint",
+  /** The card of "Not yet" under "Show where", while the rung's words and the place of the mistake come. */
+  "task.marker-finding": "The tutor is finding the place of the mistake…",
+  /** The head of the line marker's pop-over: who speaks. */
+  "task.marker-tutor": "Tutor",
+  /** The rung of the ladder the words are, of how many it has. */
+  "task.marker-step": "Hint {n} of {of}",
+  /** The name of the line marker's pop-over, for a screen reader. */
+  "task.marker-hint": "Tutor's hint, hint {n} of {of}",
+  /** Before the words "Explain differently" gave: the same rung put another way. */
+  "task.other-words": "In other words ·",
+  /** Raises the rung by one with no new wrong answer: the next hint of the ladder. */
+  "task.more-hint": "More hint",
   /** "Explain differently" gave the words the learner reads already. */
   "task.no-other-words": "The tutor has no other words for this",
-  /** A task with a rubric has no solution to show: "Done" ends it. */
+  /** api has no solution to show of the task. */
   "task.no-showing": "This task has no solution to show",
   /** A child asks for the solution before the hint ladder is passed. */
   "task.ladder-not-passed": "The solution can be shown after a few more answers",
-  /** Ends the attempt of an essay: open once it was sent at least once. */
-  "task.done": "Done",
-  "task.done-locked": "Done opens once the essay has been sent",
-  /** Under "Done opens once…" in the card, once Done is pressed before the first submission. */
-  "task.done-locked-line": "Write the essay, then send it with Check.",
-  /** The card of an essay whose feedback came: it says where the words are, the tutor's panel. */
-  "task.feedback": "Feedback",
-  "task.feedback-line": "The feedback is in the tutor's panel. Write again, or tap Done.",
-  /** The line in the tutor's panel of an essay finished by Done. */
-  "task.essay-done": "It was finished with Done",
-  /** The feedback whose words did not pass the checks of api. */
-  "task.feedback-none": "No feedback this time",
-  /** A repeat of a submission whose answer was lost: the words are nowhere on the server. */
-  "task.feedback-lost": "The feedback was lost on the way. Send the essay again to get it",
-  /** The criteria of the rubric, once the essay is finished: what the feedback looked at. */
-  "task.criteria": "What the feedback looked at",
   /** The chips of what the statement gives. */
   "steps.givens": "What we know",
   /** The chip of what the task asks to find. */
@@ -874,6 +911,101 @@ export const en = {
   "lesson.ended-abandoned": "The lesson wasn't opened for 30 days",
   /** A lesson ended for a reason this build has no words for. */
   "lesson.ended": "This lesson is over",
+  /** The kind of a segment that walks through a lesson's way by stages, over a widget. */
+  "lesson.interactive": "Walkthrough",
+  /** On a task of a lesson's stage of practice: on to the lesson's next stop. */
+  "lesson.next": "Next",
+  /** The stages of a lesson that goes by stages, as the line under its title and its pop-over name them. */
+  "walk.stage.riddle": "Riddle",
+  "walk.stage.key": "Key",
+  "walk.stage.fork": "Fork",
+  "walk.stage.practice": "On your own",
+  "walk.stage.recognize": "Recognize",
+  "walk.stage.box": "Box",
+  /** What each stage asks, under its name in the stages' pop-over. */
+  "walk.about.riddle": "guess which one — no score",
+  "walk.about.key": "underline, cross out, circle, fill the table",
+  "walk.about.fork": "your own way on the sheet — the trap shows",
+  "walk.about.practice": "tasks on the sheet, with the hint ladder",
+  "walk.about.recognize": "tap the task of today’s kind — no solving",
+  "walk.about.box": "cross out the odd ones, say why, keep the technique",
+  /** Under the lesson's title: the stage shown, its place and how many stages there are. */
+  "walk.where": "{stage} · {n} of {total}",
+  /** Under the lesson's title once every stage is passed. */
+  "walk.where-done": "Lesson complete · {total} of {total}",
+  /** The stages' pop-over: its name, the name of the line that opens it, and its line. */
+  "walk.stages": "The stages of the lesson",
+  "walk.stages-open": "The stages of the lesson: now {stage}",
+  "walk.stages-done": "The stages of the lesson: now its end",
+  "walk.stages-sub": "about 15 minutes · go back to any passed",
+  /** In the screen's line when a stage not open yet is pressed in the pop-over. */
+  "walk.stage-shut": "The stage {stage} is not open yet",
+  /** Beside a stage in the pop-over: about how long it takes. */
+  "walk.minutes": "{n} min",
+  /** The line under the tutor's name in a lesson: the stage it leads. */
+  "walk.leads": "leads the lesson · {stage}",
+  /** Above a step's lines: its place among the stage's steps. */
+  "walk.step": "Step {n} of {total}",
+  /** The chip of a step's role, or of the trap a wrong mark fell into. */
+  "walk.role.notice": "Notice",
+  "walk.role.try": "Try",
+  "walk.role.conclude": "Conclude",
+  "walk.role.record": "Record",
+  "walk.trap": "Trap",
+  /** The verdicts of a step, each its title and, where the lesson has none, its words. */
+  "walk.correct": "Correct",
+  "walk.not-yet": "Not yet",
+  "walk.empty": "The sheet is empty",
+  "walk.empty-line": "First mark the words of the question: underline or circle them.",
+  "walk.empty-tap-line":
+    "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
+  "walk.kept": "Kept",
+  "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
+  "walk.fine": "Fine",
+  "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  /** A step whose widget failed: the way on. */
+  "walk.failed": "The cards didn’t load. Go on to the next step.",
+  /** The buttons of the panel's foot. */
+  "walk.hint": "Hint",
+  "walk.check": "Check",
+  "walk.next-step": "Next step",
+  "walk.next": "Next",
+  "walk.to-box": "Put it in the box",
+  "walk.home": "Back to Home",
+  /** The name of a step's options in the panel. */
+  "walk.choose": "Choose",
+  /** The class's signals, under a Recognize done. */
+  "walk.signals": "How to spot it: {title}",
+  /** The technique's card, after the Box. */
+  "walk.new-technique": "New technique",
+  "walk.new-line": "A new technique for your box: {title}.",
+  "walk.when": "When it helps",
+  "walk.example": "Example",
+  /** The end of a lesson that goes by stages. */
+  "walk.techniques": "Techniques",
+  "walk.techniques-sub": "from the lesson {title}",
+  "walk.techniques-today": "from the lesson {title} · today",
+  /** Under the heading of the box: the module's title and how many techniques it holds. */
+  "walk.techniques-count": plural({
+    one: "{module} · {count} technique",
+    other: "{module} · {count} techniques",
+  }),
+  /** On the technique's card: how many techniques the box holds with it. */
+  "walk.box-count": "{count} in your box now",
+  "walk.new": "new",
+  "walk.in-box": "In your box of techniques",
+  "walk.for-adult": "For the grown-up",
+  "walk.adult-sub": "{title} · for the one beside the child",
+  "walk.adult.idea": "Today’s idea",
+  "walk.adult.drawing": "How to draw it on paper",
+  "walk.adult.spot": "How to spot such a task",
+  "walk.adult.ask": "Ask, don’t tell",
+  "walk.adult.mistakes": "Frequent mistakes, and what to say",
+  "walk.adult.avoid": "Please don’t",
+  "walk.adult.game": "A game for 5 minutes, no screen",
+  "walk.adult.praise": "How to praise",
+  "walk.mistake": "{mistake} — {say}",
+  "walk.memo": "The memo: how to help with any task",
   /** Goes to what the engine chooses; it asks api first when no answer said it yet. */
   "next.what": "What's next",
   /** Goes to the lesson the engine chose. */
@@ -1194,12 +1326,10 @@ export const en = {
   "cognitive.letter-writing": "The tutor is writing the letter anew…",
   /**
    * The line under the letter, "something is wrong here" after it: {date} the day it was written,
-   * "1 December"; {tasks} and {essays} the phrases below. With no essay, the line without them.
+   * "1 December"; {tasks} the phrase below.
    */
-  "cognitive.letter-by": "Written by AI on {date}, from {tasks} and {essays} · may be wrong — ",
-  "cognitive.letter-by-tasks": "Written by AI on {date}, from {tasks} · may be wrong — ",
+  "cognitive.letter-by": "Written by AI on {date}, from {tasks} · may be wrong — ",
   "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
-  "cognitive.letter-essays": plural({ one: "{count} essay", other: "{count} essays" }),
   "cognitive.letter-wrong": "something is wrong here",
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
@@ -1714,14 +1844,8 @@ export const en = {
   "paper.choose-first": "Choose an answer first",
   "paper.choose-first-line": "Tap the list button on the task and choose one.",
   "paper.chose": "You chose {text}",
-  /** An essay on the sheet: Check pressed with nothing written. */
-  "paper.essay-first": "Write your essay first",
-  "paper.essay-first-line": "Write it here with the pen, then Check.",
   /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",
-  /** The tutor's first line on an essay of a module. */
-  "paper.essay-hello":
-    "Take a hint, or Check: the tutor gives feedback by the essay's criteria, and never writes it for you.",
   "paper.skill-tutor": "The tutor picks",
   /** The card of a Check of a task from paper that read nothing of a solution in any task. */
   "paper.no-key": "Couldn't check this one",
@@ -1770,7 +1894,6 @@ export const en = {
   /** The tick and the cross by an answer on the crop, for a screen reader; {n} is the task's number in the frame. */
   "paper.mark-correct": "Task {n}: correct",
   "paper.mark-not-yet": "Task {n}: not yet",
-  "paper.mark-wavy": "Tutor's mark: where the mistake is",
   /** The cards of a work with no final answer, or more than one: written, or one option circled. */
   "paper.no-answer": "No answer found",
   "paper.no-answer-line": "Write your answer, or circle one option, then Check.",

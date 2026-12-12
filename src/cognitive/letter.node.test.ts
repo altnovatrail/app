@@ -44,7 +44,6 @@ const letter = (init: MessageInitShape<typeof PortraitLetterSchema> = {}) =>
   create(PortraitLetterSchema, {
     writtenAt: timestampFromDate(new Date("2026-12-01T10:00:00Z")),
     taskCount: 46,
-    essayCount: 3,
     ...init,
   });
 
@@ -283,13 +282,13 @@ describe("the letter's words", () => {
     // The first of the month in UTC is still November in New York.
     expect(monthText(new Date("2026-12-01T02:00:00Z"), "America/New_York", en)).toBe("November");
     expect(byLine(letter(), "UTC", en)).toBe(
-      "Written by AI on December 1, from 46 tasks and 3 essays · may be wrong — ",
+      "Written by AI on December 1, from 46 tasks · may be wrong — ",
     );
-    expect(byLine(letter({ taskCount: 21, essayCount: 0 }), "UTC", ru)).toBe(
+    expect(byLine(letter({ taskCount: 21 }), "UTC", ru)).toBe(
       "Написано ИИ 1 декабря по 21 задаче · может ошибаться — ",
     );
-    expect(byLine(letter({ taskCount: 46, essayCount: 1 }), "UTC", ru)).toBe(
-      "Написано ИИ 1 декабря по 46 задачам и 1 эссе · может ошибаться — ",
+    expect(byLine(letter({ taskCount: 46 }), "UTC", ru)).toBe(
+      "Написано ИИ 1 декабря по 46 задачам · может ошибаться — ",
     );
   });
 

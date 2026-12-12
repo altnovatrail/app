@@ -924,7 +924,7 @@ describe("a module's map", () => {
         {
           courseId: "novatrail/olympiad-tasks",
           version: "1.0.0",
-          title: "Olympiad tasks",
+          title: "Olympiad Maths",
           subject: "mathematics",
           language: "en",
           evolving: true,

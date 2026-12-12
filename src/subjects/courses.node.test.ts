@@ -8,7 +8,7 @@ const COURSE = courseOf(
   create(CourseSchema, {
     courseId: "novatrail/olympiad-tasks",
     version: "1.0.0",
-    title: "Olympiad tasks",
+    title: "Olympiad Maths",
     description: "Tasks of olympiads, a module a grade.",
     subject: "mathematics",
     language: "en",
@@ -33,7 +33,7 @@ describe("a course's card", () => {
     expect(COURSE).toEqual({
       courseId: "novatrail/olympiad-tasks",
       version: "1.0.0",
-      title: "Olympiad tasks",
+      title: "Olympiad Maths",
       description: "Tasks of olympiads, a module a grade.",
       subject: "mathematics",
       language: "en",
@@ -47,14 +47,22 @@ describe("a course's card", () => {
     expect(gradeSpan(COURSE)).toEqual({ from: 1, to: 3 });
   });
 
+  it("takes the course's icon where the answer gives one, and none where it gives none", () => {
+    const starred = courseOf(
+      create(CourseSchema, { courseId: "c", icon: { glyph: "star", colour: "blue" } }),
+    );
+    expect(starred.icon).toEqual({ glyph: "star", colour: "blue" });
+    expect(COURSE).not.toHaveProperty("icon");
+  });
+
   it("takes the modules of its grades out of both lists, each grade with its card", () => {
     const one = card("novatrail/olympiad-tasks-1");
     const three = card("novatrail/olympiad-tasks-3");
     const two = card("novatrail/olympiad-tasks-2");
-    const essays = card("novatrail/english-essays");
+    const other = card("example/number-puzzles");
     const board = card("novatrail/check-board");
-    const found = grouped([COURSE], [three, essays, one], [one, two, three, board]);
-    expect(found.connected).toEqual([essays]);
+    const found = grouped([COURSE], [three, other, one], [one, two, three, board]);
+    expect(found.connected).toEqual([other]);
     expect(found.catalog).toEqual([board]);
     expect(found.courses).toEqual([
       {

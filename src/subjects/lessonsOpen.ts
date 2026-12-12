@@ -1,16 +1,14 @@
-// Whether the lessons are open on a module's card on Home: shut while they are remade, so a
-// release's build shows the lesson's tile grey under "Soon". The local build opens them where the
-// page's address holds `lessons=open`, so that the stand shows the tile they open to — its ring of
-// the lessons passed, the step of this one, All lessons and Continue — before they come back.
+// Whether the lessons are open on a module's card on Home. A lesson stands on a widget of a
+// module, whose bundle only the widgets' domain serves, so a build opens them where it has one: the
+// development server and the stand, which serve the bundles themselves. A release's build has no
+// widgets' domain until infra serves one and the deployment names it, and shows the lesson's tile
+// grey under "Soon".
+import { widgetsOrigin } from "../lesson/interactive/widget.ts";
 
-/** The lessons are remade: shut in every build. Once they are back, this is true. */
+/** Whether the lessons are open in every build, the widgets' domain or not. */
 export const LESSONS_OPEN = false;
 
-/** Whether the lesson's tile is open: once the lessons are back, or on the stand by its address. */
-export function lessonsOpen(
-  search: string = (globalThis as { location?: { search: string } }).location?.search ?? "",
-): boolean {
-  return (
-    LESSONS_OPEN || (import.meta.env.DEV && new URLSearchParams(search).get("lessons") === "open")
-  );
+/** Whether the lesson's tile is open: in every build once the lessons are, or where widgets are served. */
+export function lessonsOpen(origin: string | undefined = widgetsOrigin()): boolean {
+  return LESSONS_OPEN || origin !== undefined;
 }

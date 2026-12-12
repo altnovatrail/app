@@ -1,7 +1,8 @@
 // A module's card on Home: its kind, how many are mastered, its map described by its title, a
 // square for each skill, and its two ways in — the tile of its lesson, shut while the lessons are
 // remade, the choice of what its squares show with Lessons shut as well, and the tile of its
-// tasks, with Solve and the choice of their skill: the
+// tasks, with Solve, the ring of the tasks solved of the learner's own skill or of the whole
+// module, and the choice of their skill: the
 // tutor's, the skills suggested and each tier's, a locked one shut, and the learner's own, given
 // back by the tutor's in the pick. A module with no lessons has the tile of its tasks alone, one on the sheet no choice,
 // the tiles are shapes while the map or the lessons come, and a module with no current version has
@@ -46,12 +47,11 @@ const NONE: SkillCounts = {
   "ready-to-start": 0,
   locked: 0,
   "no-tasks": 0,
-  "feedback-by-criteria": 0,
   "not-assessed": 0,
 };
 /** The frame of a skill not assessed: #8e8e93, 3.26:1 on white. */
 const FRAME = "rgb(142, 142, 147)";
-const M = "novatrail/olympiad-math";
+const M = "example/number-puzzles";
 const PICKS: SkillPicks = {
   suggested: [{ skill: `${M}/skill/gaps`, title: "Counting gaps", status: "time-to-review" }],
   tiers: [
@@ -77,7 +77,7 @@ const LESSON: LessonTile = {
 const MATH: ModuleCard = {
   moduleId: M,
   digest: D1,
-  title: "Olympiad maths",
+  title: "Number puzzles",
   language: "en",
   skills: { ...NONE, mastered: 3, "time-to-review": 2, locked: 5 },
   picks: PICKS,
@@ -211,6 +211,55 @@ function sizesOf(hint: HTMLElement): typeof SIZES {
 }
 
 /**
+ * What a lesson's hint tells: its title, its state, the state's line, the row of its steps, their
+ * count, and its steps, "d" passed, "h" where a begun one opens, "-" ahead.
+ */
+function toldLesson(hint: HTMLElement): (string | null)[] {
+  const text = (part: string) => hint.querySelector(`.nt-hint-${part}`)?.textContent ?? null;
+  const steps = [...hint.querySelectorAll(".nt-hint-step")]
+    .map((step) =>
+      step.hasAttribute("data-done") ? "d" : step.hasAttribute("data-here") ? "h" : "-",
+    )
+    .join("");
+  return [text("title"), text("state"), text("line"), text("count > span"), text("done"), steps];
+}
+
+/**
+ * Each lesson's square hovered in turn, what its hint tells, beside the square; the pointer goes
+ * to `away` between them, which closes it, so that no hint lies over the next square.
+ */
+async function toldLessons(open: HTMLElement, away: Element): Promise<(string | null)[][]> {
+  const all: (string | null)[][] = [];
+  for (const cell of open.querySelectorAll("i.nt-cell")) {
+    await userEvent.hover(cell);
+    const hint = await screen.findByRole("dialog");
+    await vi.waitFor(() => expect(against(hint, cell)).not.toBe("over"));
+    all.push(toldLesson(hint));
+    await userEvent.hover(away);
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+  return all;
+}
+
+/** A module's card with four lessons: passed, begun and next, and two new, by three tiers. */
+const FOUR: ModuleCard = {
+  ...MATH,
+  skillDots: [{ tier: 1, name: "Basics", dots: [] }],
+  lesson: {
+    ...LESSON,
+    lesson: "m/lesson/b",
+    passed: 1,
+    lessons: 4,
+    squares: [
+      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, segments: 3 },
+      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, segments: 4 },
+      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, segments: 5 },
+      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, segments: 2 },
+    ],
+  },
+};
+
+/**
  * A tap at the middle of a cell while its hint is kept: the hint is modal, the page under it out
  * of reach, so the tap lands on the hint's backdrop, at the cell's place.
  */
@@ -252,20 +301,20 @@ describe("a module's card on Home", () => {
     expect(
       within(lesson).getByRole("button", {
         name: "Lesson · Soon Patterns that grow",
-        description: "Every lesson of Olympiad maths",
+        description: "Every lesson of Number puzzles",
       }),
     ).toBeDisabled();
     const tasks = within(article).getByRole("region", { name: "Tasks" });
     expect(within(tasks).getByText(/^The tutor picks the skill/)).toBeVisible();
     expect(within(tasks).getByText("As the work goes, by your progress")).toBeVisible();
     await userEvent.click(
-      within(tasks).getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      within(tasks).getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     expect(onSolve).toHaveBeenCalledOnce();
     const map = within(article).getByRole("button", { name: "Skill map" });
-    expect(map).toHaveAccessibleDescription("Olympiad maths");
+    expect(map).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(map);
-    expect(window.location.hash).toContain("novatrail");
+    expect(window.location.hash).toBe("#/skill-map/example%2Fnumber-puzzles");
   });
 
   it("opens its lesson's tile once the lessons are open: the ring of the lessons passed, the step, All lessons and Continue", async () => {
@@ -287,10 +336,46 @@ describe("a module's card on Home", () => {
     await userEvent.click(
       within(lesson).getByRole("button", {
         name: "Lesson · Next Patterns that grow",
-        description: "Every lesson of Olympiad maths",
+        description: "Every lesson of Number puzzles",
       }),
     );
     expect(window.location.hash).toContain("#/lessons/");
+  });
+
+  it("shows its lessons in the squares once they are open: by tier, the tile's next, and its hint", async () => {
+    const article = card(FOUR, { lessonsOpen: true });
+    const choice = within(article).getByRole("group", { name: "What the squares show" });
+    const skills = within(choice).getByRole("button", { name: "Skills" });
+    expect(skills).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(choice).getByRole("button", { name: "Lessons" }));
+    expect(skills).toHaveAttribute("aria-pressed", "false");
+    expect(article.querySelector(".nt-subject-stat")).toHaveTextContent("1 of 4 lessons passed");
+    const open = within(article).getByRole("button", {
+      name: "All the lessons: Passed: 1, Begun: 1, Not begun: 2",
+    });
+    const cells = [...open.querySelectorAll("i.nt-cell")];
+    expect(cells.map((cell) => cell.getAttribute("data-state"))).toEqual([
+      "lesson-passed",
+      "lesson-begun",
+      "lesson-new",
+      "lesson-new",
+    ]);
+    expect(cells[1]).toHaveAttribute("data-next");
+    // Each tier named by the skill map, or by its number, and the lessons with no tier last.
+    expect(
+      [...open.querySelectorAll(".nt-cells-name > span:first-child")].map(
+        (each) => each.textContent,
+      ),
+    ).toEqual(["Basics", "Tier 2", expect.any(String)]);
+    // The keyboard opens the hint on the tile's lesson.
+    open.focus();
+    await userEvent.keyboard("{Enter}");
+    const next = await screen.findByRole("dialog", { name: "Bravo, Begun · next" });
+    expect(toldLesson(next)[0]).toBe("Bravo");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(within(choice).getByRole("button", { name: "Skills" }));
+    expect(within(article).queryByRole("button", { name: /^All the lessons/ })).toBeNull();
   });
 
   it("names a lesson not begun by its steps, with no arc while none is passed, and speaks Russian", async () => {
@@ -420,6 +505,79 @@ describe("a module's card on Home", () => {
     expect(screen.queryByRole("button", { description: "Choose which tasks to solve" })).toBeNull();
   });
 
+  it("rings the tasks solved of the learner's own skill, with how many are left, and every one solved", () => {
+    const own = { ...MATH, taskSkill: `${M}/skill/pairs`, tasks: { done: 14, all: 186 } };
+    card({ ...own, skillTasks: new Map([["pairs", { done: 2, all: 8 }]]) });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const ring = within(tasks).getByRole("img", { name: "2 of 8 tasks solved" });
+    expect(ring).toHaveTextContent("2/8");
+    expect(ring).not.toHaveAttribute("data-small");
+    expect(ring.querySelector(".nt-lesson-ring-arc")).not.toBeNull();
+    // Its track green-tinted on the green tile.
+    expect(getComputedStyle(ring.querySelector(".nt-lesson-ring-track") as Element).stroke).toBe(
+      "rgb(207, 229, 214)",
+    );
+    expect(within(tasks).getByText("6 left · on this skill alone")).toBeVisible();
+    expect(within(tasks).queryByText("Tasks on this skill alone")).toBeNull();
+    cleanup();
+    card({ ...own, skillTasks: new Map([["pairs", { done: 8, all: 8 }]]) });
+    expect(screen.getByRole("img", { name: "8 of 8 tasks solved" })).toBeVisible();
+    expect(screen.getByText("Every task of the skill solved")).toBeVisible();
+    // An own skill with no pool counted keeps its line, the module's count notwithstanding.
+    cleanup();
+    card({ ...own, skillTasks: new Map() });
+    const bare = screen.getByRole("region", { name: "Tasks" });
+    expect(within(bare).queryByRole("img")).toBeNull();
+    expect(within(bare).getByText("Tasks on this skill alone")).toBeVisible();
+  });
+
+  it("rings the module's tasks solved while the tutor picks, smaller past four characters, and none on the sheet", () => {
+    card({ ...MATH, tasks: { done: 14, all: 186 } });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const ring = within(tasks).getByRole("img", { name: "14 of 186 tasks solved" });
+    expect(ring).toHaveTextContent("14/186");
+    expect(ring).toHaveAttribute("data-small", "true");
+    expect(getComputedStyle(ring.querySelector("b") as Element).fontSize).toBe("9px");
+    expect(within(tasks).getByText("In the whole module · as the work goes")).toBeVisible();
+    expect(within(tasks).queryByText("As the work goes, by your progress")).toBeNull();
+    cleanup();
+    card({ ...MATH, tasks: { done: 186, all: 186 } });
+    expect(screen.getByText("Every task of the module solved")).toBeVisible();
+    // A module on the sheet counts its page, not its pool.
+    cleanup();
+    card({ ...MATH, sheet: true, sheetSolved: [true, false], tasks: { done: 1, all: 2 } });
+    const sheet = screen.getByRole("region", { name: "Tasks" });
+    expect(within(sheet).queryByRole("img")).toBeNull();
+    expect(within(sheet).getByText("Solved 1 of 2 · next, task 2")).toBeVisible();
+  });
+
+  it("says the tasks solved in Russian, by the forms of the number", () => {
+    const say = (value: ModuleCard) => {
+      cleanup();
+      card(value, {}, "ru");
+      return screen.getByRole("region", { name: "Задачи" });
+    };
+    const own = (done: number): ModuleCard => ({
+      ...MATH,
+      taskSkill: `${M}/skill/pairs`,
+      skillTasks: new Map([["pairs", { done, all: 8 }]]),
+    });
+    let tile = say(own(1));
+    expect(within(tile).getByRole("img", { name: "Решена 1 задача из 8" })).toBeVisible();
+    expect(within(tile).getByText("Осталось 7 · только на этот навык")).toBeVisible();
+    tile = say(own(2));
+    expect(within(tile).getByRole("img", { name: "Решено 2 задачи из 8" })).toBeVisible();
+    tile = say(own(7));
+    expect(within(tile).getByText("Осталась 1 · только на этот навык")).toBeVisible();
+    tile = say(own(8));
+    expect(within(tile).getByText("Все задачи навыка решены")).toBeVisible();
+    tile = say({ ...MATH, tasks: { done: 14, all: 186 } });
+    expect(within(tile).getByRole("img", { name: "Решено 14 задач из 186" })).toBeVisible();
+    expect(within(tile).getByText("Во всём модуле · по ходу работы")).toBeVisible();
+    tile = say({ ...MATH, tasks: { done: 186, all: 186 } });
+    expect(within(tile).getByText("Все задачи модуля решены")).toBeVisible();
+  });
+
   it("has the tile of its tasks alone with no lessons, and no choice on the sheet", () => {
     card({
       ...MATH,
@@ -433,7 +591,7 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Solved 3 of 5 · next, task 3")).toBeVisible();
     expect(screen.queryByRole("button", { description: "Choose which tasks to solve" })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      screen.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     ).toBeVisible();
   });
 
@@ -464,7 +622,7 @@ describe("a module's card on Home", () => {
     const article = card({ ...MATH, sheet: true, sheetSolved: [true, false, false] });
     expect(getComputedStyle(article.closest("li") as Element).userSelect).toBe("none");
     // Clicks held on the words select none of them.
-    await userEvent.tripleClick(within(article).getByText("Olympiad maths"));
+    await userEvent.tripleClick(within(article).getByText("Number puzzles"));
     expect(document.getSelection()?.toString()).toBe("");
     // A tap on a square opens its legend; closed by a tap, the squares take the focus back unringed.
     const squares = within(article).getByRole("button", { name: "Tasks: 1 solved, 2 not yet" });
@@ -583,6 +741,78 @@ describe("a module's card on Home", () => {
     expect(screen.getByRole("button", { name: "Skill map" })).toBeVisible();
   });
 
+  it("tells the lesson under the pointer beside its square: its state, what it means and its steps passed", async () => {
+    await page.viewport(...IPAD);
+    const article = card(FOUR, { lessonsOpen: true });
+    const choice = within(article).getByRole("group", { name: "What the squares show" });
+    await userEvent.click(within(choice).getByRole("button", { name: "Lessons" }));
+    const open = within(article).getByRole("button", { name: /^All the lessons: / });
+    const away = within(article).getByRole("heading", { name: "Number puzzles" });
+    // Each square hovered tells its lesson beside it: no legend of the states.
+    const told = await toldLessons(open, away);
+    const sub = (title: string, state: string, line: string, done: string, steps: string) => [
+      title,
+      state,
+      line,
+      "Steps passed",
+      done,
+      steps,
+    ];
+    expect(told).toEqual([
+      sub(
+        "Alpha",
+        "Passed",
+        "Every step of the lesson is behind; the tasks of its skill keep it",
+        "3 of 3",
+        "ddd",
+      ),
+      sub(
+        "Bravo",
+        "Begun · next",
+        "It opens at step 2, where it stopped. Continue opens it",
+        "1 of 4",
+        "dh--",
+      ),
+      sub("Charlie", "Not begun", "Not opened yet", "0 of 5", "-----"),
+      sub("Delta", "Not begun", "Not opened yet", "0 of 2", "--"),
+    ]);
+    // Named by its lesson and state, with no button: All lessons stays on the tile.
+    await userEvent.hover(open.querySelectorAll("i.nt-cell")[3] as Element);
+    const last = await screen.findByRole("dialog", { name: "Delta, Not begun" });
+    expect(within(last).queryByRole("button", { name: "All lessons" })).toBeNull();
+    // The tile's lesson passed or not begun: "next", and Continue in its line.
+    for (const [at, state, line] of [
+      [0, "Passed · next", "Every step of the lesson is behind. Continue opens it again"],
+      [2, "Not begun · next", "Not opened yet. Continue opens it"],
+    ] as const) {
+      cleanup();
+      const other = card(
+        { ...FOUR, lesson: { ...(FOUR.lesson as LessonTile), lesson: `m/lesson/${"abcd"[at]}` } },
+        { lessonsOpen: true },
+      );
+      await userEvent.click(within(other).getByRole("button", { name: "Lessons" }));
+      const cells = within(other).getByRole("button", { name: /^All the lessons: / });
+      await userEvent.hover(cells.querySelectorAll("i.nt-cell")[at] as Element);
+      const hint = await screen.findByRole("dialog");
+      expect(toldLesson(hint).slice(1, 3)).toEqual([state, line]);
+    }
+    // In Russian.
+    cleanup();
+    const ru = card(FOUR, { lessonsOpen: true }, "ru");
+    await userEvent.click(within(ru).getByRole("button", { name: "Уроки" }));
+    const shown = within(ru).getByRole("button", { name: /^Все уроки: / });
+    expect(
+      (await toldLessons(shown, within(ru).getByRole("heading", { name: "Number puzzles" })))[1],
+    ).toEqual([
+      "Bravo",
+      "Начат · следующий",
+      "Откроется на шаге 2, где остановка. Его открывает «Продолжить»",
+      "Пройдено шагов",
+      "1 из 4",
+      "dh--",
+    ]);
+  });
+
   it("follows the pointer from cell to cell, each state its line for the one skill, and a mark its title and mark alone", async () => {
     await page.viewport(...IPAD);
     card(TOLD);
@@ -619,7 +849,7 @@ describe("a module's card on Home", () => {
     const hint = screen.getByRole("dialog", { name: "A proof, Not assessed" });
     expect(against(hint, cellsOf(skillCells())[5] as Element)).not.toBe("over");
     // The pointer off the cells closes it.
-    await userEvent.hover(screen.getByRole("heading", { name: "Olympiad maths" }));
+    await userEvent.hover(screen.getByRole("heading", { name: "Number puzzles" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -736,6 +966,23 @@ describe("a module's card on Home", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("keeps the ring of the tasks and its words inside their tile at every width, the tiles stacked on a phone", async () => {
+    card({ ...MATH, tasks: { done: 14, all: 186 } }, { lessonsOpen: true });
+    const tasks = screen.getByRole("region", { name: "Tasks" });
+    const foot = tasks.querySelector(".nt-way-foot") as HTMLElement;
+    for (const width of [320, 390, 599, 600, 768, 1194]) {
+      await page.viewport(width, 844);
+      const box = tasks.getBoundingClientRect();
+      for (const part of foot.querySelectorAll(".nt-lesson-ring, strong, .nt-way-go")) {
+        const at = part.getBoundingClientRect();
+        expect(at.left, `at ${width}`).toBeGreaterThanOrEqual(box.left);
+        expect(at.right, `at ${width}`).toBeLessThanOrEqual(box.right);
+      }
+      expect(foot.scrollWidth, `at ${width}`).toBeLessThanOrEqual(foot.clientWidth);
+    }
+    await page.viewport(390, 844);
+  });
+
   it("tells a cell by its state alone where no map names the module's skills", async () => {
     card(MATH);
     const squares = skillCells();
@@ -850,8 +1097,9 @@ describe("a module's card on Home", () => {
 
   it("has no way in, nor a map, with no current version", () => {
     const { digest: _, ...unversioned } = MATH;
-    const article = card({ ...unversioned, skills: { ...NONE, "feedback-by-criteria": 4 } });
-    expect(within(article).getByText("Feedback by criteria")).toBeVisible();
+    // In order: its kind is words alone, no button of what it means.
+    const article = card({ ...unversioned, sequential: true });
+    expect(within(article).getByText("Sequential")).toBeVisible();
     expect(within(article).getByText(/Not available now/)).toBeVisible();
     expect(within(article).queryByRole("button")).toBeNull();
   });
@@ -898,7 +1146,7 @@ describe("the choice on a module's tile, by its map", () => {
     return {
       moduleId: GRADE_1,
       digest: D1,
-      title: "Olympiad tasks, grade 1",
+      title: "Olympiad Maths, grade 1",
       language: "en",
       lesson: null,
       skills: got.counts,
@@ -1072,7 +1320,7 @@ describe("the choice on a module's tile, by its map", () => {
 const COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -1082,7 +1330,7 @@ const COURSE: CourseInfo = {
 const GRADE = (grade: number, skills: Partial<SkillCounts>): ModuleCard => ({
   moduleId: `novatrail/olympiad-tasks-${grade}`,
   digest: D1,
-  title: `Olympiad tasks, grade ${grade}`,
+  title: `Olympiad Maths, grade ${grade}`,
   language: "en",
   skills: { ...NONE, ...skills },
   lesson: null,
@@ -1099,7 +1347,7 @@ function course(frame: Partial<CourseFrame> = {}) {
       { grade: 1, card: ONE },
       { grade: 3, card: THREE },
     ],
-    offered: [2],
+    offered: [{ grade: 2 }],
     onGrade,
     ...frame,
   };
@@ -1111,13 +1359,13 @@ function course(frame: Partial<CourseFrame> = {}) {
       </ul>,
     ),
   );
-  return { article: screen.getByRole("article", { name: "Olympiad tasks" }), onGrade };
+  return { article: screen.getByRole("article", { name: "Olympiad Maths" }), onGrade };
 }
 
 describe("a course's card on Home", () => {
   it("shows one grade under the course's title: its pill, its kind, Evolving, its mastered and the grades beside it", () => {
     const { article } = course();
-    expect(within(article).getByRole("heading", { name: "Olympiad tasks" })).toHaveAttribute(
+    expect(within(article).getByRole("heading", { name: "Olympiad Maths" })).toHaveAttribute(
       "lang",
       "en",
     );
@@ -1181,7 +1429,7 @@ describe("a course's card on Home", () => {
     expect(
       within(lesson).getByRole("button", {
         name: "Lesson · Soon Counting in a picture",
-        description: "Every lesson of Olympiad tasks, grade 3",
+        description: "Every lesson of Olympiad Maths, grade 3",
       }),
     ).toBeDisabled();
     expect(within(article).getByRole("region", { name: "Tasks" })).toBeVisible();
@@ -1190,7 +1438,7 @@ describe("a course's card on Home", () => {
     const bare = course().article;
     expect(
       within(within(bare).getByRole("region", { name: "Lesson" })).getByText(
-        "Olympiad tasks, grade 3",
+        "Olympiad Maths, grade 3",
       ),
     ).toBeVisible();
   });
@@ -1200,9 +1448,9 @@ describe("a course's card on Home", () => {
     await userEvent.click(
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
     );
-    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
-    const one = within(grades).getByRole("button", { name: /^1 Grade 1/ });
-    const three = within(grades).getByRole("button", { name: /^3 Grade 3/ });
+    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
+    const one = within(grades).getByRole("button", { name: /^Grade 1/ });
+    const three = within(grades).getByRole("button", { name: /^Grade 3/ });
     expect(within(one).getByText("14 of 14 mastered · your grade")).toBeVisible();
     expect(within(three).getByText("3 of 18 mastered")).toBeVisible();
     expect(three).toHaveAttribute("aria-pressed", "true");
@@ -1215,9 +1463,33 @@ describe("a course's card on Home", () => {
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
     );
     await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: /^1 Grade 1/ }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: /^Grade 1/ }),
     );
     expect(onGrade).toHaveBeenCalledWith(1);
+  });
+
+  it("signs each grade of its list by its module's icon, one not connected dashed, else by its number", async () => {
+    const { article } = course({
+      connected: [
+        { grade: 1, card: ONE },
+        { grade: 3, card: { ...THREE, icon: { glyph: "clock", colour: "green" } } },
+      ],
+      offered: [{ grade: 2, icon: { glyph: "die", colour: "orange" } }],
+    });
+    await userEvent.click(
+      within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
+    );
+    const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
+    const sign = (name: RegExp) =>
+      within(grades).getByRole("button", { name }).querySelector<HTMLElement>(".nt-grade-num");
+    expect(sign(/^Grade 1/)?.textContent).toBe("1");
+    expect(sign(/^Grade 3/)?.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(sign(/^Grade 3/) as HTMLElement).color).toBe("rgb(255, 255, 255)");
+    const two = sign(/^Grade 2/) as HTMLElement;
+    expect(two.getAttribute("aria-hidden")).toBe("true");
+    expect(two.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(two).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(two).borderTopColor).toBe("rgb(179, 95, 0)");
   });
 
   it("leads from a grade not connected and from its link to Subjects", async () => {
@@ -1227,7 +1499,7 @@ describe("a course's card on Home", () => {
       await userEvent.click(
         within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
       );
-      const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
+      const grades = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
       await userEvent.click(within(grades).getByRole("button", { name }));
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(window.location.hash).toBe("#/subjects");
@@ -1301,7 +1573,7 @@ describe("a course's card on Home", () => {
       expect(within(article).getByRole("button", { name })).toBeVisible();
     }
     // The marks stand beside the title, on its line.
-    const title = within(article).getByRole("heading", { name: "Olympiad tasks" });
+    const title = within(article).getByRole("heading", { name: "Olympiad Maths" });
     const mark = within(article).getByRole("button", { name: /^Evolving/ });
     expect(mark.getBoundingClientRect().top).toBeLessThan(title.getBoundingClientRect().bottom);
     // Narrower still, the icons go to the next line together, never one by one. The choice and the

@@ -166,12 +166,6 @@ export const ICONS = {
       "M8 20h8v-3q0-1.65-1.175-2.825T12 13t-2.825 1.175T8 17zm6.825-10.175Q16 8.65 16 7V4H8v3q0 1.65 1.175 2.825T12 11t2.825-1.175M5 22q-.425 0-.712-.288T4 21t.288-.712T5 20h1v-3q0-1.525.713-2.863T8.7 12q-1.275-.8-1.987-2.137T6 7V4H5q-.425 0-.712-.288T4 3t.288-.712T5 2h14q.425 0 .713.288T20 3t-.288.713T19 4h-1v3q0 1.525-.712 2.863T15.3 12q1.275.8 1.988 2.138T18 17v3h1q.425 0 .713.288T20 21t-.288.713T19 22z",
     ],
   },
-  "rate-review-outline-rounded": {
-    viewBox: "0 0 24 24",
-    paths: [
-      "M7 14h1.625q.2 0 .388-.075t.337-.225l4.7-4.7q.225-.225.338-.513t.112-.562t-.125-.537t-.325-.488l-.9-.95q-.225-.225-.5-.337t-.575-.113q-.275 0-.562.113T11 5.95l-4.7 4.7q-.15.15-.225.338T6 11.375V13q0 .425.288.713T7 14m6-6.075L12.075 7zM7.5 12.5v-.95l2.525-2.525l.5.45l.45.5L8.45 12.5zm3.025-3.025l.45.5l-.95-.95zm.65 4.525H17q.425 0 .713-.288T18 13t-.288-.712T17 12h-3.825zM6 18l-2.3 2.3q-.475.475-1.088.213T2 19.575V4q0-.825.588-1.412T4 2h16q.825 0 1.413.588T22 4v12q0 .825-.587 1.413T20 18zm-.85-2H20V4H4v13.125zM4 16V4z",
-    ],
-  },
   "remove-done-outline-rounded": {
     viewBox: "0 0 24 24",
     paths: [
@@ -232,10 +226,10 @@ export const ICONS = {
       "M9 18h6q.425 0 .713-.288T16 17t-.288-.712T15 16H9q-.425 0-.712.288T8 17t.288.713T9 18m0-4h6q.425 0 .713-.288T16 13t-.288-.712T15 12H9q-.425 0-.712.288T8 13t.288.713T9 14m-3 8q-.825 0-1.412-.587T4 20V4q0-.825.588-1.412T6 2h7.175q.4 0 .763.15t.637.425l4.85 4.85q.275.275.425.638t.15.762V20q0 .825-.587 1.413T18 22zm7-14V4H6v16h12V9h-4q-.425 0-.712-.288T13 8M6 4v5zv16z",
     ],
   },
-  "chat-bubble-outline-rounded": {
+  "replay-outline-rounded": {
     viewBox: "0 0 24 24",
     paths: [
-      "m6 18l-2.3 2.3q-.475.475-1.088.213T2 19.575V4q0-.825.588-1.412T4 2h16q.825 0 1.413.588T22 4v12q0 .825-.587 1.413T20 18zm-.85-2H20V4H4v13.125zM4 16V4z",
+      "M8.488 21.288q-1.638-.713-2.85-1.925t-1.925-2.85T3 13q0-.425.288-.712T4 12t.713.288T5 13q0 2.925 2.038 4.963T12 20t4.963-2.037T19 13t-2.037-4.962T12 6h-.15l.85.85q.3.3.288.7t-.288.7q-.3.3-.712.313t-.713-.288L8.7 5.7q-.3-.3-.3-.7t.3-.7l2.575-2.575q.3-.3.713-.288t.712.313q.275.3.288.7t-.288.7l-.85.85H12q1.875 0 3.513.713t2.85 1.925t1.925 2.85T21 13t-.712 3.513t-1.925 2.85t-2.85 1.925T12 22t-3.512-.712",
     ],
   },
   "photo-library-outline-rounded": {
@@ -680,11 +674,6 @@ export const VALUES = {
     filled: "hourglass-empty-outline-rounded",
     mirrored: false,
   },
-  "state-feedback-by-criteria": {
-    outline: "rate-review-outline-rounded",
-    filled: "rate-review-outline-rounded",
-    mirrored: false,
-  },
   "state-not-assessed": {
     outline: "remove-done-outline-rounded",
     filled: "remove-done-outline-rounded",
@@ -727,9 +716,9 @@ export const VALUES = {
     filled: "description-outline-rounded",
     mirrored: false,
   },
-  feedback: {
-    outline: "chat-bubble-outline-rounded",
-    filled: "chat-bubble-outline-rounded",
+  "used-up": {
+    outline: "replay-outline-rounded",
+    filled: "replay-outline-rounded",
     mirrored: false,
   },
   photos: {

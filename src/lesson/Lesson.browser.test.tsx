@@ -55,7 +55,7 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.6",
+  module_format_version: "0.7",
   id: "example/with-lessons",
   version: "1.0.0",
   title: "With lessons",
@@ -215,7 +215,7 @@ async function renderLesson(setup: Setup = {}) {
     lessonRunId: "r1",
     ...(setup.noLesson === true
       ? {}
-      : { lesson: { json: encode(lesson), moduleFormatVersion: "0.6" } }),
+      : { lesson: { json: encode(lesson), moduleFormatVersion: "0.7" } }),
     packageDigest: D1,
     endedSegments: [...ended],
   });
@@ -268,7 +268,7 @@ async function renderLesson(setup: Setup = {}) {
       getManifest: () =>
         setup.noManifest === true
           ? {}
-          : { manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.6" } },
+          : { manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.7" } },
     });
   };
   const api = createApi({

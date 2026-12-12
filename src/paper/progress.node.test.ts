@@ -1,24 +1,12 @@
 // The progress of a Check still going: when it is asked, what of its answers the card takes, that a
-// failure is quiet and a stop ends it; and the names of the track, for the debug mode alone.
-import {
-  DebugAdmittedSchema,
-  DebugCallKind,
-  DebugChoiceSchema,
-  DebugEffort,
-  DebugModelChoiceSchema,
-  DebugModelSchema,
-  GetDebugResponseSchema,
-} from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
-import { create } from "@bufbuild/protobuf";
-import { afterEach, describe, expect, it } from "vitest";
-import { type DebugClient, load, reset } from "../debug/debug.ts";
+// failure is quiet and a stop ends it.
+import { describe, expect, it } from "vitest";
 import {
   type AskProgress,
   type Closer,
   PROGRESS_EVERY_MS,
   PROGRESS_FIRST_MS,
   type Timers,
-  trackNames,
   watchProgress,
 } from "./progress.ts";
 
@@ -154,56 +142,5 @@ describe("the progress of a Check", () => {
     for (let i = 0; i < 5; i++) await Promise.resolve();
     expect(told).toEqual([]);
     expect(due).toHaveLength(1);
-  });
-});
-
-describe("the names of the track", () => {
-  afterEach(() => reset());
-
-  const debugAnswer = (first?: string) =>
-    create(GetDebugResponseSchema, {
-      models: [
-        create(DebugModelSchema, { id: "claude-haiku-5-5", name: "Haiku 5.5" }),
-        create(DebugModelSchema, { id: "claude-sonnet-5-5", name: "Sonnet 5.5" }),
-      ],
-      admitted: [
-        create(DebugAdmittedSchema, {
-          kind: DebugCallKind.TASK_FINDING,
-          model: create(DebugModelChoiceSchema, { model: "claude-haiku-5-5" }),
-        }),
-        ...["claude-haiku-5-5", "claude-sonnet-5-5"].map((model) =>
-          create(DebugAdmittedSchema, {
-            kind: DebugCallKind.TASK_CHECKING,
-            model: create(DebugModelChoiceSchema, { model, effort: DebugEffort.MEDIUM }),
-          }),
-        ),
-      ],
-      ...(first === undefined
-        ? {}
-        : {
-            choice: create(DebugChoiceSchema, {
-              first: create(DebugModelChoiceSchema, { model: first }),
-            }),
-          }),
-    });
-  const withDebug = (answer: ReturnType<typeof debugAnswer>) =>
-    ({
-      getDebug: async () => answer,
-    }) as unknown as DebugClient;
-
-  it("are none without the debug mode", async () => {
-    expect(await trackNames(2, false)).toBeUndefined();
-  });
-
-  it("are the Check's models as admitted, short on a narrow screen, as many as api counts", async () => {
-    await load(withDebug(debugAnswer()));
-    expect(await trackNames(2, false)).toEqual(["Haiku 5.5", "Sonnet 5.5"]);
-    expect(await trackNames(2, true)).toEqual(["Haiku", "Sonnet"]);
-    expect(await trackNames(3, false)).toBeUndefined();
-  });
-
-  it("are none while the account chose a model of its own", async () => {
-    await load(withDebug(debugAnswer("claude-sonnet-5-5")));
-    expect(await trackNames(2, false)).toBeUndefined();
   });
 });

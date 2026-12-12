@@ -5,18 +5,23 @@
 import {
   type ItemVerdict,
   ItemVerdictSchema,
+  LastAnswerSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
+import { WORDS } from "../i18n/words.ts";
 import {
   answerOptionsOf,
   choseOf,
   judgedOf,
+  lastTryOf,
   optionVerdictOf,
   sheetWorkOf,
+  shownOf,
   statementPiecesOf,
   tappedOf,
+  triesOf,
   withVerdict,
   writesOn,
 } from "./moduleTask.ts";
@@ -39,7 +44,7 @@ const MONTHS: open.Task = {
   ],
   canvas: { kind: "handwriting_sheet" },
   items: [
-    { text: "Write it.", answer_slots: [{ binding: "sheet" }] },
+    { text: "Write it.", answer_slots: [{ binding: "anywhere" }] },
     { answer_slots: [{ binding: "choice", options: [" ", "October", "December"] }] },
   ],
 };
@@ -160,5 +165,48 @@ describe("a task of a module on the sheet", () => {
       async () => calendar,
     );
     expect(workbook).toEqual([{ text: "Fill in." }, { text: "7 × ____ = 56" }]);
+  });
+});
+
+describe("the last answer of a task with options", () => {
+  const options = { item: 1, slot: 1, options: FIVE, bound: false };
+  const last = lastTryOf(
+    create(LastAnswerSchema, { answerOptions: ["11", "10", "9", "13"], removedOption: "12" }),
+  );
+
+  it("is the options api left and the one it took out, and none with no options", () => {
+    expect(last).toEqual({ options: ["11", "10", "9", "13"], removed: "12" });
+    expect(lastTryOf(undefined)).toBeUndefined();
+    expect(lastTryOf(create(LastAnswerSchema, {}))).toBeUndefined();
+  });
+
+  it("shows the options left, in their order, on the same slot", () => {
+    expect(shownOf(options, last)).toEqual({ ...options, options: ["11", "10", "9", "13"] });
+    expect(shownOf(options, undefined)).toBe(options);
+    expect(shownOf(undefined, last)).toBeUndefined();
+    expect(tappedOf(shownOf(options, last), 1)).toEqual([
+      { answerSlot: { item: 1, slot: 1 }, value: "10" },
+    ]);
+  });
+
+  it("draws the band blue while it stands, grey once the answers are used up", () => {
+    const en = WORDS.en;
+    expect(triesOf({}, en)).toBeUndefined();
+    expect(triesOf({ lastAnswer: last }, en)).toEqual({
+      state: "last",
+      tries: 2,
+      line: "One more try — the last one",
+    });
+    expect(triesOf({ lastAnswer: last, solved: true }, en)).toBeUndefined();
+    expect(triesOf({ lastAnswer: last, usedUp: true }, en)).toEqual({
+      state: "spent",
+      tries: 2,
+      line: "No tries left",
+    });
+    expect(triesOf({ usedUp: true }, WORDS.ru)).toEqual({
+      state: "spent",
+      tries: 1,
+      line: "Попытки закончились",
+    });
   });
 });

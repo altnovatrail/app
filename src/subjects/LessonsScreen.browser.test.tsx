@@ -30,7 +30,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { LessonsRoute } from "./LessonsScreen.tsx";
 
-const MATH = "novatrail/olympiad-math";
+const MATH = "example/number-puzzles";
 const D1 = `sha256:${"1".repeat(64)}`;
 const BEGUN = `${MATH}/lesson/patterns`;
 
@@ -38,7 +38,7 @@ const MANIFEST = {
   module_format_version: "0.6",
   id: MATH,
   version: "1.0.0",
-  title: "Olympiad maths",
+  title: "Number puzzles",
   languages: { explanation: "en" },
 };
 
@@ -140,7 +140,7 @@ describe("the lessons of a module", () => {
     expect(
       await screen.findByText("In the author's order, top to bottom · 1 of 4 passed"),
     ).toBeVisible();
-    expect(screen.getByText("Olympiad maths", { selector: "span" })).toHaveAttribute("lang", "en");
+    expect(screen.getByText("Number puzzles", { selector: "span" })).toHaveAttribute("lang", "en");
     const any = screen.getByRole("region", { name: "Lessons in any order" });
     expect(within(any).getAllByRole("button")).toHaveLength(2);
     const begun = screen.getByRole("button", { name: /^Number patterns/ });

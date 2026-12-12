@@ -7,10 +7,7 @@ import {
   AccountService,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import {
-  AttemptService,
-  SubmissionEnd,
-} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   type Goal,
@@ -37,7 +34,7 @@ import {
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -98,6 +95,7 @@ import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
+import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
 import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
 import {
@@ -277,7 +275,7 @@ function lessonEnd() {
         reason={RunEndReason.PASSED}
         title="Number patterns"
         language="en"
-        module={{ id: "olympiad-math", title: "Olympiad maths 1–6" }}
+        module={{ id: "number-puzzles", title: "Olympiad maths 1–6" }}
         next={
           <LessonNext
             profileId="p1"
@@ -289,6 +287,115 @@ function lessonEnd() {
     </ApiProvider>,
   );
 }
+
+/**
+ * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
+ * that its cards did not load, and Pip, "my pick" and "Call a grown-up" are still to come (Д65).
+ */
+const SIGNS_UNTIL = "the lesson by stages without its widget and Pip (Д65)";
+
+const MARKER_UNTIL =
+  "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
+
+/**
+ * The technique's card and the box of techniques hold what the mockup draws, the techniques of the
+ * lessons passed among them, but not where the mockup lays them: the card's place and its title's
+ * weight, and on the phone its size; the pop-over's place, radius and border (Д65).
+ */
+const BOX_UNTIL =
+  "the technique's card and the box's pop-over where the lesson by stages lays them (Д65)";
+
+/** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
+function signs(setup: WalkSetup = {}) {
+  return () => inLanguage(walkFixture(setup).element);
+}
+
+/** The lesson on signs drawn: its title, and the tutor's panel with its first words. */
+async function signsShown() {
+  await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+  await within(screen.getByRole("complementary", { name: "Tutor" })).findByRole("button", {
+    name: /^(Next|Check|Put it in the box)$/,
+  });
+}
+
+/** The panel's main button pressed. */
+async function signsPress(name: string) {
+  const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
+  await userEvent.click(await panel.findByRole("button", { name }));
+}
+
+/**
+ * Key's first step checked, the element's verdict on its marks as `verdict` says: the lesson drawn
+ * at Key, as a stage after the one reached is shut.
+ */
+async function signsKey(verdict: MarksVerdict) {
+  await signsShown();
+  await waitFor(() =>
+    expect(
+      (document.querySelector("novatrail-canvas") as CanvasElement | null)?.paper?.source,
+    ).toBe("lesson"),
+  );
+  vi.spyOn(
+    document.querySelector("novatrail-canvas") as CanvasElement,
+    "checkMarks",
+  ).mockReturnValue(verdict);
+  await signsPress("Check");
+}
+
+/** The Box put in, the lesson drawn at it, to the technique's card; to the end too where `end`. */
+async function signsBoxed(end: boolean) {
+  await signsShown();
+  await signsPress("Next");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
+  );
+  await signsPress("Put it in the box");
+  await screen.findByRole("heading", { level: 2, name: "Tick them off" });
+  if (!end) return;
+  await signsPress("Next");
+  await screen.findByRole("heading", { level: 2, name: "Lesson complete" });
+}
+
+/** The regions of the lesson on signs: its bar, the sheet and the tutor's panel. */
+const SIGNS_REGIONS: readonly Region[] = [
+  {
+    name: "the stages of the lesson, under its title",
+    mockup: { css: 'button[aria-label^="The stages of the lesson"]' },
+    app: { css: 'button[aria-label^="The stages of the lesson"]' },
+    followsText: "start",
+  },
+  {
+    name: "the sheet",
+    mockup: { css: '[data-sheet="1"]' },
+    app: { css: ".nt-walk-sheet" },
+  },
+  {
+    name: "the verdict",
+    mockup: { css: '[role="status"]' },
+    app: { css: ".nt-walk-verdict" },
+  },
+];
+
+/** The regions of the lesson's end: its heading and the two pop-overs' buttons. */
+const SIGNS_END: readonly Region[] = [
+  {
+    name: "Lesson complete",
+    mockup: { css: ':text-is("Lesson complete")' },
+    app: { css: "#nt-walk-end-title" },
+    followsText: "centre",
+  },
+  {
+    name: "the box's front",
+    mockup: { css: ':text-is("In your box of techniques")' },
+    app: { css: ".nt-walk-end-front-title" },
+    followsText: "centre",
+  },
+  {
+    name: "Back to Home",
+    mockup: { role: "button", name: "Back to Home" },
+    app: { role: "button", name: "Back to Home" },
+  },
+];
 
 /** The element's own buttons drawn, its shadow tree holding the toolbar. */
 async function canvasDrawn() {
@@ -1038,8 +1145,8 @@ const WAY_IN: readonly Compared[] = [
   },
 ];
 
-/** The counts of a module's skills: the five states, then the two marks. */
-function counts(states: readonly number[], rubric = 0): SkillCounts {
+/** The counts of a module's skills: the five states, then the marks. */
+function counts(states: readonly number[]): SkillCounts {
   const [mastered = 0, review = 0, progress = 0, ready = 0, locked = 0] = states;
   return {
     mastered,
@@ -1048,12 +1155,11 @@ function counts(states: readonly number[], rubric = 0): SkillCounts {
     "ready-to-start": ready,
     locked,
     "no-tasks": 0,
-    "feedback-by-criteria": rubric,
     "not-assessed": 0,
   };
 }
 
-const OLYMPIAD = "novatrail/olympiad-math";
+const OLYMPIAD = "example/number-puzzles";
 
 /**
  * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
@@ -1139,29 +1245,25 @@ function dotsFrom(tiers: readonly (readonly [string, string])[]): DotTier[] {
 }
 
 /**
- * The mockup's 18 skills of short essays as Home names them, in the order of their cells: those of
- * its map, then the rest. Each has a rubric, and the demo's map does not tier them.
+ * A module's pool from its tiers, as the mockup's demo counts it for the ring of its tasks: each
+ * skill's by its local ID, and the module's the sum of them — the demo's skills share no task.
  */
-const ESSAY_CELLS = [
-  "Sentence ends",
-  "Joining sentences",
-  "Topic sentence",
-  "Supporting details",
-  "Opening and ending",
-  "Order of ideas",
-  "Linking words",
-  "Word choice",
-  "Capital letters",
-  "Commas in a list",
-  "Describing a place",
-  "Describing a person",
-  "Giving a reason",
-  "An example for an idea",
-  "Paragraph breaks",
-  "A title that fits",
-  "Varying sentences",
-  "Checking your own text",
-];
+function poolFrom(tiers: readonly (readonly [string, string])[]): {
+  readonly tasks: TasksDone;
+  readonly skillTasks: ReadonlyMap<string, TasksDone>;
+} {
+  const skillTasks = new Map<string, TasksDone>();
+  for (const [, list] of tiers) {
+    for (const each of list.split("|")) {
+      const [title = "", state = "s"] = each.split(":");
+      const tasks = tasksOf(title, STATUS[state] ?? "ready-to-start");
+      if (tasks !== undefined) skillTasks.set(title.toLowerCase().replaceAll(" ", "-"), tasks);
+    }
+  }
+  const pools = [...skillTasks.values()];
+  const sum = (key: keyof TasksDone) => pools.reduce((total, each) => total + each[key], 0);
+  return { tasks: { done: sum("done"), all: sum("all") }, skillTasks };
+}
 
 /**
  * Olympiad maths as Juniper has it, whose age category the deployment admits no AI for: Enumeration,
@@ -1178,7 +1280,7 @@ const NO_TASKS_TIERS = OLYMPIAD_TIERS.map(
     ] as const,
 );
 
-/** The mockup's two modules of the first slice: the states of their skills, the lesson each tile names. */
+/** The mockup's module of the first slice: the states of its skills, the lesson its tile names. */
 const MODULES: readonly ModuleCard[] = [
   {
     moduleId: OLYMPIAD,
@@ -1186,31 +1288,12 @@ const MODULES: readonly ModuleCard[] = [
     skills: counts([14, 3, 6, 9, 13]),
     picks: picksOf(OLYMPIAD, OLYMPIAD_TIERS),
     skillDots: dotsFrom(OLYMPIAD_TIERS),
+    ...poolFrom(OLYMPIAD_TIERS),
     lesson: {
       lesson: `${OLYMPIAD}/lesson/number-patterns`,
       title: "Number patterns",
       step: 2,
       segments: 4,
-      open: true,
-      passed: 1,
-      lessons: 8,
-    },
-  },
-  {
-    moduleId: "novatrail/short-essays",
-    title: "Short essays",
-    skills: counts([], 18),
-    skillDots: [
-      { dots: ESSAY_CELLS.map((title) => ({ title, status: "feedback-by-criteria" as const })) },
-    ],
-    picks: picksOf("novatrail/short-essays", [
-      ["Tier 1", "Topic sentence:s|Order of ideas:s|Linking words:s"],
-    ]),
-    lesson: {
-      lesson: "novatrail/short-essays/lesson/first-sentences",
-      title: "First sentences",
-      step: 1,
-      segments: 3,
       open: true,
       passed: 1,
       lessons: 8,
@@ -1361,13 +1444,6 @@ const EXPLAIN_ACT: Region = {
   contrast: ACCENT_TEXT,
 };
 
-/**
- * Why "Explain differently" is not in sight once said: app shows it only while it takes a press,
- * where the mockup greys it.
- */
-const EXPLAINED =
-  'app hides "Explain differently" while it takes no press, where the mockup greys it';
-
 /** "Report a problem" under the tutor's newest words. */
 const REPORT_OPEN: Region = {
   name: "Report a problem",
@@ -1453,7 +1529,7 @@ function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: L
 }
 
 /**
- * Home with the mockup's three modules, a fifth of today's tutor time used in the ring of its frame;
+ * Home with the mockup's module, a fifth of today's tutor time used in the ring of its frame;
  * "Solving history" stands for its pop-over, which reads the device's pages: its button and the mockup's two pages on its corner.
  */
 function home() {
@@ -1472,6 +1548,7 @@ function homeNoTasks() {
               skills: { ...counts([14, 3, 5, 12, 10]), "no-tasks": 1 },
               picks: picksOf(OLYMPIAD, NO_TASKS_TIERS),
               skillDots: dotsFrom(NO_TASKS_TIERS),
+              ...poolFrom(NO_TASKS_TIERS),
             }
           : card,
       )}
@@ -1530,13 +1607,14 @@ function hintRegions(
       followsText: "start",
     },
     ...(more.includes("line")
-      ? [
+      ? ([
           {
             name: "the state's line",
             mockup: { css: ".nt-hint-line" },
             app: { css: ".nt-hint-line" },
+            differs: { what: ["background"], by: GLASS_SEES_THROUGH },
           },
-        ]
+        ] satisfies Region[])
       : []),
     ...(more.includes("count")
       ? ([
@@ -2141,25 +2219,17 @@ function aboutOf(subject: string, grades: number[]): ModuleAbout {
 }
 
 /** Skills of a module by tier: the three the mockup's card names first, and the rest to its count. */
-function skillsOf(named: string[], count: number, rubric = false): SkillList {
+function skillsOf(named: string[], count: number): SkillList {
   const rest = Array.from({ length: count - named.length }, (_, i) => `Skill ${i + 1}`);
-  return { tiers: [{ tier: 1, skills: [...named, ...rest] }], count, rubric };
+  return { tiers: [{ tier: 1, skills: [...named, ...rest] }], count };
 }
 
-/** Subjects, the catalog, with the three modules connected and the check board to connect. */
+/** Subjects, the catalog, with the mockup's module connected and the check board to connect. */
 function subjects() {
   const about: readonly Pick<ModuleCard, "about" | "skillList">[] = [
     {
       about: aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
       skillList: skillsOf(["Number patterns", "Logic puzzles", "Perimeter"], 45),
-    },
-    {
-      about: aboutOf("mathematics", [3]),
-      skillList: skillsOf(["Numbers to 1000", "Multiplying by 6–9", "Hours and minutes"], 36),
-    },
-    {
-      about: { ...aboutOf("writing", []), ageCategories: ["from_13_to_consent", "adult"] },
-      skillList: skillsOf(["Topic sentence", "Order of ideas", "Linking words"], 18, true),
     },
   ];
   const connected = MODULES.map((card, i) => ({ ...card, ...about[i] }));
@@ -2207,7 +2277,7 @@ const SUBJECTS_REGIONS: readonly Region[] = [
   },
 ];
 
-/** The mockup's course "Olympiad tasks": each grade, its version, its skills by state and its lesson. */
+/** The mockup's course "Olympiad Maths": each grade, its version, its skills by state and its lesson. */
 const COURSE_ID = "novatrail/olympiad-tasks";
 
 const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string, string])[] = [
@@ -2246,14 +2316,24 @@ const COURSE_GRADES: readonly (readonly [number, string, readonly number[], stri
 const COURSE: CourseInfo = {
   courseId: COURSE_ID,
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description:
-    "Olympiad tasks by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
+    "Olympiad problems by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
   subject: "mathematics",
   language: "en",
   evolving: true,
   grades: COURSE_GRADES.map(([grade]) => ({ grade, moduleId: `${COURSE_ID}/grade-${grade}` })),
 };
+
+/** Each grade's icon, as the mockup's course draws it: the glyph of its topic on a colour of its own. */
+const GRADE_ICONS = [
+  { glyph: "scales", colour: "pink" },
+  { glyph: "die", colour: "orange" },
+  { glyph: "clock", colour: "green" },
+  { glyph: "back-arrow", colour: "teal" },
+  { glyph: "pigeonholes", colour: "indigo" },
+  { glyph: "checkerboard", colour: "purple" },
+] as const;
 
 /** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
 const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
@@ -2262,11 +2342,14 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
     const total = states.reduce((sum, each) => sum + each, 0);
     return {
       moduleId,
-      title: `Olympiad tasks, grade ${grade}`,
+      title: `Olympiad Maths, grade ${grade}`,
+      icon: GRADE_ICONS[grade - 1],
       digest: `sha256:${String(grade).repeat(64)}`,
       language: "en",
       skills: counts(states),
       picks: picksOf(moduleId, [["Tier 1", "Number patterns:r|Enumeration:p|Parity:s"]]),
+      // The demo's grade has no tasks of its own: its tile counts those of olympiad maths.
+      ...poolFrom(OLYMPIAD_TIERS),
       lesson: {
         lesson: `${moduleId}/lesson/first`,
         title: lesson,
@@ -2290,6 +2373,7 @@ function homeCourse() {
     "home",
     <HomeScreen
       connected={[...COURSE_CONNECTED, ...MODULES]}
+      catalog={COURSE_MODULES.slice(5)}
       courses={[COURSE]}
       grades={new Map([[COURSE_ID, 3]])}
       onGrade={() => {}}
@@ -2305,6 +2389,65 @@ function homeCourse() {
           }
         />
       }
+    />,
+  );
+}
+
+/**
+ * Home with the course on grade 1 once its lessons are open, as where a widgets' domain is set:
+ * its lesson Find it by its signs, begun, and the grade's other lessons in its squares by tier.
+ */
+function homeCourseSigns() {
+  vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:5174");
+  const first = COURSE_MODULES[0] as ModuleCard;
+  const id = (name: string) => `${first.moduleId}/lesson/${name}`;
+  const grade1: ModuleCard = {
+    ...first,
+    lesson: {
+      ...(first.lesson as NonNullable<ModuleCard["lesson"]>),
+      lesson: id("attributes"),
+      title: "Find it by its signs",
+      step: 2,
+      segments: 9,
+      passed: 1,
+      lessons: 4,
+      squares: [
+        {
+          lesson: id("counting"),
+          title: "Counting in order",
+          state: "passed",
+          tier: 1,
+          step: 1,
+          segments: 3,
+        },
+        {
+          lesson: id("attributes"),
+          title: "Find it by its signs",
+          state: "begun",
+          tier: 1,
+          step: 2,
+          segments: 9,
+        },
+        { lesson: id("patterns"), title: "Patterns", state: "new", tier: 2, step: 1, segments: 4 },
+        {
+          lesson: id("logic"),
+          title: "First logic puzzles",
+          state: "new",
+          tier: 2,
+          step: 1,
+          segments: 4,
+        },
+      ],
+    },
+  };
+  return framed(
+    "home",
+    <HomeScreen
+      connected={[grade1, ...COURSE_CONNECTED.slice(1), ...MODULES]}
+      courses={[COURSE]}
+      grades={new Map([[COURSE_ID, 1]])}
+      onGrade={() => {}}
+      onFile={() => {}}
     />,
   );
 }
@@ -2353,7 +2496,7 @@ const HOME_COURSE = (device: Device): readonly Region[] => [
     differs: { what: ["height", "y", "radius"], by: TARGET_44 },
   },
   ...placed(device, [
-    popOver("the grades of the course", "Grades of Olympiad tasks"),
+    popOver("the grades of the course", "Grades of Olympiad Maths"),
     {
       name: "the grade shown, ticked",
       mockup: { css: 'button.nt-grade-opt[aria-selected="true"]' },
@@ -2567,89 +2710,6 @@ const OLYMPIAD_PAGE: PageParts = {
   lessons: 8,
 };
 
-const ESSAY_SKILLS = [
-  [
-    "Sentences",
-    ["Sentence ends", "Joining sentences", "First sentences", "Capital letters", "Commas in lists"],
-  ],
-  ["Paragraphs", ["Topic sentence", "Supporting details", "Paragraphs", "Examples that fit"]],
-  [
-    "Structure",
-    [
-      "Opening and ending",
-      "Order of ideas",
-      "A plan before writing",
-      "Staying on the topic",
-      "Answering the question",
-    ],
-  ],
-  ["Style", ["Linking words", "Word choice", "Varying sentences", "A voice of your own"]],
-] as const;
-
-const ESSAY_PAGE: PageParts = {
-  manifest: {
-    ...OLYMPIAD_PAGE_MANIFEST,
-    id: "novatrail/short-essays",
-    title: "Short essays",
-    tagline: "Write short essays, and see how each one meets its criteria.",
-    description: [
-      "Short essays on topics a learner can picture — a talking umbrella, a day worth remembering —, each written by hand on a lined sheet.",
-      "There is no mark out of ten: the feedback goes criterion by criterion — the structure, the ideas and the words — and says what to try next.",
-    ],
-    subject: "writing",
-    audience: { age_categories: ["teen_13_15", "adult"] },
-    bands: [
-      { id: "e1", title: "First steps" },
-      { id: "e2", title: "Whole essays" },
-    ],
-    dependencies: undefined,
-  } as unknown as open.Manifest,
-  ...graphOf(ESSAY_SKILLS, (n) => 2 + (n % 3)),
-  techniques: {
-    techniques: { a: { title: "Start in the middle" }, b: { title: "Read it aloud" } },
-  } as unknown as open.Techniques,
-  examples: [
-    {
-      task: exampleTask(
-        "umbrella",
-        "A shop sells an umbrella that can talk, but only when it rains. Write three different first sentences for an essay about it. Then put a ring round the one you would keep.",
-      ),
-      bandId: "e1",
-      difficulty: 2,
-      skillIds: ["first-sentences"],
-    },
-    {
-      task: exampleTask(
-        "day",
-        "Write a short essay about a day of your life that you remember well.",
-      ),
-      bandId: "e2",
-      difficulty: 1,
-      skillIds: ["paragraphs"],
-    },
-  ],
-  lessons: 4,
-};
-
-const ESSAY_CARD: ModuleCard = {
-  ...(MODULES[1] as ModuleCard),
-  skills: counts([], 18),
-  skillList: skillsOf([], 18, true),
-  picks: {
-    suggested: [],
-    tiers: ESSAY_SKILLS.map(([name, titles]) => ({
-      name,
-      skills: titles.map(
-        (title): SkillPick => ({
-          skill: `novatrail/short-essays/skill/${title.toLowerCase().replaceAll(" ", "-")}`,
-          title,
-          status: "feedback-by-criteria",
-        }),
-      ),
-    })),
-  },
-};
-
 const BOARD_SKILLS = [["Tasks", ["Arithmetic", "Word problems", "Equations"]]] as const;
 const BOARD_COUNTS = [4, 5, 2];
 
@@ -2704,8 +2764,8 @@ const GRADE_PAGE: PageParts = {
   manifest: {
     ...OLYMPIAD_PAGE_MANIFEST,
     id: `${COURSE_ID}/grade-6`,
-    title: "Olympiad tasks, grade 6",
-    tagline: "Olympiad tasks for grade 6, which AI writes from the idea of each topic.",
+    title: "Olympiad Maths, grade 6",
+    tagline: "Olympiad problems for grade 6, which AI writes from the idea of each topic.",
     description: [COURSE.description],
     audience: { age_categories: ["under_13"], grades: [6] },
     bands: [{ id: "b1", title: "Grade 6" }],
@@ -2890,10 +2950,6 @@ function pageHead(map: boolean, read: boolean): Region[] {
 const PAGE_TEXTS =
   "the blocks above hold the synthetic module's texts, and its examples no picture, which the mockup draws";
 
-/** Why the facts of short essays are lower on the phone. */
-const AGE_WORD =
-  'app names the age group 13–17, as Subjects does, which does not wrap where the mockup\'s "13 and up" does';
-
 /** Disconnect the module, at the foot of a connected module's page. */
 const PAGE_OFF: Region = {
   name: "Disconnect the module",
@@ -2902,19 +2958,6 @@ const PAGE_OFF: Region = {
   followsText: "start",
   differs: { what: ["y"], by: PAGE_TEXTS },
 };
-
-/** The regions of a page with one of them reported, not held, on the phone alone. */
-function onPhone(
-  device: Device,
-  regions: readonly Region[],
-  name: string,
-  what: NonNullable<Region["differs"]>["what"],
-  by: string,
-): Region[] {
-  return regions.map((region) =>
-    device === "phone" && region.name === name ? differing(region, what, by) : region,
-  );
-}
 
 /** The shapes of the page while the module is read. */
 const PAGE_LOADING: readonly Region[] = [
@@ -2940,7 +2983,7 @@ function skillMap(title: string) {
       <MapScreen
         title={`Skill map: ${title}`}
         profileId="p1"
-        module={{ moduleId: "novatrail/olympiad-math", title, language: "en" }}
+        module={{ moduleId: "example/number-puzzles", title, language: "en" }}
       >
         <p>Choose a skill on the map to practise it.</p>
       </MapScreen>,
@@ -5265,11 +5308,22 @@ interface ModuleDrawn {
   readonly answer?: "not-yet" | "correct" | "unchecked";
   /** The Check goes on to a later model while it is read. */
   readonly closer?: boolean;
-  /** An essay's feedback to its submission, and the criteria Done gives. */
-  readonly essay?: { readonly feedback: string; readonly criteria: readonly string[] };
   /** How this tab began the attempt: from the map, across the modules, toward an item. */
   readonly origin?: AttemptOrigin;
+  /** The words of a rung, and of More hint, never come: the tutor is finding, or writing. */
+  readonly finding?: boolean;
+  readonly writing?: boolean;
 }
+
+/** The line marker of "Show where" under the first line of the strokes sent, the upper half. */
+const DOTS_MARKER = [
+  {
+    kind: MarkKind.LINE_MARKER,
+    place: { case: "cropBox" as const, value: { ymin: 0, xmin: 0, ymax: 500, xmax: 1000 } },
+  },
+];
+/** The second rung's words, which More hint brings. */
+const DOTS_RUNG_2 = "Row 1 has its 2 dots already: how many steps of 3 come after it?";
 
 /** The skills of the olympiad module as api gives them: its graph, its tiers and the learner's map. */
 function olympiadSkills() {
@@ -5314,15 +5368,14 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
-/** The dots' options, but none for a task written on the sheet, as an essay, whose answer has none. */
-function optionsOf(task: open.Task): string[] {
-  const onSheet = task.items.some((item) =>
-    (item.answer_slots ?? []).some((slot) => slot.binding === "sheet"),
-  );
-  return onSheet ? [] : [...DOTS_OPTIONS];
-}
-
-function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDrawn) {
+function moduleApi({
+  task = DOTS,
+  own,
+  answer,
+  closer = false,
+  finding = false,
+  writing = false,
+}: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
   const taskSkill =
@@ -5347,7 +5400,7 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
             attemptId: request.attemptId,
             task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
-            answerOptions: task === MONTHS ? ["October", "December", "January"] : optionsOf(task),
+            answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
           },
         },
       }),
@@ -5366,9 +5419,22 @@ function moduleApi({ task = DOTS, own, answer, closer = false, essay }: ModuleDr
         };
       },
       ...(closer ? { getCheckProgress: () => ({ going: true, model: 1, models: 3 }) } : {}),
-      submitEssay: () => ({ end: SubmissionEnd.FEEDBACK, feedback: essay?.feedback ?? "" }),
-      done: () => ({ solved: { criteria: [...(essay?.criteria ?? [])] } }),
-      getRungWords: () => ({ rung: 1, words: DOTS_RUNG }),
+      getRungWords: (request) =>
+        finding
+          ? new Promise<never>(() => {})
+          : {
+              rung: 1,
+              words: DOTS_RUNG,
+              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+            },
+      raiseRung: (request) =>
+        writing
+          ? new Promise<never>(() => {})
+          : {
+              rung: request.rung + 1,
+              words: DOTS_RUNG_2,
+              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+            },
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
       explainDifferently: () => ({ words: DOTS_ALT }),
       getHint: () => ({
@@ -5498,6 +5564,57 @@ async function checked(choose?: number) {
   await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
 
+/** "Not yet", and the line marker under the first line once the rung's words came. */
+async function marked() {
+  await checked();
+  await screen.findByText(
+    "Tap the yellow marker for a hint",
+    { exact: false, selector: ".nt-card-line" },
+    { timeout: 10_000 },
+  );
+}
+
+/** The line marker pressed, as the element tells a press at it: its pop-over, open. */
+async function markerOpened(): Promise<HTMLElement> {
+  await marked();
+  const element = document.querySelector<CanvasElement>("novatrail-canvas");
+  const node = element?.shadowRoot?.querySelector("g.marker");
+  await waitFor(() => expect(node?.getBoundingClientRect().width).toBeGreaterThan(0));
+  const { x, y, width, height } = node?.getBoundingClientRect() ?? new DOMRect();
+  element?.dispatchEvent(
+    new CustomEvent("markpress", {
+      detail: { mark: 0, rect: { x, y, width, height } },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  return screen.findByRole("dialog", { name: /^Tutor's hint/ });
+}
+
+/** The line marker's pop-over. */
+const MARKER_POP: Region = {
+  name: "the line marker's pop-over",
+  mockup: { css: 'div.nt-in[role="dialog"]' },
+  app: { css: "dialog.nt-pop-marker" },
+  differs: { what: ["font-size"], by: NO_TEXT },
+};
+
+/** "More hint" in it. */
+const MORE_HINT: Region = {
+  name: "More hint",
+  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("More hint")' },
+  app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
+  followsText: "start",
+};
+
+/** "Explain differently" in it. */
+const MARKER_EXPLAIN: Region = {
+  name: "Explain differently, in the pop-over",
+  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("Explain differently")' },
+  app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
+  followsText: "start",
+};
+
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
 function inTutor(region: Region): Region {
   return "css" in region.mockup
@@ -5565,10 +5682,6 @@ const ROW_NEXT: Region = {
   followsText: "end",
   differs: { what: ["x"], by: ROW_APART },
 };
-
-/** Why the card of a Check gone on to a later model is lower than the mockup's. */
-const TRACK_DOTS =
-  "the track's dots: the models' names stand on it only where the debug mode names the Check's models, which the state's does not, where the mockup draws them as pills";
 
 /** Why the card of a Check the quota left unread stands apart from the mockup's. */
 const QUOTA_CARD =
@@ -5669,7 +5782,7 @@ const MODULE_TASKS: readonly Compared[] = [
   {
     state: "module-task-not-yet",
     draw: aModule({ answer: "not-yet" }),
-    settle: () => checked(),
+    settle: marked,
     regions: [...SHEET_ROW, card(), CARD_TITLE, TRY_AGAIN],
   },
   {
@@ -5697,50 +5810,90 @@ const MODULE_TASKS: readonly Compared[] = [
         { timeout: 10_000 },
       );
     },
-    regions: [card(TRACK_DOTS), differing(CARD_TITLE, ["y"], TRACK_DOTS)],
+    regions: [card(), CARD_TITLE],
   },
+  {
+    state: "module-task-finding",
+    draw: aModule({ answer: "not-yet", finding: true }),
+    settle: async () => {
+      await checked();
+      await screen.findByText("The tutor is finding the place of the mistake…", { exact: false });
+    },
+    regions: [...SHEET_ROW, card(), CARD_TITLE, TRY_AGAIN],
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-marker",
+      devices: [device],
+      until: MARKER_UNTIL,
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        await markerOpened();
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-more-writing",
+      devices: [device],
+      until: MARKER_UNTIL,
+      draw: aModule({ answer: "not-yet", writing: true }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await within(pop).findByText("The tutor is writing…");
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-marker-2",
+      devices: [device],
+      until: MARKER_UNTIL,
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await screen.findByText(DOTS_RUNG_2);
+      },
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+    }),
+  ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-rung",
       devices: [device],
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
-        await checked();
+        await marked();
         await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(DOTS_RUNG);
       },
-      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, EXPLAIN_ACT, REPORT_OPEN),
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),
     }),
   ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-alt",
       devices: [device],
+      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
-        await checked();
-        await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(DOTS_RUNG);
-        await userEvent.click(screen.getByRole("button", { name: "Explain differently" }));
-        await screen.findByText(DOTS_ALT);
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "Explain differently" }));
+        await within(pop).findByText(DOTS_ALT);
       },
-      regions: sheetPanelOf(
-        device,
-        PANEL_HEAD,
-        HINT_ACT,
-        differing(EXPLAIN_ACT, ["missing"], EXPLAINED),
-        REPORT_OPEN,
-      ),
+      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
     }),
   ),
   {
     state: "module-task-report",
+    until: MARKER_UNTIL,
     draw: aModule({ answer: "not-yet" }),
     settle: async () => {
-      await checked();
-      await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-      await screen.findByText(DOTS_RUNG);
-      await userEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+      const pop = await markerOpened();
+      await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
     },
     regions: [
       {
@@ -5759,12 +5912,11 @@ const MODULE_TASKS: readonly Compared[] = [
     devices: ["phone"],
     draw: aModule({ answer: "not-yet" }),
     settle: async () => {
-      await checked();
+      await marked();
       await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-      await screen.findByText(DOTS_RUNG);
       await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
     },
-    regions: sheetPanelOf("phone", PANEL_HEAD, HINT_ACT, EXPLAIN_ACT, REPORT_OPEN),
+    regions: sheetPanelOf("phone", PANEL_HEAD, HINT_ACT),
   },
   {
     state: "module-task-quota",
@@ -5808,144 +5960,6 @@ const MODULE_TASKS: readonly Compared[] = [
   },
 ];
 
-/** The mockup's short essays, on the lined sheet: the talking umbrella, and the day remembered. */
-const UMBRELLA: open.Task = {
-  id: "umbrella",
-  statement: [
-    {
-      text: "A shop sells an umbrella that can talk, but only when it rains. Write three different first sentences for an essay about it. Then put a ring round the one you would keep.",
-    },
-  ],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-const A_DAY: open.Task = {
-  id: "a-day",
-  statement: [{ text: "Write a short essay about a day of your life that you remember well." }],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-
-/** The mockup's feedback on the umbrella, and the criteria of its rubric. */
-const UMBRELLA_ESSAY = {
-  feedback:
-    "“The umbrella cleared its throat” makes a reader want to know why. The other two tell what happens before it happens. Which one did you ring?",
-  criteria: [
-    "Three different first sentences",
-    "Each makes a reader want to go on",
-    "One sentence is ringed",
-  ],
-};
-
-/** Done in the row of an essay, between Hint and Check: grey till the essay is sent. */
-const ROW_DONE: Region = {
-  name: "Done",
-  mockup: { css: '.ph-row button:text-is("Done")' },
-  app: { css: ".nt-task-row button.nt-done" },
-  followsText: "start",
-  differs: { what: ["x"], by: ROW_APART },
-};
-
-/** Done in the row once the essay was sent: in the accent. */
-const ROW_DONE_OPEN: Region = { ...ROW_DONE, contrast: ACCENT_TEXT };
-
-/** Done on the card of an essay's feedback. */
-const CARD_DONE: Region = {
-  name: "Done on the card",
-  mockup: { css: '.ph-verdict button:text-is("Done")' },
-  app: { css: `${VERDICT_CARD} button:text-is("Done")` },
-  followsText: "end",
-  contrast: ACCENT_TEXT,
-};
-
-/** Next task at the panel's foot, once Done ended the essay. */
-const NEXT_ACT: Region = {
-  name: "Next task, at the panel's foot",
-  mockup: { css: '.ph-tutor button:text-is("Next task")' },
-  app: { css: '.nt-tutor-acts button:text-is("Next task")' },
-  followsText: "start",
-  contrast: ACCENT_TEXT,
-};
-
-/** The criteria of the rubric in the panel, once Done ended the essay. */
-const CRITERIA: Region = {
-  name: "the criteria of the rubric",
-  mockup: { css: '.ph-tutor div.nt-in:has-text("Marks by the author")' },
-  app: { css: ".nt-tutor-panel .nt-criteria" },
-  differs: {
-    what: ["y", "height", "font-size"],
-    by: `the contract gives the criteria without their marks: app lists them under a heading of its own, with no mark and no line under them, and its line of the end stands above them; ${NO_TEXT}`,
-  },
-};
-
-/** An essay's Check, its feedback come. */
-async function essayChecked() {
-  await checked();
-  await waitFor(() =>
-    expect(document.querySelector(VERDICT_CARD)).toHaveAttribute("data-kind", "feedback"),
-  );
-}
-
-/** The states of the mockup's short essay, on the sheet of a task from paper. */
-const ESSAY_TASKS: readonly Compared[] = [
-  {
-    state: "essay-sheet",
-    draw: aModule({ task: UMBRELLA }),
-    settle: moduleDrawn,
-    regions: [...SHEET_BAR, ...SHEET_ROW, ROW_DONE, SKILL_PILL],
-  },
-  {
-    state: "essay-sheet-feedback",
-    draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-    settle: essayChecked,
-    regions: [...SHEET_ROW, ROW_DONE_OPEN, card(), CARD_TITLE, CARD_DONE],
-  },
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "essay-sheet-panel",
-      devices: [device],
-      draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-      settle: async () => {
-        await essayChecked();
-        await userEvent.click(screen.getByRole("button", { name: "Ask" }));
-        await screen.findByText(UMBRELLA_ESSAY.feedback);
-      },
-      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, REPORT_OPEN),
-    }),
-  ),
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "essay-sheet-done",
-      devices: [device],
-      draw: aModule({ task: UMBRELLA, essay: UMBRELLA_ESSAY }),
-      settle: async () => {
-        await essayChecked();
-        const card = document.querySelector(VERDICT_CARD) as HTMLElement;
-        await userEvent.click(within(card).getByRole("button", { name: "Done" }));
-        await waitFor(() => expect(document.querySelector(".nt-criteria")).toBeTruthy());
-      },
-      regions: [
-        ...sheetPanelOf(device, PANEL_HEAD, CRITERIA, NEXT_ACT),
-        ...(device === "phone"
-          ? []
-          : [
-              differing(
-                ROW_NEXT,
-                ["x"],
-                "beside the open panel the row stands in the middle of the room the panel leaves, as on every task on the sheet, where the mockup centres it in the window",
-              ),
-            ]),
-      ],
-    }),
-  ),
-  {
-    state: "essay-sheet-next",
-    draw: aModule({ task: A_DAY }),
-    settle: moduleDrawn,
-    regions: [...SHEET_ROW, ROW_DONE],
-  },
-];
-
 const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
@@ -5969,13 +5983,6 @@ const SCREENS: readonly Compared[] = [
       draw: home,
       settle: hintOf("Logic puzzles", "In progress"),
       regions: hintRegions("Logic puzzles", "In progress", ["line", "count"]),
-    },
-    {
-      state: "home-dots-rubric",
-      devices: [device],
-      draw: home,
-      settle: hintOf("Topic sentence", "Feedback by criteria"),
-      regions: hintRegions("Topic sentence", "Feedback by criteria"),
     },
     {
       state: "later-home-dots-no-tasks",
@@ -6213,21 +6220,6 @@ const SCREENS: readonly Compared[] = [
     settle: pageIn,
     regions: PAGE_LOADING,
   },
-  ...DEVICES.map(
-    (device): Compared => ({
-      state: "module-page-essays",
-      devices: [device],
-      draw: modulePage(ESSAY_CARD, ESSAY_PAGE, true),
-      settle: pageIn,
-      regions: onPhone(
-        device,
-        [...pageHead(true, true), PAGE_OFF],
-        "the facts",
-        ["height"],
-        AGE_WORD,
-      ),
-    }),
-  ),
   {
     state: "module-page-connect",
     draw: modulePage(BOARD_CARD, BOARD_PAGE, false),
@@ -6243,7 +6235,7 @@ const SCREENS: readonly Compared[] = [
   { state: "course-page", draw: coursePage, settle: pageIn, regions: COURSE_PAGE },
   {
     state: "course-page-grade",
-    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad tasks"),
+    draw: modulePage(COURSE_MODULES[5] as ModuleCard, GRADE_PAGE, false, 6, "Olympiad Maths"),
     settle: pageIn,
     regions: pageHead(false, true),
   },
@@ -6258,7 +6250,6 @@ const SCREENS: readonly Compared[] = [
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   // A skill of an ability's sheet tapped: its module's skill map.
   { state: "cog-skills-map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
-  { state: "map-essays", draw: skillMap("Short essays"), regions: MAP },
   // A skill chosen: its card is skill-map's, at the foot of the window; the head and the frame stay.
   { state: "map-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "map-skill-locked", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
@@ -6268,7 +6259,6 @@ const SCREENS: readonly Compared[] = [
   { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
-  ...ESSAY_TASKS,
   {
     state: "lesson",
     until: TUTOR_IN_ROW,
@@ -6304,10 +6294,94 @@ const SCREENS: readonly Compared[] = [
     regions: [...LESSON_BAR, ...exampleRow(device, true)],
   })),
   { state: "lesson-end", draw: lessonEnd, regions: LESSON_END },
+  {
+    state: "home-course-signs",
+    until: SIGNS_UNTIL,
+    draw: homeCourseSigns,
+    settle: () =>
+      userEvent.click(
+        within(
+          within(document.querySelector(".nt-subject") as HTMLElement).getByRole("group", {
+            name: "What the squares show",
+          }),
+        ).getByRole("button", {
+          name: "Lessons",
+        }),
+      ),
+    regions: [
+      {
+        name: "the course's card",
+        mockup: { css: ".nt-subject:first-child" },
+        app: { css: ".nt-subject:first-child" },
+      },
+    ],
+  },
+  {
+    state: "signs-riddle",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: signsShown,
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-stages",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: async () => {
+      await signsShown();
+      await userEvent.click(
+        screen.getByRole("button", { name: /^The stages of the lesson: now / }),
+      );
+    },
+    regions: [
+      ...SIGNS_REGIONS.slice(0, 1),
+      {
+        name: "the pop-over of the stages",
+        mockup: { role: "dialog", name: "The stages of the lesson" },
+        app: { role: "dialog", name: "The stages of the lesson" },
+      },
+    ],
+  },
+  {
+    state: "signs-empty",
+    until: SIGNS_UNTIL,
+    draw: signs({ kept: 1 }),
+    settle: () => signsKey({ verdict: "empty" }),
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-key-1-right",
+    until: SIGNS_UNTIL,
+    draw: signs({ kept: 1 }),
+    settle: () => signsKey({ verdict: "right" }),
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-box-card",
+    until: BOX_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: () => signsBoxed(false),
+    regions: [
+      {
+        name: "the technique's title",
+        mockup: { css: ':text-is("Tick them off")' },
+        app: { css: "#nt-technique-title" },
+        followsText: "start",
+      },
+    ],
+  },
+  {
+    state: "signs-end",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: () => signsBoxed(true),
+    regions: SIGNS_END,
+  },
 ];
 
 afterEach(() => {
   window.location.hash = "";
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   for (const letGo of heldWritings.splice(0)) letGo();
 });

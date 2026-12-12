@@ -141,7 +141,7 @@ function LearnerRoutes({
             {route.screen === "task" ? (
               <TaskRoute profileId={learner.profileId} adult={adult} />
             ) : route.screen === "lesson" ? (
-              <LessonRoute profileId={learner.profileId} />
+              <LessonRoute profileId={learner.profileId} adult={adult} />
             ) : route.screen === PAPER.screen ? (
               <PaperScreen profileId={learner.profileId} adult={adult} />
             ) : (

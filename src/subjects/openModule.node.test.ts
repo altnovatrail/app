@@ -38,19 +38,19 @@ describe("openModuleOf", () => {
     await expect(
       openModuleOf(
         apiGiving(() => ({ attempt: { start: { ...START, skillIds: ["counting"] } } })),
-        viewsOf({ id: "novatrail/olympiad-math" }),
+        viewsOf({ id: "example/number-puzzles" }),
         "p1",
         "a1",
       ),
-    ).resolves.toEqual({ moduleId: "novatrail/olympiad-math", skillIds: ["counting"] });
+    ).resolves.toEqual({ moduleId: "example/number-puzzles", skillIds: ["counting"] });
     await expect(
       openModuleOf(
         apiGiving(() => ({ attempt: { start: START } })),
-        viewsOf({ id: "novatrail/olympiad-math" }),
+        viewsOf({ id: "example/number-puzzles" }),
         "p1",
         "a1",
       ),
-    ).resolves.toEqual({ moduleId: "novatrail/olympiad-math", skillIds: [] });
+    ).resolves.toEqual({ moduleId: "example/number-puzzles", skillIds: [] });
   });
 
   it("gives none of a package without a manifest, nor of a task from paper", async () => {
@@ -149,7 +149,7 @@ describe("openNoMore", () => {
 });
 
 describe("goesOn", () => {
-  const MODULE = "novatrail/olympiad-math";
+  const MODULE = "example/number-puzzles";
   const open = { moduleId: MODULE, skillIds: ["counting", "patterns"] };
 
   it("goes on with the module's attempt while the tutor chooses the skill", () => {

@@ -1,0 +1,303 @@
+// The synthetic lesson on signs as the player of a lesson that goes by stages opens it: api on
+// connect-es's router — its run, its tasks begun by segment, "lesson done", the module's classes,
+// techniques and memo —, the storage on the device's memory, and the lesson drawn once the
+// account and the key holder are open.
+import {
+  Cause,
+  EndedSegmentsSchema,
+  RefusalSchema,
+  RunEndReason,
+  RunEndSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  type BeginAttemptRequest,
+  LearningService,
+  LessonState,
+} from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
+import type * as open from "@altnovatrail/spec/formatv0/open";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
+import { type ReactNode, useEffect, useState } from "react";
+import { ApiProvider } from "../api/ApiContext.tsx";
+import { createApi } from "../api/client.ts";
+import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
+import { Lesson } from "../lesson/Lesson.tsx";
+import { KeyHolder } from "../ownkey/holder.ts";
+import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
+import type { PackageChecks } from "../packages/checks.ts";
+import { DeviceFiles } from "../packages/files.ts";
+import { PackagesProvider } from "../packages/PackagesContext.tsx";
+import { OpenViews } from "../packages/views.ts";
+import { addProfile, openProfile } from "../storage/profile.ts";
+import { setAccount } from "../storage/registry.ts";
+import { memoryDevice } from "./device.ts";
+import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TASK, SIGNS_TECHNIQUES } from "./lesson.ts";
+
+export const SIGNS_ID = "olympiad-tasks-1/lesson/attributes";
+/** The module's lessons: this one open, and two passed that give the box their techniques. */
+const LESSONS = [
+  {
+    lesson: SIGNS_ID,
+    title: "Find it by its signs",
+    state: LessonState.OPEN,
+    technique: "mark-off",
+  },
+  {
+    lesson: "olympiad-tasks-1/lesson/counting",
+    title: "Counting in a picture",
+    state: LessonState.PASSED,
+    technique: "point-say",
+  },
+  {
+    lesson: "olympiad-tasks-1/lesson/balance",
+    title: "Which is heavier",
+    state: LessonState.PASSED,
+    technique: "swap",
+  },
+];
+const DIGEST = `sha256:${"2".repeat(64)}`;
+const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.7" });
+
+const MANIFEST: open.Manifest = {
+  module_format_version: "0.7",
+  id: "olympiad-tasks-1",
+  version: "3.1.0",
+  title: "Olympiad Maths",
+  subject: "mathematics",
+  audience: { age_categories: ["under_13"] },
+  languages: { explanation: "en" },
+  authors: [{ name: "NovaTrail" }],
+  license: "Apache-2.0",
+};
+
+export interface WalkSetup {
+  /** The task segments that ended, as api keeps them. */
+  readonly ended?: readonly number[];
+  /** The attempt the run has open, by its segment. */
+  readonly open?: { readonly attemptId: string; readonly segment: number };
+  /** A begin of an attempt is refused as one already there. */
+  readonly beginTwice?: boolean;
+  /** A begin of an attempt answers once this settles. */
+  readonly beginAfter?: Promise<void>;
+  /** "Lesson done" is refused once, these task segments not ended. */
+  readonly taskLeft?: readonly number[];
+  /** The stop the device keeps. */
+  readonly kept?: number;
+  /** api ended the run by this reason: "lesson done" is refused with it. */
+  readonly over?: RunEndReason;
+  /** "Lesson done" is refused as a task not ended, naming no segment: the run, read again, says. */
+  readonly unsaid?: boolean;
+  /** After "lesson done" is refused, the run read again is refused as ended, or cannot be read. */
+  readonly reread?: "gone" | "down";
+  /** The open attempt is read as the lesson's task on the cards, with this seed of api's; "" for none. */
+  readonly task?: string;
+  /** The module's lessons cannot be read. */
+  readonly lessonsDown?: boolean;
+  /** The package's classes, techniques and memo cannot be read. */
+  readonly noCatalogs?: boolean;
+  /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
+  readonly files?: Readonly<Record<string, string>>;
+}
+
+/** Its children once `ready` has settled, nothing before. */
+function Ready({
+  ready,
+  children,
+}: {
+  readonly ready: Promise<void>;
+  readonly children: ReactNode;
+}) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void ready.then(() => {
+      if (current) setShown(true);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready]);
+  return shown ? children : null;
+}
+
+/** The lesson on signs on profile p1, and what api was asked and began for it. */
+export function walkFixture(setup: WalkSetup = {}) {
+  const { device } = memoryDevice();
+  const ended = [...(setup.ended ?? [])];
+  const asked: string[] = [];
+  const begun: BeginAttemptRequest[] = [];
+  const endedRuns: string[] = [];
+  let refusedDone = false;
+  let reread = false;
+  const runOf = () => ({
+    lessonRunId: "r1",
+    lesson: view(SIGNS),
+    packageDigest: DIGEST,
+    endedSegments: [...ended],
+    ...(setup.open === undefined
+      ? {}
+      : {
+          openAttempt: {
+            attemptId: setup.open.attemptId,
+            segment: { lessonRunId: "r1", segment: setup.open.segment },
+          },
+        }),
+  });
+  const refused = (code: Code, refusal: ReturnType<typeof create<typeof RefusalSchema>>) =>
+    new ConnectError("refused", code, undefined, [{ desc: RefusalSchema, value: refusal }]);
+  const routes = (router: ConnectRouter) => {
+    router.service(LearningService, {
+      getLessonRun(request) {
+        asked.push(`run ${request.lessonRunId}`);
+        if (reread && setup.reread === "gone") {
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, {
+              cause: Cause.RUN_ENDED,
+              data: {
+                case: "runEnd",
+                value: create(RunEndSchema, { reason: RunEndReason.ABANDONED }),
+              },
+            }),
+          );
+        }
+        if (reread && setup.reread === "down") throw new ConnectError("down", Code.Unavailable);
+        return { run: runOf() };
+      },
+      completeLesson() {
+        asked.push("lesson done");
+        if (setup.over !== undefined) {
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, {
+              cause: Cause.RUN_ENDED,
+              data: { case: "runEnd", value: create(RunEndSchema, { reason: setup.over }) },
+            }),
+          );
+        }
+        if (setup.unsaid === true) {
+          reread = true;
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, { cause: Cause.SEGMENTS_NOT_ENDED }),
+          );
+        }
+        if (setup.taskLeft !== undefined && !refusedDone) {
+          refusedDone = true;
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, {
+              cause: Cause.SEGMENTS_NOT_ENDED,
+              data: {
+                case: "endedSegments",
+                value: create(EndedSegmentsSchema, { places: [...setup.taskLeft] }),
+              },
+            }),
+          );
+        }
+        return { end: { reason: RunEndReason.PASSED } };
+      },
+      listLessons() {
+        if (setup.lessonsDown === true) throw new ConnectError("down", Code.Unavailable);
+        return { lessons: LESSONS, tileLesson: SIGNS_ID };
+      },
+      async beginAttempt(request) {
+        begun.push(request);
+        await setup.beginAfter;
+        if (setup.beginTwice === true) {
+          throw refused(Code.AlreadyExists, create(RefusalSchema, { cause: Cause.ALREADY_EXISTS }));
+        }
+        return { attempt: { attemptId: "a1" } };
+      },
+      getOpenAttempt(request) {
+        asked.push(`attempt ${request.attemptId}`);
+        if (setup.task !== undefined) {
+          return {
+            attempt: {
+              wrongAnswers: 0,
+              start: { task: view(SIGNS_TASK), packageDigest: DIGEST, widgetSeed: setup.task },
+            },
+          };
+        }
+        throw new ConnectError("down", Code.Unavailable);
+      },
+    });
+    const catalog = <T,>(value: T) => {
+      if (setup.noCatalogs === true) throw new ConnectError("gone", Code.NotFound);
+      return value;
+    };
+    router.service(PackageService, {
+      getManifest: () => ({ manifest: view(MANIFEST) }),
+      getClasses: () => catalog({ classes: view(SIGNS_CLASSES) }),
+      getTechniques: () => catalog({ techniques: view(SIGNS_TECHNIQUES) }),
+      getMemo: () => catalog({ memo: view(SIGNS_MEMO) }),
+    });
+  };
+  const api = createApi({
+    baseUrl: "https://api.example.org",
+    tokens: { token: async () => "t", signOut: async () => {} },
+    on: { stale: () => {}, accountGone: async () => {}, noAccess: async () => {} },
+    sleep: async () => {},
+    transport: (interceptors) => createRouterTransport(routes, { transport: { interceptors } }),
+  });
+  const packages = {
+    views: new OpenViews({ api, device, stale: () => {} }),
+    checks: { check: async () => {} } as unknown as PackageChecks,
+    files: new DeviceFiles({
+      api: "https://api.example.org",
+      withdrawn: () => {},
+      fetch: async (input) => {
+        const url = String(input);
+        const found = Object.entries(setup.files ?? {}).find(([end]) => url.endsWith(end));
+        return found === undefined ? new Response("", { status: 404 }) : new Response(found[1]);
+      },
+    }),
+  };
+  const holder = new KeyHolder({
+    read: async () => undefined,
+    keep: async () => "saved",
+    drop: async () => {},
+  });
+  const ready = (async () => {
+    await setAccount(device, "account-1");
+    if (setup.kept !== undefined) {
+      const profile = await addProfile(device, "p1");
+      await profile?.saveLesson({
+        lessonId: SIGNS_ID,
+        digest: DIGEST,
+        passageId: "r1",
+        view: SIGNS,
+        place: 1,
+        demo: {},
+        walk: { stop: setup.kept },
+      });
+    }
+    await holder.open("p1");
+  })();
+  const element = (
+    <Ready ready={ready}>
+      <ApiProvider value={api}>
+        <KeyHolderProvider holder={holder}>
+          <PackagesProvider value={packages}>
+            <TaskOpeningProvider>
+              <Lesson
+                profileId="p1"
+                open={{
+                  kind: "run",
+                  run: { lessonRunId: "r1", lesson: SIGNS_ID, packageDigest: DIGEST },
+                }}
+                device={device}
+                onBegan={() => {}}
+                onEnded={(runId) => endedRuns.push(runId)}
+              />
+            </TaskOpeningProvider>
+          </PackagesProvider>
+        </KeyHolderProvider>
+      </ApiProvider>
+    </Ready>
+  );
+  const kept = async () => (await openProfile(device, "p1"))?.readLesson(SIGNS_ID, DIGEST, "r1");
+  return { element, ready, asked, begun, endedRuns, kept };
+}

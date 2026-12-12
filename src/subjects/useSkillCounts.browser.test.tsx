@@ -1,7 +1,7 @@
 // The counts of the skills on the cards: each map asked once for a profile, module and
 // version; a map that failed asked again with the next cards; and another profile's counts never
 // shown on a card of the same module. Each skill comes with the tasks of its pool done, as the
-// answer counts them.
+// answer counts them, and the module with the tasks of its own pool done.
 import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -25,6 +25,8 @@ function setup(answer: (profileId: string) => "ready" | "fail") {
         return create(GetSkillMapResponseSchema, {
           packageDigest: DIGEST,
           skills: [{ skill: "a", poolTasks: 6, solvedTasks: 2 }],
+          poolTasks: 6,
+          solvedTasks: 2,
         });
       },
     },
@@ -56,6 +58,9 @@ describe("the counts of the skills on the cards", () => {
     expect(result.current?.[0]?.skillDots).toEqual([
       { tier: 1, dots: [{ title: "A", status: "ready-to-start", tasks: { done: 2, all: 6 } }] },
     ]);
+    // The tasks done of the module's pool and of each skill's, which the tile of its tasks counts.
+    expect(result.current?.[0]?.tasks).toEqual({ done: 2, all: 6 });
+    expect([...(result.current?.[0]?.skillTasks ?? [])]).toEqual([["a", { done: 2, all: 6 }]]);
     rerender({ list: cards() });
     expect(calls).toEqual(["p1", "p1"]);
   });

@@ -1,0 +1,360 @@
+// The way through the lesson on signs: its stops and stages, a state and a fork judged by the
+// lesson's data, the segment the widget takes, and the seed the host draws.
+import {
+  LessonState,
+  ModuleLessonSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import type * as open from "@altnovatrail/spec/formatv0/open";
+import { create } from "@bufbuild/protobuf";
+import { describe, expect, it } from "vitest";
+import { SIGNS } from "../../test/lesson.ts";
+import {
+  boxOf,
+  chosenOf,
+  forkPick,
+  lessonSeed,
+  marksOnWords,
+  openingStop,
+  sameJson,
+  seedOf,
+  segmentOf,
+  stageAt,
+  stagesOf,
+  stateVerdict,
+  stepOf,
+  stopsOf,
+  walks,
+  widgetWaits,
+  wordsKept,
+} from "./walk.ts";
+
+const interactive = (at: number) => {
+  const segment = SIGNS.segments[at]?.interactive;
+  if (segment === undefined) throw new Error(`no interactive segment at ${at}`);
+  return segment;
+};
+
+describe("the way through a lesson", () => {
+  it("walks a lesson of interactive and task segments, and no other", () => {
+    expect(walks(SIGNS)).toBe(true);
+    const tasks = SIGNS.segments.filter((segment) => segment.task !== undefined);
+    expect(walks({ ...SIGNS, segments: tasks })).toBe(false);
+    expect(
+      walks({ ...SIGNS, segments: [...SIGNS.segments, { explanation: [{ text: "x" }] }] }),
+    ).toBe(false);
+  });
+
+  it("stops at each step and each task, and holds six stages in their order", () => {
+    const stops = stopsOf(SIGNS);
+    expect(stops.map((stop) => stop.stage)).toEqual([
+      "riddle",
+      "key",
+      "key",
+      "key",
+      "key",
+      "fork",
+      "practice",
+      "practice",
+      "practice",
+      "practice",
+      "recognize",
+      "box",
+      "box",
+    ]);
+    expect(stops[7]).toEqual({ kind: "task", segment: 3, stage: "practice", index: 2, count: 4 });
+    expect(stops[11]).toEqual({ kind: "step", segment: 6, step: 1, stage: "box" });
+    const stages = stagesOf(stops);
+    expect(stages.map((stage) => [stage.key, stage.first, stage.last])).toEqual([
+      ["riddle", 0, 0],
+      ["key", 1, 4],
+      ["fork", 5, 5],
+      ["practice", 6, 9],
+      ["recognize", 10, 10],
+      ["box", 11, 12],
+    ]);
+    expect(stageAt(stages, 3)).toBe(1);
+    expect(stageAt(stages, 12)).toBe(5);
+    expect(stageAt(stages, 99)).toBe(0);
+    expect(stepOf(SIGNS, stops[1])?.role).toBe("notice");
+    expect(stepOf(SIGNS, stops[6])).toBeUndefined();
+    expect(stepOf(SIGNS, undefined)).toBeUndefined();
+  });
+});
+
+describe("a step judged on the device", () => {
+  it("compares JSON with its members in any order", () => {
+    expect(sameJson({ a: [1, { b: 2, c: 3 }] }, { a: [1, { c: 3, b: 2 }] })).toBe(true);
+    expect(sameJson({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameJson({ a: 1, c: 2 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameJson([1, 2], [2, 1])).toBe(false);
+    expect(sameJson([1], { 0: 1 })).toBe(false);
+    expect(sameJson(null, {})).toBe(false);
+    expect(sameJson("x", "x")).toBe(true);
+  });
+
+  it("judges a state: the step's is right, a wrong one has its words, any other `otherwise`", () => {
+    const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
+    expect(stateVerdict(check, { chosen: ["th1"] })).toEqual({ verdict: "right" });
+    expect(stateVerdict(check, { chosen: ["th0"] })).toEqual({
+      verdict: "not_yet",
+      text: "That one counts one kind of thing — it is Counting in a picture.",
+      trap: false,
+    });
+    expect(stateVerdict(check, { chosen: [] })).toEqual({
+      verdict: "not_yet",
+      text: "Look again: which one names several signs?",
+      trap: false,
+    });
+  });
+
+  it("takes a fork's pick: one right option ends it, a wrong one leaves it open", () => {
+    const fork = interactive(5).walkthrough.steps[2]?.fork as open.Fork;
+    expect(forkPick(fork, [], 0)).toEqual({ right: false, done: false, picked: [0] });
+    expect(forkPick(fork, [0], 1)).toEqual({ right: true, done: true, picked: [0, 1] });
+    expect(forkPick(fork, [1], 1).picked).toEqual([1]);
+  });
+
+  it("ends a fork that picks all once every right option is picked", () => {
+    const fork: open.Fork = {
+      pick: "all",
+      options: [{ text: "a", right: true }, { text: "b" }, { text: "c", right: true }],
+    };
+    expect(forkPick(fork, [], 0)).toEqual({ right: true, done: false, picked: [0] });
+    expect(forkPick(fork, [0], 2)).toEqual({ right: true, done: true, picked: [0, 2] });
+  });
+
+  it("reads what the widget's state says is chosen", () => {
+    expect(chosenOf({ chosen: ["C", 3] })).toEqual(["C"]);
+    expect(chosenOf({ chosen: "C" })).toEqual([]);
+    expect(chosenOf(null)).toEqual([]);
+  });
+});
+
+describe("what the widget takes", () => {
+  it("lays the segment's scenes and the steps' views, with the moves of a fork's options", () => {
+    const segment = segmentOf(interactive(0));
+    expect(Object.keys(segment.scenes)).toEqual(["riddle", "key", "fork"]);
+    expect(segment.steps).toHaveLength(6);
+    expect(segment.steps[1]).toEqual({ scene: "key", moves: [] });
+    const moving: open.Interactive = {
+      ...interactive(0),
+      walkthrough: {
+        steps: [
+          {
+            stage: "fork",
+            lines: ["x"],
+            view: { scene: "fork", moves: [] },
+            fork: { options: [{ text: "a", move: { choose: "A" }, right: true }, { text: "b" }] },
+          },
+        ],
+      },
+    };
+    expect(segmentOf(moving).steps[0]).toEqual({
+      scene: "fork",
+      moves: [],
+      fork: [{ option: 0, move: { choose: "A" } }],
+    });
+    // No text of the lesson goes to the widget.
+    expect(JSON.stringify(segment)).not.toContain("Underline");
+  });
+
+  it("gives a step the parts its view hides", () => {
+    const hiding: open.Interactive = {
+      ...interactive(0),
+      walkthrough: {
+        steps: [
+          { stage: "key", lines: ["x"], view: { scene: "key", moves: [] } },
+          { stage: "key", lines: ["y"], view: { scene: "key", moves: [], hidden: ["B", "C"] } },
+        ],
+      },
+    };
+    expect(segmentOf(hiding).steps).toEqual([
+      { scene: "key", moves: [] },
+      { scene: "key", moves: [], hidden: ["B", "C"] },
+    ]);
+  });
+
+  it("draws a seed of 64 bits in decimal digits", () => {
+    expect(lessonSeed((words) => words.fill(0xffffffff))).toBe("18446744073709551615");
+    expect(lessonSeed((words) => words.fill(0))).toBe("0");
+    expect(lessonSeed()).toMatch(/^\d{1,20}$/);
+  });
+});
+
+describe("where a lesson opens", () => {
+  const stops = stopsOf(SIGNS);
+  const marked = (at: number) => stepOf(SIGNS, stops[at])?.marks !== undefined;
+  it("opens at the latest of the device's stop, the open task, and the one after the tasks ended", () => {
+    expect(openingStop(stops, undefined, [], undefined, marked)).toBe(0);
+    expect(openingStop(stops, 1, [], undefined, marked)).toBe(1);
+    expect(openingStop(stops, 5, [], undefined, marked)).toBe(5);
+    expect(openingStop(stops, 3, [2, 3], undefined, marked)).toBe(8);
+    expect(openingStop(stops, 3, [], 4, marked)).toBe(8);
+    expect(openingStop(stops, 99, [], undefined, marked)).toBe(stops.length - 1);
+    expect(openingStop([], 3, [], undefined, marked)).toBe(0);
+  });
+
+  it("opens a step kept in the middle of its stage at the stage's first step, as its marks are gone", () => {
+    // Key's steps are stops 1 to 4; its step 4 expects the words and crosses of steps 1 to 3.
+    expect(openingStop(stops, 4, [], undefined, marked)).toBe(1);
+    expect(openingStop(stops, 3, [], undefined, marked)).toBe(1);
+    // Box's second step, a fork, checks no marks: it opens where it stands.
+    expect(openingStop(stops, 12, [], undefined, marked)).toBe(12);
+    // A task the device kept is no step: it opens where it stands.
+    expect(openingStop(stops, 7, [], undefined, marked)).toBe(7);
+  });
+
+  it("gives the widget the pointers on a step of a state or of a guess", () => {
+    const steps = SIGNS.segments.flatMap((segment) => segment.interactive?.walkthrough.steps ?? []);
+    expect(steps.map(widgetWaits)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("reads the marks of a step on its words alone without the widget", () => {
+    const steps = SIGNS.segments.flatMap((segment) => segment.interactive?.walkthrough.steps ?? []);
+    expect(steps.map(marksOnWords)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("a seed a text gives", () => {
+  it("is the same for the same text, in decimal digits, and differs for another", () => {
+    expect(seedOf("a1")).toBe(seedOf("a1"));
+    expect(seedOf("a1")).toMatch(/^\d+$/);
+    expect(seedOf("a1")).not.toBe(seedOf("a2"));
+    expect(seedOf("")).toBe(String(0x811c9dc5));
+  });
+});
+
+describe("stops and marks beyond the lesson on signs", () => {
+  it("stops at no segment that is neither walked nor a task", () => {
+    const lesson = { ...SIGNS, segments: [{ explanation: [{ text: "A" }] }, ...SIGNS.segments] };
+    expect(stopsOf(lesson as open.Lesson)).toHaveLength(stopsOf(SIGNS).length);
+  });
+
+  it("takes marks on the words alone, and none on a step with no statement", () => {
+    const step = {
+      stage: "key",
+      lines: [],
+      marks: {
+        places: [
+          { place: "a", mark: "mark" },
+          { place: "b", mark: "mark" },
+        ],
+      },
+      statement: [{ text: "x " }, { text: "a", word: "a" }, { text: "b", word: "b" }],
+    } as unknown as open.WalkthroughStep;
+    expect(marksOnWords(step)).toBe(true);
+    const tapped = {
+      ...step,
+      marks: {
+        places: [
+          { place: "a", mark: "mark" },
+          { place: "c", mark: "loop" },
+        ],
+      },
+    };
+    expect(marksOnWords(tapped as unknown as open.WalkthroughStep)).toBe(false);
+    const { statement: _, ...bare } = step;
+    expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
+  });
+
+  it("keeps the words a step expects marked, and none of a step without marks", () => {
+    const step = {
+      stage: "key",
+      lines: [],
+      marks: {
+        places: [
+          { place: "horns", mark: "mark" },
+          { place: "hat", mark: "mark" },
+          { place: "a", mark: "cross_out" },
+        ],
+      },
+    } as unknown as open.WalkthroughStep;
+    expect(wordsKept(step)).toEqual(["horns", "hat"]);
+    const { marks: _, ...bare } = step;
+    expect(wordsKept(bare as open.WalkthroughStep)).toEqual([]);
+  });
+});
+
+describe("the box of techniques", () => {
+  const PICTURE = {
+    picture: "techniques/a.png",
+    alt: "A picture of it at work.",
+    width: 2,
+    height: 1,
+  };
+  const catalog: open.Techniques = {
+    techniques: {
+      "mark-off": { title: "Tick them off", picture: PICTURE },
+      "point-say": { title: "Point and say", picture: PICTURE },
+      swap: { title: "Swap it", picture: PICTURE },
+    },
+  };
+  const listed = (lesson: string, state: LessonState, technique: string) =>
+    create(ModuleLessonSchema, { lesson: `m/lesson/${lesson}`, title: lesson, state, technique });
+
+  it("holds this lesson's technique first, then those of the lessons passed, each once", () => {
+    const box = boxOf(
+      SIGNS,
+      "m/lesson/attributes",
+      [
+        listed("counting", LessonState.PASSED, "point-say"),
+        listed("heavier", LessonState.OPEN, "swap"),
+        listed("again", LessonState.PASSED, "point-say"),
+        listed("plain", LessonState.PASSED, ""),
+        listed("gone", LessonState.PASSED, "unknown"),
+        listed("attributes", LessonState.PASSED, "swap"),
+      ],
+      catalog,
+    );
+    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
+      ["mark-off", SIGNS.title, true],
+      ["point-say", "counting", false],
+    ]);
+  });
+
+  it("holds a technique a lesson passed before gave as that lesson's, not as a new one", () => {
+    const box = boxOf(
+      SIGNS,
+      "m/lesson/attributes",
+      [
+        listed("counting", LessonState.PASSED, "point-say"),
+        listed("same", LessonState.PASSED, "mark-off"),
+      ],
+      catalog,
+    );
+    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
+      ["point-say", "counting", false],
+      ["mark-off", "same", false],
+    ]);
+  });
+
+  it("is empty with no catalog, and holds the lessons passed where this lesson names none", () => {
+    expect(boxOf(SIGNS, undefined, [], undefined)).toEqual([]);
+    const { technique: _, ...plain } = SIGNS;
+    expect(
+      boxOf(plain, undefined, [listed("heavier", LessonState.PASSED, "swap")], catalog).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["swap"]);
+  });
+});

@@ -19,8 +19,10 @@
 // above the heading, the module chosen beside it, which opens the modules connected to choose
 // another, and below them a white frame, which scrolls inside, with the map in it. `#/skill-map`
 // alone goes to Subjects in place of itself, whose cards lead to each map.
+
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import { Code } from "@connectrpc/connect";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
@@ -81,6 +83,7 @@ export interface MapScreenProps {
     readonly moduleId: string;
     readonly title: string;
     readonly language: string;
+    readonly icon?: open.Icon | undefined;
   };
   readonly children?: ReactNode;
 }
@@ -107,7 +110,12 @@ function ModulePicker({
       gap={BELOW_BAR}
       caption={
         <>
-          <ModuleTile moduleId={module.moduleId} title={module.title} className="nt-tile-pill" />
+          <ModuleTile
+            moduleId={module.moduleId}
+            title={module.title}
+            icon={module.icon}
+            className="nt-tile-pill"
+          />
           <span lang={module.language}>{module.title}</span>
           <span className="nt-learner-chevron">
             <Icon value="menu-open" />
@@ -173,7 +181,12 @@ function ModuleChoice({
                   if (card.moduleId !== current) navigate(moduleMapRoute(card.moduleId));
                 }}
               >
-                <ModuleTile moduleId={card.moduleId} title={card.title} className="nt-tile-pill" />
+                <ModuleTile
+                  moduleId={card.moduleId}
+                  title={card.title}
+                  icon={card.icon}
+                  className="nt-tile-pill"
+                />
                 <span lang={card.language}>{card.title}</span>
                 {card.moduleId === current ? (
                   <span className="nt-menu-tick">
@@ -536,7 +549,12 @@ function MapOfModule({
       {...(manifest === undefined
         ? {}
         : {
-            module: { moduleId, title: manifest.title, language: manifest.languages.explanation },
+            module: {
+              moduleId,
+              title: manifest.title,
+              language: manifest.languages.explanation,
+              icon: manifest.icon,
+            },
           })}
     >
       {read.status === "failed" ? <ReadFailure failure={read.failure} onRetry={retry} /> : null}

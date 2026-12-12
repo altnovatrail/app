@@ -369,12 +369,7 @@ export function skillsOf(
     const pair = pairs.find((each) => each.area === area && each.moduleId === moduleId);
     if (pair === undefined) return [];
     const list = [...skills.values()]
-      .filter(
-        (skill) =>
-          skill.moduleId === moduleId &&
-          skill.area === area &&
-          skill.status !== "feedback-by-criteria",
-      )
+      .filter((skill) => skill.moduleId === moduleId && skill.area === area)
       .map(({ skill, title, status }) => ({ skill, title, status }));
     return [{ moduleId, mastered: pair.masteredSkills, skills: pair.skillCount, list }];
   });

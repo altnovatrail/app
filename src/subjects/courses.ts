@@ -4,6 +4,7 @@
 // no course api gives names keeps its own. Which grade Home shows is the device's: the one chosen
 // last, else the grade of the profile, else the lowest connected. No DOM.
 import type { Course } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
+import { type IconCodes, iconOfMessage } from "./icons.ts";
 import type { ModuleCard } from "./modules.ts";
 
 /** A course, as `ListCourses` gives it. */
@@ -21,10 +22,13 @@ export interface CourseInfo {
   readonly evolving: boolean;
   /** Its grades whose module is in the profile's catalog, from the lowest. */
   readonly grades: readonly { readonly grade: number; readonly moduleId: string }[];
+  /** Its icon, as its file names it; none for a course with none. */
+  readonly icon?: IconCodes;
 }
 
 /** A course of the answer, its grades from the lowest. */
 export function courseOf(course: Course): CourseInfo {
+  const icon = iconOfMessage(course.icon);
   return {
     courseId: course.courseId,
     version: course.version,
@@ -36,6 +40,7 @@ export function courseOf(course: Course): CourseInfo {
     grades: course.grades
       .map(({ grade, moduleId }) => ({ grade, moduleId }))
       .sort((a, b) => a.grade - b.grade),
+    ...(icon === undefined ? {} : { icon }),
   };
 }
 

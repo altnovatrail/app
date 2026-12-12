@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import { canvasCopy } from "./scripts/canvas-dev.ts";
 import { deployment } from "./scripts/deployment-plugin.ts";
 import { localToken } from "./scripts/local-token.ts";
+import { widgets } from "./scripts/widgets-dev.ts";
 
 // One port for the development server and for `vite preview`, which neither moves off quietly:
 // the local deployment configuration names the origin.
@@ -27,8 +28,8 @@ export default defineConfig(({ command, isPreview }) => {
   const folder = process.env.NOVATRAIL_CANVAS;
   const copy = command === "serve" && isPreview !== true && folder ? canvasCopy(folder) : undefined;
   return {
-    // The route to api's development token, on the development server alone.
-    plugins: [react(), deployment(), localToken()],
+    // The route to api's development token and the widgets' domain, on the development server alone.
+    plugins: [react(), deployment(), localToken(), widgets(apiTarget)],
     resolve: { alias: copy?.aliases ?? [] },
     // No fallback to index.html for a path that is not there, as on a hosting with no rules: the
     // screens live in the hash, and a missing /deployment.json answers 404, not the page.

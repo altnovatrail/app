@@ -10,6 +10,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { Failure } from "../api/failure.ts";
+import { SIGNS } from "../test/lesson.ts";
 import { demoOf, endedOf, endKey, fullId, kindOf, moduleOf, runEndOf } from "./run.ts";
 
 const refusal = (cause: Cause, data: Extract<Failure, { kind: "refused" }>["data"]): Failure => ({
@@ -21,15 +22,18 @@ const refusal = (cause: Cause, data: Extract<Failure, { kind: "refused" }>["data
 
 describe("a lesson run", () => {
   it("names the lesson by its full ID, as LessonRunRef does, and its module by it", () => {
-    const id = fullId("novatrail/olympiad-math", "counting-gaps-1");
-    expect(id).toBe("novatrail/olympiad-math/lesson/counting-gaps-1");
-    expect(moduleOf(id)).toBe("novatrail/olympiad-math");
+    const id = fullId("example/number-puzzles", "counting-gaps-1");
+    expect(id).toBe("example/number-puzzles/lesson/counting-gaps-1");
+    expect(moduleOf(id)).toBe("example/number-puzzles");
     expect(moduleOf("not-a-full-id")).toBe("not-a-full-id");
   });
 
   it("knows each kind of segment, and reads one of a kind it does not know as an explanation", () => {
     expect(kindOf({ explanation: [{ text: "A" }] })).toBe("explanation");
     expect(kindOf({ task: "gaps-ladder-1" })).toBe("task");
+    expect(
+      kindOf({ interactive: SIGNS.segments[0]?.interactive } as Parameters<typeof kindOf>[0]),
+    ).toBe("interactive");
     expect(
       kindOf({
         worked_example: {

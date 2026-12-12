@@ -16,7 +16,7 @@ import { type Cache, type CachedView, openCache, type ViewKind } from "../storag
 import type { Device } from "../storage/device.ts";
 
 /** The versions of the module format this build reads: the window of the build. */
-export const FORMATS: readonly string[] = ["0.6"];
+export const FORMATS: readonly string[] = ["0.6", "0.7"];
 
 /** The types of the open views, by their kind. */
 export interface Views {
@@ -24,6 +24,8 @@ export interface Views {
   readonly "skill-graph": open.SkillGraph;
   readonly techniques: open.Techniques;
   readonly "solving-steps": open.SolvingSteps;
+  readonly classes: open.Classes;
+  readonly memo: open.Memo;
 }
 
 /** How many tasks a package holds, all and by the local ID of each skill they train. */
@@ -100,6 +102,10 @@ async function ask(
       return kept((await api.views.getTechniques({ packageDigest }, options)).techniques);
     case "solving-steps":
       return kept((await api.views.getSolvingSteps({ packageDigest }, options)).solvingSteps);
+    case "classes":
+      return kept((await api.views.getClasses({ packageDigest }, options)).classes);
+    case "memo":
+      return kept((await api.views.getMemo({ packageDigest }, options)).memo);
   }
 }
 

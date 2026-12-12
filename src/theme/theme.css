@@ -108,8 +108,6 @@
   --nt-grown-text: #8a3b00;
   --nt-pin: #faf9f6;
   --nt-tutor-words: #23308c;
-  /* A skill with a rubric, and the sign of an essay's feedback: 6.76:1 on its tint #f7f0fc. */
-  --nt-rubric: #7a2ea8;
   /*
    * A course AI runs, the mark Evolving: purple text on its tint, apart from the blue of
    * Adaptive, the stops of its sparkle's gradient, a mark against the tint and a card, and the
@@ -281,7 +279,8 @@ h2 {
   line-height: 1.25;
 }
 /* A screen's heading takes the focus to be read, not pressed: no ring, whatever the browser decides. */
-h1[tabindex="-1"]:focus {
+h1[tabindex="-1"]:focus,
+h2.nt-walk-end-title:focus {
   outline: none;
 }
 
@@ -2189,6 +2188,31 @@ p.nt-pages-kept {
   font-size: 1.25rem;
   font-weight: var(--nt-weight-heading);
 }
+/*
+ * An icon, decoration as the letter is: the glyph white on its icon colour's gradient, the colours
+ * of format/icons.json that the tile's style gives; a grade not connected, on white, the glyph and
+ * a dashed edge in the colour's ink.
+ */
+.nt-module-tile[data-icon],
+.nt-course-num[data-icon],
+.nt-grade-num[data-icon] {
+  background: linear-gradient(135deg, var(--nt-icon-from) 0%, var(--nt-icon-to) 100%);
+  color: #ffffff;
+}
+.nt-module-tile[data-icon]::before {
+  content: none;
+}
+.nt-course-num[data-icon][data-off="true"],
+.nt-grade-num[data-icon][data-off="true"] {
+  border: 2px dashed var(--nt-icon-ink);
+  background: var(--nt-card);
+  color: var(--nt-icon-ink);
+}
+.nt-glyph {
+  flex: none;
+  inline-size: 54%;
+  block-size: 54%;
+}
 .nt-card.nt-module h3 {
   margin-block: 0 0.125rem;
   font-weight: var(--nt-weight-bold);
@@ -2594,10 +2618,6 @@ button.nt-subject-kind[data-kind] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.nt-subject-kind[data-kind="rubric"] {
-  background: #f6ecfc;
-  color: var(--nt-rubric);
-}
 /*
  * A course: its mark Evolving, purple beside the blue Adaptive, its sparkle in a gradient; on
  * Home the grade it shows behind a grey pill, and the pop-over of its grades.
@@ -2987,7 +3007,8 @@ div.nt-way-row {
 /*
  * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
  * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
- * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one.
+ * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one. The
+ * tile of tasks has the same ring of the tasks solved, its track green-tinted on the green tile.
  */
 .nt-way-all {
   align-self: center;
@@ -3019,6 +3040,9 @@ div.nt-way-row {
 .nt-lesson-ring-track {
   stroke: #dbe4f0;
 }
+.nt-way[data-mode="tasks"] .nt-lesson-ring-track {
+  stroke: #cfe5d6;
+}
 .nt-lesson-ring-arc {
   stroke: #2c2c2e;
   stroke-linecap: round;
@@ -3033,6 +3057,10 @@ div.nt-way-row {
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: var(--nt-weight-bold);
+}
+/* A count longer than "3/30" fits the ring only smaller. */
+.nt-lesson-ring[data-small="true"] b {
+  font-size: 0.5625rem;
 }
 .nt-way-prog-words {
   display: flex;
@@ -3049,7 +3077,8 @@ div.nt-way-row {
   font-size: 0.75rem;
 }
 @media (forced-colors: active) {
-  .nt-lesson-ring-track {
+  .nt-lesson-ring-track,
+  .nt-way[data-mode="tasks"] .nt-lesson-ring-track {
     stroke: GrayText;
   }
   .nt-lesson-ring-arc {
@@ -3425,9 +3454,6 @@ span.nt-lessons-row {
 .nt-dots i[data-state="solved"] {
   background: var(--nt-state-mastered);
 }
-.nt-dots i[data-state="feedback-by-criteria"] {
-  background: #d9b3f0;
-}
 /* A skill with no estimate: white, its frame the 3:1 on white a mark the eye must find needs. */
 .nt-dots i[data-state="not-assessed"] {
   border: 1px solid var(--nt-edge);
@@ -3451,8 +3477,8 @@ span.nt-lessons-row {
 /*
  * A skill's cell, as the cognitive map draws it: its state's fill and its state's icon in the
  * state's ink — mastered green, to review orange, in progress blue, ready to start light blue,
- * locked grey; one with no tasks for the profile grey by a ring, one with a rubric lilac by a frame,
- * one not assessed only its frame. Its ink on its fill holds 3:1.
+ * locked grey; one with no tasks for the profile grey by a ring, one not assessed only its frame.
+ * Its ink on its fill holds 3:1.
  */
 .nt-cell {
   box-sizing: border-box;
@@ -3491,11 +3517,6 @@ span.nt-lessons-row {
 .nt-cell[data-state="no-tasks"] {
   border: 1.5px solid #aeaeb2;
 }
-.nt-cell[data-state="feedback-by-criteria"] {
-  border: 1.5px solid #7a2ea8;
-  background: #f7f0fc;
-  color: #7a2ea8;
-}
 .nt-cell[data-state="not-assessed"] {
   border: 1px solid var(--nt-edge);
   background: transparent;
@@ -3507,6 +3528,24 @@ span.nt-lessons-row {
 }
 .nt-cell[data-state="not-yet"] {
   color: #3a3a3c;
+}
+/*
+ * A lesson's square: passed graphite with a tick, begun white in a graphite frame with half a circle,
+ * not begun white in a grey frame with a book.
+ */
+.nt-cell[data-state="lesson-passed"] {
+  background: #3a3a3c;
+  color: #fff;
+}
+.nt-cell[data-state="lesson-begun"] {
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1.5px #3a3a3c;
+  color: #3a3a3c;
+}
+.nt-cell[data-state="lesson-new"] {
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1px #c7c7cc;
+  color: #8e8e93;
 }
 .nt-cell[data-next] {
   box-shadow: inset 0 0 0 2px var(--nt-accent);
@@ -4858,7 +4897,7 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   background: transparent;
 }
 /*
- * A skill's hint, from its cell on a module's card (the mockup's `home-dots`): beside the cell from
+ * A skill's or a lesson's hint, from its cell on a module's card (the mockup's `home-dots`): beside the cell from
  * 600 CSS px, 268 wide, its padding 14; the sheet of every pop-over below. Its sizes are the same in both: the cell of the state at 20 beside the title, 15 semibold,
  * and the state's word under it; the state's line; "Tasks done" with its count at the row's end in
  * tabular numerals; a bar 6 high, filled in the green of a mastered skill as wide as the share done,
@@ -4929,13 +4968,45 @@ button.nt-tasks-row[aria-current="true"] > .nt-tasks-n {
   border-radius: 0.1875rem;
   background: var(--nt-state-mastered);
 }
+/*
+ * A lesson's steps: a segment a step, 3 apart, on no grey of their own; a step passed graphite, as a
+ * passed lesson's cell, the step a begun lesson opens at framed in graphite.
+ */
+.nt-hint-steps {
+  display: flex;
+  gap: 0.1875rem;
+  background: transparent;
+}
+.nt-hint-step {
+  flex: 1;
+  border-radius: 0.1875rem;
+  background: #e5e5ea;
+}
+.nt-hint-step[data-done] {
+  background: #3a3a3c;
+}
+.nt-hint-step[data-here] {
+  box-shadow: inset 0 0 0 1.5px #3a3a3c;
+}
 @media (forced-colors: active) {
   .nt-hint-bar {
     border: 1px solid CanvasText;
   }
-  .nt-hint-fill {
+  .nt-hint-fill,
+  .nt-hint-step[data-done] {
     background: Highlight;
     forced-color-adjust: none;
+  }
+  .nt-hint-steps {
+    border: 0;
+  }
+  .nt-hint-step {
+    border: 1px solid CanvasText;
+  }
+  /* The frame is a shadow, which forced colours drop. */
+  .nt-hint-step[data-here] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
   }
 }
 /*
@@ -4954,11 +5025,10 @@ button[aria-disabled="true"] {
 .nt-seg button[aria-disabled="true"] {
   background: transparent;
 }
-/* Check, which a learner reads before the work opens it, and an essay's Done before its first
-   submission, in the muted text's grey, as the mockup has them; in forced colours GrayText, as below. */
+/* Check, which a learner reads before the work opens it, in the muted text's grey, as the mockup
+   has it; in forced colours GrayText, as below. */
 @media not (forced-colors: active) {
-  .nt-task-row button.nt-check-button[aria-disabled="true"],
-  .nt-task-row button.nt-row-button.nt-done[aria-disabled="true"] {
+  .nt-task-row button.nt-check-button[aria-disabled="true"] {
     color: var(--nt-text-muted);
   }
 }
@@ -4966,10 +5036,6 @@ button[aria-disabled="true"] {
   button:disabled,
   button[aria-disabled="true"] {
     border-color: GrayText;
-    color: GrayText;
-  }
-  /* The rule of an essay's Done gives its colour over the one above. */
-  .nt-task-row button.nt-row-button.nt-done[aria-disabled="true"] {
     color: GrayText;
   }
 }
@@ -5748,8 +5814,7 @@ main.nt-task-screen > .nt-top {
 }
 /*
  * The canvas takes what the window leaves, but never less than 20rem or half of it: what stands
- * under it — what an essay was read as — scrolls with it, in the task's one
- * scroll, instead.
+ * under it scrolls with it, in the task's one scroll, instead.
  */
 .nt-task-work {
   display: grid;
@@ -5762,9 +5827,6 @@ main.nt-task-screen > .nt-top {
   flex-direction: column;
   block-size: 100%;
   min-block-size: 0;
-}
-.nt-task-work > .nt-essay-text {
-  margin: 0.5rem 1rem 0;
 }
 /*
  * Beside the open panel: the panel opens over the canvas, as the debug panel, and moves no
@@ -5862,11 +5924,6 @@ main.nt-task-screen > .nt-task-foot {
 }
 .nt-task-row button.nt-row-button > svg {
   font-size: 1.0625rem;
-}
-/* An essay's Done, semibold: the accent's words once it opens, the muted text's till then. */
-.nt-task-row button.nt-row-button.nt-done {
-  color: var(--nt-accent-text);
-  font-weight: var(--nt-weight-bold);
 }
 .nt-task-row button.nt-icon-button > svg:last-child:not(:first-child) {
   color: var(--nt-text-muted);
@@ -5992,10 +6049,25 @@ main.nt-task-screen > .nt-task-foot {
   background: rgba(118, 118, 128, 0.14);
   color: var(--nt-segmented);
 }
-/* An essay's feedback, the rubric's purple of the skill map. */
-.nt-card-verdict[data-kind="feedback"] > .nt-card-sign {
-  background: rgba(175, 82, 222, 0.14);
-  color: var(--nt-rubric);
+/* The answers used up: a calm sign of a task that comes back, the replay arrow on pale blue. */
+.nt-card-verdict[data-kind="used-up"] > .nt-card-sign,
+.nt-verdict-line[data-kind="used-up"] > .nt-card-sign {
+  background: #e5f0ff;
+  color: #0058b8;
+}
+/* The option a first wrong tap took out of the band: a chip of 22 after the line, struck out. */
+.nt-card-gone {
+  display: inline-flex;
+  align-items: center;
+  block-size: 1.375rem;
+  margin-inline-start: 0.375rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #fff1e6;
+  color: #a04100;
+  font-weight: 500;
+  text-decoration: line-through;
+  vertical-align: middle;
 }
 .nt-card-sign > .nt-spin {
   inline-size: 1.375rem;
@@ -6021,10 +6093,10 @@ main.nt-task-screen > .nt-task-foot {
 /*
  * A reading gone on to a later model (the mockup's `task-reading-closer`): its ring on the accent's
  * tint, whose edge pulses out to 9 every 1.3 s; under the line the track of the models, 5 below
- * it, a mark each with a chevron of 10 between, 6 apart — a dot of 9, or for an account with the
- * debug mode a pill of 22 with the model's name at 12 semibold —, done grey with a tick, the one
- * that reads the accent on its tint with the pulse, ahead an outline; each steps in from 6 to the
- * left in 0.35 s, 0.12 s after the one before.
+ * it, a pill of 22 a model with its step's word at 12 semibold and a chevron of 10 between, 6
+ * apart, wrapping where the card is narrow: done grey with a tick, the one that reads the accent on
+ * its tint with the pulse, ahead an outline; each steps in from 6 to the left in 0.35 s, 0.12 s
+ * after the one before.
  */
 .nt-card-verdict[data-closer] > .nt-card-sign {
   background: rgba(0, 113, 227, 0.1);
@@ -6041,12 +6113,6 @@ main.nt-task-screen > .nt-task-foot {
   color: #aeaeb2;
   font-size: 0.625rem;
 }
-.nt-track-dot {
-  box-sizing: border-box;
-  inline-size: 0.5625rem;
-  block-size: 0.5625rem;
-  border-radius: 50%;
-}
 .nt-track-pill {
   display: inline-flex;
   align-items: center;
@@ -6062,18 +6128,9 @@ main.nt-task-screen > .nt-task-foot {
   display: inline-flex;
   font-size: 0.6875rem;
 }
-.nt-track-dot[data-at="done"] {
-  background: var(--nt-edge);
-}
-.nt-track-dot[data-at="now"] {
-  background: var(--nt-accent);
-}
-.nt-track-dot[data-at="ahead"] {
-  box-shadow: inset 0 0 0 0.09375rem #aeaeb2;
-}
 .nt-track-pill[data-at="done"] {
   background: rgba(118, 118, 128, 0.16);
-  color: var(--nt-text-muted);
+  color: var(--nt-text-muted-on-grey);
 }
 .nt-track-pill[data-at="now"] {
   background: rgba(0, 113, 227, 0.12);
@@ -6110,7 +6167,6 @@ main.nt-task-screen > .nt-task-foot {
   .nt-track > [data-at="ahead"] {
     animation-delay: 0.24s;
   }
-  .nt-track-dot[data-at="now"],
   .nt-track-pill[data-at="now"] {
     animation:
       nt-step-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s backwards,
@@ -6127,6 +6183,14 @@ button.nt-card-button {
 button.nt-card-button {
   padding: 0 1rem;
   background: var(--nt-accent-tint);
+}
+/* Next task on the card of the answers used up: the accent itself, its words white. */
+button.nt-card-button[data-main] {
+  flex: none;
+  padding: 0 1.125rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  white-space: nowrap;
 }
 /*
  * The room of the cards above the row, which the sheet keeps its tracing paper out of: the cards
@@ -6541,6 +6605,134 @@ button.nt-act {
 button.nt-act[aria-disabled="true"] {
   background: var(--nt-grey-12);
   color: var(--nt-text-muted);
+}
+/* "More hint" at the panel's foot and in the marker's pop-over: the hint's yellow tint, its bulb. */
+button.nt-act-more,
+button.nt-marker-more {
+  display: inline-flex;
+  align-items: center;
+  background: var(--nt-hint);
+  box-shadow: none;
+  color: var(--nt-hint-text);
+}
+/*
+ * The line marker's pop-over, the mockup's `module-task-marker`: from 600 CSS px white, 300 wide,
+ * radius 18, under the marker or above it; below 600 the sheet of every pop-over. Its head of 44:
+ * "Tutor" at 13 semibold in the hint's amber, the ladder's dots of 7 — those reached filled, the
+ * rest a grey ring —, "Hint 1 of 3" at 12 muted, and the close; the words at 15 over 1.4; while
+ * words come three dots of 6 that pulse in turn, still under reduced motion, and "The tutor is
+ * writing…" at 13; its two buttons 40 high, 6 apart, wrapping.
+ */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-pop-marker {
+    inline-size: 18.75rem;
+    min-inline-size: 0;
+    border-radius: 1.125rem;
+  }
+  dialog.nt-pop.nt-pop-marker.nt-glass {
+    background: var(--nt-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.nt-marker {
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem 0.375rem 0.625rem 0.875rem;
+}
+.nt-marker:focus {
+  outline: none;
+}
+.nt-marker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+}
+.nt-marker-who {
+  color: var(--nt-hint-text);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-marker-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-marker-dot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--nt-edge);
+}
+.nt-marker-dot[data-on] {
+  background: var(--nt-hint-text);
+  box-shadow: none;
+}
+.nt-marker-step {
+  flex: 1;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+}
+.nt-marker-words,
+.nt-marker-writing {
+  margin: 0;
+  padding-inline-end: 0.5rem;
+}
+.nt-marker-words {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.nt-marker-other {
+  color: var(--nt-hint-text);
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-marker-writing {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+}
+.nt-marker-typing {
+  display: flex;
+  gap: 0.25rem;
+}
+.nt-marker-pulse {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--nt-edge);
+}
+@keyframes nt-typing {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nt-marker-pulse {
+    animation: nt-typing 1.2s ease-in-out infinite;
+  }
+  .nt-marker-pulse:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .nt-marker-pulse:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+.nt-marker-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-block-start: 0.625rem;
+}
+.nt-marker-acts button.nt-act {
+  min-block-size: var(--nt-target);
+  font-size: 0.875rem;
+}
+.nt-marker > button.nt-report-open {
+  margin: 0.25rem 0 -0.375rem;
 }
 /*
  * Hint stands at the panel's foot on a phone alone: from 600 px the row's Hint beside Check stays in
@@ -9174,41 +9366,6 @@ dialog.nt-pop.nt-pop-bell .nt-pop-content {
   outline-offset: -2px;
 }
 
-/*
- * An essay on the sheet, in the tutor's panel: the mark of its feedback in the rubric's purple, and
- * once Done ends it the criteria of its rubric on a white card of their own, a hairline between
- * them, as the mockup's `essay-sheet-done`.
- */
-.nt-bubble-label[data-feedback="true"] {
-  color: var(--nt-rubric);
-}
-.nt-criteria {
-  align-self: stretch;
-  margin: 0.25rem 0;
-  padding: 0.75rem 0.875rem;
-  border-radius: 1rem;
-  background: var(--nt-card);
-  box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.08),
-    0 1px 3px rgba(0, 0, 0, 0.05);
-}
-.nt-tutor-panel .nt-talk .nt-criteria > h3 {
-  margin: 0 0 0.375rem;
-  color: var(--nt-rubric);
-  font-size: 0.75rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-criteria > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-tutor-panel .nt-criteria > ul > li {
-  padding: 0.375rem 0;
-  border-block-start: 0.5px solid rgba(0, 0, 0, 0.06);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
 /*
  * The module page (the mockup's `module-page`): over Subjects and the row of places, a screen of
  * its own that scrolls, on the page's grey; its top row of two pills stays as it scrolls; a column
@@ -12259,5 +12416,729 @@ button.nt-letter-wrong::after {
   }
   .nt-cog-mark > .nt-cog-dot {
     border: 1px solid CanvasText;
+  }
+}
+/*
+ * A lesson that goes by stages (the mockup's `signs-*`): under its title in the bar the stage's line
+ * and a dot of 6 for each stage — 22 wide for the one shown, green for one passed —; its pop-over a
+ * row of 52 for each stage, its number in a circle of 28, its name at 15 semibold, what it asks at
+ * 12.5 and its minutes at its end. In the panel the step's line — "Step 2 of 4", a bar of 22 × 5 a
+ * step and the role's chip, the trap's on orange —, the verdict's card of radius 14 in its colours,
+ * the options of a fork, Hint on yellow and the primary button of 52, filling the foot. In place of
+ * the sheet, the technique's card on violet and the lesson's end.
+ */
+/*
+ * The heading of a lesson by stages, as the mockup's bar: the title at 14 semibold and under it
+ * the stage's line at 12.5 semibold in blue, one button over both, and the stages' bars beside
+ * them, in the middle of the two lines. The wrapper gives way, so that the line's button shares the
+ * title's cell, as on any lesson's bar.
+ */
+.nt-top-heading:has(> .nt-stage-bar) {
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+.nt-stage-bar {
+  display: contents;
+}
+.nt-top .nt-top-heading:has(> .nt-stage-bar) > h1 {
+  margin-block-start: 0.3125rem;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.0625rem;
+}
+.nt-stage-bar > button.nt-segments-open {
+  align-items: center;
+  gap: 0.3125rem;
+  padding-block-start: 1.4375rem;
+  color: var(--nt-accent-text);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-stage-dots {
+  display: flex;
+  grid-area: 1 / 2;
+  gap: 0.25rem;
+}
+.nt-stage-dots > span {
+  inline-size: 0.875rem;
+  block-size: 0.375rem;
+  border-radius: 0.1875rem;
+  background: rgba(118, 118, 128, 0.24);
+}
+.nt-stage-dots > span[data-state="now"] {
+  inline-size: 1.375rem;
+  background: var(--nt-accent);
+}
+.nt-stage-dots > span[data-state="passed"] {
+  background: #34c759;
+}
+/* On a phone the lesson's bar is the row's whole: the profile is behind Back, as the mockup has it. */
+@media (width < 600px) {
+  .nt-top:has(.nt-stage-bar) > .nt-top-end {
+    display: none;
+  }
+}
+.nt-stage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+button.nt-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 3.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--nt-text);
+  font-weight: 400;
+  text-align: start;
+}
+button.nt-stage[data-state="now"] {
+  background: var(--nt-accent-tint);
+}
+.nt-stage-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 0.875rem;
+  background: rgba(118, 118, 128, 0.14);
+  color: var(--nt-segmented);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-heading);
+}
+button.nt-stage[data-state="now"] > .nt-stage-mark {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+button.nt-stage[data-state="passed"] > .nt-stage-mark {
+  background: var(--nt-correct);
+  color: var(--nt-on-fill);
+}
+.nt-stage-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-stage-name {
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+  line-height: 1.1875rem;
+}
+button.nt-stage[data-state="now"] .nt-stage-name {
+  font-weight: var(--nt-weight-heading);
+}
+/* A stage not open yet: no fill of the disabled button's, its name in the muted grey beside its
+   lock; in forced colours GrayText, by the rule of a disabled button. */
+button.nt-stage[aria-disabled="true"] {
+  background: transparent;
+  color: var(--nt-text);
+}
+button.nt-stage[aria-disabled="true"] .nt-stage-name {
+  color: var(--nt-text-muted);
+}
+@media (forced-colors: active) {
+  button.nt-stage[aria-disabled="true"],
+  button.nt-stage[aria-disabled="true"] span {
+    color: GrayText;
+  }
+}
+.nt-stage-about,
+.nt-stage-minutes {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+  line-height: 1rem;
+}
+.nt-stage-minutes {
+  flex: none;
+}
+.nt-walk-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.625rem 0.5rem;
+  color: var(--nt-segmented);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-medium);
+}
+.nt-walk-step-bars {
+  display: flex;
+  gap: 0.1875rem;
+}
+.nt-walk-step-bars > span {
+  inline-size: 1.375rem;
+  block-size: 0.3125rem;
+  border-radius: 0.1875rem;
+  background: rgba(118, 118, 128, 0.24);
+}
+.nt-walk-step-bars > span[data-state="passed"] {
+  background: var(--nt-correct);
+}
+.nt-walk-step-bars > span[data-state="now"] {
+  background: var(--nt-accent);
+}
+.nt-walk-role {
+  padding: 0.1875rem 0.5625rem;
+  border-radius: var(--nt-radius-round);
+  background: #e5f0ff;
+  color: #0058b8;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-walk-role[data-trap="true"] {
+  background: #fff1eb;
+  color: var(--nt-not-yet);
+}
+.nt-walk-said:empty {
+  display: none;
+}
+.nt-walk-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f2f2f7;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.nt-walk-verdict-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-walk-verdict-title::before {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 0.25rem;
+  background: currentColor;
+  content: "";
+}
+.nt-walk-verdict[data-kind="ok"] {
+  background: #e3f5e8;
+}
+.nt-walk-verdict[data-kind="ok"] > .nt-walk-verdict-title {
+  color: var(--nt-correct);
+}
+.nt-walk-verdict[data-kind="no"] {
+  background: #fff1eb;
+}
+.nt-walk-verdict[data-kind="no"] > .nt-walk-verdict-title {
+  color: var(--nt-not-yet);
+}
+.nt-walk-verdict[data-kind="keep"] {
+  background: #e5f0ff;
+}
+.nt-walk-verdict[data-kind="keep"] > .nt-walk-verdict-title {
+  color: #0058b8;
+}
+.nt-walk-signals {
+  margin-block-start: 0.5rem;
+  font-size: 0.875rem;
+}
+.nt-walk-signals-title {
+  font-weight: var(--nt-weight-bold);
+}
+.nt-walk-signals ul {
+  margin: 0.25rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+.nt-walk-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.125rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.nt-walk-choices > legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-choice {
+  min-block-size: 3rem;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 1px #d1d1d6;
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+  line-height: 1.35;
+  text-align: start;
+}
+button.nt-walk-choice[data-tone="right"] {
+  background: #e3f5e8;
+  box-shadow: inset 0 0 0 2px #248a3d;
+  color: #1f5f2c;
+}
+button.nt-walk-choice[data-tone="wrong"] {
+  background: #fff1eb;
+  box-shadow: inset 0 0 0 2px var(--nt-not-yet);
+  color: #9f2a00;
+}
+.nt-walk .nt-tutor-acts,
+.nt-tutor-panel:has(.nt-walk-primary) .nt-tutor-acts {
+  flex-wrap: nowrap;
+  gap: 0.625rem;
+}
+button.nt-walk-hint {
+  flex: none;
+  min-block-size: 3.25rem;
+  padding: 0 1rem;
+  border-radius: 0.875rem;
+  background: var(--nt-hint);
+  color: var(--nt-hint-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-primary {
+  flex: 1 1 auto;
+  min-block-size: 3.25rem;
+  border-radius: 0.875rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-medium);
+}
+button.nt-walk-primary[aria-disabled="true"] {
+  background: rgba(118, 118, 128, 0.12);
+  color: #8e8e93;
+}
+.nt-walk-sheet {
+  box-sizing: border-box;
+  block-size: 100%;
+  overflow: auto;
+  padding: 5rem 1rem 1rem 4.25rem;
+  background-color: var(--nt-card);
+  background-image: radial-gradient(circle, #c5cedb 1px, transparent 1.4px);
+  background-size: 1.5rem 1.5rem;
+}
+/*
+ * A lesson's panel is always open: the sheet ends where it begins, so that the tracing paper the
+ * element lays at the top right of the sheet in sight, and the widget under it, stand beside the
+ * panel, as the mockup's `signs-*` states draw them. The panel is 400 wide on an iPad held
+ * sideways and narrows with the window down to 280, so that the sheet keeps room for the paper.
+ */
+@media (width >= 600px) {
+  main:has(.nt-walk) {
+    --nt-walk-panel: clamp(17.5rem, 34vw, 25rem);
+  }
+  main:has(.nt-walk) .nt-tutor-panel {
+    inline-size: var(--nt-walk-panel);
+  }
+  .nt-walk-sheet {
+    padding-inline-end: calc(var(--nt-walk-panel) + 1rem);
+  }
+  .nt-walk > .nt-task-work > novatrail-canvas {
+    margin-inline-end: calc(var(--nt-walk-panel) + 1rem);
+  }
+}
+.nt-technique {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  inline-size: min(100%, 29.375rem);
+  padding: 1.375rem;
+  border-radius: 1.375rem;
+  background: #f7f2fe;
+  box-shadow:
+    0 0 0 1px #d9c8f5,
+    0 0.75rem 2rem rgba(103, 61, 201, 0.14);
+}
+.nt-technique-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.nt-technique-count {
+  color: #5b2fb0;
+  font-size: 0.78125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-technique-chip,
+.nt-box-new {
+  align-self: flex-start;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--nt-radius-round);
+  background: #5b2fb0;
+  color: var(--nt-on-fill);
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-technique > .nt-technique-title {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.025rem;
+  line-height: 1.15;
+}
+.nt-technique-text {
+  margin: 0;
+  color: #3a3a3c;
+  line-height: 1.4;
+}
+.nt-technique-part h3 {
+  margin: 0 0 0.25rem;
+  color: #5b2fb0;
+  font-size: 0.78125rem;
+}
+.nt-technique-part p {
+  margin: 0;
+  line-height: 1.4;
+}
+/*
+ * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's
+ * own proportions from the start, the skeleton filling it until the file comes, a plain grey shape
+ * if it never does. In the card after
+ * Box it takes the card's width; in a row of the box and of a hint it is a thumbnail at the left.
+ */
+.nt-technique-pic {
+  display: block;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 0.875rem;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+}
+.nt-technique-pic > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.nt-technique-pic > .nt-sk {
+  display: block;
+}
+.nt-technique-pic-alt {
+  display: block;
+  block-size: 100%;
+  background: #f2f2f7;
+}
+.nt-technique-card-pic {
+  inline-size: 100%;
+}
+.nt-technique-thumb {
+  flex: none;
+  align-self: flex-start;
+  inline-size: 5.5rem;
+  border-radius: 0.5rem;
+}
+.nt-box-technique,
+.nt-technique-row {
+  display: flex;
+  gap: 0.75rem;
+}
+.nt-box-technique > div,
+.nt-technique-row > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+/*
+ * The end of a lesson by stages, the mockup's `signs-end`: over the whole screen under the top bar,
+ * the sky of the way in, its foot an arc, with "Lesson complete" and the stages ticked; the
+ * technique's card rising out of the box, tilted, the box's lid behind it and its front over its
+ * foot, with what the technique does; and Back to Home. Each size runs along a line from the
+ * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes.
+ */
+main.nt-task-screen:has(> .nt-walk-end) {
+  position: relative;
+}
+main.nt-task-screen:has(> .nt-walk-end) > :is(.nt-top, .nt-task-foot) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+main.nt-task-screen:has(> .nt-walk-end) > :is(.nt-top, .nt-task-foot) > * {
+  pointer-events: auto;
+}
+/*
+ * The top bar on the sky is the way in's dark glass, white on it. The pop-over of the stages opens
+ * inside the pill and keeps the light glass's dark words: the white is set neither on it nor on what
+ * holds it, from which it would inherit.
+ */
+main.nt-task-screen:has(> .nt-walk-end) .nt-top-pill.nt-glass {
+  background: var(--nt-sky-pill);
+  color: var(--nt-on-fill);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+main.nt-task-screen:has(> .nt-walk-end)
+  .nt-top-pill.nt-glass
+  :not(:has(dialog.nt-pop), dialog.nt-pop, dialog.nt-pop *) {
+  --nt-text: var(--nt-on-fill);
+  --nt-accent-text: var(--nt-sky-link);
+}
+.nt-walk-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 5rem;
+  overflow: hidden auto;
+  background-color: var(--nt-card);
+  background-image: radial-gradient(circle, #c7c7cc 1.1px, rgba(199, 199, 204, 0) 1.4px);
+  background-size: 26px 26px;
+}
+.nt-walk-end-sky {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: -2.5rem;
+  block-size: clamp(30rem, 460.6px + 4.975vw, 32.5rem);
+  border-radius:
+    0 0 50% 50% / 0 0 clamp(60px, 45.45px + 3.731vw, 90px) clamp(60px, 45.45px + 3.731vw, 90px);
+  background-color: var(--nt-sky);
+  background-image:
+    radial-gradient(circle at 20% 30%, #5b5fe0 0, rgba(91, 95, 224, 0) 40%),
+    radial-gradient(circle at 85% 40%, #0a6bd6 0, rgba(10, 107, 214, 0) 36%),
+    radial-gradient(circle at 6% 110%, #b8325a 0, rgba(184, 50, 90, 0) 40%),
+    radial-gradient(circle at 60% 120%, #e0901e 0, rgba(224, 144, 30, 0) 46%);
+}
+.nt-walk-end-stars {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  fill: #ffffff;
+}
+.nt-walk-end-title {
+  position: relative;
+  margin: 0;
+  color: var(--nt-on-fill);
+  font-size: clamp(2rem, 26.18px + 1.4925vw, 2.75rem);
+  line-height: clamp(2.5rem, 34.18px + 1.4925vw, 3.25rem);
+  letter-spacing: -0.0375rem;
+  text-align: center;
+}
+.nt-walk-end-stages {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: clamp(0.75rem, 10.06px + 0.4975vw, 1rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-walk-end-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 1.875rem;
+  padding: 0 0.75rem;
+  border-radius: 0.9375rem;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  color: var(--nt-on-fill);
+  font-size: 0.875rem;
+}
+.nt-walk-end-tick {
+  display: flex;
+  color: var(--nt-sky-correct);
+}
+/* The box: its card, its lid and the glow behind them in a stacking of its own, the front over the card's foot. */
+.nt-walk-end-box {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-block-start: clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
+}
+.nt-walk-end-box::before {
+  position: absolute;
+  inset-block-start: clamp(-2.375rem, -23.15px - 1.244vw, -1.75rem);
+  inset-inline-start: 50%;
+  z-index: -1;
+  inline-size: clamp(20rem, 281.2px + 9.95vw, 25rem);
+  block-size: clamp(13.75rem, 200.6px + 4.975vw, 16.25rem);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.55), rgba(255, 214, 120, 0));
+  transform: translateX(-50%);
+  content: "";
+}
+.nt-walk-end-card {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: clamp(18.75rem, 261.2px + 9.95vw, 23.75rem);
+  max-inline-size: 100%;
+  padding: clamp(0.75rem, 11.03px + 0.2488vw, 0.875rem)
+    clamp(0.8125rem, 12.03px + 0.2488vw, 0.9375rem);
+  border-radius: 1.125rem;
+  background: #ffffff;
+  box-shadow: 0 18px 40px rgba(20, 10, 60, 0.35);
+  transform: rotate(-2deg);
+}
+.nt-walk-end-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: clamp(1.0625rem, 16.03px + 0.2488vw, 1.1875rem);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.5rem;
+}
+.nt-walk-end-new {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.625rem;
+  background: #f1ebfd;
+  color: #5b2fb0;
+  font-size: 0.75rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1rem;
+}
+.nt-technique-pic.nt-walk-end-pic {
+  inline-size: 100%;
+  margin-block-start: 0.625rem;
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+.nt-walk-end-front {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  inline-size: clamp(21.25rem, 281.8px + 14.925vw, 28.75rem);
+  max-inline-size: 100%;
+  min-block-size: clamp(9.375rem, 146.1px + 0.995vw, 9.875rem);
+  margin-block-start: clamp(-1.125rem, -20.91px + 0.7463vw, -0.75rem);
+  padding: clamp(1.125rem, 16.06px + 0.4975vw, 1.375rem) clamp(1.25rem, 16.12px + 0.995vw, 1.75rem);
+  border-radius: 0.625rem 0.625rem 1.75rem 1.75rem;
+  background: linear-gradient(180deg, #7c4ddf, #5b2fb0);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 20px 40px rgba(60, 20, 140, 0.35);
+  color: var(--nt-on-fill);
+  text-align: center;
+}
+/* The lid, behind the card, leaning from its right end. */
+.nt-walk-end-front::before {
+  position: absolute;
+  inset-block-start: -2.25rem;
+  inset-inline: 0;
+  z-index: -1;
+  block-size: clamp(2.25rem, 32.12px + 0.995vw, 2.75rem);
+  border-radius: 0.875rem;
+  background: linear-gradient(180deg, #6d44c9, #4b2596);
+  box-shadow: 0 8px 20px rgba(30, 10, 80, 0.35);
+  transform: rotate(-7deg);
+  transform-origin: 100% 100%;
+  content: "";
+}
+.nt-walk-end-front-text {
+  margin: 0;
+  font-size: clamp(0.875rem, 13.51px + 0.1244vw, 0.9375rem);
+  line-height: 1.35;
+}
+.nt-walk-end-front-title {
+  margin: 0;
+  font-size: clamp(1.125rem, 17.03px + 0.2488vw, 1.25rem);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.5rem;
+}
+button.nt-walk-end-home {
+  position: relative;
+  flex: none;
+  inline-size: clamp(17.5rem, 395.83px - 9.701vw, 22.375rem);
+  max-inline-size: 100%;
+  margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
+  border-radius: 1.625rem;
+  box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
+}
+/* The buttons of the pop-overs of the techniques and the grown-up. */
+button.nt-walk-end-button {
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1.375rem;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-medium);
+}
+.nt-pop-walk-head {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: 0.75rem;
+}
+.nt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-box-technique {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: #f5f5f7;
+}
+.nt-box-fresh {
+  background: #f7f2fe;
+  box-shadow: inset 0 0 0 1px #d9c8f5;
+}
+.nt-box-technique p {
+  margin: 0.25rem 0 0;
+}
+.nt-box-technique-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-box-from {
+  color: var(--nt-text-muted);
+  font-size: 0.78125rem;
+}
+.nt-adult-part {
+  margin-block-end: 0.875rem;
+}
+.nt-adult-part h3 {
+  margin: 0 0 0.3125rem;
+  color: #b3305a;
+  font-size: 0.8125rem;
+}
+.nt-adult-part p {
+  margin: 0;
+  line-height: 1.45;
+}
+.nt-adult-items {
+  margin: 0;
+  padding-inline-start: 1.125rem;
+  line-height: 1.45;
+}
+button.nt-adult-memo {
+  padding: 0;
+  background: transparent;
+  color: var(--nt-accent-text);
+  font-weight: var(--nt-weight-medium);
+}
+@media (width >= 600px) {
+  dialog.nt-pop-walk {
+    inline-size: 25rem;
+    max-block-size: 70dvh;
+    overflow: auto;
   }
 }

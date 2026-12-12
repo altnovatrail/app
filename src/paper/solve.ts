@@ -6,7 +6,7 @@
 // the verdict of each task's answer slot, and a tick or a cross by each answer on the crop of the
 // work; a task with no answer yet and no mistake in its solution is "So far correct", with no mark;
 // none when the Check read nothing of a solution; after Not yet, in the mode "Show where", the
-// tutor's wavy line under the first mistake. No DOM.
+// tutor's line marker under the line of the first mistake. No DOM.
 import {
   type AnswerSlotVerdict,
   type Mark as ContractMark,
@@ -19,12 +19,12 @@ import type {
   DrawingCover,
   HistoryChange,
   HistoryEvent,
+  LineMarkerMark,
   Marks,
   OptionVerdict,
   PaperSubmission,
   TracingState,
   VerdictMark,
-  WavyLineMark,
 } from "@altnovatrail/spec/canvas";
 import type { ReadOutcome } from "../api/outcome.ts";
 import { outcomeText } from "../api/words.ts";
@@ -76,6 +76,20 @@ export interface BegunTask {
   readonly chosen?: number;
   /** On a task of a module, what each option of its tracing paper came to, by its index. */
   readonly optionVerdicts?: readonly (OptionVerdict | null)[];
+  /**
+   * On a task of a module with answer options, the last answer api gave after the first wrong
+   * option tapped: the options left, in their order, which the tracing paper shows, and the one
+   * taken out, which the card of "Not yet" names struck out.
+   */
+  readonly lastAnswer?: LastTry;
+  /** Its answers were used up: api closed its attempt, with no key, and it comes back later. */
+  readonly usedUp?: true;
+}
+
+/** The last answer of a task with answer options: the options left, and the one taken out. */
+export interface LastTry {
+  readonly options: readonly string[];
+  readonly removed: string;
 }
 
 /**
@@ -191,8 +205,7 @@ export interface PaperPart {
  * frame is, or not yet, with what was read of a frame of one task and each task's part; so far
  * correct when no task is not yet and one has no answer yet but a solution with no mistake; not
  * read, with why, when no answer was; not checked, with the outcome of the call that left it so;
- * no key, when the Check read nothing of a solution in any task; or of an essay, which has no
- * verdict, its feedback, with why it has no words when it has none.
+ * no key, when the Check read nothing of a solution in any task.
  */
 export type PaperVerdict =
   | {
@@ -201,11 +214,13 @@ export type PaperVerdict =
       readonly parts: readonly PaperPart[];
       /** What was read is an option the learner chose on a task of a module, not a reading. */
       readonly chose?: true;
+      /** The option a first wrong tap took out of the band, which the card shows struck out. */
+      readonly gone?: string;
     }
+  | { readonly kind: "used-up" }
   | { readonly kind: "unreadable"; readonly reason: string }
   | { readonly kind: "unchecked"; readonly outcome: ReadOutcome | undefined }
-  | { readonly kind: "nokey" }
-  | { readonly kind: "feedback"; readonly note?: "none" | "lost" };
+  | { readonly kind: "nokey" };
 
 /**
  * The verdict of an answer to a Check of a task from paper, by each task's item, in the order of the
@@ -258,9 +273,12 @@ export type TaskState = "solved" | "not-yet" | "so-far" | "no-key" | "closed" | 
  * yet; so far correct; one the Check has no key to; closed unsolved, as api or a page of the history
  * says; else still to do, a Check that read nothing too.
  */
-export function taskState(task: Pick<BegunTask, "verdict" | "over" | "solved">): TaskState {
+export function taskState(
+  task: Pick<BegunTask, "verdict" | "over" | "solved" | "usedUp">,
+): TaskState {
   const kind = task.verdict?.kind;
   if (task.solved === true || kind === "correct") return "solved";
+  if (task.usedUp === true) return "closed";
   if (kind === "not-yet") return "not-yet";
   if (kind === "nokey") return "no-key";
   if (task.over === true) return "closed";
@@ -271,17 +289,18 @@ export function taskState(task: Pick<BegunTask, "verdict" | "over" | "solved">):
  * The buttons of the screen of solving and at the foot of the tutor's panel, by the task's last
  * Check: Hint while the task is not solved, one the Check read nothing of too, whose hints still
  * work, and while a solved task is solved again, after a Check that was not correct; and the way to
- * the next task once the task is solved, here or before, or after a Check that read nothing. An
- * essay's feedback is no verdict: Hint stands beside it till Done solves the essay.
+ * the next task once the task is solved, here or before, after a Check that read nothing, or once
+ * its answers are used up, which no hint helps.
  */
-export function tutorActs(task: Pick<BegunTask, "verdict" | "solved">): {
+export function tutorActs(task: Pick<BegunTask, "verdict" | "solved" | "usedUp">): {
   readonly hint: boolean;
   readonly next: boolean;
 } {
   const kind = task.verdict?.kind;
   const solved = task.solved === true || kind === "correct";
+  if (task.usedUp === true) return { hint: false, next: true };
   return {
-    hint: kind === undefined || kind === "feedback" ? !solved : kind !== "correct",
+    hint: kind === undefined ? !solved : kind !== "correct",
     next: solved || kind === "nokey",
   };
 }
@@ -303,15 +322,44 @@ export function checkReply(
 export type Box = readonly [number, number, number, number];
 
 /**
- * The box of the tutor's wavy line among the marks of a rung's words: none when api sent none —
- * in the mode "Questions only", and with a fallback text — or only marks of a place the build
- * knows not.
+ * The line marker of "Show where": the box of the first mistake on the crop of a submission's work,
+ * and the context of that work, which the marker stands on.
  */
-export function wavyOf(marks: readonly ContractMark[]): Box | undefined {
+export interface LineMarker {
+  readonly box: Box;
+  readonly on: PaperSubmission;
+}
+
+/**
+ * A box given in thousandths of an inner crop laid on the crop that holds it, by where the inner
+ * one lies on it, `within`, in thousandths too: rounded to whole thousandths, kept within the outer
+ * crop, and at least a thousandth across either way, as the canvas takes a box.
+ */
+export function laidOn(box: Box, within: Box): Box {
+  const [top, left, bottom, right] = within;
+  const at = (start: number, end: number, value: number) =>
+    Math.min(1000, Math.max(0, Math.round(start + ((end - start) * value) / 1000)));
+  const span = (from: number, to: number): readonly [number, number] => {
+    if (from < to) return [from, to];
+    return from < 1000 ? [from, from + 1] : [999, 1000];
+  };
+  const [ymin, ymax] = span(at(top, bottom, box[0]), at(top, bottom, box[2]));
+  const [xmin, xmax] = span(at(left, right, box[1]), at(left, right, box[3]));
+  return [ymin, xmin, ymax, xmax];
+}
+
+/**
+ * The box of the tutor's line marker among the marks of a rung's words, on the crop of the work:
+ * none when api sent none — in the mode "Questions only", with a fallback text and in a repeat — or
+ * only marks of a place the build knows not. A task of a module sends its strokes alone, so the box
+ * the model gives on their crop is laid on the work's by where that crop lies on it, `strokesBox`.
+ */
+export function lineMarkerOf(marks: readonly ContractMark[], strokesBox?: Box): Box | undefined {
   for (const mark of marks) {
-    if (mark.kind === MarkKind.WAVY_LINE && mark.place.case === "cropBox") {
+    if (mark.kind === MarkKind.LINE_MARKER && mark.place.case === "cropBox") {
       const { ymin, xmin, ymax, xmax } = mark.place.value;
-      return [ymin, xmin, ymax, xmax];
+      const box: Box = [ymin, xmin, ymax, xmax];
+      return strokesBox === undefined ? box : laidOn(box, strokesBox);
     }
   }
   return undefined;
@@ -320,33 +368,38 @@ export function wavyOf(marks: readonly ContractMark[]): Box | undefined {
 /**
  * The ticks and crosses of a task's last Check on the crop of its work: one by each answer that was
  * correct or not yet and whose place the Check read, named for a screen reader by its task's number
- * in the frame — a task so far correct has none —; and the tutor's wavy line under the first
- * mistake, `wavy`, which stands on the same work. None without a Check that judged one, or its
- * context.
+ * in the frame — a task so far correct has none —; and the tutor's line marker under the line of
+ * the first mistake, which stands on the work its words were asked with: the ticks go with it only
+ * while that is the Check's work. None without a Check that judged one, or its context, and no
+ * marker.
  */
 export function verdictMarks(
   task: Pick<BegunTask, "verdict" | "checked">,
   words: Words,
-  wavy?: Box,
+  marker?: LineMarker,
 ): Marks | undefined {
   const { verdict, checked } = task;
-  if (
-    checked === undefined ||
-    (verdict?.kind !== "correct" && verdict?.kind !== "not-yet" && verdict?.kind !== "so-far")
-  )
-    return undefined;
-  const marks = verdict.parts.flatMap(({ verdict: part, box }, n): VerdictMark[] => {
-    if (box === undefined) return [];
-    const correct = part === "correct";
-    const name = words.text(correct ? "paper.mark-correct" : "paper.mark-not-yet", { n: n + 1 });
-    return [{ kind: "verdict", at: { box }, correct, name }];
-  });
-  const line: WavyLineMark[] =
-    wavy === undefined || verdict.kind !== "not-yet"
+  const judged =
+    checked !== undefined &&
+    (marker === undefined || marker.on === checked) &&
+    (verdict?.kind === "correct" || verdict?.kind === "not-yet" || verdict?.kind === "so-far");
+  const marks = !judged
+    ? []
+    : verdict.parts.flatMap(({ verdict: part, box }, n): VerdictMark[] => {
+        if (box === undefined) return [];
+        const correct = part === "correct";
+        const name = words.text(correct ? "paper.mark-correct" : "paper.mark-not-yet", {
+          n: n + 1,
+        });
+        return [{ kind: "verdict", at: { box }, correct, name }];
+      });
+  const line: LineMarkerMark[] =
+    marker === undefined
       ? []
-      : [{ kind: "wavy_line", at: { box: wavy }, name: words.text("paper.mark-wavy") }];
+      : [{ kind: "line_marker", at: { box: marker.box }, name: words.text("task.marker-name") }];
   const all = [...marks, ...line];
-  return all.length === 0 ? undefined : { submission: checked, marks: all };
+  const submission = marker?.on ?? checked;
+  return all.length === 0 || submission === undefined ? undefined : { submission, marks: all };
 }
 
 /** The words of each reason a work on paper was not read for that are its own. */
@@ -360,16 +413,16 @@ const PAPER_REASONS: Readonly<Record<string, "paper.no-answer" | "paper.several"
  * correct of those checked, and under it the tasks whose answer was not read; of one task, "Read: …"
  * under a value read, and under "So far correct" that there is no mistake yet. Under a work not
  * read, why, in the words of paper for no final answer and more than one; under one not checked,
- * the outcome's words. Under an essay's feedback, that its words are in the tutor's panel, or why
- * none came.
+ * the outcome's words.
  */
 export function paperCard(
   verdict: PaperVerdict,
   words: Words,
 ): {
-  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "feedback";
+  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up";
   title: string;
   line: string | undefined;
+  gone?: string;
 } {
   switch (verdict.kind) {
     case "so-far": {
@@ -380,8 +433,21 @@ export function paperCard(
         line: words.text("paper.so-far-line"),
       };
     }
+    case "used-up":
+      return {
+        kind: "used-up",
+        title: words.text("task.used-up"),
+        line: words.text("task.used-up-line"),
+      };
     case "correct":
     case "not-yet": {
+      if (verdict.gone !== undefined)
+        return {
+          kind: "not-yet",
+          title: words.text("task.not-yet"),
+          line: words.text("task.answer-removed"),
+          gone: verdict.gone,
+        };
       if (verdict.parts.length > 1) return partsCard(verdict.kind, verdict.parts, words);
       return {
         kind: verdict.kind,
@@ -404,12 +470,6 @@ export function paperCard(
         line: words.text(reasonKey(verdict.reason)),
       };
     }
-    case "feedback":
-      return {
-        kind: "feedback",
-        title: words.text("task.feedback"),
-        line: words.text(FEEDBACK_LINES[verdict.note ?? "words"]),
-      };
     case "nokey":
       return {
         kind: "nokey",
@@ -423,13 +483,6 @@ export function paperCard(
     line: verdict.outcome === undefined ? undefined : outcomeText(verdict.outcome, words),
   };
 }
-
-/** The line under an essay's feedback: where its words are, or why there are none. */
-const FEEDBACK_LINES = {
-  words: "task.feedback-line",
-  none: "task.feedback-none",
-  lost: "task.feedback-lost",
-} as const;
 
 /** The titles of a frame of several tasks, by its verdict. */
 const PARTS_TITLES = {

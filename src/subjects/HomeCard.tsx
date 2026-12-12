@@ -2,8 +2,7 @@
 // its own — its tile, its title in its own explanation language, its kind, how many of its skills
 // are mastered, those to review among them, the way to its skill map —, under them a square for each skill in the colour of its
 // state, which opens the hint of that one skill, and the module's two ways in. The kind is "Fixed set" for a module solved on the sheet,
-// "Sequential" where its skills go in a chain, "Feedback by criteria" where no skill has a
-// verdict, and "Adaptive" otherwise; the line
+// "Sequential" where its skills go in a chain, and "Adaptive" otherwise; the line
 // under the title names the explanation language when it is not the screen's, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, shut while the lessons are remade — grey under "Lesson · Soon", its row and Continue
@@ -20,6 +19,7 @@
 // mastered, and those not, which lead to Subjects —, the mark Evolving of a course AI runs says
 // what that means, and the line counts the grade's mastered skills, those to review among them,
 // and how many more grades are connected.
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import {
   type ReactNode,
   type RefCallback,
@@ -40,7 +40,7 @@ import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useTooltip } from "../app/Tooltip.tsx";
 import { listFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { Key } from "../i18n/words.ts";
+import type { Key, Words } from "../i18n/words.ts";
 import { useLessons } from "../lesson/LessonContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Kind } from "./audience.ts";
@@ -48,11 +48,26 @@ import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { lessonsRoute } from "./LessonsScreen.tsx";
 import { lessonsOpen as lessonsOpenNow } from "./lessonsOpen.ts";
-import { ModuleTile } from "./ModuleTile.tsx";
-import type { LessonTile, ModuleCard } from "./modules.ts";
-import { Cell, type Pointed, SkillCells, TaskCells } from "./SkillCells.tsx";
+import { GradeSign, ModuleTile } from "./ModuleTile.tsx";
+import type { LessonSquare, LessonTile, ModuleCard } from "./modules.ts";
+import {
+  Cell,
+  LessonCells,
+  type LessonTier,
+  type Pointed,
+  SkillCells,
+  TaskCells,
+} from "./SkillCells.tsx";
 import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
-import { type DotTier, judged, MARKS, type SkillCounts, type SkillDot, STATES } from "./states.ts";
+import {
+  type DotTier,
+  judged,
+  MARKS,
+  type SkillCounts,
+  type SkillDot,
+  STATES,
+  tileTasksOf,
+} from "./states.ts";
 
 /** A module's skills with no map to group them: one group, in the order of the states and marks. */
 function tiersOf(counts: SkillCounts): DotTier[] {
@@ -454,6 +469,158 @@ function TaskLegend({
   );
 }
 
+/** The tiers of a module's lessons, by the names its skill map gives its tiers; no tier last. */
+function lessonTiers(
+  squares: readonly LessonSquare[],
+  names: ReadonlyMap<number, string>,
+  words: Words,
+): readonly LessonTier[] {
+  const placed = squares.map((square, n) => ({ square, n }));
+  const numbers = [...new Set(squares.map((square) => square.tier))].sort(
+    (a, b) => (a === 0 ? Number.MAX_SAFE_INTEGER : a) - (b === 0 ? Number.MAX_SAFE_INTEGER : b),
+  );
+  return numbers.map((tier) => ({
+    tier,
+    name:
+      tier === 0
+        ? words.text("module.tier-none")
+        : (names.get(tier) ?? words.text("subjects.tier", { tier })),
+    squares: placed.filter(({ square }) => square.tier === tier),
+  }));
+}
+
+/** The word of a lesson's state, "next" on the tile's. */
+function lessonWord(square: LessonSquare, next: boolean, words: Words): string {
+  const state = words.text(`home.lesson-${square.state}`);
+  return next ? words.text("home.lesson-is-next", { state }) : state;
+}
+
+/**
+ * What a lesson's state means for it: passed, every step behind; begun, the step it opens at; new,
+ * not opened yet; and on the tile's, that Continue opens it.
+ */
+function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
+  if (square.state === "passed") {
+    return words.text(next ? "home.lesson-passed-line-next" : "home.lesson-passed-line");
+  }
+  if (square.state === "begun") {
+    return words.text(next ? "home.lesson-begun-line-next" : "home.lesson-begun-line", {
+      step: square.step,
+    });
+  }
+  return words.text(next ? "home.lesson-new-line-next" : "home.lesson-new-line");
+}
+
+/**
+ * How many steps of a lesson are passed: all of a passed one; of a begun one those before the step
+ * it goes on with; none of a new one.
+ */
+function stepsPassed(square: LessonSquare): number {
+  if (square.state === "passed") return square.segments;
+  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.segments);
+  return 0;
+}
+
+/**
+ * The squares of a module's lessons on Home, by the tiers of its skill map, and the hint of one
+ * lesson, the one under the pointer — the tile's, next, while none is —, as a skill's: the cell of
+ * its state beside its title, in the module's explanation language, and the state's word, "next" on
+ * the tile's; what the state means for it; and "Steps passed", how many of its steps of how many,
+ * over a bar of a segment a step, those passed filled and the one a begun lesson opens at framed.
+ * The states have no legend here, and All lessons stays on the tile.
+ */
+function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly lesson: LessonTile }) {
+  const { words } = useLanguage();
+  const squares = lesson.squares ?? [];
+  const names = new Map(
+    (card.skillDots ?? []).flatMap((tier) =>
+      tier.tier === undefined || tier.name === undefined ? [] : [[tier.tier, tier.name] as const],
+    ),
+  );
+  const tiers = lessonTiers(squares, names, words);
+  const next = Math.max(
+    0,
+    squares.findIndex((square) => square.lesson === lesson.lesson),
+  );
+  const count = (state: LessonSquare["state"]) =>
+    squares.filter((square) => square.state === state).length;
+  const named = (["passed", "begun", "new"] as const)
+    .map((state) =>
+      words.text("home.lessons-count", {
+        state: words.text(`home.lesson-${state}`),
+        count: count(state),
+      }),
+    )
+    .join(", ");
+  return (
+    <SquaresLegend
+      name={words.text("home.lessons-squares", { list: named })}
+      label={(at) => {
+        const n = at ?? next;
+        const square = squares[n];
+        return square === undefined
+          ? ""
+          : words.text("home.lesson-name", {
+              lesson: square.title,
+              state: lessonWord(square, n === next, words),
+            });
+      }}
+      caption={(point) => <LessonCells tiers={tiers} next={next} onPoint={point} />}
+      className="nt-dots-open nt-cells-open"
+      popClassName="nt-skill-hint"
+      first={next}
+    >
+      {(at) => {
+        const n = at ?? next;
+        const square = squares[n];
+        if (square === undefined) return null;
+        const done = stepsPassed(square);
+        // The step a begun lesson opens at, from 1.
+        const here = square.state === "begun" ? done + 1 : 0;
+        return (
+          <div className="nt-hint-parts">
+            <div className="nt-hint-head">
+              <span className="nt-cell-sw" aria-hidden="true">
+                <Cell status={`lesson-${square.state}`} next={n === next} />
+              </span>
+              <div className="nt-hint-words">
+                <b className="nt-hint-title" {...langOf(card.language)}>
+                  {square.title}
+                </b>
+                <span className="nt-hint-state">{lessonWord(square, n === next, words)}</span>
+              </div>
+            </div>
+            <p className="nt-hint-line">{lessonLine(square, n === next, words)}</p>
+            {square.segments > 0 ? (
+              <>
+                <div className="nt-hint-count">
+                  <span>{words.text("home.lesson-steps-passed")}</span>
+                  <b className="nt-hint-done">
+                    {words.text("home.dots-done-count", { done, all: square.segments })}
+                  </b>
+                </div>
+                <div className="nt-hint-bar nt-hint-steps" aria-hidden="true">
+                  {Array.from({ length: square.segments }, (_, i) => i + 1).map((step) => (
+                    <i
+                      key={step}
+                      className="nt-hint-step"
+                      {...(step <= done
+                        ? { "data-done": "" }
+                        : step === here
+                          ? { "data-here": "" }
+                          : {})}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        );
+      }}
+    </SquaresLegend>
+  );
+}
+
 /** The lines of the pop-over of a kind's mark: an icon or squares, and the words. */
 type KindLine = readonly [icon: IconValue | readonly string[], key: Key];
 
@@ -602,7 +769,7 @@ export function KindMark({
 
 /**
  * The pill of a kind beside a title: Adaptive and the fixed set explain themselves in a pop-over,
- * a chain and feedback by criteria are words alone. Its word is `nt-kind-word`, which a row too
+ * a chain is words alone. Its word is `nt-kind-word`, which a row too
  * narrow for its marks hides from the eye, never from a screen reader (`useTightMarks`).
  */
 export function KindPill({ kind }: { readonly kind: Kind }) {
@@ -610,10 +777,10 @@ export function KindPill({ kind }: { readonly kind: Kind }) {
   if (kind === "adaptive" || kind === "sheet") {
     return <KindMark kind={kind} icon={kind === "adaptive" ? "engine" : "sheet"} />;
   }
-  const name = words.text(kind === "rubric" ? "skill-state.feedback-by-criteria" : `home.${kind}`);
+  const name = words.text(`home.${kind}`);
   return (
-    <span className="nt-subject-kind" data-kind={kind} title={kind === "rubric" ? undefined : name}>
-      {kind === "rubric" ? null : <Icon value="chain" />}
+    <span className="nt-subject-kind" data-kind={kind} title={name}>
+      <Icon value="chain" />
       <span className="nt-kind-word">{name}</span>
     </span>
   );
@@ -670,14 +837,31 @@ function langOf(language: string | undefined): { lang?: string } {
 }
 
 /**
- * What the cells show, the skills or the lessons, before the skill map: Skills shown, and Lessons
- * shut under its lock while the lessons are remade — in the keyboard's order still, described and
- * its tooltip saying why; it opens nothing.
+ * What the cells show, the skills or the lessons, before the skill map: once the lessons are open
+ * and the module has some, either, pressed; else Skills shown, and Lessons shut under its lock —
+ * in the keyboard's order still, described and its tooltip saying why; it opens nothing.
  */
-function CellsChoice() {
+function CellsChoice({
+  lessons,
+}: {
+  /** The lessons may be shown: which is, and the choice. */
+  readonly lessons?: { readonly shown: boolean; readonly onShow: (lessons: boolean) => void };
+}) {
   const { words } = useLanguage();
   const tooltip = useTooltip<HTMLButtonElement>(words.text("home.lessons-remade"));
   const whyId = useId();
+  if (lessons !== undefined) {
+    return (
+      <fieldset className="nt-seg" aria-label={words.text("home.cells-choice")}>
+        <button type="button" aria-pressed={!lessons.shown} onClick={() => lessons.onShow(false)}>
+          <span className="nt-seg-face">{words.text("home.cells-skills")}</span>
+        </button>
+        <button type="button" aria-pressed={lessons.shown} onClick={() => lessons.onShow(true)}>
+          <span className="nt-seg-face">{words.text("home.cells-lessons")}</span>
+        </button>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="nt-seg" aria-label={words.text("home.cells-choice")}>
       <button type="button" aria-pressed="true">
@@ -797,19 +981,74 @@ function LessonMode({
   );
 }
 
-/**
- * The ring of a module's lessons passed, "3/30", an arc of the share passed, with how many in words
- * and the step of the tile's lesson under them; the ring is named by its words.
- */
+/** The ring of a module's lessons passed, with how many in words and the step of the tile's lesson. */
 function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
   const { words } = useLanguage();
-  const line = words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons });
+  return (
+    <WayRing
+      done={lesson.passed}
+      all={lesson.lessons}
+      line={words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons })}
+      sub={
+        lesson.open
+          ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
+          : words.text("home.lesson-steps", { count: lesson.segments })
+      }
+    />
+  );
+}
+
+/**
+ * The ring of the tasks solved, of the learner's own skill or of the whole module, with how many
+ * in words and, under them, how many are left on the skill or that they are the module's.
+ */
+function TasksRing({ tasks, scope }: NonNullable<ReturnType<typeof tileTasksOf>>) {
+  const { words } = useLanguage();
+  const all = tasks.done >= tasks.all;
+  return (
+    <WayRing
+      done={tasks.done}
+      all={tasks.all}
+      line={words.text("home.tasks-solved", { count: tasks.done, total: tasks.all })}
+      sub={
+        scope === "skill"
+          ? all
+            ? words.text("home.tasks-all-own")
+            : words.text("home.tasks-left-own", { count: tasks.all - tasks.done })
+          : words.text(all ? "home.tasks-all-module" : "home.tasks-module")
+      }
+    />
+  );
+}
+
+/**
+ * A tile's ring, "3/30", an arc of the share done, with its words beside it: the line that names
+ * the ring and the one under it.
+ */
+function WayRing({
+  done,
+  all,
+  line,
+  sub,
+}: {
+  readonly done: number;
+  readonly all: number;
+  readonly line: string;
+  readonly sub: string;
+}) {
   // The circumference of the ring's radius of 15 in its box of 36.
   const round = 2 * Math.PI * 15;
-  const arc = lesson.lessons === 0 ? 0 : (lesson.passed / lesson.lessons) * round;
+  const arc = all === 0 ? 0 : (done / all) * round;
+  const text = `${done}/${all}`;
   return (
     <div className="nt-way-prog">
-      <span className="nt-lesson-ring" role="img" aria-label={line}>
+      <span
+        className="nt-lesson-ring"
+        role="img"
+        aria-label={line}
+        // Past four characters the count no longer fits the ring at its own size.
+        data-small={text.length > 4 ? "true" : undefined}
+      >
         <svg className="nt-lesson-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
           <circle className="nt-lesson-ring-track" cx="18" cy="18" r="15" />
           {arc > 0 ? (
@@ -823,17 +1062,11 @@ function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
             />
           ) : null}
         </svg>
-        <b aria-hidden="true">
-          {lesson.passed}/{lesson.lessons}
-        </b>
+        <b aria-hidden="true">{text}</b>
       </span>
       <span className="nt-way-prog-words">
         <strong>{line}</strong>
-        <span>
-          {lesson.open
-            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
-            : words.text("home.lesson-steps", { count: lesson.segments })}
-        </span>
+        <span>{sub}</span>
       </span>
     </div>
   );
@@ -847,7 +1080,10 @@ function comingLesson(card: ModuleCard): string {
   return card.picks?.tiers[0]?.skills[0]?.title ?? card.title;
 }
 
-/** The tile of a module's tasks: its row to the choice of their skill, the way back to the tutor's, Solve. */
+/**
+ * The tile of a module's tasks: its row to the choice of their skill, the way back to the tutor's,
+ * the ring of the tasks solved where their pool is counted, else a line, and Solve.
+ */
 function TasksMode({
   card,
   titleId,
@@ -870,6 +1106,7 @@ function TasksMode({
   const next = solved?.indexOf(false) ?? -1;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Solve.
   const shut = ownHasNoTasks(card, own);
+  const counted = shut ? undefined : tileTasksOf(card);
   const note = shut
     ? words.text("home.dots-no-tasks")
     : card.sheet === true
@@ -938,7 +1175,11 @@ function TasksMode({
         </span>
       )}
       <div className="nt-way-foot">
-        <div className="nt-way-note">{note}</div>
+        {counted === undefined ? (
+          <div className="nt-way-note">{note}</div>
+        ) : (
+          <TasksRing {...counted} />
+        )}
         <button
           type="button"
           className="nt-way-go"
@@ -984,8 +1225,8 @@ export interface CourseFrame {
   readonly grade: number;
   /** The grades connected, each with its module's card, from the lowest. */
   readonly connected: readonly { readonly grade: number; readonly card: ModuleCard }[];
-  /** The grades not connected, from the lowest: Subjects connects them. */
-  readonly offered: readonly number[];
+  /** The grades not connected, from the lowest, each with its module's icon: Subjects connects them. */
+  readonly offered: readonly { readonly grade: number; readonly icon?: open.Icon }[];
   /** The profile's own grade, which its row names. */
   readonly profileGrade?: number;
   /** Another grade chosen to be shown. */
@@ -1053,7 +1294,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
                     if (!shown) frame.onGrade(grade);
                   }}
                 >
-                  <span className="nt-grade-num">{grade}</span>
+                  <GradeSign className="nt-grade-num" grade={grade} icon={card.icon} off={false} />
                   <span className="nt-grade-words">
                     <span className="nt-grade-name">{words.text("subjects.grade", { grade })}</span>
                     {sub === "" ? null : <span className="nt-grade-sub">{sub}</span>}
@@ -1071,7 +1312,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             <>
               <hr className="nt-grades-sep" />
               <div className="nt-grades-list">
-                {frame.offered.map((grade) => (
+                {frame.offered.map(({ grade, icon }) => (
                   <button
                     key={grade}
                     type="button"
@@ -1079,9 +1320,7 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
                     aria-describedby={linkId}
                     onClick={() => toSubjects(close)}
                   >
-                    <span className="nt-grade-num" data-off="true">
-                      {grade}
-                    </span>
+                    <GradeSign className="nt-grade-num" grade={grade} icon={icon} off />
                     <span className="nt-grade-words">
                       <span className="nt-grade-name">
                         {words.text("subjects.grade", { grade })}
@@ -1136,15 +1375,14 @@ export function HomeCard({
   const { language, words } = useLanguage();
   const id = useId();
   const counts = card.skills;
+  const lesson = card.lesson;
+  // The lessons' squares may be shown once the lessons are open and the module has some.
+  const lessonSquares =
+    lessonsOpen && lesson && (lesson.squares?.length ?? 0) > 0 ? lesson : undefined;
+  const [lessonsShown, setLessonsShown] = useState(false);
+  const showLessons = lessonsShown && lessonSquares !== undefined;
   const all = counts === undefined ? 0 : judged(counts);
-  const kind =
-    card.sheet === true
-      ? "sheet"
-      : counts !== undefined && all === 0
-        ? "rubric"
-        : card.sequential === true
-          ? "sequential"
-          : "adaptive";
+  const kind = card.sheet === true ? "sheet" : card.sequential === true ? "sequential" : "adaptive";
   // A module solved on the sheet counts its tasks, not its skills: its solved tasks master none.
   const tasks = card.sheet === true ? card.sheetSolved : undefined;
   const explanation = card.language;
@@ -1156,9 +1394,11 @@ export function HomeCard({
         : [words.text("home.sheet-stat", { count: tasks.length })]
       : counts === undefined
         ? []
-        : all === 0
-          ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
-          : [words.text("subjects.mastered", masteredOf(counts))]),
+        : showLessons && lesson
+          ? [words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons })]
+          : all === 0
+            ? []
+            : [words.text("subjects.mastered", masteredOf(counts))]),
     ...(more > 0 ? [words.text("home.course-more", { count: more })] : []),
     ...(explanation === undefined || isScreenLanguage(explanation, language)
       ? []
@@ -1169,7 +1409,6 @@ export function HomeCard({
         ]),
     ...(card.digest === undefined ? [words.text("subjects.unavailable")] : []),
   ];
-  const lesson = card.lesson;
   const lessonTitle = lesson ? lesson.title : course === undefined ? undefined : comingLesson(card);
   const waiting = card.counting === true || lesson === undefined;
   const nameRow = useTightMarks<HTMLDivElement>();
@@ -1180,6 +1419,7 @@ export function HomeCard({
           <ModuleTile
             moduleId={course?.course.courseId ?? card.moduleId}
             title={course?.course.title ?? card.title}
+            icon={card.icon ?? course?.course.icon}
           />
           <div className="nt-subject-words">
             <div className="nt-subject-name" ref={nameRow}>
@@ -1209,7 +1449,13 @@ export function HomeCard({
           {/* A module with a current version has its map, and its ways in. */}
           {card.digest === undefined ? null : (
             <div className="nt-subject-acts">
-              {card.sheet === true ? null : <CellsChoice />}
+              {card.sheet === true ? null : (
+                <CellsChoice
+                  {...(lessonSquares === undefined
+                    ? {}
+                    : { lessons: { shown: showLessons, onShow: setLessonsShown } })}
+                />
+              )}
               <IconButton
                 value="skill-map"
                 className="nt-subject-map"
@@ -1224,7 +1470,9 @@ export function HomeCard({
             <Sk width="9.375rem" height="1.875rem" radius="0.5rem" />
           </Loading>
         ) : null}
-        {card.sheet === true ? (
+        {showLessons && lessonSquares !== undefined ? (
+          <LessonHint card={card} lesson={lessonSquares} />
+        ) : card.sheet === true ? (
           tasks === undefined || tasks.length === 0 ? null : (
             <TaskLegend solved={tasks} onSolve={onSolve} />
           )

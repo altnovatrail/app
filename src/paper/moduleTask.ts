@@ -2,17 +2,19 @@
 // them: its statement in pieces for the picture of statement.ts — its paragraphs and its pictures
 // from the module's media, in their order —, the options of the answer api gives with the attempt,
 // which canvas keeps behind "Answer options" on the tracing paper, the option tapped as
-// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper,
-// an essay's too. Options stand on a task of one answer slot alone. No DOM.
+// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper.
+// Options stand on a task of one answer slot alone. No DOM.
 import type {
   ItemVerdict,
+  LastAnswer,
   WorkSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { ExportedWork, Media, OptionVerdict } from "@altnovatrail/spec/canvas";
+import type { ExportedWork, Media, OptionTries, OptionVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { Words } from "../i18n/words.ts";
 import type { Tapped } from "../solving/attempt.ts";
-import type { PaperVerdict } from "./solve.ts";
+import type { LastTry, PaperVerdict } from "./solve.ts";
 
 /** A piece of a statement: a paragraph, or a picture of the module with its width in CSS px. */
 export type StatementPiece =
@@ -49,6 +51,43 @@ export function answerOptionsOf(
   return slots.length !== 1 || one === undefined || options.length < 2
     ? undefined
     : { ...one, options };
+}
+
+/** The last answer api gave, as the task keeps it: none when api gave none. */
+export function lastTryOf(last: LastAnswer | undefined): LastTry | undefined {
+  return last === undefined || last.answerOptions.length === 0
+    ? undefined
+    : { options: [...last.answerOptions], removed: last.removedOption };
+}
+
+/** The options the tracing paper shows: on the last answer the options left, in their order. */
+export function shownOf(
+  options: AnswerOptions | undefined,
+  last: LastTry | undefined,
+): AnswerOptions | undefined {
+  return options === undefined || last === undefined
+    ? options
+    : { ...options, options: last.options };
+}
+
+/**
+ * How the band of options stands: on the last answer, blue under two pips and its words, while it
+ * is not solved; once the answers are used up, grey — one pip where the first wrong option used
+ * them up, a choice of two, two after a last answer —; else as always.
+ */
+export function triesOf(
+  task: { readonly lastAnswer?: LastTry; readonly usedUp?: true; readonly solved?: true },
+  words: Words,
+): OptionTries | undefined {
+  if (task.usedUp === true) {
+    return {
+      state: "spent",
+      tries: task.lastAnswer === undefined ? 1 : 2,
+      line: words.text("task.no-tries"),
+    };
+  }
+  if (task.lastAnswer === undefined || task.solved === true) return undefined;
+  return { state: "last", tries: 2, line: words.text("task.last-try") };
 }
 
 /** Whether the task asks for writing too: an answer slot not bound `choice`. */
@@ -120,10 +159,9 @@ export function choseOf(verdict: PaperVerdict, option: string | undefined): Pape
 
 /**
  * The crop of the strokes alone, without the tracing paper, a PNG: the handwriting of a task of a
- * module, which `SubmitWork` takes as `SheetWork.crop` and `SubmitEssay` as its crop; none with no
- * stroke.
+ * module, which `SubmitWork` takes as `SheetWork.crop`; none with no stroke.
  */
-export async function strokesCropOf(work: ExportedWork | null): Promise<Uint8Array | undefined> {
+async function strokesCropOf(work: ExportedWork | null): Promise<Uint8Array | undefined> {
   if (work === null || !("strokes" in work) || work.strokes === undefined) return undefined;
   return new Uint8Array(await work.strokes.arrayBuffer());
 }

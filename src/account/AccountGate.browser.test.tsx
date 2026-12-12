@@ -417,10 +417,10 @@ describe("the way in", () => {
     // Shown again, it asks the browser no more.
     expect(persist).toHaveBeenCalledOnce();
     // Each request of the way in, then the learner's home, in no order of their own — the bell's
-    // texts, the share of the quota for the ring of the frame's bar, the modules connected and the
-    // courses —, and no other: the account the bell tells the goal's ends of is the one the way in
-    // read last, the catalog is Subjects', the choice of the learner reads no text, and
-    // CheckPackages has no package to ask about.
+    // texts, the share of the quota for the ring of the frame's bar, the modules connected, the
+    // courses and the catalog, for the icons of a course's grades not connected —, and no other: the
+    // account the bell tells the goal's ends of is the one the way in read last, the choice of the
+    // learner reads no text, and CheckPackages has no package to ask about.
     expect(asked.slice(0, 7)).toEqual([
       "GetAccount",
       "GetLegalTexts",
@@ -433,6 +433,7 @@ describe("the way in", () => {
     expect(asked.slice(7).sort()).toEqual([
       "GetLegalTexts",
       "GetQuota",
+      "ListCatalog",
       "ListConnectedModules",
       "ListCourses",
     ]);
@@ -833,7 +834,7 @@ function moduleRoutes(state?: LessonState): Record<string, Route> {
   };
 }
 
-/** An open attempt of an essay of a module, and its views: `#/task` opens it on the sheet. */
+/** An open attempt of a task of a module, and its views: `#/task` opens it on the sheet. */
 const ATTEMPT_ROUTES: Record<string, Route> = {
   getOpenAttempt: () =>
     message(GetOpenAttemptResponseSchema, {
@@ -842,10 +843,10 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
           attemptId: "a1",
           task: {
             json: encode({
-              id: "essay",
-              statement: [{ text: "Write about your day." }],
+              id: "hours",
+              statement: [{ text: "How many hours are in a day?" }],
               canvas: { kind: "handwriting_sheet" },
-              items: [{ answer_slots: [{ binding: "sheet" }] }],
+              items: [{ answer_slots: [{ binding: "anywhere" }] }],
             }),
             moduleFormatVersion: "0.6",
           },

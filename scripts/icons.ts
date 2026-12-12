@@ -73,15 +73,14 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "avatar-wave": { base: "waves", filled: false, mirrored: false },
   "avatar-sun": { base: "sunny", filled: false, mirrored: false },
   "avatar-bolt": { base: "bolt", filled: false, mirrored: false },
-  // The states of a skill and the marks of one with a rubric and of one not assessed, on a module's
-  // card and beside it, the table's, as the skill map shows them.
+  // The states of a skill and the mark of one not assessed, on a module's card and beside it, the
+  // table's, as the skill map shows them.
   "state-mastered": { base: "check-circle", filled: false, mirrored: false },
   "state-time-to-review": { base: "update", filled: false, mirrored: false },
   "state-in-progress": { base: "timelapse", filled: false, mirrored: false },
   "state-ready-to-start": { base: "lock-open-right", filled: false, mirrored: false },
   "state-locked": { base: "lock", filled: false, mirrored: false },
   "state-no-tasks": { base: "hourglass-empty", filled: false, mirrored: false },
-  "state-feedback-by-criteria": { base: "rate-review", filled: false, mirrored: false },
   "state-not-assessed": { base: "remove-done", filled: false, mirrored: false },
   // The home screen's own: the camera of "A task from my paper", shown disabled.
   camera: { base: "photo-camera", filled: false, mirrored: false },
@@ -94,15 +93,15 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },
   // The task screen: Hint in the row, a bulb; and the signs of the verdict's card — "Not
-  // yet", an exclamation mark; a line that asks for the work, a pencil; the solution shown, a page.
+  // yet", an exclamation mark; a line that asks for the work, a pencil; the solution shown, a page;
+  // the answers used up, the arrow of a task that comes back.
   // "Correct" is the tick of the way in, and the chevron of the mode's pill and of "Choose an
   // answer" the menu's.
   hint: { base: "lightbulb", filled: false, mirrored: false },
   "not-yet": { base: "priority-high", filled: false, mirrored: false },
   write: { base: "edit", filled: false, mirrored: false },
   shown: { base: "description", filled: false, mirrored: false },
-  // The card of an essay's feedback: a speech bubble, as the mockup's `essay-feedback`.
-  feedback: { base: "chat-bubble", filled: false, mirrored: false },
+  "used-up": { base: "replay", filled: false, mirrored: false },
   // A task from paper: the camera's way to the device's photos, a stack of pictures; the
   // corner that resizes a frame drawn by hand, two arrows apart. The shutter is the camera of the
   // home screen's card, a frame's cross the close.

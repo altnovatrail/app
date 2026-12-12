@@ -4,30 +4,33 @@
 // it, the options as the attempt left them, the line of an own key's limit on a Check not checked,
 // Check on a slot bound choice, "You chose" and Try again, Correct and Next task by the engine,
 // Check after Correct on a written answer, the pill of the task skill, the
-// module's own hint, no question field but in grown-up mode, and grown-up mode on its attempt; an
-// essay on a lined sheet, its strokes by SubmitEssay, its feedback in the panel, Done with the
-// criteria of its rubric and Next task; a task begun on the cognitive map, its way back to the map,
+// module's own hint, the panel's question field, and grown-up mode on its attempt; under "Show
+// where" the rung's words asked at once with the strokes, an option tapped's too, the line marker
+// laid from the crop of the strokes onto the work, its pop-over and More hint, and under
+// "Questions only" the words and More hint in the panel; a task begun on
+// the cognitive map, its way back to the map,
 // Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
+import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
   AttemptService,
-  type DoneRequest,
   type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
-  SubmissionEnd,
-  type SubmitEssayRequest,
-  type SubmitEssayResponseSchema,
+  MarkKind,
+  type RaiseRungRequest,
   type SubmitWorkRequest,
   type SubmitWorkResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   ChoiceKind,
+  CloseReason,
   LimitCause,
+  RefusalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
   type BeginAttemptRequest,
@@ -41,13 +44,14 @@ import { ProgressService } from "@altnovatrail/contracts/novatrail/api/v1/progre
 import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
@@ -135,29 +139,17 @@ const SKILLS = {
   },
 };
 
-/** A short essay with a rubric: its answer slot bound `sheet`. */
-const ESSAY: open.Task = {
-  id: "umbrella",
-  statement: [{ text: "A shop sells an umbrella that can talk. Write three first sentences." }],
-  canvas: { kind: "handwriting_sheet", grid: "lines" },
-  items: [{ answer_slots: [{ binding: "sheet" }] }],
-};
-
-const FEEDBACK = "The first sentence makes a reader want to go on.";
-
 interface Setup {
   readonly task?: open.Task;
   /** The options api gives with the attempt: `CHOICE`'s own, none on another task. */
   readonly options?: readonly string[];
   /** The verdicts of the attempt's last submission, as it opens. */
   readonly answers?: MessageInitShape<typeof OpenAttemptSchema>["items"];
-  /** How many submissions of the essay api counts as the attempt opens. */
-  readonly submissions?: number;
-  /** The answer to a submission of an essay. */
-  readonly essay?: () => MessageInitShape<typeof SubmitEssayResponseSchema>;
+  /** The attempt's last answer, as it opens: the options left and the one taken out. */
+  readonly lastAnswer?: { readonly answerOptions: string[]; readonly removedOption: string };
   readonly adult?: boolean;
   /** The calls api refuses, as unavailable. */
-  readonly refuse?: readonly ("essay" | "done" | "begin" | "skill")[];
+  readonly refuse?: readonly ("begin" | "skill")[];
   /** ChooseNext gives a task of the module, not nothing. */
   readonly chooses?: boolean;
   /** The answer to a Check. */
@@ -172,6 +164,10 @@ interface Setup {
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
+  /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
+  readonly questionsOnly?: true;
+  /** The words of a rung come with the line marker at this box of the crop of the strokes sent. */
+  readonly marker?: readonly [number, number, number, number];
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
@@ -207,17 +203,27 @@ async function renderSheet(setup: Setup = {}) {
   const chosen: ChooseNextRequest[] = [];
   const rungs: GetRungWordsRequest[] = [];
   const corrects: GetCorrectAnswerWordsRequest[] = [];
+  const raises: RaiseRungRequest[] = [];
   const grown: AskGrownUpRequest[] = [];
   const asked: AskTutorRequest[] = [];
-  const essays: SubmitEssayRequest[] = [];
-  const dones: DoneRequest[] = [];
   const progress: GetCheckProgressRequest[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
   let wrong = 0;
-  const refused = (call: "essay" | "done" | "begin" | "skill") =>
-    setup.refuse?.includes(call) === true;
+  const refused = (call: "begin" | "skill") => setup.refuse?.includes(call) === true;
+  // The model places the first mistake only by the work sent.
+  const marksOf = (worked: boolean) => {
+    const box = setup.marker;
+    if (box === undefined || !worked) return [];
+    const [ymin, xmin, ymax, xmax] = box;
+    return [
+      {
+        kind: MarkKind.LINE_MARKER,
+        place: { case: "cropBox" as const, value: { ymin, xmin, ymax, xmax } },
+      },
+    ];
+  };
   const api = routedApi((router) => {
     router.service(WorkService, {
       putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
@@ -232,10 +238,8 @@ async function renderSheet(setup: Setup = {}) {
             answerOptions: [...(setup.options ?? (task === CHOICE ? MONTHS : []))],
           },
           items: setup.answers ?? [],
-          wrongAnswers: 0,
-          essaySubmissions: Array.from({ length: setup.submissions ?? 0 }, () => ({
-            end: SubmissionEnd.FEEDBACK,
-          })),
+          wrongAnswers: setup.lastAnswer === undefined ? 0 : 1,
+          ...(setup.lastAnswer === undefined ? {} : { lastAnswer: setup.lastAnswer }),
         },
       }),
       beginAttempt(request) {
@@ -285,26 +289,26 @@ async function renderSheet(setup: Setup = {}) {
             : {}),
         };
       },
-      submitEssay(request) {
-        essays.push(request);
-        if (refused("essay")) throw new ConnectError("a refusal", Code.InvalidArgument);
-        return setup.essay?.() ?? { end: SubmissionEnd.FEEDBACK, feedback: FEEDBACK };
-      },
-      done(request) {
-        dones.push(request);
-        if (refused("done")) throw new ConnectError("a refusal", Code.InvalidArgument);
-        return {
-          solved: { criteria: ["Three different first sentences", "One sentence is ringed"] },
-          next: { next: { case: "choice", value: { kind: ChoiceKind.TASK, choiceId: "essay-2" } } },
-        };
-      },
       getCheckProgress(request) {
         progress.push(request);
         return { going: false };
       },
       getRungWords(request) {
         rungs.push(request);
-        return { rung: request.wrongAnswers ?? 1, words: "Count the months from January." };
+        return {
+          rung: request.wrongAnswers ?? 1,
+          words: "Count the months from January.",
+          marks: marksOf(request.work !== undefined),
+        };
+      },
+      raiseRung(request) {
+        raises.push(request);
+        if (request.rung >= 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        return {
+          rung: request.rung + 1,
+          words: `Hint ${request.rung + 1}: count on from November.`,
+          marks: marksOf(request.work !== undefined),
+        };
       },
       getCorrectAnswerWords(request) {
         corrects.push(request);
@@ -381,14 +385,24 @@ async function renderSheet(setup: Setup = {}) {
       onAttempt={(id) => attempts.push(id)}
     />
   );
+  const learner = {
+    learner: { profileId: "p1", hintMode: HintMode.QUESTIONS_ONLY },
+  } as unknown as Learner;
+  const opening = () => (
+    <TaskOpeningProvider>
+      {setup.undrawn ? <Pressed /> : null}
+      {taskOf()}
+    </TaskOpeningProvider>
+  );
   const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <TaskOpeningProvider>
-            {setup.undrawn ? <Pressed /> : null}
-            {taskOf()}
-          </TaskOpeningProvider>
+          {setup.questionsOnly ? (
+            <LearnerProvider value={learner}>{opening()}</LearnerProvider>
+          ) : (
+            opening()
+          )}
         </PackagesProvider>
       </ApiProvider>,
       language,
@@ -414,15 +428,21 @@ async function renderSheet(setup: Setup = {}) {
     chosen,
     rungs,
     corrects,
+    raises,
     grown,
     asked,
     skills,
     fetched,
     attempts,
-    essays,
-    dones,
     progress,
   };
+}
+
+/** A refusal for this cause, as api sends one. */
+function refusalOf(cause: Cause): ConnectError {
+  return new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+    { desc: RefusalSchema, value: create(RefusalSchema, { cause }) },
+  ]);
 }
 
 /** The sheet shown. */
@@ -432,6 +452,26 @@ function sheet(): CanvasElement {
   return element;
 }
 
+/**
+ * The tracing paper where the element lays it once its picture is read, a little after the sheet
+ * is drawn: an option tapped before then comes on a paper about to move, and the marks of its
+ * words would stand on a work the sheet no longer shows.
+ */
+async function paperLaid(): Promise<void> {
+  let was: string | undefined;
+  await expect
+    .poll(
+      () => {
+        const now = JSON.stringify(sheet().tracing);
+        const still = now === was;
+        was = now;
+        return still;
+      },
+      { interval: 250 },
+    )
+    .toBe(true);
+}
+
 /** A tap on an option of the tracing paper, as the element tells one. */
 function tap(option: number) {
   sheet().dispatchEvent(
@@ -439,23 +479,38 @@ function tap(option: number) {
   );
 }
 
-/** A stroke on the sheet, given to it and told as the element tells one. */
+/**
+ * A stroke on the sheet after those it holds, a line lower each, given to it and told as the
+ * element tells one.
+ */
 function writeOn(element: CanvasElement) {
+  const from = element.history.length;
   const write: HistoryEvent = {
     kind: "write",
-    t: 30,
+    t: 30 + from,
     stroke: {
-      id: 1,
+      id: from + 1,
       kind: "pen",
       points: [
-        { x: 300, y: 900, t: 10, p: 0.5 },
-        { x: 340, y: 960, t: 30, p: 0.5 },
+        { x: 300, y: 900 + 100 * from, t: 10, p: 0.5 },
+        { x: 340, y: 960 + 100 * from, t: 30, p: 0.5 },
       ],
     },
   };
-  element.history = [write];
+  element.history = [...element.history, write];
   element.dispatchEvent(
-    new CustomEvent("historychange", { detail: { from: 0, events: [write] }, bubbles: true }),
+    new CustomEvent("historychange", { detail: { from, events: [write] }, bubbles: true }),
+  );
+}
+
+/** A press of the line marker, as the element tells one, at this place of the viewport. */
+function pressMarker() {
+  sheet().dispatchEvent(
+    new CustomEvent("markpress", {
+      detail: { mark: 0, rect: { x: 300, y: 300, width: 300, height: 44 } },
+      bubbles: true,
+      composed: true,
+    }),
   );
 }
 
@@ -611,6 +666,11 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
   expect(screen.getByText("You chose 12")).toBeVisible();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null, null, null]);
+  // The answer's work goes on after its card — the strokes beside it under Show where —: a tap
+  // waits for it.
+  await waitFor(() =>
+    expect(row().getByRole("button", { name: "Check" })).toHaveAttribute("aria-disabled", "false"),
+  );
   tap(2);
   await expect.poll(() => submitted.length).toBe(2);
   expect(submitted[1]?.tappedChoices[0]?.value).toBe("10");
@@ -666,6 +726,151 @@ it("opens the options as the attempt's last submission left them", async () => {
   });
   await waitFor(() => expect(sheet().chosen).toBe(0));
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+});
+
+/**
+ * The answers of `CHOICE` as api gives them under its last answer: October, the first wrong option,
+ * taken out, January and December left in that order; the key solves, and a wrong last answer — or
+ * on a choice of two, `two`, the first wrong tap — uses the answers up, with the engine's next.
+ */
+function lastAnswered(two = false) {
+  let wrong = 0;
+  return (request: SubmitWorkRequest): MessageInitShape<typeof SubmitWorkResponseSchema> => {
+    const value = request.tappedChoices[0]?.value ?? "";
+    const right = value === "December";
+    if (!right) wrong += 1;
+    const verdict = right ? "correct" : "not_yet";
+    const next = {
+      next: { case: "choice" as const, value: { kind: ChoiceKind.TASK, choiceId: "choice-2" } },
+    };
+    return {
+      items: [{ verdict, answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict, value }] }],
+      wrongAnswers: wrong,
+      ...(right
+        ? { solved: {}, closed: CloseReason.CORRECT, next }
+        : wrong === 1 && !two
+          ? { lastAnswer: { answerOptions: ["January", "December"], removedOption: value } }
+          : { closed: CloseReason.ANSWERS_USED_UP, next }),
+    };
+  };
+}
+
+it("gives the last answer on a wrong option: it leaves the band, the others blue under their line, and the card strikes it out", async () => {
+  const { submitted, rungs } = await renderSheet({ answer: lastAnswered() });
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  expect(screen.getByText("Answer removed")).toBeVisible();
+  const gone = document.querySelector(".nt-card-verdict del.nt-card-gone");
+  expect(gone?.textContent).toBe("October");
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  expect(sheet().optionTries).toEqual({
+    state: "last",
+    tries: 2,
+    line: "One more try — the last one",
+  });
+  expect(sheet().chosen).toBeUndefined();
+  expect(sheet().optionVerdicts).toEqual([null, null]);
+  // The rung's words of the wrong answer, as always.
+  await expect.poll(() => rungs.length).toBe(1);
+  // The last answer: the second option is December now.
+  tap(1);
+  await expect.poll(() => submitted.length).toBe(2);
+  expect(submitted[1]?.tappedChoices[0]?.value).toBe("December");
+  expect(await screen.findByText("Correct")).toBeVisible();
+  expect(sheet().optionTries).toBeUndefined();
+  expect(sheet().optionVerdicts).toEqual([null, "correct"]);
+});
+
+it("uses the answers up on a wrong last answer: a calm card with Next task alone, the band grey, Check reading nothing", async () => {
+  const { submitted, rungs, begun } = await renderSheet({ answer: lastAnswered() });
+  tap(0);
+  expect(await screen.findByText("Answer removed")).toBeVisible();
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  await expect.poll(() => rungs.length).toBe(1);
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  // Another option at the same place is another answer, under a key of its own.
+  expect(submitted[1]?.tappedChoices[0]?.value).toBe("January");
+  expect(submitted[1]?.idempotencyKey).not.toBe(submitted[0]?.idempotencyKey);
+  expect(screen.getByText("This task will come back later — you’ll get it then")).toBeVisible();
+  expect(document.querySelector(".nt-card-verdict")?.getAttribute("data-kind")).toBe("used-up");
+  expect(sheet().optionTries).toEqual({ state: "spent", tries: 2, line: "No tries left" });
+  expect(sheet().optionVerdicts).toEqual(["not_yet", null]);
+  // No hint and no Try again; the card's Next task, and none in the row while the card stands.
+  expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(row().queryByRole("button", { name: "Next task" })).toBeNull();
+  const check = row().getByRole("button", { name: "Check" });
+  expect(check.getAttribute("aria-disabled")).toBe("true");
+  // Pressed all the same, as a screen reader may: it sends nothing.
+  check.click();
+  expect(submitted).toHaveLength(2);
+  // No words of a rung after the answers are used up.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(rungs).toHaveLength(1);
+  // A stroke takes the card away: Next task stands in the row then.
+  writeOn(sheet());
+  await waitFor(() => expect(row().getByRole("button", { name: "Next task" })).toBeVisible());
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  // The wait for the next task covers the sheet, as after Correct.
+  expect(document.querySelector(".nt-opening")).not.toBeNull();
+  await expect.poll(() => begun.length).toBe(1);
+  expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-2" });
+});
+
+it("uses the answers of a choice of two up at its first wrong option, under one pip", async () => {
+  await renderSheet({ answer: lastAnswered(true) });
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  expect(sheet().paper?.options).toEqual(MONTHS);
+  expect(sheet().optionTries).toEqual({ state: "spent", tries: 1, line: "No tries left" });
+  expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+  expect(screen.queryByText("Answer removed")).toBeNull();
+});
+
+it("takes a refusal that the answers were used up for the close, and begins no attempt anew", async () => {
+  const { submitted, begun, attempts } = await renderSheet({
+    answer: () => {
+      throw new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+        {
+          desc: RefusalSchema,
+          value: create(RefusalSchema, {
+            cause: Cause.ATTEMPT_CLOSED,
+            data: { case: "closeReason", value: CloseReason.ANSWERS_USED_UP },
+          }),
+        },
+      ]);
+    },
+  });
+  tap(0);
+  expect(await screen.findByText("Not this time")).toBeVisible();
+  expect(sheet().optionTries?.state).toBe("spent");
+  expect(submitted).toHaveLength(1);
+  expect(begun).toHaveLength(0);
+  // Over on this device too.
+  await waitFor(() => expect(attempts).toEqual([undefined]));
+});
+
+it("tells a screen reader which option the last answer took out", async () => {
+  await renderSheet({ answer: lastAnswered(), questionsOnly: true });
+  tap(0);
+  await screen.findByText("Answer removed");
+  expect(screen.getByText("Not yet. Answer removed: October")).toHaveAttribute("role", "status");
+});
+
+it("opens on the last answer api keeps: the options left, blue, none chosen", async () => {
+  await renderSheet({
+    lastAnswer: { answerOptions: ["December", "January"], removedOption: "October" },
+    answers: [
+      {
+        verdict: "not_yet",
+        answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict: "not_yet", value: "October" }],
+      },
+    ],
+  });
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["December", "January"]));
+  expect(sheet().optionTries?.state).toBe("last");
+  expect(sheet().chosen).toBeUndefined();
 });
 
 it("says when access comes back beside the tier's ceiling of an own key, and none beside the owner's limit", async () => {
@@ -774,6 +979,24 @@ for (const [width, height] of [
 
 for (const [width, height] of [
   [1194, 834],
+  [390, 844],
+  [320, 640],
+] as const)
+  for (const language of ["en", "ru"] as const)
+    it(`keeps the cards of the last answer and of the answers used up within the room, at ${width} × ${height} in ${language}`, async () => {
+      await page.viewport(width, height);
+      const words = WORDS[language];
+      await renderSheet({ language, answer: lastAnswered() });
+      tap(0);
+      await screen.findByText(words.text("task.answer-removed"));
+      expect(await cardTop(words.text("task.not-yet"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+      await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+      tap(0);
+      expect(await cardTop(words.text("task.used-up"))).toBeGreaterThanOrEqual(paperFloor() - 0.5);
+    });
+
+for (const [width, height] of [
+  [1194, 834],
   [320, 640],
 ] as const)
   it(`keeps the cards of a written answer on a task with options within the room too, at ${width} × ${height}`, async () => {
@@ -837,8 +1060,12 @@ it("says to write first on a task whose answer is written", async () => {
   expect(await screen.findByText("Read: 32")).toBeVisible();
 });
 
-it("asks the rung's words once the panel opens, and the words after Correct, with no work beside an option", async () => {
-  const { rungs, corrects } = await renderSheet();
+it("asks the rung's words once the panel opens under Questions only, and the words after Correct, with no work beside an option", async () => {
+  const { rungs, corrects, raises } = await renderSheet({
+    questionsOnly: true,
+    marker: [0, 0, 500, 1000],
+  });
+  writeOn(sheet());
   tap(0);
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(rungs).toHaveLength(0);
@@ -846,11 +1073,96 @@ it("asks the rung's words once the panel opens, and the words after Correct, wit
   expect(await panel().findByText("Count the months from January.")).toBeVisible();
   expect(rungs[0]?.wrongAnswers).toBe(1);
   expect(rungs[0]?.work).toBeUndefined();
+  // No marker: More hint stands at the panel's foot, and sends no work either.
+  expect(sheet().marks).toBeUndefined();
+  await userEvent.click(panel().getByRole("button", { name: "More hint" }));
+  expect(await panel().findByText("Hint 2: count on from November.")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  expect(raises[0]?.work).toBeUndefined();
   tap(1);
   expect(await panel().findByText("Well done: December closes the year.")).toBeVisible();
   expect(corrects).toHaveLength(1);
   expect(corrects[0]?.attemptId).toBe("a1");
   expect(corrects[0]?.work).toBeUndefined();
+});
+
+it("asks the rung's words at once under Show where, and lays the line marker from the strokes' crop on the work", async () => {
+  const { rungs, raises, submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 500, 1000],
+  });
+  writeOn(sheet());
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await expect.poll(() => submitted.length).toBe(1);
+  // The words are asked at once, the panel closed, with the strokes the Check sent.
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(rungs[0]?.work).toEqual(submitted[0]?.work);
+  expect(rungs[0]?.work?.surface.case).toBe("sheet");
+  expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+  expect(
+    await screen.findByText("Tap the yellow marker for a hint", { selector: ".nt-card-line" }),
+  ).toBeVisible();
+  // The model's box, the upper half of the strokes' crop, lies where that crop lies on the work.
+  const work = await sheet().exportWork();
+  if (work === null || !("strokesBox" in work) || work.strokesBox === undefined)
+    throw new Error("no crop of the strokes");
+  const [top, left, bottom, right] = work.strokesBox;
+  await waitFor(() =>
+    expect(sheet().marks?.marks).toEqual([
+      {
+        kind: "line_marker",
+        at: { box: [top, left, Math.round(top + (bottom - top) / 2), right] },
+        name: "Tutor's mark: where the mistake is. Open the hint",
+      },
+    ]),
+  );
+  expect(sheet().marks?.submission).toEqual(work.submission);
+  // Its press opens the rung's words at it; the panel keeps none of them.
+  pressMarker();
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  expect(within(hint).getByText("Count the months from January.")).toBeVisible();
+  // More hint sends the Check's work again, the sheet as it was.
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+  expect(within(second).getByText("Hint 2: count on from November.")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  expect(raises[0]?.work).toEqual(submitted[0]?.work);
+  await userEvent.click(within(second).getByRole("button", { name: "More hint" }));
+  const last = await screen.findByRole("dialog", { name: "Tutor's hint, hint 3 of 3" });
+  expect(within(last).queryByRole("button", { name: "More hint" })).toBeNull();
+  // Escape closes it; the press of the marker opens it again.
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Other work takes the marker away: the rung's words stand in the panel then.
+  writeOn(sheet());
+  await waitFor(() => expect(sheet().marks).toBeUndefined());
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(await panel().findByText("Hint 3: count on from November.")).toBeVisible();
+  expect(raises).toHaveLength(2);
+});
+
+it("sends the strokes on the sheet with the words of an option tapped under Show where", async () => {
+  const { rungs, submitted, raises } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  // The tap goes alone; its rung's words read the strokes, so that the model places the mistake.
+  expect(submitted[0]?.work).toBeUndefined();
+  expect(submitted[0]?.tappedChoices[0]?.value).toBe("12");
+  expect(rungs[0]?.work?.surface.case).toBe("sheet");
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  // Hint opens the marker's pop-over, where the words are.
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  expect(within(hint).getByText("Count the months from January.")).toBeVisible();
+  expect(raises).toHaveLength(0);
 });
 
 it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {
@@ -876,8 +1188,9 @@ it("measures the room of the cards of two options with the same words, each a ca
   onTestFinished(() => errors.mockRestore());
   await renderSheet({ options: ["May", "May", "June"] });
   const room = document.querySelector(".nt-card-room");
-  // "You chose" each option, three, and "Choose an answer first".
-  expect(room?.children).toHaveLength(4);
+  // "You chose" each option, three, "Answer removed" with each, the answers used up, and "Choose an
+  // answer first".
+  expect(room?.children).toHaveLength(8);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
 });
 
@@ -1009,129 +1322,7 @@ it("asks in grown-up mode on the module's attempt with the paper's work", async 
   expect(work.value.crop.length).toBeGreaterThan(0);
 });
 
-it("opens an essay on a lined sheet, its topic on the tracing paper, Done locked between Hint and Check", async () => {
-  const { essays } = await renderSheet({ task: ESSAY });
-  expect(sheet().grid).toBe("lines");
-  expect(sheet().paper?.source).toBe("module");
-  expect(sheet().paper?.options).toBeUndefined();
-  const names = row()
-    .getAllByRole("button")
-    .map((button) => button.textContent);
-  expect(names.slice(-3)).toEqual(["Hint", "Done", "Check"]);
-  // Check first, which a press of Done right after the sheet opens could not come before.
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  expect(await screen.findByText("Write your essay first")).toBeVisible();
-  expect(screen.getByText("Write it here with the pen, then Check.")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "OK" }));
-  const done = row().getByRole("button", { name: "Done" });
-  expect(done).toHaveAttribute("aria-disabled", "true");
-  expect(done).toHaveAccessibleDescription("Done opens once the essay has been sent");
-  // Playwright takes aria-disabled for disabled: the press as the learner's, which the screen takes.
-  done.click();
-  expect(await screen.findByText("Write the essay, then send it with Check.")).toBeVisible();
-  expect(essays).toHaveLength(0);
-});
-
-it("sends an essay's strokes by SubmitEssay on Check, and its feedback stands in the panel", async () => {
-  const { essays, submitted } = await renderSheet({ task: ESSAY });
-  writeOn(sheet());
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  expect(await screen.findByText("Feedback")).toBeVisible();
-  expect(
-    screen.getByText("The feedback is in the tutor's panel. Write again, or tap Done."),
-  ).toBeVisible();
-  expect(essays).toHaveLength(1);
-  expect(submitted).toHaveLength(0);
-  expect(essays[0]?.attemptId).toBe("a1");
-  expect([...(essays[0]?.crop ?? []).slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
-  // The words are the panel's, marked feedback; the panel has no question field.
-  expect(screen.queryByText(FEEDBACK)).toBeNull();
-  expect(row().getByRole("button", { name: "Done" })).toHaveAttribute("aria-disabled", "false");
-  await userEvent.click(row().getByRole("button", { name: "Ask" }));
-  const words = await panel().findByText(FEEDBACK);
-  expect(within(words.parentElement as HTMLElement).getByText("Feedback")).toBeVisible();
-  expect(
-    panel().getByText(
-      "Take a hint, or Check: the tutor gives feedback by the essay's criteria, and never writes it for you.",
-    ),
-  ).toBeVisible();
-  expect(panel().queryByRole("textbox", { name: "Your question about the task" })).toBeNull();
-  // Check again is another submission, with a key of its own.
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  await expect.poll(() => essays.length).toBe(2);
-  expect(essays[1]?.idempotencyKey).not.toBe(essays[0]?.idempotencyKey);
-});
-
-it("says why an essay gave no feedback, on its card", async () => {
-  await renderSheet({
-    task: ESSAY,
-    essay: () => ({ end: SubmissionEnd.UNREADABLE, reason: "illegible" }),
-  });
-  writeOn(sheet());
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  expect(await screen.findByText("Can't read this")).toBeVisible();
-  expect(screen.getByText("It can't be made out")).toBeVisible();
-  expect(row().getByRole("button", { name: "Done" })).toHaveAttribute("aria-disabled", "false");
-});
-
-it("ends an essay by Done: the criteria of its rubric in the panel, then Next task by the engine", async () => {
-  const { dones, begun, attempts } = await renderSheet({ task: ESSAY });
-  writeOn(sheet());
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  const card = (await screen.findByText("Feedback")).closest(".nt-card-verdict") as HTMLElement;
-  await userEvent.click(within(card).getByRole("button", { name: "Done" }));
-  await expect.poll(() => dones.length).toBe(1);
-  expect(dones[0]?.attemptId).toBe("a1");
-  expect(await panel().findByText("It was finished with Done")).toBeVisible();
-  const criteria = panel().getByRole("region", { name: "What the feedback looked at" });
-  expect(
-    within(criteria)
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toEqual(["Three different first sentences", "One sentence is ringed"]);
-  // The feedback stays in the panel; the card and Done go, and Next task comes.
-  expect(panel().getByText(FEEDBACK)).toBeVisible();
-  expect(document.querySelector(".nt-card-verdict")).toBeNull();
-  expect(row().queryByRole("button", { name: "Done" })).toBeNull();
-  await waitFor(() => expect(attempts).toEqual([undefined]));
-  await userEvent.click(panel().getByRole("button", { name: "Next task" }));
-  await expect.poll(() => begun.length).toBe(1);
-  expect(begun[0]?.start).toEqual({ case: "choiceId", value: "essay-2" });
-});
-
-it("opens Done at once on an essay api has a submission of", async () => {
-  const { dones } = await renderSheet({ task: ESSAY, submissions: 1 });
-  const done = row().getByRole("button", { name: "Done" });
-  expect(done).toHaveAttribute("aria-disabled", "false");
-  await userEvent.click(done);
-  await expect.poll(() => dones.length).toBe(1);
-});
-
 const REFUSED = "This version of the app doesn't know this yet";
-
-it("says why an essay's Check failed, and asks for strokes first on a sheet with none", async () => {
-  const { essays } = await renderSheet({ task: ESSAY, refuse: ["essay"] });
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  const card = await screen.findByText("Write it here with the pen, then Check.");
-  expect(
-    within(card.parentElement as HTMLElement).getByText("Write your essay first"),
-  ).toBeVisible();
-  expect(essays).toHaveLength(0);
-  await userEvent.click(screen.getByRole("button", { name: "OK" }));
-  writeOn(sheet());
-  await userEvent.click(row().getByRole("button", { name: "Check" }));
-  await expect.poll(() => essays.length).toBe(1);
-  expect(await screen.findByText(REFUSED)).toBeVisible();
-  expect(row().getByRole("button", { name: "Done" })).toHaveAttribute("aria-disabled", "true");
-});
-
-it("says why Done failed, and keeps Done", async () => {
-  const { dones } = await renderSheet({ task: ESSAY, submissions: 1, refuse: ["done"] });
-  await userEvent.click(row().getByRole("button", { name: "Done" }));
-  await expect.poll(() => dones.length).toBe(1);
-  expect(await screen.findByText(REFUSED)).toBeVisible();
-  expect(row().getByRole("button", { name: "Done" })).toBeVisible();
-});
 
 it("says why Next task failed to begin the engine's task, and why the skill was not kept", async () => {
   const { chosen, begun, skills } = await renderSheet({

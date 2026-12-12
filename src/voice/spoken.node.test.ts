@@ -1,5 +1,5 @@
-// The table of signs in words, on texts of the first slice's modules — grade-3-math,
-// olympiad-math and english-essays of modules v0.2.5, whose explanation language is `en` — and, for
+// The table of signs in words, on texts of the first slice's modules — grade-3-math and
+// the olympiad maths of modules v0.2.5, whose explanation language is `en` — and, for
 // `ru`, on texts of the same kinds written for the test.
 import { describe, expect, it } from "vitest";
 import { sentencesOf, spokenText } from "./spoken.ts";
@@ -26,7 +26,7 @@ describe("a module's text in English", () => {
     ],
     [lineText([{ text: "1/4" }, {}, { text: "3/4" }]), "1 quarter box 3 quarters"],
     [lineText([{ text: "5/6" }, {}, { text: "2/6" }]), "5 sixths box 2 sixths"],
-    // olympiad-math: a minus typed as a hyphen, the true minus, brackets and an expression.
+    // The olympiad maths: a minus typed as a hyphen, the true minus, brackets and an expression.
     [
       "1 + 2 + ... + 9 = 45 is taken away in all. 50 - 45 = 5.",
       "1 + 2 + ... + 9 equals 45 is taken away in all. 50 minus 45 equals 5.",
@@ -35,7 +35,7 @@ describe("a module's text in English", () => {
     ["(12 + 2) × 2 = 28", "(12 + 2) times 2 equals 28"],
     ["XY + YX = 99.", "XY + YX equals 99."],
     ["Kim says: '2 + 2 = 5.'", "Kim says: '2 + 2 equals 5.'"],
-    // english-essays: a text with no sign is as it is.
+    // A text with no sign is as it is.
     [
       "Write a first sentence that makes a reader want the second.",
       "Write a first sentence that makes a reader want the second.",

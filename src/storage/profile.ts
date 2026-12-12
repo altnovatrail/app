@@ -281,6 +281,8 @@ export interface LessonState {
   readonly place: number;
   /** How far each worked example's demo is open, by its segment. */
   readonly demo: Readonly<Record<number, DemoState>>;
+  /** Of a lesson that goes by stages: the furthest stop of its way reached, from 0. */
+  readonly walk?: { readonly stop: number };
   readonly changedAt: number;
 }
 
@@ -754,8 +756,8 @@ export class Profile {
 
   /**
    * Attempts and lessons last changed at a time or before go, with all of an attempt's work, and
-   * so does a history whose attempt the device keeps no more: an essay's, which the store `essays`
-   * of schema versions 3 and 4 kept past its attempt.
+   * so does a history whose attempt the device keeps no more, as a store of schema versions 3 and 4
+   * left one past its attempt.
    */
   async expire(cutoff: number): Promise<void> {
     const range = { upper: cutoff };

@@ -34,6 +34,8 @@ import { addProfile, type LessonState, openProfile, type Profile } from "../stor
 import { ModuleTile } from "../subjects/ModuleTile.tsx";
 import { Example } from "./Example.tsx";
 import { Explanation } from "./Explanation.tsx";
+import { Walk } from "./interactive/Walk.tsx";
+import { walks } from "./interactive/walk.ts";
 import type { LessonOpen, RunRef } from "./LessonContext.tsx";
 import { LessonNext } from "./LessonNext.tsx";
 import { ContinueButton, LessonLoading, LessonScreen } from "./LessonScreen.tsx";
@@ -41,7 +43,7 @@ import { type Course, continueFrom, firstOpenTask, mayContinue, openingPlace } f
 import { demoOf, endChoiceOf, endedOf, endKey, fullId, kindOf, moduleOf, runEndOf } from "./run.ts";
 
 /** What the player has read of the run. */
-interface Opened {
+export interface Opened {
   readonly runId: string;
   readonly lesson: open.Lesson;
   readonly digest: string;
@@ -51,6 +53,8 @@ interface Opened {
   readonly profile: Profile | undefined;
   readonly kept: LessonState | undefined;
   readonly ended: readonly number[];
+  /** The attempt of a task segment the run has open, and its segment. */
+  readonly openAttempt?: { readonly attemptId: string; readonly segment: number };
 }
 
 type Read =
@@ -66,6 +70,8 @@ export interface LessonProps {
   readonly profileId: string;
   readonly open: LessonOpen;
   readonly device: Device;
+  /** Whether the learner is of the category `adult`: a task of the lesson's practice is theirs. */
+  readonly adult?: boolean;
   /** api gave the run: it is open. */
   readonly onBegan: (run: RunRef) => void;
   /** The run ended, by whatever reason. */
@@ -164,6 +170,14 @@ export function Lesson(props: LessonProps) {
         profile,
         kept,
         ended: run.endedSegments,
+        ...(run.openAttempt?.segment === undefined
+          ? {}
+          : {
+              openAttempt: {
+                attemptId: run.openAttempt.attemptId,
+                segment: run.openAttempt.segment.segment,
+              },
+            }),
       };
     }
   }, [api, holder, views, device, profileId, what, attempt]);
@@ -195,6 +209,18 @@ export function Lesson(props: LessonProps) {
       />
     );
   }
+  if (walks(read.opened.lesson)) {
+    return (
+      <Walk
+        key={read.opened.runId}
+        profileId={profileId}
+        adult={props.adult ?? false}
+        device={device}
+        opened={read.opened}
+        onEnded={onEnded}
+      />
+    );
+  }
   return <OpenLesson key={read.opened.runId} {...props} opened={read.opened} />;
 }
 
@@ -215,7 +241,9 @@ export function LessonEnd({
   readonly title?: string;
   readonly language?: string | undefined;
   /** The lesson's module, by its manifest: its tile and title above the lesson's. */
-  readonly module?: { readonly id: string; readonly title: string } | undefined;
+  readonly module?:
+    | { readonly id: string; readonly title: string; readonly icon?: open.Icon | undefined }
+    | undefined;
   /** What comes next. */
   readonly next?: ReactNode;
 }) {
@@ -234,7 +262,12 @@ export function LessonEnd({
         : {
             lead: (
               <>
-                <ModuleTile moduleId={module.id} title={module.title} className="nt-end-tile" />
+                <ModuleTile
+                  moduleId={module.id}
+                  title={module.title}
+                  icon={module.icon}
+                  className="nt-end-tile"
+                />
                 <p className="nt-end-module" {...lang}>
                   {module.title}
                 </p>
@@ -451,7 +484,11 @@ function OpenLesson({
         reason={end.reason}
         title={lesson.title}
         language={language}
-        module={manifest === undefined ? undefined : { id: manifest.id, title: manifest.title }}
+        module={
+          manifest === undefined
+            ? undefined
+            : { id: manifest.id, title: manifest.title, icon: manifest.icon }
+        }
         next={
           <LessonNext
             profileId={profileId}

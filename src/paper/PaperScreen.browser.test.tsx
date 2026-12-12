@@ -8,7 +8,8 @@
 // tutor's panel on the page finds it anew by the learner's request, and Undo brings the frames back;
 // on the screen of solving the tutor's panel opens by its button and by Hint, whose opening question
 // goes with the work, with the verdict and the hint in it, the rung's words after Not yet, with no
-// work and the wavy line, and "Explain differently" once on a rung, and on a
+// work — under "Show where" at once, with the line marker whose press opens them in its pop-over
+// with More hint —, and "Explain differently" once on a rung, and on a
 // phone hides the canvas's bar of tools; a task api closed is only to be looked at; a repeat of
 // FindTasks finds again, and a Start that failed says why; a photo whose tasks were found on it
 // turned upright is turned so on the page, and the page goes on with it; a camera that answers too late is
@@ -18,13 +19,14 @@
 // heading unseen, clear of the sheet's popovers; grown-up mode behind the grown-ups' PIN, its
 // request with the strokes of the crop, and the act drawn on the sheet before its words — with api on
 // connect-es's router.
-import { AccountService } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { AccountService, HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskGrownUpResponseSchema,
   type AskTutorRequest,
   type AskTutorResponseSchema,
   AttemptService,
+  type ExplainDifferentlyRequest,
   type ExplainDifferentlyResponseSchema,
   type GetCheckProgressResponseSchema,
   type GetHintRequest,
@@ -33,6 +35,8 @@ import {
   type GetRungWordsRequest,
   type GetRungWordsResponseSchema,
   MarkKind,
+  type RaiseRungRequest,
+  type RaiseRungResponseSchema,
   type ReadStatementRequest,
   type ReadStatementResponseSchema,
   type ReportProblemRequest,
@@ -58,8 +62,10 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, server, userEvent } from "vitest/browser";
+import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { reset as resetDebug } from "../debug/debug.ts";
 import type { Language } from "../i18n/language.ts";
@@ -97,6 +103,10 @@ interface Setup {
   readonly hint?: (request: GetHintRequest) => MessageInitShape<typeof GetHintResponseSchema>;
   /** The words of each rung asked, by how many came before; none, and api has no GetRungWords. */
   readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema>;
+  /** Each "More hint", by how many came before; an error fails it; none, and api has no RaiseRung. */
+  readonly raised?: (n: number) => MessageInitShape<typeof RaiseRungResponseSchema> | Error;
+  /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
+  readonly questionsOnly?: boolean;
   /** Each "Explain differently", by how many came before; none, and api has no ExplainDifferently. */
   readonly explained?: (n: number) => MessageInitShape<typeof ExplainDifferentlyResponseSchema>;
   /** Each reading of a statement by Recognise, by how many came before; none, and it is refused. */
@@ -181,6 +191,8 @@ async function renderCamera(setup: Setup = {}) {
   const reports: ReportProblemRequest[] = [];
   const asks: AskTutorRequest[] = [];
   const grownAsks: AskGrownUpRequest[] = [];
+  const raises: RaiseRungRequest[] = [];
+  const explainsAsked: ExplainDifferentlyRequest[] = [];
   let explains = 0;
   debugRefused = 0;
   let attempts = 0;
@@ -241,10 +253,21 @@ async function renderCamera(setup: Setup = {}) {
               return setup.rung?.(rungs.length - 1) ?? {};
             },
           }),
+      ...(setup.raised === undefined
+        ? {}
+        : {
+            raiseRung(request: RaiseRungRequest) {
+              raises.push(request);
+              const answer = setup.raised?.(raises.length - 1) ?? {};
+              if (answer instanceof Error) throw answer;
+              return answer;
+            },
+          }),
       ...(setup.explained === undefined
         ? {}
         : {
-            explainDifferently() {
+            explainDifferently(request: ExplainDifferentlyRequest) {
+              explainsAsked.push(request);
               explains += 1;
               return setup.explained?.(explains - 1) ?? {};
             },
@@ -297,19 +320,30 @@ async function renderCamera(setup: Setup = {}) {
       },
     });
   });
+  const learner = {
+    learner: { profileId: "p1", hintMode: HintMode.QUESTIONS_ONLY },
+  } as unknown as Learner;
+  const tree = (children: ReactNode) =>
+    setup.questionsOnly === true ? (
+      <LearnerProvider value={learner}>{children}</LearnerProvider>
+    ) : (
+      children
+    );
   render(
     inLanguage(
       <ApiProvider value={api}>
-        {setup.device === undefined ? (
-          <PaperProvider>
-            {setup.fromFile === true ? <FromFile /> : null}
-            <PaperScreen profileId="p1" adult={setup.adult ?? true} />
-          </PaperProvider>
-        ) : (
-          <PaperProvider profileId="p1" device={setup.device}>
-            <YourPages profileId="p1" device={setup.device} />
-            <PaperScreen profileId="p1" adult />
-          </PaperProvider>
+        {tree(
+          setup.device === undefined ? (
+            <PaperProvider>
+              {setup.fromFile === true ? <FromFile /> : null}
+              <PaperScreen profileId="p1" adult={setup.adult ?? true} />
+            </PaperProvider>
+          ) : (
+            <PaperProvider profileId="p1" device={setup.device}>
+              <YourPages profileId="p1" device={setup.device} />
+              <PaperScreen profileId="p1" adult />
+            </PaperProvider>
+          ),
         )}
       </ApiProvider>,
       setup.language,
@@ -317,7 +351,19 @@ async function renderCamera(setup: Setup = {}) {
   );
   if (setup.camera === undefined)
     await screen.findByText(WORDS[setup.language ?? "en"].text("paper.no-camera"));
-  return { finds, begins, submits, rungs, reads, opens, reports, asks, grownAsks };
+  return {
+    finds,
+    begins,
+    submits,
+    rungs,
+    reads,
+    opens,
+    reports,
+    asks,
+    grownAsks,
+    raises,
+    explainsAsked,
+  };
 }
 
 /** Home's "From a file", as it hands the screen a page's photo. */
@@ -745,7 +791,7 @@ async function closerCard(): Promise<HTMLElement> {
   );
 }
 
-it("says the Check went on to a later model, its track dots, and the verdict once it came", async () => {
+it("says the Check went on to a later model, its track the steps in words, and the verdict once it came", async () => {
   let answer: (a: MessageInitShape<typeof SubmitWorkResponseSchema>) => void = () => {};
   await solving({
     checked: () =>
@@ -760,11 +806,17 @@ it("says the Check went on to a later model, its track dots, and the verdict onc
   const card = await closerCard();
   expect(within(card).getByText("Looking more closely…")).toBeVisible();
   expect(within(card).getByText("The first look wasn’t sure — now a closer one.")).toBeVisible();
-  // The track: three dots, the first done, the second reading, the third to come; no name.
+  // The track: a step a model, the first done, the second reading, the third to come.
   expect(
-    [...card.querySelectorAll<HTMLElement>(".nt-track-dot")].map((dot) => dot.dataset.at),
-  ).toEqual(["done", "now", "ahead"]);
-  expect(card.querySelector(".nt-track-pill")).toBeNull();
+    [...card.querySelectorAll<HTMLElement>(".nt-track-pill")].map((pill) => [
+      pill.textContent,
+      pill.dataset.at,
+    ]),
+  ).toEqual([
+    ["Quick look", "done"],
+    ["Closer look", "now"],
+    ["Closest look", "ahead"],
+  ]);
   expect(card.querySelector(".nt-track")).toHaveAttribute("aria-hidden", "true");
   expect(
     screen.getAllByRole("status").some((each) => each.textContent === "Looking more closely…"),
@@ -783,7 +835,7 @@ it("says the Check went on to a later model, its track dots, and the verdict onc
   expect(document.querySelector(".nt-track")).toBeNull();
 });
 
-it("names the models of the track for an account with the debug mode, as admitted", async () => {
+it("names no model on the track for an account with the debug mode either, two models a quick and a closest look", async () => {
   const check = (model: string) => ({ kind: DebugCallKind.TASK_CHECKING, model: { model } });
   let answer: (a: MessageInitShape<typeof SubmitWorkResponseSchema>) => void = () => {};
   await solving({
@@ -800,17 +852,17 @@ it("names the models of the track for an account with the debug mode, as admitte
       new Promise((resolve) => {
         answer = resolve;
       }),
-    progress: () => ({ going: true, model: 1, models: 3 }),
+    progress: () => ({ going: true, model: 1, models: 2 }),
   });
   writeOn(sheet());
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
-  await closerCard();
-  const pills = [...document.querySelectorAll<HTMLElement>(".nt-track-pill")];
+  const card = await closerCard();
+  const pills = [...card.querySelectorAll<HTMLElement>(".nt-track-pill")];
   expect(pills.map((pill) => [pill.textContent, pill.dataset.at])).toEqual([
-    ["Haiku 5.5", "done"],
-    ["Sonnet 5.5", "now"],
-    ["Opus 5.5", "ahead"],
+    ["Quick look", "done"],
+    ["Closest look", "now"],
   ]);
+  expect(card.textContent).not.toMatch(/Haiku|Sonnet|Opus/);
   answer({ items: [] });
   await waitFor(() => expect(document.querySelector(".nt-track")).toBeNull());
 });
@@ -1133,36 +1185,186 @@ it("shows no bubble for a Check that has no words", async () => {
   expect(tutorPanel().queryByRole("button", { name: "Report a problem" })).toBeNull();
 });
 
-it("brings the rung's words with the wavy line in the open panel, which the paper moved takes away", async () => {
-  const { rungs } = await solving({
+it("brings the rung's words at once with the line marker, whose press opens them with More hint", async () => {
+  const marks = [
+    {
+      kind: MarkKind.LINE_MARKER,
+      place: { case: "cropBox" as const, value: { ymin: 100, xmin: 100, ymax: 300, xmax: 600 } },
+    },
+  ];
+  const { rungs, raises, explainsAsked } = await solving({
     checked: () => notYet(),
-    rung: () => ({
-      rung: 1,
-      words: "Look at the tens.",
-      marks: [
-        {
-          kind: MarkKind.WAVY_LINE,
-          place: { case: "cropBox", value: { ymin: 100, xmin: 100, ymax: 300, xmax: 600 } },
-        },
-      ],
-    }),
+    rung: () => ({ rung: 1, words: "Look at the tens.", marks }),
+    raised: (n) =>
+      n === 0
+        ? { rung: 2, words: "What is 4 tens?", marks }
+        : { rung: 3, words: "Count 10, 20, 30, 40.", marks },
+    explained: () => ({ words: "Say the tens aloud." }),
   });
-  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
   writeOn(sheet());
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
-  expect(await tutorPanel().findByText("Look at the tens.")).toBeVisible();
+  // Asked at once with the panel closed: a rung of the ladder the Check kept, with no work.
+  expect(await screen.findByText("Read: 84 · Tap the yellow marker for a hint")).toBeVisible();
   expect(rungs).toHaveLength(1);
   expect(rungs[0]?.wrongAnswers).toBe(1);
-  // A rung of the ladder the Check kept: no work goes with it.
   expect(rungs[0]?.work).toBeUndefined();
   const kinds = () => sheet().marks?.marks.map((mark) => mark.kind);
-  await waitFor(() => expect(kinds()).toContain("wavy_line"));
+  await waitFor(() => expect(kinds()).toEqual(["line_marker"]));
+  expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+  expect(screen.queryByText("Look at the tens.")).toBeNull();
+  const press = () =>
+    sheet().dispatchEvent(
+      new CustomEvent("markpress", {
+        detail: { mark: 0, rect: { x: 200, y: 300, width: 320, height: 44 } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  press();
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  expect(within(hint).getByText("Look at the tens.")).toBeVisible();
+  // The marker is darker while its pop-over is open.
+  expect(sheet().style.getPropertyValue("--novatrail-canvas-line-marker")).toBe("#ffe066");
+  // From 600 px it hangs under the marker: the one the sheet draws, once it has drawn it, else
+  // where it was pressed.
+  const drawn = sheet().shadowRoot?.querySelector("g.marker")?.getBoundingClientRect();
+  const under = drawn === undefined || drawn.width === 0 ? 344 : drawn.bottom;
+  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(under);
+  await userEvent.click(within(hint).getByRole("button", { name: "Explain differently" }));
+  expect(await within(hint).findByText("Say the tens aloud.")).toBeVisible();
+  expect(within(hint).getByText("In other words ·")).toBeVisible();
+  expect(explainsAsked[0]?.rung).toBeUndefined();
+  expect(within(hint).getByRole("button", { name: "Explain differently" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+  expect(within(second).getByText("What is 4 tens?")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  // A task from paper's rung comes from the Check's ladder: no work goes.
+  expect(raises[0]?.work).toBeUndefined();
+  expect(within(second).getByRole("button", { name: "Explain differently" })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+  await userEvent.click(within(second).getByRole("button", { name: "More hint" }));
+  const last = await screen.findByRole("dialog", { name: "Tutor's hint, hint 3 of 3" });
+  expect(within(last).getByText("Count 10, 20, 30, 40.")).toBeVisible();
+  expect(raises[1]?.rung).toBe(2);
+  // The last rung has no More hint.
+  expect(within(last).queryByRole("button", { name: "More hint" })).toBeNull();
+  await userEvent.click(within(last).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sheet().style.getPropertyValue("--novatrail-canvas-line-marker")).toBe("");
+  // A press again opens it, and Escape closes it.
+  press();
+  await screen.findByRole("dialog", { name: "Tutor's hint, hint 3 of 3" });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   sheet().dispatchEvent(
     new CustomEvent("tracingchange", { detail: { at: [200, 90], hidden: false }, bubbles: true }),
   );
   // The canvas puts its marks away with the paper moved: the verdict's context is gone with them.
   await waitFor(() => expect(sheet().marks).toBeUndefined());
   expect(sheet().tracing).toEqual({ at: [200, 90], hidden: false, scale: 1 });
+});
+
+it("keeps the rung's words of a fallback text in the panel, with no marker", async () => {
+  await solving({
+    checked: () => notYet(),
+    rung: () => ({
+      rung: 1,
+      words: "What do you know here?",
+      outcome: { cause: Cause.AI_FAILURE },
+    }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText("Not yet");
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await tutorPanel().findByText("What do you know here?")).toBeVisible();
+  expect(sheet().marks).toBeUndefined();
+  expect(screen.queryByText(/Tap the yellow marker/)).toBeNull();
+});
+
+for (const named of [true, false])
+  it(`asks the rung again on More hint of a rung no longer the attempt's, ${named ? "named" : "moved by another answer"}, says the last, and offers More hint again after another Check`, async () => {
+    const marks = [
+      {
+        kind: MarkKind.LINE_MARKER,
+        place: { case: "cropBox" as const, value: { ymin: 100, xmin: 100, ymax: 300, xmax: 600 } },
+      },
+    ];
+    const notCurrent = new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+      {
+        desc: RefusalSchema,
+        value: create(RefusalSchema, {
+          cause: Cause.NOT_CURRENT,
+          data: named ? { case: "currentRung", value: 2 } : { case: "wrongAnswers", value: 2 },
+        }),
+      },
+    ]);
+    const { raises } = await solving({
+      checked: () => notYet(),
+      rung: () => ({ rung: 1, words: "Look at the tens.", marks }),
+      hint: () => ({ hint: { case: "rung", value: { rung: 2, words: "What is 4 tens?" } } }),
+      raised: (n) => (n === 0 ? notCurrent : refusal(Cause.NO_MORE_WORDS)),
+    });
+    writeOn(sheet());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByText("Read: 84 · Tap the yellow marker for a hint");
+    sheet().dispatchEvent(
+      new CustomEvent("markpress", {
+        detail: { mark: 0, rect: { x: 200, y: 300, width: 320, height: 44 } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+    await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+    // Another tab raised it: the attempt's rung, read again with no AI.
+    const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+    expect(within(second).getByText("What is 4 tens?")).toBeVisible();
+    await userEvent.click(within(second).getByRole("button", { name: "More hint" }));
+    // The Check's ladder had two rungs: the second was its last.
+    const last = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 2" });
+    expect(within(last).queryByRole("button", { name: "More hint" })).toBeNull();
+    expect(raises.map((each) => each.rung)).toEqual([1, 2]);
+    // Another Check brings another ladder, whose length is not yet known.
+    await userEvent.keyboard("{Escape}");
+    writeOn(sheet());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByText("Read: 84 · Tap the yellow marker for a hint");
+    sheet().dispatchEvent(
+      new CustomEvent("markpress", {
+        detail: { mark: 0, rect: { x: 200, y: 300, width: 320, height: 44 } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    const again = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+    expect(within(again).getByRole("button", { name: "More hint" })).toBeVisible();
+  });
+
+it("keeps the rung's words in the panel under Questions only, with More hint beside them", async () => {
+  const { rungs, raises } = await solving({
+    questionsOnly: true,
+    checked: () => notYet(),
+    rung: () => ({ rung: 1, words: "Look at the tens." }),
+    raised: () => ({ rung: 2, words: "What is 4 tens?" }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText("Read: 84");
+  // The closed panel asks nothing; Ask opens it and asks the words.
+  expect(rungs).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await tutorPanel().findByText("Look at the tens.")).toBeVisible();
+  await userEvent.click(tutorPanel().getByRole("button", { name: "More hint" }));
+  expect(await tutorPanel().findByText("What is 4 tens?")).toBeVisible();
+  expect(raises[0]?.rung).toBe(1);
+  expect(sheet().marks).toBeUndefined();
 });
 
 it("words the rung anew once by Explain differently, and says when there are no other words", async () => {
@@ -1218,6 +1420,7 @@ it("asks Explain differently again after a failure, and spends it on a refusal t
 
 it("asks the rung's words the closed panel left by Hint, and says nothing of a rung with none", async () => {
   const { rungs } = await solving({
+    questionsOnly: true,
     checked: (n) => notYet(n + 1),
     rung: (n) => {
       if (n === 0) return { rung: 1, words: "Look at the tens.", outcome: { cause: Cause.QUOTA } };

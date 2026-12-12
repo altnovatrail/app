@@ -1,6 +1,6 @@
 // The debug mode, for an account with api's debug right: which models serve the calls of a task
 // from paper, and what every call of a model made for the account returned and what it cost,
-// wherever it was made — a task from paper, a task of a module, an essay, the tutor's words,
+// wherever it was made — a task from paper, a task of a module, the tutor's words,
 // grown-up mode —, so that the session's total is all it spent. app loads this module
 // only once api's `GetDebug` answered (gate.ts). The choice is api's; the calls taken from api and
 // the sum since the session began are the tab's memory alone, and go at a reload or with the
@@ -311,8 +311,6 @@ export function callName(kind: DebugCallKind): string {
   switch (kind) {
     case DebugCallKind.WORK_READING:
       return "Reading";
-    case DebugCallKind.ESSAY_ASSESSMENT:
-      return "Essay assessment";
     case DebugCallKind.TASK_FINDING:
       return "Find tasks";
     case DebugCallKind.STATEMENT_READING:

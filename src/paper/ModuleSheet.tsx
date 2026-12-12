@@ -8,13 +8,12 @@
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
 // leads Back to the map, and one chosen toward the goal for the tutor has the words of its area,
-// "To the goal · Logic and reasoning". An essay, a task
-// with a rubric, is one too, on a lined sheet, its submissions' contexts kept as any Check's.
+// "To the goal · Logic and reasoning".
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { HistoryChangeEvent, HistoryEvent } from "@altnovatrail/spec/canvas";
+import type { HistoryChangeEvent, HistoryEvent, Widget } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
@@ -36,11 +35,11 @@ import { SkillPill } from "../subjects/SkillPick.tsx";
 import { useModules } from "../subjects/useModules.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { rowFrame } from "./module.ts";
-import { answerOptionsOf, judgedOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
+import { answerOptionsOf, judgedOf, shownOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
 import { SheetLoading } from "./PaperScreen.tsx";
 import type { PageTask } from "./page.ts";
 import { Solve } from "./Solve.tsx";
-import type { BegunTask } from "./solve.ts";
+import type { BegunTask, LastTry } from "./solve.ts";
 import { statementPictureOf } from "./statement.ts";
 
 /** What the screen read of the attempt the sheet opens. */
@@ -60,10 +59,25 @@ export interface Opened {
   readonly answers: readonly ItemVerdict[];
   /** Its wrong answers, as api counts them. */
   readonly wrongAnswers: number;
-  /** Of an essay: how many submissions api counts. */
-  readonly essay?: { readonly submissions: number };
+  /** Its last answer, once a wrong option was tapped: the options left and the one taken out. */
+  readonly lastAnswer?: LastTry;
   /** How it began, where this device began it. */
   readonly origin?: AttemptOrigin;
+  /** The widget of a task on a widget, served from the widgets' domain, and whether it takes the pointers. */
+  readonly widget?: { readonly widget: Widget; readonly active: boolean };
+}
+
+/**
+ * A task of a lesson's stage of practice: Back leads to the lesson, the pill says which task of the
+ * stage it is, and once it is solved Next goes on with the lesson, not to the engine's next task.
+ */
+export interface LessonSide {
+  readonly onBack: () => void;
+  readonly onNext: () => void;
+  readonly pill: ReactNode;
+  /** The lesson's title, and its heading in the top bar. */
+  readonly title: string;
+  readonly heading: ReactNode;
 }
 
 /** The one task of the sheet, by the key the screen of solving knows it by. */
@@ -79,6 +93,7 @@ export function ModuleSheet({
   device,
   opened,
   onAttempt,
+  lesson,
 }: {
   readonly profileId: string;
   readonly attemptId: string;
@@ -87,6 +102,8 @@ export function ModuleSheet({
   readonly opened: Opened;
   /** The learner's open attempt changed: one begun anew on this sheet, `inPlace`, stays on it. */
   readonly onAttempt: (attemptId: string | undefined, inPlace?: true) => void;
+  /** The lesson whose task it is, if it is one. */
+  readonly lesson?: LessonSide | undefined;
 }) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -117,6 +134,9 @@ export function ModuleSheet({
   // The attempt the history goes to: the latest, also while React has not drawn it yet.
   const current = useRef(attemptId);
   const renewKey = useRef<string | undefined>(undefined);
+  // The package's files, for the pictures of the techniques a hint shows: one function for the
+  // package, so that a picture is not read again on every drawing.
+  const media = useMemo(() => files.media(opened.digest), [files, opened.digest]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
@@ -135,7 +155,8 @@ export function ModuleSheet({
             crop,
             history: opened.history,
             wrongAnswers: opened.wrongAnswers,
-            ...judgedOf(options, opened.answers),
+            ...(opened.lastAnswer === undefined ? {} : { lastAnswer: opened.lastAnswer }),
+            ...judgedOf(shownOf(options, opened.lastAnswer), opened.answers),
           },
         ]);
       })
@@ -219,7 +240,10 @@ export function ModuleSheet({
     [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
   );
 
-  /** Solved: the attempt is over, its work off the device and on the server while the storage is on. */
+  /**
+   * Solved, or its answers used up: the attempt is over, its work off the device and on the server
+   * while the storage is on.
+   */
   const solved = useCallback(
     (comes: Next | undefined) => {
       if (comes?.next.case === "choice") setNext(comes.next.value);
@@ -324,23 +348,31 @@ export function ModuleSheet({
       begun={begun}
       onKeep={keep}
       onRenew={renew}
-      onHome={() => navigate(origin?.map === true ? COGNITIVE_MAP : HOME)}
+      onHome={lesson?.onBack ?? (() => navigate(origin?.map === true ? COGNITIVE_MAP : HOME))}
       onHistory={onHistory}
       module={{
         task,
-        ...(origin?.map === true ? { back: "map" as const } : {}),
+        ...(lesson !== undefined
+          ? { back: "lesson" as const, nextCaption: "lesson.next" as const }
+          : origin?.map === true
+            ? { back: "map" as const }
+            : {}),
+        ...(opened.widget === undefined ? {} : { widget: opened.widget }),
         ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
         language: manifest?.languages.explanation,
         catalog: opened.catalog,
+        media,
         statementWidth: opened.statementWidth,
-        pill: <SkillPill card={card} onTaskSkill={onTaskSkill} />,
-        essay: opened.essay,
+        pill: lesson?.pill ?? <SkillPill card={card} onTaskSkill={onTaskSkill} />,
+        ...(lesson === undefined
+          ? {}
+          : { lessonHead: { title: lesson.title, heading: lesson.heading } }),
         onSolved: solved,
-        onNext,
-        nexting,
-        nextNote,
+        onNext: lesson?.onNext ?? onNext,
+        nexting: lesson === undefined && nexting,
+        nextNote: lesson === undefined ? nextNote : undefined,
       }}
     />
   );

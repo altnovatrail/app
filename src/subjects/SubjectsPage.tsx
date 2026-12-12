@@ -153,7 +153,7 @@ function Progress({ card }: { readonly card: ModuleCard }) {
   const verdicts = judged(counts);
   const parts =
     verdicts === 0
-      ? [words.text("subjects.rubric", { count: counts["feedback-by-criteria"] })]
+      ? []
       : [
           words.text("subjects.mastered", masteredOf(counts)),
           ...(counts["in-progress"] > 0
@@ -193,7 +193,7 @@ function Card({
     <li className="nt-card nt-module nt-catalog-card">
       <article aria-labelledby={id}>
         <div className="nt-module-head">
-          <ModuleTile moduleId={card.moduleId} title={card.title} />
+          <ModuleTile moduleId={card.moduleId} title={card.title} icon={card.icon} />
           <div className="nt-catalog-name">
             <div className="nt-subject-name" ref={nameRow}>
               <h3 id={id} {...lang}>
@@ -313,7 +313,7 @@ function CourseItem({
     <li className="nt-card nt-course">
       <article aria-labelledby={id}>
         <div className="nt-course-head">
-          <ModuleTile moduleId={course.courseId} title={course.title} />
+          <ModuleTile moduleId={course.courseId} title={course.title} icon={course.icon} />
           <div className="nt-course-words">
             <div className="nt-course-name" ref={nameRow}>
               <h3 id={id} lang={course.language}>

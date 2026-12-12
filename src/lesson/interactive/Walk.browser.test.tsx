@@ -1,0 +1,440 @@
+// The player of a lesson that goes by stages, in the browser with the canvas element itself, on the
+// synthetic lesson on signs: its stages under the title and their pop-over, a step the widget would
+// serve while no widgets' domain is set, a step's marks on its words judged — the trap on the
+// step's chip, Hint's question once, Correct — and its words kept as it moves on, a task of the
+// stage of practice begun for its segment, a fork's options with their words, the technique's card,
+// "lesson done" and the end over the whole screen, with no sheet and no panel — with api on connect-es's
+// router and the storage on the device's memory.
+import "@altnovatrail/canvas";
+import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { CanvasElement, MarksVerdict } from "@altnovatrail/spec/canvas";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { inLanguage } from "../../test/language.tsx";
+import { SIGNS } from "../../test/lesson.ts";
+import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
+
+beforeEach(async () => {
+  await page.viewport(1194, 834);
+});
+
+async function renderWalk(setup: WalkSetup = {}) {
+  const fixture = walkFixture(setup);
+  render(inLanguage(fixture.element));
+  await fixture.ready;
+  return fixture;
+}
+
+const canvas = () => document.querySelector("novatrail-canvas") as CanvasElement | null;
+const panel = () => within(screen.getByRole("complementary", { name: "Tutor" }));
+const primary = (name: string | RegExp) => panel().findByRole("button", { name });
+
+/** A stage opened from the pop-over behind the line under the lesson's title. */
+async function stage(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
+  const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
+  await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d? ?${name}`) }));
+}
+
+/** The canvas of a step whose picture is laid, its marks judged as `verdict` says. */
+async function judged(verdict: MarksVerdict) {
+  await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+  const element = canvas() as CanvasElement;
+  return vi.spyOn(element, "checkMarks").mockReturnValue(verdict);
+}
+
+describe("a lesson that goes by stages", () => {
+  it("leads through Riddle and Key: a step the widget would serve, marks on the words, Hint once", async () => {
+    const { kept } = await renderWalk();
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(
+      screen.getByRole("button", { name: "The stages of the lesson: now Riddle" }),
+    ).toHaveTextContent("Riddle · 1 of 6");
+    // No widgets' domain: the guess waits on the widget, which cannot come, and the way goes on.
+    expect(
+      await panel().findByText("The cards didn’t load. Go on to the next step."),
+    ).toBeVisible();
+    expect(panel().getByText(/These are Bips, and these are not/)).toHaveAttribute("lang", "en");
+    expect(panel().getByText(/leads the lesson · Riddle/)).toBeVisible();
+    await userEvent.click(await primary("Next"));
+
+    // Key, step 1 of 4, Notice: its marks are on the question's words, which canvas reads alone.
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    expect(panel().getByText("Notice")).toBeVisible();
+    const paper = await waitFor(() => {
+      const laid = canvas()?.paper;
+      expect(laid?.words?.map((word) => word.id)).toEqual(["horns", "no-hat"]);
+      return laid;
+    });
+    expect(paper?.source).toBe("lesson");
+    const marks = await judged({ verdict: "empty" });
+    await userEvent.click(await primary("Check"));
+    expect(marks).toHaveBeenCalledWith(SIGNS.segments[0]?.interactive?.walkthrough.steps[1]?.marks);
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    marks.mockReturnValue({
+      verdict: "not_yet",
+      text: "Read again what it says about the hat.",
+      trap: true,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
+    // Hint gives the step's question once.
+    await userEvent.click(await primary("Hint"));
+    expect(
+      panel().getByText("What must the creature have? And what must it not have?"),
+    ).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Hint" })).toBeNull();
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().getByText(/Two signs to check on every card/)).toBeVisible();
+    expect(panel().getByText("Notice")).toBeVisible();
+    // Step 1 is drawn: no tap puts a mark on a card.
+    expect((canvas() as CanvasElement).tapMark).toBeUndefined();
+    expect((canvas() as CanvasElement).tapOn).toBeUndefined();
+    // Moving on keeps the words the step expects marked under the marker, and takes its strokes on
+    // words off, before the next step is laid; an element that cannot keep them stops nothing.
+    const keep = vi.spyOn(canvas() as CanvasElement, "keepStep").mockImplementation(() => {
+      throw new TypeError("no step of a lesson");
+    });
+    await userEvent.click(await primary("Next step"));
+    expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    // Step 2 sifts the cards by taps, its group's cards alone.
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["cards"]);
+    // Its marks are on the cards: without the widget the step goes on.
+    expect(
+      await panel().findByText("The cards didn’t load. Go on to the next step."),
+    ).toBeVisible();
+    await waitFor(async () => expect((await kept())?.walk).toEqual({ stop: 2 }));
+    // Step 4 fills the table in by taps, ✓ and then ✗ in a cell.
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 3 of 4")).toBeVisible();
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 4 of 4")).toBeVisible();
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["col:horns", "col:no-hat"]);
+  });
+
+  it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
+    // A stage after the one reached is shut: the walk opens at the first task of practice.
+    const first = await renderWalk({ kept: 6 });
+    await waitFor(() => expect(first.begun).toHaveLength(1));
+    expect(first.begun[0]?.start).toEqual({
+      case: "segment",
+      value: expect.objectContaining({ lessonRunId: "r1", segment: 2 }),
+    });
+    await waitFor(() => expect(first.asked).toContain("attempt a1"));
+  });
+
+  it("shows the window of a task's opening while a task of practice begins, and ends it as the begin fails", async () => {
+    let answer = () => {};
+    const { begun } = await renderWalk({
+      beginTwice: true,
+      beginAfter: new Promise((settle) => {
+        answer = settle;
+      }),
+      kept: 7,
+      open: undefined,
+    });
+    await waitFor(() => expect(begun).toHaveLength(1));
+    // The begin unanswered: after 0.3 s the window with its words, never a blank.
+    await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
+    expect(
+      screen.getByText("Getting the task ready…", { selector: '[role="status"]' }),
+    ).toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  });
+
+  it("finds the attempt api has open where a begin is refused as one already there", async () => {
+    const { asked, begun } = await renderWalk({
+      beginTwice: true,
+      kept: 7,
+      open: undefined,
+    });
+    await waitFor(() => expect(begun).toHaveLength(1));
+    expect(begun[0]?.start.value).toEqual(expect.objectContaining({ segment: 3 }));
+    // The run names no open attempt of this segment: the refusal stands, with a retry.
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+    expect(asked.filter((each) => each === "run r1").length).toBeGreaterThanOrEqual(2);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(begun).toHaveLength(2));
+  });
+
+  it("opens at the task the run has open, which it takes without a begin", async () => {
+    const { asked, begun } = await renderWalk({ open: { attemptId: "a7", segment: 4 } });
+    await waitFor(() => expect(asked).toContain("attempt a7"));
+    expect(begun).toEqual([]);
+  });
+
+  it("ends with the Box: a fork's words, the technique's card, lesson done and the end", async () => {
+    const { asked, endedRuns } = await renderWalk({ ended: [2, 3, 4, 5], kept: 11 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    // The Box sifts the cards by taps, as Key does: those under A to E, never the Bips over them.
+    await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
+    expect((canvas() as CanvasElement).tapOn).toEqual(["choices"]);
+    // The Box's marks are on the cards: on without the widget.
+    await userEvent.click(await primary("Next"));
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const putIn = await primary("Put it in the box");
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
+    expect(panel().getByText("Bips come in every colour. What do all three have?")).toBeVisible();
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(
+      choices.getByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
+    );
+    expect(putIn).toHaveAttribute("aria-disabled", "false");
+    await userEvent.click(putIn);
+
+    // The technique's card, in place of the sheet.
+    expect(await screen.findByRole("heading", { level: 2, name: "Tick them off" })).toBeVisible();
+    expect(screen.getByText("New technique")).toBeVisible();
+    expect(screen.getByText("3 in your box now")).toBeVisible();
+    expect(screen.getByText("When it helps")).toBeVisible();
+    expect(panel().getByText("A new technique for your box: Tick them off.")).toBeVisible();
+    await userEvent.click(await primary("Next"));
+
+    // Lesson done, and the end over the whole screen: no sheet, no tutor's panel, and neither
+    // Techniques nor For the grown-up.
+    expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
+    expect(asked).toContain("lesson done");
+    expect(endedRuns).toEqual(["r1"]);
+    expect(
+      screen.getByRole("button", { name: "The stages of the lesson: now its end" }),
+    ).toHaveTextContent("Lesson complete · 6 of 6");
+    const end = within(document.querySelector<HTMLElement>(".nt-walk-end") as HTMLElement);
+    expect(end.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Riddle",
+      "Key",
+      "Fork",
+      "On your own",
+      "Recognize",
+      "Box",
+    ]);
+    expect(end.getByText("Tick them off")).toHaveAttribute("lang", "en");
+    expect(end.getByText("In your box of techniques")).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+    expect(document.querySelector("novatrail-canvas")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Techniques" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "For the grown-up" })).toBeNull();
+    // The bar is dark glass, white on it; the stages' pop-over inside it keeps its dark words.
+    const bar = screen.getByRole("button", { name: /^The stages of the lesson/ });
+    await waitFor(() => expect(getComputedStyle(bar).color).toBe("rgb(100, 168, 255)"));
+    await userEvent.click(bar);
+    const stagesPop = await screen.findByRole("dialog", { name: "The stages of the lesson" });
+    expect(getComputedStyle(stagesPop).color).toBe("rgb(29, 29, 31)");
+    await userEvent.keyboard("{Escape}");
+    window.location.hash = "#/lesson";
+    await userEvent.click(end.getByRole("button", { name: "Back to Home" }));
+    expect(window.location.hash).toBe("#/home");
+    window.location.hash = "";
+  });
+
+  it("ends as any lesson where api ended the run otherwise than passed", async () => {
+    const { asked, endedRuns } = await renderWalk({
+      ended: [2, 3, 4, 5],
+      kept: 12,
+      over: RunEndReason.ABANDONED,
+    });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    await userEvent.click(await primary("Next"));
+    expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
+    expect(asked).toContain("lesson done");
+    expect(endedRuns).toEqual(["r1"]);
+    expect(screen.queryByRole("heading", { level: 2, name: "Lesson complete" })).toBeNull();
+  });
+
+  it("takes the learner to a task not ended where lesson done is refused", async () => {
+    const { asked, begun } = await renderWalk({
+      ended: [2, 3, 4, 5],
+      taskLeft: [2, 3, 5],
+      kept: 12,
+    });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    await userEvent.click(await primary("Next"));
+    // Task 3 of the stage, the segment 4, is still to do: its attempt begins.
+    await waitFor(() => expect(asked).toContain("lesson done"));
+    await waitFor(() =>
+      expect(begun.at(-1)?.start.value).toEqual(expect.objectContaining({ segment: 4 })),
+    );
+  });
+
+  it("reads the run again where lesson done is refused naming no task, and says so where none is left", async () => {
+    const { asked } = await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    const before = asked.filter((each) => each === "run r1").length;
+    await userEvent.click(await primary("Next"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(asked.filter((each) => each === "run r1").length).toBe(before + 1);
+    expect(screen.queryByRole("heading", { level: 2, name: "Lesson complete" })).toBeNull();
+  });
+
+  it.each(["gone", "down"] as const)(
+    "ends as any lesson where the run read again after a refusal is %s, else says it failed",
+    async (reread) => {
+      await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, reread, kept: 12 });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      const choices = within(await panel().findByRole("group", { name: "Choose" }));
+      await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+      await userEvent.click(await primary("Put it in the box"));
+      await userEvent.click(await primary("Next"));
+      if (reread === "gone") {
+        expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
+      } else expect(await screen.findByRole("alert")).toBeVisible();
+    },
+  );
+
+  it("keeps this lesson's technique alone in the box where the module's lessons cannot be read", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], lessonsDown: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    expect(await screen.findByText("1 in your box now")).toBeVisible();
+  });
+
+  it("ends without the technique's card where the package's catalogs cannot be read", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], noCatalogs: true, kept: 12 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+    await userEvent.click(await primary("Put it in the box"));
+    expect(screen.queryByText("New technique")).toBeNull();
+    await userEvent.click(await primary("Next"));
+    expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Techniques" })).toBeNull();
+  });
+
+  it("keeps a stage's strokes for its return, and waits where the widget cannot yet judge", async () => {
+    await renderWalk({ kept: 1 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    canvas()?.dispatchEvent(new Event("historychange"));
+    const element = canvas() as CanvasElement;
+    const marks = vi.spyOn(element, "checkMarks").mockImplementation(() => {
+      throw new Error("not ready");
+    });
+    await userEvent.click(await primary("Check"));
+    expect(marks).toHaveBeenCalled();
+    expect(panel().queryByText("Not yet")).toBeNull();
+    expect(panel().queryByText("Correct")).toBeNull();
+    await stage("Riddle");
+    await stage("Key");
+    await waitFor(() => expect(Array.isArray(canvas()?.history)).toBe(true));
+  });
+});
+
+/** The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` a handle that shows. */
+const CARDS = {
+  "widgets/cards.bundle.json": JSON.stringify({
+    kind: "cards",
+    kind_version: "1.2",
+    protocol: "1.2",
+    digest: `sha256:${"4".repeat(64)}`,
+    script: `sha256-${"A".repeat(43)}=`,
+    style: `sha256-${"B".repeat(43)}=`,
+  }),
+  "widgets/cards.handles.json": JSON.stringify({ handles: [{ name: "highlight", class: "show" }] }),
+};
+
+/** The widget told the player a state, as the learner left it or as the host set it. */
+function told(chosen: readonly string[], by: "learner" | "host" = "learner") {
+  canvas()?.dispatchEvent(
+    new CustomEvent("widgetstate", { detail: { version: 1, state: { chosen }, event: { by } } }),
+  );
+}
+
+describe("a lesson that goes by stages, with a widgets' domain", () => {
+  it("lays the cards of a task of the stage of practice, seeded by its attempt where api drew none", async () => {
+    const { asked } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      task: "",
+      files: CARDS,
+    });
+    await waitFor(() => expect(asked).toContain("attempt a7"));
+    await waitFor(() => expect(canvas()?.widget?.seed).toMatch(/^\d+$/));
+    expect(canvas()?.widget?.src).toContain("/device/widgets/cards.html");
+  });
+
+  it("seeds the cards of a task of the stage of practice by api's seed", async () => {
+    await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42", files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+  });
+
+  it("lays a task of the stage of practice without its cards where their files do not load", async () => {
+    const { asked } = await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42" });
+    await waitFor(() => expect(asked).toContain("attempt a7"));
+    await waitFor(() => expect(canvas()?.paper).toBeDefined());
+    expect(canvas()?.widget).toBeUndefined();
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:1");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("lays the widget under the paper: a pick kept, Hint shown on it, a state judged, and on past its failure", async () => {
+    // The tasks ended, the walk opens at Recognize; a stage after the one reached is shut.
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    // Recognize: the widget's state judged by the step's check, its wrong state's words, then Correct.
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(
+      panel().getByText("That one counts one kind of thing — it is Counting in a picture."),
+    ).toBeVisible();
+    told(["th1"]);
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().getByText(/Several signs at once/)).toBeVisible();
+
+    // Riddle, a stage passed, opens again: its step waits on the widget, given its bundle on the
+    // widgets' domain.
+    await stage("Riddle");
+    await waitFor(() =>
+      expect(canvas()?.widget?.src).toMatch(
+        /^http:\/\/127\.0\.0\.1:1\/.*\/device\/widgets\/cards\.html$/,
+      ),
+    );
+    expect(canvas()?.widgetActive).toBe(true);
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "true");
+    // A state the host set is no pick; the learner's is kept, with no score.
+    told(["c"], "host");
+    expect(panel().queryByText("Kept")).toBeNull();
+    told(["c"]);
+    expect(await panel().findByText("Kept")).toBeVisible();
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");
+    told([]);
+    await waitFor(() => expect(panel().queryByText("Kept")).toBeNull());
+    // Hint calls the step's handle on the widget, where its kind lets it show.
+    const shown = vi
+      .spyOn(canvas() as CanvasElement, "showHint")
+      .mockResolvedValue({ outcome: "done", version: 1 });
+    await userEvent.click(await primary("Hint"));
+    expect(shown).toHaveBeenCalledWith({ handle: "highlight", arguments: { parts: ["bips"] } });
+
+    // The widget failed: a step that waits on it says so, and the way goes on.
+    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { reason: "timeout" } }));
+    expect(
+      await panel().findByText("The cards didn’t load. Go on to the next step."),
+    ).toBeVisible();
+  });
+});

@@ -47,9 +47,7 @@ export function coursePageOf(card: CourseCard, words: Words, language: Language)
       ? undefined
       : kind === "sheet"
         ? words.text("home.sheet")
-        : kind === "rubric"
-          ? words.text("skill-state.feedback-by-criteria")
-          : words.text(kind === "sequential" ? "home.sequential" : "home.adaptive");
+        : words.text(kind === "sequential" ? "home.sequential" : "home.adaptive");
   const line = [
     subjectOf(course.subject, words),
     span,

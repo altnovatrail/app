@@ -52,23 +52,34 @@ function viewsOf(
 
 describe("the cards of modules", () => {
   it("name a module by its current manifest, in its explanation language", async () => {
-    const views = viewsOf({ [D1]: manifest("Olympiad maths") });
-    expect(await cardOf(views, { moduleId: "novatrail/olympiad-math", packageDigest: D1 })).toEqual(
-      {
-        moduleId: "novatrail/olympiad-math",
-        digest: D1,
-        title: "Olympiad maths",
-        language: "en",
-        about: {
-          subject: "mathematics",
-          ageCategories: ["under_13"],
-          grades: [],
-          version: "1.0.0",
-          authors: ["The NovaTrail authors"],
-          license: "Apache-2.0",
-        },
+    const views = viewsOf({ [D1]: manifest("Number puzzles") });
+    expect(await cardOf(views, { moduleId: "example/number-puzzles", packageDigest: D1 })).toEqual({
+      moduleId: "example/number-puzzles",
+      digest: D1,
+      title: "Number puzzles",
+      language: "en",
+      about: {
+        subject: "mathematics",
+        ageCategories: ["under_13"],
+        grades: [],
+        version: "1.0.0",
+        authors: ["The NovaTrail authors"],
+        license: "Apache-2.0",
       },
+    });
+  });
+
+  it("carry the icon the manifest names, current or kept", async () => {
+    const icon = { glyph: "die", colour: "orange" } as const;
+    const views = viewsOf(
+      { [D1]: { ...manifest("Grade 2"), icon } },
+      { "m/kept": { ...manifest("Kept"), icon } },
     );
+    expect((await cardOf(views, { moduleId: "m/two", packageDigest: D1 })).icon).toEqual(icon);
+    expect((await cardOf(views, { moduleId: "m/kept", packageDigest: "" })).icon).toEqual(icon);
+    expect(
+      await cardOf(viewsOf({ [D1]: manifest("Plain") }), { moduleId: "m/p", packageDigest: D1 }),
+    ).not.toHaveProperty("icon");
   });
 
   it("stand without the manifest's facts where it lacks the ones they need", async () => {
@@ -190,7 +201,7 @@ describe('the mark "in order"', () => {
 });
 
 describe("a module's skills on its card of Subjects", () => {
-  const skill = (title: string, assessability: "verdict" | "rubric" | "none" = "verdict") =>
+  const skill = (title: string, assessability: "verdict" | "none" = "verdict") =>
     ({ title, assessability }) as open.Skill;
 
   it("go by tier from the first, each tier named where the graph names it, its skills by title", () => {
@@ -206,19 +217,7 @@ describe("a module's skills on its card of Subjects", () => {
         { skills: ["Delta"] },
       ],
       count: 4,
-      rubric: false,
     });
-  });
-
-  it("are by a rubric only where no skill has a verdict and one has a rubric", () => {
-    const of = (...kinds: ("verdict" | "rubric" | "none")[]) =>
-      skillListOf(
-        { skills: Object.fromEntries(kinds.map((kind, i) => [`s${i}`, skill(`S${i}`, kind)])) },
-        {},
-      ).rubric;
-    expect(of("rubric", "none")).toBe(true);
-    expect(of("rubric", "verdict")).toBe(false);
-    expect(of("none")).toBe(false);
   });
 
   it("come with the mark from the graph, and are none for a graph that cannot be had", async () => {
@@ -231,7 +230,7 @@ describe("a module's skills on its card of Subjects", () => {
     } as unknown as OpenViews;
     expect(await graphFactsOf(views, D1)).toEqual({
       sequential: false,
-      skillList: { tiers: [{ tier: 1, skills: ["A"] }], count: 1, rubric: false },
+      skillList: { tiers: [{ tier: 1, skills: ["A"] }], count: 1 },
     });
     expect(await graphFactsOf(views, D2)).toEqual({ sequential: false });
     expect(await graphFactsOf(views, `sha256:${"3".repeat(64)}`)).toEqual({ sequential: false });

@@ -284,14 +284,14 @@ describe("the repeat", () => {
     expect(grown.sleeps).toEqual(Array(GROWN_UP_TIMEOUT_MS / 3000).fill(3000));
     const other = harness(({ service }) =>
       service(AttemptService, {
-        submitEssay() {
+        explainDifferently() {
           const error = refused(Code.Aborted, { cause: Cause.STILL_GOING });
           error.metadata.set("Retry-After", "3");
           throw error;
         },
       }),
     );
-    await failureOf(other.api.attempt.submitEssay({ idempotencyKey: "k" }));
+    await failureOf(other.api.attempt.explainDifferently({ idempotencyKey: "k" }));
     expect(other.sleeps).toEqual(Array(STILL_GOING_MS / 3000).fill(3000));
     const plain = harness(({ service }) =>
       service(AttemptService, {

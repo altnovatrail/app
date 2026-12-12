@@ -1,11 +1,8 @@
 // How far a Check of a task from paper still going has got: api's GetCheckProgress, asked a few
 // seconds after the work is sent and every few seconds after, while SubmitWork goes. Once the
 // Check has gone on to a later model the card says the work is being read more closely, with the
-// track of the models: dots for everyone, and the models' names only for an account with the right
-// of the debug mode, from the list GetDebug gives, which no other account has.
+// track of its steps.
 import type { GetCheckProgressResponse } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import { DebugCallKind } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
-import * as gate from "../debug/gate.ts";
 
 /** The first question of the progress after the work is sent, ms: a Check its first model does
  * answers before it. */
@@ -69,32 +66,4 @@ export function watchProgress(
     stopped = true;
     timers.clear(timer);
   };
-}
-
-/**
- * The names of the models of the Check, in the order they are asked, for an account with the
- * debug mode whose Check goes by the list as admitted, as many as api counts; none otherwise, and
- * the track has dots. On a narrow screen a name drops its version: "Haiku" of "Haiku 5.5".
- */
-export async function trackNames(
-  models: number,
-  narrow: boolean,
-): Promise<readonly string[] | undefined> {
-  if (gate.snapshot().status !== "on") return undefined;
-  const debug = await import("../debug/debug.ts");
-  const state = debug.snapshot();
-  if (state.status !== "on" || state.first !== undefined) return undefined;
-  const names = state.admitted.flatMap((a) =>
-    a.kind === DebugCallKind.TASK_CHECKING && a.model !== undefined
-      ? [debug.modelName(state.models, a.model.model)]
-      : [],
-  );
-  if (names.length !== models) return undefined;
-  return narrow ? names.map(withoutVersion) : names;
-}
-
-/** "Haiku" of "Haiku 5.5"; a name whose last word is not a version stays whole. */
-function withoutVersion(name: string): string {
-  const at = name.lastIndexOf(" ");
-  return at > 0 && /^[\d.]+$/.test(name.slice(at + 1)) ? name.slice(0, at).trimEnd() : name;
 }

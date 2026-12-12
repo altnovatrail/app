@@ -25,7 +25,7 @@ describe("motion", () => {
     expect(getComputedStyle(spin).animationName).toBe("nt-spin");
     const sign = container.querySelector(".nt-card-sign") as HTMLElement;
     expect(getComputedStyle(sign).animationName).toBe("nt-ring");
-    const now = container.querySelector('.nt-track-dot[data-at="now"]') as HTMLElement;
+    const now = container.querySelector('.nt-track-pill[data-at="now"]') as HTMLElement;
     expect(getComputedStyle(now).animationName).toBe("nt-step-in, nt-ring");
   });
 });

@@ -61,7 +61,7 @@ import { CatalogScreen, SubjectsPage } from "./SubjectsPage.tsx";
 
 beforeEach(restPointer);
 
-const MATH = "novatrail/olympiad-math";
+const MATH = "example/number-puzzles";
 const PHYSICS = "novatrail/physics";
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
@@ -81,7 +81,7 @@ const [G1, G2, G3] = [3, 4, 5].map((n) => `sha256:${String(n).repeat(64)}`) as [
 const COURSE = {
   courseId: COURSE_ID,
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -91,13 +91,20 @@ const COURSE = {
 
 const LEARNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
 
-function manifest(id: string, title: string, explanation: string, tagline?: string) {
+function manifest(
+  id: string,
+  title: string,
+  explanation: string,
+  tagline?: string,
+  icon?: { glyph: string; colour: string },
+) {
   const json = {
     module_format_version: "0.6",
     id,
     version: "1.0.0",
     title,
     ...(tagline === undefined ? {} : { tagline }),
+    ...(icon === undefined ? {} : { icon }),
     subject: "mathematics",
     audience: { age_categories: ["under_13"], grades: [1, 2, 3, 4, 5, 6] },
     languages: { explanation },
@@ -108,11 +115,14 @@ function manifest(id: string, title: string, explanation: string, tagline?: stri
 }
 
 const MANIFESTS: Readonly<Record<string, ReturnType<typeof manifest>>> = {
-  [D1]: manifest(MATH, "Olympiad maths", "en"),
+  [D1]: manifest(MATH, "Number puzzles", "en"),
   [D2]: manifest(PHYSICS, "Физика", "ru"),
-  [G1]: manifest(GRADES[0], "Olympiad tasks, grade 1", "en"),
-  [G2]: manifest(GRADES[1], "Olympiad tasks, grade 2", "en", "Even and odd, and simple logic"),
-  [G3]: manifest(GRADES[2], "Olympiad tasks, grade 3", "en"),
+  [G1]: manifest(GRADES[0], "Olympiad Maths, grade 1", "en"),
+  [G2]: manifest(GRADES[1], "Olympiad Maths, grade 2", "en", "Even and odd, and simple logic", {
+    glyph: "die",
+    colour: "orange",
+  }),
+  [G3]: manifest(GRADES[2], "Olympiad Maths, grade 3", "en"),
 };
 
 function refused(code: Code, cause: Cause): ConnectError {
@@ -401,12 +411,12 @@ describe("Home", () => {
       openIn: D1,
       choose,
     });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     await waitFor(() => expect(asked).toContain("attempt a1"));
     // The module of the attempt is read from its manifest: a frame or two after its answer.
     for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
     await userEvent.click(
-      math.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      math.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     await waitFor(() => expect(window.location.hash).toBe("#/task"));
     window.location.hash = "";
@@ -437,10 +447,10 @@ describe("Home", () => {
       openAnswer: () => read(),
       choose,
     });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     const solve = async () =>
       userEvent.click(
-        await math.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+        await math.findByRole("button", { name: "Solve", description: "Number puzzles" }),
       );
     await waitFor(() => expect(asked).toContain("attempt a1"));
     // Pressed before api has said whose the attempt is: the press waits, and closes nothing.
@@ -468,16 +478,16 @@ describe("Home", () => {
       openAnswer: () => read(),
       choose,
     });
-    const again = await card("Olympiad maths");
+    const again = await card("Number puzzles");
     await waitFor(() => expect(failed.asked).toContain("attempt a2"));
     await userEvent.click(
-      await again.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      await again.findByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     expect(await again.findByRole("alert")).toBeVisible();
     expect(choose).not.toHaveBeenCalled();
     read = () => {};
     await userEvent.click(
-      await again.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      await again.findByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     try {
       await waitFor(() => expect(window.location.hash).toBe("#/task"));
@@ -498,17 +508,17 @@ describe("Home", () => {
       openAnswer: () => read(),
       choose,
     });
-    const over = await card("Olympiad maths");
+    const over = await card("Number puzzles");
     await userEvent.click(
-      await over.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      await over.findByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
   });
 
-  it("drops the list of a screen gone before it came, and reads no catalog", async () => {
+  it("drops the list of a screen gone before it came", async () => {
     const { unmount, asked } = await renderSubjects({});
     unmount();
-    await vi.waitFor(() => expect(asked).toEqual(["list p1", "courses p1"]));
+    await vi.waitFor(() => expect(asked).toEqual(["list p1", "catalog p1", "courses p1"]));
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
@@ -526,7 +536,7 @@ describe("Home", () => {
     ).not.toBeNull();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("article", { name: "Olympiad maths" })).toBeTruthy();
+    expect(await screen.findByRole("article", { name: "Number puzzles" })).toBeTruthy();
     expect(screen.queryByText("The names of some modules didn't come")).toBeNull();
   });
 
@@ -563,7 +573,7 @@ describe("Subjects", () => {
       ],
       connect: () => new Promise<void>((resolve) => (answer = resolve)),
     });
-    const maths = (await card("Olympiad maths")).getByRole("button", { name: "Connect" });
+    const maths = (await card("Number puzzles")).getByRole("button", { name: "Connect" });
     await userEvent.click(maths);
     expect(maths).toHaveAttribute("aria-disabled", "true");
     expect(document.activeElement).toBe(maths);
@@ -592,7 +602,7 @@ describe("Subjects", () => {
     ).not.toBeNull();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("article", { name: "Olympiad maths" })).toBeTruthy();
+    expect(await screen.findByRole("article", { name: "Number puzzles" })).toBeTruthy();
     expect(screen.queryByText("The names of some modules didn't come")).toBeNull();
     expect(asked).toBeGreaterThan(1);
   });
@@ -619,11 +629,11 @@ describe("Subjects", () => {
       connected: [{ moduleId: MATH, packageDigest: D1 }],
       catalog: [{ moduleId: PHYSICS, packageDigest: D2 }],
     });
-    const about = (await card("Olympiad maths")).getByRole("button", { name: "About the module" });
+    const about = (await card("Number puzzles")).getByRole("button", { name: "About the module" });
     await userEvent.click(about);
     expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(MATH)}`);
-    const page = within(await screen.findByRole("region", { name: "Olympiad maths" }));
-    const heading = await page.findByRole("heading", { level: 1, name: "Olympiad maths" });
+    const page = within(await screen.findByRole("region", { name: "Number puzzles" }));
+    const heading = await page.findByRole("heading", { level: 1, name: "Number puzzles" });
     await vi.waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByRole("main", { hidden: true })).toHaveAttribute("inert");
     // Connected: Continue, the map, and the one Disconnect.
@@ -631,7 +641,7 @@ describe("Subjects", () => {
     expect(page.getByRole("button", { name: "Disconnect the module" })).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Olympiad maths" })).toBeNull(),
+      expect(screen.queryByRole("region", { name: "Number puzzles" })).toBeNull(),
     );
     expect(screen.getByRole("main")).not.toHaveAttribute("inert");
     await vi.waitFor(() => expect(document.activeElement).toBe(about));
@@ -693,9 +703,9 @@ describe("Subjects", () => {
     await userEvent.click(physics.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Физика" })).toBeNull());
     await userEvent.click(
-      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+      (await card("Number puzzles")).getByRole("button", { name: "About the module" }),
     );
-    const maths = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    const maths = within(await screen.findByRole("region", { name: "Number puzzles" }));
     await maths.findByRole("button", { name: "Continue" });
     expect(maths.queryByText("Lessons")).toBeNull();
   });
@@ -703,18 +713,18 @@ describe("Subjects", () => {
   it("goes back to Subjects from a page opened by its address, after one opened from Subjects went", async () => {
     await renderSubjects({ page: "subjects", catalog: [{ moduleId: MATH, packageDigest: D1 }] });
     await userEvent.click(
-      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+      (await card("Number puzzles")).getByRole("button", { name: "About the module" }),
     );
-    await screen.findByRole("region", { name: "Olympiad maths" });
+    await screen.findByRole("region", { name: "Number puzzles" });
     // Left by the browser's Back, then another screen, then the page by its address.
     window.history.back();
     await vi.waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Olympiad maths" })).toBeNull(),
+      expect(screen.queryByRole("region", { name: "Number puzzles" })).toBeNull(),
     );
     window.location.hash = "#/home";
     await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
     window.location.hash = `#/subjects/${encodeURIComponent(MATH)}`;
-    const page = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    const page = within(await screen.findByRole("region", { name: "Number puzzles" }));
     await userEvent.click(page.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() => expect(window.location.hash).toBe("#/subjects"));
   });
@@ -737,9 +747,9 @@ describe("Subjects", () => {
     await userEvent.click(physics.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Физика" })).toBeNull());
     await userEvent.click(
-      (await card("Olympiad maths")).getByRole("button", { name: "About the module" }),
+      (await card("Number puzzles")).getByRole("button", { name: "About the module" }),
     );
-    const maths = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    const maths = within(await screen.findByRole("region", { name: "Number puzzles" }));
     await maths.findByRole("button", { name: "Connect" });
     expect(maths.queryByRole("alert")).toBeNull();
   });
@@ -748,7 +758,7 @@ describe("Subjects", () => {
     await renderSubjects({ page: "subjects", catalog: [{ moduleId: MATH, packageDigest: D1 }] });
     window.location.hash = "#/subjects/novatrail%2Fnowhere";
     await vi.waitFor(() => expect(window.location.hash).toBe("#/subjects"));
-    expect(await card("Olympiad maths")).toBeTruthy();
+    expect(await card("Number puzzles")).toBeTruthy();
   });
 
   it("connects a module from the catalog, and disconnects it", async () => {
@@ -766,41 +776,41 @@ describe("Subjects", () => {
     const physics = await card("Физика");
     expect(physics.getByRole("heading", { level: 3 })).toHaveAttribute("lang", "ru");
     expect(physics.getByText("Mathematics · Grades 1–6 · In Russian")).toBeTruthy();
-    const maths = await card("Olympiad maths");
+    const maths = await card("Number puzzles");
     expect(maths.getByText("Mathematics · Grades 1–6")).toBeTruthy();
     const connect = maths.getByRole("button", { name: "Connect" });
-    expect(connect).toHaveAccessibleDescription("Olympiad maths");
+    expect(connect).toHaveAccessibleDescription("Number puzzles");
     // Titles in the order of the language: Latin before Cyrillic in English.
     expect(more.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Olympiad maths",
+      "Number puzzles",
       "Физика",
     ]);
 
     // A card has no Disconnect: its page has.
     expect(screen.queryByRole("button", { name: /Disconnect/ })).toBeNull();
     expect(maths.getByRole("button", { name: "About the module" })).toHaveAccessibleDescription(
-      "Olympiad maths",
+      "Number puzzles",
     );
 
     await userEvent.click(connect);
     const mine = within(await screen.findByRole("region", { name: "Connected · 1" }));
     const about = await mine.findByRole("button", { name: "About the module" });
-    expect(about).toHaveAccessibleDescription("Olympiad maths");
+    expect(about).toHaveAccessibleDescription("Number puzzles");
     // The focus went with the card to its new place: its About, the way to Disconnect.
     await vi.waitFor(() => expect(document.activeElement).toBe(about));
     expect(screen.queryByText("No subjects are connected yet")).toBeNull();
-    expect(more.queryByRole("article", { name: "Olympiad maths" })).toBeNull();
+    expect(more.queryByRole("article", { name: "Number puzzles" })).toBeNull();
 
     // The module page disconnects it, and gives Subjects back.
     await userEvent.click(about);
-    const page = within(await screen.findByRole("region", { name: "Olympiad maths" }));
+    const page = within(await screen.findByRole("region", { name: "Number puzzles" }));
     await userEvent.click(await page.findByRole("button", { name: "Disconnect the module" }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Olympiad maths" })).toBeNull(),
+      expect(screen.queryByRole("region", { name: "Number puzzles" })).toBeNull(),
     );
     expect(await screen.findByText("No subjects are connected yet")).toBeTruthy();
     const back = await within(
-      await more.findByRole("article", { name: "Olympiad maths" }),
+      await more.findByRole("article", { name: "Number puzzles" }),
     ).findByRole("button", { name: "Connect" });
     await vi.waitFor(() => expect(document.activeElement).toBe(back));
     // The lists are not read again; the map of the module connected is read for its squares.
@@ -828,7 +838,7 @@ describe("Subjects", () => {
       },
       "ru",
     );
-    const maths = await card("Olympiad maths");
+    const maths = await card("Number puzzles");
     expect(maths.getByText("Язык: английский")).toBeTruthy();
     expect(maths.getByText("Сейчас недоступен")).toBeTruthy();
     // No map for a module with no current version.
@@ -854,7 +864,7 @@ describe("Subjects", () => {
         [D2]: { skills: { a: { title: "Сила", assessability: "verdict" } } },
       },
     });
-    const maths = await card("Olympiad maths");
+    const maths = await card("Number puzzles");
     expect(await maths.findByText("Skills · 6")).toBeVisible();
     // A tier's skills by title, the first tier first.
     expect(
@@ -864,7 +874,7 @@ describe("Subjects", () => {
         .map((item) => item.textContent),
     ).toEqual(["Counting", "Days and cycles", "Halves"]);
     const rest = maths.getByRole("button", { name: "+3 more" });
-    expect(rest).toHaveAccessibleDescription("Olympiad maths");
+    expect(rest).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(rest);
     const dialog = within(screen.getByRole("dialog", { name: "Skills · 6" }));
     expect(dialog.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
@@ -886,8 +896,8 @@ describe("Subjects", () => {
 
   it("leads from a module connected to its skill map", async () => {
     await renderSubjects({ page: "subjects", connected: [{ moduleId: MATH, packageDigest: D1 }] });
-    const map = (await card("Olympiad maths")).getByRole("button", { name: "Skill map" });
-    expect(map).toHaveAccessibleDescription("Olympiad maths");
+    const map = (await card("Number puzzles")).getByRole("button", { name: "Skill map" });
+    expect(map).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(map);
     expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(MATH)}`);
     window.location.hash = "";
@@ -904,7 +914,7 @@ describe("Subjects", () => {
       "ru",
     );
     // The mark comes once the graph has, after the card: a pill beside the title, not in the line.
-    const maths = await card("Olympiad maths");
+    const maths = await card("Number puzzles");
     expect(await maths.findByText("Последовательный")).toBeVisible();
     expect(maths.getByText("Математика · 1–6 класс · Язык: английский")).toBeVisible();
     const physics = await card("Физика");
@@ -930,7 +940,7 @@ describe("Subjects", () => {
     ).toBeTruthy();
     down = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await userEvent.click((await card("Olympiad maths")).getByRole("button", { name: "Connect" }));
+    await userEvent.click((await card("Number puzzles")).getByRole("button", { name: "Connect" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "This version of the module is no longer given",
     );
@@ -968,7 +978,7 @@ describe("the tile of a module's lesson", () => {
       },
     });
     const math = within(
-      await (await card("Olympiad maths")).findByRole("region", { name: "Lesson" }),
+      await (await card("Number puzzles")).findByRole("region", { name: "Lesson" }),
     );
     expect(await math.findByText(/^Gaps and posts/)).toHaveAttribute("lang", "en");
     expect(math.getByText("The lessons are being remade")).toBeVisible();
@@ -978,7 +988,7 @@ describe("the tile of a module's lesson", () => {
     expect(
       math.getByRole("button", {
         name: "Lesson · Soon Gaps and posts",
-        description: "Every lesson of Olympiad maths",
+        description: "Every lesson of Number puzzles",
       }),
     ).toBeDisabled();
     const physics = within(await (await card("Физика")).findByRole("region", { name: "Lesson" }));
@@ -989,9 +999,9 @@ describe("the tile of a module's lesson", () => {
 
   it("is not there for a module with no lessons, whose tasks stand alone", async () => {
     const { asked } = await renderSubjects({ connected: [{ moduleId: MATH, packageDigest: D1 }] });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     expect(
-      await math.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      await math.findByRole("button", { name: "Solve", description: "Number puzzles" }),
     ).toBeVisible();
     expect(math.queryByRole("region", { name: "Lesson" })).toBeNull();
     expect(asked).toContain(`lessons ${MATH}`);
@@ -1004,8 +1014,8 @@ describe("the tutor time", () => {
       connected: [{ moduleId: MATH, packageDigest: D1 }],
       quota: () => ({ profilePercent: 40 }),
     });
-    expect(await screen.findByRole("article", { name: "Olympiad maths" })).toBeTruthy();
-    const card = await screen.findByRole("article", { name: "Olympiad maths" });
+    expect(await screen.findByRole("article", { name: "Number puzzles" })).toBeTruthy();
+    const card = await screen.findByRole("article", { name: "Number puzzles" });
     expect(card.textContent).not.toMatch(/Tutor time|40/);
     expect(document.querySelector(".nt-quota-bar")).toBeNull();
     // The ring of the frame's top right asks it, not Home.
@@ -1013,7 +1023,7 @@ describe("the tutor time", () => {
   });
 });
 
-/** Six skills of one graph, one in each state and one with a rubric. */
+/** Six skills of one graph, one in each state and one not assessed. */
 const SKILLS = {
   skills: {
     counting: { title: "Counting", assessability: "verdict" },
@@ -1021,7 +1031,7 @@ const SKILLS = {
     patterns: { title: "Patterns", assessability: "verdict", prerequisites: ["counting"] },
     rows: { title: "Sums of rows", assessability: "verdict", prerequisites: ["patterns"] },
     cycles: { title: "Days and cycles", assessability: "verdict" },
-    words: { title: "Wording", assessability: "rubric" },
+    words: { title: "Wording", assessability: "none" },
   },
 };
 const SKILL_TIERS = { counting: 1, halves: 1, patterns: 2, rows: 3, cycles: 1, words: 1 };
@@ -1037,7 +1047,7 @@ const STATED: MessageInitShape<typeof GetSkillMapResponseSchema> = {
   ],
 };
 const ALL_STATES =
-  "All the skills: Mastered: 1, Time to review: 1, In progress: 1, Ready to start: 1, Locked: 1, Feedback by criteria: 1";
+  "All the skills: Mastered: 1, Time to review: 1, In progress: 1, Ready to start: 1, Locked: 1, Not assessed: 1";
 
 describe("the states of the skills", () => {
   it("are on a card connected as its map has them, by the learner's action, on Home and on Subjects", async () => {
@@ -1049,7 +1059,7 @@ describe("the states of the skills", () => {
       maps: { [MATH]: STATED },
     };
     const { asked, unmount } = await renderSubjects(setup);
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     // On Home the squares are the button of their legend.
     const dots = await math.findByRole("button", { name: ALL_STATES });
     // A cell for each skill in the colour of its state, by tier: Counting, Halves, Days and
@@ -1059,7 +1069,7 @@ describe("the states of the skills", () => {
       "mastered",
       "time-to-review",
       "ready-to-start",
-      "feedback-by-criteria",
+      "not-assessed",
       "in-progress",
       "locked",
     ]);
@@ -1076,7 +1086,7 @@ describe("the states of the skills", () => {
     // On Subjects the same squares, with the counts beside how many are mastered; none on a card
     // of the catalog, whose module is not the learner's.
     const subjects = await renderSubjects({ ...setup, page: "subjects" });
-    const mine = await card("Olympiad maths");
+    const mine = await card("Number puzzles");
     expect(await mine.findByRole("img", { name: ALL_STATES })).toBeVisible();
     expect(mine.getByText("2 of 5 mastered · 1 in progress")).toBeVisible();
     // Its kind is the pill beside its title, as on Home, and no word of its line.
@@ -1103,7 +1113,7 @@ describe("the states of the skills", () => {
       "In progress": 0,
       "Ready to start": 0,
       Locked: 0,
-      "Feedback by criteria": 0,
+      "Not assessed": 0,
     };
     await waitFor(() => {
       const tiles = [...(element?.shadowRoot?.querySelectorAll("button[aria-expanded]") ?? [])];
@@ -1119,11 +1129,11 @@ describe("the states of the skills", () => {
       "In progress": 1,
       "Ready to start": 1,
       Locked: 1,
-      "Feedback by criteria": 1,
+      "Not assessed": 1,
     });
   });
 
-  it("are the mark of criteria for a module whose skills have a rubric and no verdict, with no strip below", async () => {
+  it("are the mark of a skill not assessed for a module whose skills have no verdict, with no strip below", async () => {
     await renderSubjects(
       {
         connected: [{ moduleId: MATH, packageDigest: D1 }],
@@ -1131,8 +1141,8 @@ describe("the states of the skills", () => {
         graphs: {
           [D1]: {
             skills: {
-              a: { title: "A", assessability: "rubric" },
-              b: { title: "B", assessability: "rubric" },
+              a: { title: "A", assessability: "none" },
+              b: { title: "B", assessability: "none" },
             },
           },
         },
@@ -1140,18 +1150,11 @@ describe("the states of the skills", () => {
       },
       "ru",
     );
-    const math = await card("Olympiad maths");
-    expect(await math.findByText("Отзыв по критериям")).toBeVisible();
-    expect(
-      math.getByText("2 навыка, у каждого — критерии · Язык объяснений: английский"),
-    ).toBeVisible();
-    const squares = [
-      ...math.getByRole("button", { name: /^Все навыки/ }).querySelectorAll("i"),
-    ] as HTMLElement[];
-    expect(squares.map((square) => square.dataset.state)).toEqual([
-      "feedback-by-criteria",
-      "feedback-by-criteria",
-    ]);
+    const math = await card("Number puzzles");
+    const dots = await math.findByRole("button", { name: /^Все навыки/ });
+    expect(math.getByText("Язык объяснений: английский")).toBeVisible();
+    const squares = [...dots.querySelectorAll("i")] as HTMLElement[];
+    expect(squares.map((square) => square.dataset.state)).toEqual(["not-assessed", "not-assessed"]);
     expect(math.queryByText("Наставник выбирает")).toBeNull();
     expect(math.queryByText("Текущий навык")).toBeNull();
   });
@@ -1162,7 +1165,7 @@ describe("the states of the skills", () => {
       tiers: { [D1]: {} },
       maps: { [MATH]: { packageDigest: D1 } },
     });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     await waitFor(() => expect(asked).toContain(`map ${MATH} 1`));
     expect(math.queryByRole("button", { name: /^All the skills/ })).toBeNull();
     expect(math.queryByText("Not assessed")).toBeNull();
@@ -1170,11 +1173,11 @@ describe("the states of the skills", () => {
 
   it("leave the card as it is when its map does not come, and lead to the module's map", async () => {
     const { asked } = await renderSubjects({ connected: [{ moduleId: MATH, packageDigest: D1 }] });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     await waitFor(() => expect(asked).toContain(`map ${MATH} 1`));
     expect(math.queryByRole("button", { name: /^All the skills/ })).toBeNull();
     const map = math.getByRole("button", { name: "Skill map" });
-    expect(map).toHaveAccessibleDescription("Olympiad maths");
+    expect(map).toHaveAccessibleDescription("Number puzzles");
     await userEvent.click(map);
     expect(window.location.hash).toBe(`#/skill-map/${encodeURIComponent(MATH)}`);
     window.location.hash = "";
@@ -1189,9 +1192,9 @@ describe("the tile of a module's tasks", () => {
     maps: { [MATH]: STATED },
   };
 
-  /** The card of olympiad maths once its squares are drawn, and the tile of its tasks. */
+  /** The card of number puzzles once its squares are drawn, and the tile of its tasks. */
   async function tasksOf() {
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     await math.findByRole("button", { name: ALL_STATES });
     return { math, tasks: within(math.getByRole("region", { name: "Tasks" })) };
   }
@@ -1243,7 +1246,7 @@ describe("the tile of a module's tasks", () => {
     await renderSubjects({ ...setup, choose });
     const { math, tasks } = await tasksOf();
     await userEvent.click(
-      tasks.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      tasks.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
     expect(await math.findByText("There is nothing more to offer for now")).toBeVisible();
@@ -1269,7 +1272,7 @@ describe("the tile of a module's tasks", () => {
     // The module of the attempt is read from its manifest: a frame or two after its answer.
     for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
     await userEvent.click(
-      tasks.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      tasks.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     // ChooseNext closes the attempt open and gives a task on the skill chosen.
     await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
@@ -1291,7 +1294,7 @@ describe("the tile of a module's tasks", () => {
     for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
     try {
       await userEvent.click(
-        same.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+        same.getByRole("button", { name: "Solve", description: "Number puzzles" }),
       );
       await waitFor(() => expect(window.location.hash).toBe("#/task"));
     } finally {
@@ -1309,16 +1312,16 @@ describe("the tile of a module's tasks", () => {
     });
     const { math, tasks } = await tasksOf();
     await userEvent.click(
-      tasks.getByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      tasks.getByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     expect(await math.findByRole("alert")).toHaveTextContent("No connection");
   });
 
   it("goes to the module's page of the sheet for a module solved on it", async () => {
     await renderSubjects({ connected: [{ moduleId: MATH, packageDigest: D1, onSheet: true }] });
-    const math = await card("Olympiad maths");
+    const math = await card("Number puzzles");
     await userEvent.click(
-      await math.findByRole("button", { name: "Solve", description: "Olympiad maths" }),
+      await math.findByRole("button", { name: "Solve", description: "Number puzzles" }),
     );
     expect(window.location.hash).toContain("paper");
     window.location.hash = "";
@@ -1335,7 +1338,7 @@ describe("the foot of Home and the task from paper", () => {
       const { unmount } = await renderSubjects({
         connected: [{ moduleId: MATH, packageDigest: D1 }],
       });
-      await card("Olympiad maths");
+      await card("Number puzzles");
       expect(screen.queryByRole("region", { name: "What the marks mean" })).toBeNull();
       expect(screen.queryByRole("button", { name: "What the marks mean" })).toBeNull();
       expect(screen.queryByText("Not assessed")).toBeNull();
@@ -1412,31 +1415,38 @@ describe("a course", () => {
       device,
       grade: 3,
       connected: [...grades([G1, G3]), { moduleId: MATH, packageDigest: D1 }],
+      catalog: grades([G2]),
       courses: [COURSE],
     };
     const first = await renderSubjects(setup);
-    const course = await card("Olympiad tasks");
+    const course = await card("Olympiad Maths");
     // The course comes first, and its grades have no card of their own.
     const titles = () =>
       screen.getAllByRole("article").map((article) => article.getAttribute("aria-labelledby"));
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Olympiad tasks",
-      "Olympiad maths",
+      "Olympiad Maths",
+      "Number puzzles",
     ]);
     expect(titles()).toHaveLength(2);
     await userEvent.click(course.getByRole("button", { name: "Grade 3: choose the grade" }));
-    const list = await screen.findByRole("dialog", { name: "Grades of Olympiad tasks" });
-    expect(within(list).getByRole("button", { name: /^3 Grade 3/ })).toHaveAttribute(
+    const list = await screen.findByRole("dialog", { name: "Grades of Olympiad Maths" });
+    expect(within(list).getByRole("button", { name: /^Grade 3/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    const two = within(list).getByRole("button", {
+      name: /Grade 2.*Not connected/,
+      description: "Connect grades in Subjects",
+    });
+    expect(two).toBeVisible();
+    // A grade not connected is signed by the icon of its module, which the catalog gives.
+    expect(two.querySelector(".nt-grade-num[data-icon] svg")).not.toBeNull();
     expect(
-      within(list).getByRole("button", {
-        name: /Grade 2.*Not connected/,
-        description: "Connect grades in Subjects",
-      }),
-    ).toBeVisible();
-    await userEvent.click(within(list).getByRole("button", { name: /^1 Grade 1/ }));
+      within(list)
+        .getByRole("button", { name: /^Grade 1/ })
+        .querySelector("svg"),
+    ).toBeNull();
+    await userEvent.click(within(list).getByRole("button", { name: /^Grade 1/ }));
     expect(await course.findByRole("button", { name: "Grade 1: choose the grade" })).toBeVisible();
     await vi.waitFor(async () =>
       expect(await (await openProfile(device, "p1"))?.courseGrades()).toEqual(
@@ -1446,6 +1456,7 @@ describe("a course", () => {
     // Nothing of the choice goes to api.
     expect(first.asked.filter((call) => !/^(map|lessons) /.test(call))).toEqual([
       "list p1",
+      "catalog p1",
       "courses p1",
     ]);
     first.unmount();
@@ -1453,7 +1464,7 @@ describe("a course", () => {
     // Home again on the same device: the grade chosen, not the profile's.
     await renderSubjects(setup);
     expect(
-      await (await card("Olympiad tasks")).findByRole("button", {
+      await (await card("Olympiad Maths")).findByRole("button", {
         name: "Grade 1: choose the grade",
       }),
     ).toBeVisible();
@@ -1474,17 +1485,17 @@ describe("a course", () => {
     };
     const titles = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     const home = await renderSubjects(setup);
-    const course = await card("Olympiad tasks");
+    const course = await card("Olympiad Maths");
     await card("A physics course");
-    expect(titles()).toEqual(["A physics course", "Olympiad tasks"]);
+    expect(titles()).toEqual(["A physics course", "Olympiad Maths"]);
     await userEvent.click(await course.findByRole("button", { name: "Solve" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(GRADES[0]));
     home.unmount();
 
     await renderSubjects({ ...setup, page: "subjects", catalog: grades([G1, G2, G3]) });
-    await card("Olympiad tasks");
+    await card("Olympiad Maths");
     await card("A physics course");
-    expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad tasks"));
+    expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad Maths"));
   });
 
   it("is one card on Subjects, a tile a grade, which connects a grade at once and disconnects one", async () => {
@@ -1497,14 +1508,14 @@ describe("a course", () => {
       graphs: { [G2]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
     });
     const mine = within(await screen.findByRole("region", { name: "Connected · 1" }));
-    const course = within(await mine.findByRole("article", { name: "Olympiad tasks" }));
+    const course = within(await mine.findByRole("article", { name: "Olympiad Maths" }));
     expect(course.getByText("Mathematics · Grades 1–3 · 1 of 3 connected")).toBeVisible();
     expect(course.getByText("Tasks of olympiads, a module a grade.")).toHaveAttribute("lang", "en");
     expect(course.getByRole("button", { name: /^Evolving/ })).toBeVisible();
     // The grades are tiles of the course, not cards of the catalog.
     const more = within(screen.getByRole("region", { name: "More on this server" }));
     expect(more.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Olympiad maths",
+      "Number puzzles",
     ]);
     const tiles = course.getAllByRole("listitem");
     expect(tiles.map((tile) => tile.querySelector(".nt-grade-name")?.textContent)).toEqual([
@@ -1531,8 +1542,8 @@ describe("a course", () => {
     const toCourse = course.getByRole("button", { name: "About the course" });
     await userEvent.click(toCourse);
     expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
-    let coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
-    const heading = coursePage.getByRole("heading", { level: 1, name: "Olympiad tasks" });
+    let coursePage = within(await screen.findByRole("region", { name: "Olympiad Maths" }));
+    const heading = coursePage.getByRole("heading", { level: 1, name: "Olympiad Maths" });
     await vi.waitFor(() => expect(document.activeElement).toBe(heading));
     expect(coursePage.getByText("1 of 3 grades connected")).toBeVisible();
     const info = within(coursePage.getByRole("region", { name: "Information" }));
@@ -1548,17 +1559,17 @@ describe("a course", () => {
       onPage.getAllByRole("button", { name: "About the module" })[1] as HTMLElement,
     );
     const gradePage = within(
-      await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }),
+      await screen.findByRole("region", { name: "Olympiad Maths, grade 2" }),
     );
-    await userEvent.click(gradePage.getByRole("button", { name: "Olympiad tasks" }));
-    coursePage = within(await screen.findByRole("region", { name: "Olympiad tasks" }));
+    await userEvent.click(gradePage.getByRole("button", { name: "Olympiad Maths" }));
+    coursePage = within(await screen.findByRole("region", { name: "Olympiad Maths" }));
     expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent(COURSE_ID)}`);
     await vi.waitFor(() =>
       expect(document.activeElement).toHaveAttribute("data-module", GRADES[1]),
     );
     await userEvent.click(coursePage.getByRole("button", { name: "Subjects" }));
     await vi.waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Olympiad tasks" })).toBeNull(),
+      expect(screen.queryByRole("region", { name: "Olympiad Maths" })).toBeNull(),
     );
     await vi.waitFor(() => expect(document.activeElement).toBe(toCourse));
 
@@ -1576,7 +1587,7 @@ describe("a course", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(toPage));
 
     await userEvent.click(toPage);
-    const page = within(await screen.findByRole("region", { name: "Olympiad tasks, grade 2" }));
+    const page = within(await screen.findByRole("region", { name: "Olympiad Maths, grade 2" }));
     await userEvent.click(await page.findByRole("button", { name: "Disconnect the module" }));
     await vi.waitFor(() => expect(asked).toContain(`disconnect ${GRADES[1]}`));
     const again = await course.findByRole("button", { name: "Connect", description: "Grade 2" });
@@ -1592,7 +1603,7 @@ describe("a course", () => {
       tiers: { [G1]: { a: 1 } },
       graphs: { [G1]: { skills: { a: { title: "Counting", assessability: "verdict" } } } },
     });
-    const course = within(await screen.findByRole("article", { name: "Olympiad tasks" }));
+    const course = within(await screen.findByRole("article", { name: "Olympiad Maths" }));
     const adaptive = await course.findByRole("button", { name: "Adaptive: what it means" });
     await userEvent.hover(adaptive);
     const shown = await screen.findByRole("dialog", { name: "Adaptive" });
@@ -1606,7 +1617,7 @@ describe("a course", () => {
     expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
     const more = within(screen.getByRole("region", { name: "More on this server" }));
     expect(
-      within(await more.findByRole("article", { name: "Olympiad tasks" })).getByText(
+      within(await more.findByRole("article", { name: "Olympiad Maths" })).getByText(
         "Mathematics · Grades 1–2 · 0 of 2 connected",
       ),
     ).toBeVisible();
@@ -1618,8 +1629,8 @@ describe("a course", () => {
       courses: [COURSE],
       noCourses: true,
     });
-    expect(await screen.findByRole("article", { name: "Olympiad tasks, grade 1" })).toBeVisible();
-    expect(screen.getByRole("article", { name: "Olympiad maths" })).toBeVisible();
+    expect(await screen.findByRole("article", { name: "Olympiad Maths, grade 1" })).toBeVisible();
+    expect(screen.getByRole("article", { name: "Number puzzles" })).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -1633,13 +1644,13 @@ describe("a course", () => {
         if (digest === G2) throw new ConnectError("down", Code.Unavailable);
       },
     });
-    expect(await screen.findByRole("article", { name: "Olympiad tasks" })).toBeVisible();
+    expect(await screen.findByRole("article", { name: "Olympiad Maths" })).toBeVisible();
     expect(screen.getByText("The names of some modules didn't come")).toBeVisible();
   });
 
   it("is no card on Home with no grade connected", async () => {
     await renderSubjects({ device: memoryDevice().device, courses: [COURSE] });
     expect(await screen.findByText("No subjects are connected yet")).toBeVisible();
-    expect(screen.queryByRole("article", { name: "Olympiad tasks" })).toBeNull();
+    expect(screen.queryByRole("article", { name: "Olympiad Maths" })).toBeNull();
   });
 });

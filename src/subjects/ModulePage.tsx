@@ -289,12 +289,18 @@ function PageBody({
     <div className="nt-mp-col">
       <header className="nt-mp-head">
         {grade === undefined ? (
-          <ModuleTile moduleId={card.moduleId} title={view.title} className="nt-mp-tile" />
+          <ModuleTile
+            moduleId={card.moduleId}
+            title={view.title}
+            icon={view.icon}
+            className="nt-mp-tile"
+          />
         ) : (
           <ModuleTile
             moduleId={grade.courseId}
             title={view.title}
             glyph={String(grade.grade)}
+            icon={view.icon}
             className="nt-mp-tile"
           />
         )}

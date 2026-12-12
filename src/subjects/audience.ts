@@ -66,12 +66,11 @@ export function subjectOf(subject: string, words: Words): string {
 }
 
 /** The kind of a module or a course, as its pill shows it. */
-export type Kind = "adaptive" | "sheet" | "sequential" | "rubric";
+export type Kind = "adaptive" | "sheet" | "sequential";
 
-/** The kind of a module, once its graph has come: on a sheet, by a rubric, in order or adaptive. */
+/** The kind of a module, once its graph has come: on a sheet, in order or adaptive. */
 export function kindOf(card: ModuleCard): Kind | undefined {
   if (card.sheet === true) return "sheet";
   if (card.skillList === undefined) return undefined;
-  if (card.skillList.rubric) return "rubric";
   return card.sequential === true ? "sequential" : "adaptive";
 }

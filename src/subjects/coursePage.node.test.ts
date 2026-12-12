@@ -7,7 +7,7 @@ import type { ModuleCard } from "./modules.ts";
 const COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
   version: "1.0.0",
-  title: "Olympiad tasks",
+  title: "Olympiad Maths",
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
@@ -20,7 +20,7 @@ function grade(n: number, skills?: number): ModuleCard {
   return {
     moduleId: `novatrail/olympiad-tasks-${n}`,
     digest: `sha256:${String(n).repeat(64)}`,
-    title: `Olympiad tasks, grade ${n}`,
+    title: `Olympiad Maths, grade ${n}`,
     about: {
       subject: "mathematics",
       ageCategories: ["under_13"],
@@ -29,7 +29,7 @@ function grade(n: number, skills?: number): ModuleCard {
       authors: ["The NovaTrail authors"],
       license: "Apache-2.0",
     },
-    ...(skills === undefined ? {} : { skillList: { tiers: [], count: skills, rubric: false } }),
+    ...(skills === undefined ? {} : { skillList: { tiers: [], count: skills } }),
   };
 }
 
@@ -48,7 +48,7 @@ function cardOf(skills: readonly (number | undefined)[], connected: readonly num
 describe("the course's page", () => {
   it("says the course's subject, grades, kinds and language, and how many grades are connected", () => {
     const view = coursePageOf(cardOf([14, 16, 18], [1, 2]), WORDS.en, "en");
-    expect(view.title).toBe("Olympiad tasks");
+    expect(view.title).toBe("Olympiad Maths");
     expect(view.line).toBe("Mathematics · Grades 1–3 · Adaptive · Evolving · English");
     expect(view.progress).toBe("2 of 3 grades connected");
     expect(view.facts).toEqual([
@@ -112,8 +112,8 @@ describe("the course's page of a course of another kind", () => {
 
   it("says one grade as a grade, and the kind of its first grade's module", () => {
     expect(of({ sheet: true }).line).toBe("Mathematics · Grade 4 · Fixed set · Evolving · English");
-    const list = { tiers: [], count: 5, rubric: true };
-    expect(of({ skillList: list }).line).toContain("Feedback by criteria");
+    const list = { tiers: [], count: 5 };
+    expect(of({ skillList: list }).line).toContain("Adaptive");
     expect(of({ sequential: true }).line).toContain("Sequential");
     // A course of grades of two kinds says its first grade's.
     const two: CourseInfo = {

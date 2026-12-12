@@ -13,6 +13,7 @@ import { type Kind, kindOf } from "./audience.ts";
 import { ConnectGrade } from "./ConnectGrade.tsx";
 import { type CourseCard, type GradeCard, gradeSpan } from "./courses.ts";
 import { masteredOf, SkillDots } from "./HomeCard.tsx";
+import { GradeSign } from "./ModuleTile.tsx";
 import type { ModuleCard } from "./modules.ts";
 import { openModulePage } from "./pageRoute.ts";
 import { judged } from "./states.ts";
@@ -92,9 +93,12 @@ export function GradeTile({
   return (
     <li className="nt-grade">
       <div className="nt-grade-top">
-        <span className="nt-course-num" data-off={String(!grade.connected)} aria-hidden="true">
-          {grade.grade}
-        </span>
+        <GradeSign
+          className="nt-course-num"
+          grade={grade.grade}
+          icon={card?.icon}
+          off={!grade.connected}
+        />
         <span className="nt-grade-words">
           <span id={id} className="nt-grade-name">
             {words.text("subjects.grade", { grade: grade.grade })}

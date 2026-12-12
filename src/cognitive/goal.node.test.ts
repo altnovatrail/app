@@ -63,7 +63,7 @@ const READ = {
             id,
             {
               title,
-              assessability: id === "h" ? "rubric" : "verdict",
+              assessability: id === "h" ? "none" : "verdict",
               ...(prerequisites === undefined ? {} : { prerequisites }),
             },
           ]),

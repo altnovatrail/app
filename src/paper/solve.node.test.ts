@@ -1,6 +1,6 @@
 // The tasks begun on a page on the screen of solving: what Start begins once more, the list in
 // the order of the page and its tasks left out, ‹ and ›, the work each keeps, what a Check came to,
-// the buttons of the tutor's panel, and the tutor's wavy line.
+// the buttons of the tutor's panel, and the tutor's line marker, laid from a module's crop of strokes.
 import {
   type ItemVerdict,
   ItemVerdictSchema,
@@ -22,8 +22,11 @@ import {
   changed,
   checkReply,
   coverOf,
+  laidOn,
+  lineMarkerOf,
   notBegun,
   onList,
+  type PaperVerdict,
   paperCard,
   paperVerdictOf,
   pixelsPerMm,
@@ -35,7 +38,6 @@ import {
   turnsOf,
   tutorActs,
   verdictMarks,
-  wavyOf,
   withBegun,
   withChange,
   withTurn,
@@ -129,6 +131,14 @@ describe("the list of the tasks begun", () => {
     expect(taskState({ verdict: { kind: "unreadable", reason: "" } })).toBe("to-do");
     expect(taskState({ over: true })).toBe("closed");
     expect(taskState({ over: true, solved: true })).toBe("solved");
+    expect(taskState({ over: true, usedUp: true, verdict: { kind: "used-up" } })).toBe("closed");
+  });
+
+  it("has Next task alone once the answers are used up", () => {
+    expect(tutorActs({ usedUp: true, verdict: { kind: "used-up" } })).toEqual({
+      hint: false,
+      next: true,
+    });
   });
 
   it("goes to the task before and after, and not past either end", () => {
@@ -210,6 +220,21 @@ describe("what a Check of a task from paper came to", () => {
     const wrong = paperVerdictOf(slot("not_yet", { value: "84" }), undefined, false);
     expect(paperCard(wrong, en)).toEqual({ kind: "not-yet", title: "Not yet", line: "Read: 84" });
     expect(paperCard({ kind: "not-yet", read: undefined, parts: [] }, en).line).toBeUndefined();
+  });
+
+  it("strikes out the option a last answer took out, and is calm once the answers are used up", () => {
+    const removed = { kind: "not-yet", read: "October", parts: [], chose: true, gone: "October" };
+    expect(paperCard(removed as PaperVerdict, en)).toEqual({
+      kind: "not-yet",
+      title: "Not yet",
+      line: "Answer removed",
+      gone: "October",
+    });
+    expect(paperCard({ kind: "used-up" }, WORDS.ru)).toEqual({
+      kind: "used-up",
+      title: "Пока не получилось",
+      line: "Эта задача вернётся позже — тогда получится",
+    });
   });
 
   /** The items of a frame of several tasks: each verdict, with its value and its box. */
@@ -307,7 +332,7 @@ describe("what a Check of a task from paper came to", () => {
     expect(verdictMarks({ verdict: none, checked }, en)).toBeUndefined();
   });
 
-  it("draws the tutor's wavy line beside the ticks and crosses of a Check that is not yet", () => {
+  it("draws the tutor's line marker beside the ticks and crosses of the Check it stands on", () => {
     const checked = {
       crop: {},
       groups: [],
@@ -315,29 +340,66 @@ describe("what a Check of a task from paper came to", () => {
       digest: "0",
     } as never;
     const box = { ymin: 600, xmin: 0, ymax: 700, xmax: 400 };
-    const wavy = wavyOf([
+    const line = lineMarkerOf([
       create(MarkSchema, { kind: MarkKind.FRAME, place: { case: "cropBox", value: box } }),
       create(MarkSchema, { kind: MarkKind.WAVY_LINE, place: { case: "cropBox", value: box } }),
+      create(MarkSchema, { kind: MarkKind.LINE_MARKER, place: { case: "cropBox", value: box } }),
     ]);
-    expect(wavy).toEqual([600, 0, 700, 400]);
-    expect(wavyOf([create(MarkSchema, { kind: MarkKind.FRAME })])).toBeUndefined();
+    expect(line).toEqual([600, 0, 700, 400]);
+    // Neither a frame nor a wavy line is a marker any more, nor a mark with no box.
+    expect(
+      lineMarkerOf([
+        create(MarkSchema, { kind: MarkKind.WAVY_LINE, place: { case: "cropBox", value: box } }),
+        create(MarkSchema, { kind: MarkKind.LINE_MARKER }),
+      ]),
+    ).toBeUndefined();
     const notYet = paperVerdictOf(items("not_yet"), undefined, false);
-    expect(verdictMarks({ verdict: notYet, checked }, en, wavy)?.marks.at(-1)).toEqual({
-      kind: "wavy_line",
+    const marker = { box: [600, 0, 700, 400] as const, on: checked };
+    const marks = verdictMarks({ verdict: notYet, checked }, en, marker);
+    expect(marks?.submission).toBe(checked);
+    expect(marks?.marks.map((mark) => mark.kind)).toEqual(["verdict", "line_marker"]);
+    expect(marks?.marks.at(-1)).toEqual({
+      kind: "line_marker",
       at: { box: [600, 0, 700, 400] },
-      name: "Tutor's mark: where the mistake is",
+      name: "Tutor's mark: where the mistake is. Open the hint",
     });
-    // A Check that was correct has no mistake to underline, and one with no place no tick either.
-    const correct = paperVerdictOf(items("correct"), undefined, true);
-    expect(verdictMarks({ verdict: correct, checked }, en, wavy)?.marks).toHaveLength(1);
-    const unplaced = paperVerdictOf(slot("not_yet", { value: "85" }), undefined, false);
-    expect(verdictMarks({ verdict: unplaced, checked }, en, wavy)?.marks).toEqual([
-      {
-        kind: "wavy_line",
-        at: { box: [600, 0, 700, 400] },
-        name: "Tutor's mark: where the mistake is",
-      },
-    ]);
+    // With its verdict put away, the marker stands alone on its work; a task of a module, whose
+    // Check keeps no context, has the marker alone on the work it was laid on.
+    expect(verdictMarks({ verdict: undefined }, en, marker)).toEqual({
+      submission: checked,
+      marks: [marks?.marks.at(-1)],
+    });
+    // The ticks of another work do not stand beside it.
+    const other = { ...(checked as object) } as never;
+    expect(verdictMarks({ verdict: notYet, checked: other }, en, marker)?.marks).toHaveLength(1);
+    expect(verdictMarks({ verdict: notYet, checked }, WORDS.ru, marker)?.marks.at(-1)?.name).toBe(
+      "Пометка наставника: где ошибка. Открыть подсказку",
+    );
+  });
+
+  it("lays a box on the crop of a module's strokes onto the crop of its work", () => {
+    // The strokes' crop is the lower right quarter of the work's.
+    const quarter = [500, 500, 1000, 1000] as const;
+    expect(laidOn([0, 0, 1000, 1000], quarter)).toEqual([500, 500, 1000, 1000]);
+    expect(laidOn([200, 100, 400, 900], quarter)).toEqual([600, 550, 700, 950]);
+    // Rounded to whole thousandths.
+    expect(laidOn([1, 1, 3, 3], [0, 0, 333, 333])).toEqual([0, 0, 1, 1]);
+    // A box past the crop's edges is kept within the work's, and never empty.
+    expect(laidOn([-50, -50, 1200, 1200], quarter)).toEqual([475, 475, 1000, 1000]);
+    expect(laidOn([1000, 1000, 1000, 1000], quarter)).toEqual([999, 999, 1000, 1000]);
+    expect(laidOn([500, 500, 500, 500], quarter)).toEqual([750, 750, 751, 751]);
+    const box = { ymin: 0, xmin: 0, ymax: 500, xmax: 1000 };
+    expect(
+      lineMarkerOf(
+        [
+          create(MarkSchema, {
+            kind: MarkKind.LINE_MARKER,
+            place: { case: "cropBox", value: box },
+          }),
+        ],
+        [200, 0, 600, 1000],
+      ),
+    ).toEqual([200, 0, 400, 1000]);
   });
 
   it("says why a work was not read, in the words of paper for no final answer and several", () => {
@@ -434,8 +496,6 @@ describe("a task with no answer yet and no mistake", () => {
     expect(verdictMarks({ verdict: mixed, checked }, en)?.marks).toEqual([
       { kind: "verdict", at: { box: [0, 600, 200, 900] }, correct: true, name: "Task 1: correct" },
     ]);
-    // A wavy line underlines a mistake alone.
-    expect(verdictMarks({ verdict: mixed, checked }, en, [0, 0, 10, 10])?.marks).toHaveLength(1);
   });
 
   it("is the reply a report names the Check's words by", () => {

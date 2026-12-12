@@ -6,7 +6,9 @@
 // problem" below them for a learner of the category adult, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
-// differently" once on a rung, and the next task once it is solved. After them the learner's
+// differently" once on a rung, "More hint" below the last rung, and the next task once it is
+// solved. The rung's words at a line marker of "Show where" stand in the marker's pop-over, not
+// here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
 // for a learner of the category adult, and under the conversation the panel's field
 // of a question, with its microphone for a learner of the category adult. In the head, before the
@@ -16,12 +18,12 @@
 // did on the sheet are marked, and the head says "Writing on the sheet…" till they come. A task
 // from paper is in no module: its words are in the language of the interface. A task of a module
 // has its hint before the first wrong answer — the givens, the techniques, the leading question —,
-// and its words in the module's language. An essay has a greeting of its own, its feedback marked
-// so, once Done ends it what Done gave, and no field but in grown-up mode.
+// and its words in the module's language.
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { ReactNode, Ref } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
+import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { HintButton, VerdictLine } from "../solving/parts.tsx";
 import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
@@ -45,6 +47,7 @@ export function SolveTutor({
   wordsNote,
   explaining,
   onExplain,
+  onMore,
   failure,
   pending,
   onHint,
@@ -88,6 +91,8 @@ export function SolveTutor({
   readonly explaining: boolean;
   /** "Explain differently", while the rung has the right to it; none, and its button is not drawn. */
   readonly onExplain?: (() => void) | undefined;
+  /** "More hint", below the ladder's last rung; none, and its button is not drawn. */
+  readonly onMore?: (() => void) | undefined;
   /** What the last Check or Hint failed with. */
   readonly failure: Failure | undefined;
   readonly pending: boolean;
@@ -118,17 +123,11 @@ export function SolveTutor({
   readonly onGrown?: ((on: boolean) => void) | undefined;
   /** A request in grown-up mode is on its way, its act to be drawn on the sheet. */
   readonly writing?: boolean;
-  /**
-   * On a task of a module: whether the field stands, its hint, the language of its words, and of an
-   * essay what Done gave.
-   */
+  /** On a task of a module: its hint, and the language of its words. */
   readonly module?:
     | {
-        readonly ask: boolean;
         readonly hint?: ReactNode;
         readonly language: string;
-        readonly essay?: boolean;
-        readonly finished?: ReactNode;
       }
     | undefined;
 }) {
@@ -160,26 +159,22 @@ export function SolveTutor({
         ...(grown === undefined || onGrown === undefined
           ? {}
           : { grown: { on: grown, onChange: onGrown } }),
-        ...(module !== undefined && !module.ask
-          ? {}
-          : {
-              ask: {
-                label: words.text("paper.question-label"),
-                placeholder: words.text(
-                  grown === true ? "grown.placeholder" : "paper.question-placeholder",
-                ),
-                max: MAX_QUESTION,
-                ready: questionOf,
-                off: askOff,
-                microphone: adult,
-                language: screen,
-                onSend: onAsk,
-                ...(again === undefined ? {} : { again }),
-                ...(onStop === undefined ? {} : { onStop }),
-              },
-            }),
+        ask: {
+          label: words.text("paper.question-label"),
+          placeholder: words.text(
+            grown === true ? "grown.placeholder" : "paper.question-placeholder",
+          ),
+          max: MAX_QUESTION,
+          ready: questionOf,
+          off: askOff,
+          microphone: adult,
+          language: screen,
+          onSend: onAsk,
+          ...(again === undefined ? {} : { again }),
+          ...(onStop === undefined ? {} : { onStop }),
+        },
       }}
-      greeting={words.text(module?.essay === true ? "paper.essay-hello" : "paper.solve-hello")}
+      greeting={words.text("paper.solve-hello")}
       talk={
         <>
           {/* Drawn alone, as the card: the screen's status line tells the verdict. */}
@@ -190,24 +185,12 @@ export function SolveTutor({
               line={words.text(closer ? "task.reading-closer-line" : "task.reading-line")}
             />
           ) : verdict === undefined ? null : (
-            <VerdictLine
-              {...paperCard(verdict, words)}
-              // Feedback that came is the bubble under it: the card's line says it is here.
-              {...(verdict.kind === "feedback" && verdict.note === undefined
-                ? { line: undefined }
-                : {})}
-            />
+            <VerdictLine {...paperCard(verdict, words)} />
           )}
           {checkSaid === undefined ? null : (
-            <TutorWords
-              words={checkSaid.text}
-              feedback={checkSaid.reply === TutorReply.ESSAY_FEEDBACK}
-              language={language}
-              {...report(checkSaid)}
-            />
+            <TutorWords words={checkSaid.text} language={language} {...report(checkSaid)} />
           )}
           {module?.hint}
-          {module?.finished}
           <TutorWords
             words={said?.text}
             rung={said?.reply !== TutorReply.CORRECT_ANSWER}
@@ -258,6 +241,19 @@ export function SolveTutor({
           ) : null}
           {onExplain === undefined ? null : (
             <ExplainButton explaining={explaining} onExplain={onExplain} />
+          )}
+          {onMore === undefined ? null : (
+            <button
+              type="button"
+              className="nt-act nt-act-more"
+              aria-disabled={explaining}
+              onClick={() => {
+                if (!explaining) onMore();
+              }}
+            >
+              <Icon value="hint" />
+              {words.text("task.more-hint")}
+            </button>
           )}
           {acts.next && onNext !== undefined ? (
             <button

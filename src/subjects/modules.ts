@@ -8,10 +8,10 @@
 // card back, and one that cannot be had marks nothing. Subjects says more of a module: the facts of
 // its manifest — its subject, whom it is for, its version, authors and license — and its skills by
 // tier, from the same graph. A card of Home also holds the module's task skill, the skills it
-// offers for it, and the tile of its lesson. No DOM.
+// offers for it, the tasks done of its pool and of each skill's, and the tile of its lesson. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { OpenViews } from "../packages/views.ts";
-import type { DotTier, SkillCounts, SkillStatus } from "./states.ts";
+import type { DotTier, SkillCounts, SkillStatus, TasksDone } from "./states.ts";
 
 export interface ModuleCard {
   readonly moduleId: string;
@@ -21,6 +21,8 @@ export interface ModuleCard {
   readonly title: string;
   /** The explanation language of the title's manifest, the `lang` of the title; none for an ID. */
   readonly language?: string;
+  /** The icon the title's manifest names; none where it names none, or the title is an ID. */
+  readonly icon?: open.Icon;
   /** The manifest of its current version did not come: the ID stands in until a retry. */
   readonly unnamed?: true;
   /** Its current version's skill graph is a chain: the mark "in order", once it is known. */
@@ -35,6 +37,10 @@ export interface ModuleCard {
   readonly picks?: SkillPicks;
   /** Its skills by tier, in the order of their cells, once its map has come. */
   readonly skillDots?: readonly DotTier[];
+  /** The tasks done of its pool, each task once, once its map has come; none for an empty pool. */
+  readonly tasks?: TasksDone;
+  /** The tasks done of each skill whose pool is not empty, by its local ID, once its map has come. */
+  readonly skillTasks?: ReadonlyMap<string, TasksDone>;
   /**
    * The lesson its tile shows, once its lessons have come; null for a module with none, and for
    * one whose lessons could not be had: its card has the tile of its tasks alone.
@@ -72,7 +78,7 @@ export interface SkillPick {
 
 /**
  * The skills of a module for the choice of its task skill: those the tutor suggests, the first
- * three due for review, then begun, then ready to start, then with a rubric; and every skill by the
+ * three due for review, then begun, then ready to start; and every skill by the
  * tiers of its graph, each tier named where the graph names it, in the graph's order.
  */
 export interface SkillPicks {
@@ -93,6 +99,19 @@ export interface LessonTile {
   /** How many of the module's lessons are passed, and how many it has: the tile's ring. */
   readonly passed: number;
   readonly lessons: number;
+  /** Each of the module's lessons as a square, in the order `ListLessons` gives them. */
+  readonly squares?: readonly LessonSquare[];
+}
+
+/** A lesson of a module as its square on the card: its state, its tier and its step. */
+export interface LessonSquare {
+  readonly lesson: string;
+  readonly title: string;
+  readonly state: "passed" | "begun" | "new";
+  /** Its tier in the skill graph, from 1; 0 when no skill of it has a tier. */
+  readonly tier: number;
+  readonly step: number;
+  readonly segments: number;
 }
 
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */
@@ -117,8 +136,6 @@ export interface SkillList {
   }[];
   /** How many skills it has. */
   readonly count: number;
-  /** No skill has a verdict, and one at least a rubric: the kind "Feedback by criteria". */
-  readonly rubric: boolean;
 }
 
 /**
@@ -156,7 +173,6 @@ export function skillListOf(
     by.set(tier, [...(by.get(tier) ?? []), (graph.skills[id] as open.Skill).title]);
   }
   const order = [...by.keys()].sort((a, b) => a - b);
-  const kinds = ids.map((id) => (graph.skills[id] as open.Skill).assessability);
   return {
     tiers: order.map((tier) => {
       // The format numbers the tiers from 1 and names them in that order.
@@ -169,7 +185,6 @@ export function skillListOf(
       };
     }),
     count: ids.length,
-    rubric: kinds.includes("rubric") && !kinds.includes("verdict"),
   };
 }
 
@@ -258,6 +273,7 @@ export async function cardOf(
     ...(packageDigest === "" ? {} : { digest: packageDigest }),
     title: manifest?.title ?? moduleId,
     ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
+    ...(manifest?.icon === undefined ? {} : { icon: manifest.icon }),
     ...(unnamed ? { unnamed: true as const } : {}),
     ...(module.onSheet === true || (packageDigest !== "" && manifest?.selection === "fixed")
       ? { sheet: true as const }
