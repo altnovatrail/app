@@ -129,7 +129,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const stages = useMemo(() => stagesOf(stops), [stops]);
   const [ended, setEnded] = useState<ReadonlySet<number>>(() => new Set(opened.ended));
   const [at, setAt] = useState(() =>
-    openingStop(stops, opened.kept?.walk?.stop, opened.ended, opened.openAttempt?.segment),
+    openingStop(
+      stops,
+      opened.kept?.walk?.stop,
+      opened.ended,
+      opened.openAttempt?.segment,
+      (at) => stepOf(lesson, stops[at])?.marks !== undefined,
+    ),
   );
   const [reached, setReached] = useState(at);
   const [phase, setPhase] = useState<Phase>("walk");

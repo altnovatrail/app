@@ -183,13 +183,25 @@ describe("what the widget takes", () => {
 
 describe("where a lesson opens", () => {
   const stops = stopsOf(SIGNS);
+  const marked = (at: number) => stepOf(SIGNS, stops[at])?.marks !== undefined;
   it("opens at the latest of the device's stop, the open task, and the one after the tasks ended", () => {
-    expect(openingStop(stops, undefined, [], undefined)).toBe(0);
-    expect(openingStop(stops, 3, [], undefined)).toBe(3);
-    expect(openingStop(stops, 3, [2, 3], undefined)).toBe(8);
-    expect(openingStop(stops, 3, [], 4)).toBe(8);
-    expect(openingStop(stops, 99, [], undefined)).toBe(stops.length - 1);
-    expect(openingStop([], 3, [], undefined)).toBe(0);
+    expect(openingStop(stops, undefined, [], undefined, marked)).toBe(0);
+    expect(openingStop(stops, 1, [], undefined, marked)).toBe(1);
+    expect(openingStop(stops, 5, [], undefined, marked)).toBe(5);
+    expect(openingStop(stops, 3, [2, 3], undefined, marked)).toBe(8);
+    expect(openingStop(stops, 3, [], 4, marked)).toBe(8);
+    expect(openingStop(stops, 99, [], undefined, marked)).toBe(stops.length - 1);
+    expect(openingStop([], 3, [], undefined, marked)).toBe(0);
+  });
+
+  it("opens a step kept in the middle of its stage at the stage's first step, as its marks are gone", () => {
+    // Key's steps are stops 1 to 4; its step 4 expects the words and crosses of steps 1 to 3.
+    expect(openingStop(stops, 4, [], undefined, marked)).toBe(1);
+    expect(openingStop(stops, 3, [], undefined, marked)).toBe(1);
+    // Box's second step, a fork, checks no marks: it opens where it stands.
+    expect(openingStop(stops, 12, [], undefined, marked)).toBe(12);
+    // A task the device kept is no step: it opens where it stands.
+    expect(openingStop(stops, 7, [], undefined, marked)).toBe(7);
   });
 
   it("gives the widget the pointers on a step of a state or of a guess", () => {
