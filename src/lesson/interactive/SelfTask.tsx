@@ -1,14 +1,15 @@
 // A task of a lesson's stage of practice, on the sheet of a task of a module: the attempt its
 // segment has open, which the run named, or one `BeginAttempt` begins for the segment, with one key
 // until it is done. A second begin of the same segment is refused as already there: the run, read
-// again, names it. While the attempt is begun the sheet is its skeleton; what failed says so, with
-// a retry.
+// again, names it. While the attempt is begun the sheet is its skeleton, under the window of a
+// task's opening, which the sheet drawn ends, as Solve's; what failed says so, with a retry.
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useApi } from "../../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../../api/failure.ts";
 import { idempotencyKey } from "../../api/keys.ts";
 import { ProfilePill } from "../../app/LearnerMenu.tsx";
+import { useTaskOpening } from "../../app/TaskOpening.tsx";
 import { ReadFailed } from "../../boot/Screens.tsx";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { SheetLoading } from "../../paper/PaperScreen.tsx";
@@ -60,6 +61,19 @@ export function SelfTask(props: SelfTaskProps) {
   );
   const [retry, setRetry] = useState(0);
   const key = useRef<string | undefined>(undefined);
+  const opening = useTaskOpening();
+
+  // The wait from the press that led here to the task on its sheet, begun again by a retry: the
+  // sheet ends it as drawn, and a failure, or leaving, ends it here.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a retry and a new segment wait anew.
+  useEffect(() => {
+    const wait = opening.begin();
+    return () => opening.end(wait);
+  }, [opening, segment, retry]);
+  const failed = begun.status === "failed";
+  useEffect(() => {
+    if (failed) opening.end();
+  }, [failed, opening]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a retry begins it again.
   useEffect(() => {

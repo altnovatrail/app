@@ -128,6 +128,27 @@ describe("a lesson that goes by stages", () => {
     await waitFor(() => expect(first.asked).toContain("attempt a1"));
   });
 
+  it("shows the window of a task's opening while a task of practice begins, and ends it as the begin fails", async () => {
+    let answer = () => {};
+    const { begun } = await renderWalk({
+      beginTwice: true,
+      beginAfter: new Promise((settle) => {
+        answer = settle;
+      }),
+      kept: 7,
+      open: undefined,
+    });
+    await waitFor(() => expect(begun).toHaveLength(1));
+    // The begin unanswered: after 0.3 s the window with its words, never a blank.
+    await waitFor(() => expect(document.querySelector(".nt-opening-card")).toBeVisible());
+    expect(
+      screen.getByText("Getting the task ready…", { selector: '[role="status"]' }),
+    ).toBeInTheDocument();
+    answer();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  });
+
   it("finds the attempt api has open where a begin is refused as one already there", async () => {
     const { asked, begun } = await renderWalk({
       beginTwice: true,

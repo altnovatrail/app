@@ -21,6 +21,7 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { type ReactNode, useEffect, useState } from "react";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
+import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { Lesson } from "../lesson/Lesson.tsx";
 import { KeyHolder } from "../ownkey/holder.ts";
 import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
@@ -78,6 +79,8 @@ export interface WalkSetup {
   readonly open?: { readonly attemptId: string; readonly segment: number };
   /** A begin of an attempt is refused as one already there. */
   readonly beginTwice?: boolean;
+  /** A begin of an attempt answers once this settles. */
+  readonly beginAfter?: Promise<void>;
   /** "Lesson done" is refused once, these task segments not ended. */
   readonly taskLeft?: readonly number[];
   /** The stop the device keeps. */
@@ -200,8 +203,9 @@ export function walkFixture(setup: WalkSetup = {}) {
         if (setup.lessonsDown === true) throw new ConnectError("down", Code.Unavailable);
         return { lessons: LESSONS, tileLesson: SIGNS_ID };
       },
-      beginAttempt(request) {
+      async beginAttempt(request) {
         begun.push(request);
+        await setup.beginAfter;
         if (setup.beginTwice === true) {
           throw refused(Code.AlreadyExists, create(RefusalSchema, { cause: Cause.ALREADY_EXISTS }));
         }
@@ -277,16 +281,18 @@ export function walkFixture(setup: WalkSetup = {}) {
       <ApiProvider value={api}>
         <KeyHolderProvider holder={holder}>
           <PackagesProvider value={packages}>
-            <Lesson
-              profileId="p1"
-              open={{
-                kind: "run",
-                run: { lessonRunId: "r1", lesson: SIGNS_ID, packageDigest: DIGEST },
-              }}
-              device={device}
-              onBegan={() => {}}
-              onEnded={(runId) => endedRuns.push(runId)}
-            />
+            <TaskOpeningProvider>
+              <Lesson
+                profileId="p1"
+                open={{
+                  kind: "run",
+                  run: { lessonRunId: "r1", lesson: SIGNS_ID, packageDigest: DIGEST },
+                }}
+                device={device}
+                onBegan={() => {}}
+                onEnded={(runId) => endedRuns.push(runId)}
+              />
+            </TaskOpeningProvider>
           </PackagesProvider>
         </KeyHolderProvider>
       </ApiProvider>
