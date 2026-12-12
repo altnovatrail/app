@@ -21,9 +21,16 @@ export function listFormat(language: Language, options?: Intl.ListFormatOptions)
   return new Intl.ListFormat(locales(language), options);
 }
 
-/** A share in whole percent, from 0 to 100, as the language writes it: "40%", «40 %». */
+/**
+ * A share in whole percent, from 0 to 100, its sign against the number in every language: "40%",
+ * «40%». Intl puts a space between them in Russian, which NovaTrail does not write.
+ */
 export function percentText(language: Language, percent: number): string {
-  return numberFormat(language, { style: "percent" }).format(percent / 100);
+  return numberFormat(language, { style: "percent" })
+    .formatToParts(percent / 100)
+    .filter((part) => part.type !== "literal" || part.value.trim() !== "")
+    .map((part) => part.value)
+    .join("");
 }
 
 /** The names of languages in the screen's language: the language of a module's explanations. */

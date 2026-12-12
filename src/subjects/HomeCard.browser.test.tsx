@@ -396,8 +396,8 @@ describe("a module's card on Home", () => {
       ),
     );
     expect(screen.getByText("Пройдено 3 урока из 30")).toBeVisible();
-    // The share as Russian writes it, a space before its sign.
-    expect(ringOf(screen.getByRole("region", { name: "Урок" }))).toHaveTextContent("10 %");
+    // The share with its sign against the number, though Intl puts a space between them in Russian.
+    expect(ringOf(screen.getByRole("region", { name: "Урок" }))).toHaveTextContent("10%");
     expect(screen.getByText("Этот урок: шаг 2 из 5")).toBeVisible();
     expect(screen.getByText("Урок · Следующий")).toBeVisible();
     expect(screen.getByText("Все уроки")).toBeVisible();
