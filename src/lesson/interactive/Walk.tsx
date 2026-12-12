@@ -466,8 +466,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           verdict: {
             kind: "info",
             title: "walk.empty",
-            // On a step of a tap the pen's strokes on the parts are scratch: a tap marks them.
-            text: words.text(step.marks?.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line"),
+            // The pen's strokes on the parts are scratch on every step: the pen marks words, a tap parts.
+            text: words.text(
+              step.marks?.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
+            ),
             lesson: false,
           },
         };

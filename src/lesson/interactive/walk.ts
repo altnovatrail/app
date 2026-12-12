@@ -254,11 +254,8 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
   const words = new Set(
     (step.statement ?? []).flatMap((piece) => (piece.word === undefined ? [] : [piece.word])),
   );
-  const named = step.marks.places.flatMap((mark) => [
-    ...(mark.place === undefined ? [] : [mark.place]),
-    ...(mark.group ?? []),
-  ]);
-  return named.length > 0 && named.every((place) => words.has(place));
+  const { places } = step.marks;
+  return places.length > 0 && places.every(({ place }) => words.has(place));
 }
 
 /**
@@ -266,9 +263,7 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
  * marks give the mark of a word. A word marked that the step does not expect goes with its stroke.
  */
 export function wordsKept(step: open.WalkthroughStep): string[] {
-  return (step.marks?.places ?? []).flatMap((mark) =>
-    mark.mark === "mark" && mark.place !== undefined ? [mark.place] : [],
-  );
+  return (step.marks?.places ?? []).flatMap((mark) => (mark.mark === "mark" ? [mark.place] : []));
 }
 
 /** A technique of the box of techniques: the catalog's entry, the lesson it came from, and whether this lesson gave it. */

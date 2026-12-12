@@ -238,14 +238,29 @@ describe("stops and marks beyond the lesson on signs", () => {
     expect(stopsOf(lesson as open.Lesson)).toHaveLength(stopsOf(SIGNS).length);
   });
 
-  it("takes marks by a group on the words, and none on a step with no statement", () => {
+  it("takes marks on the words alone, and none on a step with no statement", () => {
     const step = {
       stage: "key",
       lines: [],
-      marks: { places: [{ group: ["a", "b"] }] },
+      marks: {
+        places: [
+          { place: "a", mark: "mark" },
+          { place: "b", mark: "mark" },
+        ],
+      },
       statement: [{ text: "x " }, { text: "a", word: "a" }, { text: "b", word: "b" }],
     } as unknown as open.WalkthroughStep;
     expect(marksOnWords(step)).toBe(true);
+    const tapped = {
+      ...step,
+      marks: {
+        places: [
+          { place: "a", mark: "mark" },
+          { place: "c", mark: "loop" },
+        ],
+      },
+    };
+    expect(marksOnWords(tapped as unknown as open.WalkthroughStep)).toBe(false);
     const { statement: _, ...bare } = step;
     expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
   });
@@ -259,7 +274,6 @@ describe("stops and marks beyond the lesson on signs", () => {
           { place: "horns", mark: "mark" },
           { place: "hat", mark: "mark" },
           { place: "a", mark: "cross_out" },
-          { group: ["b", "c"] },
         ],
       },
     } as unknown as open.WalkthroughStep;
