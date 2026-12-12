@@ -21,6 +21,8 @@ export interface ModuleCard {
   readonly title: string;
   /** The explanation language of the title's manifest, the `lang` of the title; none for an ID. */
   readonly language?: string;
+  /** The icon the title's manifest names; none where it names none, or the title is an ID. */
+  readonly icon?: open.Icon;
   /** The manifest of its current version did not come: the ID stands in until a retry. */
   readonly unnamed?: true;
   /** Its current version's skill graph is a chain: the mark "in order", once it is known. */
@@ -271,6 +273,7 @@ export async function cardOf(
     ...(packageDigest === "" ? {} : { digest: packageDigest }),
     title: manifest?.title ?? moduleId,
     ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
+    ...(manifest?.icon === undefined ? {} : { icon: manifest.icon }),
     ...(unnamed ? { unnamed: true as const } : {}),
     ...(module.onSheet === true || (packageDigest !== "" && manifest?.selection === "fixed")
       ? { sheet: true as const }

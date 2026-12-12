@@ -1420,6 +1420,7 @@ export function HomeCard({
           <ModuleTile
             moduleId={course?.course.courseId ?? card.moduleId}
             title={course?.course.title ?? card.title}
+            icon={card.icon ?? course?.course.icon}
           />
           <div className="nt-subject-words">
             <div className="nt-subject-name" ref={nameRow}>

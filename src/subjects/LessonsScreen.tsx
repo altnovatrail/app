@@ -135,6 +135,7 @@ function LessonsScreen({
             <ModuleTile
               moduleId={moduleId}
               title={state.value.card.title}
+              icon={state.value.card.icon}
               className="nt-lessons-tile"
             />
             <span {...lang(state.value.card)}>{state.value.card.title}</span>

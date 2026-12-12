@@ -81,6 +81,8 @@ export interface ModulePageView {
   readonly title: string;
   /** The module's explanation language, the `lang` of its own texts. */
   readonly language: string;
+  /** The icon its manifest names. */
+  readonly icon?: open.Icon;
   readonly tagline?: string;
   readonly description: readonly string[];
   /** "Mathematics · Grades 1–6 · Adaptive · English". */
@@ -343,6 +345,7 @@ export function pageOf(
   return {
     title: manifest.title,
     language: manifest.languages.explanation,
+    ...(manifest.icon === undefined ? {} : { icon: manifest.icon }),
     ...(manifest.tagline === undefined ? {} : { tagline: manifest.tagline }),
     description: manifest.description ?? [],
     line,

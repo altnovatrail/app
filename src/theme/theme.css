@@ -2187,6 +2187,29 @@ p.nt-pages-kept {
   font-size: 1.25rem;
   font-weight: var(--nt-weight-heading);
 }
+/*
+ * An icon, decoration as the letter is: the glyph white on its icon colour's gradient, the colours
+ * of format/icons.json that the tile's style gives; a grade not connected, on white, the glyph and
+ * a dashed edge in the colour's ink.
+ */
+.nt-module-tile[data-icon],
+.nt-course-num[data-icon] {
+  background: linear-gradient(135deg, var(--nt-icon-from) 0%, var(--nt-icon-to) 100%);
+  color: #ffffff;
+}
+.nt-module-tile[data-icon]::before {
+  content: none;
+}
+.nt-course-num[data-icon][data-off="true"] {
+  border: 2px dashed var(--nt-icon-ink);
+  background: var(--nt-card);
+  color: var(--nt-icon-ink);
+}
+.nt-glyph {
+  flex: none;
+  inline-size: 54%;
+  block-size: 54%;
+}
 .nt-card.nt-module h3 {
   margin-block: 0 0.125rem;
   font-weight: var(--nt-weight-bold);

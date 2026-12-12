@@ -67,6 +67,7 @@ describe("the module page", () => {
   it("leaves out what the module has no data for, but its header and Information", () => {
     const view = page({});
     expect(view.tagline).toBeUndefined();
+    expect(view.icon).toBeUndefined();
     expect(view.description).toEqual([]);
     expect(view.line).toBe("Mathematics · Grades 1–3 · English");
     expect(view.progress).toBeUndefined();
@@ -87,6 +88,11 @@ describe("the module page", () => {
       { name: "For", value: "Under 13 · Grades 1–3" },
       { name: "Explanation language", value: "English" },
     ]);
+  });
+
+  it("shows the icon its manifest names, in its header", () => {
+    const icon = { glyph: "checkerboard", colour: "purple" } as const;
+    expect(page({ manifest: manifest({ icon }) }).icon).toEqual(icon);
   });
 
   it("names one band as no scale, and more as the module's", () => {

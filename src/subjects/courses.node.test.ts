@@ -47,6 +47,14 @@ describe("a course's card", () => {
     expect(gradeSpan(COURSE)).toEqual({ from: 1, to: 3 });
   });
 
+  it("takes the course's icon where the answer gives one, and none where it gives none", () => {
+    const starred = courseOf(
+      create(CourseSchema, { courseId: "c", icon: { glyph: "star", colour: "blue" } }),
+    );
+    expect(starred.icon).toEqual({ glyph: "star", colour: "blue" });
+    expect(COURSE).not.toHaveProperty("icon");
+  });
+
   it("takes the modules of its grades out of both lists, each grade with its card", () => {
     const one = card("novatrail/olympiad-tasks-1");
     const three = card("novatrail/olympiad-tasks-3");

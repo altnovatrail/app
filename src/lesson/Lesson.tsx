@@ -241,7 +241,9 @@ export function LessonEnd({
   readonly title?: string;
   readonly language?: string | undefined;
   /** The lesson's module, by its manifest: its tile and title above the lesson's. */
-  readonly module?: { readonly id: string; readonly title: string } | undefined;
+  readonly module?:
+    | { readonly id: string; readonly title: string; readonly icon?: open.Icon | undefined }
+    | undefined;
   /** What comes next. */
   readonly next?: ReactNode;
 }) {
@@ -260,7 +262,12 @@ export function LessonEnd({
         : {
             lead: (
               <>
-                <ModuleTile moduleId={module.id} title={module.title} className="nt-end-tile" />
+                <ModuleTile
+                  moduleId={module.id}
+                  title={module.title}
+                  icon={module.icon}
+                  className="nt-end-tile"
+                />
                 <p className="nt-end-module" {...lang}>
                   {module.title}
                 </p>
@@ -477,7 +484,11 @@ function OpenLesson({
         reason={end.reason}
         title={lesson.title}
         language={language}
-        module={manifest === undefined ? undefined : { id: manifest.id, title: manifest.title }}
+        module={
+          manifest === undefined
+            ? undefined
+            : { id: manifest.id, title: manifest.title, icon: manifest.icon }
+        }
         next={
           <LessonNext
             profileId={profileId}

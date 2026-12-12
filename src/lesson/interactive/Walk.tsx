@@ -624,7 +624,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         reason={unusual.reason}
         title={lesson.title}
         language={language}
-        module={manifest === undefined ? undefined : { id: manifest.id, title: manifest.title }}
+        module={
+          manifest === undefined
+            ? undefined
+            : { id: manifest.id, title: manifest.title, icon: manifest.icon }
+        }
         next={
           <LessonNext
             profileId={profileId}

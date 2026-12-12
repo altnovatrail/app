@@ -69,6 +69,19 @@ describe("the cards of modules", () => {
     });
   });
 
+  it("carry the icon the manifest names, current or kept", async () => {
+    const icon = { glyph: "die", colour: "orange" } as const;
+    const views = viewsOf(
+      { [D1]: { ...manifest("Grade 2"), icon } },
+      { "m/kept": { ...manifest("Kept"), icon } },
+    );
+    expect((await cardOf(views, { moduleId: "m/two", packageDigest: D1 })).icon).toEqual(icon);
+    expect((await cardOf(views, { moduleId: "m/kept", packageDigest: "" })).icon).toEqual(icon);
+    expect(
+      await cardOf(viewsOf({ [D1]: manifest("Plain") }), { moduleId: "m/p", packageDigest: D1 }),
+    ).not.toHaveProperty("icon");
+  });
+
   it("stand without the manifest's facts where it lacks the ones they need", async () => {
     const partial = { title: "Partial", languages: { explanation: "en" } } as open.Manifest;
     const card = await cardOf(viewsOf({ [D1]: partial }), { moduleId: "m/p", packageDigest: D1 });

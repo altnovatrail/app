@@ -29,7 +29,12 @@ export function CoursePage({
     <PageFrame title={view.title} back={words.text("nav.subjects")} onBack={onBack} read="done">
       <div className="nt-mp-col">
         <header className="nt-mp-head">
-          <ModuleTile moduleId={card.course.courseId} title={view.title} className="nt-mp-tile" />
+          <ModuleTile
+            moduleId={card.course.courseId}
+            title={view.title}
+            icon={card.course.icon}
+            className="nt-mp-tile"
+          />
           <div className="nt-mp-words">
             <h1 tabIndex={-1} className="nt-mp-title" lang={view.language}>
               {view.title}
