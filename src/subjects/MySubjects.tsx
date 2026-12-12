@@ -5,7 +5,7 @@
 // the tasks on, and "Solving history", the pages kept on the device; then the modules
 // connected, each a card with its title in its own explanation language, the states of its skills
 // counted by the rule of skill-map's map, the mark "in order" of a chain, the way to its map, and
-// its two ways in (HomeCard.tsx): its lesson, shut while the lessons are remade, and its tasks.
+// its two ways in (HomeCard.tsx): its lesson and its tasks.
 // A course comes first, one card for its grades connected, showing one: the grade chosen last on
 // this device, which the profile's database keeps, else the profile's own grade, else the lowest.
 // There is no card of what comes next: each module starts on its own. Solve with an attempt of the

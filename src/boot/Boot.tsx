@@ -99,6 +99,17 @@ export function useDeployment(): Deployment {
   return deployment;
 }
 
+/**
+ * The origin of the widgets' domain the deployment names. Every deployment names one; there is
+ * none only where a test renders a screen without Boot.
+ */
+export function useWidgets(): string | undefined {
+  return useContext(DeploymentContext)?.widgets;
+}
+
+/** The deployment of a screen a test renders without Boot. */
+export const DeploymentProvider = DeploymentContext.Provider;
+
 export interface BootProps {
   /** Whether app is open in a frame: `window.top !== window.self`. */
   readonly framed: boolean;

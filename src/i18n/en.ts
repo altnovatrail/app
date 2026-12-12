@@ -518,11 +518,9 @@ export const en = {
   "home.dots-not-yet-line": "Not begun, or its answer not accepted yet",
   "home.dots-tasks-hint":
     "The tasks go left to right in the order of the sheet. Solved tasks mark no skill mastered.",
-  /** The tile of a module's lesson on its card, its name, and its button, shut while the lessons are remade. */
+  /** The tile of a module's lesson on its card, its name, and its button. */
   "home.lesson": "Lesson",
   "home.continue": "Continue",
-  /** The tile's eyebrow while it is shut, and the line in place of its step. */
-  "home.lesson-soon": "Lesson · Soon",
   "home.lesson-next": "Lesson · Next",
   "home.lessons-all-short": "All lessons",
   "home.lessons-passed": plural({
@@ -534,7 +532,6 @@ export const en = {
     one: "This lesson: {count} step",
     other: "This lesson: {count} steps",
   }),
-  "home.lessons-remade": "The lessons are being remade",
   /** What the row of the lesson leads to, said beside its name: the page of the module's lessons. */
   "home.lessons-all": "Every lesson of {module}",
   "home.cells-choice": "What the squares show",

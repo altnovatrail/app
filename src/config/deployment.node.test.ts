@@ -1,6 +1,6 @@
 // The reading of /deployment.json held to spec's part deployment/, from the file of spec's release
 // in parts/: its schema's patterns, its examples and its vectors of reading.
-import type { ReadingVector } from "@altnovatrail/spec/deploymentv1";
+import type { ReadingVector } from "@altnovatrail/spec/deploymentv2";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { deploymentPart, partText } from "../../scripts/archive.ts";
@@ -27,6 +27,7 @@ describe("the part deployment/ of spec", () => {
     expect(Number(read("VERSION").trim())).toBe(FORMAT);
     const schema = JSON.parse(read("schemas/deployment.schema.json"));
     expect(schema.properties.api.pattern).toBe(API_PATTERN);
+    expect(schema.properties.widgets.pattern).toBe(API_PATTERN);
     expect(schema.$defs.sign_in.properties.authDomain.pattern).toBe(AUTH_DOMAIN_PATTERN);
     expect(schema.properties.format.const).toBe(FORMAT);
   });
@@ -51,6 +52,9 @@ describe("the part deployment/ of spec", () => {
       "accepted",
       "deployment.api-origin",
       "deployment.loopback",
+      "deployment.widgets-apart",
+      "deployment.widgets-loopback",
+      "deployment.widgets-origin",
       "schema",
     ]);
   });
@@ -67,8 +71,9 @@ describe("the part deployment/ of spec", () => {
 
 describe("readDeployment", () => {
   const file = {
-    format: 1,
+    format: 2,
     api: "https://api.example.org",
+    widgets: "https://widgets.example.net",
     signIn: {
       service: "firebase",
       apiKey: "synthetic-web-api-key",
@@ -86,7 +91,7 @@ describe("readDeployment", () => {
       "signIn",
     ]);
     expect(
-      schemaRefusals({ ...file, format: 2, signIn: { ...file.signIn, service: "other" } }),
+      schemaRefusals({ ...file, format: 1, signIn: { ...file.signIn, service: "other" } }),
     ).toEqual(["format", "signIn.service"]);
   });
 

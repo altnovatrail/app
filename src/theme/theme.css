@@ -2843,10 +2843,6 @@ p.nt-subject-stat {
     text-underline-offset: 0.25rem;
   }
 }
-.nt-seg-lock {
-  display: inline-flex;
-  font-size: 0.8125rem;
-}
 .nt-subject-acts button.nt-icon-only.nt-subject-map {
   inline-size: 2.75rem;
   padding: 0;
@@ -2867,7 +2863,7 @@ p.nt-subject-stat {
 }
 /*
  * A module's two ways in, under its squares, side by side from 600 CSS px: its lesson, light blue,
- * whose row leads to the module's lessons — shut while they are remade —, and its tasks, light
+ * whose row leads to the module's lessons, and its tasks, light
  * green, whose row opens which skill they train; a module of tasks alone has the second across the
  * width. Each tile is its row — a sign in a white circle, an eyebrow, a title, a chevron — and its
  * foot: a note at the start, its button at the end, blue for the lesson and green for the tasks.
@@ -3083,37 +3079,6 @@ div.nt-way-row {
   }
   .nt-lesson-ring-arc {
     stroke: CanvasText;
-  }
-}
-/*
- * The lesson's tile while the lessons are remade (the mockup's `home`): shut, on grey — its sign
- * with no shadow and its eyebrow in the muted grey, no chevron, its row no target and Continue
- * grey. A disabled button's own grey fill does not reach the row; in forced colours its buttons
- * take GrayText, by the rule of a disabled button.
- */
-.nt-way[data-locked="true"] {
-  background: var(--nt-page-owner);
-}
-.nt-way[data-locked="true"] .nt-way-chev {
-  visibility: hidden;
-}
-.nt-way[data-locked="true"] button.nt-way-row:disabled {
-  background: transparent;
-}
-@media not (forced-colors: active) {
-  .nt-way[data-locked="true"] button.nt-way-row:disabled {
-    color: var(--nt-text);
-  }
-  .nt-way[data-locked="true"] .nt-way-sign {
-    box-shadow: none;
-    color: var(--nt-text-muted);
-  }
-  .nt-way[data-locked="true"] .nt-way-eyebrow {
-    color: var(--nt-text-muted);
-  }
-  .nt-way[data-locked="true"] .nt-way-foot > button.nt-way-go:disabled {
-    background: rgb(229, 229, 234);
-    color: var(--nt-text-muted);
   }
 }
 /* Solve shut while the learner's own skill has no tasks for the profile. */

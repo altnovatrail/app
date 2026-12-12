@@ -34,6 +34,7 @@ import { IconButton } from "../../app/IconButton.tsx";
 import { LearnerMenu } from "../../app/LearnerMenu.tsx";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
+import { useWidgets } from "../../boot/Boot.tsx";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
@@ -65,7 +66,7 @@ import {
   widgetWaits,
   wordsKept,
 } from "./walk.ts";
-import { bundleSrc, type Kind, readKind, widgetsOrigin } from "./widget.ts";
+import { bundleSrc, type Kind, readKind } from "./widget.ts";
 
 export interface WalkProps {
   readonly profileId: string;
@@ -170,7 +171,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const latest = useRef({ at, stop, step });
   latest.current = { at, stop, step };
   const media = useMemo(() => files.media(digest), [files, digest]);
-  const origin = widgetsOrigin();
+  const origin = useWidgets();
   const moduleId = manifest?.id ?? (id === undefined ? undefined : moduleOf(id));
 
   // The kinds of the lesson's widgets, each from the package's device part once.
@@ -259,7 +260,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       ? kinds[lesson.segments[stop.segment - 1]?.interactive?.kind ?? ""]
       : undefined;
   const widget = stop?.kind === "step" ? widgets[stop.segment] : undefined;
-  // The widget cannot serve the step — no widgets' domain, its kind unread, or it failed — and the
+  // The widget cannot serve the step — its kind unread, or it failed — and the
   // step needs it: it waits on the widget, or its marks name a part of it.
   const down =
     stop?.kind === "step" &&

@@ -1,6 +1,7 @@
 {
-  "format": 1,
+  "format": 2,
   "api": "http://127.0.0.1:5173",
+  "widgets": "http://127.0.0.1:5174",
   "signIn": {
     "service": "firebase",
     "apiKey": "<the key of the Firebase web app of the dev project>",

@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { header, lowerLayer, type Template, templateProblems } from "./csp.ts";
 
 const template = JSON.parse(readFileSync("csp.json", "utf8")) as Template;
-const places = { api: "https://api.example.org", authDomain: "example-project.firebaseapp.com" };
+const places = {
+  api: "https://api.example.org",
+  authDomain: "example-project.firebaseapp.com",
+  widgets: "https://widgets.example.net",
+};
 
 describe("csp.json", () => {
   it("is a template the rollout takes", () => {
@@ -35,7 +39,7 @@ describe("csp.json", () => {
         "style-src 'self'",
         "img-src 'self' blob:",
         "connect-src 'self' https://api.example.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-        "frame-src https://example-project.firebaseapp.com",
+        "frame-src https://example-project.firebaseapp.com https://widgets.example.net",
         "font-src 'none'",
         "object-src 'none'",
         "base-uri 'none'",

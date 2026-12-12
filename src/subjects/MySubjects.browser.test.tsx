@@ -425,10 +425,8 @@ describe("Home", () => {
     const physics = await card("Физика");
     await userEvent.click(physics.getByRole("button", { name: "Solve", description: "Физика" }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith(PHYSICS));
-    // No choice of the task skill opened: its one group is the choice of what the squares show.
-    expect(
-      physics.queryAllByRole("group").map((group) => group.getAttribute("aria-label")),
-    ).toEqual(["What the squares show"]);
+    // No choice of the task skill opened: the card, its lesson with no squares, has no group.
+    expect(physics.queryAllByRole("group")).toEqual([]);
     expect(await physics.findByText("There is nothing more to offer for now")).toBeVisible();
   });
 
@@ -951,7 +949,7 @@ describe("the tile of a module's lesson", () => {
   const GAPS = `${MATH}/lesson/gaps-and-posts`;
   const LEVERS = `${PHYSICS}/lesson/levers`;
 
-  it("names the lesson begun, shut while the lessons are remade, and leads nowhere", async () => {
+  it("names the lesson begun, its Continue open, and leads to the module's lessons", async () => {
     const { asked } = await renderSubjects({
       connected: [
         { moduleId: MATH, packageDigest: D1 },
@@ -981,20 +979,20 @@ describe("the tile of a module's lesson", () => {
       await (await card("Number puzzles")).findByRole("region", { name: "Lesson" }),
     );
     expect(await math.findByText(/^Gaps and posts/)).toHaveAttribute("lang", "en");
-    expect(math.getByText("The lessons are being remade")).toBeVisible();
     expect(asked).toContain(`lessons ${MATH}`);
-    const go = math.getByRole("button", { name: "Continue", description: "Gaps and posts" });
-    expect(go).toBeDisabled();
-    expect(
-      math.getByRole("button", {
-        name: "Lesson · Soon Gaps and posts",
-        description: "Every lesson of Number puzzles",
-      }),
-    ).toBeDisabled();
     const physics = within(await (await card("Физика")).findByRole("region", { name: "Lesson" }));
     expect(await physics.findByText("Рычаги")).toBeVisible();
-    expect(physics.getByRole("button", { name: "Continue", description: "Рычаги" })).toBeDisabled();
-    expect(window.location.hash).toBe("#/home");
+    expect(physics.getByRole("button", { name: "Continue", description: "Рычаги" })).toBeEnabled();
+    expect(
+      math.getByRole("button", { name: "Continue", description: "Gaps and posts" }),
+    ).toBeEnabled();
+    await userEvent.click(
+      math.getByRole("button", {
+        name: "Lesson · Next Gaps and posts",
+        description: "Every lesson of Number puzzles",
+      }),
+    );
+    expect(window.location.hash).toContain("#/lessons/");
   });
 
   it("is not there for a module with no lessons, whose tasks stand alone", async () => {

@@ -58,7 +58,7 @@ ci-vuln:
 ci-licenses: _install
     {{ quote(just_executable()) }} -f spec/justfile licenses-check-repo package-lock.json licenses.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify-npm package-lock.json
-    {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-1.tar.gz
+    {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-2.tar.gz
     node scripts/notice.ts
 
 # The build of the app into build/.

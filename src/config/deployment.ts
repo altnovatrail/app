@@ -1,12 +1,18 @@
-// The reading of the deployment configuration, /deployment.json, format 1: by spec's text of
+// The reading of the deployment configuration, /deployment.json, format 2: by spec's text of
 // deployment/, in two steps. The schema step is written in code, with the schema's own patterns,
 // and the tests hold it to the schema, its examples and the part's vectors of reading. No DOM.
-import type { Deployment } from "@altnovatrail/spec/deploymentv1";
+import type { Deployment } from "@altnovatrail/spec/deploymentv2";
 
 export type { Deployment };
 
 /** The step that refuses a file: the schema, or the ID of a rule of reading. */
-export type RefusedBy = "schema" | "deployment.api-origin" | "deployment.loopback";
+export type RefusedBy =
+  | "schema"
+  | "deployment.api-origin"
+  | "deployment.widgets-origin"
+  | "deployment.loopback"
+  | "deployment.widgets-loopback"
+  | "deployment.widgets-apart";
 
 /** What reading a file gives: the configuration, or the step that refused it and its paths. */
 export type Reading =
@@ -14,9 +20,9 @@ export type Reading =
   | { readonly ok: false; readonly refusedBy: RefusedBy; readonly fields: readonly string[] };
 
 /** The version of the format this build reads, as deployment/VERSION of spec's tag has it. */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
-/** The schema's pattern of `api`: an origin over https, or over http on a loopback host. */
+/** The schema's pattern of `api` and of `widgets`: an origin over https, or over http on a loopback host. */
 export const API_PATTERN =
   "^(https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[1-9][0-9]{0,4})?|http://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[1-9][0-9]{0,4})?)$";
 /** The schema's pattern of `signIn.authDomain`: a host name in lower case. */
@@ -70,6 +76,7 @@ export function schemaRefusals(file: unknown): string[] {
     {
       format: (value) => value === FORMAT,
       api: (value) => typeof value === "string" && API.test(value),
+      widgets: (value) => typeof value === "string" && API.test(value),
       signIn: isObject,
     },
     "",
@@ -106,11 +113,23 @@ export function readDeployment(file: unknown, appOrigin: string): Reading {
   const fields = schemaRefusals(file);
   if (fields.length > 0) return { ok: false, refusedBy: "schema", fields };
   const deployment = file as Deployment;
-  if (originOf(deployment.api) !== deployment.api) {
+  const { api, widgets } = deployment;
+  const loopback = isLoopback(appOrigin);
+  if (originOf(api) !== api) {
     return { ok: false, refusedBy: "deployment.api-origin", fields: ["api"] };
   }
-  if (deployment.api.startsWith("http:") && !isLoopback(appOrigin)) {
+  if (originOf(widgets) !== widgets) {
+    return { ok: false, refusedBy: "deployment.widgets-origin", fields: ["widgets"] };
+  }
+  if (api.startsWith("http:") && !loopback) {
     return { ok: false, refusedBy: "deployment.loopback", fields: ["api"] };
+  }
+  if (widgets.startsWith("http:") && !loopback) {
+    return { ok: false, refusedBy: "deployment.widgets-loopback", fields: ["widgets"] };
+  }
+  // A widget is served apart from app's storage and api's requests.
+  if (widgets === appOrigin || widgets === api) {
+    return { ok: false, refusedBy: "deployment.widgets-apart", fields: ["widgets"] };
   }
   return { ok: true, deployment };
 }

@@ -7,7 +7,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import type { Deployment } from "@altnovatrail/spec/deploymentv1";
+import type { Deployment } from "@altnovatrail/spec/deploymentv2";
 import { type Browser, type BrowserContext, chromium, firefox, webkit } from "playwright";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { tar } from "./archive.ts";
@@ -39,10 +39,12 @@ const HOST = "127.0.0.1";
 const PORT = 5184;
 const ORIGIN = `http://${HOST}:${PORT}`;
 const AUTH_DOMAIN = "example-project.firebaseapp.com";
+const WIDGETS = "https://widgets.example.net";
 
 const deployment: Deployment = {
-  format: 1,
+  format: 2,
   api: ORIGIN,
+  widgets: WIDGETS,
   signIn: {
     service: "firebase",
     apiKey: "synthetic-web-api-key",
@@ -57,7 +59,7 @@ function answer(status: number, headers: Record<string, string> = {}, body = "")
 }
 
 const TEMPLATE: Template = { "default-src": "'none'", "connect-src": "'self' {api}" };
-const CSP = header(TEMPLATE, { api: ORIGIN, authDomain: AUTH_DOMAIN });
+const CSP = header(TEMPLATE, { api: ORIGIN, authDomain: AUTH_DOMAIN, widgets: WIDGETS });
 
 /** A small release: a page, one file of assets/, csp.json and the notices. */
 function smallFiles(): Map<string, Buffer> {
@@ -286,6 +288,7 @@ describe("the whole check", () => {
   const csp = header(JSON.parse(files.get("csp.json")?.toString("utf8") ?? "{}"), {
     api: ORIGIN,
     authDomain: AUTH_DOMAIN,
+    widgets: WIDGETS,
   });
   /** What the server adds to or puts in place of its headers, by the test. */
   let extra: Record<string, string> = {};

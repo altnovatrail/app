@@ -171,15 +171,7 @@ describe("the widgets' domain of a local run", () => {
     }
   });
 
-  it("defines the origin for the development server alone", () => {
-    const plugin = widgets("http://api:8080", 5199);
-    const config = plugin.config as (
-      c: unknown,
-      e: { command: string; isPreview?: boolean },
-    ) => { define: Record<string, string> };
-    const key = "import.meta.env.NOVATRAIL_WIDGETS";
-    expect(config({}, { command: "serve" }).define[key]).toBe('"http://127.0.0.1:5199"');
-    expect(config({}, { command: "serve", isPreview: true }).define[key]).toBe('""');
-    expect(config({}, { command: "build" }).define[key]).toBe('""');
+  it("defines nothing for the page: the deployment names the widgets' domain", () => {
+    expect(widgets("http://api:8080", 5199).config).toBeUndefined();
   });
 });

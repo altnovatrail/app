@@ -4,7 +4,7 @@
   "style-src": "'self'",
   "img-src": "'self' blob:",
   "connect-src": "'self' {api} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-  "frame-src": "https://{authDomain}",
+  "frame-src": "https://{authDomain} {widgets}",
   "font-src": "'none'",
   "object-src": "'none'",
   "base-uri": "'none'",

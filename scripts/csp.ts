@@ -1,5 +1,6 @@
 // The template of the Content Security Policy, csp.json, and the two layers built from it.
-// The template is an object "directive → string of sources" with the places {api} and {authDomain},
+// The template is an object "directive → string of sources" with the places {api}, {authDomain} and
+// {widgets},
 // the form infra's rollout reads and builds the header from:
 // - the lower layer, a <meta> in the signed index.html, takes `https:` for a source with a place,
 //   since the build knows no address, and leaves frame-ancestors out: a <meta> cannot hold it;
@@ -9,17 +10,18 @@
 /** The template, directive by directive, in its order. */
 export type Template = Readonly<Record<string, string>>;
 
-/** The values of the places, from /deployment.json: the origin of api, and the sign-in host. */
+/** The values of the places, from /deployment.json: the origins of api and of the widgets' domain, and the sign-in host. */
 export interface Places {
   readonly api: string;
   readonly authDomain: string;
+  readonly widgets: string;
 }
 
 const DIRECTIVE = /^[a-z]+(?:-[a-z]+)*$/;
 const PLACE = /\{([A-Za-z]+)\}/g;
 /** Whether a source holds a place; without the global flag, so a test leaves no state behind. */
 const HAS_PLACE = /\{[A-Za-z]+\}/;
-const PLACES = new Set(["api", "authDomain"]);
+const PLACES = new Set(["api", "authDomain", "widgets"]);
 const ANCESTORS = "frame-ancestors";
 const NONE = "'none'";
 

@@ -68,8 +68,9 @@ import { AccountGate } from "./AccountGate.tsx";
 import { PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
 
 const FILE = {
-  format: 1,
+  format: 2,
   api: "https://api.example.org",
+  widgets: "https://widgets.example.net",
   signIn: {
     service: "firebase",
     apiKey: "synthetic-web-api-key",
@@ -649,7 +650,7 @@ describe("the way in", () => {
     window.location.hash = "";
   });
 
-  it("keeps the tile of a module's lesson shut, and opens no lesson, not the run GetAccount names", async () => {
+  it("opens the run GetAccount names by Continue on the tile of its module's lesson", async () => {
     const service = fakeSignIn("uid-1");
     const run = { lessonRunId: "r1", lesson: GAPS_ID, packageDigest: D1 };
     const owner = { ...OWNER, openLessonRuns: [run] };
@@ -662,17 +663,20 @@ describe("the way in", () => {
       service,
     );
     await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
-    // While the lessons are remade the tile leads nowhere, and the player's address goes home.
-    expect(await screen.findByRole("button", CONTINUE_GAPS)).toBeDisabled();
+    // The player's address with no run chosen goes home.
+    expect(await screen.findByRole("button", CONTINUE_GAPS)).toBeEnabled();
     window.location.hash = "#/lesson";
     await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
     expect(asked).not.toContain("GetLessonRun");
+    // Continue takes up the run begun, not a new one.
+    await userEvent.click(await screen.findByRole("button", CONTINUE_GAPS));
+    await vi.waitFor(() => expect(asked).toContain("GetLessonRun"));
+    expect(window.location.hash).toBe("#/lesson");
     expect(asked).not.toContain("OpenLesson");
     window.location.hash = "";
   });
 
-  it("begins a task of a module by Solve on its tile, past the lesson's shut", async () => {
+  it("begins a task of a module by Solve on its tile, beside its lesson's", async () => {
     const service = fakeSignIn("uid-1");
     const account = { accountId: "account-1", profiles: [OWNER] };
     const chosen: ReturnType<typeof fromBinary<typeof ChooseNextRequestSchema>>[] = [];
@@ -693,7 +697,7 @@ describe("the way in", () => {
       service,
     );
     await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
-    expect(await screen.findByRole("button", CONTINUE_GAPS)).toBeDisabled();
+    expect(await screen.findByRole("button", CONTINUE_GAPS)).toBeEnabled();
     // Solve asks for a task of the module, which begins on the sheet.
     await userEvent.click(await screen.findByRole("button", { name: "Solve" }));
     expect(

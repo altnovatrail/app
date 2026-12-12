@@ -361,7 +361,6 @@ export const ru = {
     "Задачи идут слева направо в том же порядке, что и на листе. Решённые задачи не отмечают навыки освоенными.",
   "home.lesson": "Урок",
   "home.continue": "Продолжить",
-  "home.lesson-soon": "Урок · Скоро",
   "home.lesson-next": "Урок · Следующий",
   "home.lessons-all-short": "Все уроки",
   "home.lessons-passed": plural({
@@ -377,7 +376,6 @@ export const ru = {
     many: "Этот урок: {count} шагов",
     other: "Этот урок: {count} шага",
   }),
-  "home.lessons-remade": "Уроки переделываются",
   "home.lessons-all": "Все уроки модуля {module}",
   "home.cells-choice": "Что показывают клетки",
   "home.cells-skills": "Навыки",
