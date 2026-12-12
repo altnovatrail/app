@@ -2969,8 +2969,13 @@ div.nt-way-row {
   color: var(--nt-text-muted);
   font-size: 1.25rem;
 }
+/*
+ * The foot wraps Continue under the ring only where the ring and its words would get less than
+ * 7rem beside it, as on a 320 px phone with Russian's longer Continue.
+ */
 .nt-way-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin-block-start: auto;
@@ -3014,7 +3019,7 @@ div.nt-way-row {
 }
 .nt-way-prog {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 7rem;
   align-items: center;
   gap: 0.75rem;
   min-inline-size: 0;
