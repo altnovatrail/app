@@ -22,8 +22,9 @@ const signedOut = () => fakeSignIn();
 
 const ORIGIN = "https://app.example.org";
 const FILE = {
-  format: 1,
+  format: 2,
   api: "https://api.example.org",
+  widgets: "https://widgets.example.net",
   signIn: {
     service: "firebase",
     apiKey: "synthetic-web-api-key",

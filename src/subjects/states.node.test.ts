@@ -16,6 +16,7 @@ import {
   moduleTasksOf,
   noTasksOf,
   picksOf,
+  ringShare,
   type SkillStatus,
   skillCounts,
   tasksDoneOf,
@@ -352,5 +353,23 @@ describe("the tasks the tile of a module's tasks counts", () => {
     expect(tileTasksOf({ ...CARD, sheet: true })).toBeUndefined();
     expect(tileTasksOf({ ...CARD, sheet: true, taskSkill: `${M}/skill/pairs` })).toBeUndefined();
     expect(tileTasksOf({ moduleId: M, title: "M", taskSkill: `${M}/skill/pairs` })).toBeUndefined();
+  });
+});
+
+describe("the share a tile's ring shows", () => {
+  it("rounds down to whole percent, at least 1 once any is done and 100 only once all are", () => {
+    expect(ringShare(118, 650)).toBe(18);
+    expect(ringShare(34, 613)).toBe(5);
+    expect(ringShare(1, 613)).toBe(1);
+    expect(ringShare(612, 613)).toBe(99);
+    expect(ringShare(613, 613)).toBe(100);
+    expect(ringShare(1, 1)).toBe(100);
+    expect(ringShare(0, 1)).toBe(0);
+  });
+
+  it("shows none of an empty pool, and no more than all", () => {
+    expect(ringShare(0, 0)).toBe(0);
+    expect(ringShare(3, 0)).toBe(0);
+    expect(ringShare(9, 8)).toBe(100);
   });
 });

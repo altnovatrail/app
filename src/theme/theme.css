@@ -2843,10 +2843,6 @@ p.nt-subject-stat {
     text-underline-offset: 0.25rem;
   }
 }
-.nt-seg-lock {
-  display: inline-flex;
-  font-size: 0.8125rem;
-}
 .nt-subject-acts button.nt-icon-only.nt-subject-map {
   inline-size: 2.75rem;
   padding: 0;
@@ -2867,7 +2863,7 @@ p.nt-subject-stat {
 }
 /*
  * A module's two ways in, under its squares, side by side from 600 CSS px: its lesson, light blue,
- * whose row leads to the module's lessons — shut while they are remade —, and its tasks, light
+ * whose row leads to the module's lessons, and its tasks, light
  * green, whose row opens which skill they train; a module of tasks alone has the second across the
  * width. Each tile is its row — a sign in a white circle, an eyebrow, a title, a chevron — and its
  * foot: a note at the start, its button at the end, blue for the lesson and green for the tasks.
@@ -2973,8 +2969,13 @@ div.nt-way-row {
   color: var(--nt-text-muted);
   font-size: 1.25rem;
 }
+/*
+ * The foot wraps Continue under the ring only where the ring and its words would get less than
+ * 7rem beside it, as on a 320 px phone with Russian's longer Continue.
+ */
 .nt-way-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin-block-start: auto;
@@ -3007,8 +3008,9 @@ div.nt-way-row {
 /*
  * The lesson's tile open (the mockup's `home-lessons`): "All lessons" before its chevron, and in its
  * foot the ring of the lessons passed, 44 px — a track of #dbe4f0 and the arc of the share passed in
- * graphite, from the top, "3/30" inside —, beside how many are passed and the step of this one. The
- * tile of tasks has the same ring of the tasks solved, its track green-tinted on the green tile.
+ * the tile's blue, its Continue's, from the top, the share in whole percent inside in the blue of
+ * its eyebrow, a tick in the arc's blue once all are passed —, beside how many are passed and the
+ * step of this one. The tile of tasks has the same ring of the tasks solved, in its greens.
  */
 .nt-way-all {
   align-self: center;
@@ -3017,7 +3019,7 @@ div.nt-way-row {
 }
 .nt-way-prog {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 7rem;
   align-items: center;
   gap: 0.75rem;
   min-inline-size: 0;
@@ -3044,8 +3046,11 @@ div.nt-way-row {
   stroke: #cfe5d6;
 }
 .nt-lesson-ring-arc {
-  stroke: #2c2c2e;
+  stroke: var(--nt-accent);
   stroke-linecap: round;
+}
+.nt-way[data-mode="tasks"] .nt-lesson-ring-arc {
+  stroke: var(--nt-tasks);
 }
 .nt-lesson-ring b {
   position: absolute;
@@ -3053,14 +3058,26 @@ div.nt-way-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--nt-text);
+  color: #0058b8;
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: var(--nt-weight-bold);
+  white-space: nowrap;
 }
-/* A count longer than "3/30" fits the ring only smaller. */
-.nt-lesson-ring[data-small="true"] b {
-  font-size: 0.5625rem;
+.nt-way[data-mode="tasks"] .nt-lesson-ring b {
+  color: var(--nt-tasks-text);
+}
+.nt-lesson-ring-tick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nt-accent);
+  font-size: 1.125rem;
+}
+.nt-way[data-mode="tasks"] .nt-lesson-ring-tick {
+  color: var(--nt-tasks);
 }
 .nt-way-prog-words {
   display: flex;
@@ -3081,39 +3098,9 @@ div.nt-way-row {
   .nt-way[data-mode="tasks"] .nt-lesson-ring-track {
     stroke: GrayText;
   }
-  .nt-lesson-ring-arc {
+  .nt-lesson-ring-arc,
+  .nt-way[data-mode="tasks"] .nt-lesson-ring-arc {
     stroke: CanvasText;
-  }
-}
-/*
- * The lesson's tile while the lessons are remade (the mockup's `home`): shut, on grey — its sign
- * with no shadow and its eyebrow in the muted grey, no chevron, its row no target and Continue
- * grey. A disabled button's own grey fill does not reach the row; in forced colours its buttons
- * take GrayText, by the rule of a disabled button.
- */
-.nt-way[data-locked="true"] {
-  background: var(--nt-page-owner);
-}
-.nt-way[data-locked="true"] .nt-way-chev {
-  visibility: hidden;
-}
-.nt-way[data-locked="true"] button.nt-way-row:disabled {
-  background: transparent;
-}
-@media not (forced-colors: active) {
-  .nt-way[data-locked="true"] button.nt-way-row:disabled {
-    color: var(--nt-text);
-  }
-  .nt-way[data-locked="true"] .nt-way-sign {
-    box-shadow: none;
-    color: var(--nt-text-muted);
-  }
-  .nt-way[data-locked="true"] .nt-way-eyebrow {
-    color: var(--nt-text-muted);
-  }
-  .nt-way[data-locked="true"] .nt-way-foot > button.nt-way-go:disabled {
-    background: rgb(229, 229, 234);
-    color: var(--nt-text-muted);
   }
 }
 /* Solve shut while the learner's own skill has no tasks for the profile. */

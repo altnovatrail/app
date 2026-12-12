@@ -17,7 +17,7 @@
 //   closed: nobody signs in.
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import type { Deployment } from "@altnovatrail/spec/deploymentv1";
+import type { Deployment } from "@altnovatrail/spec/deploymentv2";
 import {
   type Browser,
   type BrowserContext,
@@ -97,6 +97,7 @@ export function expectedHeader(files: ReadonlyMap<string, Buffer>, deployment: D
   return header(template as Template, {
     api: deployment.api,
     authDomain: deployment.signIn.authDomain,
+    widgets: deployment.widgets,
   });
 }
 

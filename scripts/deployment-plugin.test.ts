@@ -46,27 +46,47 @@ describe("withLayer", () => {
 });
 
 describe("localProblem", () => {
+  const widgets = "http://127.0.0.1:5174";
+  const local = (fields: object) =>
+    JSON.stringify({ api: "http://127.0.0.1:5173", widgets, ...fields });
+
   it("wants the api of the local file to be the server's origin", () => {
+    expect(localProblem(local({}), "http://127.0.0.1:5173", widgets)).toBeUndefined();
     expect(
-      localProblem('{"api":"http://127.0.0.1:5173"}', "http://127.0.0.1:5173"),
-    ).toBeUndefined();
-    expect(localProblem('{"api":"http://127.0.0.1:8080"}', "http://127.0.0.1:5173")).toBe(
+      localProblem(local({ api: "http://127.0.0.1:8080" }), "http://127.0.0.1:5173", widgets),
+    ).toBe(
       "deployment.local.json names api http://127.0.0.1:8080, not this server's origin http://127.0.0.1:5173",
     );
-    expect(localProblem("{", "http://127.0.0.1:5173")).toBe("deployment.local.json is not JSON");
-    expect(localProblem("null", "x")).toBe(
+    expect(localProblem("{", "http://127.0.0.1:5173", widgets)).toBe(
+      "deployment.local.json is not JSON",
+    );
+    expect(localProblem("null", "x", widgets)).toBe(
       "deployment.local.json names api undefined, not this server's origin x",
+    );
+  });
+
+  it("wants its widgets to be the widgets' domain beside the server", () => {
+    expect(
+      localProblem(local({ widgets: "http://127.0.0.1:5199" }), "http://127.0.0.1:5173", widgets),
+    ).toBe(
+      "deployment.local.json names widgets http://127.0.0.1:5199, not the widgets' domain http://127.0.0.1:5174",
+    );
+    expect(localProblem(local({ widgets: undefined }), "http://127.0.0.1:5173", widgets)).toBe(
+      "deployment.local.json names widgets undefined, not the widgets' domain http://127.0.0.1:5174",
     );
   });
 });
 
 describe("placesOf", () => {
-  it("gives the places only from a file that holds both", () => {
+  it("gives the places only from a file that holds all three", () => {
     const api = "http://127.0.0.1:5173";
-    expect(placesOf(JSON.stringify({ api, signIn: { authDomain: "a.example.org" } }))).toEqual({
-      api,
-      authDomain: "a.example.org",
-    });
+    const widgets = "http://127.0.0.1:5174";
+    expect(
+      placesOf(JSON.stringify({ api, widgets, signIn: { authDomain: "a.example.org" } })),
+    ).toEqual({ api, authDomain: "a.example.org", widgets });
+    expect(
+      placesOf(JSON.stringify({ api, signIn: { authDomain: "a.example.org" } })),
+    ).toBeUndefined();
     expect(placesOf(JSON.stringify({ api }))).toBeUndefined();
     expect(placesOf(JSON.stringify({ signIn: { authDomain: "a" } }))).toBeUndefined();
     expect(placesOf("null")).toBeUndefined();
@@ -126,14 +146,17 @@ describe("deployment", () => {
     try {
       await server.listen();
       expect((await fetch(`${origin}/deployment.json`)).status).toBe(404);
-      writeFileSync(local, JSON.stringify({ api: origin }));
+      const file = { api: origin, widgets: "http://127.0.0.1:5174" };
+      writeFileSync(local, JSON.stringify(file));
       const answer = await fetch(`${origin}/deployment.json?x=1`);
       expect(answer.status).toBe(200);
       expect(answer.headers.get("content-type")).toBe("application/json");
       expect(answer.headers.get("cache-control")).toBe("no-cache");
       expect(answer.headers.get("content-security-policy")).toBeNull();
-      expect(await answer.json()).toEqual({ api: origin });
-      writeFileSync(local, JSON.stringify({ api: "http://127.0.0.1:1" }));
+      expect(await answer.json()).toEqual(file);
+      writeFileSync(local, JSON.stringify({ ...file, api: "http://127.0.0.1:1" }));
+      expect((await fetch(`${origin}/deployment.json`)).status).toBe(404);
+      writeFileSync(local, JSON.stringify({ ...file, widgets: "http://127.0.0.1:1" }));
       expect((await fetch(`${origin}/deployment.json`)).status).toBe(404);
     } finally {
       await server.close();

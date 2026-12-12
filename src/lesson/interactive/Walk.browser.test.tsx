@@ -9,7 +9,7 @@ import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, MarksVerdict } from "@altnovatrail/spec/canvas";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS } from "../../test/lesson.ts";
@@ -51,7 +51,7 @@ describe("a lesson that goes by stages", () => {
     expect(
       screen.getByRole("button", { name: "The stages of the lesson: now Riddle" }),
     ).toHaveTextContent("Riddle · 1 of 6");
-    // No widgets' domain: the guess waits on the widget, which cannot come, and the way goes on.
+    // No bundle's files: the guess waits on the widget, which cannot come, and the way goes on.
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
@@ -360,7 +360,7 @@ function told(chosen: readonly string[], by: "learner" | "host" = "learner") {
   );
 }
 
-describe("a lesson that goes by stages, with a widgets' domain", () => {
+describe("a lesson that goes by stages, with its widget's files", () => {
   it("lays the cards of a task of the stage of practice, seeded by its attempt where api drew none", async () => {
     const { asked } = await renderWalk({
       open: { attemptId: "a7", segment: 4 },
@@ -382,13 +382,6 @@ describe("a lesson that goes by stages, with a widgets' domain", () => {
     await waitFor(() => expect(asked).toContain("attempt a7"));
     await waitFor(() => expect(canvas()?.paper).toBeDefined());
     expect(canvas()?.widget).toBeUndefined();
-  });
-
-  beforeEach(() => {
-    vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:1");
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   it("lays the widget under the paper: a pick kept, Hint shown on it, a state judged, and on past its failure", async () => {

@@ -1,7 +1,7 @@
 // The synthetic lesson on signs as the player of a lesson that goes by stages opens it: api on
 // connect-es's router — its run, its tasks begun by segment, "lesson done", the module's classes,
-// techniques and memo —, the storage on the device's memory, and the lesson drawn once the
-// account and the key holder are open.
+// techniques and memo —, the storage on the device's memory, the widgets' domain of a deployment
+// on a port nothing answers, and the lesson drawn once the account and the key holder are open.
 import {
   Cause,
   EndedSegmentsSchema,
@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
+import { DeploymentProvider } from "../boot/Boot.tsx";
 import { Lesson } from "../lesson/Lesson.tsx";
 import { KeyHolder } from "../ownkey/holder.ts";
 import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
@@ -100,6 +101,20 @@ export interface WalkSetup {
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
   readonly files?: Readonly<Record<string, string>>;
 }
+
+/** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers. */
+const DEPLOYMENT = {
+  format: 2,
+  api: "https://api.example.org",
+  widgets: "http://127.0.0.1:1",
+  signIn: {
+    service: "firebase",
+    apiKey: "synthetic-web-api-key",
+    authDomain: "example-project.firebaseapp.com",
+    projectId: "example-project",
+    appId: "synthetic-web-app-id",
+  },
+} as const;
 
 /** Its children once `ready` has settled, nothing before. */
 function Ready({
@@ -278,24 +293,26 @@ export function walkFixture(setup: WalkSetup = {}) {
   })();
   const element = (
     <Ready ready={ready}>
-      <ApiProvider value={api}>
-        <KeyHolderProvider holder={holder}>
-          <PackagesProvider value={packages}>
-            <TaskOpeningProvider>
-              <Lesson
-                profileId="p1"
-                open={{
-                  kind: "run",
-                  run: { lessonRunId: "r1", lesson: SIGNS_ID, packageDigest: DIGEST },
-                }}
-                device={device}
-                onBegan={() => {}}
-                onEnded={(runId) => endedRuns.push(runId)}
-              />
-            </TaskOpeningProvider>
-          </PackagesProvider>
-        </KeyHolderProvider>
-      </ApiProvider>
+      <DeploymentProvider value={DEPLOYMENT}>
+        <ApiProvider value={api}>
+          <KeyHolderProvider holder={holder}>
+            <PackagesProvider value={packages}>
+              <TaskOpeningProvider>
+                <Lesson
+                  profileId="p1"
+                  open={{
+                    kind: "run",
+                    run: { lessonRunId: "r1", lesson: SIGNS_ID, packageDigest: DIGEST },
+                  }}
+                  device={device}
+                  onBegan={() => {}}
+                  onEnded={(runId) => endedRuns.push(runId)}
+                />
+              </TaskOpeningProvider>
+            </PackagesProvider>
+          </KeyHolderProvider>
+        </ApiProvider>
+      </DeploymentProvider>
     </Ready>
   );
   const kept = async () => (await openProfile(device, "p1"))?.readLesson(SIGNS_ID, DIGEST, "r1");

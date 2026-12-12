@@ -4,13 +4,15 @@
 //   the file of spec's release in parts/, go into the build beside index.html, as infra's rollout
 //   reads them;
 // - on the development server and in `vite preview`, /deployment.json is deployment.local.json,
-//   whose api has to be the origin of the server that serves it; `vite preview` also sends the
+//   whose api has to be the origin of the server that serves it and widgets the origin of the
+//   widgets' domain the development server starts beside it; `vite preview` also sends the
 //   header the rollout would build from csp.json, so that a local run holds both layers.
 import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { DEPLOYMENT_ARCHIVE, deploymentPart, partText } from "./archive.ts";
 import { header, lowerLayer, type Places, type Template, templateProblems } from "./csp.ts";
+import { WIDGETS_PORT } from "./widgets-dev.ts";
 
 /** Where the plugin reads from, from the repository's root unless given. */
 export interface Options {
@@ -46,9 +48,12 @@ export function layerIsFirst(html: string): boolean {
   return LAYER_FIRST.test(html);
 }
 
-/** What is wrong with a local file against the origin of the server; undefined when nothing. */
-export function localProblem(text: string, origin: string): string | undefined {
-  let file: { api?: unknown };
+/**
+ * What is wrong with a local file against the origin of the server and of the widgets' domain
+ * beside it; undefined when nothing.
+ */
+export function localProblem(text: string, origin: string, widgets: string): string | undefined {
+  let file: { api?: unknown; widgets?: unknown };
   try {
     file = JSON.parse(text);
   } catch {
@@ -57,16 +62,24 @@ export function localProblem(text: string, origin: string): string | undefined {
   if (file?.api !== origin) {
     return `deployment.local.json names api ${String(file?.api)}, not this server's origin ${origin}`;
   }
+  if (file.widgets !== widgets) {
+    return `deployment.local.json names widgets ${String(file.widgets)}, not the widgets' domain ${widgets}`;
+  }
   return undefined;
 }
 
-/** The values of the places from a local file, if it holds both. */
+/** The values of the places from a local file, if it holds all three. */
 export function placesOf(text: string): Places | undefined {
-  const file = JSON.parse(text) as { api?: unknown; signIn?: { authDomain?: unknown } } | null;
+  const file = JSON.parse(text) as {
+    api?: unknown;
+    widgets?: unknown;
+    signIn?: { authDomain?: unknown };
+  } | null;
   const api = file?.api;
+  const widgets = file?.widgets;
   const authDomain = file?.signIn?.authDomain;
-  return typeof api === "string" && typeof authDomain === "string"
-    ? { api, authDomain }
+  return typeof api === "string" && typeof widgets === "string" && typeof authDomain === "string"
+    ? { api, authDomain, widgets }
     : undefined;
 }
 
@@ -76,6 +89,12 @@ type Server = ViteDevServer | PreviewServer;
 function originOf(server: Server, preview: boolean): string {
   const options = preview ? server.config.preview : server.config.server;
   return `http://${String(options.host)}:${options.port}`;
+}
+
+/** The origin of the widgets' domain beside a server: its host, the widgets' port. */
+function widgetsOf(server: Server, preview: boolean): string {
+  const options = preview ? server.config.preview : server.config.server;
+  return `http://${String(options.host)}:${WIDGETS_PORT}`;
 }
 
 /** The plugin, reading its files from the paths given. */
@@ -97,7 +116,8 @@ export function deployment(options: Options = {}): Plugin {
     return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
       // The local file, read once a request: it may change while the server runs.
       const text = existsSync(localPath) ? readFileSync(localPath, "utf8") : undefined;
-      const problem = text === undefined ? undefined : localProblem(text, origin);
+      const problem =
+        text === undefined ? undefined : localProblem(text, origin, widgetsOf(server, preview));
       if (template !== undefined && options.previewHeader !== false && text !== undefined) {
         // The header the rollout would build, only from a file it would take.
         const places = problem === undefined ? placesOf(text) : undefined;

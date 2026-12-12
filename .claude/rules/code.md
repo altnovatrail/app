@@ -31,7 +31,7 @@ A task that touches the code ends with these green, locally and in CI:
   - `ci-test` — the build, the tests in Node and Chromium with coverage, and the release's archive built twice to the same bytes;
   - `ci-engines` — the tests in WebKit and Firefox, without coverage, the check "TypeScript / engines" beside "TypeScript / test";
   - `ci-vuln` — `npm audit` of what ships;
-  - `ci-licenses` — the licenses of the lock file against spec's list and `licenses.json`, `release-verify-npm` of the packages of `@altnovatrail`, `release-verify` of `parts/deployment-1.tar.gz` at `spec_tag`, and `node scripts/notice.ts`;
+  - `ci-licenses` — the licenses of the lock file against spec's list and `licenses.json`, `release-verify-npm` of the packages of `@altnovatrail`, `release-verify` of `parts/deployment-2.tar.gz` at `spec_tag`, and `node scripts/notice.ts`;
 - `codecov/patch` on the pull request: at least 90% of the changed lines covered;
 - then `/code-review high`, one round.
 

@@ -81,6 +81,7 @@ import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
 import { ModulePage } from "../src/subjects/ModulePage.tsx";
 import { HomeScreen } from "../src/subjects/MySubjects.tsx";
 import type {
+  LessonSquare,
   ModuleAbout,
   ModuleCard,
   SkillList,
@@ -1280,7 +1281,22 @@ const NO_TASKS_TIERS = OLYMPIAD_TIERS.map(
     ] as const,
 );
 
-/** The mockup's module of the first slice: the states of its skills, the lesson its tile names. */
+/** A square of a lesson of olympiad maths: its ID as the mockup's list names it, its state, tier and steps. */
+function square(
+  title: string,
+  state: LessonSquare["state"],
+  tier: number,
+  segments: number,
+  step = 1,
+): LessonSquare {
+  const lesson = `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`;
+  return { lesson, title, state, tier, step, segments };
+}
+
+/**
+ * The mockup's module of the first slice: the states of its skills, the lesson its tile names, and
+ * a square for each of its lessons in the mockup's list, by the tier of its skill map.
+ */
 const MODULES: readonly ModuleCard[] = [
   {
     moduleId: OLYMPIAD,
@@ -1295,8 +1311,18 @@ const MODULES: readonly ModuleCard[] = [
       step: 2,
       segments: 4,
       open: true,
-      passed: 1,
+      passed: 3,
       lessons: 8,
+      squares: [
+        square("Counting on", "passed", 1, 3),
+        square("Even and odd", "passed", 1, 3),
+        square("Clocks", "passed", 1, 4),
+        square("Number patterns", "begun", 2, 4, 2),
+        square("Days and cycles", "new", 2, 4),
+        square("Areas of shapes", "new", 2, 3),
+        square("Sums of rows", "new", 3, 5),
+        square("Pigeonhole principle", "new", 4, 4),
+      ],
     },
   },
 ].map((card, i) => ({ ...card, digest: `sha256:${String(i + 1).repeat(64)}`, language: "en" }));
@@ -1721,7 +1747,7 @@ function frameOf(device: Device): readonly Region[] {
   ];
 }
 
-/** The first module's two tiles: its lesson, shut while the lessons are remade, and its tasks, with Solve. */
+/** The first module's two tiles: its lesson, with Continue, and its tasks, with Solve. */
 const TILES: readonly Region[] = [
   {
     name: "the tile of its lesson",
@@ -2277,40 +2303,31 @@ const SUBJECTS_REGIONS: readonly Region[] = [
   },
 ];
 
-/** The mockup's course "Olympiad Maths": each grade, its version, its skills by state and its lesson. */
+/**
+ * The mockup's course "Olympiad Maths": each grade, its version, its skills by state and its
+ * lesson — grade 1's alone, the others have none.
+ */
 const COURSE_ID = "novatrail/olympiad-tasks";
 
-const COURSE_GRADES: readonly (readonly [number, string, readonly number[], string, string])[] = [
+const COURSE_GRADES: readonly (readonly [
+  number,
+  string,
+  readonly number[],
+  string | null,
+  string,
+])[] = [
   [
     1,
     "1.2.0",
     [14, 0, 0, 0, 0],
-    "Counting in order",
+    "Find it by its signs",
     "Counting, patterns and the first logic puzzles",
   ],
-  [
-    2,
-    "1.4.0",
-    [8, 1, 3, 2, 2],
-    "Even and odd",
-    "Even and odd, simple logic and the first enumeration",
-  ],
-  [
-    3,
-    "1.1.0",
-    [2, 1, 4, 5, 6],
-    "Enumeration: first steps",
-    "Enumeration, clocks and calendars, figures on a grid",
-  ],
-  [
-    4,
-    "1.0.0",
-    [0, 0, 0, 4, 14],
-    "Working backwards",
-    "Working backwards, weighings and the first invariants",
-  ],
-  [5, "1.0.0", [0, 0, 0, 3, 16], "Pigeonholes", "Pigeonholes, divisibility and logic tables"],
-  [6, "1.0.0", [0, 0, 0, 3, 17], "Invariants", "Invariants, colourings and the first proofs"],
+  [2, "1.4.0", [8, 1, 3, 2, 2], null, "Even and odd, simple logic and the first enumeration"],
+  [3, "1.1.0", [2, 1, 4, 5, 6], null, "Enumeration, clocks and calendars, figures on a grid"],
+  [4, "1.0.0", [0, 0, 0, 4, 14], null, "Working backwards, weighings and the first invariants"],
+  [5, "1.0.0", [0, 0, 0, 3, 16], null, "Pigeonholes, divisibility and logic tables"],
+  [6, "1.0.0", [0, 0, 0, 3, 17], null, "Invariants, colourings and the first proofs"],
 ];
 
 const COURSE: CourseInfo = {
@@ -2335,7 +2352,38 @@ const GRADE_ICONS = [
   { glyph: "checkerboard", colour: "purple" },
 ] as const;
 
-/** The module of each grade of the course, as api gives its card: grade 6 is not connected. */
+/**
+ * A grade's skills as the mockup's course lays them out, having no map of its own: in the order of
+ * the states, a third each in the tiers Foundations, Rules and Hard problems.
+ */
+function courseDots(states: readonly number[]): DotTier[] {
+  const order: readonly SkillStatus[] = [
+    "mastered",
+    "time-to-review",
+    "in-progress",
+    "ready-to-start",
+    "locked",
+  ];
+  const statuses = states.flatMap((n, i) =>
+    Array.from({ length: n }, () => order[i] as SkillStatus),
+  );
+  const third = Math.ceil(statuses.length / 3);
+  return ["Foundations", "Rules", "Hard problems"]
+    .map((name, t) => ({
+      tier: t + 1,
+      name,
+      dots: statuses
+        .slice(t * third, (t + 1) * third)
+        .map((status, i) => ({ title: `Skill ${t * third + i + 1}`, status })),
+    }))
+    .filter((tier) => tier.dots.length > 0);
+}
+
+/**
+ * The module of each grade of the course, as api gives its card: grade 6 is not connected. Grade
+ * 1's lesson is the interactive one on the sheet, not begun, of six steps, its one square in the
+ * first tier, Foundations; the other grades have no lesson.
+ */
 const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
   ([grade, version, states, lesson, tagline]) => {
     const moduleId = `${COURSE_ID}/grade-${grade}`;
@@ -2348,17 +2396,31 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
       language: "en",
       skills: counts(states),
       picks: picksOf(moduleId, [["Tier 1", "Number patterns:r|Enumeration:p|Parity:s"]]),
+      skillDots: courseDots(states),
       // The demo's grade has no tasks of its own: its tile counts those of olympiad maths.
       ...poolFrom(OLYMPIAD_TIERS),
-      lesson: {
-        lesson: `${moduleId}/lesson/first`,
-        title: lesson,
-        step: 1,
-        segments: 3,
-        open: true,
-        passed: 1,
-        lessons: 8,
-      },
+      lesson:
+        lesson === null
+          ? null
+          : {
+              lesson: `${moduleId}/lesson/attributes`,
+              title: lesson,
+              step: 1,
+              segments: 6,
+              open: false,
+              passed: 0,
+              lessons: 1,
+              squares: [
+                {
+                  lesson: `${moduleId}/lesson/attributes`,
+                  title: lesson,
+                  state: "new",
+                  tier: 1,
+                  step: 1,
+                  segments: 6,
+                },
+              ],
+            },
       about: { ...aboutOf("mathematics", [grade]), version, tagline },
       skillList: skillsOf([], total),
     };
@@ -2393,57 +2455,12 @@ function homeCourse() {
   );
 }
 
-/**
- * Home with the course on grade 1 once its lessons are open, as where a widgets' domain is set:
- * its lesson Find it by its signs, begun, and the grade's other lessons in its squares by tier.
- */
+/** Home with the course on grade 1: its lesson Find it by its signs, not begun, its one square. */
 function homeCourseSigns() {
-  vi.stubEnv("NOVATRAIL_WIDGETS", "http://127.0.0.1:5174");
-  const first = COURSE_MODULES[0] as ModuleCard;
-  const id = (name: string) => `${first.moduleId}/lesson/${name}`;
-  const grade1: ModuleCard = {
-    ...first,
-    lesson: {
-      ...(first.lesson as NonNullable<ModuleCard["lesson"]>),
-      lesson: id("attributes"),
-      title: "Find it by its signs",
-      step: 2,
-      segments: 9,
-      passed: 1,
-      lessons: 4,
-      squares: [
-        {
-          lesson: id("counting"),
-          title: "Counting in order",
-          state: "passed",
-          tier: 1,
-          step: 1,
-          segments: 3,
-        },
-        {
-          lesson: id("attributes"),
-          title: "Find it by its signs",
-          state: "begun",
-          tier: 1,
-          step: 2,
-          segments: 9,
-        },
-        { lesson: id("patterns"), title: "Patterns", state: "new", tier: 2, step: 1, segments: 4 },
-        {
-          lesson: id("logic"),
-          title: "First logic puzzles",
-          state: "new",
-          tier: 2,
-          step: 1,
-          segments: 4,
-        },
-      ],
-    },
-  };
   return framed(
     "home",
     <HomeScreen
-      connected={[grade1, ...COURSE_CONNECTED.slice(1), ...MODULES]}
+      connected={[...COURSE_CONNECTED, ...MODULES]}
       courses={[COURSE]}
       grades={new Map([[COURSE_ID, 1]])}
       onGrade={() => {}}
@@ -2486,7 +2503,7 @@ const HOME_COURSE = (device: Device): readonly Region[] => [
     name: "the course's card",
     mockup: { css: ".nt-subject:first-child" },
     app: { css: ".nt-subject:first-child" },
-    differs: { what: ["height", "font-size"], by: `${TARGET_44}; ${NO_TEXT}` },
+    differs: { what: ["font-size"], by: NO_TEXT },
   },
   {
     name: "the pill of its grade",
@@ -6298,16 +6315,7 @@ const SCREENS: readonly Compared[] = [
     state: "home-course-signs",
     until: SIGNS_UNTIL,
     draw: homeCourseSigns,
-    settle: () =>
-      userEvent.click(
-        within(
-          within(document.querySelector(".nt-subject") as HTMLElement).getByRole("group", {
-            name: "What the squares show",
-          }),
-        ).getByRole("button", {
-          name: "Lessons",
-        }),
-      ),
+    settle: () => userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" })),
     regions: [
       {
         name: "the course's card",
@@ -6381,7 +6389,6 @@ const SCREENS: readonly Compared[] = [
 
 afterEach(() => {
   window.location.hash = "";
-  vi.unstubAllEnvs();
   vi.useRealTimers();
   for (const letGo of heldWritings.splice(0)) letGo();
 });

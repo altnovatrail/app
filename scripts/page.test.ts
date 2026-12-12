@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GetManifestResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
-import type { Deployment } from "@altnovatrail/spec/deploymentv1";
+import type { Deployment } from "@altnovatrail/spec/deploymentv2";
 import { create, toBinary } from "@bufbuild/protobuf";
 import { type Browser, type BrowserType, chromium, firefox, type Page, webkit } from "playwright";
 import { type PreviewServer, preview } from "vite";
@@ -20,6 +20,7 @@ import { deploymentPart, partText } from "./archive.ts";
 import { deployment, layerIsFirst } from "./deployment-plugin.ts";
 import { standInForGoogle } from "./google-stub.ts";
 import { allowedHosts, hostsAtStart, recordViolations } from "./site.ts";
+import { WIDGETS_PORT } from "./widgets-dev.ts";
 
 const HOST = "127.0.0.1";
 /** Ports of their own, beside the 5173 of `just dev` and `just preview`. */
@@ -32,10 +33,12 @@ const folder = mkdtempSync(join(tmpdir(), "page-"));
 const local = join(folder, "deployment.local.json");
 const bareLocal = join(folder, "bare.local.json");
 
+/** The file the server beside the widgets' domain on its host takes: its api, and that domain. */
 function file(api: string, extra: object = {}) {
   return {
-    format: 1,
+    format: 2,
     api,
+    widgets: `http://${HOST}:${WIDGETS_PORT}`,
     signIn: {
       service: "firebase",
       apiKey: "synthetic-web-api-key",

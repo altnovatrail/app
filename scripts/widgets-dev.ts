@@ -5,8 +5,8 @@
 // bundle against the digest its file names; and sends it as a page under the policy the protocol
 // gives a bundle, its one script's and its one look's hashes from that file, and nothing looser.
 // Anything else is 404. api itself serves a bundle as bytes alone, its origin being no widgets'
-// domain. The development server starts it and defines the origin as NOVATRAIL_WIDGETS for the
-// page; neither the build nor `vite preview` does, so a release's build has none.
+// domain. The development server starts it, and deployment.local.json names its origin as widgets;
+// a release's widgets' domain is the deployment's.
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Plugin } from "vite";
@@ -165,20 +165,10 @@ export async function restarted(api: string, port: number = WIDGETS_PORT): Promi
   return server;
 }
 
-/**
- * The plugin: on the development server alone, the page learns the widgets' origin as
- * NOVATRAIL_WIDGETS, and the widgets' domain starts beside it and stops with it.
- */
+/** The plugin: on the development server alone, the widgets' domain starts beside it and stops with it. */
 export function widgets(api: string, port: number = WIDGETS_PORT): Plugin {
-  const origin = `http://127.0.0.1:${port}`;
   return {
     name: "app:widgets",
-    config(_, { command, isPreview }) {
-      const serving = command === "serve" && isPreview !== true;
-      return {
-        define: { "import.meta.env.NOVATRAIL_WIDGETS": JSON.stringify(serving ? origin : "") },
-      };
-    },
     async configureServer(dev) {
       const server = await restarted(api, port);
       dev.httpServer?.once("close", () => {

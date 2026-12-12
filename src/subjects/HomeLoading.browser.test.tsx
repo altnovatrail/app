@@ -25,8 +25,12 @@ describe("Home while its subjects are read", () => {
     );
     const article = screen.getByRole("article");
     expect(article.querySelector('[aria-busy="true"]')).not.toBeNull();
-    // The kind, the counts and the strip, and the two tiles of the ways in.
-    expect(article.querySelectorAll(".nt-sk").length).toBe(13);
+    // The kind, the counts and the strip, and the two tiles of the ways in, each with its ring.
+    expect(article.querySelectorAll(".nt-sk").length).toBe(17);
+    const rings = [...article.querySelectorAll(".nt-way-loading .nt-way-foot .nt-sk")].filter(
+      (shape) => getComputedStyle(shape).borderRadius === "50%",
+    );
+    expect(rings.map((ring) => ring.getBoundingClientRect().width)).toEqual([44, 44]);
     expect(article.querySelector(".nt-subject-kind")).toBeNull();
     const counts = {
       mastered: 1,

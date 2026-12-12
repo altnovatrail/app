@@ -21,12 +21,12 @@ import { ProfilePill } from "../app/LearnerMenu.tsx";
 import { HOME, redirect } from "../app/router.ts";
 import { Screen } from "../app/Screen.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
-import { useStorage } from "../boot/Boot.tsx";
+import { useStorage, useWidgets } from "../boot/Boot.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { keyFor } from "../i18n/codes.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { seedOf } from "../lesson/interactive/walk.ts";
-import { bundleSrc, readKind, widgetsOrigin } from "../lesson/interactive/widget.ts";
+import { bundleSrc, readKind } from "../lesson/interactive/widget.ts";
 import { type AttemptOrigin, noteOrigin, originOf } from "../next/origin.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -110,6 +110,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
   const { views, checks, files } = usePackages();
   const { words } = useLanguage();
   const works = useWorks(profileId);
+  const widgets = useWidgets();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -205,14 +206,12 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
     }
 
     /**
-     * The widget of a task on a widget, from the widgets' domain this build has, by the kind its
-     * package pins and the seed api drew for the attempt, else one the attempt's ID gives; none
-     * without a widgets' domain. A kind whose files do not load leaves the task without its widget
-     * unless an answer slot is on it.
+     * The widget of a task on a widget, from the widgets' domain the deployment names, by the kind
+     * its package pins and the seed api drew for the attempt, else one the attempt's ID gives. A kind
+     * whose files do not load leaves the task without its widget unless an answer slot is on it.
      */
     async function widgetOf(task: open.Task, digest: string, seed: string) {
-      const origin = widgetsOrigin();
-      if (task.widget === undefined || origin === undefined) return undefined;
+      if (task.widget === undefined || widgets === undefined) return undefined;
       const active = task.items.some((item) =>
         item.answer_slots?.some((slot) => slot.binding === "widget"),
       );
@@ -223,7 +222,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
       if (kind === undefined) return undefined;
       return {
         widget: {
-          src: bundleSrc(origin, digest, task.widget.kind),
+          src: bundleSrc(widgets, digest, task.widget.kind),
           bundle: kind.bundle,
           scene: task.widget.scene,
           seed: seed === "" ? seedOf(attemptId) : seed,
@@ -231,7 +230,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         active,
       };
     }
-  }, [api, views, files, device, profileId, attemptId, attempt]);
+  }, [api, views, files, device, profileId, attemptId, attempt, widgets]);
 
   const again = useAgain(
     profileId,

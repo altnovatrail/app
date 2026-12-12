@@ -1,5 +1,5 @@
 // The tar archives of app, read and written by its own code, with no dependency. Read: spec's
-// part deployment/, from the file of spec's release that holds it, parts/deployment-1.tar.gz, which
+// part deployment/, from the file of spec's release that holds it, parts/deployment-2.tar.gz, which
 // ci-licenses has release-verify accept — the code and its tests read spec's
 // files from its releases, not from the spec submodule, which CI checks out for the licenses job
 // alone; that archive is git's, a tar gzipped under one folder — and the archive of a
@@ -9,8 +9,8 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
 /** The file of the release, and the folder its part lies in within the archive. */
-export const DEPLOYMENT_ARCHIVE = "parts/deployment-1.tar.gz";
-export const DEPLOYMENT_ROOT = "deployment-1/deployment/";
+export const DEPLOYMENT_ARCHIVE = "parts/deployment-2.tar.gz";
+export const DEPLOYMENT_ROOT = "deployment-2/deployment/";
 
 /** The size of a block of a tar. */
 export const BLOCK = 512;
