@@ -1612,6 +1612,7 @@ function hintRegions(
             name: "the state's line",
             mockup: { css: ".nt-hint-line" },
             app: { css: ".nt-hint-line" },
+            differs: { what: ["background"], by: GLASS_SEES_THROUGH },
           },
         ]
       : []),
