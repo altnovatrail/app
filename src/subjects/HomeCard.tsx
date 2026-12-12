@@ -1128,7 +1128,7 @@ function TasksMode({
   );
 }
 
-/** The shapes of a card's two tiles, inside a part being read. */
+/** The shapes of a card's two tiles, inside a part being read: each its row, and its ring with two lines and its button. */
 export function ModeShapes() {
   return [0, 1].map((n) => (
     <div key={n} className="nt-way nt-way-loading" aria-hidden="true">
@@ -1140,8 +1140,12 @@ export function ModeShapes() {
         </span>
       </span>
       <span className="nt-way-foot">
-        <span className="nt-way-note nt-loading">
-          <Sk width="70%" height="0.625rem" radius="0.25rem" />
+        <span className="nt-way-prog">
+          <Sk width="2.75rem" height="2.75rem" radius="50%" />
+          <span className="nt-way-prog-words nt-loading">
+            <Sk width="8rem" height="0.625rem" radius="0.25rem" />
+            <Sk width="6rem" height="0.5625rem" radius="0.25rem" />
+          </span>
         </span>
         <Sk width="7.5rem" height="2.75rem" radius="999px" />
       </span>
