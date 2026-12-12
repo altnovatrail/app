@@ -85,7 +85,9 @@ export async function bundleAt(
   const [, named = "", asked = ""] = found;
   const digest = `sha256-${ofAlphabet(named.slice("sha256-".length), HEX)}`;
   const kind = ofAlphabet(asked, KIND);
-  const base = `${api.replace(/\/+$/, "")}/packages/${digest}/device/widgets/${kind}`;
+  let root = api;
+  while (root.endsWith("/")) root = root.slice(0, -1);
+  const base = `${root}/packages/${digest}/device/widgets/${kind}`;
   const [html, file] = await Promise.all([fetcher(`${base}.html`), fetcher(`${base}.bundle.json`)]);
   if (html.status === 404 || file.status === 404) return { status: 404, reason: "no such bundle" };
   if (!html.ok || !file.ok)
@@ -180,7 +182,7 @@ export function widgets(api: string, port: number = WIDGETS_PORT): Plugin {
     async configureServer(dev) {
       const server = await restarted(api, port);
       dev.httpServer?.once("close", () => {
-        if (running.get(port) === server) stop(port);
+        if (running.get(port) === server) void stop(port);
       });
     },
   };
