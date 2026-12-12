@@ -857,7 +857,8 @@ function CellsChoice({
 }
 
 /**
- * The tile of a module's lesson: "Lesson · Next" over its title, its row to the page of the
+ * The tile of a module's lesson: "Lesson · Next" over its title — "Lesson · New" while no run of it is
+ * open —, its row to the page of the
  * module's lessons, "All lessons" before its chevron, the ring of the
  * module's lessons passed with how many in words and the step of this one — "step N of M" in its
  * open run, else how many steps it has —, and Continue: its open run, or a new run of it.
@@ -890,7 +891,9 @@ function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly less
           <Icon value="lesson" />
         </span>
         <span className="nt-way-words">
-          <span className="nt-way-eyebrow">{words.text("home.lesson-next")}</span>
+          <span className="nt-way-eyebrow">
+            {words.text(lesson.open ? "home.lesson-next" : "home.lesson-new-eyebrow")}
+          </span>
           <span id={titleId} className="nt-way-title" {...langOf(card.language)}>
             {lesson.title}
           </span>

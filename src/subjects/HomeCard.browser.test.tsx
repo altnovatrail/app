@@ -374,7 +374,7 @@ describe("a module's card on Home", () => {
     expect(within(article).queryByRole("button", { name: /^All the lessons/ })).toBeNull();
   });
 
-  it("names a lesson not begun by its steps, with no arc while none is passed, and speaks Russian", async () => {
+  it("names a lesson not begun New, by its steps, with no arc while none is passed, and speaks Russian", async () => {
     const article = card({
       ...MATH,
       lesson: { ...LESSON, open: false, step: 1, passed: 0, lessons: 30 },
@@ -384,6 +384,8 @@ describe("a module's card on Home", () => {
     expect(ring.querySelector(".nt-lesson-ring-arc")).toBeNull();
     expect(within(article).getByText("0 of 30 lessons passed")).toBeVisible();
     expect(within(article).getByText("This lesson: 5 steps")).toBeVisible();
+    expect(within(article).getByText("Lesson · New")).toBeVisible();
+    expect(within(article).queryByText("Lesson · Next")).toBeNull();
     cleanup();
     render(
       inLanguage(

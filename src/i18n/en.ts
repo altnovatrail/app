@@ -522,6 +522,8 @@ export const en = {
   "home.lesson": "Lesson",
   "home.continue": "Continue",
   "home.lesson-next": "Lesson · Next",
+  /** The eyebrow of a lesson no run of which is open. */
+  "home.lesson-new-eyebrow": "Lesson · New",
   "home.lessons-all-short": "All lessons",
   "home.lessons-passed": plural({
     one: "{count} of {total} lessons passed",

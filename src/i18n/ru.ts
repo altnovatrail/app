@@ -362,6 +362,7 @@ export const ru = {
   "home.lesson": "Урок",
   "home.continue": "Продолжить",
   "home.lesson-next": "Урок · Следующий",
+  "home.lesson-new-eyebrow": "Урок · Новый",
   "home.lessons-all-short": "Все уроки",
   "home.lessons-passed": plural({
     one: "Пройден {count} урок из {total}",
