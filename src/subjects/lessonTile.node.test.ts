@@ -4,7 +4,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { tileOf } from "./useLessonTiles.ts";
+import { tileOf } from "./lessonTile.ts";
 
 const A = "m/lesson/a";
 const B = "m/lesson/b";
