@@ -182,6 +182,11 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // its fill.
   "play-week": { base: "play-arrow", filled: true, mirrored: true },
   pause: { base: "pause", filled: true, mirrored: false },
+  // The steps of the track of a Check gone on to a later model, each the icon of its place: a quick
+  // look, an eye; a closer one, a lens; the closest, a microscope.
+  "look-quick": { base: "visibility", filled: false, mirrored: false },
+  "look-closer": { base: "search", filled: false, mirrored: false },
+  "look-closest": { base: "biotech", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

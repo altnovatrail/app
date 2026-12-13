@@ -5,7 +5,7 @@ import { Fragment, type ReactNode, type RefObject, useLayoutEffect, useRef } fro
 import { Icon } from "../app/Icon.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { stepWord } from "./track.ts";
+import { STEP_ICONS, stepOf, stepWord } from "./track.ts";
 
 /** What "Hint" needs: whether an action is under way, and what it does. */
 export interface HintParts {
@@ -78,18 +78,25 @@ export interface CardTrack {
 }
 
 /**
- * The track of the steps of a reading, the mockup's: a pill a model with its step's word, a chevron
- * between, those done grey with a tick, the one that reads the accent with its ring pulsing, those
- * ahead an outline; each steps in after the one before. `drawn`: the words drawn by CSS from
- * `data-word`, as the room's unseen cards have them.
+ * The track of the steps of a reading, the mockup's, in one row: a step a model, the icon of its
+ * place, a chevron between; those done a grey disc with a tick at its corner, the one that reads a
+ * pill of the accent with its ring pulsing and its word, those ahead an outlined disc; each steps
+ * in after the one before. Only the step that reads says its word, so that the row fits the phone
+ * in every language; on a card narrower still its word gives way to an ellipsis, the row stays
+ * one. The room's unseen cards draw it with every step done, so with no word.
  */
-function ModelTrack({ model, models, drawn = false }: CardTrack & { readonly drawn?: boolean }) {
+function ModelTrack({ model, models }: CardTrack) {
   const { words } = useLanguage();
   return (
     <span className="nt-track" aria-hidden="true">
       {Array.from({ length: models }, (_, place) => place).map((place) => {
         const at = place < model ? "done" : place === model ? "now" : "ahead";
-        const word = words.text(stepWord(place, models));
+        const step = stepOf(place, models);
+        const icon = (
+          <span className="nt-track-icon">
+            <Icon value={STEP_ICONS[step]} />
+          </span>
+        );
         return (
           <Fragment key={place}>
             {place === 0 ? null : (
@@ -97,14 +104,21 @@ function ModelTrack({ model, models, drawn = false }: CardTrack & { readonly dra
                 <Icon value="more" />
               </span>
             )}
-            <span className="nt-track-pill" data-at={at}>
-              {at === "done" ? (
-                <span className="nt-track-tick">
-                  <Icon value="ticked" />
-                </span>
-              ) : null}
-              {drawn ? <span data-word={word} /> : word}
-            </span>
+            {at === "now" ? (
+              <span className="nt-track-pill" data-at={at} data-step={step}>
+                {icon}
+                <span className="nt-track-word">{words.text(stepWord(place, models))}</span>
+              </span>
+            ) : (
+              <span className="nt-track-step" data-at={at} data-step={step}>
+                {icon}
+                {at === "done" ? (
+                  <span className="nt-track-tick">
+                    <Icon value="ticked" />
+                  </span>
+                ) : null}
+              </span>
+            )}
           </Fragment>
         );
       })}
@@ -311,7 +325,7 @@ export function CardRoom({
             </span>
             {/* Every model done: no mark pulses while nobody sees it. */}
             {card.models === undefined ? null : (
-              <ModelTrack model={card.models} models={card.models} drawn />
+              <ModelTrack model={card.models} models={card.models} />
             )}
           </div>
           {card.buttons.map(({ word, link, main }) => (
