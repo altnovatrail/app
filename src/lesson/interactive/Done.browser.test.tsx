@@ -1,6 +1,6 @@
-// The technique's card and the lesson's end, bare where the module gives none of their optional
-// parts — no description, class, example or language, and a technique with no picture, as a package
-// of a format before 0.7 may give one —; and the two pop-overs: the box with and without the
+// The lesson's end, bare where the module gives none of its optional parts — no description or
+// language, and a technique with no picture, as a package of a format before 0.7 may give one —;
+// and the two pop-overs: the box with and without the
 // module's title, and the grown-up's card with and without
 // the class's signals and the memo.
 import type { Media } from "@altnovatrail/spec/canvas";
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TECHNIQUES } from "../../test/lesson.ts";
-import { GrownUpPop, TechniqueCard, TechniquesPop, WalkEnd } from "./Done.tsx";
+import { GrownUpPop, TechniquesPop, WalkEnd } from "./Done.tsx";
 import { stagesOf, stopsOf } from "./walk.ts";
 
 const media: Media = () => Promise.reject(new Error("no files"));
@@ -20,39 +20,7 @@ const bare = (title: string, more: Partial<open.Technique> = {}) =>
   ({ title, ...more }) as unknown as open.Technique;
 
 describe("the end of a lesson by stages, bare", () => {
-  it("shows a technique by its title alone", () => {
-    render(
-      inLanguage(
-        <TechniqueCard
-          technique={bare("Count")}
-          kind={undefined}
-          count={1}
-          language={undefined}
-          media={media}
-        />,
-      ),
-    );
-    expect(screen.getByRole("heading", { level: 2, name: "Count" })).not.toHaveAttribute("lang");
-    expect(screen.getByText("1 in your box now")).toBeVisible();
-    expect(screen.queryByText("When it helps")).toBeNull();
-    expect(screen.queryByText("Example")).toBeNull();
-    expect(document.querySelector(".nt-technique-pic")).toBeNull();
-  });
-
-  it("holds the box's count and its techniques in skeletons while the lessons passed come", async () => {
-    render(
-      inLanguage(
-        <TechniqueCard
-          technique={bare("Count")}
-          kind={undefined}
-          count={undefined}
-          language={undefined}
-          media={media}
-        />,
-      ),
-    );
-    expect(screen.queryByText(/in your box now/)).toBeNull();
-    expect(document.querySelector(".nt-technique-head .nt-sk")).not.toBeNull();
+  it("holds the box's techniques in skeletons while the lessons passed come", async () => {
     render(
       inLanguage(
         <TechniquesPop
@@ -68,22 +36,6 @@ describe("the end of a lesson by stages, bare", () => {
     expect(within(box).queryByRole("listitem")).toBeNull();
     expect(within(box).queryByText(/techniques?$/)).toBeNull();
     expect(box.querySelector(".nt-sk")).not.toBeNull();
-  });
-
-  it("gives a technique's example where the catalog has one", () => {
-    render(
-      inLanguage(
-        <TechniqueCard
-          technique={bare("Count", { example: "Three legs, not four." })}
-          kind={undefined}
-          count={3}
-          language="en"
-          media={media}
-        />,
-      ),
-    );
-    expect(screen.getByText("Example")).toBeVisible();
-    expect(screen.getByText("Three legs, not four.")).toHaveAttribute("lang", "en");
   });
 
   it("ends with a bare technique: its title and the box's front with no words of its own, and Home", async () => {

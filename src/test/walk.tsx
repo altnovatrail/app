@@ -94,8 +94,6 @@ export interface WalkSetup {
   readonly reread?: "gone" | "down";
   /** The open attempt is read as the lesson's task on the cards, with this seed of api's; "" for none. */
   readonly task?: string;
-  /** The module's lessons cannot be read. */
-  readonly lessonsDown?: boolean;
   /** The package's classes, techniques and memo cannot be read. */
   readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
@@ -215,7 +213,6 @@ export function walkFixture(setup: WalkSetup = {}) {
         return { end: { reason: RunEndReason.PASSED } };
       },
       listLessons() {
-        if (setup.lessonsDown === true) throw new ConnectError("down", Code.Unavailable);
         return { lessons: LESSONS, tileLesson: SIGNS_ID };
       },
       async beginAttempt(request) {

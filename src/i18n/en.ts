@@ -982,11 +982,6 @@ export const en = {
   "walk.choose": "Choose",
   /** The class's signals, under a Recognize done. */
   "walk.signals": "How to spot it: {title}",
-  /** The technique's card, after the Box. */
-  "walk.new-technique": "New technique",
-  "walk.new-line": "A new technique for your box: {title}.",
-  "walk.when": "When it helps",
-  "walk.example": "Example",
   /** The end of a lesson that goes by stages. */
   "walk.techniques": "Techniques",
   "walk.techniques-sub": "from the lesson {title}",
@@ -996,8 +991,7 @@ export const en = {
     one: "{module} · {count} technique",
     other: "{module} · {count} techniques",
   }),
-  /** On the technique's card: how many techniques the box holds with it. */
-  "walk.box-count": "{count} in your box now",
+  /** The mark of this lesson's technique, at the end and in the box. */
   "walk.new": "new",
   "walk.in-box": "In your box of techniques",
   "walk.for-adult": "For the grown-up",

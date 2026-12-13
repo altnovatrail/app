@@ -12773,8 +12773,6 @@ button.nt-walk-primary[aria-disabled="true"] {
 .nt-walk-sheet {
   box-sizing: border-box;
   block-size: 100%;
-  overflow: auto;
-  padding: 5rem 1rem 9rem 4.25rem;
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c5cedb 1px, transparent 1.4px);
   background-size: 1.5rem 1.5rem;
@@ -12881,31 +12879,6 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   min-inline-size: 8.75rem;
   padding-inline: 1.125rem;
 }
-.nt-technique {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  inline-size: min(100%, 29.375rem);
-  padding: 1.375rem;
-  border-radius: 1.375rem;
-  background: #f7f2fe;
-  box-shadow:
-    0 0 0 1px #d9c8f5,
-    0 0.75rem 2rem rgba(103, 61, 201, 0.14);
-}
-.nt-technique-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.nt-technique-count {
-  color: #5b2fb0;
-  font-size: 0.78125rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-technique-chip,
 .nt-box-new {
   align-self: flex-start;
   padding: 0.25rem 0.625rem;
@@ -12915,31 +12888,11 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   font-size: 0.75rem;
   font-weight: var(--nt-weight-bold);
 }
-.nt-technique > .nt-technique-title {
-  margin: 0;
-  font-size: 1.75rem;
-  letter-spacing: -0.025rem;
-  line-height: 1.15;
-}
-.nt-technique-text {
-  margin: 0;
-  color: #3a3a3c;
-  line-height: 1.4;
-}
-.nt-technique-part h3 {
-  margin: 0 0 0.25rem;
-  color: #5b2fb0;
-  font-size: 0.78125rem;
-}
-.nt-technique-part p {
-  margin: 0;
-  line-height: 1.4;
-}
 /*
  * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's
  * own proportions from the start, the skeleton filling it until the file comes, a plain grey shape
- * if it never does. In the card after
- * Box it takes the card's width; in a row of the box and of a hint it is a thumbnail at the left.
+ * if it never does. In a row of the box and of a hint it is a thumbnail at the left; at the lesson's
+ * end, on the card rising out of the box.
  */
 .nt-technique-pic {
   display: block;
@@ -12961,9 +12914,6 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   display: block;
   block-size: 100%;
   background: #f2f2f7;
-}
-.nt-technique-card-pic {
-  inline-size: 100%;
 }
 .nt-technique-thumb {
   flex: none;

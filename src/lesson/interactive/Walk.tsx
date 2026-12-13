@@ -1,8 +1,8 @@
 // The player of a lesson that goes by stages, as the mockup's `signs-*`: the lesson's way, its
 // steps over a module's widget and its tasks, stage by stage — Riddle, Key, Fork, On your own,
-// Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it; then the
-// technique's card, with how many techniques the box holds by the lessons passed, as `ListLessons`
-// names them, and "Lesson complete" over the whole screen, with no sheet and no panel. A step's picture on the tracing paper is app's
+// Recognize and Box —, on the sheet of handwriting with the tutor's panel beside it; then, straight
+// after Box, "Lesson complete" over the whole screen, with no sheet and no panel, the technique rising
+// out of the box: no screen of its card between. A step's picture on the tracing paper is app's
 // (picture.ts); the widget is the module's, from the widgets' domain, laid by the step's view; who
 // takes the pointers is the step's — the sheet while it waits on marks, the widget while it waits on
 // a state or a guess. A step is judged on the device at once and nothing of it leaves the device:
@@ -10,13 +10,13 @@
 // question once, and shows on the widget what its hint names. The strokes stay from step to step
 // within a stage, and each stage has its own; but those on the statement's words go as a step
 // moves on, the words it expects marked staying under the marker. A task of the stage of practice
-// is a task of a module on its own sheet (SelfTask.tsx). The run's last step is "lesson done", `CompleteLesson`, sent once
-// the technique's card is read; a task not ended takes the learner to it.
+// is a task of a module on its own sheet (SelfTask.tsx). The run's last step is "lesson done",
+// `CompleteLesson`, sent by the main button of Box's last step; a task not ended takes the learner
+// to it.
 import {
   type EngineChoice,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import type {
   CanvasElement,
   HistoryEvent,
@@ -44,13 +44,12 @@ import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
-import { TechniqueCard, WalkEnd } from "./Done.tsx";
+import { WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
 import { placePlaque } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
-  boxOf,
   CHIPS,
   chosenOf,
   forkPick,
@@ -117,7 +116,7 @@ const ROLE_KEYS = {
 /** The guess that is no card: the widget's option "Not sure yet". */
 const UNSURE = "unsure";
 
-type Phase = "walk" | "technique" | "end";
+type Phase = "walk" | "end";
 
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
@@ -154,8 +153,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const [note, setNote] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
-  // The lessons of the module, of which the box of techniques takes those passed; none while they come.
-  const [listed, setListed] = useState<readonly ModuleLesson[] | undefined>(undefined);
   // The catalogs, `read` once their answers have come, either way.
   const [catalogs, setCatalogs] = useState<{
     readonly read?: true;
@@ -217,27 +214,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       current = false;
     };
   }, [views, digest]);
-
-  // The lessons of the module, for the box; where they fail, the box holds this lesson's technique
-  // alone.
-  useEffect(() => {
-    if (moduleId === undefined) {
-      setListed([]);
-      return;
-    }
-    let current = true;
-    api.learning.listLessons({ profileId, moduleId }).then(
-      (answer) => {
-        if (current) setListed(answer.lessons);
-      },
-      () => {
-        if (current) setListed([]);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, profileId, moduleId]);
 
   // The widget of each segment over one: its bundle, its segment and the lesson's seed.
   const widgets = useMemo(() => {
@@ -443,9 +419,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         // The element holds no step of a lesson now: the strokes stay, and the way goes on.
       }
     }
-    if (phase === "technique") complete();
-    else if (at < stops.length - 1) go(at + 1);
-    else setPhase("technique");
+    if (at < stops.length - 1) go(at + 1);
+    else complete();
   }, [phase, at, stops.length, go, complete, step, paper]);
 
   /** A task of the stage of practice done: what ended, as api says, and on. */
@@ -740,7 +715,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const technique =
     lesson.technique === undefined ? undefined : catalogs.techniques?.techniques[lesson.technique];
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
-  const box = listed === undefined ? undefined : boxOf(lesson, id, listed, catalogs.techniques);
 
   // The lesson passed: its end over the whole screen under the top bar, with no sheet and no panel.
   if (done) {
@@ -761,22 +735,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
 
   // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
   const lines: { readonly text: string; readonly lesson: boolean }[] =
-    phase === "technique"
-      ? [
-          {
-            text: words.text("walk.new-line", { title: technique?.title ?? "" }),
-            lesson: false,
-          },
-        ]
-      : stop?.kind === "task"
-        ? [{ text: words.text("lesson.task-over"), lesson: false }]
-        : [
-            ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
-            ...(state.hinted && !state.right && step?.leading_question !== undefined
-              ? [{ text: step.leading_question, lesson: true }]
-              : []),
-            ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
-          ];
+    stop?.kind === "task"
+      ? [{ text: words.text("lesson.task-over"), lesson: false }]
+      : [
+          ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
+          ...(state.hinted && !state.right && step?.leading_question !== undefined
+            ? [{ text: step.leading_question, lesson: true }]
+            : []),
+          ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
+        ];
   const verdict: Verdict | undefined =
     phase === "walk" && down
       ? { kind: "info", title: "walk.not-yet", text: words.text("walk.failed"), lesson: false }
@@ -839,17 +806,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               onwidgetfail={onWidgetFail}
             />
           ) : (
-            <div className="nt-walk-sheet">
-              {phase === "technique" && technique !== undefined ? (
-                <TechniqueCard
-                  technique={technique}
-                  kind={kind}
-                  count={box?.length}
-                  language={language}
-                  media={media}
-                />
-              ) : null}
-            </div>
+            <div className="nt-walk-sheet" />
           )}
         </div>
       </div>
