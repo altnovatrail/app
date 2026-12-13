@@ -298,14 +298,6 @@ const SIGNS_UNTIL = "the lesson by stages without its widget and Pip (Д65)";
 const MARKER_UNTIL =
   "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
 
-/**
- * The technique's card and the box of techniques hold what the mockup draws, the techniques of the
- * lessons passed among them, but not where the mockup lays them: the card's place and its title's
- * weight, and on the phone its size; the pop-over's place, radius and border (Д65).
- */
-const BOX_UNTIL =
-  "the technique's card and the box's pop-over where the lesson by stages lays them (Д65)";
-
 /** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
 function signs(setup: WalkSetup = {}) {
   return () => inLanguage(walkFixture(setup).element);
@@ -343,17 +335,14 @@ async function signsKey(verdict: MarksVerdict) {
   await signsPress("Check");
 }
 
-/** The Box put in, the lesson drawn at it, to the technique's card; to the end too where `end`. */
-async function signsBoxed(end: boolean) {
+/** The Box put in, the lesson drawn at it, to the end of the lesson. */
+async function signsBoxed() {
   await signsShown();
   await signsPress("Next");
   await userEvent.click(
     await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
   );
   await signsPress("Put it in the box");
-  await screen.findByRole("heading", { level: 2, name: "Tick them off" });
-  if (!end) return;
-  await signsPress("Next");
   await screen.findByRole("heading", { level: 2, name: "Lesson complete" });
 }
 
@@ -6365,24 +6354,10 @@ const SCREENS: readonly Compared[] = [
     regions: SIGNS_REGIONS,
   },
   {
-    state: "signs-box-card",
-    until: BOX_UNTIL,
-    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
-    settle: () => signsBoxed(false),
-    regions: [
-      {
-        name: "the technique's title",
-        mockup: { css: ':text-is("Tick them off")' },
-        app: { css: "#nt-technique-title" },
-        followsText: "start",
-      },
-    ],
-  },
-  {
     state: "signs-end",
     until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
-    settle: () => signsBoxed(true),
+    settle: signsBoxed,
     regions: SIGNS_END,
   },
 ];
