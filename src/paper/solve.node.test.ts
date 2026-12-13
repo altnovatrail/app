@@ -172,7 +172,7 @@ describe("the work of each task", () => {
     expect(tracingOf({ ...begun(1), tracing })).toBe(tracing);
     expect(tracingOf({ ...begun(1), history: [write(1)], tracing })).toBe(tracing);
     expect(tracingOf({ ...begun(1), history: [write(1)] })).toBe(TRACING_BEFORE);
-    expect(TRACING_BEFORE).toEqual({ at: [180, 60], hidden: false });
+    expect(TRACING_BEFORE).toEqual({ at: [180, 60], hidden: false, opaque: true });
     const checked = { tracing: TRACING_BEFORE } as unknown as BegunTask["checked"];
     expect(tracingOf({ ...begun(1), checked })).toBe(TRACING_BEFORE);
     expect(tracingOf(begun(1))).toBeUndefined();
