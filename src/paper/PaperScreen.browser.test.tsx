@@ -791,7 +791,7 @@ async function closerCard(): Promise<HTMLElement> {
   );
 }
 
-it("says the Check went on to a later model, its track the steps in words, and the verdict once it came", async () => {
+it("says the Check went on to a later model, its track an icon a step and the word of the one reading, and the verdict once it came", async () => {
   let answer: (a: MessageInitShape<typeof SubmitWorkResponseSchema>) => void = () => {};
   await solving({
     checked: () =>
@@ -806,16 +806,17 @@ it("says the Check went on to a later model, its track the steps in words, and t
   const card = await closerCard();
   expect(within(card).getByText("Looking more closely…")).toBeVisible();
   expect(within(card).getByText("The first look wasn’t sure — now a closer one.")).toBeVisible();
-  // The track: a step a model, the first done, the second reading, the third to come.
+  // The track: a step a model, the first done, the second reading and saying its word, the third to come.
   expect(
-    [...card.querySelectorAll<HTMLElement>(".nt-track-pill")].map((pill) => [
-      pill.textContent,
-      pill.dataset.at,
+    [...card.querySelectorAll<HTMLElement>(".nt-track [data-step]")].map((step) => [
+      step.textContent,
+      step.dataset.at,
+      step.dataset.step,
     ]),
   ).toEqual([
-    ["Quick look", "done"],
-    ["Closer look", "now"],
-    ["Closest look", "ahead"],
+    ["", "done", "quick"],
+    ["Closer look", "now", "closer"],
+    ["", "ahead", "closest"],
   ]);
   expect(card.querySelector(".nt-track")).toHaveAttribute("aria-hidden", "true");
   expect(
@@ -857,10 +858,10 @@ it("names no model on the track for an account with the debug mode either, two m
   writeOn(sheet());
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
   const card = await closerCard();
-  const pills = [...card.querySelectorAll<HTMLElement>(".nt-track-pill")];
-  expect(pills.map((pill) => [pill.textContent, pill.dataset.at])).toEqual([
-    ["Quick look", "done"],
-    ["Closest look", "now"],
+  const steps = [...card.querySelectorAll<HTMLElement>(".nt-track [data-step]")];
+  expect(steps.map((step) => [step.textContent, step.dataset.at, step.dataset.step])).toEqual([
+    ["", "done", "quick"],
+    ["Closest look", "now", "closest"],
   ]);
   expect(card.textContent).not.toMatch(/Haiku|Sonnet|Opus/);
   answer({ items: [] });

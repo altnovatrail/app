@@ -525,6 +525,12 @@ export const en = {
   /** The eyebrow of a lesson no run of which is open. */
   "home.lesson-new-eyebrow": "Lesson · New",
   "home.lessons-all-short": "All lessons",
+  /** The eyebrow of a lesson whose open run repeats it, passed before. */
+  "home.lesson-repeat": "Lesson · Repeat",
+  /** The tile of a module whose every lesson is passed, none open: its eyebrow, title and line. */
+  "home.lessons-done-eyebrow": "Lessons",
+  "home.lessons-done": "All lessons passed",
+  "home.lessons-done-line": "Repeat a lesson from the list",
   "home.lessons-passed": plural({
     one: "{count} of {total} lessons passed",
     other: "{count} of {total} lessons passed",
@@ -546,7 +552,9 @@ export const en = {
   "home.lesson-new": "Not begun",
   "home.lesson-is-next": "{state} · next",
   "home.lesson-passed-line": "Every step of the lesson is behind; the tasks of its skill keep it",
-  "home.lesson-passed-line-next": "Every step of the lesson is behind. Continue opens it again",
+  "home.lesson-repeated": "Passed · repeat",
+  "home.lesson-repeat-line": "Passed. The repeat opens at step {step}",
+  "home.lesson-repeat-line-next": "Passed. The repeat opens at step {step}. Continue opens it",
   "home.lesson-begun-line": "It opens at step {step}, where it stopped",
   "home.lesson-begun-line-next": "It opens at step {step}, where it stopped. Continue opens it",
   "home.lesson-new-line": "Not opened yet",
@@ -604,6 +612,7 @@ export const en = {
     other: "Passed · {count} steps",
   }),
   "lessons.step": "Step {step} of {count}",
+  "lessons.repeat-step": "Passed · repeat at step {step} of {count}",
   "lessons.steps": plural({
     one: "{count} step",
     other: "{count} steps",
@@ -941,8 +950,6 @@ export const en = {
   "walk.stage-shut": "The stage {stage} is not open yet",
   /** Beside a stage in the pop-over: about how long it takes. */
   "walk.minutes": "{n} min",
-  /** The line under the tutor's name in a lesson: the stage it leads. */
-  "walk.leads": "leads the lesson · {stage}",
   /** Above a step's lines: its place among the stage's steps. */
   "walk.step": "Step {n} of {total}",
   /** The chip of a step's role, or of the trap a wrong mark fell into. */
@@ -975,11 +982,6 @@ export const en = {
   "walk.choose": "Choose",
   /** The class's signals, under a Recognize done. */
   "walk.signals": "How to spot it: {title}",
-  /** The technique's card, after the Box. */
-  "walk.new-technique": "New technique",
-  "walk.new-line": "A new technique for your box: {title}.",
-  "walk.when": "When it helps",
-  "walk.example": "Example",
   /** The end of a lesson that goes by stages. */
   "walk.techniques": "Techniques",
   "walk.techniques-sub": "from the lesson {title}",
@@ -989,8 +991,7 @@ export const en = {
     one: "{module} · {count} technique",
     other: "{module} · {count} techniques",
   }),
-  /** On the technique's card: how many techniques the box holds with it. */
-  "walk.box-count": "{count} in your box now",
+  /** The mark of this lesson's technique, at the end and in the box. */
   "walk.new": "new",
   "walk.in-box": "In your box of techniques",
   "walk.for-adult": "For the grown-up",

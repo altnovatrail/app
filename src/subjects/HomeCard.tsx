@@ -487,20 +487,25 @@ function lessonTiers(
   }));
 }
 
-/** The word of a lesson's state, "next" on the tile's. */
+/** The word of a lesson's state, "repeat" on one repeated, "next" on the tile's. */
 function lessonWord(square: LessonSquare, next: boolean, words: Words): string {
-  const state = words.text(`home.lesson-${square.state}`);
+  const state = words.text(
+    square.repeat === true ? "home.lesson-repeated" : `home.lesson-${square.state}`,
+  );
   return next ? words.text("home.lesson-is-next", { state }) : state;
 }
 
 /**
- * What a lesson's state means for it: passed, every step behind; begun, the step it opens at; new,
- * not opened yet; and on the tile's, that Continue opens it.
+ * What a lesson's state means for it: passed, every step behind; begun, the step it opens at, of a
+ * repeat too; new, not opened yet; and on the tile's, that Continue opens it.
  */
 function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
-  if (square.state === "passed") {
-    return words.text(next ? "home.lesson-passed-line-next" : "home.lesson-passed-line");
+  if (square.repeat === true) {
+    return words.text(next ? "home.lesson-repeat-line-next" : "home.lesson-repeat-line", {
+      step: square.step,
+    });
   }
+  if (square.state === "passed") return words.text("home.lesson-passed-line");
   if (square.state === "begun") {
     return words.text(next ? "home.lesson-begun-line-next" : "home.lesson-begun-line", {
       step: square.step,
@@ -510,10 +515,11 @@ function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
 }
 
 /**
- * How many steps of a lesson are passed: all of a passed one; of a begun one those before the step
- * it goes on with; none of a new one.
+ * How many steps of a lesson are passed: all of a passed one; of a begun one, or a repeat, those
+ * before the step it goes on with; none of a new one.
  */
 function stepsPassed(square: LessonSquare): number {
+  if (square.repeat === true) return Math.min(Math.max(square.step - 1, 0), square.segments);
   if (square.state === "passed") return square.segments;
   if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.segments);
   return 0;
@@ -536,10 +542,14 @@ function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly less
     ),
   );
   const tiers = lessonTiers(squares, names, words);
-  const next = Math.max(
-    0,
-    squares.findIndex((square) => square.lesson === lesson.lesson),
-  );
+  // With every lesson passed the tile opens none, and no cell is next.
+  const next = lesson.done
+    ? -1
+    : Math.max(
+        0,
+        squares.findIndex((square) => square.lesson === lesson.lesson),
+      );
+  const first = Math.max(0, next);
   const count = (state: LessonSquare["state"]) =>
     squares.filter((square) => square.state === state).length;
   const named = (["passed", "begun", "new"] as const)
@@ -554,7 +564,7 @@ function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly less
     <SquaresLegend
       name={words.text("home.lessons-squares", { list: named })}
       label={(at) => {
-        const n = at ?? next;
+        const n = at ?? first;
         const square = squares[n];
         return square === undefined
           ? ""
@@ -566,15 +576,15 @@ function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly less
       caption={(point) => <LessonCells tiers={tiers} next={next} onPoint={point} />}
       className="nt-dots-open nt-cells-open"
       popClassName="nt-skill-hint"
-      first={next}
+      first={first}
     >
       {(at) => {
-        const n = at ?? next;
+        const n = at ?? first;
         const square = squares[n];
         if (square === undefined) return null;
         const done = stepsPassed(square);
         // The step a begun lesson opens at, from 1.
-        const here = square.state === "begun" ? done + 1 : 0;
+        const here = square.state === "begun" || square.repeat === true ? done + 1 : 0;
         return (
           <div className="nt-hint-parts">
             <div className="nt-hint-head">
@@ -857,11 +867,13 @@ function CellsChoice({
 }
 
 /**
- * The tile of a module's lesson: "Lesson · Next" over its title — "Lesson · New" while no run of it is
- * open —, its row to the page of the
+ * The tile of a module's lesson: "Lesson · Next" over its title — "Lesson · Repeat" while its open
+ * run repeats it, "Lesson · New" while no run of it is open —, its row to the page of the
  * module's lessons, "All lessons" before its chevron, the ring of the
  * module's lessons passed with how many in words and the step of this one — "step N of M" in its
- * open run, else how many steps it has —, and Continue: its open run, or a new run of it.
+ * open run, else how many steps it has —, and Continue: its open run, or a new run of it. With
+ * every lesson passed and none open it opens none: "All lessons passed", the full ring, where a
+ * lesson is repeated from, and no Continue, which would only begin the first lesson again.
  */
 function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly lesson: LessonTile }) {
   const { words } = useLanguage();
@@ -892,11 +904,23 @@ function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly less
         </span>
         <span className="nt-way-words">
           <span className="nt-way-eyebrow">
-            {words.text(lesson.open ? "home.lesson-next" : "home.lesson-new-eyebrow")}
+            {words.text(
+              lesson.done
+                ? "home.lessons-done-eyebrow"
+                : lesson.repeat
+                  ? "home.lesson-repeat"
+                  : lesson.open
+                    ? "home.lesson-next"
+                    : "home.lesson-new-eyebrow",
+            )}
           </span>
-          <span id={titleId} className="nt-way-title" {...langOf(card.language)}>
-            {lesson.title}
-          </span>
+          {lesson.done ? (
+            <span className="nt-way-title">{words.text("home.lessons-done")}</span>
+          ) : (
+            <span id={titleId} className="nt-way-title" {...langOf(card.language)}>
+              {lesson.title}
+            </span>
+          )}
         </span>
         <span className="nt-way-chev" aria-hidden="true">
           <span className="nt-way-all">{words.text("home.lessons-all-short")}</span>
@@ -905,12 +929,14 @@ function LessonMode({ card, lesson }: { readonly card: ModuleCard; readonly less
       </button>
       <div className="nt-way-foot">
         <LessonRing lesson={lesson} />
-        <button type="button" className="nt-way-go" aria-describedby={titleId} onClick={go}>
-          <span className="nt-go-sign" aria-hidden="true">
-            <Icon value="play" />
-          </span>
-          {words.text("home.continue")}
-        </button>
+        {lesson.done ? null : (
+          <button type="button" className="nt-way-go" aria-describedby={titleId} onClick={go}>
+            <span className="nt-go-sign" aria-hidden="true">
+              <Icon value="play" />
+            </span>
+            {words.text("home.continue")}
+          </button>
+        )}
       </div>
     </section>
   );
@@ -925,9 +951,11 @@ function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
       all={lesson.lessons}
       line={words.text("home.lessons-passed", { count: lesson.passed, total: lesson.lessons })}
       sub={
-        lesson.open
-          ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
-          : words.text("home.lesson-steps", { count: lesson.segments })
+        lesson.done
+          ? words.text("home.lessons-done-line")
+          : lesson.open
+            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
+            : words.text("home.lesson-steps", { count: lesson.segments })
       }
     />
   );

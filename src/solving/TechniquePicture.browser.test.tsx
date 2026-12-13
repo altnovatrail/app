@@ -1,9 +1,8 @@
-// The picture of a technique in each of its cards: the card after Box, and a hint's cards.
+// The picture of a technique in each of its cards: a hint's cards.
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { TechniqueCard } from "../lesson/interactive/Done.tsx";
 import { inLanguage } from "../test/language.tsx";
 import { TechniqueCards } from "./TechniqueCards.tsx";
 import { TechniquePicture } from "./TechniquePicture.tsx";
@@ -99,26 +98,6 @@ describe("the picture of a technique", () => {
       />,
     );
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it("stands in the card after Box under what the technique does, as wide as the card", async () => {
-    const files = slowMedia();
-    render(
-      inLanguage(
-        <TechniqueCard
-          technique={{ title: "Tick them off", description: "Tick each thing.", picture: PICTURE }}
-          kind={undefined}
-          count={1}
-          language="en"
-          media={files.media}
-        />,
-      ),
-    );
-    files.come();
-    const img = await screen.findByRole("img", { name: PICTURE.alt });
-    const box = img.parentElement as HTMLElement;
-    expect(box).toHaveClass("nt-technique-card-pic");
-    expect(box.previousElementSibling?.textContent).toBe("Tick each thing.");
   });
 
   it("stands at the left of each card of a hint, a card for each technique the catalog names", async () => {

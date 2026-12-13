@@ -107,6 +107,23 @@ describe("forced colours", () => {
     expect(style("English").textDecorationLine).toBe("none");
   });
 
+  it("keep a lesson's choice picked underlined, its edge a shadow they take away", () => {
+    render(
+      <fieldset className="nt-walk-choices">
+        <button type="button" className="nt-walk-choice" aria-pressed="true" data-tone="right">
+          Picked
+        </button>
+        <button type="button" className="nt-walk-choice" aria-pressed="false">
+          Other
+        </button>
+      </fieldset>,
+    );
+    const style = (name: string) =>
+      getComputedStyle(page.getByRole("button", { name }).element() as HTMLElement);
+    expect(style("Picked").textDecorationLine).toBe("underline");
+    expect(style("Other").textDecorationLine).toBe("none");
+  });
+
   it("keep the chart's lines, its marks and the week chosen in colours of the system's", () => {
     const M = "example/m";
     const modules = [

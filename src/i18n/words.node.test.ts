@@ -133,8 +133,11 @@ describe("Intl in the screen's language", () => {
     expect(sizeText("en", 950)).toBe("1 kB");
     // Shares in whole percent, and lists joined as the language joins them.
     expect(percentText("en", 40)).toBe("40%");
-    // Russian puts a no-break space before the sign.
-    expect(percentText("ru", 100)).toBe(`100${String.fromCharCode(0xa0)}%`);
+    // The sign stands against the number in every language, though Intl gives Russian a no-break
+    // space before it.
+    expect(percentText("ru", 100)).toBe("100%");
+    expect(percentText("ru", 26)).toBe("26%");
+    expect(percentText("ru", 0)).toBe("0%");
     expect(listFormat("en").format(["A", "B", "C"])).toBe("A, B, and C");
     expect(listFormat("ru").format(["А", "Б", "В"])).toBe("А, Б и В");
     // By the language's order, not by code units, which would put "борис" last.

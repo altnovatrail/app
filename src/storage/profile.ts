@@ -139,10 +139,12 @@ export interface PaperSent {
 /**
  * Where canvas laid a new task's tracing paper before it laid it by the window: a task kept with
  * work and no place of its paper had it there, and its sheet's strokes were written beside it.
+ * Opaque, as canvas lays a photo's: one left before canvas told its place comes back as it was.
  */
 export const TRACING_BEFORE: TracingState = Object.freeze({
   at: Object.freeze([180, 60] as const),
   hidden: false,
+  opaque: true,
 });
 
 /** The work on a task from paper, which changes as the learner writes. */

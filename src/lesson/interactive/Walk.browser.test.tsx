@@ -2,8 +2,8 @@
 // synthetic lesson on signs: its stages under the title and their pop-over, a step the widget would
 // serve while no widgets' domain is set, a step's marks on its words judged — the trap on the
 // step's chip, Hint's question once, Correct — and its words kept as it moves on, a task of the
-// stage of practice begun for its segment, a fork's options with their words, the technique's card,
-// "lesson done" and the end over the whole screen, with no sheet and no panel — with api on connect-es's
+// stage of practice begun for its segment, a fork's options with their words, "lesson done" straight
+// after Box and the end over the whole screen, with no sheet and no panel — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -56,7 +56,9 @@ describe("a lesson that goes by stages", () => {
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
     expect(panel().getByText(/These are Bips, and these are not/)).toHaveAttribute("lang", "en");
-    expect(panel().getByText(/leads the lesson · Riddle/)).toBeVisible();
+    // The plaque names neither the tutor nor the stage: the top bar names the stage.
+    expect(panel().queryByText(/leads the lesson/)).toBeNull();
+    expect(panel().queryByRole("heading")).toBeNull();
     await userEvent.click(await primary("Next"));
 
     // Key, step 1 of 4, Notice: its marks are on the question's words, which canvas reads alone.
@@ -172,7 +174,7 @@ describe("a lesson that goes by stages", () => {
     expect(begun).toEqual([]);
   });
 
-  it("ends with the Box: a fork's words, the technique's card, lesson done and the end", async () => {
+  it("ends with the Box: a fork's words, then lesson done and the end, with no card between", async () => {
     const { asked, endedRuns } = await renderWalk({ ended: [2, 3, 4, 5], kept: 11 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     // The Box sifts the cards by taps, as Key does: those under A to E, never the Bips over them.
@@ -186,23 +188,20 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
     expect(panel().getByText("Bips come in every colour. What do all three have?")).toBeVisible();
     expect(putIn).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(
-      choices.getByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
-    );
+    const reason = choices.getByRole("button", {
+      name: "It has stripes and two eyes, like every Bip",
+    });
+    await userEvent.click(reason);
     expect(putIn).toHaveAttribute("aria-disabled", "false");
+    // A choice picked is told by its green and its thick edge, not by the underline of a pressed button.
+    expect(reason).toHaveAttribute("aria-pressed", "true");
+    expect(getComputedStyle(reason).textDecorationLine).toBe("none");
     await userEvent.click(putIn);
 
-    // The technique's card, in place of the sheet.
-    expect(await screen.findByRole("heading", { level: 2, name: "Tick them off" })).toBeVisible();
-    expect(screen.getByText("New technique")).toBeVisible();
-    expect(screen.getByText("3 in your box now")).toBeVisible();
-    expect(screen.getByText("When it helps")).toBeVisible();
-    expect(panel().getByText("A new technique for your box: Tick them off.")).toBeVisible();
-    await userEvent.click(await primary("Next"));
-
-    // Lesson done, and the end over the whole screen: no sheet, no tutor's panel, and neither
-    // Techniques nor For the grown-up.
+    // Lesson done at once, with no screen of the technique's card, and the end over the whole
+    // screen: no sheet, no tutor's panel, and neither Techniques nor For the grown-up.
     expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
+    expect(screen.queryByText("New technique")).toBeNull();
     expect(asked).toContain("lesson done");
     expect(endedRuns).toEqual(["r1"]);
     expect(
@@ -246,7 +245,6 @@ describe("a lesson that goes by stages", () => {
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
-    await userEvent.click(await primary("Next"));
     expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
     expect(asked).toContain("lesson done");
     expect(endedRuns).toEqual(["r1"]);
@@ -263,7 +261,6 @@ describe("a lesson that goes by stages", () => {
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
-    await userEvent.click(await primary("Next"));
     // Task 3 of the stage, the segment 4, is still to do: its attempt begins.
     await waitFor(() => expect(asked).toContain("lesson done"));
     await waitFor(() =>
@@ -276,9 +273,8 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
-    await userEvent.click(await primary("Put it in the box"));
     const before = asked.filter((each) => each === "run r1").length;
-    await userEvent.click(await primary("Next"));
+    await userEvent.click(await primary("Put it in the box"));
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(asked.filter((each) => each === "run r1").length).toBe(before + 1);
     expect(screen.queryByRole("heading", { level: 2, name: "Lesson complete" })).toBeNull();
@@ -292,31 +288,20 @@ describe("a lesson that goes by stages", () => {
       const choices = within(await panel().findByRole("group", { name: "Choose" }));
       await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
       await userEvent.click(await primary("Put it in the box"));
-      await userEvent.click(await primary("Next"));
       if (reread === "gone") {
         expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
       } else expect(await screen.findByRole("alert")).toBeVisible();
     },
   );
 
-  it("keeps this lesson's technique alone in the box where the module's lessons cannot be read", async () => {
-    await renderWalk({ ended: [2, 3, 4, 5], lessonsDown: true, kept: 12 });
-    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
-    await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
-    await userEvent.click(await primary("Put it in the box"));
-    expect(await screen.findByText("1 in your box now")).toBeVisible();
-  });
-
-  it("ends without the technique's card where the package's catalogs cannot be read", async () => {
+  it("ends with no box where the package's catalogs cannot be read", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], noCatalogs: true, kept: 12 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
-    expect(screen.queryByText("New technique")).toBeNull();
-    await userEvent.click(await primary("Next"));
     expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
+    expect(screen.queryByText("In your box of techniques")).toBeNull();
     expect(screen.queryByRole("button", { name: "Techniques" })).toBeNull();
   });
 

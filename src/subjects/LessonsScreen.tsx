@@ -3,11 +3,13 @@
 // heading, "Lessons of the module", the module's tile and title, and how many of its lessons are
 // passed. Its lessons by `ListLessons`, in the author's order top to bottom: lessons the order puts
 // side by side stand in one group, "In any order", and none bears a number. Each its state — passed,
-// begun with its step and a ring, new —, the one Home's tile shows marked "Next"; a tap opens it in
+// begun with its step and a ring, a repeat of one passed counted passed, new —, the one Home's
+// tile shows marked "Next", none when every lesson is passed; a tap opens it in
 // the player, its open run or else a new run of it. The module's title comes from the manifest of
 // its current version, by the list of connected modules; while they come, the shapes of the rows.
 import {
   LessonState,
+  type ListLessonsResponse,
   type ModuleLesson,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import { useCallback } from "react";
@@ -20,6 +22,7 @@ import { Loading, Sk } from "../app/Skeleton.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { type LessonOpen, useLessons } from "../lesson/LessonContext.tsx";
+import { passedOf } from "../lesson/passed.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { cardOf } from "./modules.ts";
@@ -108,6 +111,9 @@ function LessonsScreen({
   };
   const lang = (card: { language?: string }) =>
     card.language === undefined ? {} : { lang: card.language };
+  // With every lesson passed and none open, Home's tile opens none, so no row is next.
+  const done = (list: ListLessonsResponse) =>
+    list.lessons.every((lesson) => lesson.state !== LessonState.OPEN && passedOf(lesson));
   return (
     <Screen title={title} layout="reference" above={back}>
       {state.status === "loading" ? (
@@ -142,9 +148,7 @@ function LessonsScreen({
           </p>
           <p className="nt-lessons-line">
             {words.text("lessons.line", {
-              passed: state.value.list.lessons.filter(
-                (lesson) => lesson.state === LessonState.PASSED,
-              ).length,
+              passed: state.value.list.lessons.filter(passedOf).length,
               count: state.value.list.lessons.length,
             })}
           </p>
@@ -170,7 +174,9 @@ function LessonsScreen({
                       <LessonRow
                         key={lesson.lesson}
                         lesson={lesson}
-                        next={lesson.lesson === state.value.list.tileLesson}
+                        next={
+                          lesson.lesson === state.value.list.tileLesson && !done(state.value.list)
+                        }
                         language={state.value.card.language}
                         onOpen={() => open(lesson)}
                       />
@@ -191,7 +197,7 @@ type RowState = "passed" | "begun" | "new";
 
 /** A lesson's state on its row; one this build does not know is new. */
 function rowStateOf(lesson: ModuleLesson): RowState {
-  if (lesson.state === LessonState.PASSED) return "passed";
+  if (passedOf(lesson)) return "passed";
   if (lesson.state === LessonState.OPEN) return "begun";
   return "new";
 }
@@ -235,7 +241,9 @@ function LessonRow({
   const step = stepOf(lesson);
   const sub =
     state === "passed"
-      ? words.text("lessons.passed", { count: lesson.segments })
+      ? lesson.state === LessonState.OPEN
+        ? words.text("lessons.repeat-step", { step, count: lesson.segments })
+        : words.text("lessons.passed", { count: lesson.segments })
       : state === "begun"
         ? words.text("lessons.step", { step, count: lesson.segments })
         : words.text("lessons.steps", { count: lesson.segments });

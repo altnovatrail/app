@@ -96,6 +96,10 @@ export interface LessonTile {
   readonly segments: number;
   /** A run of it is open: Continue goes on with that run. */
   readonly open: boolean;
+  /** The open run repeats it, passed before. */
+  readonly repeat?: boolean;
+  /** Every lesson of the module is passed and none is open: the tile opens none. */
+  readonly done?: boolean;
   /** How many of the module's lessons are passed, and how many it has: the tile's ring. */
   readonly passed: number;
   readonly lessons: number;
@@ -108,6 +112,8 @@ export interface LessonSquare {
   readonly lesson: string;
   readonly title: string;
   readonly state: "passed" | "begun" | "new";
+  /** Passed, and its open run repeats it: `step` is where the repeat goes on. */
+  readonly repeat?: true;
   /** Its tier in the skill graph, from 1; 0 when no skill of it has a tier. */
   readonly tier: number;
   readonly step: number;

@@ -6079,18 +6079,20 @@ main.nt-task-screen > .nt-task-foot {
 }
 /*
  * A reading gone on to a later model (the mockup's `task-reading-closer`): its ring on the accent's
- * tint, whose edge pulses out to 9 every 1.3 s; under the line the track of the models, 5 below
- * it, a pill of 22 a model with its step's word at 12 semibold and a chevron of 10 between, 6
- * apart, wrapping where the card is narrow: done grey with a tick, the one that reads the accent on
- * its tint with the pulse, ahead an outline; each steps in from 6 to the left in 0.35 s, 0.12 s
- * after the one before.
+ * tint, whose edge pulses out to 9 every 1.3 s; under the line the track of the models in one
+ * row, 5 below it, a step a model with a chevron of 10 between, 6 apart, each the icon of its place
+ * at 14: done a grey disc of 22 with a tick of 11 at its corner, the one that reads a pill of 22 on
+ * the accent's tint with the pulse and its step's word at 12 semibold, ahead an outlined disc;
+ * each steps in from 6 to the left in 0.35 s, 0.12 s after the one before. Only the one that reads
+ * says its word, so the row fits a phone's card in Russian too, and never wraps: on a card narrower
+ * still, its word ends in an ellipsis.
  */
 .nt-card-verdict[data-closer] > .nt-card-sign {
   background: rgba(0, 113, 227, 0.1);
 }
 .nt-track {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.375rem;
   margin-block-start: 0.3125rem;
@@ -6102,20 +6104,53 @@ main.nt-task-screen > .nt-task-foot {
 }
 .nt-track-pill {
   display: inline-flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   align-items: center;
   gap: 0.25rem;
   block-size: 1.375rem;
-  padding: 0 0.5625rem;
+  padding: 0 0.5625rem 0 0.4375rem;
   border-radius: 0.6875rem;
   font-size: 0.75rem;
   font-weight: var(--nt-weight-bold);
   white-space: nowrap;
 }
-.nt-track-tick {
+.nt-track-icon {
   display: inline-flex;
-  font-size: 0.6875rem;
+  flex: none;
+  font-size: 0.875rem;
 }
-.nt-track-pill[data-at="done"] {
+.nt-track-word {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nt-track-step {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 50%;
+}
+.nt-track-tick {
+  position: absolute;
+  inset-block-end: -0.1875rem;
+  inset-inline-end: -0.1875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 0.6875rem;
+  block-size: 0.6875rem;
+  border-radius: 50%;
+  background: var(--nt-text-muted-on-grey);
+  box-shadow: 0 0 0 0.09375rem #ffffff;
+  color: #ffffff;
+  font-size: 0.5625rem;
+}
+.nt-track-step[data-at="done"] {
   background: rgba(118, 118, 128, 0.16);
   color: var(--nt-text-muted-on-grey);
 }
@@ -6123,7 +6158,7 @@ main.nt-task-screen > .nt-task-foot {
   background: rgba(0, 113, 227, 0.12);
   color: var(--nt-accent-text);
 }
-.nt-track-pill[data-at="ahead"] {
+.nt-track-step[data-at="ahead"] {
   box-shadow: inset 0 0 0 0.0625rem #aeaeb2;
   color: var(--nt-text-muted);
 }
@@ -8289,6 +8324,17 @@ dialog.nt-legal-sheet .nt-legal-body .nt-legal-foot > button.nt-link {
 }
 .nt-sheet-loading > .nt-sheet-row {
   align-self: center;
+}
+/* It stands alone, outside a screen's main, under the cover of the task's opening: over the whole
+   window on the sheet's ground, as the task's sheet will, and never past it, its row at the window's
+   foot however short, so that the window shows no scroll bar. */
+.nt-task.nt-sheet-wait {
+  position: fixed;
+  inset: 0;
+  grid-template-rows: minmax(0, 1fr);
+  margin: 0;
+  overflow: hidden;
+  background: var(--nt-card);
 }
 /* A shape in a line of text: a count in a heading. */
 .nt-sk-inline {
@@ -12684,6 +12730,18 @@ button.nt-walk-choice[data-tone="wrong"] {
   box-shadow: inset 0 0 0 2px var(--nt-not-yet);
   color: #9f2a00;
 }
+/*
+ * A choice picked is told by more than colour without an underline: by its edge, twice as thick.
+ * Forced colours take the edge, a shadow, away, so there the underline of a pressed button stays.
+ */
+button.nt-walk-choice[aria-pressed="true"] {
+  text-decoration-line: none;
+}
+@media (forced-colors: active) {
+  button.nt-walk-choice[aria-pressed="true"] {
+    text-decoration-line: underline;
+  }
+}
 .nt-walk .nt-tutor-acts,
 .nt-tutor-panel:has(.nt-walk-primary) .nt-tutor-acts {
   flex-wrap: nowrap;
@@ -12715,57 +12773,112 @@ button.nt-walk-primary[aria-disabled="true"] {
 .nt-walk-sheet {
   box-sizing: border-box;
   block-size: 100%;
-  overflow: auto;
-  padding: 5rem 1rem 1rem 4.25rem;
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c5cedb 1px, transparent 1.4px);
   background-size: 1.5rem 1.5rem;
 }
 /*
- * A lesson's panel is always open: the sheet ends where it begins, so that the tracing paper the
- * element lays at the top right of the sheet in sight, and the widget under it, stand beside the
- * panel, as the mockup's `signs-*` states draw them. The panel is 400 wide on an iPad held
- * sideways and narrows with the window down to 280, so that the sheet keeps room for the paper.
+ * A lesson's step: the sheet runs the whole width, and the tutor is a plaque of glass over its foot
+ * (the mockup's `signs-*`), as tall as what it says, radius 24 and 12 in, 16 above the window's
+ * foot. In the middle it is 704 wide at most and never wider than the window less 16; beside the
+ * column of the tracing paper and the widget — where the middle would hide them, which the screen's
+ * script reads — it stands where the script says, as wide as the room there. On a phone it is 8
+ * from the window's edges. What stands over its row scrolls once the window has no more room.
  */
-@media (width >= 600px) {
-  main:has(.nt-walk) {
-    --nt-walk-panel: clamp(17.5rem, 34vw, 25rem);
-  }
-  main:has(.nt-walk) .nt-tutor-panel {
-    inline-size: var(--nt-walk-panel);
-  }
-  .nt-walk-sheet {
-    padding-inline-end: calc(var(--nt-walk-panel) + 1rem);
-  }
-  .nt-walk > .nt-task-work > novatrail-canvas {
-    margin-inline-end: calc(var(--nt-walk-panel) + 1rem);
+main .nt-tutor-panel.nt-tutor-plaque {
+  inset: auto 0 1rem;
+  margin-inline: auto;
+  inline-size: min(44rem, 100vw - 1rem);
+  block-size: auto;
+  max-block-size: calc(100dvh - 6rem);
+  padding: 0.75rem;
+  border-radius: 1.5rem;
+}
+main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
+  left: var(--nt-plaque-start);
+  right: auto;
+  margin-inline: 0;
+  inline-size: var(--nt-plaque-size);
+}
+@media (width < 600px) {
+  main .nt-tutor-panel.nt-tutor-plaque {
+    inset: auto 0.5rem 0.5rem;
+    inline-size: auto;
+    border-radius: 1.5rem;
+    box-shadow: var(--nt-panel-shadow);
   }
 }
-.nt-technique {
+.nt-plaque-over {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  inline-size: min(100%, 29.375rem);
-  padding: 1.375rem;
-  border-radius: 1.375rem;
-  background: #f7f2fe;
-  box-shadow:
-    0 0 0 1px #d9c8f5,
-    0 0.75rem 2rem rgba(103, 61, 201, 0.14);
-}
-.nt-technique-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
+  min-block-size: 0;
+  overflow-y: auto;
 }
-.nt-technique-count {
-  color: #5b2fb0;
-  font-size: 0.78125rem;
-  font-weight: var(--nt-weight-bold);
+/* An empty status stays in what a screen reader reads, so that it tells of the words that come into
+   it, and takes no room. */
+.nt-plaque-over > p:empty {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.nt-technique-chip,
+.nt-plaque-over:has(> :not(:empty)) {
+  margin-block-end: 0.625rem;
+}
+.nt-plaque-over > p {
+  margin: 0;
+}
+/* The row: the lines take what the sign, the switch and the buttons leave, the buttons going under
+   them, across the row, where the lines would have less than 200. */
+.nt-plaque-row {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+}
+.nt-plaque-lines {
+  display: flex;
+  flex: 100 1 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 12.5rem;
+}
+.nt-plaque-lines > p {
+  margin: 0;
+}
+.nt-tutor-plaque .nt-plaque-lines > p.nt-bubble {
+  max-inline-size: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.nt-tutor-plaque .nt-walk-step {
+  padding: 0 0 0.125rem;
+}
+.nt-plaque-row > .nt-voicing,
+.nt-plaque-row > .nt-voicing > .nt-buttons {
+  display: contents;
+}
+.nt-plaque-row > .nt-voicing > p {
+  flex: 1 1 100%;
+  order: 1;
+  margin: 0;
+}
+.nt-plaque-row > .nt-tutor-acts {
+  flex: 1 1 auto;
+  padding: 0;
+}
+.nt-tutor-plaque button.nt-walk-primary {
+  flex: 1 0 auto;
+  min-inline-size: 8.75rem;
+  padding-inline: 1.125rem;
+}
 .nt-box-new {
   align-self: flex-start;
   padding: 0.25rem 0.625rem;
@@ -12775,31 +12888,11 @@ button.nt-walk-primary[aria-disabled="true"] {
   font-size: 0.75rem;
   font-weight: var(--nt-weight-bold);
 }
-.nt-technique > .nt-technique-title {
-  margin: 0;
-  font-size: 1.75rem;
-  letter-spacing: -0.025rem;
-  line-height: 1.15;
-}
-.nt-technique-text {
-  margin: 0;
-  color: #3a3a3c;
-  line-height: 1.4;
-}
-.nt-technique-part h3 {
-  margin: 0 0 0.25rem;
-  color: #5b2fb0;
-  font-size: 0.78125rem;
-}
-.nt-technique-part p {
-  margin: 0;
-  line-height: 1.4;
-}
 /*
  * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's
  * own proportions from the start, the skeleton filling it until the file comes, a plain grey shape
- * if it never does. In the card after
- * Box it takes the card's width; in a row of the box and of a hint it is a thumbnail at the left.
+ * if it never does. In a row of the box and of a hint it is a thumbnail at the left; at the lesson's
+ * end, on the card rising out of the box.
  */
 .nt-technique-pic {
   display: block;
@@ -12821,9 +12914,6 @@ button.nt-walk-primary[aria-disabled="true"] {
   display: block;
   block-size: 100%;
   background: #f2f2f7;
-}
-.nt-technique-card-pic {
-  inline-size: 100%;
 }
 .nt-technique-thumb {
   flex: none;

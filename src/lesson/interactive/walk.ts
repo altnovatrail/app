@@ -5,11 +5,9 @@
 // expects, a fork's option by its `right`. A step's marks the element of canvas judges
 // (`checkMarks`); and the box of techniques at the lesson's end. Nothing here leaves the device. No
 // DOM.
-import {
-  LessonState,
-  type ModuleLesson,
-} from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
+import { passedOf } from "../passed.ts";
 
 /** A stage of the lesson: the steps' own, and the task segments as the stage of practice. */
 export type StageKey = "riddle" | "key" | "fork" | "practice" | "recognize" | "box";
@@ -317,7 +315,7 @@ export function boxOf(
     box.push({ id: technique, technique: entry, from, fresh });
   };
   const passed = listed.filter(
-    (each) => each.state === LessonState.PASSED && each.lesson !== id && each.technique !== "",
+    (each) => passedOf(each) && each.lesson !== id && each.technique !== "",
   );
   const own = lesson.technique;
   if (own !== undefined && !passed.some((each) => each.technique === own)) {

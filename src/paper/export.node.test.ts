@@ -123,8 +123,8 @@ describe("the file of a page from paper", () => {
     // Each stroke's style and a cut's pieces, as the canvas gave them.
     expect(second?.history).toEqual(styledHistory());
     expect(first?.submissions).toEqual([{ context, history_length: 1 }]);
-    // Never moved: where canvas starts it.
-    expect(second?.tracing).toEqual({ at: [180, 60], hidden: false });
+    // Never moved: where canvas starts it, opaque.
+    expect(second?.tracing).toEqual({ at: [180, 60], hidden: false, opaque: true });
     for (const box of file.frames.map((each) => each.box)) {
       expect(box.every((n) => Number.isInteger(n) && n >= 0 && n <= 1000)).toBe(true);
     }

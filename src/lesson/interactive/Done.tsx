@@ -1,9 +1,7 @@
-// What a lesson that goes by stages gives at its end, as the mockup's `signs-box-card`, `signs-end`,
-// `signs-end-techniques` and `signs-end-adult`: the technique's card on the sheet's place — "New
-// technique", how many techniques the box holds now, its title, what it does, its picture, when it
-// helps, by the lesson's class, and an example where the catalog has one —; the end over the whole
-// screen — "Lesson complete" and the stages ticked on the sky, the technique rising out of the box
-// with what it does, and Back to Home —; and two pop-overs, each behind its button: the techniques
+// What a lesson that goes by stages gives at its end, as the mockup's `signs-end`,
+// `signs-end-techniques` and `signs-end-adult`: the end over the whole screen, straight after Box
+// — "Lesson complete" and the stages ticked on the sky, the technique rising out of the box with what
+// it does, and Back to Home —; and two pop-overs, each behind its button: the techniques
 // of the box, each with its picture, this lesson's marked new and those of the lessons passed, and
 // the grown-up's card of the lesson, its parts in a fixed order with the class's signals, and the
 // module's memo behind a link.
@@ -23,63 +21,6 @@ import type { BoxEntry, Stage } from "./walk.ts";
 /** The text's language, where the module names one. */
 function langOf(language: string | undefined) {
   return language === undefined ? {} : { lang: language };
-}
-
-/** The technique's card, after the Box. */
-export function TechniqueCard({
-  technique,
-  kind,
-  count,
-  language,
-  media,
-}: {
-  readonly technique: open.Technique;
-  readonly kind: open.Class | undefined;
-  /** How many techniques the box holds with this one; none while the lessons passed come. */
-  readonly count: number | undefined;
-  readonly language: string | undefined;
-  readonly media: Media;
-}) {
-  const { words } = useLanguage();
-  const lang = langOf(language);
-  return (
-    <section className="nt-technique" aria-labelledby="nt-technique-title">
-      <div className="nt-technique-head">
-        <span className="nt-technique-chip">{words.text("walk.new-technique")}</span>
-        {count === undefined ? (
-          <Sk width="7rem" height="1rem" radius="0.3125rem" />
-        ) : (
-          <span className="nt-technique-count">{words.text("walk.box-count", { count })}</span>
-        )}
-      </div>
-      <h2 id="nt-technique-title" className="nt-technique-title" {...lang}>
-        {technique.title}
-      </h2>
-      {technique.description === undefined ? null : (
-        <p className="nt-technique-text" {...lang}>
-          {technique.description}
-        </p>
-      )}
-      <TechniquePicture
-        picture={technique.picture}
-        media={media}
-        language={language}
-        className="nt-technique-card-pic"
-      />
-      {kind?.description === undefined ? null : (
-        <div className="nt-technique-part">
-          <h3>{words.text("walk.when")}</h3>
-          <p {...lang}>{kind.description}</p>
-        </div>
-      )}
-      {technique.example === undefined ? null : (
-        <div className="nt-technique-part">
-          <h3>{words.text("walk.example")}</h3>
-          <p {...lang}>{technique.example}</p>
-        </div>
-      )}
-    </section>
-  );
 }
 
 export interface WalkEndProps {

@@ -6,10 +6,6 @@
 // run opened by an engine's choice whose lesson the device could not name — has the engine's way
 // alone, "What's next".
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import {
-  LessonState,
-  type ListLessonsResponse,
-} from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import { useEffect, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
@@ -23,14 +19,7 @@ import { NextStep } from "../next/NextStep.tsx";
 import { useEngine } from "../next/useEngine.ts";
 import type { Device } from "../storage/device.ts";
 import { type LessonOpen, useLessons } from "./LessonContext.tsx";
-
-/** The lesson after `ended`, of what `ListLessons` gave: none when every other one is passed. */
-export function nextLessonOf(answer: ListLessonsResponse, ended: string): string | undefined {
-  const tile = answer.lessons.filter((each) => each.lesson === answer.tileLesson);
-  return [...tile, ...answer.lessons].find(
-    (each) => each.lesson !== ended && each.state !== LessonState.PASSED,
-  )?.lesson;
-}
+import { nextLessonOf } from "./passed.ts";
 
 export interface LessonNextProps {
   readonly profileId: string;
