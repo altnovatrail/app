@@ -12730,6 +12730,18 @@ button.nt-walk-choice[data-tone="wrong"] {
   box-shadow: inset 0 0 0 2px var(--nt-not-yet);
   color: #9f2a00;
 }
+/*
+ * A choice picked is told by more than colour without an underline: by its edge, twice as thick.
+ * Forced colours take the edge, a shadow, away, so there the underline of a pressed button stays.
+ */
+button.nt-walk-choice[aria-pressed="true"] {
+  text-decoration-line: none;
+}
+@media (forced-colors: active) {
+  button.nt-walk-choice[aria-pressed="true"] {
+    text-decoration-line: underline;
+  }
+}
 .nt-walk .nt-tutor-acts,
 .nt-tutor-panel:has(.nt-walk-primary) .nt-tutor-acts {
   flex-wrap: nowrap;

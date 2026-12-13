@@ -188,10 +188,14 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
     expect(panel().getByText("Bips come in every colour. What do all three have?")).toBeVisible();
     expect(putIn).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(
-      choices.getByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
-    );
+    const reason = choices.getByRole("button", {
+      name: "It has stripes and two eyes, like every Bip",
+    });
+    await userEvent.click(reason);
     expect(putIn).toHaveAttribute("aria-disabled", "false");
+    // A choice picked is told by its green and its thick edge, not by the underline of a pressed button.
+    expect(reason).toHaveAttribute("aria-pressed", "true");
+    expect(getComputedStyle(reason).textDecorationLine).toBe("none");
     await userEvent.click(putIn);
 
     // The technique's card, in place of the sheet.
