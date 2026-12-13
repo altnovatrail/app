@@ -892,7 +892,9 @@ describe("a module's card on Home", () => {
       "1 из 4",
       "dh--",
     ]);
-  });
+    // Each square hovered in turn, in two languages: some 7 s alone, and Firefox beside the other
+    // engines takes twice that.
+  }, 30_000);
 
   it("follows the pointer from cell to cell, each state its line for the one skill, and a mark its title and mark alone", async () => {
     await page.viewport(...IPAD);
