@@ -189,10 +189,14 @@ export function seedOf(text: string): string {
   return hash.toString();
 }
 
-/** The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs. */
+/**
+ * The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs, as cards
+ * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none.
+ */
 export function chosenOf(state: unknown): readonly string[] {
   if (typeof state !== "object" || state === null || !("chosen" in state)) return [];
   const chosen = (state as { chosen: unknown }).chosen;
+  if (typeof chosen === "string") return [chosen];
   return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
 }
 

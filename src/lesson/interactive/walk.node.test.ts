@@ -126,7 +126,8 @@ describe("a step judged on the device", () => {
 
   it("reads what the widget's state says is chosen", () => {
     expect(chosenOf({ chosen: ["C", 3] })).toEqual(["C"]);
-    expect(chosenOf({ chosen: "C" })).toEqual([]);
+    expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
+    expect(chosenOf({ posts: [], chosen: null })).toEqual([]);
     expect(chosenOf(null)).toEqual([]);
   });
 });
