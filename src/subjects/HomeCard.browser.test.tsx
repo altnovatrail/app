@@ -403,6 +403,61 @@ describe("a module's card on Home", () => {
     expect(screen.getByText("Все уроки")).toBeVisible();
   });
 
+  it("with every lesson passed opens none: All lessons passed, the full ring, no Continue, no cell next", async () => {
+    const passed = (FOUR.lesson as LessonTile).squares?.map((square) => ({
+      ...square,
+      state: "passed" as const,
+    }));
+    const done: ModuleCard = {
+      ...FOUR,
+      lesson: {
+        ...(FOUR.lesson as LessonTile),
+        lesson: "m/lesson/a",
+        title: "Alpha",
+        open: false,
+        done: true,
+        passed: 4,
+        squares: passed,
+      },
+    };
+    const article = card(done);
+    const lesson = within(article).getByRole("region", { name: "Lesson" });
+    expect(within(lesson).getByText("Lessons")).toBeVisible();
+    expect(within(lesson).getByText("All lessons passed")).toBeVisible();
+    expect(within(lesson).queryByText("Alpha")).toBeNull();
+    expect(within(lesson).queryByText("Lesson · New")).toBeNull();
+    expect(within(lesson).getByText("4 of 4 lessons passed")).toBeVisible();
+    expect(within(lesson).getByText("Repeat a lesson from the list")).toBeVisible();
+    expect(ringOf(lesson).querySelector(".nt-lesson-ring-tick")).not.toBeNull();
+    expect(within(lesson).queryByRole("button", { name: "Continue" })).toBeNull();
+    await userEvent.click(within(article).getByRole("button", { name: "Lessons" }));
+    const open = within(article).getByRole("button", { name: /^All the lessons/ });
+    expect([...open.querySelectorAll("i.nt-cell[data-next]")]).toHaveLength(0);
+    await userEvent.click(
+      within(lesson).getByRole("button", { name: "Lessons All lessons passed" }),
+    );
+    expect(window.location.hash).toContain("#/lessons/");
+    cleanup();
+    render(
+      inLanguage(
+        <ul>
+          <HomeCard card={done} onSolve={() => {}} onTaskSkill={() => {}} />
+        </ul>,
+        "ru",
+      ),
+    );
+    expect(screen.getByText("Все уроки пройдены")).toBeVisible();
+    expect(screen.getByText("Повторить урок можно в списке")).toBeVisible();
+  });
+
+  it("names a lesson repeated Repeat, its step, and Continue goes on with it", () => {
+    const article = card({ ...MATH, lesson: { ...LESSON, repeat: true } });
+    const lesson = within(article).getByRole("region", { name: "Lesson" });
+    expect(within(lesson).getByText("Lesson · Repeat")).toBeVisible();
+    expect(within(lesson).getByText("This lesson: step 2 of 5")).toBeVisible();
+    expect(within(lesson).getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
   it("shows its skills in the squares at first, and has no choice of them where its lesson has no squares", async () => {
     const article = card(FOUR);
     const choice = within(article).getByRole("group", { name: "What the squares show" });
@@ -798,15 +853,23 @@ describe("a module's card on Home", () => {
     await userEvent.hover(open.querySelectorAll("i.nt-cell")[3] as Element);
     const last = await screen.findByRole("dialog", { name: "Delta, Not begun" });
     expect(within(last).queryByRole("button", { name: "All lessons" })).toBeNull();
-    // The tile's lesson passed or not begun: "next", and Continue in its line.
+    // The tile's lesson repeated or not begun: "next", and Continue in its line; a passed lesson
+    // is next no more, as Continue would only begin it again.
+    const repeated = (FOUR.lesson as LessonTile).squares?.map((square) =>
+      square.lesson === "m/lesson/a" ? { ...square, repeat: true as const, step: 2 } : square,
+    );
     for (const [at, state, line] of [
-      [0, "Passed · next", "Every step of the lesson is behind. Continue opens it again"],
+      [0, "Passed · repeat · next", "Passed. The repeat opens at step 2. Continue opens it"],
       [2, "Not begun · next", "Not opened yet. Continue opens it"],
     ] as const) {
       cleanup();
       const other = card({
         ...FOUR,
-        lesson: { ...(FOUR.lesson as LessonTile), lesson: `m/lesson/${"abcd"[at]}` },
+        lesson: {
+          ...(FOUR.lesson as LessonTile),
+          lesson: `m/lesson/${"abcd"[at]}`,
+          ...(at === 0 ? { squares: repeated } : {}),
+        },
       });
       await userEvent.click(within(other).getByRole("button", { name: "Lessons" }));
       const cells = within(other).getByRole("button", { name: /^All the lessons: / });

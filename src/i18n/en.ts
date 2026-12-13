@@ -525,6 +525,12 @@ export const en = {
   /** The eyebrow of a lesson no run of which is open. */
   "home.lesson-new-eyebrow": "Lesson · New",
   "home.lessons-all-short": "All lessons",
+  /** The eyebrow of a lesson whose open run repeats it, passed before. */
+  "home.lesson-repeat": "Lesson · Repeat",
+  /** The tile of a module whose every lesson is passed, none open: its eyebrow, title and line. */
+  "home.lessons-done-eyebrow": "Lessons",
+  "home.lessons-done": "All lessons passed",
+  "home.lessons-done-line": "Repeat a lesson from the list",
   "home.lessons-passed": plural({
     one: "{count} of {total} lessons passed",
     other: "{count} of {total} lessons passed",
@@ -546,7 +552,9 @@ export const en = {
   "home.lesson-new": "Not begun",
   "home.lesson-is-next": "{state} · next",
   "home.lesson-passed-line": "Every step of the lesson is behind; the tasks of its skill keep it",
-  "home.lesson-passed-line-next": "Every step of the lesson is behind. Continue opens it again",
+  "home.lesson-repeated": "Passed · repeat",
+  "home.lesson-repeat-line": "Passed. The repeat opens at step {step}",
+  "home.lesson-repeat-line-next": "Passed. The repeat opens at step {step}. Continue opens it",
   "home.lesson-begun-line": "It opens at step {step}, where it stopped",
   "home.lesson-begun-line-next": "It opens at step {step}, where it stopped. Continue opens it",
   "home.lesson-new-line": "Not opened yet",
@@ -604,6 +612,7 @@ export const en = {
     other: "Passed · {count} steps",
   }),
   "lessons.step": "Step {step} of {count}",
+  "lessons.repeat-step": "Passed · repeat at step {step} of {count}",
   "lessons.steps": plural({
     one: "{count} step",
     other: "{count} steps",

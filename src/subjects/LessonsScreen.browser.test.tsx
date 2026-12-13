@@ -149,6 +149,37 @@ describe("the lessons of a module", () => {
     expect(screen.getByRole("button", { name: /^Counting on/ })).not.toHaveTextContent("Next");
   });
 
+  it("counts a lesson repeated passed, its row at its step", async () => {
+    show([MATH], () => ({
+      ...LESSONS_GIVEN,
+      lessons: (LESSONS_GIVEN.lessons ?? []).map((lesson) =>
+        lesson.lesson === BEGUN ? { ...lesson, passed: true } : lesson,
+      ),
+    }));
+    expect(
+      await screen.findByText("In the author's order, top to bottom · 2 of 4 passed"),
+    ).toBeVisible();
+    const begun = screen.getByRole("button", { name: /^Number patterns/ });
+    expect(within(begun).getByText("Passed · repeat at step 2 of 4")).toBeVisible();
+  });
+
+  it("marks no lesson Next once every lesson is passed", async () => {
+    show([MATH], () => ({
+      ...LESSONS_GIVEN,
+      tileLesson: `${MATH}/lesson/counting`,
+      lessons: (LESSONS_GIVEN.lessons ?? []).map((lesson) => ({
+        ...lesson,
+        state: LessonState.PASSED,
+        passed: true,
+        endedSegments: [],
+      })),
+    }));
+    expect(
+      await screen.findByText("In the author's order, top to bottom · 4 of 4 passed"),
+    ).toBeVisible();
+    expect(screen.queryByText("Next")).toBeNull();
+  });
+
   it("opens the lesson begun by its run, and a new one by its ID", async () => {
     show([MATH]);
     await userEvent.click(await screen.findByRole("button", { name: /^Number patterns/ }));

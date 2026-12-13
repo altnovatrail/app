@@ -309,8 +309,14 @@ describe("the box of techniques", () => {
       swap: { title: "Swap it", picture: PICTURE },
     },
   };
-  const listed = (lesson: string, state: LessonState, technique: string) =>
-    create(ModuleLessonSchema, { lesson: `m/lesson/${lesson}`, title: lesson, state, technique });
+  const listed = (lesson: string, state: LessonState, technique: string, passed = false) =>
+    create(ModuleLessonSchema, {
+      lesson: `m/lesson/${lesson}`,
+      title: lesson,
+      state,
+      technique,
+      passed,
+    });
 
   it("holds this lesson's technique first, then those of the lessons passed, each once", () => {
     const box = boxOf(
@@ -345,6 +351,19 @@ describe("the box of techniques", () => {
     expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
       ["point-say", "counting", false],
       ["mark-off", "same", false],
+    ]);
+  });
+
+  it("holds the technique of a lesson passed and opened again", () => {
+    const box = boxOf(
+      SIGNS,
+      "m/lesson/attributes",
+      [listed("counting", LessonState.OPEN, "point-say", true)],
+      catalog,
+    );
+    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
+      ["mark-off", SIGNS.title, true],
+      ["point-say", "counting", false],
     ]);
   });
 

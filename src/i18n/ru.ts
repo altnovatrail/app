@@ -364,6 +364,10 @@ export const ru = {
   "home.lesson-next": "Урок · Следующий",
   "home.lesson-new-eyebrow": "Урок · Новый",
   "home.lessons-all-short": "Все уроки",
+  "home.lesson-repeat": "Урок · Повтор",
+  "home.lessons-done-eyebrow": "Уроки",
+  "home.lessons-done": "Все уроки пройдены",
+  "home.lessons-done-line": "Повторить урок можно в списке",
   "home.lessons-passed": plural({
     one: "Пройден {count} урок из {total}",
     few: "Пройдено {count} урока из {total}",
@@ -387,7 +391,10 @@ export const ru = {
   "home.lesson-new": "Не начат",
   "home.lesson-is-next": "{state} · следующий",
   "home.lesson-passed-line": "Все шаги урока позади; задачи его навыка поддерживают его",
-  "home.lesson-passed-line-next": "Все шаги урока позади. «Продолжить» откроет его снова",
+  "home.lesson-repeated": "Пройден · повтор",
+  "home.lesson-repeat-line": "Пройден. Повтор откроется на шаге {step}",
+  "home.lesson-repeat-line-next":
+    "Пройден. Повтор откроется на шаге {step}. Его открывает «Продолжить»",
   "home.lesson-begun-line": "Откроется на шаге {step}, где остановка",
   "home.lesson-begun-line-next":
     "Откроется на шаге {step}, где остановка. Его открывает «Продолжить»",
@@ -439,6 +446,7 @@ export const ru = {
     other: "Пройден · {count} шага",
   }),
   "lessons.step": "Шаг {step} из {count}",
+  "lessons.repeat-step": "Пройден · повтор на шаге {step} из {count}",
   "lessons.steps": plural({
     one: "{count} шаг",
     few: "{count} шага",
