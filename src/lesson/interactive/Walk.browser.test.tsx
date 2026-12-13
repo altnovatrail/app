@@ -56,7 +56,9 @@ describe("a lesson that goes by stages", () => {
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
     expect(panel().getByText(/These are Bips, and these are not/)).toHaveAttribute("lang", "en");
-    expect(panel().getByText(/leads the lesson · Riddle/)).toBeVisible();
+    // The plaque names neither the tutor nor the stage: the top bar names the stage.
+    expect(panel().queryByText(/leads the lesson/)).toBeNull();
+    expect(panel().queryByRole("heading")).toBeNull();
     await userEvent.click(await primary("Next"));
 
     // Key, step 1 of 4, Notice: its marks are on the question's words, which canvas reads alone.

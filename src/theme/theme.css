@@ -12751,30 +12751,112 @@ button.nt-walk-primary[aria-disabled="true"] {
   box-sizing: border-box;
   block-size: 100%;
   overflow: auto;
-  padding: 5rem 1rem 1rem 4.25rem;
+  padding: 5rem 1rem 9rem 4.25rem;
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c5cedb 1px, transparent 1.4px);
   background-size: 1.5rem 1.5rem;
 }
 /*
- * A lesson's panel is always open: the sheet ends where it begins, so that the tracing paper the
- * element lays at the top right of the sheet in sight, and the widget under it, stand beside the
- * panel, as the mockup's `signs-*` states draw them. The panel is 400 wide on an iPad held
- * sideways and narrows with the window down to 280, so that the sheet keeps room for the paper.
+ * A lesson's step: the sheet runs the whole width, and the tutor is a plaque of glass over its foot
+ * (the mockup's `signs-*`), as tall as what it says, radius 24 and 12 in, 16 above the window's
+ * foot. In the middle it is 704 wide at most and never wider than the window less 16; beside the
+ * column of the tracing paper and the widget — where the middle would hide them, which the screen's
+ * script reads — it stands where the script says, as wide as the room there. On a phone it is 8
+ * from the window's edges. What stands over its row scrolls once the window has no more room.
  */
-@media (width >= 600px) {
-  main:has(.nt-walk) {
-    --nt-walk-panel: clamp(17.5rem, 34vw, 25rem);
+main .nt-tutor-panel.nt-tutor-plaque {
+  inset: auto 0 1rem;
+  margin-inline: auto;
+  inline-size: min(44rem, 100vw - 1rem);
+  block-size: auto;
+  max-block-size: calc(100dvh - 6rem);
+  padding: 0.75rem;
+  border-radius: 1.5rem;
+}
+main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
+  left: var(--nt-plaque-start);
+  right: auto;
+  margin-inline: 0;
+  inline-size: var(--nt-plaque-size);
+}
+@media (width < 600px) {
+  main .nt-tutor-panel.nt-tutor-plaque {
+    inset: auto 0.5rem 0.5rem;
+    inline-size: auto;
+    border-radius: 1.5rem;
+    box-shadow: var(--nt-panel-shadow);
   }
-  main:has(.nt-walk) .nt-tutor-panel {
-    inline-size: var(--nt-walk-panel);
-  }
-  .nt-walk-sheet {
-    padding-inline-end: calc(var(--nt-walk-panel) + 1rem);
-  }
-  .nt-walk > .nt-task-work > novatrail-canvas {
-    margin-inline-end: calc(var(--nt-walk-panel) + 1rem);
-  }
+}
+.nt-plaque-over {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+/* An empty status stays in what a screen reader reads, so that it tells of the words that come into
+   it, and takes no room. */
+.nt-plaque-over > p:empty {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nt-plaque-over:has(> :not(:empty)) {
+  margin-block-end: 0.625rem;
+}
+.nt-plaque-over > p {
+  margin: 0;
+}
+/* The row: the lines take what the sign, the switch and the buttons leave, the buttons going under
+   them, across the row, where the lines would have less than 200. */
+.nt-plaque-row {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+}
+.nt-plaque-lines {
+  display: flex;
+  flex: 100 1 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 12.5rem;
+}
+.nt-plaque-lines > p {
+  margin: 0;
+}
+.nt-tutor-plaque .nt-plaque-lines > p.nt-bubble {
+  max-inline-size: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.nt-tutor-plaque .nt-walk-step {
+  padding: 0 0 0.125rem;
+}
+.nt-plaque-row > .nt-voicing,
+.nt-plaque-row > .nt-voicing > .nt-buttons {
+  display: contents;
+}
+.nt-plaque-row > .nt-voicing > p {
+  flex: 1 1 100%;
+  order: 1;
+  margin: 0;
+}
+.nt-plaque-row > .nt-tutor-acts {
+  flex: 1 1 auto;
+  padding: 0;
+}
+.nt-tutor-plaque button.nt-walk-primary {
+  flex: 1 0 auto;
+  min-inline-size: 8.75rem;
+  padding-inline: 1.125rem;
 }
 .nt-technique {
   display: flex;

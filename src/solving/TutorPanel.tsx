@@ -7,7 +7,9 @@
 // under it, on a task from paper grown-up mode's key, the switch of voicing and × —; while grown-up
 // mode is on its band; what stands above the conversation, the step's card by steps; the
 // conversation, which scrolls, from the tutor's greeting; the buttons at its foot; and under them
-// the field, with its microphone and Send.
+// the field, with its microphone and Send. A lesson's steps have it in a look of its own, a plaque at
+// the sheet's foot: the sign, the lines, the switch of voicing and the buttons in one row, and what
+// stands over the row while the step holds it.
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { ReactNode, Ref } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -164,6 +166,52 @@ export function LearnerLine({ text, voice }: { readonly text: string; readonly v
 }
 
 /**
+ * The plaque of a lesson's steps: glass at the sheet's foot, as tall as what it says, with no head.
+ * In one row the tutor's sign, the lines with what stands above them, the switch of voicing and the
+ * buttons, which go under the lines where the row has no room for them; over the row what the step
+ * holds — its verdict, its choices. Where it stands is the screen's to say, by `data-at`.
+ */
+function TutorPlaque({
+  plaqueRef,
+  voicing,
+  above,
+  over,
+  talk,
+  acts,
+}: {
+  readonly plaqueRef: Ref<HTMLElement> | undefined;
+  readonly voicing: TutorKit["voicing"];
+  readonly above: ReactNode;
+  readonly over: ReactNode;
+  readonly talk: ReactNode;
+  readonly acts: ReactNode;
+}) {
+  const { words } = useLanguage();
+  return (
+    <aside
+      ref={plaqueRef}
+      className="nt-tutor-panel nt-tutor-plaque nt-glass nt-glass-panel"
+      aria-label={words.text("task.tutor")}
+    >
+      {over === undefined ? null : <div className="nt-plaque-over">{over}</div>}
+      <div className="nt-plaque-row">
+        <span className="nt-tutor-sign" aria-hidden="true">
+          <Icon value="tutor" />
+        </span>
+        <section className="nt-plaque-lines" aria-label={words.text("tutor.conversation")}>
+          {above}
+          {talk}
+        </section>
+        {voicing === undefined ? null : <VoicingToggle language={voicing.language} />}
+        {acts === undefined || acts === null || acts === false ? null : (
+          <div className="nt-tutor-acts">{acts}</div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/**
  * The tutor's panel, the one on every screen: what it talks about is the screen's — the greeting,
  * the lines of the conversation, the buttons at its foot —, and which of its parts stand is the
  * kit's: the switch of voicing, the field with its microphone, the button at the side. Closed, it
@@ -171,6 +219,8 @@ export function LearnerLine({ text, voice }: { readonly text: string; readonly v
  */
 export function TutorPanel({
   open = true,
+  plaque,
+  over,
   kit = {},
   headingRef,
   status,
@@ -183,6 +233,13 @@ export function TutorPanel({
 }: {
   /** The panel is open; closed, the button at the side stands, if the kit has it. */
   readonly open?: boolean;
+  /**
+   * The look of a lesson's steps, the plaque at the sheet's foot, with its element for the screen
+   * that places it; none, and the panel is the column at the side.
+   */
+  readonly plaque?: { readonly ref?: Ref<HTMLElement> };
+  /** The plaque's: what stands over its row while the step holds it. */
+  readonly over?: ReactNode;
   readonly kit?: TutorKit;
   /** The panel's heading, where the focus goes as it opens. */
   readonly headingRef?: Ref<HTMLHeadingElement>;
@@ -216,6 +273,18 @@ export function TutorPanel({
     }
   }, [open]);
   const grown = kit.grown;
+  if (plaque !== undefined && open) {
+    return (
+      <TutorPlaque
+        plaqueRef={plaque.ref}
+        voicing={kit.voicing}
+        above={above}
+        over={over}
+        talk={talk}
+        acts={acts}
+      />
+    );
+  }
   if (!open) {
     return kit.side === undefined ? null : (
       <TutorButton onOpen={kit.side.onOpen} {...buttonRefOf(kit.side.buttonRef)} />

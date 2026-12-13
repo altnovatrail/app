@@ -941,8 +941,6 @@ export const en = {
   "walk.stage-shut": "The stage {stage} is not open yet",
   /** Beside a stage in the pop-over: about how long it takes. */
   "walk.minutes": "{n} min",
-  /** The line under the tutor's name in a lesson: the stage it leads. */
-  "walk.leads": "leads the lesson · {stage}",
   /** Above a step's lines: its place among the stage's steps. */
   "walk.step": "Step {n} of {total}",
   /** The chip of a step's role, or of the trap a wrong mark fell into. */

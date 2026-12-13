@@ -677,7 +677,6 @@ export const ru = {
   "walk.stages-sub": "около 15 минут · пройденные можно повторить",
   "walk.stage-shut": "Этап «{stage}» ещё не открыт",
   "walk.minutes": "{n} мин",
-  "walk.leads": "ведёт урок · {stage}",
   "walk.step": "Шаг {n} из {total}",
   "walk.role.notice": "Заметить",
   "walk.role.try": "Проба",
