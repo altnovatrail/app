@@ -568,7 +568,7 @@ export function PaperScreen({
 /** A module's page being begun: the shapes of its statement on the sheet, and of the row below. */
 export function SheetLoading() {
   return (
-    <div className="nt-task nt-task-paper">
+    <div className="nt-task nt-task-paper nt-sheet-wait">
       <Loading className="nt-sheet-loading">
         <Sk width="min(34rem, 70%)" height="7.5rem" radius="0.5rem" />
         <Sk width="min(22rem, 60%)" height="2.75rem" radius="1.375rem" className="nt-sheet-row" />

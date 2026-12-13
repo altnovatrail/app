@@ -8325,6 +8325,17 @@ dialog.nt-legal-sheet .nt-legal-body .nt-legal-foot > button.nt-link {
 .nt-sheet-loading > .nt-sheet-row {
   align-self: center;
 }
+/* It stands alone, outside a screen's main, under the cover of the task's opening: over the whole
+   window on the sheet's ground, as the task's sheet will, and never past it, its row at the window's
+   foot however short, so that the window shows no scroll bar. */
+.nt-task.nt-sheet-wait {
+  position: fixed;
+  inset: 0;
+  grid-template-rows: minmax(0, 1fr);
+  margin: 0;
+  overflow: hidden;
+  background: var(--nt-card);
+}
 /* A shape in a line of text: a count in a heading. */
 .nt-sk-inline {
   display: inline-block;
