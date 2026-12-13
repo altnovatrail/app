@@ -19,6 +19,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
   CanvasElement,
+  HistoryChangeEvent,
   HistoryEvent,
   PaperTask,
   Widget,
@@ -56,6 +57,7 @@ import {
   lessonSeed,
   marksOnWords,
   openingStop,
+  picksAtTap,
   type Stop,
   segmentOf,
   stageAt,
@@ -101,6 +103,8 @@ interface StepState {
   readonly option?: number;
   /** A guess with no score: what the widget's state says is chosen. */
   readonly pick?: string;
+  /** The last check found the sheet unable to judge yet: a single choice's tap then needs Check. */
+  readonly unjudged?: boolean;
 }
 
 const FRESH: StepState = { right: false, trap: false, hinted: false, picked: [] };
@@ -276,11 +280,16 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
   }, [phase, at, stop, step, stage, stops, lesson, words]);
 
-  // Each stage has its own strokes: a new stage gives the sheet the ones it left there.
+  // Each stage has its own strokes: a new stage gives the sheet the ones it left there. A stage
+  // opened from the stages' pop-over opens afresh, at its first step with none of its marks: its
+  // steps expect the marks of their earlier steps of the stage again, and a mark that stays from a
+  // pass before is fixed, takes no tap, and is no mark of the first step's own.
   const stageKey = stage?.key;
+  const [afresh, setAfresh] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a stage opened afresh gives a new, empty history.
   const history = useMemo(
     () => (stageKey === undefined ? [] : (histories.current[stageKey] ?? [])),
-    [stageKey],
+    [stageKey, afresh],
   );
 
   /** The state of the lesson on the device, written as the learner gets further. */
@@ -433,19 +442,22 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
 
   const check = useCallback(() => {
     const element = sheet.current;
-    if (element === null || step?.marks === undefined || paper?.stop !== at) return;
+    if (element === null || step?.marks === undefined) return;
+    const unjudged = () => change(at, (was) => ({ ...was, unjudged: true }));
+    if (paper?.stop !== at) return unjudged();
     let verdict: ReturnType<CanvasElement["checkMarks"]>;
     try {
       verdict = element.checkMarks(step.marks);
     } catch {
       // The widget is not ready or its parts still move: the check waits for it.
-      return;
+      return unjudged();
     }
     change(at, (was) => {
       if (verdict.verdict === "empty") {
         return {
           ...was,
           trap: false,
+          unjudged: false,
           verdict: {
             kind: "info",
             title: "walk.empty",
@@ -462,12 +474,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ...was,
           right: true,
           trap: false,
+          unjudged: false,
           verdict: { kind: "ok", title: "walk.correct", text: step.praise ?? "", lesson: true },
         };
       }
       return {
         ...was,
         trap: verdict.trap,
+        unjudged: false,
         verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
       };
     });
@@ -568,12 +582,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     if (now?.kind === "step") setFailed((was) => new Set([...was, now.segment]));
   }, []);
 
-  const onHistory = useCallback(() => {
-    const element = sheet.current;
-    if (element !== null && stageKey !== undefined) {
-      histories.current[stageKey] = element.history;
-    }
-  }, [stageKey]);
+  const onHistory = useCallback(
+    (event: HistoryChangeEvent) => {
+      const element = sheet.current;
+      if (element !== null && stageKey !== undefined) {
+        histories.current[stageKey] = element.history;
+      }
+      // A single choice is judged at the tap that rings a part, as Check judges another step.
+      if (picksAtTap(step) && event.detail.events.some((each) => each.kind === "mark" && each.on)) {
+        check();
+      }
+    },
+    [stageKey, step, check],
+  );
 
   const leave = useCallback(() => navigate(HOME), []);
   // The tutor's plaque is placed anew after each render, as what it says may have changed, before
@@ -625,8 +646,17 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       passed={passed}
       done={done}
       onGoTo={(i) => {
-        const to = stages[i]?.first;
-        if (to !== undefined && !done) go(to);
+        const opened = stages[i];
+        if (opened === undefined || done) return;
+        // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
+        delete histories.current[opened.key];
+        setSteps((was) => {
+          const next = { ...was };
+          for (let place = opened.first; place <= opened.last; place++) delete next[place];
+          return next;
+        });
+        setAfresh((n) => n + 1);
+        go(opened.first);
       }}
       onClosed={setNote}
     />
@@ -761,7 +791,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       step.state === undefined &&
       step.fork === undefined &&
       state.pick !== undefined);
-  const checking = waiting && step?.marks !== undefined && !state.right;
+  // A single choice is judged at its tap, and Next waits for its right: no Check, but where the
+  // sheet could not judge the tap yet, which no other tap on the same ring would send again.
+  const checking =
+    waiting &&
+    step?.marks !== undefined &&
+    (!picksAtTap(step) || state.unjudged === true) &&
+    !state.right;
   const stageSteps = stage === undefined ? 0 : stage.last - stage.first + 1;
   const lastOfStage = stage !== undefined && at === stage.last;
   const primary: "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = checking
@@ -801,6 +837,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               // parts its tap_on names take a tap, never a card shown as a clue.
               tapMark={step?.marks?.tap}
               tapOn={step?.marks?.tap_on}
+              tapPick={picksAtTap(step)}
+              tapJoined={step?.marks?.joined === true}
               onhistorychange={onHistory}
               onwidgetstate={onWidgetState}
               onwidgetfail={onWidgetFail}

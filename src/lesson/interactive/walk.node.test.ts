@@ -15,6 +15,7 @@ import {
   lessonSeed,
   marksOnWords,
   openingStop,
+  picksAtTap,
   sameJson,
   seedOf,
   segmentOf,
@@ -375,5 +376,15 @@ describe("the box of techniques", () => {
         (entry) => entry.id,
       ),
     ).toEqual(["swap"]);
+  });
+});
+
+describe("a single choice", () => {
+  it("is judged at the tap where the step's marks pick one, and nowhere else", () => {
+    const steps = SIGNS.segments[0]?.interactive?.walkthrough.steps ?? [];
+    expect(steps.map(picksAtTap)).toEqual(steps.map(() => false));
+    expect(picksAtTap(undefined)).toBe(false);
+    const marks = { tap: "loop", pick: "one", places: [], otherwise: "Ring one." } as const;
+    expect(picksAtTap({ ...steps[1], marks } as open.WalkthroughStep)).toBe(true);
   });
 });

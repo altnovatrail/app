@@ -7,7 +7,8 @@
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { CanvasElement, MarksVerdict } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -107,6 +108,8 @@ describe("a lesson that goes by stages", () => {
     // Step 2 sifts the cards by taps, its group's cards alone.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
     expect((canvas() as CanvasElement).tapOn).toEqual(["cards"]);
+    expect((canvas() as CanvasElement).tapPick).toBe(false);
+    expect((canvas() as CanvasElement).tapJoined).toBe(false);
     // Its marks are on the cards: without the widget the step goes on.
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
@@ -305,7 +308,7 @@ describe("a lesson that goes by stages", () => {
     expect(screen.queryByRole("button", { name: "Techniques" })).toBeNull();
   });
 
-  it("keeps a stage's strokes for its return, and waits where the widget cannot yet judge", async () => {
+  it("waits where the widget cannot yet judge", async () => {
     await renderWalk({ kept: 1 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
@@ -323,7 +326,104 @@ describe("a lesson that goes by stages", () => {
     await stage("Key");
     await waitFor(() => expect(Array.isArray(canvas()?.history)).toBe(true));
   });
+  it("judges a single choice at the tap that rings a part, with no Check", async () => {
+    await renderWalk({ kept: 1, lesson: PICK });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect((canvas() as CanvasElement).tapPick).toBe(true));
+    const element = canvas() as CanvasElement;
+    expect(element.tapMark).toBe("loop");
+    expect(element.tapJoined).toBe(false);
+    expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
+    expect(await primary("Next step")).toBeDisabled();
+    const marks = await judged({
+      verdict: "not_yet",
+      text: "Read again what it says about the hat.",
+      trap: true,
+    });
+    // A ring taken off alone judges nothing.
+    element.dispatchEvent(tapped(false));
+    expect(marks).not.toHaveBeenCalled();
+    element.dispatchEvent(tapped(true));
+    expect(marks).toHaveBeenCalledExactlyOnceWith(
+      PICK.segments[0]?.interactive?.walkthrough.steps[1]?.marks,
+    );
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
+    expect(await primary("Next step")).toBeDisabled();
+    marks.mockReturnValue({ verdict: "right" });
+    element.dispatchEvent(tapped(true));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(await primary("Next step")).toBeEnabled();
+    expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
+  it("gives a single choice Check where the sheet could not judge its tap yet", async () => {
+    await renderWalk({ kept: 1, lesson: PICK });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    const element = canvas() as CanvasElement;
+    const marks = vi.spyOn(element, "checkMarks").mockImplementation(() => {
+      throw new Error("not ready");
+    });
+    element.dispatchEvent(tapped(true));
+    expect(marks).toHaveBeenCalledOnce();
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
+  it("opens a stage from the pop-over afresh, with none of its marks of the way before", async () => {
+    await renderWalk({ kept: 1 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    const element = canvas() as CanvasElement;
+    const marks = await judged({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    marks.mockRestore();
+    const before: readonly HistoryEvent[] = [{ kind: "erase", t: 1, ids: [] }];
+    const read = vi.spyOn(element, "history", "get").mockReturnValue(before);
+    element.dispatchEvent(tapped(true));
+    read.mockRestore();
+    const given = vi.spyOn(element, "history", "set");
+    await stage("Riddle");
+    await stage("Key");
+    await waitFor(() => expect(given).toHaveBeenLastCalledWith([]));
+    expect(given).not.toHaveBeenCalledWith(before);
+    // Its steps lose their verdicts with their marks: the first asks for its Check again.
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    expect(await primary("Check")).toBeVisible();
+    expect(panel().queryByText("Correct")).toBeNull();
+  });
 });
+
+/** The change of the history by a tap that puts a ring on a part, or takes it off. */
+function tapped(on: boolean) {
+  const events: readonly HistoryEvent[] = [
+    { kind: "mark", t: 1, place: "horns", mark: "loop", on },
+  ];
+  return new CustomEvent("historychange", { detail: { events } });
+}
+
+/** The lesson on signs, its step Notice a single choice of the two words by a ring. */
+const PICK: open.Lesson = structuredClone(SIGNS);
+{
+  const notice = PICK.segments[0]?.interactive?.walkthrough.steps[1] as { marks?: unknown };
+  notice.marks = {
+    tap: "loop",
+    pick: "one",
+    tap_on: ["horns", "no-hat"],
+    places: [{ place: "no-hat", mark: "loop" }],
+    wrong: [
+      { place: "horns", mark: "loop", text: "Read again what it says about the hat.", trap: true },
+    ],
+    otherwise: "Ring the word about the hat.",
+  };
+}
 
 /** The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` a handle that shows. */
 const CARDS = {

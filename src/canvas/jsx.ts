@@ -66,6 +66,8 @@ export interface CanvasProps
       | "widgetActive"
       | "tapMark"
       | "tapOn"
+      | "tapPick"
+      | "tapJoined"
     >
   > {
   readonly key?: Key;

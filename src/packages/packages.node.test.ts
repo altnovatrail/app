@@ -98,7 +98,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.6", "0.7"]);
+    expect(FORMATS).toEqual(["0.6", "0.7", "0.8"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {

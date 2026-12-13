@@ -278,6 +278,14 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
 }
 
 /**
+ * Whether a step is a single choice, `pick: one` of its marks: canvas moves its one ring at each
+ * tap, and the step is judged at the tap, with no Check.
+ */
+export function picksAtTap(step: open.WalkthroughStep | undefined): boolean {
+  return step?.marks?.pick === "one";
+}
+
+/**
  * The words a step expects marked, which stay under the marker as the step moves on: those its
  * marks give the mark of a word. A word marked that the step does not expect goes with its stroke.
  */
