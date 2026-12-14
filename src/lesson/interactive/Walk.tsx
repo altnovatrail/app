@@ -45,7 +45,7 @@ import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
-import { WalkEnd } from "./Done.tsx";
+import { ForAdult, WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
 import { placePlaque } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
@@ -162,6 +162,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     readonly read?: true;
     readonly classes?: open.Classes;
     readonly techniques?: open.Techniques;
+    readonly memo?: open.Memo;
   }>({});
   const sheet = useRef<CanvasElement>(null);
   const plaque = useRef<HTMLElement>(null);
@@ -200,18 +201,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
   }, [files, digest, lesson]);
 
-  // The class and the techniques, for the technique's card; none where the package has none.
+  // The class, the techniques and the memo, for the technique's card and the grown-up's; none
+  // where the package has none.
   useEffect(() => {
     let current = true;
     void Promise.all([
       views.get(digest, "classes").catch(() => undefined),
       views.get(digest, "techniques").catch(() => undefined),
-    ]).then(([classes, techniques]) => {
+      views.get(digest, "memo").catch(() => undefined),
+    ]).then(([classes, techniques, memo]) => {
       if (!current) return;
       setCatalogs({
         read: true,
         ...(classes === undefined ? {} : { classes: classes.view }),
         ...(techniques === undefined ? {} : { techniques: techniques.view }),
+        ...(memo === undefined ? {} : { memo: memo.view }),
       });
     });
     return () => {
@@ -639,25 +643,43 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
   const done = phase === "end";
   const passed = done ? stages.length : stageAt(stages, reached);
+  const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
   const bar = (
     <StageBar
       stages={stages}
       shown={done ? stages.length - 1 : stageIndex}
       passed={passed}
       done={done}
-      onGoTo={(i) => {
-        const opened = stages[i];
-        if (opened === undefined || done) return;
-        // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
-        delete histories.current[opened.key];
-        setSteps((was) => {
-          const next = { ...was };
-          for (let place = opened.first; place <= opened.last; place++) delete next[place];
-          return next;
-        });
-        setAfresh((n) => n + 1);
-        go(opened.first);
-      }}
+      grownUp={
+        lesson.for_adult === undefined ? undefined : (
+          <ForAdult
+            lesson={lesson}
+            adult={lesson.for_adult}
+            kind={kind}
+            memo={catalogs.memo}
+            reading={catalogs.read !== true}
+            language={language}
+            media={media}
+          />
+        )
+      }
+      {...(done
+        ? {}
+        : {
+            onGoTo: (i: number) => {
+              const opened = stages[i];
+              if (opened === undefined) return;
+              // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
+              delete histories.current[opened.key];
+              setSteps((was) => {
+                const next = { ...was };
+                for (let place = opened.first; place <= opened.last; place++) delete next[place];
+                return next;
+              });
+              setAfresh((n) => n + 1);
+              go(opened.first);
+            },
+          })}
       onClosed={setNote}
     />
   );
@@ -744,7 +766,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
 
   const technique =
     lesson.technique === undefined ? undefined : catalogs.techniques?.techniques[lesson.technique];
-  const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
 
   // The lesson passed: its end over the whole screen under the top bar, with no sheet and no panel.
   if (done) {

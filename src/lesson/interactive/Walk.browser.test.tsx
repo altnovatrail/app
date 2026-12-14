@@ -3,8 +3,9 @@
 // serve while no widgets' domain is set, a step's marks on its words judged — the trap on the
 // step's chip, Hint's question once, Correct — and its words kept as it moves on, a task of the
 // stage of practice begun for its segment, a fork's options with their words, "lesson done" straight
-// after Box and the end over the whole screen, with no sheet and no panel — with api on connect-es's
-// router and the storage on the device's memory.
+// after Box and the end over the whole screen, with no sheet and no panel, its stages a list with no
+// action and the grown-up's card from their foot — with api on connect-es's router and the storage
+// on the device's memory.
 import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
@@ -231,7 +232,23 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(bar);
     const stagesPop = await screen.findByRole("dialog", { name: "The stages of the lesson" });
     expect(getComputedStyle(stagesPop).color).toBe("rgb(29, 29, 31)");
+    // The run is over: the stages are a list with no action, and the way again is the lesson's.
+    const all = within(stagesPop).getByRole("list", {
+      name: "The stages of the lesson, all passed",
+    });
+    expect(within(all).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(all).queryByRole("button")).toBeNull();
+    expect(within(stagesPop).getByText(/^To go through a stage again/)).toBeVisible();
+    // For the grown-up at their foot opens the card in their place, with the class and the memo.
+    await userEvent.click(within(stagesPop).getByRole("button", { name: /^For the grown-up/ }));
+    const card = await screen.findByRole("dialog", { name: "For the grown-up" });
+    expect(within(card).getByRole("heading", { level: 2 })).toHaveFocus();
+    expect(within(card).getByText("How to spot such a task")).toBeVisible();
+    expect(
+      within(card).getByRole("button", { name: "The memo: how to help with any task ›" }),
+    ).toBeVisible();
     await userEvent.keyboard("{Escape}");
+    expect(bar).toHaveFocus();
     window.location.hash = "#/lesson";
     await userEvent.click(end.getByRole("button", { name: "Back to Home" }));
     expect(window.location.hash).toBe("#/home");

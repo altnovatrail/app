@@ -320,63 +320,33 @@ describe("the box of techniques", () => {
       passed,
     });
 
-  it("holds this lesson's technique first, then those of the lessons passed, each once", () => {
+  it("holds the technique of each lesson passed, in the order of the lessons, each once", () => {
     const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
       [
         listed("counting", LessonState.PASSED, "point-say"),
         listed("heavier", LessonState.OPEN, "swap"),
         listed("again", LessonState.PASSED, "point-say"),
         listed("plain", LessonState.PASSED, ""),
         listed("gone", LessonState.PASSED, "unknown"),
-        listed("attributes", LessonState.PASSED, "swap"),
+        listed("attributes", LessonState.PASSED, "mark-off"),
+        listed("new", LessonState.NEW, "swap"),
       ],
       catalog,
     );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["mark-off", SIGNS.title, true],
-      ["point-say", "counting", false],
-    ]);
-  });
-
-  it("holds a technique a lesson passed before gave as that lesson's, not as a new one", () => {
-    const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
-      [
-        listed("counting", LessonState.PASSED, "point-say"),
-        listed("same", LessonState.PASSED, "mark-off"),
-      ],
-      catalog,
-    );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["point-say", "counting", false],
-      ["mark-off", "same", false],
+    expect(box.map(({ id, from }) => [id, from])).toEqual([
+      ["point-say", "counting"],
+      ["mark-off", "attributes"],
     ]);
   });
 
   it("holds the technique of a lesson passed and opened again", () => {
-    const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
-      [listed("counting", LessonState.OPEN, "point-say", true)],
-      catalog,
-    );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["mark-off", SIGNS.title, true],
-      ["point-say", "counting", false],
-    ]);
+    const box = boxOf([listed("counting", LessonState.OPEN, "point-say", true)], catalog);
+    expect(box.map(({ id, from }) => [id, from])).toEqual([["point-say", "counting"]]);
   });
 
-  it("is empty with no catalog, and holds the lessons passed where this lesson names none", () => {
-    expect(boxOf(SIGNS, undefined, [], undefined)).toEqual([]);
-    const { technique: _, ...plain } = SIGNS;
-    expect(
-      boxOf(plain, undefined, [listed("heavier", LessonState.PASSED, "swap")], catalog).map(
-        (entry) => entry.id,
-      ),
-    ).toEqual(["swap"]);
+  it("is empty with no catalog, and with no lesson passed", () => {
+    expect(boxOf([listed("counting", LessonState.PASSED, "point-say")], undefined)).toEqual([]);
+    expect(boxOf([listed("heavier", LessonState.NEW, "swap")], catalog)).toEqual([]);
   });
 });
 

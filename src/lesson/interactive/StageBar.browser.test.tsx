@@ -1,7 +1,9 @@
 // The line of a lesson's stages: where it has none to show it names no stage and counts none; in its
 // pop-over the stages passed and the one reached open, and one after it is shut, its press said in
-// the screen's line.
-import { render, screen } from "@testing-library/react";
+// the screen's line; at the end the stages are a list with no action; and For the grown-up at their
+// foot, where the lesson has a card, opens it in their place.
+import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
@@ -17,7 +19,12 @@ const STAGES: readonly Stage[] = [
   { key: "box", first: 10, last: 10 },
 ];
 
-async function stagesOpen(props: { shown: number; passed: number; done?: boolean }) {
+async function stagesOpen(props: {
+  shown: number;
+  passed: number;
+  done?: boolean;
+  grownUp?: ReactNode;
+}) {
   const onGoTo = vi.fn();
   const onClosed = vi.fn();
   render(
@@ -29,6 +36,7 @@ async function stagesOpen(props: { shown: number; passed: number; done?: boolean
         done={props.done ?? false}
         onGoTo={onGoTo}
         onClosed={onClosed}
+        grownUp={props.grownUp}
       />,
     ),
   );
@@ -78,10 +86,44 @@ describe("the line of a lesson's stages", () => {
     expect(onGoTo).not.toHaveBeenCalled();
   });
 
-  it("opens every stage once the lesson is complete", async () => {
-    await stagesOpen({ shown: 5, passed: 6, done: true });
-    for (const button of screen.getAllByRole("button").filter((b) => b.matches(".nt-stage"))) {
-      expect(button).not.toHaveAttribute("aria-disabled");
-    }
+  it("lists the stages with no action once the lesson is complete", async () => {
+    const { onGoTo } = await stagesOpen({ shown: 5, passed: 6, done: true });
+    const pop = screen.getByRole("dialog", { name: "The stages of the lesson" });
+    expect(within(pop).queryByRole("button", { name: /^Riddle|^Box/ })).toBeNull();
+    const list = within(pop).getByRole("list", { name: "The stages of the lesson, all passed" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.dataset.state),
+    ).toEqual(STAGES.map(() => "passed"));
+    expect(within(pop).getByText("about 15 minutes · all passed")).toBeVisible();
+    expect(
+      within(pop).getByText(
+        "To go through a stage again, repeat the lesson from the lessons of its module.",
+      ),
+    ).toBeVisible();
+    // A lesson with no card for the grown-up has no row for it.
+    expect(within(pop).queryByRole("button", { name: /^For the grown-up/ })).toBeNull();
+    expect(onGoTo).not.toHaveBeenCalled();
+  });
+
+  it("opens the grown-up's card in the place of the stages, and the stages again once it closes", async () => {
+    await stagesOpen({ shown: 1, passed: 1, grownUp: <h2 tabIndex={-1}>The card</h2> });
+    const line = screen.getByRole("button", { name: /^The stages of the lesson: now Key/ });
+    const pop = screen.getByRole("dialog", { name: "The stages of the lesson" });
+    const row = within(pop).getByRole("button", {
+      name: "For the grown-up How to help with this lesson · a 2-minute read",
+    });
+    expect(row).toHaveAttribute("aria-haspopup", "dialog");
+    await userEvent.click(row);
+    const card = screen.getByRole("dialog", { name: "For the grown-up" });
+    expect(card).toHaveClass("nt-pop-adult");
+    expect(within(card).getByRole("heading", { name: "The card" })).toBeVisible();
+    expect(within(card).queryByRole("button", { name: /^Riddle/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(line).toHaveFocus();
+    await userEvent.click(line);
+    expect(screen.getByRole("dialog", { name: "The stages of the lesson" })).toBeVisible();
   });
 });

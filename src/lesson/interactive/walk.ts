@@ -297,42 +297,30 @@ export function wordsKept(step: open.WalkthroughStep): string[] {
   return (step.marks?.places ?? []).flatMap((mark) => (mark.mark === "mark" ? [mark.place] : []));
 }
 
-/** A technique of the box of techniques: the catalog's entry, the lesson it came from, and whether this lesson gave it. */
+/** A technique of a module's box of techniques: the catalog's entry, and the lesson it came from. */
 export interface BoxEntry {
   readonly id: string;
   readonly technique: open.Technique;
   /** The title of the lesson it came from. */
   readonly from: string;
-  readonly fresh: boolean;
 }
 
 /**
- * The box of techniques at the end of `lesson`: its own technique first, marked as given now, then
- * the technique of each other lesson `ListLessons` names passed, in its order, each once. A
- * technique a lesson passed before gave is no new one: it stands at that lesson's place. A
- * technique the package's catalog does not hold has no card, and is left out. A lesson passed that
- * the module's current version no longer lists, or that no longer suits the learner, is not in
- * `listed`, and its technique is not in the box.
+ * A module's box of techniques: the technique of each lesson `ListLessons` names passed, in its
+ * order, each once, at the first lesson that gave it. A technique the package's catalog does not
+ * hold has no card, and is left out. A lesson passed that the module's current version no longer
+ * lists, or that no longer suits the learner, is not in `listed`, and its technique is not in the box.
  */
 export function boxOf(
-  lesson: open.Lesson,
-  id: string | undefined,
   listed: readonly ModuleLesson[],
   catalog: open.Techniques | undefined,
 ): BoxEntry[] {
   const box: BoxEntry[] = [];
-  const add = (technique: string, from: string, fresh: boolean) => {
-    const entry = catalog?.techniques[technique];
-    if (entry === undefined || box.some((each) => each.id === technique)) return;
-    box.push({ id: technique, technique: entry, from, fresh });
-  };
-  const passed = listed.filter(
-    (each) => passedOf(each) && each.lesson !== id && each.technique !== "",
-  );
-  const own = lesson.technique;
-  if (own !== undefined && !passed.some((each) => each.technique === own)) {
-    add(own, lesson.title, true);
+  for (const each of listed) {
+    if (!passedOf(each) || each.technique === "") continue;
+    const entry = catalog?.techniques[each.technique];
+    if (entry === undefined || box.some((had) => had.id === each.technique)) continue;
+    box.push({ id: each.technique, technique: entry, from: each.title });
   }
-  for (const each of passed) add(each.technique, each.title, false);
   return box;
 }
