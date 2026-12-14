@@ -412,6 +412,9 @@ export function Solve({
   const [said, setSaid] = useState<Said | undefined>(undefined);
   const [checkSaid, setCheckSaid] = useState<Said | undefined>(undefined);
   const [wordsWaiting, setWordsWaiting] = useState(false);
+  // The words waited for can bring a line marker: the work it would stand on is known. An option
+  // tapped on a task of a module with nothing written waits for words alone.
+  const [markerWaited, setMarkerWaited] = useState(false);
   // What a request of words came to when it gave none, or why platform AI gave none of its own.
   const [wordsNote, setWordsNote] = useState<string | undefined>(undefined);
   const [explaining, setExplaining] = useState(false);
@@ -691,6 +694,7 @@ export function Solve({
     unasked.current = undefined;
     const asked = epoch.current;
     setWordsWaiting(true);
+    setMarkerWaited(ask.on !== undefined);
     setWordsNote(undefined);
     const ai = holder.aiFields(profileId);
     void watched(api, () =>
@@ -1704,7 +1708,7 @@ export function Solve({
       ? undefined
       : marker !== undefined
         ? words.text("task.marker-tap")
-        : wordsWaiting && said === undefined
+        : wordsWaiting && markerWaited && said === undefined
           ? words.text("task.marker-finding")
           : undefined;
   // The rung shown, and the ladder's last: "More hint" stands below it.

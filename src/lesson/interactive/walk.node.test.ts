@@ -12,6 +12,7 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
@@ -232,6 +233,74 @@ describe("a step judged on the device", () => {
     expect(chosenOf({ chosen: [], option: "b" })).toEqual(["b"]);
     expect(chosenOf({ chosen: null, option: "b" })).toEqual(["b"]);
     expect(chosenOf({ chosen: ["A1"], option: "b" })).toEqual(["A1"]);
+  });
+
+  it("keeps a riddle's guess from a card chosen or a number written into the thing asked", () => {
+    // The riddle of shape sums: two stars make 12, a star and a heart 10; which number is the heart?
+    const riddle = {
+      things: {},
+      balances: [],
+      box: [2, 4, 6],
+      goal: { weight: [{ thing: "heart" }] },
+    };
+    const state = (chosen: number | null, values: Record<string, number>) => ({
+      chosen,
+      values,
+      taken: {},
+    });
+    // A card of Pip's box chosen, as before.
+    expect(guessOf(state(6, {}), { choose: 6 }, riddle, undefined)).toBe("6");
+    // A number written into the heart is a guess too.
+    expect(
+      guessOf(
+        state(null, { heart: 4 }),
+        { swap: { shape: "heart", number: 4 } },
+        riddle,
+        undefined,
+      ),
+    ).toBe("4");
+    // With both, the last move counts, either way round.
+    expect(
+      guessOf(state(6, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, riddle, "6"),
+    ).toBe("4");
+    expect(guessOf(state(2, { heart: 4 }), { choose: 2 }, riddle, "4")).toBe("2");
+    // A number written into the star is no guess: the one before stays while the state holds it.
+    expect(
+      guessOf(
+        state(null, { heart: 4, star: 6 }),
+        { swap: { shape: "star", number: 6 } },
+        riddle,
+        "4",
+      ),
+    ).toBe("4");
+    expect(
+      guessOf(state(null, { star: 6 }), { swap: { shape: "star", number: 6 } }, riddle, undefined),
+    ).toBeUndefined();
+    // The heart's number taken back, or the card let go, leaves the other guess, else none.
+    expect(guessOf(state(6, {}), { swap: { shape: "heart", number: 4 } }, riddle, "4")).toBe("6");
+    expect(guessOf(state(null, { heart: 4 }), { choose: 6 }, riddle, "6")).toBe("4");
+    expect(guessOf(state(null, {}), { choose: 6 }, riddle, "6")).toBeUndefined();
+    // A move that is no guess, an undo among them, keeps one the state still holds, else reads it again.
+    expect(guessOf(state(6, { heart: 4 }), undefined, riddle, "4")).toBe("4");
+    expect(guessOf(state(6, {}), undefined, riddle, "4")).toBe("6");
+    // Two of a thing asked: a number written into it is no answer.
+    const two = { goal: { weight: [{ thing: "heart", count: 2 }] } };
+    expect(
+      guessOf(state(null, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, two, undefined),
+    ).toBeUndefined();
+    // Any other kind or goal reads the card chosen alone, as before.
+    expect(
+      guessOf({ chosen: "5", painted: {} }, { choose: "5" }, { goal: { count: true } }, undefined),
+    ).toBe("5");
+    expect(
+      guessOf(
+        { chosen: null, values: { heart: 4 } },
+        { swap: { shape: "heart", number: 4 } },
+        { goal: { values: [{ thing: "heart" }] } },
+        undefined,
+      ),
+    ).toBeUndefined();
+    expect(guessOf({ chosen: ["C"] }, { choose: "C" }, undefined, undefined)).toBe("C");
   });
 
   it("says a guess in the words of its option, else by its ID", () => {

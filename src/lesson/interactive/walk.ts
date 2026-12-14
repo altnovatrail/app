@@ -291,6 +291,39 @@ export function chosenOf(state: unknown): readonly string[] {
   return typeof option === "string" ? [option] : [];
 }
 
+/**
+ * The guess a riddle keeps after a move of the learner: the card chosen, or the number written into
+ * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
+ * where both are there, the one the move made, so the last guess counts. A move of anything else
+ * keeps the guess before it while the state still holds it.
+ */
+export function guessOf(
+  state: unknown,
+  move: unknown,
+  scene: unknown,
+  before: string | undefined,
+): string | undefined {
+  const member = (of: unknown, key: string): unknown =>
+    typeof of === "object" && of !== null && Object.hasOwn(of, key)
+      ? (of as Readonly<Record<string, unknown>>)[key]
+      : undefined;
+  const [chosen] = chosenOf(state);
+  const weight = member(member(scene, "goal"), "weight");
+  const count = Array.isArray(weight) ? member(weight[0], "count") : undefined;
+  const asked =
+    Array.isArray(weight) && weight.length === 1 && (count === undefined || count === 1)
+      ? member(weight[0], "thing")
+      : undefined;
+  const value = typeof asked === "string" ? member(member(state, "values"), asked) : undefined;
+  const written = typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+  if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
+    return written ?? chosen;
+  if (member(move, "choose") !== undefined) return chosen ?? written;
+  return before !== undefined && (before === chosen || before === written)
+    ? before
+    : (chosen ?? written);
+}
+
 const LETTERS = "ABCDEFGHIJ";
 
 /** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */

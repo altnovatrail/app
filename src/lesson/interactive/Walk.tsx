@@ -53,8 +53,8 @@ import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
   type BalanceWord,
   CHIPS,
-  chosenOf,
   forkPick,
+  guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
@@ -638,8 +638,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           return { ...rest, right: false };
         });
       } else if (widgetWaits(now)) {
-        const [pick] = chosenOf(event.detail.state);
+        const interactive =
+          stopNow?.kind === "step" ? lesson.segments[stopNow.segment - 1]?.interactive : undefined;
+        const scene = interactive?.scenes[now.view.scene]?.scene;
+        const move = "move" in made ? made.move : undefined;
         change(place, (was) => {
+          const pick = guessOf(told, move, scene, was.pick);
           if (pick === undefined) {
             const { pick: _, verdict: __, ...rest } = was;
             return rest;
@@ -659,13 +663,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     kind: "keep",
                     title: "walk.kept",
                     text: words.text("walk.kept-line", {
-                      pick: pickWords(
-                        stopNow?.kind === "step"
-                          ? lesson.segments[stopNow.segment - 1]?.interactive
-                          : undefined,
-                        now,
-                        pick,
-                        (word) => words.text(BALANCE_KEYS[word]),
+                      pick: pickWords(interactive, now, pick, (word) =>
+                        words.text(BALANCE_KEYS[word]),
                       ),
                     }),
                     lesson: false,

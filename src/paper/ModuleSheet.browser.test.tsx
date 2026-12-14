@@ -158,6 +158,8 @@ interface Setup {
   ) => MessageInitShape<typeof SubmitWorkResponseSchema>;
   /** What a Check waits on before api answers it. */
   readonly held?: Promise<void>;
+  /** What the words of a rung wait on before api gives them. */
+  readonly wordsHeld?: Promise<void>;
   /** The language of the interface: English. */
   readonly language?: Language;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
@@ -293,8 +295,9 @@ async function renderSheet(setup: Setup = {}) {
         progress.push(request);
         return { going: false };
       },
-      getRungWords(request) {
+      async getRungWords(request) {
         rungs.push(request);
+        await setup.wordsHeld;
         return {
           rung: request.wrongAnswers ?? 1,
           words: "Count the months from January.",
@@ -1163,6 +1166,51 @@ it("sends the strokes on the sheet with the words of an option tapped under Show
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Count the months from January.")).toBeVisible();
   expect(raises).toHaveLength(0);
+});
+
+it("says the tutor finds the place of a mistake only while words that read strokes are awaited", async () => {
+  let release = () => {};
+  const wordsHeld = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { rungs } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 1000, 1000],
+    wordsHeld,
+  });
+  await paperLaid();
+  // An option tapped with nothing written: the words come with no strokes, and no marker can.
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(rungs[0]?.work).toBeUndefined();
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  expect(screen.queryByText("The tutor is finding the place of the mistake…")).toBeNull();
+  release();
+  // The words come, and with no strokes no line marker comes with them.
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(sheet().marks).toBeUndefined();
+});
+
+it("says the tutor finds the place of a mistake while the words of an option tapped beside strokes are awaited", async () => {
+  let release = () => {};
+  const wordsHeld = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { rungs } = await renderSheet({
+    task: COUNT,
+    options: ["12", "9", "10", "13", "11"],
+    marker: [0, 0, 1000, 1000],
+    wordsHeld,
+  });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(await screen.findByText(/The tutor is finding the place of the mistake/)).toBeVisible();
+  release();
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
 });
 
 it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {
