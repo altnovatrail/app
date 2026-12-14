@@ -255,6 +255,41 @@ describe("a lesson that goes by stages", () => {
     window.location.hash = "";
   });
 
+  it.each([
+    ["short options side by side, each on one line", true],
+    ["long options a line each", false],
+  ] as const)("lays a fork's %s", async (_, short) => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: short ? SHORT : SIGNS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const group = await panel().findByRole("group", { name: "Choose" });
+    const boxes = within(group)
+      .getAllByRole("button")
+      .map((button) => button.getBoundingClientRect());
+    const rows = new Set(boxes.map((box) => Math.round(box.top))).size;
+    if (short) {
+      expect(rows).toBeLessThan(boxes.length);
+      // No word of a short option breaks: each button is one line high, as the shortest is.
+      const heights = new Set(boxes.map((box) => Math.round(box.height)));
+      expect(heights.size).toBe(1);
+    } else expect(rows).toBe(boxes.length);
+  });
+
+  it("says a fork's praise at the pick that ends it where every right option is to be picked", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: SHORT });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const putIn = await primary("Put it in the box");
+    await userEvent.click(choices.getByRole("button", { name: "I told" }));
+    expect(panel().getByText("That’s it — say the signs, one at a time.")).toBeVisible();
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(choices.getByRole("button", { name: "Two signs" }));
+    expect(panel().getByText("Both ways say it.")).toBeVisible();
+    expect(
+      panel().queryByText("That’s it — stripes and two eyes, checked one at a time."),
+    ).toBeNull();
+    expect(putIn).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("ends as any lesson where api ended the run otherwise than passed", async () => {
     const { asked, endedRuns } = await renderWalk({
       ended: [2, 3, 4, 5],
@@ -554,6 +589,23 @@ const PICK: open.Lesson = structuredClone(SIGNS);
     ],
     otherwise: "Ring the word about the hat.",
   };
+}
+
+/**
+ * The lesson on signs, the options of its Box's why short words, as a fork's counts are, every
+ * right one to be picked, and the step's praise.
+ */
+const SHORT: open.Lesson = structuredClone(SIGNS);
+{
+  const why = SHORT.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+    praise?: string;
+    fork: { pick?: string; options: { text: string }[] };
+  };
+  why.praise = "Both ways say it.";
+  why.fork.pick = "all";
+  why.fork.options.forEach((option, i) => {
+    option.text = ["Green", "Two signs", "Stripes", "I told"][i] ?? option.text;
+  });
 }
 
 /** The call that takes what a hint showed off the widget. */

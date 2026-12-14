@@ -16,6 +16,7 @@ import {
   lessonSeed,
   marksOnWords,
   openingStop,
+  optionsInRow,
   picksAtTap,
   pickWords,
   sameJson,
@@ -199,6 +200,17 @@ describe("a step judged on the device", () => {
     };
     expect(forkPick(fork, [], 0)).toEqual({ right: true, done: false, picked: [0] });
     expect(forkPick(fork, [0], 2)).toEqual({ right: true, done: true, picked: [0, 2] });
+  });
+
+  it("lays a fork's options in a row only while every one is short", () => {
+    const short = (...texts: string[]): open.Fork => ({ options: texts.map((text) => ({ text })) });
+    expect(optionsInRow(short("4", "5", "6"))).toBe(true);
+    expect(optionsInRow(short("Ema first", "Jon first", "Kai first"))).toBe(true);
+    // Twelve characters still stand in the row, thirteen do not.
+    expect(optionsInRow(short("Zoe is first", "Jon first"))).toBe(true);
+    expect(optionsInRow(short("Zoe is first!", "Jon first"))).toBe(false);
+    expect(optionsInRow(short("Ema first", "the helicopter"))).toBe(false);
+    expect(optionsInRow(interactive(5).walkthrough.steps[2]?.fork as open.Fork)).toBe(false);
   });
 
   it("reads what the widget's state says is chosen", () => {

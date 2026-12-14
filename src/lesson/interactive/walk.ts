@@ -208,6 +208,18 @@ export function forkPick(
   return { right, done: all.every((i) => picked.includes(i)), picked };
 }
 
+/** The most characters an option may have and still stand in a row with the fork's others. */
+const SHORT_OPTION = 12;
+
+/**
+ * Whether a fork's options stand side by side, as short words do — "4 · 5 · 6", "Ema first" —,
+ * rather than a line each, which on a phone grows the panel over the widget it asks about. One
+ * longer option keeps every option on a line of its own, as words that long would break in a row.
+ */
+export function optionsInRow(fork: open.Fork): boolean {
+  return fork.options.every((option) => [...option.text].length <= SHORT_OPTION);
+}
+
 /**
  * A segment `interactive` as the widget lays it, by the protocol: its scenes by their names, and
  * the view of each step, in order, with the moves of its fork's options that are moves. No text of

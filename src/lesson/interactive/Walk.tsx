@@ -59,6 +59,7 @@ import {
   lessonSeed,
   marksOnWords,
   openingStop,
+  optionsInRow,
   picksAtTap,
   pickWords,
   type Seen,
@@ -582,15 +583,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     (option: number) => {
       const fork = step?.fork;
       if (fork === undefined) return;
+      const praise = step?.praise;
       const chosen = fork.options[option];
       change(at, (was) => {
         if (was.right) return was;
         const picked = forkPick(fork, was.picked, option);
+        // The pick that ends a fork of all says the step's praise, as the right ones may be picked
+        // in any order and an option's words can say only what it is, not that it was the last.
+        const said =
+          picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
         return {
           ...was,
           picked: picked.picked,
           right: picked.done,
-          ...(chosen?.feedback === undefined ? {} : { said: chosen.feedback }),
+          ...(said === undefined ? {} : { said }),
           ...(chosen?.move === undefined ? {} : { option }),
         };
       });
@@ -1033,7 +1039,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               ) : null}
             </div>
             {waiting && step?.fork !== undefined ? (
-              <fieldset className="nt-walk-choices">
+              <fieldset
+                className="nt-walk-choices"
+                data-layout={optionsInRow(step.fork) ? "row" : undefined}
+              >
                 <legend>{words.text("walk.choose")}</legend>
                 {step.fork.options.map((option, i) => {
                   const picked = state.picked.includes(i);
