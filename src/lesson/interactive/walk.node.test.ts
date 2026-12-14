@@ -205,6 +205,12 @@ describe("a step judged on the device", () => {
     expect(chosenOf({ chosen: ["C", 3] })).toEqual(["C"]);
     expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
     expect(chosenOf({ posts: [], chosen: null })).toEqual([]);
+    // A number card of Pip's box, as expr, sums and balance report it, by its digits.
+    expect(chosenOf({ filled: {}, chosen: 7 })).toEqual(["7"]);
+    expect(chosenOf({ filled: {}, chosen: 0 })).toEqual(["0"]);
+    expect(chosenOf({ filled: {}, chosen: "-3" })).toEqual(["-3"]);
+    expect(chosenOf({ chosen: Number.NaN, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: true })).toEqual([]);
     expect(chosenOf(null)).toEqual([]);
     // The option a flat panel of cells reports tapped, none when it is let go; chosen goes first,
     // and the option counts where chosen names none.
@@ -323,6 +329,20 @@ describe("a step judged on the device", () => {
     expect(pickWords(balances(undefined), riddle, "teddy-bear", own)).toBe("teddy bear");
     expect(pickWords(balances(told), riddle, "bus")).toBe("bus");
     expect(pickWords(balances(told, "line"), riddle, "untold")).toBe("untold");
+    // A card of Pip's box of a number machine, as it writes it: a number by its digits, an
+    // operation signed, its minus a minus sign; an ID the box lacks by itself.
+    const machine = (cards: unknown, kind = "expr") => ({
+      ...laid({ chain: { ops: ["+4", "-6"], tiles: ["?", null, 9] }, box: cards }),
+      kind,
+    });
+    const cards = [7, 11, 0, "+3", "-3"];
+    expect(pickWords(machine(cards), riddle, "7")).toBe("7");
+    expect(pickWords(machine(cards), riddle, "0")).toBe("0");
+    expect(pickWords(machine(cards), riddle, "+3")).toBe("+3");
+    expect(pickWords(machine(cards), riddle, "-3")).toBe("−3");
+    expect(pickWords(machine(cards), riddle, "-5")).toBe("-5");
+    expect(pickWords(machine(cards, "sums"), riddle, "-3")).toBe("-3");
+    expect(pickWords(machine(null), riddle, "7")).toBe("7");
   });
 });
 

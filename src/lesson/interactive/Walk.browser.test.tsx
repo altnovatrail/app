@@ -479,6 +479,20 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
   });
 
+  it("keeps a guess of a number card by its digits, and lets the learner on", async () => {
+    await renderWalk({ lesson: BASKET, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    expect(await primary("Next")).toBeDisabled();
+    canvas()?.dispatchEvent(
+      new CustomEvent("widgetstate", {
+        detail: { version: 1, state: { filled: {}, chosen: 7 }, event: { by: "learner" } },
+      }),
+    );
+    expect(await panel().findByText(/^You chose 7\./)).toBeVisible();
+    expect(await primary("Next")).toBeEnabled();
+  });
+
   it("lets go Recognize's verdict where the card tapped is let go", async () => {
     await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });

@@ -256,8 +256,9 @@ export function seedOf(text: string): string {
 
 /**
  * The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs, as cards
- * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none;
- * else, where it names none, `option`, the one ID of the option tapped, as cells reports a piece of a
+ * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none —
+ * a number by its digits, as expr, sums and balance report a number card of the box chosen; else,
+ * where it names none, `option`, the one ID of the option tapped, as cells reports a piece of a
  * task's options.
  */
 export function chosenOf(state: unknown): readonly string[] {
@@ -268,9 +269,11 @@ export function chosenOf(state: unknown): readonly string[] {
   const ids =
     typeof chosen === "string"
       ? [chosen]
-      : Array.isArray(chosen)
-        ? chosen.filter((id): id is string => typeof id === "string")
-        : [];
+      : typeof chosen === "number" && Number.isFinite(chosen)
+        ? [String(chosen)]
+        : Array.isArray(chosen)
+          ? chosen.filter((id): id is string => typeof id === "string")
+          : [];
   if (ids.length > 0) return ids;
   const option = member("option");
   return typeof option === "string" ? [option] : [];
@@ -301,11 +304,13 @@ function letterOf(options: readonly unknown[], at: number): string {
  * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
  * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing of Pip's
  * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
- * the side; a card's number; a picture's one-letter ID in capitals —; of an option of balances, what
- * its pill writes — the scene's words of "same" or "untold", as "It cannot be told", else `told`'s, the
- * interface's, as the widget falls back to its own; a thing's name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene gives
- * the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear"; else
- * the ID itself, the one name the scene gives a card or a thing.
+ * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
+ * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
+ * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
+ * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
+ * name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene
+ * gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear";
+ * else the ID itself, the one name the scene gives a card or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -344,6 +349,11 @@ export function pickWords(
       if (typeof thing.number === "number") return String(thing.number);
       if (/^[a-z]$/.test(id)) return id.toUpperCase();
     }
+  }
+  if (interactive?.kind === "expr" && Array.isArray(box)) {
+    // The state names an operation card by its text with a hyphen; the card writes a minus sign.
+    if (/^[+-]\d+$/.test(id) && box.includes(id)) return id.replace("-", "\u2212");
+    if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
   }
   if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
