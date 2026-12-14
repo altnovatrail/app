@@ -392,6 +392,55 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
   });
 
+  it("judges a state at Check, the sheet empty while it is the one the step's view laid", async () => {
+    await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    // The segment's first step: the widget told no state yet, nothing of the learner's.
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(panel().getByText("First change the picture by taps, as the step asks.")).toBeVisible();
+    // A move takes the verdict off, and is judged only at Check.
+    told(["A"], "learner", { version: 1 });
+    await waitFor(() => expect(panel().queryByText("The sheet is empty")).toBeNull());
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Choose every creature with horns.")).toBeVisible();
+    // Undone: the state the view laid, in the step's own words for it, and no mistake.
+    told([], "learner", { version: 2, rewind: "undo" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(panel().getByText("Start with A: has it horns?")).toBeVisible();
+    expect(panel().getByText("Notice")).toBeVisible();
+    // A card chosen and let go again by taps is the view's state too.
+    told(["A"], "learner", { version: 3 });
+    told([], "learner", { version: 4 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    told(["A", "B"], "learner", { version: 5 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(await primary("Next step")).toHaveAttribute("aria-disabled", "false");
+    // A move after Correct: Check again.
+    told(["B"], "learner", { version: 6 });
+    expect(await primary("Check")).toHaveAttribute("aria-disabled", "false");
+    expect(panel().queryByText("Correct")).toBeNull();
+  });
+
+  it("lets go Recognize's verdict where the card tapped is let go", async () => {
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
+    told([], "walkthrough");
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    told([]);
+    await waitFor(() => expect(panel().queryByText("Not yet")).toBeNull());
+    expect(panel().queryByText("The sheet is empty")).toBeNull();
+  });
+
   it("opens a stage from the pop-over afresh, with none of its marks of the way before", async () => {
     await renderWalk({ kept: 1 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -455,10 +504,33 @@ const CARDS = {
   "widgets/cards.handles.json": JSON.stringify({ handles: [{ name: "highlight", class: "show" }] }),
 };
 
-/** The widget told the player a state, as the learner left it or as the host set it. */
-function told(chosen: readonly string[], by: "learner" | "host" = "learner") {
+/** The lesson on signs, its step Notice one that expects the widget's state: A and B chosen. */
+const STATE: open.Lesson = structuredClone(SIGNS);
+{
+  const notice = STATE.segments[0]?.interactive?.walkthrough.steps[1] as {
+    marks?: unknown;
+    state?: unknown;
+  };
+  Reflect.deleteProperty(notice, "marks");
+  notice.state = {
+    state: { chosen: ["A", "B"] },
+    wrong: [{ state: { chosen: [] }, text: "Start with A: has it horns?" }],
+    otherwise: "Choose every creature with horns.",
+  };
+}
+
+/**
+ * The widget told the player a state, as the learner left it, as the host set it, or as the step's
+ * view laid it.
+ */
+function told(
+  chosen: readonly string[],
+  by: "learner" | "host" | "walkthrough" = "learner",
+  { version = 1, rewind }: { readonly version?: number; readonly rewind?: "undo" | "reset" } = {},
+) {
+  const event = rewind === undefined ? { by } : { by, rewind };
   canvas()?.dispatchEvent(
-    new CustomEvent("widgetstate", { detail: { version: 1, state: { chosen }, event: { by } } }),
+    new CustomEvent("widgetstate", { detail: { version, state: { chosen }, event } }),
   );
 }
 

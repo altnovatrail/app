@@ -111,19 +111,84 @@ export function sameJson(a: unknown, b: unknown): boolean {
   );
 }
 
-/** What a step came to: right, with the words of its praise; or not yet, with its words. */
+/**
+ * What a step came to: right, with the words of its praise; not yet, with its words; or empty,
+ * nothing of the learner's yet, which counts no mistake, with the lesson's words where it has them.
+ */
 export type StepVerdict =
   | { readonly verdict: "right" }
-  | { readonly verdict: "not_yet"; readonly text: string; readonly trap: boolean };
+  | { readonly verdict: "not_yet"; readonly text: string; readonly trap: boolean }
+  | { readonly verdict: "empty"; readonly text?: string };
+
+/**
+ * The widget's state at a step, as the player saw it change: `now`, the state it reported last;
+ * `opened`, the state the step's view laid, where the player knows it; and `net`, the moves made
+ * since then that no undo took back. The protocol reports no state before the first change of a
+ * widget, so a step that starts on it learns the state its view laid only from a view laid again, a
+ * reset, or the undo of its last move.
+ */
+export interface Seen {
+  readonly now?: unknown;
+  readonly opened?: { readonly state: unknown };
+  readonly net: number;
+}
+
+/**
+ * A step's sight of the widget once it reports `state` by `event`: a view laid or a reset lays the
+ * step's view again; an undo takes a move back, and with none left the state is the view's; any
+ * other change is a move. `before`, the state the widget reported last, is the one the step
+ * started on where it has seen no change yet.
+ */
+export function seenAfter(
+  was: Seen | undefined,
+  event: { readonly [member: string]: unknown },
+  state: unknown,
+  before?: { readonly state: unknown },
+): Seen {
+  if (event.by === "walkthrough" || event.rewind === "reset") {
+    return { now: state, opened: { state }, net: 0 };
+  }
+  const from: Seen = was ?? (before === undefined ? { net: 0 } : { opened: before, net: 0 });
+  if (event.rewind === "undo") {
+    const net = Math.max(0, from.net - 1);
+    return net === 0 ? { now: state, opened: { state }, net } : { ...from, now: state, net };
+  }
+  return { ...from, now: state, net: from.net + 1 };
+}
 
 /**
  * A step that waits on a state, judged on the state the widget reported: right when it is the
- * step's as JSON; otherwise the words of the first wrong state equal to it, or `otherwise`.
+ * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
+ * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
+ * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`.
  */
-export function stateVerdict(check: open.ExpectedState, state: unknown): StepVerdict {
+export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdict {
+  if (!("now" in sight)) {
+    const laid = sight.opened?.state;
+    const wrong = check.wrong?.find((entry) => sameJson(entry.state, laid));
+    return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
+  }
+  const state = sight.now;
   if (sameJson(state, check.state)) return { verdict: "right" };
   const wrong = check.wrong?.find((entry) => sameJson(entry.state, state));
+  const untouched =
+    sight.opened === undefined ? sight.net === 0 : sameJson(state, sight.opened.state);
+  if (untouched) {
+    return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
+  }
   return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: false };
+}
+
+/**
+ * Whether a step that waits on a state is judged at each move of the learner's, with no Check: on
+ * Recognize, whose answer is one tap on a card. Any other waits for Check, as the learner may move
+ * the widget as often as the step needs.
+ */
+export function judgedAtMove(
+  step: open.WalkthroughStep | undefined,
+  stage: StageKey | undefined,
+): boolean {
+  return step?.state !== undefined && stage === "recognize";
 }
 
 /**

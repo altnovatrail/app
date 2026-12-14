@@ -12,12 +12,14 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  judgedAtMove,
   lessonSeed,
   marksOnWords,
   openingStop,
   picksAtTap,
   sameJson,
   seedOf,
+  seenAfter,
   segmentOf,
   stageAt,
   stagesOf,
@@ -95,17 +97,91 @@ describe("a step judged on the device", () => {
 
   it("judges a state: the step's is right, a wrong one has its words, any other `otherwise`", () => {
     const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
-    expect(stateVerdict(check, { chosen: ["th1"] })).toEqual({ verdict: "right" });
-    expect(stateVerdict(check, { chosen: ["th0"] })).toEqual({
+    const moved = (now: unknown) => ({ now, opened: { state: { chosen: [] } }, net: 1 });
+    expect(stateVerdict(check, moved({ chosen: ["th1"] }))).toEqual({ verdict: "right" });
+    expect(stateVerdict(check, moved({ chosen: ["th0"] }))).toEqual({
       verdict: "not_yet",
       text: "That one counts one kind of thing — it is Counting in a picture.",
       trap: false,
     });
-    expect(stateVerdict(check, { chosen: [] })).toEqual({
+    expect(stateVerdict(check, moved({ chosen: ["th2", "th0"] }))).toEqual({
       verdict: "not_yet",
       text: "Look again: which one names several signs?",
       trap: false,
     });
+  });
+
+  it("finds the sheet empty while the state is the one the step's view laid", () => {
+    const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
+    const opened = { state: { chosen: [] } };
+    // Nothing reported, no move yet, or each taken back: nothing of the learner's, in the app's words.
+    expect(stateVerdict(check, { net: 0 })).toEqual({ verdict: "empty" });
+    expect(stateVerdict(check, { opened, net: 0 })).toEqual({ verdict: "empty" });
+    expect(stateVerdict(check, { now: { chosen: [] }, opened, net: 2 })).toEqual({
+      verdict: "empty",
+    });
+    // The view's state unknown: empty while no move stands that no undo took back.
+    expect(stateVerdict(check, { now: { chosen: ["th2", "th0"] }, net: 0 })).toEqual({
+      verdict: "empty",
+    });
+    expect(stateVerdict(check, { now: { chosen: [] }, net: 1 })).toMatchObject({
+      verdict: "not_yet",
+    });
+    // A wrong state equal to the view's gives its words, as a way not yet started says where to begin.
+    const started = { state: { chosen: ["th0"] } };
+    const words = "That one counts one kind of thing — it is Counting in a picture.";
+    expect(stateVerdict(check, { opened: started, net: 0 })).toEqual({
+      verdict: "empty",
+      text: words,
+    });
+    expect(stateVerdict(check, { now: started.state, opened: started, net: 1 })).toEqual({
+      verdict: "empty",
+      text: words,
+    });
+    // The state the step expects is right, even where its view laid it.
+    expect(
+      stateVerdict(check, {
+        now: { chosen: ["th1"] },
+        opened: { state: { chosen: ["th1"] } },
+        net: 0,
+      }),
+    ).toEqual({ verdict: "right" });
+  });
+
+  it("follows the widget's state through a step: views, moves, undos and resets", () => {
+    const view = { by: "walkthrough", step: 1 };
+    const move = { by: "learner", move: { choose: "A" } };
+    const undo = { by: "learner", rewind: "undo" };
+    const reset = { by: "tutor", rewind: "reset" };
+    // A view laid is the step's start.
+    expect(seenAfter(undefined, view, "v")).toEqual({ now: "v", opened: { state: "v" }, net: 0 });
+    // A first change on a state told before: the step began on it.
+    expect(seenAfter(undefined, move, "a", { state: "v" })).toEqual({
+      now: "a",
+      opened: { state: "v" },
+      net: 1,
+    });
+    // The view's state unknown, as at the widget's first change, until an undo takes the last move back.
+    const one = seenAfter(undefined, move, "a");
+    expect(one).toEqual({ now: "a", net: 1 });
+    const two = seenAfter(one, move, "b");
+    expect(two).toEqual({ now: "b", net: 2 });
+    expect(seenAfter(two, undo, "a")).toEqual({ now: "a", net: 1 });
+    expect(seenAfter(seenAfter(two, undo, "a"), undo, "v")).toEqual({
+      now: "v",
+      opened: { state: "v" },
+      net: 0,
+    });
+    // A reset lays the step's view again, whoever asks.
+    expect(seenAfter(two, reset, "v")).toEqual({ now: "v", opened: { state: "v" }, net: 0 });
+  });
+
+  it("judges Recognize's state at the tap, and any other state at Check", () => {
+    const step = interactive(5).walkthrough.steps[0];
+    expect(judgedAtMove(step, "recognize")).toBe(true);
+    expect(judgedAtMove(step, "key")).toBe(false);
+    expect(judgedAtMove(stepOf(SIGNS, stopsOf(SIGNS)[1]), "recognize")).toBe(false);
+    expect(judgedAtMove(undefined, "recognize")).toBe(false);
   });
 
   it("takes a fork's pick: one right option ends it, a wrong one leaves it open", () => {

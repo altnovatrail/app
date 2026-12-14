@@ -54,11 +54,15 @@ import {
   CHIPS,
   chosenOf,
   forkPick,
+  judgedAtMove,
   lessonSeed,
   marksOnWords,
   openingStop,
   picksAtTap,
+  type Seen,
+  type StepVerdict,
   type Stop,
+  seenAfter,
   segmentOf,
   stageAt,
   stagesOf,
@@ -108,6 +112,47 @@ interface StepState {
 }
 
 const FRESH: StepState = { right: false, trap: false, hinted: false, picked: [] };
+
+/**
+ * A step as a verdict leaves it: empty, with the lesson's words or else `emptyLine`, which counts no
+ * mistake; right, with its praise; or not yet, with its words and whether they are its trap.
+ */
+function judged(
+  was: StepState,
+  verdict: StepVerdict,
+  praise: string | undefined,
+  emptyLine: string,
+): StepState {
+  if (verdict.verdict === "empty") {
+    return {
+      ...was,
+      trap: false,
+      unjudged: false,
+      verdict: {
+        kind: "info",
+        title: "walk.empty",
+        text: verdict.text ?? emptyLine,
+        lesson: verdict.text !== undefined,
+      },
+    };
+  }
+  if (verdict.verdict === "right") {
+    return {
+      ...was,
+      right: true,
+      trap: false,
+      unjudged: false,
+      verdict: { kind: "ok", title: "walk.correct", text: praise ?? "", lesson: true },
+    };
+  }
+  return {
+    ...was,
+    right: false,
+    trap: verdict.trap,
+    unjudged: false,
+    verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
+  };
+}
 
 /** The role chip's words. */
 const ROLE_KEYS = {
@@ -167,13 +212,25 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const sheet = useRef<CanvasElement>(null);
   const plaque = useRef<HTMLElement>(null);
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
+  /** The widget's state at each step, as the player saw it change. */
+  const seen = useRef<Partial<Record<number, Seen>>>({});
+  /** The state the widget reported last, by its version, with the element and the widget it came from. */
+  const lastTold = useRef<
+    | {
+        readonly from: EventTarget | null;
+        readonly widget: Widget | undefined;
+        readonly version: number;
+        readonly state: unknown;
+      }
+    | undefined
+  >(undefined);
   const stop: Stop | undefined = stops[at];
   const step = stepOf(lesson, stop);
   const stageIndex = stageAt(stages, at);
   const stage = stages[stageIndex];
   const state = steps[at] ?? FRESH;
-  const latest = useRef({ at, stop, step });
-  latest.current = { at, stop, step };
+  const latest = useRef({ at, stop, step, stageKey: stage?.key });
+  latest.current = { at, stop, step, stageKey: stage?.key };
   const media = useMemo(() => files.media(digest), [files, digest]);
   const origin = useWidgets();
   const moduleId = manifest?.id ?? (id === undefined ? undefined : moduleOf(id));
@@ -445,6 +502,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [endedNow, learn, next]);
 
   const check = useCallback(() => {
+    if (step?.state !== undefined) {
+      // No change seen on this step: the widget stands as the step began, on the state told last.
+      const last = lastTold.current;
+      const start =
+        last !== undefined && last.from === sheet.current && last.widget === sheet.current?.widget
+          ? { opened: { state: last.state }, net: 0 }
+          : { net: 0 };
+      const verdict = stateVerdict(step.state, seen.current[at] ?? start);
+      const line = words.text("walk.empty-state-line");
+      change(at, (was) => judged(was, verdict, step.praise, line));
+      return;
+    }
     const element = sheet.current;
     if (element === null || step?.marks === undefined) return;
     const unjudged = () => change(at, (was) => ({ ...was, unjudged: true }));
@@ -456,39 +525,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       // The widget is not ready or its parts still move: the check waits for it.
       return unjudged();
     }
-    change(at, (was) => {
-      if (verdict.verdict === "empty") {
-        return {
-          ...was,
-          trap: false,
-          unjudged: false,
-          verdict: {
-            kind: "info",
-            title: "walk.empty",
-            // The pen's strokes on the parts are scratch on every step: the pen marks words, a tap parts.
-            text: words.text(
-              step.marks?.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
-            ),
-            lesson: false,
-          },
-        };
-      }
-      if (verdict.verdict === "right") {
-        return {
-          ...was,
-          right: true,
-          trap: false,
-          unjudged: false,
-          verdict: { kind: "ok", title: "walk.correct", text: step.praise ?? "", lesson: true },
-        };
-      }
-      return {
-        ...was,
-        trap: verdict.trap,
-        unjudged: false,
-        verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
-      };
-    });
+    // The pen's strokes on the parts are scratch on every step: the pen marks words, a tap parts.
+    const line = words.text(
+      step.marks.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
+    );
+    change(at, (was) => judged(was, verdict, step.praise, line));
   }, [step, paper, at, change, words]);
 
   const hint = useCallback(() => {
@@ -527,29 +568,37 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
 
   const onWidgetState = useCallback(
     (event: WidgetStateEvent) => {
-      const { at: place, step: now } = latest.current;
-      if (now === undefined || event.detail.event.by !== "learner") return;
+      const { at: place, step: now, stageKey: stageNow } = latest.current;
+      const { state: told, event: made, version } = event.detail;
+      // The state told just before this one, from the same widget, is the one the step began on
+      // where this is the first change the step sees.
+      const from = event.target;
+      const element = from as CanvasElement | null;
+      const last = lastTold.current;
+      const before =
+        last !== undefined &&
+        last.from === from &&
+        last.widget === element?.widget &&
+        last.version === version - 1
+          ? { state: last.state }
+          : undefined;
+      lastTold.current = { from, widget: element?.widget, version, state: told };
+      const sight = seenAfter(seen.current[place], made, told, before);
+      seen.current[place] = sight;
+      if (now === undefined || made.by !== "learner") return;
       if (now.state !== undefined) {
-        const check = now.state;
-        const verdict = stateVerdict(check, event.detail.state);
-        change(place, (was) =>
-          verdict.verdict === "right"
-            ? {
-                ...was,
-                right: true,
-                verdict: {
-                  kind: "ok",
-                  title: "walk.correct",
-                  text: now.praise ?? "",
-                  lesson: true,
-                },
-              }
-            : {
-                ...was,
-                right: false,
-                verdict: { kind: "no", title: "walk.not-yet", text: verdict.text, lesson: true },
-              },
-        );
+        if (!judgedAtMove(now, stageNow)) {
+          // A move after Check: its verdict no longer holds, and Check judges the new state.
+          change(place, ({ verdict: _, ...was }) => ({ ...was, right: false, trap: false }));
+          return;
+        }
+        const verdict = stateVerdict(now.state, sight);
+        change(place, (was) => {
+          if (verdict.verdict !== "empty") return judged(was, verdict, now.praise, "");
+          // The card let go: nothing is chosen, and nothing is judged.
+          const { verdict: _, ...rest } = was;
+          return { ...rest, right: false };
+        });
       } else if (widgetWaits(now)) {
         const [pick] = chosenOf(event.detail.state);
         change(place, (was) => {
@@ -671,6 +720,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               if (opened === undefined) return;
               // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
               delete histories.current[opened.key];
+              for (let place = opened.first; place <= opened.last; place++) {
+                delete seen.current[place];
+              }
               setSteps((was) => {
                 const next = { ...was };
                 for (let place = opened.first; place <= opened.last; place++) delete next[place];
@@ -813,11 +865,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       step.fork === undefined &&
       state.pick !== undefined);
   // A single choice is judged at its tap, and Next waits for its right: no Check, but where the
-  // sheet could not judge the tap yet, which no other tap on the same ring would send again.
+  // sheet could not judge the tap yet, which no other tap on the same ring would send again. So is
+  // Recognize's tap on a card; any other state waits for Check.
   const checking =
     waiting &&
-    step?.marks !== undefined &&
-    (!picksAtTap(step) || state.unjudged === true) &&
+    ((step?.marks !== undefined && (!picksAtTap(step) || state.unjudged === true)) ||
+      (step?.state !== undefined && !judgedAtMove(step, stage?.key))) &&
     !state.right;
   const stageSteps = stage === undefined ? 0 : stage.last - stage.first + 1;
   const lastOfStage = stage !== undefined && at === stage.last;
@@ -828,7 +881,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       : phase === "walk" && stage?.key === "key" && !lastOfStage
         ? "walk.next-step"
         : "walk.next";
-  const primaryOff = pending || (checking ? paper?.stop !== at : !stepDone);
+  // Check waits for the step's paper on marks, and for the widget laid on a state.
+  const primaryOff =
+    pending || (checking ? (step?.marks !== undefined ? paper?.stop !== at : !laid) : !stepDone);
   const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
   const role = step?.role;
 
