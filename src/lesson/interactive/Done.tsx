@@ -295,6 +295,12 @@ export function ForAdult({
       </Part>
       <Part title={words.text("walk.adult.drawing")}>
         <p {...lang}>{adult.drawing.text}</p>
+        <TechniquePicture
+          picture={adult.drawing.picture}
+          media={media}
+          language={language}
+          className="nt-adult-pic"
+        />
       </Part>
       {reading && lesson.class !== undefined ? (
         <div className="nt-adult-part" aria-hidden="true">

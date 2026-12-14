@@ -12721,15 +12721,20 @@ button.nt-stage-adult .nt-stage-name {
 }
 /*
  * The stages' pop-over is 400 wide; the grown-up's card, in its place, 460 and as tall as the
- * window leaves, 700 at most.
+ * window leaves, 700 at most. Both are 18 inside, their heading's row as tall as the mockup's
+ * "Close" beside it, the words centred in it; on the phone's sheet "Close" stands in that row, 18
+ * from the corner, not in a strip of its own above it, and a hairline rings the sheet, as the
+ * mockup has it.
  */
 .nt-pop-stages .nt-pop-walk-head {
+  justify-content: center;
+  min-block-size: 2.75rem;
   padding: 0;
 }
+.nt-pop-stages .nt-pop-body {
+  padding: 1.125rem;
+}
 @media (width >= 600px) {
-  .nt-pop-stages .nt-pop-body {
-    padding: 1.125rem;
-  }
   dialog.nt-pop-segments.nt-pop-stages {
     inline-size: 25rem;
     border-radius: 1.125rem;
@@ -12743,6 +12748,20 @@ button.nt-stage-adult .nt-stage-name {
 @media (width < 600px) {
   dialog.nt-pop-stages {
     max-block-size: min(40rem, calc(100dvh - 3rem));
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.08),
+      0 -10px 40px rgba(0, 0, 0, 0.16);
+  }
+  .nt-pop-stages .nt-pop-body {
+    padding-block-end: max(1.125rem, env(safe-area-inset-bottom));
+  }
+  .nt-pop-stages .nt-pop-close {
+    inset-block-start: 1.125rem;
+    inset-inline-end: 1.125rem;
+  }
+  /* The heading's words clear of "Close" by 10. */
+  .nt-pop-stages .nt-pop-walk-head {
+    padding-inline-end: 3.375rem;
   }
 }
 .nt-walk-step {
@@ -13359,6 +13378,12 @@ button.nt-walk-end-home {
 .nt-adult-part p {
   margin: 0;
   line-height: 1.45;
+}
+/* The drawing on paper under its words, at its start, at the width the format gives it. */
+.nt-technique-pic.nt-adult-pic {
+  inline-size: min(100%, var(--nt-pic-width));
+  margin-block-start: 0.5rem;
+  border-radius: 0.5rem;
 }
 .nt-adult-items {
   margin: 0;

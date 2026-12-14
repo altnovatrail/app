@@ -104,9 +104,9 @@ export function StageBar({
               {done ? (
                 <>
                   <ul className="nt-stage-list" aria-label={words.text("walk.stages-all")}>
-                    {stages.map((stage) => (
+                    {stages.map((stage, i) => (
                       <li key={stage.key} className="nt-stage" data-state="passed">
-                        <StageWords stage={stage} mark={<Icon value="ticked" />} />
+                        <StageWords stage={stage} n={i + 1} mark={<Icon value="ticked" />} />
                       </li>
                     ))}
                   </ul>
@@ -136,6 +136,7 @@ export function StageBar({
                         >
                           <StageWords
                             stage={stage}
+                            n={i + 1}
                             mark={
                               ticked ? (
                                 <Icon value="ticked" />
@@ -189,8 +190,16 @@ export function StageBar({
   );
 }
 
-/** A stage's row: its mark, its name over what it asks, and its minutes. */
-function StageWords({ stage, mark }: { readonly stage: Stage; readonly mark: ReactNode }) {
+/** A stage's row: its mark, its name after its place `n` over what it asks, and its minutes. */
+function StageWords({
+  stage,
+  n,
+  mark,
+}: {
+  readonly stage: Stage;
+  readonly n: number;
+  readonly mark: ReactNode;
+}) {
   const { words } = useLanguage();
   return (
     <>
@@ -198,7 +207,9 @@ function StageWords({ stage, mark }: { readonly stage: Stage; readonly mark: Rea
         {mark}
       </span>
       <span className="nt-stage-words">
-        <span className="nt-stage-name">{words.text(STAGE_KEYS[stage.key])}</span>
+        <span className="nt-stage-name">
+          {words.text("walk.stage-numbered", { n, stage: words.text(STAGE_KEYS[stage.key]) })}
+        </span>
         <span className="nt-stage-about">{words.text(ABOUT_KEYS[stage.key])}</span>
       </span>
       <span className="nt-stage-minutes">

@@ -36,7 +36,7 @@ const primary = (name: string | RegExp) => panel().findByRole("button", { name }
 async function stage(name: string) {
   await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
   const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
-  await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d? ?${name}`) }));
+  await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d · ${name}`) }));
 }
 
 /** The canvas of a step whose picture is laid, its marks judged as `verdict` says. */

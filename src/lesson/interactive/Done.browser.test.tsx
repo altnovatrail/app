@@ -1,7 +1,8 @@
 // The lesson's end, bare where the module gives none of its optional parts — no description or
 // language, and a technique with no picture, as a package of a format before 0.7 may give one —;
 // the module's box behind Techniques, empty, bare and with its pictures; and the grown-up's card
-// with and without the class's signals and the memo, and its skeletons while they are read.
+// with and without the class's signals, the memo and the drawing's picture, and its skeletons while
+// they are read.
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { render, screen, within } from "@testing-library/react";
@@ -10,6 +11,7 @@ import { userEvent } from "vitest/browser";
 import type { Packages } from "../../packages/PackagesContext.tsx";
 import { PackagesProvider } from "../../packages/PackagesContext.tsx";
 import { inLanguage } from "../../test/language.tsx";
+import "../../theme/theme.css";
 import { SIGNS, SIGNS_CLASSES, SIGNS_MEMO, SIGNS_TECHNIQUES } from "../../test/lesson.ts";
 import { ForAdult, TechniquesPop, WalkEnd } from "./Done.tsx";
 import { stagesOf, stopsOf } from "./walk.ts";
@@ -180,7 +182,7 @@ describe("the end of a lesson by stages, bare", () => {
     expect(named.querySelector(".nt-technique-pic-alt")).not.toBeNull();
   });
 
-  it("gives the grown-up's card with and without the class's signals and the memo", async () => {
+  it("gives the grown-up's card with and without the class's signals, the memo and the drawing's picture", async () => {
     const adult = SIGNS.for_adult as open.ForAdult;
     const { unmount } = render(
       inLanguage(
@@ -199,17 +201,29 @@ describe("the end of a lesson by stages, bare", () => {
     expect(screen.getByRole("heading", { level: 2, name: /^For the grown-up/ })).toHaveFocus();
     expect(screen.queryByText("How to spot such a task")).toBeNull();
     expect(screen.queryByRole("button", { name: /The memo/ })).toBeNull();
+    // How to draw it on paper: its words alone where the lesson gives no picture.
+    expect(document.querySelector(".nt-adult-pic")).toBeNull();
     unmount();
+    const drawing = {
+      picture: "drawing.png",
+      alt: "A table: the cards down the side, the signs on top",
+      width: 320,
+      height: 160,
+    } as open.Picture;
+    const asked: string[] = [];
     render(
       inLanguage(
         <ForAdult
           lesson={SIGNS}
-          adult={adult}
+          adult={{ ...adult, drawing: { ...adult.drawing, picture: drawing } }}
           kind={SIGNS_CLASSES.classes["find-by-signs"]}
           memo={SIGNS_MEMO}
           reading={false}
           language="en"
-          media={media}
+          media={async (path) => {
+            asked.push(path);
+            return new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" });
+          }}
         />,
       ),
     );
@@ -218,6 +232,16 @@ describe("the end of a lesson by stages, bare", () => {
     expect(sub).toHaveTextContent(`${SIGNS.title} · a 2-minute read`);
     expect(sub).not.toHaveAttribute("lang");
     expect(within(sub).getByText(SIGNS.title)).toHaveAttribute("lang", "en");
+    // Its picture under the words, from the package's files, in the module's language, at the
+    // width the format gives it.
+    const pic = document.querySelector(".nt-adult-pic") as HTMLElement;
+    expect(pic).toHaveAttribute("lang", "en");
+    const img = await within(pic).findByRole("img", {
+      name: "A table: the cards down the side, the signs on top",
+    });
+    expect(img.getAttribute("src")).toMatch(/^blob:/);
+    expect(asked).toEqual(["drawing.png"]);
+    expect(pic.getBoundingClientRect().width).toBe(320);
     expect(screen.getByText("How to spot such a task")).toBeVisible();
     expect(screen.getByText("several signs at once")).toBeVisible();
     expect(screen.getByText("One sign checked — “Horns, yes. And the hat?”")).toBeVisible();

@@ -671,6 +671,7 @@ export const ru = {
   "walk.stage.practice": "Самостоятельно",
   "walk.stage.recognize": "Узнавание",
   "walk.stage.box": "Шкатулка",
+  "walk.stage-numbered": "{n} · {stage}",
   "walk.about.riddle": "угадать, какой — без оценки",
   "walk.about.key": "подчеркнуть, зачеркнуть, обвести, заполнить таблицу",
   "walk.about.fork": "свой путь на листе — ловушка видна",

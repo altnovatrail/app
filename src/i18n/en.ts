@@ -930,6 +930,8 @@ export const en = {
   "walk.stage.practice": "On your own",
   "walk.stage.recognize": "Recognize",
   "walk.stage.box": "Box",
+  /** A stage's name in the stages' pop-over, after its place among them. */
+  "walk.stage-numbered": "{n} · {stage}",
   /** What each stage asks, under its name in the stages' pop-over. */
   "walk.about.riddle": "guess which one — no score",
   "walk.about.key": "underline, cross out, circle, fill the table",
