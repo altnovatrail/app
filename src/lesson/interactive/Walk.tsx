@@ -51,6 +51,7 @@ import { placePlaque } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
+  type BalanceWord,
   CHIPS,
   chosenOf,
   forkPick,
@@ -165,6 +166,12 @@ const ROLE_KEYS = {
 
 /** The guess that is no card: the widget's option "Not sure yet". */
 const UNSURE = "unsure";
+
+/** The words of the options of balances that are no thing, where the lesson gives none. */
+const BALANCE_KEYS = {
+  same: "walk.balance.same",
+  untold: "walk.balance.untold",
+} as const satisfies Record<BalanceWord, string>;
 
 type Phase = "walk" | "end";
 
@@ -388,8 +395,32 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     setSteps((was) => ({ ...was, [place]: next(was[place] ?? FRESH) }));
   }, []);
 
+  /**
+   * What a hint showed goes: the widget's highlights and showings, by the shell's handle `clear`,
+   * and the element's outline round them, as `clear` sent as a hint names no part. A highlight holds
+   * while its part does not change, and the element's outline goes by itself only with another view
+   * or a "right" of marks, so both would stay on a step judged right, and on the next where its view
+   * is the same.
+   */
+  const unhint = useCallback(() => {
+    const kind = segmentKind;
+    if (kind === undefined || kind === "failed" || !kind.show.has("clear")) return;
+    try {
+      sheet.current?.showHint({ handle: "clear", arguments: {} }).catch(() => {});
+    } catch {
+      // The element holds no widget to call now: nothing of the hint stands on it.
+    }
+  }, [segmentKind]);
+
+  // Once right, the hint has done its work: what it pointed at is no longer the question.
+  useEffect(() => {
+    if (state.right && state.hinted) unhint();
+  }, [state.right, state.hinted, unhint]);
+
   const go = useCallback(
     (to: number) => {
+      // A step left unright — a guess, or a stage opened afresh — takes no verdict that clears it.
+      if (state.hinted && !state.right) unhint();
       setNote(undefined);
       setFailure(undefined);
       setPhase("walk");
@@ -399,7 +430,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         persist(to);
       }
     },
-    [reached, persist],
+    [reached, persist, state, unhint],
   );
 
   /** The run ended: its state goes, and the end is shown. */
@@ -628,6 +659,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                           : undefined,
                         now,
                         pick,
+                        (word) => words.text(BALANCE_KEYS[word]),
                       ),
                     }),
                     lesson: false,

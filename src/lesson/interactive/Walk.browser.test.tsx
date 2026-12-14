@@ -428,6 +428,45 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByText("Correct")).toBeNull();
   });
 
+  it("takes a hint's showing off the widget once its step is right, not before", async () => {
+    await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const shown = vi
+      .spyOn(canvas() as CanvasElement, "showHint")
+      .mockResolvedValue({ outcome: "done", version: 1 });
+    await userEvent.click(await primary("Hint"));
+    expect(shown).toHaveBeenLastCalledWith({ handle: "highlight", arguments: { parts: ["A"] } });
+    told(["A"], "learner", { version: 1 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(shown).not.toHaveBeenCalledWith(CLEAR);
+    told(["A", "B"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await waitFor(() => expect(shown).toHaveBeenLastCalledWith(CLEAR));
+  });
+
+  it("takes a guess's hint off the widget as the guess is left, or its stage opened afresh", async () => {
+    await renderWalk({ files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const shown = vi
+      .spyOn(canvas() as CanvasElement, "showHint")
+      .mockResolvedValue({ outcome: "done", version: 1 });
+    await userEvent.click(await primary("Hint"));
+    await stage("Riddle");
+    expect(shown).toHaveBeenLastCalledWith(CLEAR);
+    shown.mockClear();
+    await userEvent.click(await primary("Hint"));
+    told(["c"]);
+    expect(await panel().findByText("Kept")).toBeVisible();
+    expect(shown).not.toHaveBeenCalledWith(CLEAR);
+    await userEvent.click(await primary("Next"));
+    expect(shown).toHaveBeenLastCalledWith(CLEAR);
+  });
+
   it("keeps the Riddle's guess in the words of its option, a card by its ID", async () => {
     await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -503,7 +542,13 @@ const PICK: open.Lesson = structuredClone(SIGNS);
   };
 }
 
-/** The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` a handle that shows. */
+/** The call that takes what a hint showed off the widget. */
+const CLEAR = { handle: "clear", arguments: {} };
+
+/**
+ * The files of the kind `cards` in the package's device part: its bundle pinned, `highlight` and
+ * `clear` handles that show.
+ */
 const CARDS = {
   "widgets/cards.bundle.json": JSON.stringify({
     kind: "cards",
@@ -513,7 +558,12 @@ const CARDS = {
     script: `sha256-${"A".repeat(43)}=`,
     style: `sha256-${"B".repeat(43)}=`,
   }),
-  "widgets/cards.handles.json": JSON.stringify({ handles: [{ name: "highlight", class: "show" }] }),
+  "widgets/cards.handles.json": JSON.stringify({
+    handles: [
+      { name: "highlight", class: "show" },
+      { name: "clear", class: "show" },
+    ],
+  }),
 };
 
 /** The lesson on signs, its Riddle's scene with an option that is no card, as a basket is. */
@@ -523,14 +573,19 @@ const BASKET: open.Lesson = structuredClone(SIGNS);
   riddle.options.unshift({ id: "a", label: "Basket A" });
 }
 
-/** The lesson on signs, its step Notice one that expects the widget's state: A and B chosen. */
+/**
+ * The lesson on signs, its step Notice one that expects the widget's state: A and B chosen, its hint
+ * a highlight of A.
+ */
 const STATE: open.Lesson = structuredClone(SIGNS);
 {
   const notice = STATE.segments[0]?.interactive?.walkthrough.steps[1] as {
     marks?: unknown;
     state?: unknown;
+    hint?: unknown;
   };
   Reflect.deleteProperty(notice, "marks");
+  notice.hint = { handle: "highlight", arguments: { parts: ["A"] } };
   notice.state = {
     state: { chosen: ["A", "B"] },
     wrong: [{ state: { chosen: [] }, text: "Start with A: has it horns?" }],

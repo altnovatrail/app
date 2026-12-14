@@ -5359,6 +5359,15 @@ main.nt-lesson {
   max-inline-size: none;
   padding: 0.875rem 1rem 1rem;
 }
+/*
+ * A heading with a line under it gives way to the row's width, the pill round it too, so that a long
+ * title ends in "…" on one line and never runs down over its line, as the mockup's title stays one
+ * line; the h1's name is the whole title.
+ */
+.nt-top-pill:has(> .nt-top-heading),
+.nt-top-heading {
+  min-inline-size: 0;
+}
 .nt-top-heading {
   display: grid;
   min-block-size: var(--nt-target);
@@ -5371,9 +5380,13 @@ main.nt-lesson {
 .nt-top .nt-top-heading > h1 {
   grid-area: 1 / 1;
   align-self: start;
+  min-inline-size: 0;
   margin: 0.45rem 0 0;
+  overflow: hidden;
   font-size: var(--nt-size-body);
   line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 button.nt-segments-open {
   display: flex;

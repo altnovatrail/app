@@ -278,6 +278,9 @@ export function chosenOf(state: unknown): readonly string[] {
 
 const LETTERS = "ABCDEFGHIJ";
 
+/** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */
+export type BalanceWord = "same" | "untold";
+
 /**
  * The letter a flat panel of cells writes beside an option with no label: its ID in capitals where
  * every option's ID is one letter or digit, as a task writes "a" to "e", else the letter of its
@@ -298,15 +301,17 @@ function letterOf(options: readonly unknown[], at: number): string {
  * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
  * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing of Pip's
  * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
- * the side; a card's number; a picture's one-letter ID in capitals —; or, of a cell of a
- * sheet of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID,
- * its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
- * thing.
+ * the side; a card's number; a picture's one-letter ID in capitals —; of an option of balances, what
+ * its pill writes — the scene's words of "same" or "untold", as "It cannot be told", else `told`'s, the
+ * interface's, as the widget falls back to its own; a thing's name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene gives
+ * the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear"; else
+ * the ID itself, the one name the scene gives a card or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
   step: open.WalkthroughStep,
   id: string,
+  told?: (word: BalanceWord) => string,
 ): string {
   const scene = interactive?.scenes[step.view.scene]?.scene;
   if (typeof scene !== "object" || scene === null) return id;
@@ -316,6 +321,10 @@ export function pickWords(
     readonly box?: unknown;
     readonly words?: unknown;
   };
+  const member = (of: unknown, key: string): unknown =>
+    typeof of === "object" && of !== null && Object.hasOwn(of, key)
+      ? (of as Readonly<Record<string, unknown>>)[key]
+      : undefined;
   if (interactive?.kind === "solids" && Array.isArray(box)) {
     const thing = box.find(
       (each: unknown) =>
@@ -336,6 +345,12 @@ export function pickWords(
       if (/^[a-z]$/.test(id)) return id.toUpperCase();
     }
   }
+  if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
+    const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
+    if (typeof said === "string") return said;
+    if ((id === "same" || id === "untold") && told !== undefined) return told(id);
+    return id.replaceAll("-", " ");
+  }
   if (Array.isArray(options)) {
     const at = options.findIndex(
       (each: unknown) =>
@@ -345,10 +360,6 @@ export function pickWords(
     if (typeof label === "string") return label;
     if (at >= 0 && interactive?.kind === "cells") return letterOf(options, at);
   }
-  const member = (of: unknown, key: string): unknown =>
-    typeof of === "object" && of !== null && Object.hasOwn(of, key)
-      ? (of as Readonly<Record<string, unknown>>)[key]
-      : undefined;
   const thing = member(member(sheet, "holds"), id);
   if (typeof thing !== "string") return id;
   const name = member(member(member(sheet, "things"), thing), "name");

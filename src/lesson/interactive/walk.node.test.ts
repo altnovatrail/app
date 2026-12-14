@@ -296,6 +296,33 @@ describe("a step judged on the device", () => {
     expect(pickWords(box(things), riddle, "b")).toBe("b");
     expect(pickWords(box(things, "line"), riddle, "a")).toBe("a");
     expect(pickWords(box(null), riddle, "a")).toBe("a");
+    // An option of balances, as its pill writes it: "same" and "untold" by the scene's words, else
+    // by the interface's where given; a thing by its name, else by its ID with its hyphens spaces;
+    // an ID among no options by itself.
+    const balances = (words: unknown, kind = "balance") => ({
+      ...laid({
+        things: {
+          kite: { picture: "kite", name: "kite" },
+          "teddy-bear": { picture: "teddy-bear" },
+        },
+        balances: [],
+        options: ["kite", "teddy-bear", "same", "untold"],
+        words,
+      }),
+      kind,
+    });
+    const told = { same: "They weigh the same", untold: "It cannot be told" };
+    expect(pickWords(balances(told), riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(balances(told), riddle, "same")).toBe("They weigh the same");
+    expect(pickWords(balances(told), riddle, "kite")).toBe("kite");
+    expect(pickWords(balances(told), riddle, "teddy-bear")).toBe("teddy bear");
+    expect(pickWords(balances(undefined), riddle, "untold")).toBe("untold");
+    const own = (word: string) => `own ${word}`;
+    expect(pickWords(balances(undefined), riddle, "untold", own)).toBe("own untold");
+    expect(pickWords(balances(told), riddle, "untold", own)).toBe("It cannot be told");
+    expect(pickWords(balances(undefined), riddle, "teddy-bear", own)).toBe("teddy bear");
+    expect(pickWords(balances(told), riddle, "bus")).toBe("bus");
+    expect(pickWords(balances(told, "line"), riddle, "untold")).toBe("untold");
   });
 });
 

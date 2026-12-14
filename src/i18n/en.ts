@@ -977,6 +977,9 @@ export const en = {
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",
   "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  /** The options of balances that are no thing, where the lesson gives no words: the widget's own. */
+  "walk.balance.same": "They weigh the same",
+  "walk.balance.untold": "It cannot be told",
   /** A step whose widget failed: the way on. */
   "walk.failed": "The cards didn’t load. Go on to the next step.",
   /** The buttons of the panel's foot. */
