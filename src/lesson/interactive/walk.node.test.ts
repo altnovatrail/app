@@ -506,6 +506,24 @@ describe("a step judged on the device", () => {
     );
     expect(pickWords(wheel, riddle, "sun")).toBe("Sunday");
     expect(pickWords(wheel, riddle, "mon")).toBe("mon");
+    // An option of rows of things: the label of its pill, which the scene gives under its rows; an
+    // ID the rows lack by itself.
+    const rows = ofKind(
+      {
+        bars: {
+          things: { cup: { picture: "cup" } },
+          groups: [{ id: "cups", items: { cup: 6 } }],
+          options: [
+            { id: "cups", label: "More cups" },
+            { id: "same", label: "The same" },
+          ],
+        },
+      },
+      "bars",
+    );
+    expect(pickWords(rows, riddle, "cups")).toBe("More cups");
+    expect(pickWords(rows, riddle, "saucers")).toBe("saucers");
+    expect(pickWords(ofKind({ bars: { groups: [] } }, "bars"), riddle, "cups")).toBe("cups");
     expect(
       pickWords(ofKind({ dial: { clocks: [{ id: "s", time: "12:00" }] } }, "cards"), riddle, "s"),
     ).toBe("s");

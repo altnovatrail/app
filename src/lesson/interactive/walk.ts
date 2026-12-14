@@ -360,9 +360,11 @@ function letterOf(options: readonly unknown[], at: number): string {
  * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
  * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the
  * panel writes nothing beside a clock with no label; of a day of a wheel, its name, as "Sunday",
- * which the scene gives beside the short one its pill writes; or, of a cell of a sheet of cells,
- * the name the scene gives the thing it holds, as a child's, else the thing's ID, its hyphens
- * spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a thing.
+ * which the scene gives beside the short one its pill writes; of an option of rows of things, the
+ * label of its pill, which the scene gives under its rows, as "More cups"; or, of a cell of a sheet
+ * of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID, its
+ * hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
+ * thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -444,6 +446,14 @@ export function pickWords(
       : undefined;
     const said = member(clock, "label") ?? member(clock, "time") ?? member(day, "label");
     if (typeof said === "string") return said;
+  }
+  if (interactive?.kind === "bars") {
+    const pills = member(member(scene, "bars"), "options");
+    const pill = Array.isArray(pills)
+      ? pills.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const label = member(pill, "label");
+    if (typeof label === "string") return label;
   }
   if (Array.isArray(options)) {
     const at = options.findIndex(
