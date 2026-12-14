@@ -226,6 +226,26 @@ describe("a step judged on the device", () => {
     // A scene with no options, as a line of beads, or none at all.
     expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
+    // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
+    // cell or none, by its ID.
+    const sheet = laid({
+      sheet: {
+        rows: 1,
+        cols: 3,
+        things: {
+          "teddy-bear": { picture: "teddy-bear" },
+          lena: { picture: "girl", name: "Lena" },
+        },
+        holds: { A1: "teddy-bear", A2: "lena" },
+      },
+      options: [{ id: "x" }],
+    });
+    expect(pickWords(sheet, riddle, "A1")).toBe("teddy bear");
+    expect(pickWords(sheet, riddle, "A2")).toBe("Lena");
+    expect(pickWords(sheet, riddle, "A3")).toBe("A3");
+    expect(pickWords(sheet, riddle, "toString")).toBe("toString");
+    expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
+    expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
   });
 });
 
