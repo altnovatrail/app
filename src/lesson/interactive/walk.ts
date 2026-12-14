@@ -265,6 +265,30 @@ export function chosenOf(state: unknown): readonly string[] {
   return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
 }
 
+/**
+ * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
+ * option of that ID, as a scene of cards gives each option that is no card, as "Basket A"; else the
+ * ID itself, the one name the scene gives a card or a thing.
+ */
+export function pickWords(
+  interactive: open.Interactive | undefined,
+  step: open.WalkthroughStep,
+  id: string,
+): string {
+  const scene = interactive?.scenes[step.view.scene]?.scene;
+  const options =
+    typeof scene === "object" && scene !== null && "options" in scene
+      ? (scene as { readonly options: unknown }).options
+      : undefined;
+  if (!Array.isArray(options)) return id;
+  const option: unknown = options.find(
+    (each: unknown) =>
+      typeof each === "object" && each !== null && (each as { id?: unknown }).id === id,
+  );
+  const label = (option as { label?: unknown } | undefined)?.label;
+  return typeof label === "string" ? label : id;
+}
+
 /** The colours of each stage's chip on the paper, its background and its text, as the mockup's. */
 export const CHIPS: Readonly<Record<StageKey, readonly [string, string]>> = {
   riddle: ["#FFF0E0", "#A14700"],

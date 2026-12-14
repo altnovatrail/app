@@ -17,6 +17,7 @@ import {
   marksOnWords,
   openingStop,
   picksAtTap,
+  pickWords,
   sameJson,
   seedOf,
   seenAfter,
@@ -205,6 +206,26 @@ describe("a step judged on the device", () => {
     expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
     expect(chosenOf({ posts: [], chosen: null })).toEqual([]);
     expect(chosenOf(null)).toEqual([]);
+  });
+
+  it("says a guess in the words of its option, else by its ID", () => {
+    const segment = interactive(0);
+    const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
+    expect(pickWords(segment, riddle, "unsure")).toBe("Not sure yet");
+    // A card, by its ID, the one name the scene gives it.
+    expect(pickWords(segment, riddle, "C")).toBe("C");
+    expect(pickWords(undefined, riddle, "C")).toBe("C");
+    const laid = (scene: unknown): open.Interactive => ({
+      ...segment,
+      scenes: scene === undefined ? {} : { riddle: { scene } },
+    });
+    const options = (label: unknown) => laid({ options: [{ id: "x" }, { id: "a", label }] });
+    expect(pickWords(options("Basket A"), riddle, "a")).toBe("Basket A");
+    expect(pickWords(options(3), riddle, "a")).toBe("a");
+    expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
+    // A scene with no options, as a line of beads, or none at all.
+    expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
+    expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
   });
 });
 

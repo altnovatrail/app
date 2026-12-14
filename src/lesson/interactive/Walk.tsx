@@ -59,6 +59,7 @@ import {
   marksOnWords,
   openingStop,
   picksAtTap,
+  pickWords,
   type Seen,
   type StepVerdict,
   type Stop,
@@ -568,7 +569,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
 
   const onWidgetState = useCallback(
     (event: WidgetStateEvent) => {
-      const { at: place, step: now, stageKey: stageNow } = latest.current;
+      const { at: place, stop: stopNow, step: now, stageKey: stageNow } = latest.current;
       const { state: told, event: made, version } = event.detail;
       // The state told just before this one, from the same widget, is the one the step began on
       // where this is the first change the step sees.
@@ -620,14 +621,22 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                 : {
                     kind: "keep",
                     title: "walk.kept",
-                    text: words.text("walk.kept-line", { pick }),
+                    text: words.text("walk.kept-line", {
+                      pick: pickWords(
+                        stopNow?.kind === "step"
+                          ? lesson.segments[stopNow.segment - 1]?.interactive
+                          : undefined,
+                        now,
+                        pick,
+                      ),
+                    }),
                     lesson: false,
                   },
           };
         });
       }
     },
-    [change, words],
+    [change, words, lesson],
   );
 
   const onWidgetFail = useCallback((_: WidgetFailEvent) => {

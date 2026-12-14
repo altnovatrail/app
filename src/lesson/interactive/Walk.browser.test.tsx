@@ -428,6 +428,18 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByText("Correct")).toBeNull();
   });
 
+  it("keeps the Riddle's guess in the words of its option, a card by its ID", async () => {
+    await renderWalk({ lesson: BASKET, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    told(["a"]);
+    expect(await panel().findByText(/^You chose Basket A\./)).toBeVisible();
+    told(["C"], "learner", { version: 2 });
+    expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    told(["unsure"], "learner", { version: 3 });
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+  });
+
   it("lets go Recognize's verdict where the card tapped is let go", async () => {
     await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -503,6 +515,13 @@ const CARDS = {
   }),
   "widgets/cards.handles.json": JSON.stringify({ handles: [{ name: "highlight", class: "show" }] }),
 };
+
+/** The lesson on signs, its Riddle's scene with an option that is no card, as a basket is. */
+const BASKET: open.Lesson = structuredClone(SIGNS);
+{
+  const riddle = BASKET.segments[0]?.interactive?.scenes.riddle?.scene as { options: unknown[] };
+  riddle.options.unshift({ id: "a", label: "Basket A" });
+}
 
 /** The lesson on signs, its step Notice one that expects the widget's state: A and B chosen. */
 const STATE: open.Lesson = structuredClone(SIGNS);
