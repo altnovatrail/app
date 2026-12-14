@@ -71,3 +71,58 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
   plaque.style.setProperty("--nt-plaque-start", `${start}px`);
   plaque.style.setProperty("--nt-plaque-size", `${Math.min(room, MOST * rem)}px`);
 }
+
+/**
+ * Scrolls the sheet so that the widget's panel, where its taps and Pip's box are, ends a gap above
+ * a plaque in the middle that covers its foot — as on a phone, where a verdict grows the plaque over
+ * a line of copies —, as far as the panel's top stays at or below the top of the element's rail of
+ * tools, under the consumer's bar. A panel the sheet has scrolled wholly under the plaque is left
+ * there: that is the child's own scroll.
+ */
+export function clearPanel(plaque: HTMLElement, sheet: Element | null): void {
+  if (plaque.dataset.at !== "middle") return;
+  const root = sheet?.shadowRoot;
+  const panel = root?.querySelector(".widget-panel")?.getBoundingClientRect();
+  const viewport = root?.querySelector(".viewport");
+  if (panel === undefined || panel.height === 0 || !(viewport instanceof HTMLElement)) return;
+  const foot = plaque.offsetTop;
+  const over = panel.bottom + GAP - foot;
+  if (over <= 0 || panel.top >= foot) return;
+  // The rail sticks under the consumer's bar; the bar of buttons in it stands in its middle.
+  const rail = root?.querySelector(".rail")?.getBoundingClientRect();
+  const top =
+    rail === undefined || rail.height === 0 ? viewport.getBoundingClientRect().top : rail.top;
+  const by = Math.min(over, panel.top - top);
+  if (by > 0) viewport.scrollTop += by;
+}
+
+/** A part's size as a round of a ResizeObserver tells it. */
+export interface Resized {
+  readonly target: Element;
+  readonly contentRect: { readonly width: number; readonly height: number };
+}
+
+/**
+ * Whether a round of the observer is one `clearPanel` answers: one of `parts` — the plaque and the
+ * widget's panel — laid, or grown or shrunk in height at the width it had: a verdict, a hint, a
+ * step's words, a new line of copies. A change of width — the window, the plaque going beside the
+ * column — is none, so that what the child looks at stays where it is. `seen` keeps each target's
+ * last size.
+ */
+export function heightChanged(
+  entries: readonly Resized[],
+  parts: readonly Element[],
+  seen: WeakMap<Element, Resized["contentRect"]>,
+): boolean {
+  let changed = false;
+  for (const { target, contentRect } of entries) {
+    const { width, height } = contentRect;
+    const was = seen.get(target);
+    seen.set(target, { width, height });
+    if (!parts.includes(target) || width === 0) continue;
+    if (was === undefined || was.width === 0 || (was.width === width && was.height !== height)) {
+      changed = true;
+    }
+  }
+  return changed;
+}

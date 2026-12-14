@@ -47,7 +47,7 @@ import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
-import { placePlaque } from "./plaque.ts";
+import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
@@ -699,7 +699,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The tutor's plaque is placed anew after each render, as what it says may have changed, before
   // it is painted; and in the next frame as the window, the sheet's scroll, the paper, the widget's
   // panel or the plaque itself change — the element tells of none but the paper's place, and
-  // placing it at once as it resizes would resize it again within the observer's own round.
+  // placing it at once as it resizes would resize it again within the observer's own round. A change
+  // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
+  // the plaque; a scroll, the window or a zoom does not.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
@@ -709,18 +711,25 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const element = sheet.current;
     const root = element?.shadowRoot;
     let frame = 0;
+    let resized = false;
+    const seen = new WeakMap<Element, Resized["contentRect"]>();
+    const panel = root?.querySelector(".widget-panel");
     const again = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
+        if (plaque.current !== null) {
+          placePlaque(plaque.current, sheet.current);
+          if (resized) clearPanel(plaque.current, sheet.current);
+        }
+        resized = false;
       });
     };
-    const observer = new ResizeObserver(again);
-    for (const part of [
-      root?.querySelector(".widget-panel"),
-      root?.querySelector(".tracing-frame"),
-      plaque.current,
-    ]) {
+    const observer = new ResizeObserver((entries) => {
+      const parts = [panel, plaque.current].filter((part) => part instanceof Element);
+      if (heightChanged(entries, parts, seen)) resized = true;
+      again();
+    });
+    for (const part of [panel, root?.querySelector(".tracing-frame"), plaque.current]) {
       if (part !== null && part !== undefined) observer.observe(part);
     }
     addEventListener("resize", again);
