@@ -359,9 +359,10 @@ function letterOf(options: readonly unknown[], at: number): string {
  * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
  * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
  * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the
- * panel writes nothing beside a clock with no label; or, of a cell of a sheet of cells, the name
- * the scene gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as
- * "teddy bear"; else the ID itself, the one name the scene gives a card or a thing.
+ * panel writes nothing beside a clock with no label; of a day of a wheel, its name, as "Sunday",
+ * which the scene gives beside the short one its pill writes; or, of a cell of a sheet of cells,
+ * the name the scene gives the thing it holds, as a child's, else the thing's ID, its hyphens
+ * spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -437,7 +438,11 @@ export function pickWords(
     const clock = Array.isArray(clocks)
       ? clocks.find((each: unknown) => member(each, "id") === id)
       : undefined;
-    const said = member(clock, "label") ?? member(clock, "time");
+    const days = member(member(scene, "wheel"), "days");
+    const day = Array.isArray(days)
+      ? days.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const said = member(clock, "label") ?? member(clock, "time") ?? member(day, "label");
     if (typeof said === "string") return said;
   }
   if (Array.isArray(options)) {

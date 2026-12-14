@@ -490,6 +490,22 @@ describe("a step judged on the device", () => {
     expect(pickWords(dial, riddle, "s")).toBe("12:00");
     expect(pickWords(dial, riddle, "R")).toBe("R");
     expect(pickWords(dial, riddle, "q")).toBe("q");
+    // A day of a wheel: the name the scene gives it, not the short one its pill writes; an ID the
+    // wheel lacks by itself.
+    const wheel = ofKind(
+      {
+        wheel: {
+          days: [
+            { id: "fri", label: "Friday", short: "Fri" },
+            { id: "sun", label: "Sunday", short: "Sun" },
+          ],
+          today: "fri",
+        },
+      },
+      "cycle",
+    );
+    expect(pickWords(wheel, riddle, "sun")).toBe("Sunday");
+    expect(pickWords(wheel, riddle, "mon")).toBe("mon");
     expect(
       pickWords(ofKind({ dial: { clocks: [{ id: "s", time: "12:00" }] } }, "cards"), riddle, "s"),
     ).toBe("s");
