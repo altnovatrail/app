@@ -256,21 +256,50 @@ export function seedOf(text: string): string {
 
 /**
  * The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs, as cards
- * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none.
+ * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none;
+ * else, where it names none, `option`, the one ID of the option tapped, as cells reports a piece of a
+ * task's options.
  */
 export function chosenOf(state: unknown): readonly string[] {
-  if (typeof state !== "object" || state === null || !("chosen" in state)) return [];
-  const chosen = (state as { chosen: unknown }).chosen;
-  if (typeof chosen === "string") return [chosen];
-  return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
+  if (typeof state !== "object" || state === null) return [];
+  const member = (key: string): unknown =>
+    Object.hasOwn(state, key) ? (state as Readonly<Record<string, unknown>>)[key] : undefined;
+  const chosen = member("chosen");
+  const ids =
+    typeof chosen === "string"
+      ? [chosen]
+      : Array.isArray(chosen)
+        ? chosen.filter((id): id is string => typeof id === "string")
+        : [];
+  if (ids.length > 0) return ids;
+  const option = member("option");
+  return typeof option === "string" ? [option] : [];
+}
+
+const LETTERS = "ABCDEFGHIJ";
+
+/**
+ * The letter a flat panel of cells writes beside an option with no label: its ID in capitals where
+ * every option's ID is one letter or digit, as a task writes "a" to "e", else the letter of its
+ * place, from A — as the widget draws it, so that the guess reads as the panel does.
+ */
+function letterOf(options: readonly unknown[], at: number): string {
+  const ids = options.map((each) =>
+    typeof each === "object" && each !== null ? (each as { id?: unknown }).id : undefined,
+  );
+  const id = ids[at];
+  if (typeof id === "string" && ids.every((each) => typeof each === "string" && each.length === 1))
+    return id.toUpperCase();
+  return LETTERS[at] ?? String(at + 1);
 }
 
 /**
  * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
- * option of that ID, as a scene of cards gives each option that is no card, as "Basket A"; or, of a
- * cell of a sheet of cells, the name the scene gives the thing it holds, as a child's, else the
- * thing's ID, its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a
- * card or a thing.
+ * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
+ * an option on a sheet of cells, the letter its panel writes beside it, as "B"; or, of a cell of a
+ * sheet of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID,
+ * its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
+ * thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -281,12 +310,13 @@ export function pickWords(
   if (typeof scene !== "object" || scene === null) return id;
   const { options, sheet } = scene as { readonly options?: unknown; readonly sheet?: unknown };
   if (Array.isArray(options)) {
-    const option: unknown = options.find(
+    const at = options.findIndex(
       (each: unknown) =>
         typeof each === "object" && each !== null && (each as { id?: unknown }).id === id,
     );
-    const label = (option as { label?: unknown } | undefined)?.label;
+    const label = (options[at] as { label?: unknown } | undefined)?.label;
     if (typeof label === "string") return label;
+    if (at >= 0 && interactive?.kind === "cells") return letterOf(options, at);
   }
   const member = (of: unknown, key: string): unknown =>
     typeof of === "object" && of !== null && Object.hasOwn(of, key)

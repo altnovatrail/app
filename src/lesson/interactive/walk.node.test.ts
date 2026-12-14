@@ -206,6 +206,14 @@ describe("a step judged on the device", () => {
     expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
     expect(chosenOf({ posts: [], chosen: null })).toEqual([]);
     expect(chosenOf(null)).toEqual([]);
+    // The option a flat panel of cells reports tapped, none when it is let go; chosen goes first,
+    // and the option counts where chosen names none.
+    expect(chosenOf({ marks: {}, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ marks: {}, option: null })).toEqual([]);
+    expect(chosenOf({ option: 2 })).toEqual([]);
+    expect(chosenOf({ chosen: [], option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: null, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: ["A1"], option: "b" })).toEqual(["A1"]);
   });
 
   it("says a guess in the words of its option, else by its ID", () => {
@@ -246,6 +254,24 @@ describe("a step judged on the device", () => {
     expect(pickWords(sheet, riddle, "toString")).toBe("toString");
     expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
     expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
+    // An option on a sheet of cells with no label, by the letter its panel writes: its ID in
+    // capitals where every ID is one character, else the letter of its place.
+    const pieces = (ids: readonly unknown[], kind = "cells") => ({
+      ...laid({ sheet: { rows: 3, cols: 3 }, options: ids.map((id) => ({ id })) }),
+      kind,
+    });
+    expect(pickWords(pieces(["a", "b", "c"]), riddle, "b")).toBe("B");
+    expect(pickWords(pieces(["a", "zig", "c"]), riddle, "zig")).toBe("B");
+    expect(pickWords(pieces(["a", 7, "c"]), riddle, "c")).toBe("C");
+    expect(pickWords(pieces(["a", "b"]), riddle, "e")).toBe("e");
+    expect(pickWords(pieces(["a", "b"], "cards"), riddle, "b")).toBe("b");
+    expect(
+      pickWords(
+        { ...laid({ sheet: {}, options: [{ id: "a", label: "Piece A" }] }), kind: "cells" },
+        riddle,
+        "a",
+      ),
+    ).toBe("Piece A");
   });
 });
 
