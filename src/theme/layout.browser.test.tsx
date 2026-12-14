@@ -1,13 +1,15 @@
 // The layout from the width: below 600 CSS px one column of the whole width; from 600 a
 // column of reading, the mockup's frame of 1194 at most, centred, for the home screen and the
 // sign-in, with the cards two in a row at any width, and the whole window for a screen with a
-// canvas; the bar above a screen at the screen's own width.
+// canvas; the bar above a screen at the screen's own width; a lesson's long title one line over its
+// stage's line, cut short with "…".
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "./theme.css";
 import { Screen, type ScreenLayout } from "../app/Screen.tsx";
+import { StageBar } from "../lesson/interactive/StageBar.tsx";
 import { inLanguage } from "../test/language.tsx";
 
 function Shown({ layout }: { readonly layout: ScreenLayout }) {
@@ -30,6 +32,9 @@ function Shown({ layout }: { readonly layout: ScreenLayout }) {
     </>
   );
 }
+
+/** A title longer than any row of the bar, whatever the font. */
+const LONG = `Follow every path from its start${", and find the house where it ends".repeat(4)}`;
 
 const box = (selector: string) => {
   const found = document.querySelector(selector);
@@ -132,6 +137,63 @@ describe("the layout from the width", () => {
         ),
       );
       expect(box("novatrail-canvas").height).toBeGreaterThanOrEqual(320);
+    },
+  );
+
+  it.each([
+    [320, true, LONG],
+    [390, true, LONG],
+    [599, true, LONG],
+    [834, true, LONG],
+    [1194, false, "Find it by its signs"],
+  ])(
+    "keeps a lesson's title one line over its stage's line at %i px, cut short: %s",
+    async (width, cut, title) => {
+      await page.viewport(width, 844);
+      render(
+        inLanguage(
+          <Screen
+            title={title}
+            heading={<span className="nt-top-title">{title}</span>}
+            layout="task"
+            bar={{
+              back: <button type="button">Back</button>,
+              under: (
+                <StageBar
+                  stages={[
+                    { key: "riddle", first: 0, last: 0 },
+                    { key: "key", first: 1, last: 4 },
+                  ]}
+                  shown={1}
+                  passed={1}
+                  done={false}
+                  onClosed={() => {}}
+                />
+              ),
+              end: (
+                <div className="nt-top-end">
+                  <button type="button">Profile</button>
+                </div>
+              ),
+            }}
+          />,
+        ),
+      );
+      const view = document.documentElement.clientWidth;
+      const h1 = document.querySelector(".nt-top-heading > h1") as HTMLElement;
+      const line = document.querySelector("button.nt-segments-open") as HTMLElement;
+      const lineTop =
+        box("button.nt-segments-open").top + Number.parseFloat(getComputedStyle(line).paddingTop);
+      // One line, cut short, ending above the stage's line; its name the whole title.
+      expect(h1.getBoundingClientRect().height).toBeLessThan(
+        1.5 * Number.parseFloat(getComputedStyle(h1).lineHeight),
+      );
+      expect(h1.scrollWidth > h1.clientWidth).toBe(cut);
+      expect(getComputedStyle(h1).textOverflow).toBe("ellipsis");
+      expect(h1.getBoundingClientRect().bottom).toBeLessThanOrEqual(lineTop + 0.5);
+      expect(h1).toHaveAccessibleName(title);
+      expect(box(".nt-top-pill").right).toBeLessThanOrEqual(view - 16 + 0.5);
+      expect(document.documentElement.scrollWidth).toBe(view);
     },
   );
 });

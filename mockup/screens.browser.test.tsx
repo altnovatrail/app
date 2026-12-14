@@ -366,7 +366,50 @@ const SIGNS_REGIONS: readonly Region[] = [
   },
 ];
 
-/** The regions of the lesson's end: its heading and the two pop-overs' buttons. */
+/** The stages' pop-over, from the line under the lesson's title, and For the grown-up at its foot. */
+const STAGES_POP: readonly Region[] = [
+  ...SIGNS_REGIONS.slice(0, 1),
+  {
+    name: "the pop-over of the stages",
+    mockup: { role: "dialog", name: "The stages of the lesson" },
+    app: { role: "dialog", name: "The stages of the lesson" },
+  },
+  {
+    name: "For the grown-up",
+    mockup: { css: 'button:has(span:text-is("For the grown-up"))' },
+    app: { css: "button.nt-stage-adult" },
+  },
+];
+
+/** The grown-up's card in the place of the stages: its frame and its heading. */
+const ADULT_POP: readonly Region[] = [
+  {
+    name: "the grown-up's card",
+    mockup: { role: "dialog", name: "For the grown-up" },
+    app: { role: "dialog", name: "For the grown-up" },
+  },
+  {
+    name: "the card's heading",
+    mockup: { css: '[role="dialog"] span:text-is("For the grown-up")' },
+    app: { css: "dialog .nt-pop-walk-title" },
+    followsText: "start",
+  },
+];
+
+/** The stages' pop-over opened from the line under the lesson's title. */
+async function stagesOpened() {
+  await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
+  await screen.findByRole("dialog", { name: "The stages of the lesson" });
+}
+
+/** For the grown-up pressed at the foot of the stages: the card in their place. */
+async function adultOpened() {
+  await stagesOpened();
+  await userEvent.click(screen.getByRole("button", { name: /^For the grown-up/ }));
+  await screen.findByRole("dialog", { name: "For the grown-up" });
+}
+
+/** The regions of the lesson's end: its heading, the box's front and Back to Home. */
 const SIGNS_END: readonly Region[] = [
   {
     name: "Lesson complete",
@@ -1316,14 +1359,21 @@ const MODULES: readonly ModuleCard[] = [
   },
 ].map((card, i) => ({ ...card, digest: `sha256:${String(i + 1).repeat(64)}`, language: "en" }));
 
-/** A lesson of the mockup's list: its title, its state, its steps and its group. */
-function listed(title: string, state: LessonState, segments: number, group: number) {
+/** A lesson of the mockup's list: its title, its state, its steps, its group and its technique. */
+function listed(
+  title: string,
+  state: LessonState,
+  segments: number,
+  group: number,
+  technique = "",
+) {
   return {
     lesson: `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`,
     title,
     segments,
     group,
     state,
+    technique,
     // The lesson begun goes on at its second step, as the tile on Home has it.
     endedSegments: state === LessonState.OPEN ? [1] : [],
   };
@@ -1332,9 +1382,9 @@ function listed(title: string, state: LessonState, segments: number, group: numb
 /** The mockup's lessons of olympiad maths, in the author's order, and the one Home's tile names. */
 const OLYMPIAD_LESSONS = create(ListLessonsResponseSchema, {
   lessons: [
-    listed("Counting on", LessonState.PASSED, 3, 0),
-    listed("Even and odd", LessonState.PASSED, 3, 0),
-    listed("Clocks", LessonState.PASSED, 4, 0),
+    listed("Counting on", LessonState.PASSED, 3, 0, "point-say"),
+    listed("Even and odd", LessonState.PASSED, 3, 0, "pair-up"),
+    listed("Clocks", LessonState.PASSED, 4, 0, "count-hops"),
     listed("Number patterns", LessonState.OPEN, 4, 1),
     listed("Days and cycles", LessonState.NEW, 4, 2),
     listed("Areas of shapes", LessonState.NEW, 3, 2),
@@ -1355,7 +1405,39 @@ const LESSONS_API = routedApi((router) => {
   });
 });
 
-/** The package of olympiad maths on the device: its manifest alone. */
+/** A technique of the mockup's box, its picture of the mockup's proportions. */
+function boxed(title: string, description: string, width: number, height: number) {
+  return { title, description, picture: { picture: `${title}.png`, alt: title, width, height } };
+}
+
+/** The mockup's techniques of the three lessons passed. */
+const OLYMPIAD_TECHNIQUES = {
+  techniques: {
+    "point-say": boxed(
+      "Point and say",
+      "Touch each thing in turn with a finger and say it aloud. It helps with every first try.",
+      380,
+      124,
+    ),
+    "pair-up": boxed(
+      "Pair them up",
+      "Join the things two by two. If one is left alone, there is an odd number of them.",
+      350,
+      112,
+    ),
+    "count-hops": boxed(
+      "Count the hops",
+      "Hop from one number to the next and count the hops, not the number you start on.",
+      350,
+      112,
+    ),
+  },
+};
+
+/**
+ * The package of olympiad maths on the device: its manifest and its techniques; the files of their
+ * pictures do not come, each its grey shape.
+ */
 const OLYMPIAD_PACKAGE = {
   views: {
     get: async (_digest: string, kind: string) =>
@@ -1369,8 +1451,11 @@ const OLYMPIAD_PACKAGE = {
               languages: { explanation: "en" },
             },
           }
-        : undefined,
+        : kind === "techniques"
+          ? { view: OLYMPIAD_TECHNIQUES }
+          : undefined,
   },
+  files: { media: () => () => Promise.reject(new Error("no files")) },
 } as unknown as Packages;
 
 /** api by the routing transport: nothing is asked of it until a press. */
@@ -1882,13 +1967,24 @@ const PICK_NO_TASKS: readonly Region[] = [
   },
 ];
 
-/** The lessons of a module: Home back, the heading, the module, and the rows of its groups. */
+/** Why a small button is taller than the mockup's: app gives every button a target of 44. */
+const TARGET_44 =
+  "a target of 44 px, as every button of app's, its pill drawn inside a transparent edge where the mockup's button is smaller";
+
+/** The lessons of a module: Home back, Techniques, the heading, the module, and the rows of its groups. */
 const LESSONS: readonly Region[] = [
   {
     name: "Home, back",
     mockup: { css: 'main button:text-is("Home")' },
     app: { css: "button.nt-back-link" },
     followsText: "start",
+  },
+  {
+    name: "Techniques",
+    mockup: { css: 'button[aria-label^="Techniques:"]' },
+    app: { css: "button.nt-box-open" },
+    followsText: "end",
+    differs: { what: ["height", "y", "radius"], by: TARGET_44 },
   },
   {
     name: "the heading",
@@ -1917,6 +2013,28 @@ const LESSONS: readonly Region[] = [
     name: "the last lesson",
     mockup: { css: 'button[aria-label^="Pigeonhole principle"]' },
     app: { css: "section.nt-lessons-group:last-of-type button.nt-lessons-row" },
+  },
+];
+
+/** The module's box from Techniques: its frame, its heading and the first technique. */
+const LESSONS_BOX: readonly Region[] = [
+  {
+    name: "the box",
+    mockup: { role: "dialog", name: "Techniques" },
+    app: { role: "dialog", name: "Techniques" },
+  },
+  {
+    name: "the box's heading",
+    mockup: { css: '[role="dialog"][aria-label="Techniques"] span:text-is("Techniques")' },
+    app: { css: "dialog .nt-pop-walk-title" },
+    followsText: "start",
+  },
+  {
+    name: "the first technique",
+    mockup: {
+      css: '[role="dialog"][aria-label="Techniques"] > div:has(> div[role="img"]) >> nth=0',
+    },
+    app: { css: ".nt-box-technique >> nth=0" },
   },
 ];
 
@@ -2470,10 +2588,6 @@ function subjectsCourse() {
     />,
   );
 }
-
-/** Why a button of a course is taller than the mockup's: app gives every button a target of 44. */
-const TARGET_44 =
-  "a target of 44 px, as every button of app's, its pill drawn inside a transparent edge where the mockup's button is smaller";
 
 /**
  * Why a pop-over of the course stands elsewhere on the iPad: app's hangs from its button's start and
@@ -6059,6 +6173,19 @@ const SCREENS: readonly Compared[] = [
     regions: LESSONS,
   },
   {
+    state: "lessons-box",
+    draw: lessonsPage,
+    settle: async () => {
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: "Techniques 3 in the box of Olympiad maths 1–6",
+        }),
+      );
+      await screen.findAllByRole("img", { name: "Count the hops" });
+    },
+    regions: LESSONS_BOX,
+  },
+  {
     state: "home-switch",
     draw: home,
     settle: () => userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" })),
@@ -6326,18 +6453,19 @@ const SCREENS: readonly Compared[] = [
     draw: signs(),
     settle: async () => {
       await signsShown();
-      await userEvent.click(
-        screen.getByRole("button", { name: /^The stages of the lesson: now / }),
-      );
+      await stagesOpened();
     },
-    regions: [
-      ...SIGNS_REGIONS.slice(0, 1),
-      {
-        name: "the pop-over of the stages",
-        mockup: { role: "dialog", name: "The stages of the lesson" },
-        app: { role: "dialog", name: "The stages of the lesson" },
-      },
-    ],
+    regions: STAGES_POP,
+  },
+  {
+    state: "signs-adult",
+    until: SIGNS_UNTIL,
+    draw: signs(),
+    settle: async () => {
+      await signsShown();
+      await adultOpened();
+    },
+    regions: ADULT_POP,
   },
   {
     state: "signs-empty",
@@ -6359,6 +6487,26 @@ const SCREENS: readonly Compared[] = [
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: signsBoxed,
     regions: SIGNS_END,
+  },
+  {
+    state: "signs-end-stages",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: async () => {
+      await signsBoxed();
+      await stagesOpened();
+    },
+    regions: STAGES_POP,
+  },
+  {
+    state: "signs-end-adult",
+    until: SIGNS_UNTIL,
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: async () => {
+      await signsBoxed();
+      await adultOpened();
+    },
+    regions: ADULT_POP,
   },
 ];
 

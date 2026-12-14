@@ -187,6 +187,10 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "look-quick": { base: "visibility", filled: false, mirrored: false },
   "look-closer": { base: "search", filled: false, mirrored: false },
   "look-closest": { base: "biotech", filled: false, mirrored: false },
+  // A module's box of techniques on the page of its lessons, a box; the grown-up's card of a
+  // lesson at the foot of its stages, two people.
+  techniques: { base: "inventory-2", filled: false, mirrored: false },
+  "for-adult": { base: "group", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

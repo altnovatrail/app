@@ -59,10 +59,10 @@ const LESSONS = [
 ];
 const DIGEST = `sha256:${"2".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.7" });
+const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.8" });
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.7",
+  module_format_version: "0.8",
   id: "olympiad-tasks-1",
   version: "3.1.0",
   title: "Olympiad Maths",
@@ -98,6 +98,8 @@ export interface WalkSetup {
   readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
   readonly files?: Readonly<Record<string, string>>;
+  /** The lesson in place of the one on signs, under its id. */
+  readonly lesson?: open.Lesson;
 }
 
 /** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers. */
@@ -146,7 +148,7 @@ export function walkFixture(setup: WalkSetup = {}) {
   let reread = false;
   const runOf = () => ({
     lessonRunId: "r1",
-    lesson: view(SIGNS),
+    lesson: view(setup.lesson ?? SIGNS),
     packageDigest: DIGEST,
     endedSegments: [...ended],
     ...(setup.open === undefined
@@ -280,7 +282,7 @@ export function walkFixture(setup: WalkSetup = {}) {
         lessonId: SIGNS_ID,
         digest: DIGEST,
         passageId: "r1",
-        view: SIGNS,
+        view: setup.lesson ?? SIGNS,
         place: 1,
         demo: {},
         walk: { stop: setup.kept },

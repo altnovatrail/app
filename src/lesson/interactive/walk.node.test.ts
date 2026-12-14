@@ -12,11 +12,15 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  judgedAtMove,
   lessonSeed,
   marksOnWords,
   openingStop,
+  picksAtTap,
+  pickWords,
   sameJson,
   seedOf,
+  seenAfter,
   segmentOf,
   stageAt,
   stagesOf,
@@ -94,17 +98,91 @@ describe("a step judged on the device", () => {
 
   it("judges a state: the step's is right, a wrong one has its words, any other `otherwise`", () => {
     const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
-    expect(stateVerdict(check, { chosen: ["th1"] })).toEqual({ verdict: "right" });
-    expect(stateVerdict(check, { chosen: ["th0"] })).toEqual({
+    const moved = (now: unknown) => ({ now, opened: { state: { chosen: [] } }, net: 1 });
+    expect(stateVerdict(check, moved({ chosen: ["th1"] }))).toEqual({ verdict: "right" });
+    expect(stateVerdict(check, moved({ chosen: ["th0"] }))).toEqual({
       verdict: "not_yet",
       text: "That one counts one kind of thing — it is Counting in a picture.",
       trap: false,
     });
-    expect(stateVerdict(check, { chosen: [] })).toEqual({
+    expect(stateVerdict(check, moved({ chosen: ["th2", "th0"] }))).toEqual({
       verdict: "not_yet",
       text: "Look again: which one names several signs?",
       trap: false,
     });
+  });
+
+  it("finds the sheet empty while the state is the one the step's view laid", () => {
+    const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
+    const opened = { state: { chosen: [] } };
+    // Nothing reported, no move yet, or each taken back: nothing of the learner's, in the app's words.
+    expect(stateVerdict(check, { net: 0 })).toEqual({ verdict: "empty" });
+    expect(stateVerdict(check, { opened, net: 0 })).toEqual({ verdict: "empty" });
+    expect(stateVerdict(check, { now: { chosen: [] }, opened, net: 2 })).toEqual({
+      verdict: "empty",
+    });
+    // The view's state unknown: empty while no move stands that no undo took back.
+    expect(stateVerdict(check, { now: { chosen: ["th2", "th0"] }, net: 0 })).toEqual({
+      verdict: "empty",
+    });
+    expect(stateVerdict(check, { now: { chosen: [] }, net: 1 })).toMatchObject({
+      verdict: "not_yet",
+    });
+    // A wrong state equal to the view's gives its words, as a way not yet started says where to begin.
+    const started = { state: { chosen: ["th0"] } };
+    const words = "That one counts one kind of thing — it is Counting in a picture.";
+    expect(stateVerdict(check, { opened: started, net: 0 })).toEqual({
+      verdict: "empty",
+      text: words,
+    });
+    expect(stateVerdict(check, { now: started.state, opened: started, net: 1 })).toEqual({
+      verdict: "empty",
+      text: words,
+    });
+    // The state the step expects is right, even where its view laid it.
+    expect(
+      stateVerdict(check, {
+        now: { chosen: ["th1"] },
+        opened: { state: { chosen: ["th1"] } },
+        net: 0,
+      }),
+    ).toEqual({ verdict: "right" });
+  });
+
+  it("follows the widget's state through a step: views, moves, undos and resets", () => {
+    const view = { by: "walkthrough", step: 1 };
+    const move = { by: "learner", move: { choose: "A" } };
+    const undo = { by: "learner", rewind: "undo" };
+    const reset = { by: "tutor", rewind: "reset" };
+    // A view laid is the step's start.
+    expect(seenAfter(undefined, view, "v")).toEqual({ now: "v", opened: { state: "v" }, net: 0 });
+    // A first change on a state told before: the step began on it.
+    expect(seenAfter(undefined, move, "a", { state: "v" })).toEqual({
+      now: "a",
+      opened: { state: "v" },
+      net: 1,
+    });
+    // The view's state unknown, as at the widget's first change, until an undo takes the last move back.
+    const one = seenAfter(undefined, move, "a");
+    expect(one).toEqual({ now: "a", net: 1 });
+    const two = seenAfter(one, move, "b");
+    expect(two).toEqual({ now: "b", net: 2 });
+    expect(seenAfter(two, undo, "a")).toEqual({ now: "a", net: 1 });
+    expect(seenAfter(seenAfter(two, undo, "a"), undo, "v")).toEqual({
+      now: "v",
+      opened: { state: "v" },
+      net: 0,
+    });
+    // A reset lays the step's view again, whoever asks.
+    expect(seenAfter(two, reset, "v")).toEqual({ now: "v", opened: { state: "v" }, net: 0 });
+  });
+
+  it("judges Recognize's state at the tap, and any other state at Check", () => {
+    const step = interactive(5).walkthrough.steps[0];
+    expect(judgedAtMove(step, "recognize")).toBe(true);
+    expect(judgedAtMove(step, "key")).toBe(false);
+    expect(judgedAtMove(stepOf(SIGNS, stopsOf(SIGNS)[1]), "recognize")).toBe(false);
+    expect(judgedAtMove(undefined, "recognize")).toBe(false);
   });
 
   it("takes a fork's pick: one right option ends it, a wrong one leaves it open", () => {
@@ -125,8 +203,146 @@ describe("a step judged on the device", () => {
 
   it("reads what the widget's state says is chosen", () => {
     expect(chosenOf({ chosen: ["C", 3] })).toEqual(["C"]);
-    expect(chosenOf({ chosen: "C" })).toEqual([]);
+    expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
+    expect(chosenOf({ posts: [], chosen: null })).toEqual([]);
+    // A number card of Pip's box, as expr, sums and balance report it, by its digits.
+    expect(chosenOf({ filled: {}, chosen: 7 })).toEqual(["7"]);
+    expect(chosenOf({ filled: {}, chosen: 0 })).toEqual(["0"]);
+    expect(chosenOf({ filled: {}, chosen: "-3" })).toEqual(["-3"]);
+    expect(chosenOf({ chosen: Number.NaN, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: true })).toEqual([]);
     expect(chosenOf(null)).toEqual([]);
+    // The option a flat panel of cells reports tapped, none when it is let go; chosen goes first,
+    // and the option counts where chosen names none.
+    expect(chosenOf({ marks: {}, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ marks: {}, option: null })).toEqual([]);
+    expect(chosenOf({ option: 2 })).toEqual([]);
+    expect(chosenOf({ chosen: [], option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: null, option: "b" })).toEqual(["b"]);
+    expect(chosenOf({ chosen: ["A1"], option: "b" })).toEqual(["A1"]);
+  });
+
+  it("says a guess in the words of its option, else by its ID", () => {
+    const segment = interactive(0);
+    const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
+    expect(pickWords(segment, riddle, "unsure")).toBe("Not sure yet");
+    // A card, by its ID, the one name the scene gives it.
+    expect(pickWords(segment, riddle, "C")).toBe("C");
+    expect(pickWords(undefined, riddle, "C")).toBe("C");
+    const laid = (scene: unknown): open.Interactive => ({
+      ...segment,
+      scenes: scene === undefined ? {} : { riddle: { scene } },
+    });
+    const options = (label: unknown) => laid({ options: [{ id: "x" }, { id: "a", label }] });
+    expect(pickWords(options("Basket A"), riddle, "a")).toBe("Basket A");
+    expect(pickWords(options(3), riddle, "a")).toBe("a");
+    expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
+    // A scene with no options, as a line of beads, or none at all.
+    expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
+    expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
+    // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
+    // cell or none, by its ID.
+    const sheet = laid({
+      sheet: {
+        rows: 1,
+        cols: 3,
+        things: {
+          "teddy-bear": { picture: "teddy-bear" },
+          lena: { picture: "girl", name: "Lena" },
+        },
+        holds: { A1: "teddy-bear", A2: "lena" },
+      },
+      options: [{ id: "x" }],
+    });
+    expect(pickWords(sheet, riddle, "A1")).toBe("teddy bear");
+    expect(pickWords(sheet, riddle, "A2")).toBe("Lena");
+    expect(pickWords(sheet, riddle, "A3")).toBe("A3");
+    expect(pickWords(sheet, riddle, "toString")).toBe("toString");
+    expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
+    expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
+    // An option on a sheet of cells with no label, by the letter its panel writes: its ID in
+    // capitals where every ID is one character, else the letter of its place.
+    const pieces = (ids: readonly unknown[], kind = "cells") => ({
+      ...laid({ sheet: { rows: 3, cols: 3 }, options: ids.map((id) => ({ id })) }),
+      kind,
+    });
+    expect(pickWords(pieces(["a", "b", "c"]), riddle, "b")).toBe("B");
+    expect(pickWords(pieces(["a", "zig", "c"]), riddle, "zig")).toBe("B");
+    expect(pickWords(pieces(["a", 7, "c"]), riddle, "c")).toBe("C");
+    expect(pickWords(pieces(["a", "b"]), riddle, "e")).toBe("e");
+    expect(pickWords(pieces(["a", "b"], "cards"), riddle, "b")).toBe("b");
+    expect(
+      pickWords(
+        { ...laid({ sheet: {}, options: [{ id: "a", label: "Piece A" }] }), kind: "cells" },
+        riddle,
+        "a",
+      ),
+    ).toBe("Piece A");
+    // A thing of Pip's box of solids, as its cell writes it: a side's label, else the scene's
+    // caption of the side, else the side; a card's number; a picture's one-letter ID in capitals;
+    // any other ID, or a thing the box lacks, by its ID.
+    const box = (things: unknown, kind = "solids") => ({
+      ...laid({ building: { rows: [[1]] }, box: things, words: { back: "From behind" } }),
+      kind,
+    });
+    const things = [
+      { id: "a", shows: [1] },
+      { id: "pip", shows: [1] },
+      { id: "s", side: "front", label: "In front" },
+      { id: "f", side: "back" },
+      { id: "r", side: "right" },
+      { id: "n", number: 4 },
+    ];
+    expect(pickWords(box(things), riddle, "a")).toBe("A");
+    expect(pickWords(box(things), riddle, "s")).toBe("In front");
+    expect(pickWords(box(things), riddle, "f")).toBe("From behind");
+    expect(pickWords(box(things), riddle, "r")).toBe("right");
+    expect(pickWords(box(things), riddle, "n")).toBe("4");
+    expect(pickWords(box(things), riddle, "pip")).toBe("pip");
+    expect(pickWords(box(things), riddle, "b")).toBe("b");
+    expect(pickWords(box(things, "line"), riddle, "a")).toBe("a");
+    expect(pickWords(box(null), riddle, "a")).toBe("a");
+    // An option of balances, as its pill writes it: "same" and "untold" by the scene's words, else
+    // by the interface's where given; a thing by its name, else by its ID with its hyphens spaces;
+    // an ID among no options by itself.
+    const balances = (words: unknown, kind = "balance") => ({
+      ...laid({
+        things: {
+          kite: { picture: "kite", name: "kite" },
+          "teddy-bear": { picture: "teddy-bear" },
+        },
+        balances: [],
+        options: ["kite", "teddy-bear", "same", "untold"],
+        words,
+      }),
+      kind,
+    });
+    const told = { same: "They weigh the same", untold: "It cannot be told" };
+    expect(pickWords(balances(told), riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(balances(told), riddle, "same")).toBe("They weigh the same");
+    expect(pickWords(balances(told), riddle, "kite")).toBe("kite");
+    expect(pickWords(balances(told), riddle, "teddy-bear")).toBe("teddy bear");
+    expect(pickWords(balances(undefined), riddle, "untold")).toBe("untold");
+    const own = (word: string) => `own ${word}`;
+    expect(pickWords(balances(undefined), riddle, "untold", own)).toBe("own untold");
+    expect(pickWords(balances(told), riddle, "untold", own)).toBe("It cannot be told");
+    expect(pickWords(balances(undefined), riddle, "teddy-bear", own)).toBe("teddy bear");
+    expect(pickWords(balances(told), riddle, "bus")).toBe("bus");
+    expect(pickWords(balances(told, "line"), riddle, "untold")).toBe("untold");
+    // A card of Pip's box of a number machine, as it writes it: a number by its digits, an
+    // operation signed, its minus a minus sign; an ID the box lacks by itself.
+    const machine = (cards: unknown, kind = "expr") => ({
+      ...laid({ chain: { ops: ["+4", "-6"], tiles: ["?", null, 9] }, box: cards }),
+      kind,
+    });
+    const cards = [7, 11, 0, "+3", "-3"];
+    expect(pickWords(machine(cards), riddle, "7")).toBe("7");
+    expect(pickWords(machine(cards), riddle, "0")).toBe("0");
+    expect(pickWords(machine(cards), riddle, "+3")).toBe("+3");
+    expect(pickWords(machine(cards), riddle, "-3")).toBe("−3");
+    expect(pickWords(machine(cards), riddle, "-5")).toBe("-5");
+    expect(pickWords(machine(cards, "sums"), riddle, "-3")).toBe("-3");
+    expect(pickWords(machine(null), riddle, "7")).toBe("7");
   });
 });
 
@@ -318,62 +534,42 @@ describe("the box of techniques", () => {
       passed,
     });
 
-  it("holds this lesson's technique first, then those of the lessons passed, each once", () => {
+  it("holds the technique of each lesson passed, in the order of the lessons, each once", () => {
     const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
       [
         listed("counting", LessonState.PASSED, "point-say"),
         listed("heavier", LessonState.OPEN, "swap"),
         listed("again", LessonState.PASSED, "point-say"),
         listed("plain", LessonState.PASSED, ""),
         listed("gone", LessonState.PASSED, "unknown"),
-        listed("attributes", LessonState.PASSED, "swap"),
+        listed("attributes", LessonState.PASSED, "mark-off"),
+        listed("new", LessonState.NEW, "swap"),
       ],
       catalog,
     );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["mark-off", SIGNS.title, true],
-      ["point-say", "counting", false],
-    ]);
-  });
-
-  it("holds a technique a lesson passed before gave as that lesson's, not as a new one", () => {
-    const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
-      [
-        listed("counting", LessonState.PASSED, "point-say"),
-        listed("same", LessonState.PASSED, "mark-off"),
-      ],
-      catalog,
-    );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["point-say", "counting", false],
-      ["mark-off", "same", false],
+    expect(box.map(({ id, from }) => [id, from])).toEqual([
+      ["point-say", "counting"],
+      ["mark-off", "attributes"],
     ]);
   });
 
   it("holds the technique of a lesson passed and opened again", () => {
-    const box = boxOf(
-      SIGNS,
-      "m/lesson/attributes",
-      [listed("counting", LessonState.OPEN, "point-say", true)],
-      catalog,
-    );
-    expect(box.map(({ id, from, fresh }) => [id, from, fresh])).toEqual([
-      ["mark-off", SIGNS.title, true],
-      ["point-say", "counting", false],
-    ]);
+    const box = boxOf([listed("counting", LessonState.OPEN, "point-say", true)], catalog);
+    expect(box.map(({ id, from }) => [id, from])).toEqual([["point-say", "counting"]]);
   });
 
-  it("is empty with no catalog, and holds the lessons passed where this lesson names none", () => {
-    expect(boxOf(SIGNS, undefined, [], undefined)).toEqual([]);
-    const { technique: _, ...plain } = SIGNS;
-    expect(
-      boxOf(plain, undefined, [listed("heavier", LessonState.PASSED, "swap")], catalog).map(
-        (entry) => entry.id,
-      ),
-    ).toEqual(["swap"]);
+  it("is empty with no catalog, and with no lesson passed", () => {
+    expect(boxOf([listed("counting", LessonState.PASSED, "point-say")], undefined)).toEqual([]);
+    expect(boxOf([listed("heavier", LessonState.NEW, "swap")], catalog)).toEqual([]);
+  });
+});
+
+describe("a single choice", () => {
+  it("is judged at the tap where the step's marks pick one, and nowhere else", () => {
+    const steps = SIGNS.segments[0]?.interactive?.walkthrough.steps ?? [];
+    expect(steps.map(picksAtTap)).toEqual(steps.map(() => false));
+    expect(picksAtTap(undefined)).toBe(false);
+    const marks = { tap: "loop", pick: "one", places: [], otherwise: "Ring one." } as const;
+    expect(picksAtTap({ ...steps[1], marks } as open.WalkthroughStep)).toBe(true);
   });
 });

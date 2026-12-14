@@ -1,7 +1,8 @@
 // The lessons of a module, `#/lessons/<module>`: its title, how many are passed, its lessons in the
 // author's order with those side by side in one group, each row's state and "Next" on the tile's
 // lesson; a press opens its run begun or else the lesson by its ID in the player; "Home" goes back;
-// a failure offers to try again, and the route with more parts than a module goes Home.
+// Techniques beside it opens the module's box, the technique of each lesson passed; a failure offers
+// to try again, and the route with more parts than a module goes Home.
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   LearningService,
@@ -15,7 +16,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
@@ -50,6 +51,7 @@ const LESSONS_GIVEN: MessageInitShape<typeof ListLessonsResponseSchema> = {
       segments: 3,
       group: 0,
       state: LessonState.PASSED,
+      technique: "point-say",
     },
     {
       lesson: BEGUN,
@@ -59,7 +61,13 @@ const LESSONS_GIVEN: MessageInitShape<typeof ListLessonsResponseSchema> = {
       state: LessonState.OPEN,
       endedSegments: [1],
     },
-    { lesson: `${MATH}/lesson/days`, title: "Days and cycles", segments: 4, group: 2 },
+    {
+      lesson: `${MATH}/lesson/days`,
+      title: "Days and cycles",
+      segments: 4,
+      group: 2,
+      technique: "hops",
+    },
     { lesson: `${MATH}/lesson/areas`, title: "Areas of shapes", segments: 3, group: 2 },
   ],
   tileLesson: BEGUN,
@@ -71,9 +79,24 @@ function Chosen() {
   return <output aria-label="chosen">{chosen === undefined ? "" : JSON.stringify(chosen)}</output>;
 }
 
+/** The module's catalog of techniques, each with a picture of its own. */
+const TECHNIQUES = {
+  techniques: Object.fromEntries(
+    [
+      ["point-say", "Point and say"],
+      ["pairs", "Pair them up"],
+      ["hops", "Count the hops"],
+    ].map(([id, title]) => [
+      id,
+      { title, picture: { picture: `techniques/${id}.png`, alt: title, width: 2, height: 1 } },
+    ]),
+  ),
+};
+
 function show(
   parts: string[],
   lessons: () => MessageInitShape<typeof ListLessonsResponseSchema> = () => LESSONS_GIVEN,
+  techniques: typeof TECHNIQUES | null = TECHNIQUES,
 ) {
   // An empty hash is Home already: the page stands at its own.
   window.location.hash = `#/lessons/${parts.join("/")}`;
@@ -91,6 +114,15 @@ function show(
             moduleFormatVersion: "0.6",
           },
         }),
+      getTechniques: () => {
+        if (techniques === null) throw new ConnectError("gone", Code.NotFound);
+        return {
+          techniques: {
+            json: new TextEncoder().encode(JSON.stringify(techniques)),
+            moduleFormatVersion: "0.7",
+          },
+        };
+      },
     });
   };
   const api = createApi({
@@ -103,7 +135,11 @@ function show(
   const packages = {
     views: new OpenViews({ api, device, stale: () => {} }),
     checks: new PackageChecks(api, device),
-    files: new DeviceFiles({ api: "https://api.example.org", withdrawn: () => {} }),
+    files: new DeviceFiles({
+      api: "https://api.example.org",
+      withdrawn: () => {},
+      fetch: async () => new Response("", { status: 404 }),
+    }),
   };
   const learner = create(ProfileSchema, {
     profileId: "p1",
@@ -206,6 +242,57 @@ describe("the lessons of a module", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText("This module has no lessons for you")).toBeVisible();
+  });
+
+  it("opens the module's box from Techniques: each lesson passed gives its technique, none new", async () => {
+    show([MATH], () => ({
+      ...LESSONS_GIVEN,
+      lessons: (LESSONS_GIVEN.lessons ?? []).map((lesson) =>
+        lesson.lesson === `${MATH}/lesson/days` ? { ...lesson, state: LessonState.PASSED } : lesson,
+      ),
+    }));
+    const open = await screen.findByRole("button", {
+      name: "Techniques 2 in the box of Number puzzles",
+    });
+    expect(open.querySelector(".nt-box-count")?.textContent).toBe("2");
+    await userEvent.click(open);
+    const box = await screen.findByRole("dialog", { name: "Techniques" });
+    expect(within(box).getByText("Number puzzles · 2 techniques")).toBeVisible();
+    expect(
+      within(box)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Point and sayfrom the lesson Counting on",
+      "Count the hopsfrom the lesson Days and cycles",
+    ]);
+    expect(within(box).queryByText("new")).toBeNull();
+    // A picture that cannot be read stands as its grey shape, which says what it shows.
+    expect(await within(box).findByRole("img", { name: "Point and say" })).toBeVisible();
+  });
+
+  it("holds an empty box where no lesson passed, and none where the catalog cannot be read", async () => {
+    show([MATH], () => ({ lessons: (LESSONS_GIVEN.lessons ?? []).slice(1) }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Techniques 0 in the box of Number puzzles" }),
+    );
+    expect(
+      await screen.findByText(
+        "No techniques yet: each lesson passed puts its technique in the box.",
+      ),
+    ).toBeVisible();
+    cleanup();
+    show([MATH], undefined, null);
+    expect(await screen.findByRole("button", { name: /^Counting on/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Techniques/ })).toBeNull();
+  });
+
+  it("shows Techniques as its shape while the page is read, and not where the module has no lessons", async () => {
+    show([MATH], () => ({}));
+    expect(document.querySelector(".nt-lessons-top > .nt-sk")).not.toBeNull();
+    expect(await screen.findByText("This module has no lessons for you")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Techniques/ })).toBeNull();
+    expect(document.querySelector(".nt-lessons-top > .nt-sk")).toBeNull();
   });
 
   it("goes Home in its own place with more parts than a module", async () => {

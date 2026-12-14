@@ -930,6 +930,8 @@ export const en = {
   "walk.stage.practice": "On your own",
   "walk.stage.recognize": "Recognize",
   "walk.stage.box": "Box",
+  /** A stage's name in the stages' pop-over, after its place among them. */
+  "walk.stage-numbered": "{n} · {stage}",
   /** What each stage asks, under its name in the stages' pop-over. */
   "walk.about.riddle": "guess which one — no score",
   "walk.about.key": "underline, cross out, circle, fill the table",
@@ -946,6 +948,13 @@ export const en = {
   "walk.stages-open": "The stages of the lesson: now {stage}",
   "walk.stages-done": "The stages of the lesson: now its end",
   "walk.stages-sub": "about 15 minutes · go back to any passed",
+  /** The stages' pop-over at the end: its line, the name of its list, and the way to go again. */
+  "walk.stages-done-sub": "about 15 minutes · all passed",
+  "walk.stages-all": "The stages of the lesson, all passed",
+  "walk.stages-again":
+    "To go through a stage again, repeat the lesson from the lessons of its module.",
+  /** At the foot of the stages: the row that opens the grown-up's card in their place. */
+  "walk.adult-row": "How to help with this lesson · a 2-minute read",
   /** In the screen's line when a stage not open yet is pressed in the pop-over. */
   "walk.stage-shut": "The stage {stage} is not open yet",
   /** Beside a stage in the pop-over: about how long it takes. */
@@ -965,10 +974,14 @@ export const en = {
   "walk.empty-line": "First mark the words of the question: underline or circle them.",
   "walk.empty-tap-line":
     "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
+  "walk.empty-state-line": "First change the picture by taps, as the step asks.",
   "walk.kept": "Kept",
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",
   "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  /** The options of balances that are no thing, where the lesson gives no words: the widget's own. */
+  "walk.balance.same": "They weigh the same",
+  "walk.balance.untold": "It cannot be told",
   /** A step whose widget failed: the way on. */
   "walk.failed": "The cards didn’t load. Go on to the next step.",
   /** The buttons of the panel's foot. */
@@ -982,20 +995,22 @@ export const en = {
   "walk.choose": "Choose",
   /** The class's signals, under a Recognize done. */
   "walk.signals": "How to spot it: {title}",
-  /** The end of a lesson that goes by stages. */
+  /** The module's box of techniques, on the page of its lessons. */
   "walk.techniques": "Techniques",
+  /** After Techniques and its count, for assistive technology alone. */
+  "walk.techniques-of": "in the box of {module}",
   "walk.techniques-sub": "from the lesson {title}",
-  "walk.techniques-today": "from the lesson {title} · today",
+  "walk.techniques-none": "No techniques yet: each lesson passed puts its technique in the box.",
   /** Under the heading of the box: the module's title and how many techniques it holds. */
   "walk.techniques-count": plural({
     one: "{module} · {count} technique",
     other: "{module} · {count} techniques",
   }),
-  /** The mark of this lesson's technique, at the end and in the box. */
+  /** The mark of this lesson's technique at the end. */
   "walk.new": "new",
   "walk.in-box": "In your box of techniques",
   "walk.for-adult": "For the grown-up",
-  "walk.adult-sub": "{title} · for the one beside the child",
+  "walk.adult-sub": "{title} · a 2-minute read",
   "walk.adult.idea": "Today’s idea",
   "walk.adult.drawing": "How to draw it on paper",
   "walk.adult.spot": "How to spot such a task",

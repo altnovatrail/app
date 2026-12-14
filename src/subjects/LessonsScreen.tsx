@@ -6,7 +6,11 @@
 // begun with its step and a ring, a repeat of one passed counted passed, new —, the one Home's
 // tile shows marked "Next", none when every lesson is passed; a tap opens it in
 // the player, its open run or else a new run of it. The module's title comes from the manifest of
-// its current version, by the list of connected modules; while they come, the shapes of the rows.
+// its current version, by the list of connected modules. At the right of "Home", Techniques with how
+// many the box holds opens the module's box of techniques (`lessons-box`): the technique of each
+// lesson passed, from the catalog of that version, read with the rest of the page, so that the
+// count never changes under the eye; with no catalog to read, no Techniques. While they come, the
+// shapes of the rows and of Techniques.
 import {
   LessonState,
   type ListLessonsResponse,
@@ -21,6 +25,8 @@ import { Screen } from "../app/Screen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { TechniquesPop } from "../lesson/interactive/Done.tsx";
+import { boxOf } from "../lesson/interactive/walk.ts";
 import { type LessonOpen, useLessons } from "../lesson/LessonContext.tsx";
 import { passedOf } from "../lesson/passed.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -82,14 +88,28 @@ function LessonsScreen({
         api.module.listConnectedModules({ profileId }),
       ]);
       const ref = connected.modules.find((module) => module.moduleId === moduleId);
-      const card = await cardOf(views, ref ?? { moduleId, packageDigest: "" });
-      return { list, card };
+      const [card, techniques] = await Promise.all([
+        cardOf(views, ref ?? { moduleId, packageDigest: "" }),
+        // No catalog, or one that cannot be read: no box, and the page stands without it.
+        ref === undefined || ref.packageDigest === ""
+          ? undefined
+          : views.get(ref.packageDigest, "techniques").then(
+              (read) => read?.view,
+              () => undefined,
+            ),
+      ]);
+      return {
+        list,
+        card,
+        box: techniques === undefined ? undefined : boxOf(list.lessons, techniques),
+        digest: ref?.packageDigest,
+      };
     },
     [views, profileId, moduleId],
   );
   const state = useRequest(read);
   const title = words.text("lessons.screen");
-  const back = (
+  const home = (
     <button
       type="button"
       className="nt-link nt-icon-text nt-back-link"
@@ -98,6 +118,24 @@ function LessonsScreen({
       <Icon value="back" />
       {words.text("nav.home")}
     </button>
+  );
+  // Techniques stands while the page is read, as its shape, and then where the module has lessons.
+  const back = (
+    <div className="nt-lessons-top">
+      {home}
+      {state.status === "loading" ? (
+        <Sk width="8.5rem" height="2.25rem" radius="1.125rem" />
+      ) : state.status === "done" &&
+        state.value.box !== undefined &&
+        state.value.list.lessons.length > 0 ? (
+        <TechniquesPop
+          box={state.value.box}
+          module={state.value.card.title}
+          language={state.value.card.language}
+          digest={state.value.digest}
+        />
+      ) : null}
+    </div>
   );
   if (state.status === "failed") {
     return <ReadFailed failure={state.failure} onRetry={state.retry} home />;

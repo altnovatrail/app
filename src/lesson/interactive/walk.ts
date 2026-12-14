@@ -111,19 +111,84 @@ export function sameJson(a: unknown, b: unknown): boolean {
   );
 }
 
-/** What a step came to: right, with the words of its praise; or not yet, with its words. */
+/**
+ * What a step came to: right, with the words of its praise; not yet, with its words; or empty,
+ * nothing of the learner's yet, which counts no mistake, with the lesson's words where it has them.
+ */
 export type StepVerdict =
   | { readonly verdict: "right" }
-  | { readonly verdict: "not_yet"; readonly text: string; readonly trap: boolean };
+  | { readonly verdict: "not_yet"; readonly text: string; readonly trap: boolean }
+  | { readonly verdict: "empty"; readonly text?: string };
+
+/**
+ * The widget's state at a step, as the player saw it change: `now`, the state it reported last;
+ * `opened`, the state the step's view laid, where the player knows it; and `net`, the moves made
+ * since then that no undo took back. The protocol reports no state before the first change of a
+ * widget, so a step that starts on it learns the state its view laid only from a view laid again, a
+ * reset, or the undo of its last move.
+ */
+export interface Seen {
+  readonly now?: unknown;
+  readonly opened?: { readonly state: unknown };
+  readonly net: number;
+}
+
+/**
+ * A step's sight of the widget once it reports `state` by `event`: a view laid or a reset lays the
+ * step's view again; an undo takes a move back, and with none left the state is the view's; any
+ * other change is a move. `before`, the state the widget reported last, is the one the step
+ * started on where it has seen no change yet.
+ */
+export function seenAfter(
+  was: Seen | undefined,
+  event: { readonly [member: string]: unknown },
+  state: unknown,
+  before?: { readonly state: unknown },
+): Seen {
+  if (event.by === "walkthrough" || event.rewind === "reset") {
+    return { now: state, opened: { state }, net: 0 };
+  }
+  const from: Seen = was ?? (before === undefined ? { net: 0 } : { opened: before, net: 0 });
+  if (event.rewind === "undo") {
+    const net = Math.max(0, from.net - 1);
+    return net === 0 ? { now: state, opened: { state }, net } : { ...from, now: state, net };
+  }
+  return { ...from, now: state, net: from.net + 1 };
+}
 
 /**
  * A step that waits on a state, judged on the state the widget reported: right when it is the
- * step's as JSON; otherwise the words of the first wrong state equal to it, or `otherwise`.
+ * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
+ * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
+ * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`.
  */
-export function stateVerdict(check: open.ExpectedState, state: unknown): StepVerdict {
+export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdict {
+  if (!("now" in sight)) {
+    const laid = sight.opened?.state;
+    const wrong = check.wrong?.find((entry) => sameJson(entry.state, laid));
+    return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
+  }
+  const state = sight.now;
   if (sameJson(state, check.state)) return { verdict: "right" };
   const wrong = check.wrong?.find((entry) => sameJson(entry.state, state));
+  const untouched =
+    sight.opened === undefined ? sight.net === 0 : sameJson(state, sight.opened.state);
+  if (untouched) {
+    return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
+  }
   return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: false };
+}
+
+/**
+ * Whether a step that waits on a state is judged at each move of the learner's, with no Check: on
+ * Recognize, whose answer is one tap on a card. Any other waits for Check, as the learner may move
+ * the widget as often as the step needs.
+ */
+export function judgedAtMove(
+  step: open.WalkthroughStep | undefined,
+  stage: StageKey | undefined,
+): boolean {
+  return step?.state !== undefined && stage === "recognize";
 }
 
 /**
@@ -189,11 +254,126 @@ export function seedOf(text: string): string {
   return hash.toString();
 }
 
-/** The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs. */
+/**
+ * The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs, as cards
+ * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none —
+ * a number by its digits, as expr, sums and balance report a number card of the box chosen; else,
+ * where it names none, `option`, the one ID of the option tapped, as cells reports a piece of a
+ * task's options.
+ */
 export function chosenOf(state: unknown): readonly string[] {
-  if (typeof state !== "object" || state === null || !("chosen" in state)) return [];
-  const chosen = (state as { chosen: unknown }).chosen;
-  return Array.isArray(chosen) ? chosen.filter((id): id is string => typeof id === "string") : [];
+  if (typeof state !== "object" || state === null) return [];
+  const member = (key: string): unknown =>
+    Object.hasOwn(state, key) ? (state as Readonly<Record<string, unknown>>)[key] : undefined;
+  const chosen = member("chosen");
+  const ids =
+    typeof chosen === "string"
+      ? [chosen]
+      : typeof chosen === "number" && Number.isFinite(chosen)
+        ? [String(chosen)]
+        : Array.isArray(chosen)
+          ? chosen.filter((id): id is string => typeof id === "string")
+          : [];
+  if (ids.length > 0) return ids;
+  const option = member("option");
+  return typeof option === "string" ? [option] : [];
+}
+
+const LETTERS = "ABCDEFGHIJ";
+
+/** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */
+export type BalanceWord = "same" | "untold";
+
+/**
+ * The letter a flat panel of cells writes beside an option with no label: its ID in capitals where
+ * every option's ID is one letter or digit, as a task writes "a" to "e", else the letter of its
+ * place, from A — as the widget draws it, so that the guess reads as the panel does.
+ */
+function letterOf(options: readonly unknown[], at: number): string {
+  const ids = options.map((each) =>
+    typeof each === "object" && each !== null ? (each as { id?: unknown }).id : undefined,
+  );
+  const id = ids[at];
+  if (typeof id === "string" && ids.every((each) => typeof each === "string" && each.length === 1))
+    return id.toUpperCase();
+  return LETTERS[at] ?? String(at + 1);
+}
+
+/**
+ * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
+ * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
+ * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing of Pip's
+ * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
+ * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
+ * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
+ * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
+ * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
+ * name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene
+ * gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear";
+ * else the ID itself, the one name the scene gives a card or a thing.
+ */
+export function pickWords(
+  interactive: open.Interactive | undefined,
+  step: open.WalkthroughStep,
+  id: string,
+  told?: (word: BalanceWord) => string,
+): string {
+  const scene = interactive?.scenes[step.view.scene]?.scene;
+  if (typeof scene !== "object" || scene === null) return id;
+  const { options, sheet, box, words } = scene as {
+    readonly options?: unknown;
+    readonly sheet?: unknown;
+    readonly box?: unknown;
+    readonly words?: unknown;
+  };
+  const member = (of: unknown, key: string): unknown =>
+    typeof of === "object" && of !== null && Object.hasOwn(of, key)
+      ? (of as Readonly<Record<string, unknown>>)[key]
+      : undefined;
+  if (interactive?.kind === "solids" && Array.isArray(box)) {
+    const thing = box.find(
+      (each: unknown) =>
+        typeof each === "object" && each !== null && (each as { id?: unknown }).id === id,
+    ) as
+      | { readonly side?: unknown; readonly label?: unknown; readonly number?: unknown }
+      | undefined;
+    if (thing !== undefined) {
+      if (typeof thing.side === "string") {
+        if (typeof thing.label === "string") return thing.label;
+        const caption =
+          typeof words === "object" && words !== null && Object.hasOwn(words, thing.side)
+            ? (words as Readonly<Record<string, unknown>>)[thing.side]
+            : undefined;
+        return typeof caption === "string" ? caption : thing.side;
+      }
+      if (typeof thing.number === "number") return String(thing.number);
+      if (/^[a-z]$/.test(id)) return id.toUpperCase();
+    }
+  }
+  if (interactive?.kind === "expr" && Array.isArray(box)) {
+    // The state names an operation card by its text with a hyphen; the card writes a minus sign.
+    if (/^[+-]\d+$/.test(id) && box.includes(id)) return id.replace("-", "\u2212");
+    if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
+  }
+  if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
+    const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
+    if (typeof said === "string") return said;
+    if ((id === "same" || id === "untold") && told !== undefined) return told(id);
+    return id.replaceAll("-", " ");
+  }
+  if (Array.isArray(options)) {
+    const at = options.findIndex(
+      (each: unknown) =>
+        typeof each === "object" && each !== null && (each as { id?: unknown }).id === id,
+    );
+    const label = (options[at] as { label?: unknown } | undefined)?.label;
+    if (typeof label === "string") return label;
+    if (at >= 0 && interactive?.kind === "cells") return letterOf(options, at);
+  }
+  const thing = member(member(sheet, "holds"), id);
+  if (typeof thing !== "string") return id;
+  const name = member(member(member(sheet, "things"), thing), "name");
+  return typeof name === "string" ? name : thing.replaceAll("-", " ");
 }
 
 /** The colours of each stage's chip on the paper, its background and its text, as the mockup's. */
@@ -278,6 +458,14 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
 }
 
 /**
+ * Whether a step is a single choice, `pick: one` of its marks: canvas moves its one ring at each
+ * tap, and the step is judged at the tap, with no Check.
+ */
+export function picksAtTap(step: open.WalkthroughStep | undefined): boolean {
+  return step?.marks?.pick === "one";
+}
+
+/**
  * The words a step expects marked, which stay under the marker as the step moves on: those its
  * marks give the mark of a word. A word marked that the step does not expect goes with its stroke.
  */
@@ -285,42 +473,30 @@ export function wordsKept(step: open.WalkthroughStep): string[] {
   return (step.marks?.places ?? []).flatMap((mark) => (mark.mark === "mark" ? [mark.place] : []));
 }
 
-/** A technique of the box of techniques: the catalog's entry, the lesson it came from, and whether this lesson gave it. */
+/** A technique of a module's box of techniques: the catalog's entry, and the lesson it came from. */
 export interface BoxEntry {
   readonly id: string;
   readonly technique: open.Technique;
   /** The title of the lesson it came from. */
   readonly from: string;
-  readonly fresh: boolean;
 }
 
 /**
- * The box of techniques at the end of `lesson`: its own technique first, marked as given now, then
- * the technique of each other lesson `ListLessons` names passed, in its order, each once. A
- * technique a lesson passed before gave is no new one: it stands at that lesson's place. A
- * technique the package's catalog does not hold has no card, and is left out. A lesson passed that
- * the module's current version no longer lists, or that no longer suits the learner, is not in
- * `listed`, and its technique is not in the box.
+ * A module's box of techniques: the technique of each lesson `ListLessons` names passed, in its
+ * order, each once, at the first lesson that gave it. A technique the package's catalog does not
+ * hold has no card, and is left out. A lesson passed that the module's current version no longer
+ * lists, or that no longer suits the learner, is not in `listed`, and its technique is not in the box.
  */
 export function boxOf(
-  lesson: open.Lesson,
-  id: string | undefined,
   listed: readonly ModuleLesson[],
   catalog: open.Techniques | undefined,
 ): BoxEntry[] {
   const box: BoxEntry[] = [];
-  const add = (technique: string, from: string, fresh: boolean) => {
-    const entry = catalog?.techniques[technique];
-    if (entry === undefined || box.some((each) => each.id === technique)) return;
-    box.push({ id: technique, technique: entry, from, fresh });
-  };
-  const passed = listed.filter(
-    (each) => passedOf(each) && each.lesson !== id && each.technique !== "",
-  );
-  const own = lesson.technique;
-  if (own !== undefined && !passed.some((each) => each.technique === own)) {
-    add(own, lesson.title, true);
+  for (const each of listed) {
+    if (!passedOf(each) || each.technique === "") continue;
+    const entry = catalog?.techniques[each.technique];
+    if (entry === undefined || box.some((had) => had.id === each.technique)) continue;
+    box.push({ id: each.technique, technique: entry, from: each.title });
   }
-  for (const each of passed) add(each.technique, each.title, false);
   return box;
 }
