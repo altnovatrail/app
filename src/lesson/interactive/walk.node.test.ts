@@ -239,6 +239,21 @@ describe("a step judged on the device", () => {
     expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
     // A scene with no options, as a line of beads, or none at all.
     expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
+    // A number card of Pip's box of a line, by its number; a bead, by its ID.
+    const line = (things: unknown): open.Interactive => ({
+      ...laid({ line: { things } }),
+      kind: "line",
+    });
+    expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "n12")).toBe("12");
+    expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "red")).toBe("red");
+    expect(pickWords(line({ n12: { card: 12 } }), riddle, "toString")).toBe("toString");
+    expect(pickWords(line(null), riddle, "n12")).toBe("n12");
+    const named = line({
+      untold: { words: "It cannot be told" },
+      eva: { picture: "girl", name: "Eva" },
+    });
+    expect(pickWords(named, riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
     // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
     // cell or none, by its ID.

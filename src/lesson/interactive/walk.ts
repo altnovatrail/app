@@ -306,6 +306,8 @@ function letterOf(options: readonly unknown[], at: number): string {
  * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
  * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
  * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
+ * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
+ * words of "It cannot be told", else a picture's name;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
  * name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene
@@ -354,6 +356,13 @@ export function pickWords(
     // The state names an operation card by its text with a hyphen; the card writes a minus sign.
     if (/^[+-]\d+$/.test(id) && box.includes(id)) return id.replace("-", "\u2212");
     if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
+  }
+  if (interactive?.kind === "line") {
+    const thing = member(member(member(scene, "line"), "things"), id);
+    const card = member(thing, "card");
+    if (typeof card === "number") return String(card);
+    const said = member(thing, "words") ?? member(thing, "name");
+    if (typeof said === "string") return said;
   }
   if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
