@@ -472,6 +472,27 @@ describe("a step judged on the device", () => {
     expect(pickWords(ofKind({ ...table, box: ["otto"] }, "cards"), riddle, "otto")).toBe("otto");
     // A number of Pip's box of dots, which the state chooses as a number, by its digits.
     expect(pickWords(ofKind({ points: {}, box: [4, 6, 8] }, "dots"), riddle, "6")).toBe("6");
+    // A clock to choose of a dial: its label where the scene gives one, else the time it shows; an
+    // ID the dial lacks by itself.
+    const dial = ofKind(
+      {
+        dial: {
+          face: "numbers",
+          clocks: [
+            { id: "R", time: "10:00", label: "R" },
+            { id: "s", time: "12:00" },
+          ],
+          rows: [["R"], ["s"]],
+        },
+      },
+      "cycle",
+    );
+    expect(pickWords(dial, riddle, "s")).toBe("12:00");
+    expect(pickWords(dial, riddle, "R")).toBe("R");
+    expect(pickWords(dial, riddle, "q")).toBe("q");
+    expect(
+      pickWords(ofKind({ dial: { clocks: [{ id: "s", time: "12:00" }] } }, "cards"), riddle, "s"),
+    ).toBe("s");
   });
 });
 

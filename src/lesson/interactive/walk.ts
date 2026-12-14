@@ -357,10 +357,11 @@ function letterOf(options: readonly unknown[], at: number): string {
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
  * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
  * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
- * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; or, of
- * a cell of a sheet of cells, the name the scene gives the thing it holds, as a child's, else the
- * thing's ID, its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives
- * a card or a thing.
+ * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
+ * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the
+ * panel writes nothing beside a clock with no label; or, of a cell of a sheet of cells, the name
+ * the scene gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as
+ * "teddy bear"; else the ID itself, the one name the scene gives a card or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -430,6 +431,14 @@ export function pickWords(
       if (typeof name === "string") return name;
     }
     return id.replaceAll("-", " ");
+  }
+  if (interactive?.kind === "cycle") {
+    const clocks = member(member(scene, "dial"), "clocks");
+    const clock = Array.isArray(clocks)
+      ? clocks.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const said = member(clock, "label") ?? member(clock, "time");
+    if (typeof said === "string") return said;
   }
   if (Array.isArray(options)) {
     const at = options.findIndex(
