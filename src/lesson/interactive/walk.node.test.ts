@@ -272,6 +272,30 @@ describe("a step judged on the device", () => {
         "a",
       ),
     ).toBe("Piece A");
+    // A thing of Pip's box of solids, as its cell writes it: a side's label, else the scene's
+    // caption of the side, else the side; a card's number; a picture's one-letter ID in capitals;
+    // any other ID, or a thing the box lacks, by its ID.
+    const box = (things: unknown, kind = "solids") => ({
+      ...laid({ building: { rows: [[1]] }, box: things, words: { back: "From behind" } }),
+      kind,
+    });
+    const things = [
+      { id: "a", shows: [1] },
+      { id: "pip", shows: [1] },
+      { id: "s", side: "front", label: "In front" },
+      { id: "f", side: "back" },
+      { id: "r", side: "right" },
+      { id: "n", number: 4 },
+    ];
+    expect(pickWords(box(things), riddle, "a")).toBe("A");
+    expect(pickWords(box(things), riddle, "s")).toBe("In front");
+    expect(pickWords(box(things), riddle, "f")).toBe("From behind");
+    expect(pickWords(box(things), riddle, "r")).toBe("right");
+    expect(pickWords(box(things), riddle, "n")).toBe("4");
+    expect(pickWords(box(things), riddle, "pip")).toBe("pip");
+    expect(pickWords(box(things), riddle, "b")).toBe("b");
+    expect(pickWords(box(things, "line"), riddle, "a")).toBe("a");
+    expect(pickWords(box(null), riddle, "a")).toBe("a");
   });
 });
 

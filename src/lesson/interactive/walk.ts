@@ -296,7 +296,9 @@ function letterOf(options: readonly unknown[], at: number): string {
 /**
  * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
  * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
- * an option on a sheet of cells, the letter its panel writes beside it, as "B"; or, of a cell of a
+ * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing of Pip's
+ * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
+ * the side; a card's number; a picture's one-letter ID in capitals —; or, of a cell of a
  * sheet of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID,
  * its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
  * thing.
@@ -308,7 +310,32 @@ export function pickWords(
 ): string {
   const scene = interactive?.scenes[step.view.scene]?.scene;
   if (typeof scene !== "object" || scene === null) return id;
-  const { options, sheet } = scene as { readonly options?: unknown; readonly sheet?: unknown };
+  const { options, sheet, box, words } = scene as {
+    readonly options?: unknown;
+    readonly sheet?: unknown;
+    readonly box?: unknown;
+    readonly words?: unknown;
+  };
+  if (interactive?.kind === "solids" && Array.isArray(box)) {
+    const thing = box.find(
+      (each: unknown) =>
+        typeof each === "object" && each !== null && (each as { id?: unknown }).id === id,
+    ) as
+      | { readonly side?: unknown; readonly label?: unknown; readonly number?: unknown }
+      | undefined;
+    if (thing !== undefined) {
+      if (typeof thing.side === "string") {
+        if (typeof thing.label === "string") return thing.label;
+        const caption =
+          typeof words === "object" && words !== null && Object.hasOwn(words, thing.side)
+            ? (words as Readonly<Record<string, unknown>>)[thing.side]
+            : undefined;
+        return typeof caption === "string" ? caption : thing.side;
+      }
+      if (typeof thing.number === "number") return String(thing.number);
+      if (/^[a-z]$/.test(id)) return id.toUpperCase();
+    }
+  }
   if (Array.isArray(options)) {
     const at = options.findIndex(
       (each: unknown) =>
