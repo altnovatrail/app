@@ -355,9 +355,12 @@ function letterOf(options: readonly unknown[], at: number): string {
  * words of "It cannot be told", else a picture's name;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
- * name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene
- * gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear";
- * else the ID itself, the one name the scene gives a card or a thing.
+ * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
+ * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
+ * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; or, of
+ * a cell of a sheet of cells, the name the scene gives the thing it holds, as a child's, else the
+ * thing's ID, its hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives
+ * a card or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -413,6 +416,19 @@ export function pickWords(
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
     if (typeof said === "string") return said;
     if ((id === "same" || id === "untold") && told !== undefined) return told(id);
+    return id.replaceAll("-", " ");
+  }
+  if (interactive?.kind === "logic" && Array.isArray(box) && box.includes(id)) {
+    const said = member(words, id);
+    if (typeof said === "string") return said;
+    for (const group of [member(scene, "who"), member(scene, "what")]) {
+      if (!Array.isArray(group)) continue;
+      const name = member(
+        group.find((each: unknown) => member(each, "id") === id),
+        "name",
+      );
+      if (typeof name === "string") return name;
+    }
     return id.replaceAll("-", " ");
   }
   if (Array.isArray(options)) {

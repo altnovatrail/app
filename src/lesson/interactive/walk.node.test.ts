@@ -439,6 +439,39 @@ describe("a step judged on the device", () => {
     expect(pickWords(machine(cards), riddle, "-5")).toBe("-5");
     expect(pickWords(machine(cards, "sums"), riddle, "-3")).toBe("-3");
     expect(pickWords(machine(null), riddle, "7")).toBe("7");
+    // An item of Pip's box of logic, as its cell writes it: words of an option, a child's name, a
+    // thing's name; a thing drawn as its picture alone, or a card of a number, by its ID, its
+    // hyphens spaces; an ID the box lacks by itself.
+    const ofKind = (scene: object, kind = "logic") => ({ ...laid(scene), kind });
+    const table = {
+      who: [
+        { id: "nia", name: "Nia" },
+        { id: "otto", name: "Otto" },
+      ],
+      what: [
+        { id: "cat", picture: "cat" },
+        { id: "yo-yo", picture: "yo-yo" },
+        { id: "kite", picture: "kite", name: "Red kite" },
+      ],
+      words: { untold: "It cannot be told", none: "No toy" },
+    };
+    const names = ofKind({ ...table, box: ["nia", "otto"] });
+    expect(pickWords(names, riddle, "otto")).toBe("Otto");
+    expect(pickWords(names, riddle, "suri")).toBe("suri");
+    const toys = ofKind({ ...table, box: ["cat", "yo-yo", "kite", "untold", "none"] });
+    expect(pickWords(toys, riddle, "kite")).toBe("Red kite");
+    expect(pickWords(toys, riddle, "yo-yo")).toBe("yo yo");
+    expect(pickWords(toys, riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(toys, riddle, "none")).toBe("No toy");
+    const row = ofKind({
+      who: [{ id: "mae", name: "Mae" }],
+      what: { row: { picture: "house", count: 4 } },
+      box: ["3", "4"],
+    });
+    expect(pickWords(row, riddle, "3")).toBe("3");
+    expect(pickWords(ofKind({ ...table, box: ["otto"] }, "cards"), riddle, "otto")).toBe("otto");
+    // A number of Pip's box of dots, which the state chooses as a number, by its digits.
+    expect(pickWords(ofKind({ points: {}, box: [4, 6, 8] }, "dots"), riddle, "6")).toBe("6");
   });
 });
 
