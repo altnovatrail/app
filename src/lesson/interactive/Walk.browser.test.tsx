@@ -432,10 +432,11 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
-    // The segment's first step: the widget told no state yet, nothing of the learner's.
+    // The segment's first step: the widget told no state yet, nothing of the learner's, and the
+    // step's words for the state its view laid are unknown with it: its instruction says them.
     await userEvent.click(await primary("Check"));
     expect(await panel().findByText("The sheet is empty")).toBeVisible();
-    expect(panel().getByText("First change the picture by taps, as the step asks.")).toBeVisible();
+    expect(panel().getByText("Tap each creature with horns.")).toHaveAttribute("lang", "en");
     // A move takes the verdict off, and is judged only at Check.
     told(["A"], "learner", { version: 1 });
     await waitFor(() => expect(panel().queryByText("The sheet is empty")).toBeNull());
@@ -461,6 +462,26 @@ describe("a lesson that goes by stages", () => {
     told(["B"], "learner", { version: 6 });
     expect(await primary("Check")).toHaveAttribute("aria-disabled", "false");
     expect(panel().queryByText("Correct")).toBeNull();
+  });
+
+  it("says the words for the state the view laid once the widget told it, app's own where a step has none", async () => {
+    const plain: open.Lesson = structuredClone(STATE);
+    Reflect.deleteProperty(
+      plain.segments[0]?.interactive?.walkthrough.steps[1] ?? {},
+      "instruction",
+    );
+    await renderWalk({ kept: 1, lesson: plain, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(
+      panel().getByText("First change the picture by taps, as the step asks."),
+    ).not.toHaveAttribute("lang");
+    told([], "walkthrough");
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Start with A: has it horns?")).toBeVisible();
   });
 
   it("takes a hint's showing off the widget once its step is right, not before", async () => {
@@ -649,9 +670,11 @@ const STATE: open.Lesson = structuredClone(SIGNS);
     marks?: unknown;
     state?: unknown;
     hint?: unknown;
+    instruction?: string;
   };
   Reflect.deleteProperty(notice, "marks");
   notice.hint = { handle: "highlight", arguments: { parts: ["A"] } };
+  notice.instruction = "Tap each creature with horns.";
   notice.state = {
     state: { chosen: ["A", "B"] },
     wrong: [{ state: { chosen: [] }, text: "Start with A: has it horns?" }],

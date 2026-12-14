@@ -223,14 +223,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
   const seen = useRef<Partial<Record<number, Seen>>>({});
-  /** The state the widget reported last, by its version, with the element and the widget it came from. */
+  /**
+   * The state the widget that stands reported last, by its version, with the element it came from;
+   * none since another widget came. The element keeps a widget given anew in a new object running,
+   * so it is the widget the element hosts, not the object given, that tells the state.
+   */
   const lastTold = useRef<
-    | {
-        readonly from: EventTarget | null;
-        readonly widget: Widget | undefined;
-        readonly version: number;
-        readonly state: unknown;
-      }
+    | { readonly from: EventTarget | null; readonly version: number; readonly state: unknown }
     | undefined
   >(undefined);
   const stop: Stop | undefined = stops[at];
@@ -539,10 +538,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       // No change seen on this step: the widget stands as the step began, on the state told last.
       const last = lastTold.current;
       const start =
-        last !== undefined && last.from === sheet.current && last.widget === sheet.current?.widget
+        last !== undefined && last.from === sheet.current
           ? { opened: { state: last.state }, net: 0 }
           : { net: 0 };
-      const verdict = stateVerdict(step.state, seen.current[at] ?? start);
+      const sight = seen.current[at] ?? start;
+      const told = stateVerdict(step.state, sight);
+      // A widget tells no state before its first change: on a segment's first step, untouched, the
+      // state its view laid is unknown, and so are the lesson's words for it; the step's
+      // instruction says what to change.
+      const verdict =
+        told.verdict === "empty" &&
+        told.text === undefined &&
+        sight.opened === undefined &&
+        step.instruction !== undefined
+          ? { verdict: "empty" as const, text: step.instruction }
+          : told;
       const line = words.text("walk.empty-state-line");
       change(at, (was) => judged(was, verdict, step.praise, line));
       return;
@@ -611,16 +621,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       // The state told just before this one, from the same widget, is the one the step began on
       // where this is the first change the step sees.
       const from = event.target;
-      const element = from as CanvasElement | null;
       const last = lastTold.current;
       const before =
-        last !== undefined &&
-        last.from === from &&
-        last.widget === element?.widget &&
-        last.version === version - 1
+        last !== undefined && last.from === from && last.version === version - 1
           ? { state: last.state }
           : undefined;
-      lastTold.current = { from, widget: element?.widget, version, state: told };
+      lastTold.current = { from, version, state: told };
       const sight = seenAfter(seen.current[place], made, told, before);
       seen.current[place] = sight;
       if (now === undefined || made.by !== "learner") return;
@@ -745,6 +751,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [onSheet]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
+  // Another widget, or none, on the paper: the state the last one told is not the new one's. A
+  // widget is told from another by its segment, bundle and seed, not by the object that gives it.
+  const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the widget that stands changes with it.
+  useEffect(() => {
+    lastTold.current = undefined;
+  }, [standing]);
   const done = phase === "end";
   const passed = done ? stages.length : stageAt(stages, reached);
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
