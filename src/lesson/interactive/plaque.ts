@@ -75,17 +75,29 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
 /**
  * Scrolls the sheet so that the widget's panel, where its taps and Pip's box are, ends a gap above
  * a plaque in the middle that covers its foot — as on a phone, where a verdict grows the plaque over
- * a line of copies —, as far as the panel's top stays at or below the top of the element's rail of
- * tools, under the consumer's bar. A panel the sheet has scrolled wholly under the plaque is left
- * there: that is the child's own scroll.
+ * a line of copies —, or, with the plaque beside the column, above the foot of the sheet's viewport
+ * — as on an iPad, where a step's panel taller than the room under the paper would keep the line
+ * under it, where the widget says a refusal, out of sight —, as far as the panel's top stays at or
+ * below the top of the element's rail of tools, under the consumer's bar. Beside the column it
+ * answers only `panelChanged`, the panel laid or changed in height, never the plaque's words: a
+ * plaque there covers nothing, and a verdict must not scroll away the statement the child scrolled
+ * up to read. A panel the sheet has scrolled wholly under the plaque or past the viewport's foot is
+ * left there: that is the child's own scroll.
  */
-export function clearPanel(plaque: HTMLElement, sheet: Element | null): void {
-  if (plaque.dataset.at !== "middle") return;
+export function clearPanel(
+  plaque: HTMLElement,
+  sheet: Element | null,
+  panelChanged: boolean,
+): void {
+  const middle = plaque.dataset.at === "middle";
+  if (!middle && !panelChanged) return;
   const root = sheet?.shadowRoot;
   const panel = root?.querySelector(".widget-panel")?.getBoundingClientRect();
   const viewport = root?.querySelector(".viewport");
   if (panel === undefined || panel.height === 0 || !(viewport instanceof HTMLElement)) return;
-  const foot = plaque.offsetTop;
+  const foot = middle
+    ? plaque.offsetTop
+    : Math.min(viewport.getBoundingClientRect().bottom, document.documentElement.clientHeight);
   const over = panel.bottom + GAP - foot;
   if (over <= 0 || panel.top >= foot) return;
   // The rail sticks under the consumer's bar; the bar of buttons in it stands in its middle.

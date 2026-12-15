@@ -725,7 +725,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // panel or the plaque itself change — the element tells of none but the paper's place, and
   // placing it at once as it resizes would resize it again within the observer's own round. A change
   // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
-  // the plaque; a scroll, the window or a zoom does not.
+  // the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
+  // scroll, the window or a zoom does not.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
@@ -736,21 +737,26 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const root = element?.shadowRoot;
     let frame = 0;
     let resized = false;
+    let panelResized = false;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
+    const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
     const again = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (plaque.current !== null) {
           placePlaque(plaque.current, sheet.current);
-          if (resized) clearPanel(plaque.current, sheet.current);
+          if (resized) clearPanel(plaque.current, sheet.current, panelResized);
         }
         resized = false;
+        panelResized = false;
       });
     };
     const observer = new ResizeObserver((entries) => {
       const parts = [panel, plaque.current].filter((part) => part instanceof Element);
       if (heightChanged(entries, parts, seen)) resized = true;
+      if (panel instanceof Element && heightChanged(entries, [panel], seenPanel))
+        panelResized = true;
       again();
     });
     for (const part of [panel, root?.querySelector(".tracing-frame"), plaque.current]) {

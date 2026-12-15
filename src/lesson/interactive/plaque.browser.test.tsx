@@ -3,7 +3,8 @@
 // the window's foot while it clears them, else beside them in the room the sheet leaves at its
 // start, or in the middle still where that room is too narrow —; and the lesson's screen on an iPad
 // held upright, its sheet across the whole width and the plaque no taller than what it says; and how
-// `clearPanel` scrolls the sheet so that the widget's panel clears a plaque in the middle.
+// `clearPanel` scrolls the sheet so that the widget's panel clears a plaque in the middle, or the
+// window's foot beside the column.
 import "@altnovatrail/canvas";
 import "../../theme/theme.css";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -160,7 +161,7 @@ describe("the tutor's plaque of a lesson's step", () => {
   });
 });
 
-describe("the widget's panel under a plaque in the middle", () => {
+describe("the widget's panel under a plaque in the middle, or at the window's foot", () => {
   it("scrolls up to end 12 above a plaque that a verdict grows over its foot", async () => {
     await page.viewport(390, 844);
     const plaque = plaqueOf(0);
@@ -173,13 +174,13 @@ describe("the widget's panel under a plaque in the middle", () => {
       h: plaque.offsetTop - 16 - 243,
     });
     placePlaque(plaque, host);
-    clearPanel(plaque, host);
+    clearPanel(plaque, host, false);
     expect(plaque.dataset.at).toBe("middle");
     expect(viewport.scrollTop).toBe(0);
     plaque.remove();
     const grown = plaqueOf(100);
     placePlaque(grown, host);
-    clearPanel(grown, host);
+    clearPanel(grown, host, false);
     expect(grown.dataset.at).toBe("middle");
     expect(viewport.scrollTop).toBeGreaterThan(0);
     const panel = host.shadowRoot?.querySelector(".widget-panel")?.getBoundingClientRect();
@@ -191,7 +192,7 @@ describe("the widget's panel under a plaque in the middle", () => {
     const { host, viewport } = scrollingSheet({ x: 88, y: 150, w: 290, h: 700 });
     const plaque = plaqueOf(100);
     placePlaque(plaque, host);
-    clearPanel(plaque, host);
+    clearPanel(plaque, host, false);
     expect(viewport.scrollTop).toBe(150 - 68);
   });
 
@@ -200,18 +201,48 @@ describe("the widget's panel under a plaque in the middle", () => {
     const { host, viewport } = scrollingSheet({ x: 88, y: 760, w: 290, h: 324 });
     const plaque = plaqueOf(100);
     placePlaque(plaque, host);
-    clearPanel(plaque, host);
+    clearPanel(plaque, host, false);
     expect(viewport.scrollTop).toBe(0);
   });
 
-  it("scrolls nothing beside the column", async () => {
+  it("scrolls nothing beside the column while the panel ends 12 above the window's foot", async () => {
     await page.viewport(1194, 834);
-    const { host, viewport } = scrollingSheet({ x: 540, y: 236, w: 630, h: 580 });
+    const { host, viewport } = scrollingSheet({ x: 540, y: 236, w: 630, h: 834 - 12 - 236 });
     const plaque = plaqueOf(160);
     placePlaque(plaque, host);
     expect(plaque.dataset.at).toBe("side");
-    clearPanel(plaque, host);
+    clearPanel(plaque, host, true);
     expect(viewport.scrollTop).toBe(0);
+  });
+
+  it("beside the column, scrolls a panel laid taller than the room under the paper up to end 12 above the window's foot, and not for the plaque's words", async () => {
+    await page.viewport(1194, 834);
+    const { host, viewport } = scrollingSheet({ x: 540, y: 236, w: 630, h: 700 });
+    const plaque = plaqueOf(160);
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("side");
+    clearPanel(plaque, host, false);
+    expect(viewport.scrollTop).toBe(0);
+    clearPanel(plaque, host, true);
+    const panel = host.shadowRoot?.querySelector(".widget-panel")?.getBoundingClientRect();
+    expect(Math.round(panel?.bottom ?? 0)).toBe(834 - 12);
+  });
+
+  it("beside the column, keeps the panel's top at the rail's, and leaves a panel scrolled past the window's foot", async () => {
+    await page.viewport(1194, 834);
+    const tall = scrollingSheet({ x: 540, y: 236, w: 630, h: 1000 });
+    const plaque = plaqueOf(160);
+    placePlaque(plaque, tall.host);
+    expect(plaque.dataset.at).toBe("side");
+    clearPanel(plaque, tall.host, true);
+    expect(tall.viewport.scrollTop).toBe(236 - 68);
+    document.body.replaceChildren();
+    const below = scrollingSheet({ x: 540, y: 900, w: 630, h: 300 });
+    const again = plaqueOf(160);
+    placePlaque(again, below.host);
+    expect(again.dataset.at).toBe("side");
+    clearPanel(again, below.host, true);
+    expect(below.viewport.scrollTop).toBe(0);
   });
 });
 
