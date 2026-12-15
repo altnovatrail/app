@@ -317,9 +317,12 @@ export function offersUnsure(scene: unknown): boolean {
 /**
  * The guess a riddle keeps after a move of the learner: the card chosen, or the number written into
  * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
- * where both are there, the one the move made, so the last guess counts. A move of anything else
- * keeps the guess before it while the state still holds it. A move that chooses names its guess,
- * where the state holds it, as cards chosen many at a time are held in their order, not the tap's.
+ * where both are there, the one the move made, so the last guess counts. On a line of gears whose
+ * goal asks the way of one gear, `goal.gears.way`, the guess is the way marked on that gear, named
+ * as the panel of ways names its part, `way-<way>`; a way marked on another gear is no guess. A
+ * move of anything else keeps the guess before it while the state still holds it. A move that
+ * chooses names its guess, where the state holds it, as cards chosen many at a time are held in
+ * their order, not the tap's.
  * "Not sure yet" by app's button is in no state: it holds until a move chooses or writes a guess, a
  * card let go or another move too, as the widget may still show what was chosen before it.
  */
@@ -344,6 +347,12 @@ export function guessOf(
   const value = typeof asked === "string" ? member(member(state, "values"), asked) : undefined;
   const written = typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
   const unsure = before === UNSURE && !offersUnsure(scene) ? before : undefined;
+  const gear = member(member(member(scene, "goal"), "gears"), "way");
+  if (typeof gear === "number") {
+    const way = member(member(state, "turns"), String(gear));
+    const marked = typeof way === "string" ? `way-${way}` : undefined;
+    return member(member(move, "turn"), "at") === gear ? (marked ?? unsure) : (unsure ?? marked);
+  }
   if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
     return written ?? unsure ?? chosen;
   const choose = member(move, "choose");
@@ -359,8 +368,14 @@ export function guessOf(
 
 const LETTERS = "ABCDEFGHIJ";
 
-/** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */
-export type BalanceWord = "same" | "untold";
+/**
+ * A word the interface says of a pick: an option of balances that is no thing, "They weigh the
+ * same" and "It cannot be told", or a way of a line of gears.
+ */
+export type PickWord = "same" | "untold" | "clockwise" | "anticlockwise" | "still";
+
+/** The ways of a line of gears, as its panel of ways names a part of each, `way-<way>`. */
+const GEAR_WAYS = ["clockwise", "anticlockwise", "still"] as const;
 
 /**
  * The letter a flat panel of cells writes beside an option with no label: its ID in capitals where
@@ -385,7 +400,8 @@ function letterOf(options: readonly unknown[], at: number): string {
  * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
  * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
  * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
- * words of "It cannot be told", else a picture's name;
+ * words of "It cannot be told", else a picture's name; of a way of the panel under a line of gears,
+ * as a riddle of gears keeps its guess, the interface's words of the way, as the widget labels it;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
  * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
@@ -403,7 +419,7 @@ export function pickWords(
   interactive: open.Interactive | undefined,
   step: open.WalkthroughStep,
   id: string,
-  told?: (word: BalanceWord) => string,
+  told?: (word: PickWord) => string,
 ): string {
   const scene = interactive?.scenes[step.view.scene]?.scene;
   if (typeof scene !== "object" || scene === null) return id;
@@ -443,6 +459,9 @@ export function pickWords(
     if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
   }
   if (interactive?.kind === "line") {
+    const way = GEAR_WAYS.find((each) => id === `way-${each}`);
+    if (way !== undefined && member(member(scene, "line"), "gears") != null && told !== undefined)
+      return told(way);
     const thing = member(member(member(scene, "line"), "things"), id);
     const card = member(thing, "card");
     if (typeof card === "number") return String(card);

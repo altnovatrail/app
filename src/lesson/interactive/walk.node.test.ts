@@ -335,6 +335,59 @@ describe("a step judged on the device", () => {
     expect(guessOf({ chosen: ["C"] }, { choose: "C" }, undefined, undefined)).toBe("C");
   });
 
+  it("keeps a riddle's guess of gears from the way marked on the gear its goal asks", () => {
+    // The riddle of alternation: seven gears, gear 1 clockwise; which way does gear 7 turn?
+    const riddle = {
+      line: { places: 7, gears: { driver: 1, way: "clockwise" } },
+      goal: { gears: { way: 7 } },
+    };
+    const turns = (marked: Record<string, string>) => ({ posts: [], turns: marked });
+    const turn = (at: number, way: string) => ({ turn: { at, way } });
+    // A way marked on gear 7 is the guess, named as the panel names the way's part.
+    expect(guessOf(turns({ "7": "clockwise" }), turn(7, "clockwise"), riddle, undefined)).toBe(
+      "way-clockwise",
+    );
+    // Marked again, the new way.
+    expect(guessOf(turns({ "7": "still" }), turn(7, "still"), riddle, "way-clockwise")).toBe(
+      "way-still",
+    );
+    // A way marked on another gear is no guess: the one on gear 7 stays, else there is none.
+    expect(
+      guessOf(
+        turns({ "3": "clockwise", "7": "anticlockwise" }),
+        turn(3, "clockwise"),
+        riddle,
+        "way-anticlockwise",
+      ),
+    ).toBe("way-anticlockwise");
+    expect(
+      guessOf(turns({ "3": "clockwise" }), turn(3, "clockwise"), riddle, undefined),
+    ).toBeUndefined();
+    // Every way taken back, as the widget starts again: no guess.
+    expect(guessOf(turns({}), undefined, riddle, "way-clockwise")).toBeUndefined();
+    // "Not sure yet" holds through a mark on another gear, and gives way to a mark on gear 7.
+    expect(
+      guessOf(
+        turns({ "7": "clockwise", "2": "anticlockwise" }),
+        turn(2, "anticlockwise"),
+        riddle,
+        UNSURE,
+      ),
+    ).toBe(UNSURE);
+    expect(guessOf(turns({ "7": "anticlockwise" }), turn(7, "anticlockwise"), riddle, UNSURE)).toBe(
+      "way-anticlockwise",
+    );
+    // A goal that asks which gears turn like one is no riddle of a way: nothing is guessed from it.
+    expect(
+      guessOf(
+        turns({ "3": "clockwise" }),
+        turn(3, "clockwise"),
+        { goal: { gears: { like: 1 } } },
+        undefined,
+      ),
+    ).toBeUndefined();
+  });
+
   it("holds 'Not sure yet' of app's button until a move chooses or writes a guess", () => {
     const riddle = { goal: { weight: [{ thing: "heart" }] } };
     const state = (chosen: number | null, values: Record<string, number>) => ({ chosen, values });
@@ -405,6 +458,19 @@ describe("a step judged on the device", () => {
       eva: { picture: "girl", name: "Eva" },
     });
     expect(pickWords(named, riddle, "untold")).toBe("It cannot be told");
+    // A way of the panel under a line of gears, in the interface's words of the way, as the widget
+    // labels it; on a line with no gears, or with no words to say it by, the ID.
+    const gears: open.Interactive = {
+      ...laid({ line: { places: 7, gears: { driver: 1, way: "clockwise" } } }),
+      kind: "line",
+    };
+    const say = (word: string) => `<${word}>`;
+    expect(pickWords(gears, riddle, "way-anticlockwise", say)).toBe("<anticlockwise>");
+    expect(pickWords(gears, riddle, "way-still", say)).toBe("<still>");
+    expect(pickWords(gears, riddle, "way-clockwise", say)).toBe("<clockwise>");
+    expect(pickWords(gears, riddle, "way-back", say)).toBe("way-back");
+    expect(pickWords(gears, riddle, "way-still")).toBe("way-still");
+    expect(pickWords(line({}), riddle, "way-still", say)).toBe("way-still");
     expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
     // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty

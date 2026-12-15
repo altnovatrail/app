@@ -51,7 +51,6 @@ import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.t
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
-  type BalanceWord,
   CHIPS,
   forkPick,
   guesses,
@@ -62,6 +61,7 @@ import {
   offersUnsure,
   openingStop,
   optionsInRow,
+  type PickWord,
   picksAtTap,
   pickWords,
   type Seen,
@@ -168,11 +168,17 @@ const ROLE_KEYS = {
   record: "walk.role.record",
 } as const satisfies Record<NonNullable<open.WalkthroughStep["role"]>, Key>;
 
-/** The words of the options of balances that are no thing, where the lesson gives none. */
-const BALANCE_KEYS = {
+/**
+ * The words of the options of balances that are no thing, where the lesson gives none, and of the
+ * ways of a line of gears, as the widget labels them.
+ */
+const PICK_WORD_KEYS = {
   same: "walk.balance.same",
   untold: "walk.balance.untold",
-} as const satisfies Record<BalanceWord, string>;
+  clockwise: "walk.gears.clockwise",
+  anticlockwise: "walk.gears.anticlockwise",
+  still: "walk.gears.still",
+} as const satisfies Record<PickWord, string>;
 
 type Phase = "walk" | "end";
 
@@ -682,7 +688,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     title: "walk.kept",
                     text: words.text("walk.kept-line", {
                       pick: pickWords(interactive, now, pick, (word) =>
-                        words.text(BALANCE_KEYS[word]),
+                        words.text(PICK_WORD_KEYS[word]),
                       ),
                     }),
                     lesson: false,
