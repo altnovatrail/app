@@ -388,6 +388,44 @@ describe("a step judged on the device", () => {
     ).toBeUndefined();
   });
 
+  it("keeps a riddle's guess of a square to fill from the thing on its question mark", () => {
+    // The riddle of rows and columns: a star, a circle and a heart once in each row and column, the
+    // "?" on B2.
+    const riddle = {
+      sheet: { rows: 3, cols: 3, holds: { A1: "star" }, asked: "B2" },
+      view: "flat",
+      operations: { fill: { box: ["star", "circle", "heart"] }, candidates: {} },
+      goal: { latin: {} },
+    };
+    const filled = (fills: Record<string, string>) => ({
+      marks: {},
+      filled: fills,
+      candidates_at: null,
+    });
+    const fill = (at: string, thing: string) => ({ fill: { at, thing } });
+    // A thing on the "?" is the guess, by its ID.
+    expect(guessOf(filled({ B2: "heart" }), fill("B2", "heart"), riddle, undefined)).toBe("heart");
+    // Another thing on the "?" changes it.
+    expect(guessOf(filled({ B2: "star" }), fill("B2", "star"), riddle, "heart")).toBe("star");
+    // A fill of another cell is the child's own work: the guess stays, else there is none.
+    expect(
+      guessOf(filled({ B2: "star", A2: "circle" }), fill("A2", "circle"), riddle, "star"),
+    ).toBe("star");
+    expect(
+      guessOf(filled({ A2: "circle" }), fill("A2", "circle"), riddle, undefined),
+    ).toBeUndefined();
+    // Candidates shown are no guess either.
+    expect(guessOf(filled({ B2: "star" }), { candidates: { cell: "C3" } }, riddle, "star")).toBe(
+      "star",
+    );
+    // "Not sure yet" holds through a fill of another cell, and gives way to a fill of the "?".
+    expect(guessOf(filled({ A2: "circle" }), fill("A2", "circle"), riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(filled({ B2: "circle" }), fill("B2", "circle"), riddle, UNSURE)).toBe("circle");
+    // A sheet that asks a cell with no operation fill keeps the guess of what is chosen.
+    const asked = { sheet: { rows: 1, cols: 2, asked: "A1" }, operations: { choose: {} } };
+    expect(guessOf({ chosen: "A2" }, { choose: "A2" }, asked, undefined)).toBe("A2");
+  });
+
   it("holds 'Not sure yet' of app's button until a move chooses or writes a guess", () => {
     const riddle = { goal: { weight: [{ thing: "heart" }] } };
     const state = (chosen: number | null, values: Record<string, number>) => ({ chosen, values });
@@ -518,6 +556,13 @@ describe("a step judged on the device", () => {
     expect(pickWords(sheet, riddle, "toString")).toBe("toString");
     expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
     expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
+    // A thing of a sheet of cells by its own ID, as a riddle of a square to fill keeps the thing
+    // on its "?": by its name, else its ID; of another kind, or no thing of the sheet, by the ID.
+    const square = (kind: string) => ({ ...sheet, kind });
+    expect(pickWords(square("cells"), riddle, "teddy-bear")).toBe("teddy bear");
+    expect(pickWords(square("cells"), riddle, "lena")).toBe("Lena");
+    expect(pickWords(square("cells"), riddle, "star")).toBe("star");
+    expect(pickWords(square("cards"), riddle, "lena")).toBe("lena");
     // An option on a sheet of cells with no label, by the letter its panel writes: its ID in
     // capitals where every ID is one character, else the letter of its place.
     const pieces = (ids: readonly unknown[], kind = "cells") => ({

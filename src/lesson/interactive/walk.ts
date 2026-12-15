@@ -319,10 +319,12 @@ export function offersUnsure(scene: unknown): boolean {
  * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
  * where both are there, the one the move made, so the last guess counts. On a line of gears whose
  * goal asks the way of one gear, `goal.gears.way`, the guess is the way marked on that gear, named
- * as the panel of ways names its part, `way-<way>`; a way marked on another gear is no guess. A
- * move of anything else keeps the guess before it while the state still holds it. A move that
- * chooses names its guess, where the state holds it, as cards chosen many at a time are held in
- * their order, not the tap's.
+ * as the panel of ways names its part, `way-<way>`; a way marked on another gear is no guess. On
+ * a square of cells to fill, whose sheet asks one cell, `sheet.asked`, the guess is the thing the
+ * state fills that cell with, by its ID, `filled[asked]`; a fill of another cell is the child's
+ * own work and no guess. A move of anything else keeps the guess before it while the state still
+ * holds it. A move that chooses names its guess, where the state holds it, as cards chosen many at
+ * a time are held in their order, not the tap's.
  * "Not sure yet" by app's button is in no state: it holds until a move chooses or writes a guess, a
  * card let go or another move too, as the widget may still show what was chosen before it.
  */
@@ -352,6 +354,12 @@ export function guessOf(
     const way = member(member(state, "turns"), String(gear));
     const marked = typeof way === "string" ? `way-${way}` : undefined;
     return member(member(move, "turn"), "at") === gear ? (marked ?? unsure) : (unsure ?? marked);
+  }
+  const blank = member(member(scene, "sheet"), "asked");
+  if (typeof blank === "string" && member(member(scene, "operations"), "fill") !== undefined) {
+    const thing = member(member(state, "filled"), blank);
+    const put = typeof thing === "string" ? thing : undefined;
+    return member(member(move, "fill"), "at") === blank ? (put ?? unsure) : (unsure ?? put);
   }
   if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
     return written ?? unsure ?? chosen;
@@ -415,8 +423,9 @@ function letterOf(options: readonly unknown[], at: number): string {
  * which the scene gives beside the short one its pill writes; of an option of rows of things, the
  * label of its pill, which the scene gives under its rows, as "More cups"; or, of a cell of a sheet
  * of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID, its
- * hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
- * thing.
+ * hyphens spaces, as "teddy bear", and so of a thing of the sheet by its own ID, as a riddle of a
+ * square to fill keeps the thing on its "?"; else the ID itself, the one name the scene gives a card
+ * or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -525,8 +534,14 @@ export function pickWords(
     if (typeof label === "string") return label;
     if (at >= 0 && interactive?.kind === "cells") return letterOf(options, at);
   }
-  const thing = member(member(sheet, "holds"), id);
-  if (typeof thing !== "string") return id;
+  const held = member(member(sheet, "holds"), id);
+  const thing =
+    typeof held === "string"
+      ? held
+      : interactive?.kind === "cells" && member(member(sheet, "things"), id) !== undefined
+        ? id
+        : undefined;
+  if (thing === undefined) return id;
   const name = member(member(member(sheet, "things"), thing), "name");
   return typeof name === "string" ? name : thing.replaceAll("-", " ");
 }
