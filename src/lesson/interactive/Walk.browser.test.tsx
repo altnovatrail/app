@@ -535,6 +535,48 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
   });
 
+  it("offers 'Not sure yet' on a Riddle whose scene has none, a guess of nothing", async () => {
+    await renderWalk({ lesson: SURE, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const unsure = await panel().findByRole("button", { name: "Not sure yet" });
+    expect(panel().getByRole("group", { name: "Or" })).toContainElement(unsure);
+    expect(unsure).toHaveAttribute("aria-pressed", "false");
+    expect(await primary("Next")).toBeDisabled();
+    told(["C"]);
+    expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    await userEvent.click(unsure);
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(unsure).toHaveAttribute("aria-pressed", "true");
+    expect(unsure).toHaveAttribute("data-tone", "neutral");
+    expect(await primary("Next")).toBeEnabled();
+    // The card still shown let go: nothing was chosen, and "Not sure yet" stands.
+    told([], "learner", { version: 2, move: { choose: "C" } });
+    expect(panel().getByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    // A card chosen is the guess now.
+    told(["B"], "learner", { version: 3, move: { choose: "B" } });
+    expect(await panel().findByText(/^You chose B\./)).toBeVisible();
+    expect(unsure).toHaveAttribute("aria-pressed", "false");
+    // Pressed twice, it stays pressed, as a fork's choice does.
+    await userEvent.click(unsure);
+    await userEvent.click(unsure);
+    expect(unsure).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
+  });
+
+  it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
+    await renderWalk({ files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    expect(await primary("Next")).toBeDisabled();
+    expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
+    told(["unsure"]);
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(await primary("Next")).toBeEnabled();
+  });
+
   it("keeps a guess of a number card by its digits, and lets the learner on", async () => {
     await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -660,6 +702,13 @@ const BASKET: open.Lesson = structuredClone(SIGNS);
   riddle.options.unshift({ id: "a", label: "Basket A" });
 }
 
+/** The lesson on signs, its Riddle's scene with no option of its own: app's button says "Not sure yet". */
+const SURE: open.Lesson = structuredClone(SIGNS);
+{
+  const riddle = SURE.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
+  Reflect.deleteProperty(riddle, "options");
+}
+
 /**
  * The lesson on signs, its step Notice one that expects the widget's state: A and B chosen, its hint
  * a highlight of A.
@@ -689,9 +738,18 @@ const STATE: open.Lesson = structuredClone(SIGNS);
 function told(
   chosen: readonly string[],
   by: "learner" | "host" | "walkthrough" = "learner",
-  { version = 1, rewind }: { readonly version?: number; readonly rewind?: "undo" | "reset" } = {},
+  {
+    version = 1,
+    rewind,
+    move,
+  }: {
+    readonly version?: number;
+    readonly rewind?: "undo" | "reset";
+    readonly move?: unknown;
+  } = {},
 ) {
-  const event = rewind === undefined ? { by } : { by, rewind };
+  const event =
+    rewind === undefined ? { by, ...(move === undefined ? {} : { move }) } : { by, rewind };
   canvas()?.dispatchEvent(
     new CustomEvent("widgetstate", { detail: { version, state: { chosen }, event } }),
   );

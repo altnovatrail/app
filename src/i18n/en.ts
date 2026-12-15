@@ -993,6 +993,9 @@ export const en = {
   "walk.home": "Back to Home",
   /** The name of a step's options in the panel. */
   "walk.choose": "Choose",
+  /** The name of a guess's one choice of app's own, beside the widget's options. */
+  "walk.or": "Or",
+  "walk.unsure": "Not sure yet",
   /** The class's signals, under a Recognize done. */
   "walk.signals": "How to spot it: {title}",
   /** The module's box of techniques, on the page of its lessons. */

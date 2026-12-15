@@ -717,6 +717,8 @@ export const ru = {
   "walk.to-box": "Положить в шкатулку",
   "walk.home": "На главную",
   "walk.choose": "Выбор",
+  "walk.or": "Или",
+  "walk.unsure": "Пока не знаю",
   "walk.signals": "Как узнать: {title}",
   "walk.techniques": "Приёмы",
   "walk.techniques-sub": "из урока «{title}»",

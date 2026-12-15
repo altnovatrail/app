@@ -54,10 +54,12 @@ import {
   type BalanceWord,
   CHIPS,
   forkPick,
+  guesses,
   guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
+  offersUnsure,
   openingStop,
   optionsInRow,
   picksAtTap,
@@ -72,6 +74,7 @@ import {
   stateVerdict,
   stepOf,
   stopsOf,
+  UNSURE,
   widgetWaits,
   wordsKept,
 } from "./walk.ts";
@@ -164,9 +167,6 @@ const ROLE_KEYS = {
   conclude: "walk.role.conclude",
   record: "walk.role.record",
 } as const satisfies Record<NonNullable<open.WalkthroughStep["role"]>, Key>;
-
-/** The guess that is no card: the widget's option "Not sure yet". */
-const UNSURE = "unsure";
 
 /** The words of the options of balances that are no thing, where the lesson gives none. */
 const BALANCE_KEYS = {
@@ -589,6 +589,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     sheet.current?.showHint({ handle: call.handle, arguments: args }).catch(() => {});
   }, [step, at, change, segmentKind]);
 
+  /** What a guess of "Not sure yet" is told. */
+  const fine = useMemo<Verdict>(
+    () => ({ kind: "keep", title: "walk.fine", text: words.text("walk.fine-line"), lesson: false }),
+    [words],
+  );
+
+  /**
+   * "Not sure yet" by app's button: the guess chooses nothing, whatever the widget shows. It stays
+   * pressed, as a fork's choice does, until a tap on the widget chooses a guess: let go, it would
+   * leave a card the widget still holds with no guess.
+   */
+  const pickUnsure = useCallback(() => {
+    change(at, (was) => ({ ...was, pick: UNSURE, verdict: fine }));
+  }, [at, change, fine]);
+
   const pickOption = useCallback(
     (option: number) => {
       const fork = step?.fork;
@@ -659,12 +674,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             pick,
             verdict:
               pick === UNSURE
-                ? {
-                    kind: "keep",
-                    title: "walk.fine",
-                    text: words.text("walk.fine-line"),
-                    lesson: false,
-                  }
+                ? fine
                 : {
                     kind: "keep",
                     title: "walk.kept",
@@ -679,7 +689,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         });
       }
     },
-    [change, words, lesson],
+    [change, words, lesson, fine],
   );
 
   const onWidgetFail = useCallback((_: WidgetFailEvent) => {
@@ -925,13 +935,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The primary button: Check while marks wait, else on — once the step is done.
   const waiting = phase === "walk" && stop?.kind === "step" && step !== undefined && !down;
   const stepDone =
-    !waiting ||
-    step === undefined ||
-    state.right ||
-    (step.marks === undefined &&
-      step.state === undefined &&
-      step.fork === undefined &&
-      state.pick !== undefined);
+    !waiting || step === undefined || state.right || (guesses(step) && state.pick !== undefined);
   // A single choice is judged at its tap, and Next waits for its right: no Check, but where the
   // sheet could not judge the tap yet, which no other tap on the same ring would send again. So is
   // Recognize's tap on a card; any other state waits for Check.
@@ -953,6 +957,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const primaryOff =
     pending || (checking ? (step?.marks !== undefined ? paper?.stop !== at : !laid) : !stepDone);
   const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
+  // "Not sure yet" on every guess once its widget is laid, so that a riddle is never passed unseen,
+  // but where the scene offers it as an option of its own.
+  const mayBeUnsure =
+    waiting &&
+    laid &&
+    step !== undefined &&
+    guesses(step) &&
+    !offersUnsure(
+      stop?.kind === "step"
+        ? lesson.segments[stop.segment - 1]?.interactive?.scenes[step.view.scene]?.scene
+        : undefined,
+    );
   const role = step?.role;
 
   return (
@@ -1082,6 +1098,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     </button>
                   );
                 })}
+              </fieldset>
+            ) : null}
+            {mayBeUnsure ? (
+              <fieldset className="nt-walk-choices">
+                <legend>{words.text("walk.or")}</legend>
+                <button
+                  type="button"
+                  className="nt-walk-choice"
+                  aria-pressed={state.pick === UNSURE}
+                  data-tone={state.pick === UNSURE ? "neutral" : undefined}
+                  onClick={pickUnsure}
+                >
+                  {words.text("walk.unsure")}
+                </button>
               </fieldset>
             ) : null}
           </>

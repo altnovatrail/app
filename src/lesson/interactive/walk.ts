@@ -291,11 +291,36 @@ export function chosenOf(state: unknown): readonly string[] {
   return typeof option === "string" ? [option] : [];
 }
 
+/** The guess that chooses nothing: "Not sure yet". */
+export const UNSURE = "unsure";
+
+/**
+ * Whether a scene offers "Not sure yet" as an option of its own, `{ id: "unsure" }`, as a scene of
+ * cards may: a pick of it is the same guess as app's button, which is then left out so that nothing
+ * is offered twice. An option of balances is a bare ID, a thing's, which this is not.
+ */
+export function offersUnsure(scene: unknown): boolean {
+  const options =
+    typeof scene === "object" && scene !== null && Object.hasOwn(scene, "options")
+      ? (scene as { readonly options?: unknown }).options
+      : undefined;
+  return (
+    Array.isArray(options) &&
+    options.some(
+      (each: unknown) =>
+        typeof each === "object" && each !== null && (each as { id?: unknown }).id === UNSURE,
+    )
+  );
+}
+
 /**
  * The guess a riddle keeps after a move of the learner: the card chosen, or the number written into
  * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
  * where both are there, the one the move made, so the last guess counts. A move of anything else
- * keeps the guess before it while the state still holds it.
+ * keeps the guess before it while the state still holds it. A move that chooses names its guess,
+ * where the state holds it, as cards chosen many at a time are held in their order, not the tap's.
+ * "Not sure yet" by app's button is in no state: it holds until a move chooses or writes a guess, a
+ * card let go or another move too, as the widget may still show what was chosen before it.
  */
 export function guessOf(
   state: unknown,
@@ -307,7 +332,8 @@ export function guessOf(
     typeof of === "object" && of !== null && Object.hasOwn(of, key)
       ? (of as Readonly<Record<string, unknown>>)[key]
       : undefined;
-  const [chosen] = chosenOf(state);
+  const held = chosenOf(state);
+  const [chosen] = held;
   const weight = member(member(scene, "goal"), "weight");
   const count = Array.isArray(weight) ? member(weight[0], "count") : undefined;
   const asked =
@@ -316,9 +342,15 @@ export function guessOf(
       : undefined;
   const value = typeof asked === "string" ? member(member(state, "values"), asked) : undefined;
   const written = typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+  const unsure = before === UNSURE && !offersUnsure(scene) ? before : undefined;
   if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
-    return written ?? chosen;
-  if (member(move, "choose") !== undefined) return chosen ?? written;
+    return written ?? unsure ?? chosen;
+  const choose = member(move, "choose");
+  if (choose !== undefined) {
+    const named = typeof choose === "string" || typeof choose === "number" ? String(choose) : "";
+    return held.includes(named) ? named : (unsure ?? chosen ?? written);
+  }
+  if (unsure !== undefined) return unsure;
   return before !== undefined && (before === chosen || before === written)
     ? before
     : (chosen ?? written);
@@ -535,7 +567,15 @@ export function openingStop(
  * every pointer over the panel is then the widget's.
  */
 export function widgetWaits(step: open.WalkthroughStep): boolean {
-  return step.state !== undefined || (step.marks === undefined && step.fork === undefined);
+  return step.state !== undefined || guesses(step);
+}
+
+/**
+ * Whether a step is a guess with no score, as a riddle's: it expects no marks, state or fork, and
+ * goes on once a guess is kept — a tap on the widget, or "Not sure yet".
+ */
+export function guesses(step: open.WalkthroughStep): boolean {
+  return step.marks === undefined && step.state === undefined && step.fork === undefined;
 }
 
 /**

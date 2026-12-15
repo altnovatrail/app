@@ -12,10 +12,12 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  guesses,
   guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
+  offersUnsure,
   openingStop,
   optionsInRow,
   picksAtTap,
@@ -29,6 +31,7 @@ import {
   stateVerdict,
   stepOf,
   stopsOf,
+  UNSURE,
   walks,
   widgetWaits,
   wordsKept,
@@ -301,6 +304,45 @@ describe("a step judged on the device", () => {
       ),
     ).toBeUndefined();
     expect(guessOf({ chosen: ["C"] }, { choose: "C" }, undefined, undefined)).toBe("C");
+  });
+
+  it("holds 'Not sure yet' of app's button until a move chooses or writes a guess", () => {
+    const riddle = { goal: { weight: [{ thing: "heart" }] } };
+    const state = (chosen: number | null, values: Record<string, number>) => ({ chosen, values });
+    // The card chosen before it, still shown, or a move that is no guess, leaves it standing.
+    expect(guessOf(state(6, {}), undefined, riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(state(6, {}), { swap: { shape: "star", number: 2 } }, riddle, UNSURE)).toBe(
+      UNSURE,
+    );
+    // A card let go, or the heart's number taken back, chooses nothing.
+    expect(guessOf(state(null, { heart: 4 }), { choose: 6 }, riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(state(6, {}), { swap: { shape: "heart", number: 4 } }, riddle, UNSURE)).toBe(
+      UNSURE,
+    );
+    // A card chosen, or a number written into the thing asked, is the guess now.
+    expect(guessOf(state(2, {}), { choose: 2 }, riddle, UNSURE)).toBe("2");
+    expect(
+      guessOf(state(6, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, riddle, UNSURE),
+    ).toBe("4");
+    // Of cards chosen many at a time, the one the move chose, though the one before is still held.
+    expect(guessOf({ chosen: ["C", "D"] }, { choose: "D" }, undefined, UNSURE)).toBe("D");
+    expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, UNSURE)).toBe(UNSURE);
+    expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, "D")).toBe("C");
+    // Where the scene offers it as an option, the state holds it as any other.
+    const cards = { options: [{ id: "unsure", label: "Not sure yet" }] };
+    expect(guessOf({ chosen: [] }, { choose: "unsure" }, cards, UNSURE)).toBeUndefined();
+    expect(guessOf({ chosen: ["unsure"] }, { choose: "unsure" }, cards, undefined)).toBe(UNSURE);
+  });
+
+  it("tells a scene that offers 'Not sure yet' as an option of its own", () => {
+    expect(offersUnsure(interactive(0).scenes.riddle?.scene)).toBe(true);
+    expect(offersUnsure({ options: [{ id: "a" }, { id: "unsure", label: "?" }] })).toBe(true);
+    // An option of balances is a thing's ID, never "Not sure yet".
+    expect(offersUnsure({ options: ["same", "unsure"] })).toBe(false);
+    expect(offersUnsure({ options: [{ id: "a" }, "untold"] })).toBe(false);
+    expect(offersUnsure({ options: "unsure" })).toBe(false);
+    expect(offersUnsure(interactive(0).scenes.key?.scene)).toBe(false);
+    expect(offersUnsure(undefined)).toBe(false);
   });
 
   it("says a guess in the words of its option, else by its ID", () => {
@@ -614,6 +656,21 @@ describe("where a lesson opens", () => {
       false,
       false,
       true,
+      false,
+      false,
+    ]);
+  });
+
+  it("tells a guess, a step that expects no marks, state or fork", () => {
+    const steps = SIGNS.segments.flatMap((segment) => segment.interactive?.walkthrough.steps ?? []);
+    expect(steps.map(guesses)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
       false,
       false,
     ]);
