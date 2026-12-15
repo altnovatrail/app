@@ -117,6 +117,35 @@ describe("a step judged on the device", () => {
     });
   });
 
+  it("says a wrong state is the step's trap at not yet, and never while the sheet is empty", () => {
+    const check: open.ExpectedState = {
+      state: { chosen: ["B"] },
+      wrong: [
+        { state: { chosen: ["A"] }, text: "A has a hat.", trap: true },
+        { state: { chosen: ["C"] }, text: "C has no horns." },
+      ],
+      otherwise: "Look again.",
+    };
+    const moved = (now: unknown) => ({ now, opened: { state: { chosen: [] } }, net: 1 });
+    expect(stateVerdict(check, moved({ chosen: ["A"] }))).toEqual({
+      verdict: "not_yet",
+      text: "A has a hat.",
+      trap: true,
+    });
+    expect(stateVerdict(check, moved({ chosen: ["C"] }))).toMatchObject({ trap: false });
+    expect(stateVerdict(check, moved({ chosen: ["D"] }))).toMatchObject({ trap: false });
+    // The trap's state laid by the step's view counts no mistake: its words, and no trap.
+    const laid = { state: { chosen: ["A"] } };
+    expect(stateVerdict(check, { opened: laid, net: 0 })).toEqual({
+      verdict: "empty",
+      text: "A has a hat.",
+    });
+    expect(stateVerdict(check, { now: laid.state, opened: laid, net: 2 })).toEqual({
+      verdict: "empty",
+      text: "A has a hat.",
+    });
+  });
+
   it("finds the sheet empty while the state is the one the step's view laid", () => {
     const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
     const opened = { state: { chosen: [] } };

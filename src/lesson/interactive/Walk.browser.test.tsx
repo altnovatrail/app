@@ -290,6 +290,80 @@ describe("a lesson that goes by stages", () => {
     expect(putIn).toHaveAttribute("aria-disabled", "false");
   });
 
+  it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
+    // Fork's step of marks: the wrong mark's trap.
+    await renderWalk({ kept: 5, lesson: TRAPS, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const marks = await judged({
+      verdict: "not_yet",
+      text: "D has stripes, not spots.",
+      trap: false,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().queryByText("Trap")).toBeNull();
+    marks.mockReturnValue({
+      verdict: "not_yet",
+      text: "C has spots — but does it have two eyes? One sign is not enough.",
+      trap: true,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    expect(panel().queryByText(/^Step \d of \d$/)).toBeNull();
+    expect(document.querySelector(".nt-walk-step-bars")).toBeNull();
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().queryByText("Trap")).toBeNull();
+  });
+
+  it("lights the chip at a fork's option that is a trap, and the pick still counts for nothing", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: TRAPS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const putIn = await primary("Put it in the box");
+    await userEvent.click(choices.getByRole("button", { name: "It has stripes, so it’s a Bip" }));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    expect(
+      panel().getByText("The purple not-Bip has stripes too. What else do Bips have?"),
+    ).toBeVisible();
+    expect(document.querySelector(".nt-walk-step-bars")).toBeNull();
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    // Another wrong option is no trap, and the right one puts the chip out.
+    await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    await userEvent.click(choices.getByRole("button", { name: "It has stripes, so it’s a Bip" }));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    await userEvent.click(
+      choices.getByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
+    );
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    expect(putIn).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("lights the chip at Check on a wrong state that is a trap, and not while the sheet is empty", async () => {
+    await renderWalk({ kept: 1, lesson: STATE_TRAP, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    // The state the view laid is a trap's entry: its words, and no trap, as nothing is a mistake yet.
+    told([], "walkthrough");
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(panel().getByText("Start with A: has it horns?")).toBeVisible();
+    expect(panel().getByText("Notice")).toBeVisible();
+    told(["B"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("B alone? A has horns too.")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
+    expect(panel().queryByText("Notice")).toBeNull();
+    // A move takes the verdict, and its trap, off until Check.
+    told(["A", "B"], "learner", { version: 3 });
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    expect(panel().getByText("Notice")).toBeVisible();
+  });
+
   it("ends as any lesson where api ended the run otherwise than passed", async () => {
     const { asked, endedRuns } = await renderWalk({
       ended: [2, 3, 4, 5],
@@ -614,17 +688,19 @@ describe("a lesson that goes by stages", () => {
     expect(await primary("Next")).toBeEnabled();
   });
 
-  it("lets go Recognize's verdict where the card tapped is let go", async () => {
-    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+  it("lets go Recognize's verdict, and its trap, where the card tapped is let go", async () => {
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], lesson: TRAPS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
     told([], "walkthrough");
     told(["th0"]);
     expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
     told([]);
     await waitFor(() => expect(panel().queryByText("Not yet")).toBeNull());
     expect(panel().queryByText("The sheet is empty")).toBeNull();
+    expect(panel().queryByText("Trap")).toBeNull();
   });
 
   it("opens a stage from the pop-over afresh, with none of its marks of the way before", async () => {
@@ -752,6 +828,37 @@ const STATE: open.Lesson = structuredClone(SIGNS);
     wrong: [{ state: { chosen: [] }, text: "Start with A: has it horns?" }],
     otherwise: "Choose every creature with horns.",
   };
+}
+
+/** The lesson on signs, a step of its Key waiting on a state whose wrong ones are traps. */
+const STATE_TRAP: open.Lesson = structuredClone(STATE);
+{
+  const notice = STATE_TRAP.segments[0]?.interactive?.walkthrough.steps[1] as {
+    state: open.ExpectedState;
+  };
+  notice.state = {
+    ...notice.state,
+    wrong: [
+      { state: { chosen: [] }, text: "Start with A: has it horns?", trap: true },
+      { state: { chosen: ["B"] }, text: "B alone? A has horns too.", trap: true },
+    ],
+  };
+}
+
+/** The lesson on signs, a wrong reason of its Box and a wrong card of Recognize traps, as its Fork's card C is. */
+const TRAPS: open.Lesson = structuredClone(SIGNS);
+{
+  const why = TRAPS.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+    fork: { options: { trap?: boolean }[] };
+  };
+  const stripes = why.fork.options[2];
+  if (stripes !== undefined) stripes.trap = true;
+  const recognize = TRAPS.segments
+    .flatMap((segment) => segment.interactive?.walkthrough.steps ?? [])
+    .find((step) => step.stage === "recognize")?.state?.wrong?.[0] as
+    | { trap?: boolean }
+    | undefined;
+  if (recognize !== undefined) recognize.trap = true;
 }
 
 /**

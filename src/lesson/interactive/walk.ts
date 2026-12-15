@@ -160,7 +160,8 @@ export function seenAfter(
  * A step that waits on a state, judged on the state the widget reported: right when it is the
  * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
  * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
- * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`.
+ * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`,
+ * and whether that entry is the step's trap: an untouched step counts no mistake, so it has none.
  */
 export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdict {
   if (!("now" in sight)) {
@@ -176,7 +177,7 @@ export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdic
   if (untouched) {
     return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
   }
-  return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: false };
+  return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: wrong?.trap === true };
 }
 
 /**

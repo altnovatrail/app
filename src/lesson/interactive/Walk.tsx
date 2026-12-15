@@ -103,7 +103,7 @@ interface Verdict {
 interface StepState {
   readonly verdict?: Verdict;
   readonly right: boolean;
-  /** The wrong mark fell into the step's trap: its chip says so. */
+  /** The wrong mark, state or option picked last is the step's trap: its chip says so. */
   readonly trap: boolean;
   readonly hinted: boolean;
   /** A fork's options picked, and the words of the last. */
@@ -617,10 +617,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         // in any order and an option's words can say only what it is, not that it was the last.
         const said =
           picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
+        // A trap's pick lights the chip alone: the fork still counts it for nothing.
         return {
           ...was,
           picked: picked.picked,
           right: picked.done,
+          trap: chosen?.trap === true,
           ...(said === undefined ? {} : { said }),
           ...(chosen?.move === undefined ? {} : { option }),
         };
@@ -656,7 +658,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           if (verdict.verdict !== "empty") return judged(was, verdict, now.praise, "");
           // The card let go: nothing is chosen, and nothing is judged.
           const { verdict: _, ...rest } = was;
-          return { ...rest, right: false };
+          return { ...rest, right: false, trap: false };
         });
       } else if (widgetWaits(now)) {
         const interactive =
@@ -1013,7 +1015,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         plaque={{ ref: plaque }}
         kit={{ voicing: { language } }}
         above={
-          phase === "walk" && role !== undefined && stage !== undefined ? (
+          phase !== "walk" ? undefined : role !== undefined && stage !== undefined ? (
             <div className="nt-walk-step">
               <span>{words.text("walk.step", { n: at - stage.first + 1, total: stageSteps })}</span>
               <span className="nt-walk-step-bars" aria-hidden="true">
@@ -1029,6 +1031,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               </span>
               <span className="nt-walk-role" data-trap={state.trap}>
                 {words.text(state.trap ? "walk.trap" : ROLE_KEYS[role])}
+              </span>
+            </div>
+          ) : state.trap ? (
+            // A step with no role, as a fork's or the box's, has no row of steps: the trap's chip
+            // stands alone.
+            <div className="nt-walk-step">
+              <span className="nt-walk-role" data-trap={true}>
+                {words.text("walk.trap")}
               </span>
             </div>
           ) : undefined
