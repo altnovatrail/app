@@ -290,6 +290,80 @@ describe("a lesson that goes by stages", () => {
     expect(putIn).toHaveAttribute("aria-disabled", "false");
   });
 
+  it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
+    // Fork's step of marks: the wrong mark's trap.
+    await renderWalk({ kept: 5, lesson: TRAPS, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const marks = await judged({
+      verdict: "not_yet",
+      text: "D has stripes, not spots.",
+      trap: false,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().queryByText("Trap")).toBeNull();
+    marks.mockReturnValue({
+      verdict: "not_yet",
+      text: "C has spots — but does it have two eyes? One sign is not enough.",
+      trap: true,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    expect(panel().queryByText(/^Step \d of \d$/)).toBeNull();
+    expect(document.querySelector(".nt-walk-step-bars")).toBeNull();
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().queryByText("Trap")).toBeNull();
+  });
+
+  it("lights the chip at a fork's option that is a trap, and the pick still counts for nothing", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: TRAPS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const putIn = await primary("Put it in the box");
+    await userEvent.click(choices.getByRole("button", { name: "It has stripes, so it’s a Bip" }));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    expect(
+      panel().getByText("The purple not-Bip has stripes too. What else do Bips have?"),
+    ).toBeVisible();
+    expect(document.querySelector(".nt-walk-step-bars")).toBeNull();
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    // Another wrong option is no trap, and the right one puts the chip out.
+    await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    await userEvent.click(choices.getByRole("button", { name: "It has stripes, so it’s a Bip" }));
+    expect(await panel().findByText("Trap")).toBeVisible();
+    await userEvent.click(
+      choices.getByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
+    );
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    expect(putIn).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("lights the chip at Check on a wrong state that is a trap, and not while the sheet is empty", async () => {
+    await renderWalk({ kept: 1, lesson: STATE_TRAP, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    // The state the view laid is a trap's entry: its words, and no trap, as nothing is a mistake yet.
+    told([], "walkthrough");
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(panel().getByText("Start with A: has it horns?")).toBeVisible();
+    expect(panel().getByText("Notice")).toBeVisible();
+    told(["B"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("B alone? A has horns too.")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
+    expect(panel().queryByText("Notice")).toBeNull();
+    // A move takes the verdict, and its trap, off until Check.
+    told(["A", "B"], "learner", { version: 3 });
+    await waitFor(() => expect(panel().queryByText("Trap")).toBeNull());
+    expect(panel().getByText("Notice")).toBeVisible();
+  });
+
   it("ends as any lesson where api ended the run otherwise than passed", async () => {
     const { asked, endedRuns } = await renderWalk({
       ended: [2, 3, 4, 5],
@@ -427,6 +501,29 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
   });
 
+  it("tells the canvas who takes the pointers before it gives the widget, whose init says it", async () => {
+    const element = customElements.get("novatrail-canvas")?.prototype as unknown as {
+      widgetActive: boolean;
+      widget: unknown;
+    };
+    const active = vi.spyOn(element, "widgetActive", "set");
+    const given = vi.spyOn(element, "widget", "set");
+    try {
+      await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
+      await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+      const waits = active.mock.calls.findIndex(([value]) => value === true);
+      const comes = given.mock.calls.findIndex(([value]) => value !== undefined);
+      expect(waits).toBeGreaterThanOrEqual(0);
+      expect(comes).toBeGreaterThanOrEqual(0);
+      expect(active.mock.invocationCallOrder[waits]).toBeLessThan(
+        given.mock.invocationCallOrder[comes] as number,
+      );
+    } finally {
+      active.mockRestore();
+      given.mockRestore();
+    }
+  });
+
   it("judges a state at Check, the sheet empty while it is the one the step's view laid", async () => {
     await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -535,6 +632,48 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
   });
 
+  it("offers 'Not sure yet' on a Riddle whose scene has none, a guess of nothing", async () => {
+    await renderWalk({ lesson: SURE, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const unsure = await panel().findByRole("button", { name: "Not sure yet" });
+    expect(panel().getByRole("group", { name: "Or" })).toContainElement(unsure);
+    expect(unsure).toHaveAttribute("aria-pressed", "false");
+    expect(await primary("Next")).toBeDisabled();
+    told(["C"]);
+    expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    await userEvent.click(unsure);
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(unsure).toHaveAttribute("aria-pressed", "true");
+    expect(unsure).toHaveAttribute("data-tone", "neutral");
+    expect(await primary("Next")).toBeEnabled();
+    // The card still shown let go: nothing was chosen, and "Not sure yet" stands.
+    told([], "learner", { version: 2, move: { choose: "C" } });
+    expect(panel().getByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    // A card chosen is the guess now.
+    told(["B"], "learner", { version: 3, move: { choose: "B" } });
+    expect(await panel().findByText(/^You chose B\./)).toBeVisible();
+    expect(unsure).toHaveAttribute("aria-pressed", "false");
+    // Pressed twice, it stays pressed, as a fork's choice does.
+    await userEvent.click(unsure);
+    await userEvent.click(unsure);
+    expect(unsure).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
+  });
+
+  it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
+    await renderWalk({ files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    expect(await primary("Next")).toBeDisabled();
+    expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
+    told(["unsure"]);
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(await primary("Next")).toBeEnabled();
+  });
+
   it("keeps a guess of a number card by its digits, and lets the learner on", async () => {
     await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -549,17 +688,19 @@ describe("a lesson that goes by stages", () => {
     expect(await primary("Next")).toBeEnabled();
   });
 
-  it("lets go Recognize's verdict where the card tapped is let go", async () => {
-    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+  it("lets go Recognize's verdict, and its trap, where the card tapped is let go", async () => {
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], lesson: TRAPS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
     told([], "walkthrough");
     told(["th0"]);
     expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
     told([]);
     await waitFor(() => expect(panel().queryByText("Not yet")).toBeNull());
     expect(panel().queryByText("The sheet is empty")).toBeNull();
+    expect(panel().queryByText("Trap")).toBeNull();
   });
 
   it("opens a stage from the pop-over afresh, with none of its marks of the way before", async () => {
@@ -660,6 +801,13 @@ const BASKET: open.Lesson = structuredClone(SIGNS);
   riddle.options.unshift({ id: "a", label: "Basket A" });
 }
 
+/** The lesson on signs, its Riddle's scene with no option of its own: app's button says "Not sure yet". */
+const SURE: open.Lesson = structuredClone(SIGNS);
+{
+  const riddle = SURE.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
+  Reflect.deleteProperty(riddle, "options");
+}
+
 /**
  * The lesson on signs, its step Notice one that expects the widget's state: A and B chosen, its hint
  * a highlight of A.
@@ -682,6 +830,37 @@ const STATE: open.Lesson = structuredClone(SIGNS);
   };
 }
 
+/** The lesson on signs, a step of its Key waiting on a state whose wrong ones are traps. */
+const STATE_TRAP: open.Lesson = structuredClone(STATE);
+{
+  const notice = STATE_TRAP.segments[0]?.interactive?.walkthrough.steps[1] as {
+    state: open.ExpectedState;
+  };
+  notice.state = {
+    ...notice.state,
+    wrong: [
+      { state: { chosen: [] }, text: "Start with A: has it horns?", trap: true },
+      { state: { chosen: ["B"] }, text: "B alone? A has horns too.", trap: true },
+    ],
+  };
+}
+
+/** The lesson on signs, a wrong reason of its Box and a wrong card of Recognize traps, as its Fork's card C is. */
+const TRAPS: open.Lesson = structuredClone(SIGNS);
+{
+  const why = TRAPS.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+    fork: { options: { trap?: boolean }[] };
+  };
+  const stripes = why.fork.options[2];
+  if (stripes !== undefined) stripes.trap = true;
+  const recognize = TRAPS.segments
+    .flatMap((segment) => segment.interactive?.walkthrough.steps ?? [])
+    .find((step) => step.stage === "recognize")?.state?.wrong?.[0] as
+    | { trap?: boolean }
+    | undefined;
+  if (recognize !== undefined) recognize.trap = true;
+}
+
 /**
  * The widget told the player a state, as the learner left it, as the host set it, or as the step's
  * view laid it.
@@ -689,9 +868,18 @@ const STATE: open.Lesson = structuredClone(SIGNS);
 function told(
   chosen: readonly string[],
   by: "learner" | "host" | "walkthrough" = "learner",
-  { version = 1, rewind }: { readonly version?: number; readonly rewind?: "undo" | "reset" } = {},
+  {
+    version = 1,
+    rewind,
+    move,
+  }: {
+    readonly version?: number;
+    readonly rewind?: "undo" | "reset";
+    readonly move?: unknown;
+  } = {},
 ) {
-  const event = rewind === undefined ? { by } : { by, rewind };
+  const event =
+    rewind === undefined ? { by, ...(move === undefined ? {} : { move }) } : { by, rewind };
   canvas()?.dispatchEvent(
     new CustomEvent("widgetstate", { detail: { version, state: { chosen }, event } }),
   );

@@ -982,6 +982,9 @@ export const en = {
   /** The options of balances that are no thing, where the lesson gives no words: the widget's own. */
   "walk.balance.same": "They weigh the same",
   "walk.balance.untold": "It cannot be told",
+  "walk.gears.clockwise": "clockwise",
+  "walk.gears.anticlockwise": "anticlockwise",
+  "walk.gears.still": "not turning",
   /** A step whose widget failed: the way on. */
   "walk.failed": "The cards didn’t load. Go on to the next step.",
   /** The buttons of the panel's foot. */
@@ -993,6 +996,9 @@ export const en = {
   "walk.home": "Back to Home",
   /** The name of a step's options in the panel. */
   "walk.choose": "Choose",
+  /** The name of a guess's one choice of app's own, beside the widget's options. */
+  "walk.or": "Or",
+  "walk.unsure": "Not sure yet",
   /** The class's signals, under a Recognize done. */
   "walk.signals": "How to spot it: {title}",
   /** The module's box of techniques, on the page of its lessons. */

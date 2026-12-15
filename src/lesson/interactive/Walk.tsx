@@ -51,15 +51,17 @@ import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.t
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
-  type BalanceWord,
   CHIPS,
   forkPick,
+  guesses,
   guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
+  offersUnsure,
   openingStop,
   optionsInRow,
+  type PickWord,
   picksAtTap,
   pickWords,
   type Seen,
@@ -72,6 +74,7 @@ import {
   stateVerdict,
   stepOf,
   stopsOf,
+  UNSURE,
   widgetWaits,
   wordsKept,
 } from "./walk.ts";
@@ -100,7 +103,7 @@ interface Verdict {
 interface StepState {
   readonly verdict?: Verdict;
   readonly right: boolean;
-  /** The wrong mark fell into the step's trap: its chip says so. */
+  /** The wrong mark, state or option picked last is the step's trap: its chip says so. */
   readonly trap: boolean;
   readonly hinted: boolean;
   /** A fork's options picked, and the words of the last. */
@@ -165,14 +168,17 @@ const ROLE_KEYS = {
   record: "walk.role.record",
 } as const satisfies Record<NonNullable<open.WalkthroughStep["role"]>, Key>;
 
-/** The guess that is no card: the widget's option "Not sure yet". */
-const UNSURE = "unsure";
-
-/** The words of the options of balances that are no thing, where the lesson gives none. */
-const BALANCE_KEYS = {
+/**
+ * The words of the options of balances that are no thing, where the lesson gives none, and of the
+ * ways of a line of gears, as the widget labels them.
+ */
+const PICK_WORD_KEYS = {
   same: "walk.balance.same",
   untold: "walk.balance.untold",
-} as const satisfies Record<BalanceWord, string>;
+  clockwise: "walk.gears.clockwise",
+  anticlockwise: "walk.gears.anticlockwise",
+  still: "walk.gears.still",
+} as const satisfies Record<PickWord, string>;
 
 type Phase = "walk" | "end";
 
@@ -589,6 +595,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     sheet.current?.showHint({ handle: call.handle, arguments: args }).catch(() => {});
   }, [step, at, change, segmentKind]);
 
+  /** What a guess of "Not sure yet" is told. */
+  const fine = useMemo<Verdict>(
+    () => ({ kind: "keep", title: "walk.fine", text: words.text("walk.fine-line"), lesson: false }),
+    [words],
+  );
+
+  /**
+   * "Not sure yet" by app's button: the guess chooses nothing, whatever the widget shows. It stays
+   * pressed, as a fork's choice does, until a tap on the widget chooses a guess: let go, it would
+   * leave a card the widget still holds with no guess.
+   */
+  const pickUnsure = useCallback(() => {
+    change(at, (was) => ({ ...was, pick: UNSURE, verdict: fine }));
+  }, [at, change, fine]);
+
   const pickOption = useCallback(
     (option: number) => {
       const fork = step?.fork;
@@ -602,10 +623,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         // in any order and an option's words can say only what it is, not that it was the last.
         const said =
           picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
+        // A trap's pick lights the chip alone: the fork still counts it for nothing.
         return {
           ...was,
           picked: picked.picked,
           right: picked.done,
+          trap: chosen?.trap === true,
           ...(said === undefined ? {} : { said }),
           ...(chosen?.move === undefined ? {} : { option }),
         };
@@ -641,7 +664,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           if (verdict.verdict !== "empty") return judged(was, verdict, now.praise, "");
           // The card let go: nothing is chosen, and nothing is judged.
           const { verdict: _, ...rest } = was;
-          return { ...rest, right: false };
+          return { ...rest, right: false, trap: false };
         });
       } else if (widgetWaits(now)) {
         const interactive =
@@ -659,18 +682,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             pick,
             verdict:
               pick === UNSURE
-                ? {
-                    kind: "keep",
-                    title: "walk.fine",
-                    text: words.text("walk.fine-line"),
-                    lesson: false,
-                  }
+                ? fine
                 : {
                     kind: "keep",
                     title: "walk.kept",
                     text: words.text("walk.kept-line", {
                       pick: pickWords(interactive, now, pick, (word) =>
-                        words.text(BALANCE_KEYS[word]),
+                        words.text(PICK_WORD_KEYS[word]),
                       ),
                     }),
                     lesson: false,
@@ -679,7 +697,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         });
       }
     },
-    [change, words, lesson],
+    [change, words, lesson, fine],
   );
 
   const onWidgetFail = useCallback((_: WidgetFailEvent) => {
@@ -707,7 +725,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // panel or the plaque itself change — the element tells of none but the paper's place, and
   // placing it at once as it resizes would resize it again within the observer's own round. A change
   // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
-  // the plaque; a scroll, the window or a zoom does not.
+  // the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
+  // scroll, the window or a zoom does not.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
@@ -718,21 +737,26 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const root = element?.shadowRoot;
     let frame = 0;
     let resized = false;
+    let panelResized = false;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
+    const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
     const again = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (plaque.current !== null) {
           placePlaque(plaque.current, sheet.current);
-          if (resized) clearPanel(plaque.current, sheet.current);
+          if (resized) clearPanel(plaque.current, sheet.current, panelResized);
         }
         resized = false;
+        panelResized = false;
       });
     };
     const observer = new ResizeObserver((entries) => {
       const parts = [panel, plaque.current].filter((part) => part instanceof Element);
       if (heightChanged(entries, parts, seen)) resized = true;
+      if (panel instanceof Element && heightChanged(entries, [panel], seenPanel))
+        panelResized = true;
       again();
     });
     for (const part of [panel, root?.querySelector(".tracing-frame"), plaque.current]) {
@@ -925,13 +949,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The primary button: Check while marks wait, else on — once the step is done.
   const waiting = phase === "walk" && stop?.kind === "step" && step !== undefined && !down;
   const stepDone =
-    !waiting ||
-    step === undefined ||
-    state.right ||
-    (step.marks === undefined &&
-      step.state === undefined &&
-      step.fork === undefined &&
-      state.pick !== undefined);
+    !waiting || step === undefined || state.right || (guesses(step) && state.pick !== undefined);
   // A single choice is judged at its tap, and Next waits for its right: no Check, but where the
   // sheet could not judge the tap yet, which no other tap on the same ring would send again. So is
   // Recognize's tap on a card; any other state waits for Check.
@@ -953,6 +971,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const primaryOff =
     pending || (checking ? (step?.marks !== undefined ? paper?.stop !== at : !laid) : !stepDone);
   const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
+  // "Not sure yet" on every guess once its widget is laid, so that a riddle is never passed unseen,
+  // but where the scene offers it as an option of its own.
+  const mayBeUnsure =
+    waiting &&
+    laid &&
+    step !== undefined &&
+    guesses(step) &&
+    !offersUnsure(
+      stop?.kind === "step"
+        ? lesson.segments[stop.segment - 1]?.interactive?.scenes[step.view.scene]?.scene
+        : undefined,
+    );
   const role = step?.role;
 
   return (
@@ -966,7 +996,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
               // Each of the widget's properties is always given: one left out goes to undefined,
-              // which widgetActive refuses.
+              // which widgetActive refuses. Who takes the pointers comes before the widget, so that
+              // its init says whether the moves are the learner's.
+              widgetActive={laid && step !== undefined && widgetWaits(step)}
               widget={laid ? widget : undefined}
               widgetView={
                 laid
@@ -976,7 +1008,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     }
                   : undefined
               }
-              widgetActive={laid && step !== undefined && widgetWaits(step)}
               // A step of tap sifts the widget's parts by taps, its strokes on them scratch; only the
               // parts its tap_on names take a tap, never a card shown as a clue.
               tapMark={step?.marks?.tap}
@@ -996,7 +1027,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         plaque={{ ref: plaque }}
         kit={{ voicing: { language } }}
         above={
-          phase === "walk" && role !== undefined && stage !== undefined ? (
+          phase !== "walk" ? undefined : role !== undefined && stage !== undefined ? (
             <div className="nt-walk-step">
               <span>{words.text("walk.step", { n: at - stage.first + 1, total: stageSteps })}</span>
               <span className="nt-walk-step-bars" aria-hidden="true">
@@ -1012,6 +1043,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               </span>
               <span className="nt-walk-role" data-trap={state.trap}>
                 {words.text(state.trap ? "walk.trap" : ROLE_KEYS[role])}
+              </span>
+            </div>
+          ) : state.trap ? (
+            // A step with no role, as a fork's or the box's, has no row of steps: the trap's chip
+            // stands alone.
+            <div className="nt-walk-step">
+              <span className="nt-walk-role" data-trap={true}>
+                {words.text("walk.trap")}
               </span>
             </div>
           ) : undefined
@@ -1082,6 +1121,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     </button>
                   );
                 })}
+              </fieldset>
+            ) : null}
+            {mayBeUnsure ? (
+              <fieldset className="nt-walk-choices">
+                <legend>{words.text("walk.or")}</legend>
+                <button
+                  type="button"
+                  className="nt-walk-choice"
+                  aria-pressed={state.pick === UNSURE}
+                  data-tone={state.pick === UNSURE ? "neutral" : undefined}
+                  onClick={pickUnsure}
+                >
+                  {words.text("walk.unsure")}
+                </button>
               </fieldset>
             ) : null}
           </>

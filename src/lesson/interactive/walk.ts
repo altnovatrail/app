@@ -160,7 +160,8 @@ export function seenAfter(
  * A step that waits on a state, judged on the state the widget reported: right when it is the
  * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
  * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
- * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`.
+ * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`,
+ * and whether that entry is the step's trap: an untouched step counts no mistake, so it has none.
  */
 export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdict {
   if (!("now" in sight)) {
@@ -176,7 +177,7 @@ export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdic
   if (untouched) {
     return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
   }
-  return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: false };
+  return { verdict: "not_yet", text: wrong?.text ?? check.otherwise, trap: wrong?.trap === true };
 }
 
 /**
@@ -291,11 +292,41 @@ export function chosenOf(state: unknown): readonly string[] {
   return typeof option === "string" ? [option] : [];
 }
 
+/** The guess that chooses nothing: "Not sure yet". */
+export const UNSURE = "unsure";
+
+/**
+ * Whether a scene offers "Not sure yet" as an option of its own, `{ id: "unsure" }`, as a scene of
+ * cards may: a pick of it is the same guess as app's button, which is then left out so that nothing
+ * is offered twice. An option of balances is a bare ID, a thing's, which this is not.
+ */
+export function offersUnsure(scene: unknown): boolean {
+  const options =
+    typeof scene === "object" && scene !== null && Object.hasOwn(scene, "options")
+      ? (scene as { readonly options?: unknown }).options
+      : undefined;
+  return (
+    Array.isArray(options) &&
+    options.some(
+      (each: unknown) =>
+        typeof each === "object" && each !== null && (each as { id?: unknown }).id === UNSURE,
+    )
+  );
+}
+
 /**
  * The guess a riddle keeps after a move of the learner: the card chosen, or the number written into
  * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
- * where both are there, the one the move made, so the last guess counts. A move of anything else
- * keeps the guess before it while the state still holds it.
+ * where both are there, the one the move made, so the last guess counts. On a line of gears whose
+ * goal asks the way of one gear, `goal.gears.way`, the guess is the way marked on that gear, named
+ * as the panel of ways names its part, `way-<way>`; a way marked on another gear is no guess. On
+ * a square of cells to fill, whose sheet asks one cell, `sheet.asked`, the guess is the thing the
+ * state fills that cell with, by its ID, `filled[asked]`; a fill of another cell is the child's
+ * own work and no guess. A move of anything else keeps the guess before it while the state still
+ * holds it. A move that chooses names its guess, where the state holds it, as cards chosen many at
+ * a time are held in their order, not the tap's.
+ * "Not sure yet" by app's button is in no state: it holds until a move chooses or writes a guess, a
+ * card let go or another move too, as the widget may still show what was chosen before it.
  */
 export function guessOf(
   state: unknown,
@@ -307,7 +338,8 @@ export function guessOf(
     typeof of === "object" && of !== null && Object.hasOwn(of, key)
       ? (of as Readonly<Record<string, unknown>>)[key]
       : undefined;
-  const [chosen] = chosenOf(state);
+  const held = chosenOf(state);
+  const [chosen] = held;
   const weight = member(member(scene, "goal"), "weight");
   const count = Array.isArray(weight) ? member(weight[0], "count") : undefined;
   const asked =
@@ -316,9 +348,27 @@ export function guessOf(
       : undefined;
   const value = typeof asked === "string" ? member(member(state, "values"), asked) : undefined;
   const written = typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+  const unsure = before === UNSURE && !offersUnsure(scene) ? before : undefined;
+  const gear = member(member(member(scene, "goal"), "gears"), "way");
+  if (typeof gear === "number") {
+    const way = member(member(state, "turns"), String(gear));
+    const marked = typeof way === "string" ? `way-${way}` : undefined;
+    return member(member(move, "turn"), "at") === gear ? (marked ?? unsure) : (unsure ?? marked);
+  }
+  const blank = member(member(scene, "sheet"), "asked");
+  if (typeof blank === "string" && member(member(scene, "operations"), "fill") !== undefined) {
+    const thing = member(member(state, "filled"), blank);
+    const put = typeof thing === "string" ? thing : undefined;
+    return member(member(move, "fill"), "at") === blank ? (put ?? unsure) : (unsure ?? put);
+  }
   if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
-    return written ?? chosen;
-  if (member(move, "choose") !== undefined) return chosen ?? written;
+    return written ?? unsure ?? chosen;
+  const choose = member(move, "choose");
+  if (choose !== undefined) {
+    const named = typeof choose === "string" || typeof choose === "number" ? String(choose) : "";
+    return held.includes(named) ? named : (unsure ?? chosen ?? written);
+  }
+  if (unsure !== undefined) return unsure;
   return before !== undefined && (before === chosen || before === written)
     ? before
     : (chosen ?? written);
@@ -326,8 +376,14 @@ export function guessOf(
 
 const LETTERS = "ABCDEFGHIJ";
 
-/** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */
-export type BalanceWord = "same" | "untold";
+/**
+ * A word the interface says of a pick: an option of balances that is no thing, "They weigh the
+ * same" and "It cannot be told", or a way of a line of gears.
+ */
+export type PickWord = "same" | "untold" | "clockwise" | "anticlockwise" | "still";
+
+/** The ways of a line of gears, as its panel of ways names a part of each, `way-<way>`. */
+const GEAR_WAYS = ["clockwise", "anticlockwise", "still"] as const;
 
 /**
  * The letter a flat panel of cells writes beside an option with no label: its ID in capitals where
@@ -352,7 +408,11 @@ function letterOf(options: readonly unknown[], at: number): string {
  * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
  * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
  * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
- * words of "It cannot be told", else a picture's name;
+ * words of "It cannot be told", else a picture's name; of a way of the panel under a line of gears,
+ * as a riddle of gears keeps its guess, the interface's words of the way, as the widget labels it;
+ * of a thing of Pip's box of a code key, a word by its text, as "SUN", and a strip by the letter
+ * of its place, from A, as a task writes its options "a" to "e" from the left: the panel writes no
+ * letter beside a strip, so an ID's own letter could name another strip than the one the child sees;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
  * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
@@ -363,14 +423,15 @@ function letterOf(options: readonly unknown[], at: number): string {
  * which the scene gives beside the short one its pill writes; of an option of rows of things, the
  * label of its pill, which the scene gives under its rows, as "More cups"; or, of a cell of a sheet
  * of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID, its
- * hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
- * thing.
+ * hyphens spaces, as "teddy bear", and so of a thing of the sheet by its own ID, as a riddle of a
+ * square to fill keeps the thing on its "?"; else the ID itself, the one name the scene gives a card
+ * or a thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
   step: open.WalkthroughStep,
   id: string,
-  told?: (word: BalanceWord) => string,
+  told?: (word: PickWord) => string,
 ): string {
   const scene = interactive?.scenes[step.view.scene]?.scene;
   if (typeof scene !== "object" || scene === null) return id;
@@ -410,11 +471,20 @@ export function pickWords(
     if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
   }
   if (interactive?.kind === "line") {
+    const way = GEAR_WAYS.find((each) => id === `way-${each}`);
+    if (way !== undefined && member(member(scene, "line"), "gears") != null && told !== undefined)
+      return told(way);
     const thing = member(member(member(scene, "line"), "things"), id);
     const card = member(thing, "card");
     if (typeof card === "number") return String(card);
     const said = member(thing, "words") ?? member(thing, "name");
     if (typeof said === "string") return said;
+  }
+  if (interactive?.kind === "cipher" && Array.isArray(box)) {
+    const at = box.findIndex((thing: unknown) => member(thing, "id") === id);
+    const text = member(box[at], "text");
+    if (typeof text === "string") return text;
+    if (Array.isArray(member(box[at], "strip"))) return LETTERS[at] ?? String(at + 1);
   }
   if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
@@ -464,8 +534,14 @@ export function pickWords(
     if (typeof label === "string") return label;
     if (at >= 0 && interactive?.kind === "cells") return letterOf(options, at);
   }
-  const thing = member(member(sheet, "holds"), id);
-  if (typeof thing !== "string") return id;
+  const held = member(member(sheet, "holds"), id);
+  const thing =
+    typeof held === "string"
+      ? held
+      : interactive?.kind === "cells" && member(member(sheet, "things"), id) !== undefined
+        ? id
+        : undefined;
+  if (thing === undefined) return id;
   const name = member(member(member(sheet, "things"), thing), "name");
   return typeof name === "string" ? name : thing.replaceAll("-", " ");
 }
@@ -535,7 +611,15 @@ export function openingStop(
  * every pointer over the panel is then the widget's.
  */
 export function widgetWaits(step: open.WalkthroughStep): boolean {
-  return step.state !== undefined || (step.marks === undefined && step.fork === undefined);
+  return step.state !== undefined || guesses(step);
+}
+
+/**
+ * Whether a step is a guess with no score, as a riddle's: it expects no marks, state or fork, and
+ * goes on once a guess is kept — a tap on the widget, or "Not sure yet".
+ */
+export function guesses(step: open.WalkthroughStep): boolean {
+  return step.marks === undefined && step.state === undefined && step.fork === undefined;
 }
 
 /**

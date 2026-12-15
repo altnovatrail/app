@@ -167,6 +167,7 @@ import {
   withTurn,
 } from "./solve.ts";
 import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
+import { widgetProps } from "./widgetProps.ts";
 
 /** The sign of each state in the list of the tasks, and the key of the line under the name. */
 const STATES = {
@@ -291,8 +292,8 @@ export interface ModuleSide {
   readonly back?: "map" | "lesson";
   /**
    * The widget its statement stands on, a task on a widget, in one panel of its tracing paper;
-   * `active` where its answer is the widget's state, so that every pointer over the panel is the
-   * widget's: otherwise the pen marks the sheet over it.
+   * `active` where every pointer over the panel is the widget's, as `widgetTakesPointers` says:
+   * otherwise the pen marks the sheet over it.
    */
   readonly widget?: { readonly widget: Widget; readonly active: boolean } | undefined;
   /** The words of its button after it is solved: "Next" in a lesson; "Next task" otherwise. */
@@ -1807,9 +1808,7 @@ export function Solve({
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
-            {...(module?.widget === undefined
-              ? {}
-              : { widget: module.widget.widget, widgetActive: module.widget.active })}
+            {...(module?.widget === undefined ? {} : widgetProps(module.widget))}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}
             ontracingread={recognise}

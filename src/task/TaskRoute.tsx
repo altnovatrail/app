@@ -34,6 +34,7 @@ import { type LessonSide, ModuleSheet, type Opened } from "../paper/ModuleSheet.
 import { lastTryOf } from "../paper/moduleTask.ts";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
+import { answersOnWidget, widgetTakesPointers } from "../paper/widgetProps.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { addProfile, attemptOver, openProfile } from "../storage/profile.ts";
@@ -212,11 +213,9 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
      */
     async function widgetOf(task: open.Task, digest: string, seed: string) {
       if (task.widget === undefined || widgets === undefined) return undefined;
-      const active = task.items.some((item) =>
-        item.answer_slots?.some((slot) => slot.binding === "widget"),
-      );
+      const answers = answersOnWidget(task);
       const kind = await readKind(files, digest, task.widget.kind).catch((reason: unknown) => {
-        if (active) throw reason;
+        if (answers) throw reason;
         return undefined;
       });
       if (kind === undefined) return undefined;
@@ -227,7 +226,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
           scene: task.widget.scene,
           seed: seed === "" ? seedOf(attemptId) : seed,
         },
-        active,
+        active: widgetTakesPointers(task),
       };
     }
   }, [api, views, files, device, profileId, attemptId, attempt, widgets]);

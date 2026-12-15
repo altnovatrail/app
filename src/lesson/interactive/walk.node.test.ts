@@ -12,10 +12,12 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  guesses,
   guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
+  offersUnsure,
   openingStop,
   optionsInRow,
   picksAtTap,
@@ -29,6 +31,7 @@ import {
   stateVerdict,
   stepOf,
   stopsOf,
+  UNSURE,
   walks,
   widgetWaits,
   wordsKept,
@@ -111,6 +114,35 @@ describe("a step judged on the device", () => {
       verdict: "not_yet",
       text: "Look again: which one names several signs?",
       trap: false,
+    });
+  });
+
+  it("says a wrong state is the step's trap at not yet, and never while the sheet is empty", () => {
+    const check: open.ExpectedState = {
+      state: { chosen: ["B"] },
+      wrong: [
+        { state: { chosen: ["A"] }, text: "A has a hat.", trap: true },
+        { state: { chosen: ["C"] }, text: "C has no horns." },
+      ],
+      otherwise: "Look again.",
+    };
+    const moved = (now: unknown) => ({ now, opened: { state: { chosen: [] } }, net: 1 });
+    expect(stateVerdict(check, moved({ chosen: ["A"] }))).toEqual({
+      verdict: "not_yet",
+      text: "A has a hat.",
+      trap: true,
+    });
+    expect(stateVerdict(check, moved({ chosen: ["C"] }))).toMatchObject({ trap: false });
+    expect(stateVerdict(check, moved({ chosen: ["D"] }))).toMatchObject({ trap: false });
+    // The trap's state laid by the step's view counts no mistake: its words, and no trap.
+    const laid = { state: { chosen: ["A"] } };
+    expect(stateVerdict(check, { opened: laid, net: 0 })).toEqual({
+      verdict: "empty",
+      text: "A has a hat.",
+    });
+    expect(stateVerdict(check, { now: laid.state, opened: laid, net: 2 })).toEqual({
+      verdict: "empty",
+      text: "A has a hat.",
     });
   });
 
@@ -303,6 +335,144 @@ describe("a step judged on the device", () => {
     expect(guessOf({ chosen: ["C"] }, { choose: "C" }, undefined, undefined)).toBe("C");
   });
 
+  it("keeps a riddle's guess of gears from the way marked on the gear its goal asks", () => {
+    // The riddle of alternation: seven gears, gear 1 clockwise; which way does gear 7 turn?
+    const riddle = {
+      line: { places: 7, gears: { driver: 1, way: "clockwise" } },
+      goal: { gears: { way: 7 } },
+    };
+    const turns = (marked: Record<string, string>) => ({ posts: [], turns: marked });
+    const turn = (at: number, way: string) => ({ turn: { at, way } });
+    // A way marked on gear 7 is the guess, named as the panel names the way's part.
+    expect(guessOf(turns({ "7": "clockwise" }), turn(7, "clockwise"), riddle, undefined)).toBe(
+      "way-clockwise",
+    );
+    // Marked again, the new way.
+    expect(guessOf(turns({ "7": "still" }), turn(7, "still"), riddle, "way-clockwise")).toBe(
+      "way-still",
+    );
+    // A way marked on another gear is no guess: the one on gear 7 stays, else there is none.
+    expect(
+      guessOf(
+        turns({ "3": "clockwise", "7": "anticlockwise" }),
+        turn(3, "clockwise"),
+        riddle,
+        "way-anticlockwise",
+      ),
+    ).toBe("way-anticlockwise");
+    expect(
+      guessOf(turns({ "3": "clockwise" }), turn(3, "clockwise"), riddle, undefined),
+    ).toBeUndefined();
+    // Every way taken back, as the widget starts again: no guess.
+    expect(guessOf(turns({}), undefined, riddle, "way-clockwise")).toBeUndefined();
+    // "Not sure yet" holds through a mark on another gear, and gives way to a mark on gear 7.
+    expect(
+      guessOf(
+        turns({ "7": "clockwise", "2": "anticlockwise" }),
+        turn(2, "anticlockwise"),
+        riddle,
+        UNSURE,
+      ),
+    ).toBe(UNSURE);
+    expect(guessOf(turns({ "7": "anticlockwise" }), turn(7, "anticlockwise"), riddle, UNSURE)).toBe(
+      "way-anticlockwise",
+    );
+    // A turn of gear 7 that leaves no way on it takes the guess back, but for "Not sure yet".
+    expect(guessOf(turns({}), turn(7, "clockwise"), riddle, "way-clockwise")).toBeUndefined();
+    expect(guessOf(turns({}), turn(7, "clockwise"), riddle, UNSURE)).toBe(UNSURE);
+    // A goal that asks which gears turn like one is no riddle of a way: nothing is guessed from it.
+    expect(
+      guessOf(
+        turns({ "3": "clockwise" }),
+        turn(3, "clockwise"),
+        { goal: { gears: { like: 1 } } },
+        undefined,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("keeps a riddle's guess of a square to fill from the thing on its question mark", () => {
+    // The riddle of rows and columns: a star, a circle and a heart once in each row and column, the
+    // "?" on B2.
+    const riddle = {
+      sheet: { rows: 3, cols: 3, holds: { A1: "star" }, asked: "B2" },
+      view: "flat",
+      operations: { fill: { box: ["star", "circle", "heart"] }, candidates: {} },
+      goal: { latin: {} },
+    };
+    const filled = (fills: Record<string, string>) => ({
+      marks: {},
+      filled: fills,
+      candidates_at: null,
+    });
+    const fill = (at: string, thing: string) => ({ fill: { at, thing } });
+    // A thing on the "?" is the guess, by its ID.
+    expect(guessOf(filled({ B2: "heart" }), fill("B2", "heart"), riddle, undefined)).toBe("heart");
+    // Another thing on the "?" changes it.
+    expect(guessOf(filled({ B2: "star" }), fill("B2", "star"), riddle, "heart")).toBe("star");
+    // A fill of another cell is the child's own work: the guess stays, else there is none.
+    expect(
+      guessOf(filled({ B2: "star", A2: "circle" }), fill("A2", "circle"), riddle, "star"),
+    ).toBe("star");
+    expect(
+      guessOf(filled({ A2: "circle" }), fill("A2", "circle"), riddle, undefined),
+    ).toBeUndefined();
+    // Candidates shown are no guess either.
+    expect(guessOf(filled({ B2: "star" }), { candidates: { cell: "C3" } }, riddle, "star")).toBe(
+      "star",
+    );
+    // "Not sure yet" holds through a fill of another cell, and gives way to a fill of the "?".
+    expect(guessOf(filled({ A2: "circle" }), fill("A2", "circle"), riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(filled({ B2: "circle" }), fill("B2", "circle"), riddle, UNSURE)).toBe("circle");
+    // A fill of the "?" that leaves it empty takes the guess back, but for "Not sure yet".
+    expect(guessOf(filled({}), fill("B2", "heart"), riddle, "heart")).toBeUndefined();
+    expect(guessOf(filled({}), fill("B2", "heart"), riddle, UNSURE)).toBe(UNSURE);
+    // A sheet that asks a cell with no operation fill keeps the guess of what is chosen.
+    const asked = { sheet: { rows: 1, cols: 2, asked: "A1" }, operations: { choose: {} } };
+    expect(guessOf({ chosen: "A2" }, { choose: "A2" }, asked, undefined)).toBe("A2");
+  });
+
+  it("holds 'Not sure yet' of app's button until a move chooses or writes a guess", () => {
+    const riddle = { goal: { weight: [{ thing: "heart" }] } };
+    const state = (chosen: number | null, values: Record<string, number>) => ({ chosen, values });
+    // The card chosen before it, still shown, or a move that is no guess, leaves it standing.
+    expect(guessOf(state(6, {}), undefined, riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(state(6, {}), { swap: { shape: "star", number: 2 } }, riddle, UNSURE)).toBe(
+      UNSURE,
+    );
+    // A card let go, or the heart's number taken back, chooses nothing.
+    expect(guessOf(state(null, { heart: 4 }), { choose: 6 }, riddle, UNSURE)).toBe(UNSURE);
+    expect(guessOf(state(6, {}), { swap: { shape: "heart", number: 4 } }, riddle, UNSURE)).toBe(
+      UNSURE,
+    );
+    // A card chosen, or a number written into the thing asked, is the guess now.
+    expect(guessOf(state(2, {}), { choose: 2 }, riddle, UNSURE)).toBe("2");
+    expect(
+      guessOf(state(6, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, riddle, UNSURE),
+    ).toBe("4");
+    // Of cards chosen many at a time, the one the move chose, though the one before is still held.
+    expect(guessOf({ chosen: ["C", "D"] }, { choose: "D" }, undefined, UNSURE)).toBe("D");
+    expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, UNSURE)).toBe(UNSURE);
+    expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, "D")).toBe("C");
+    // A move that chooses no ID keeps the card the state holds.
+    expect(guessOf({ chosen: ["C"] }, { choose: {} }, undefined, undefined)).toBe("C");
+    // Where the scene offers it as an option, the state holds it as any other.
+    const cards = { options: [{ id: "unsure", label: "Not sure yet" }] };
+    expect(guessOf({ chosen: [] }, { choose: "unsure" }, cards, UNSURE)).toBeUndefined();
+    expect(guessOf({ chosen: ["unsure"] }, { choose: "unsure" }, cards, undefined)).toBe(UNSURE);
+  });
+
+  it("tells a scene that offers 'Not sure yet' as an option of its own", () => {
+    expect(offersUnsure(interactive(0).scenes.riddle?.scene)).toBe(true);
+    expect(offersUnsure({ options: [{ id: "a" }, { id: "unsure", label: "?" }] })).toBe(true);
+    // An option of balances is a thing's ID, never "Not sure yet".
+    expect(offersUnsure({ options: ["same", "unsure"] })).toBe(false);
+    expect(offersUnsure({ options: [{ id: "a" }, "untold"] })).toBe(false);
+    expect(offersUnsure({ options: "unsure" })).toBe(false);
+    expect(offersUnsure(interactive(0).scenes.key?.scene)).toBe(false);
+    expect(offersUnsure(undefined)).toBe(false);
+  });
+
   it("says a guess in the words of its option, else by its ID", () => {
     const segment = interactive(0);
     const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
@@ -334,6 +504,44 @@ describe("a step judged on the device", () => {
       eva: { picture: "girl", name: "Eva" },
     });
     expect(pickWords(named, riddle, "untold")).toBe("It cannot be told");
+    // A way of the panel under a line of gears, in the interface's words of the way, as the widget
+    // labels it; on a line with no gears, or with no words to say it by, the ID.
+    const gears: open.Interactive = {
+      ...laid({ line: { places: 7, gears: { driver: 1, way: "clockwise" } } }),
+      kind: "line",
+    };
+    const say = (word: string) => `<${word}>`;
+    expect(pickWords(gears, riddle, "way-anticlockwise", say)).toBe("<anticlockwise>");
+    expect(pickWords(gears, riddle, "way-still", say)).toBe("<still>");
+    expect(pickWords(gears, riddle, "way-clockwise", say)).toBe("<clockwise>");
+    expect(pickWords(gears, riddle, "way-back", say)).toBe("way-back");
+    expect(pickWords(gears, riddle, "way-still")).toBe("way-still");
+    expect(pickWords(line({}), riddle, "way-still", say)).toBe("way-still");
+    // A word of Pip's box of a code key, by its text, as the riddle of ciphers' SUN; a strip, by
+    // the letter of its place, whatever its ID, as the panel writes none; a thing the box lacks, by
+    // its ID.
+    const cipher = (things: unknown): open.Interactive => ({
+      ...laid({ key: [], note: [], box: things, goal: { decode: true } }),
+      kind: "cipher",
+    });
+    const words = cipher([
+      { id: "sun", text: "SUN" },
+      { id: "nus", text: "NUS" },
+      { id: "bun", text: "BUN" },
+    ]);
+    expect(pickWords(words, riddle, "sun")).toBe("SUN");
+    expect(pickWords(words, riddle, "bun")).toBe("BUN");
+    expect(pickWords(words, riddle, "pot")).toBe("pot");
+    expect(pickWords(words, riddle, "toString")).toBe("toString");
+    const strip = [["circle-red"], ["square-blue"]];
+    const strips = (ids: readonly string[]) => cipher(ids.map((id) => ({ id, strip })));
+    expect(pickWords(strips(["a", "b", "c"]), riddle, "b")).toBe("B");
+    expect(pickWords(strips(["a", "dish", "c"]), riddle, "dish")).toBe("B");
+    expect(pickWords(strips(["c", "a", "b"]), riddle, "c")).toBe("A");
+    expect(pickWords(strips(["a", "b"]), riddle, "e")).toBe("e");
+    expect(pickWords(cipher(null), riddle, "sun")).toBe("sun");
+    // A box of another kind is not read as a code key's.
+    expect(pickWords({ ...words, kind: "cards" }, riddle, "sun")).toBe("sun");
     expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
     // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
@@ -356,6 +564,13 @@ describe("a step judged on the device", () => {
     expect(pickWords(sheet, riddle, "toString")).toBe("toString");
     expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
     expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
+    // A thing of a sheet of cells by its own ID, as a riddle of a square to fill keeps the thing
+    // on its "?": by its name, else its ID; of another kind, or no thing of the sheet, by the ID.
+    const square = (kind: string) => ({ ...sheet, kind });
+    expect(pickWords(square("cells"), riddle, "teddy-bear")).toBe("teddy bear");
+    expect(pickWords(square("cells"), riddle, "lena")).toBe("Lena");
+    expect(pickWords(square("cells"), riddle, "star")).toBe("star");
+    expect(pickWords(square("cards"), riddle, "lena")).toBe("lena");
     // An option on a sheet of cells with no label, by the letter its panel writes: its ID in
     // capitals where every ID is one character, else the letter of its place.
     const pieces = (ids: readonly unknown[], kind = "cells") => ({
@@ -614,6 +829,21 @@ describe("where a lesson opens", () => {
       false,
       false,
       true,
+      false,
+      false,
+    ]);
+  });
+
+  it("tells a guess, a step that expects no marks, state or fork", () => {
+    const steps = SIGNS.segments.flatMap((segment) => segment.interactive?.walkthrough.steps ?? []);
+    expect(steps.map(guesses)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
       false,
       false,
     ]);
