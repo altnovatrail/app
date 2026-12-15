@@ -292,8 +292,8 @@ export interface ModuleSide {
   readonly back?: "map" | "lesson";
   /**
    * The widget its statement stands on, a task on a widget, in one panel of its tracing paper;
-   * `active` where its answer is the widget's state, so that every pointer over the panel is the
-   * widget's: otherwise the pen marks the sheet over it.
+   * `active` where every pointer over the panel is the widget's, as `widgetTakesPointers` says:
+   * otherwise the pen marks the sheet over it.
    */
   readonly widget?: { readonly widget: Widget; readonly active: boolean } | undefined;
   /** The words of its button after it is solved: "Next" in a lesson; "Next task" otherwise. */
