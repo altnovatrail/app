@@ -427,6 +427,29 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
   });
 
+  it("tells the canvas who takes the pointers before it gives the widget, whose init says it", async () => {
+    const element = customElements.get("novatrail-canvas")?.prototype as unknown as {
+      widgetActive: boolean;
+      widget: unknown;
+    };
+    const active = vi.spyOn(element, "widgetActive", "set");
+    const given = vi.spyOn(element, "widget", "set");
+    try {
+      await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
+      await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+      const waits = active.mock.calls.findIndex(([value]) => value === true);
+      const comes = given.mock.calls.findIndex(([value]) => value !== undefined);
+      expect(waits).toBeGreaterThanOrEqual(0);
+      expect(comes).toBeGreaterThanOrEqual(0);
+      expect(active.mock.invocationCallOrder[waits]).toBeLessThan(
+        given.mock.invocationCallOrder[comes] as number,
+      );
+    } finally {
+      active.mockRestore();
+      given.mockRestore();
+    }
+  });
+
   it("judges a state at Check, the sheet empty while it is the one the step's view laid", async () => {
     await renderWalk({ kept: 1, lesson: STATE, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });

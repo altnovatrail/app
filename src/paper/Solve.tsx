@@ -167,6 +167,7 @@ import {
   withTurn,
 } from "./solve.ts";
 import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
+import { widgetProps } from "./widgetProps.ts";
 
 /** The sign of each state in the list of the tasks, and the key of the line under the name. */
 const STATES = {
@@ -1807,9 +1808,7 @@ export function Solve({
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
-            {...(module?.widget === undefined
-              ? {}
-              : { widget: module.widget.widget, widgetActive: module.widget.active })}
+            {...(module?.widget === undefined ? {} : widgetProps(module.widget))}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}
             ontracingread={recognise}

@@ -982,7 +982,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
               // Each of the widget's properties is always given: one left out goes to undefined,
-              // which widgetActive refuses.
+              // which widgetActive refuses. Who takes the pointers comes before the widget, so that
+              // its init says whether the moves are the learner's.
+              widgetActive={laid && step !== undefined && widgetWaits(step)}
               widget={laid ? widget : undefined}
               widgetView={
                 laid
@@ -992,7 +994,6 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     }
                   : undefined
               }
-              widgetActive={laid && step !== undefined && widgetWaits(step)}
               // A step of tap sifts the widget's parts by taps, its strokes on them scratch; only the
               // parts its tap_on names take a tap, never a card shown as a clue.
               tapMark={step?.marks?.tap}
