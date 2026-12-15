@@ -4,9 +4,11 @@
 // assets/, deployment.schema.json and csp.json at the root, no deployment.json of its own. The
 // archive is packed here, not by a tar of the system: a ustar of the files sorted by name
 // (./archive.ts), gzipped with no name, no time and an unknown system, so that the same build gives
-// the same bytes on any machine. `just release-files` writes it into dist/, which .github's
-// release.yml signs; ci-test packs build/ and a second build of the same tree and checks that the
-// two are the same bytes, in the layout.
+// the same bytes on any machine. `just release-files` writes it into dist/ with SHA256SUMS, the
+// line of its sum, which .github's release.yml signs each: a dependent takes the release's files by
+// its signed sums, as of every release of NovaTrail but spec's — infra's list, by its pins. ci-test
+// packs build/ and a second build of the same tree and checks that the two are the same bytes, in
+// the layout.
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -150,7 +152,7 @@ export function repositoryNotices(root = "."): Record<string, Buffer> {
 }
 
 /**
- * `release.ts <version>` writes the archive of build/ into dist/ and prints its sum; `--name
+ * `release.ts <version>` writes the archive of build/ and SHA256SUMS into dist/ and prints the sum; `--name
  * <version>` prints the archive's name alone, refused for a version not vX.Y.Z; `--check <build>`
  * packs build/ and that second build of the same tree, and is refused unless the two are the same
  * bytes and the layout holds. Every failure is a line and the code 1.
@@ -179,9 +181,11 @@ export function run(argument: string | undefined, other: string | undefined, roo
       console.log("release: ok");
       return 0;
     }
+    const sums = `${createHash("sha256").update(archive).digest("hex")}  ${name}\n`;
     mkdirSync(`${root}/dist`, { recursive: true });
     writeFileSync(`${root}/dist/${name}`, archive);
-    console.log(`${createHash("sha256").update(archive).digest("hex")}  ${name}`);
+    writeFileSync(`${root}/dist/SHA256SUMS`, sums);
+    process.stdout.write(sums);
     return 0;
   } catch (error) {
     console.error(`release: ${error instanceof Error ? error.message : String(error)}`);

@@ -1,10 +1,12 @@
 // The archive of a release: packed from a build of synthetic files, the same bytes twice, in
 // the layout infra's rollout reads, and refused for each way out of it.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -183,6 +185,10 @@ describe("the recipe's script", () => {
     expect(run("v0.1.0", undefined, root)).toBe(0);
     const archive = readFileSync(`${root}/dist/app_v0.1.0.tar.gz`);
     expect(archiveProblems(archive, NOTICES)).toEqual([]);
+    // Beside it SHA256SUMS, the archive's line as sha256sum writes it, the one other file.
+    const sum = createHash("sha256").update(archive).digest("hex");
+    expect(readFileSync(`${root}/dist/SHA256SUMS`, "utf8")).toBe(`${sum}  app_v0.1.0.tar.gz\n`);
+    expect(readdirSync(`${root}/dist`).sort()).toEqual(["SHA256SUMS", "app_v0.1.0.tar.gz"]);
   });
 
   it("writes nothing for a version not vX.Y.Z, nor for a build out of the layout", () => {

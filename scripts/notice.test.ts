@@ -1,8 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { licenseIds, noticeProblems, packageName, run, shippedPackages } from "./notice.ts";
+import {
+  licenseIds,
+  noticeProblems,
+  noticeWith,
+  packageName,
+  run,
+  shippedPackages,
+} from "./notice.ts";
 
 const lock = {
   packages: {
@@ -137,6 +144,124 @@ describe("licenseIds", () => {
   });
 });
 
+// A lock file after a pin: canvas moved to 0.9.0, which holds spec 0.30.0 nested, and spec at
+// 0.35.0, whose 0.31.0 nothing holds any more.
+const pinned = {
+  packages: {
+    "": { version: "0.0.0" },
+    "node_modules/@altnovatrail/canvas": { version: "0.9.0", license: "Apache-2.0" },
+    "node_modules/@altnovatrail/canvas/node_modules/@altnovatrail/spec": {
+      version: "0.30.0",
+      license: "Apache-2.0",
+    },
+    "node_modules/@altnovatrail/spec": { version: "0.35.0", license: "Apache-2.0" },
+    "node_modules/@altnovatrail/widgets": { version: "0.1.0", license: "Apache-2.0" },
+    "node_modules/react": { version: "19.3.1", license: "MIT" },
+  },
+};
+
+const before = [
+  "The app.",
+  "",
+  "@altnovatrail/canvas 0.8.0 — Apache-2.0 — Copyright the authors.",
+  "@altnovatrail/spec 0.31.0 — Apache-2.0 — Copyright the authors.",
+  "@altnovatrail/spec 0.34.0 — Apache-2.0 — Copyright the authors.",
+  "react 19.3.1 — MIT — Copyright y",
+  "",
+  "The logo.",
+  "",
+  "Notice of @altnovatrail/canvas 0.8.0:",
+  "",
+  "Canvas's old notice.",
+  "",
+  "Notice of react 19.3.1:",
+  "",
+  "React's notice.",
+  "",
+  "Text of Apache-2.0: in LICENSE.",
+  "Text of MIT:",
+  "",
+].join("\n");
+
+const after = [
+  "The app.",
+  "",
+  "@altnovatrail/canvas 0.9.0 — Apache-2.0 — Copyright the authors.",
+  "@altnovatrail/spec 0.30.0 — Apache-2.0 — Copyright the authors.",
+  "@altnovatrail/spec 0.35.0 — Apache-2.0 — Copyright the authors.",
+  "@altnovatrail/widgets 0.1.0 — Apache-2.0 — Copyright the NovaTrail authors.",
+  "react 19.3.1 — MIT — Copyright y",
+  "",
+  "The logo.",
+  "",
+  "Notice of @altnovatrail/canvas 0.9.0:",
+  "",
+  "Canvas's notice.",
+  "",
+  "Notice of @altnovatrail/widgets 0.1.0:",
+  "",
+  "Widgets' notice.",
+  "",
+  "Notice of react 19.3.1:",
+  "",
+  "React's notice.",
+  "",
+  "Text of Apache-2.0: in LICENSE.",
+  "Text of MIT:",
+  "",
+].join("\n");
+
+const own: Record<string, string> = {
+  "@altnovatrail/canvas 0.9.0": "Canvas's notice.\r\n",
+  "@altnovatrail/widgets 0.1.0": "\nWidgets' notice.\n",
+  "react 19.3.1": "React's notice.\n",
+};
+
+describe("noticeWith", () => {
+  it("writes anew the lines and notices of NovaTrail's packages by the lock file, nested ones too, and keeps the rest", () => {
+    const shipped = shippedPackages(pinned);
+    const noticeOf = ({ name, version }: { name: string; version: string }) =>
+      own[`${name} ${version}`];
+    const written = noticeWith(before, shipped, noticeOf);
+    expect(written).toBe(after);
+    expect(noticeProblems(written, shipped, noticeOf)).toEqual([]);
+    expect(noticeWith(written, shipped, noticeOf)).toBe(after);
+  });
+
+  it("puts NovaTrail's lines and notices where none was, and refuses a list in two blocks", () => {
+    const shipped = shippedPackages({
+      packages: {
+        "node_modules/@altnovatrail/spec": pinned.packages["node_modules/@altnovatrail/spec"],
+        "node_modules/react": pinned.packages["node_modules/react"],
+      },
+    });
+    const bare = ["react 19.3.1 — MIT — Copyright y", "", "Text of MIT:"].join("\n");
+    expect(
+      noticeWith(bare, shipped, ({ name }) => (name === "react" ? undefined : "Spec's notice.")),
+    ).toBe(
+      [
+        "@altnovatrail/spec 0.35.0 — Apache-2.0 — Copyright the NovaTrail authors.",
+        "react 19.3.1 — MIT — Copyright y",
+        "",
+        "Notice of @altnovatrail/spec 0.35.0:",
+        "",
+        "Spec's notice.",
+        "",
+        "Text of MIT:",
+      ].join("\n"),
+    );
+    expect(() => noticeWith("a 1 — MIT — x\n\nb 1 — MIT — y\n", shipped)).toThrow(
+      "its list of packages is not one block of lines",
+    );
+    expect(() => noticeWith("Notice of a 1:\n\na\n\nb 1 — MIT — y\n", shipped)).toThrow(
+      "a notice of a package comes before its list of packages",
+    );
+    expect(() => noticeWith("The app.\n\nText of MIT:\n", shipped)).toThrow(
+      "it has no list of packages to write NovaTrail's lines into",
+    );
+  });
+});
+
 describe("run", () => {
   it("fails a tree whose shipped packages are not installed, and names them", () => {
     const dir = mkdtempSync(join(tmpdir(), "notice-"));
@@ -153,9 +278,83 @@ describe("run", () => {
     }
   });
 
+  it("is written by the pin of every release whose package of @altnovatrail the app takes", () => {
+    const manifest = JSON.parse(readFileSync("package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    // spec releases @altnovatrail/contracts beside @altnovatrail/spec.
+    const sources = new Set(
+      Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
+        .filter((name) => name.startsWith("@altnovatrail/"))
+        .map((name) =>
+          name === "@altnovatrail/contracts" ? "spec" : name.slice("@altnovatrail/".length),
+        ),
+    );
+    const pins = JSON.parse(readFileSync(".github/pins.json", "utf8")) as Record<string, unknown>;
+    expect(Object.keys(pins).sort()).toEqual([...sources].sort());
+    for (const pin of Object.values(pins))
+      expect(pin).toEqual({ recipe: "pin-notice", paths: ["NOTICE"] });
+    expect(readFileSync("justfile", "utf8")).toContain(
+      "\npin-notice tag folder: _install\n    node scripts/notice.ts write\n",
+    );
+  });
+
   it("passes this repository's NOTICE", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     expect(run()).toBe(0);
+  });
+
+  it("writes NovaTrail's lines anew with write, names what else is wrong, and writes nothing while a line of theirs is", () => {
+    const dir = mkdtempSync(join(tmpdir(), "notice-"));
+    try {
+      for (const path of Object.keys(pinned.packages).filter(Boolean)) {
+        mkdirSync(join(dir, path), { recursive: true });
+      }
+      for (const [key, text] of Object.entries(own)) {
+        const name = key.slice(0, key.lastIndexOf(" "));
+        writeFileSync(join(dir, "node_modules", name, "NOTICE"), text);
+      }
+      writeFileSync(join(dir, "package-lock.json"), JSON.stringify(pinned));
+      writeFileSync(join(dir, "NOTICE"), before);
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(run(dir)).toBe(1);
+      expect(run(dir, true)).toBe(0);
+      expect(readFileSync(join(dir, "NOTICE"), "utf8")).toBe(after);
+      // A package not of NovaTrail's whose line is missing: the writer writes its own lines past it
+      // and names it, for the check to stop on and a hand to mend.
+      writeFileSync(join(dir, "NOTICE"), before.replace("react 19.3.1 — MIT — Copyright y\n", ""));
+      expect(run(dir, true)).toBe(0);
+      expect(error.mock.calls.at(-1)?.[0]).toBe(
+        "NOTICE: written, and still to mend by hand: no line for react 19.3.1 (MIT)",
+      );
+      expect(readFileSync(join(dir, "NOTICE"), "utf8")).toBe(
+        after.replace("react 19.3.1 — MIT — Copyright y\n", ""),
+      );
+      expect(run(dir)).toBe(1);
+      // A license of NovaTrail's package the lock file names no more: its line would be wrong, and
+      // nothing is written.
+      const nameless = structuredClone(pinned) as {
+        packages: Record<string, { license?: string }>;
+      };
+      delete nameless.packages["node_modules/@altnovatrail/widgets"]?.license;
+      writeFileSync(join(dir, "package-lock.json"), JSON.stringify(nameless));
+      writeFileSync(join(dir, "NOTICE"), before);
+      expect(run(dir, true)).toBe(1);
+      expect(error.mock.calls.at(-1)?.[0]).toContain(
+        "@altnovatrail/widgets 0.1.0: the lock file names no license",
+      );
+      expect(readFileSync(join(dir, "NOTICE"), "utf8")).toBe(before);
+      writeFileSync(join(dir, "package-lock.json"), JSON.stringify(pinned));
+      writeFileSync(join(dir, "NOTICE"), "a 1 — MIT — x\n\nb 1 — MIT — y\n");
+      expect(run(dir, true)).toBe(1);
+      expect(error.mock.calls.at(-1)?.[0]).toBe(
+        "NOTICE: its list of packages is not one block of lines",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("fails a NOTICE that misses a package or a package's own NOTICE, and says which", () => {
