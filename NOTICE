@@ -13,8 +13,8 @@ package-lock.json, with the NOTICE of each package that holds one, as it is.
 @altnovatrail/spec 0.31.0 — Apache-2.0 — Copyright the NovaTrail authors.
 @altnovatrail/spec 0.33.0 — Apache-2.0 — Copyright the NovaTrail authors.
 @bufbuild/protobuf 2.17.0 — (Apache-2.0 AND BSD-3-Clause) — Copyright 2021-2026 Buf Technologies, Inc.; its code from Protocol Buffers, under BSD-3-Clause: Copyright 2008 Google Inc. All rights reserved.
-@connectrpc/connect 2.3.0 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
-@connectrpc/connect-web 2.3.0 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
+@connectrpc/connect 2.4.1 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
+@connectrpc/connect-web 2.4.1 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
 @firebase/app 0.16.8 — Apache-2.0 — Copyright Google LLC
 @firebase/auth 1.13.12 — Apache-2.0 — Copyright Google LLC
 @firebase/component 0.7.6 — Apache-2.0 — Copyright Google LLC
