@@ -377,6 +377,9 @@ describe("a step judged on the device", () => {
     expect(guessOf(turns({ "7": "anticlockwise" }), turn(7, "anticlockwise"), riddle, UNSURE)).toBe(
       "way-anticlockwise",
     );
+    // A turn of gear 7 that leaves no way on it takes the guess back, but for "Not sure yet".
+    expect(guessOf(turns({}), turn(7, "clockwise"), riddle, "way-clockwise")).toBeUndefined();
+    expect(guessOf(turns({}), turn(7, "clockwise"), riddle, UNSURE)).toBe(UNSURE);
     // A goal that asks which gears turn like one is no riddle of a way: nothing is guessed from it.
     expect(
       guessOf(
@@ -421,6 +424,9 @@ describe("a step judged on the device", () => {
     // "Not sure yet" holds through a fill of another cell, and gives way to a fill of the "?".
     expect(guessOf(filled({ A2: "circle" }), fill("A2", "circle"), riddle, UNSURE)).toBe(UNSURE);
     expect(guessOf(filled({ B2: "circle" }), fill("B2", "circle"), riddle, UNSURE)).toBe("circle");
+    // A fill of the "?" that leaves it empty takes the guess back, but for "Not sure yet".
+    expect(guessOf(filled({}), fill("B2", "heart"), riddle, "heart")).toBeUndefined();
+    expect(guessOf(filled({}), fill("B2", "heart"), riddle, UNSURE)).toBe(UNSURE);
     // A sheet that asks a cell with no operation fill keeps the guess of what is chosen.
     const asked = { sheet: { rows: 1, cols: 2, asked: "A1" }, operations: { choose: {} } };
     expect(guessOf({ chosen: "A2" }, { choose: "A2" }, asked, undefined)).toBe("A2");
@@ -448,6 +454,8 @@ describe("a step judged on the device", () => {
     expect(guessOf({ chosen: ["C", "D"] }, { choose: "D" }, undefined, UNSURE)).toBe("D");
     expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, UNSURE)).toBe(UNSURE);
     expect(guessOf({ chosen: ["C"] }, { choose: "D" }, undefined, "D")).toBe("C");
+    // A move that chooses no ID keeps the card the state holds.
+    expect(guessOf({ chosen: ["C"] }, { choose: {} }, undefined, undefined)).toBe("C");
     // Where the scene offers it as an option, the state holds it as any other.
     const cards = { options: [{ id: "unsure", label: "Not sure yet" }] };
     expect(guessOf({ chosen: [] }, { choose: "unsure" }, cards, UNSURE)).toBeUndefined();
