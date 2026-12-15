@@ -286,11 +286,14 @@ export function run(root = ".", write = false): number {
   return 0;
 }
 
-if (import.meta.main) {
-  const mode = process.argv[2];
-  if (mode !== undefined && mode !== "write") {
-    console.error(`notice: the one argument is write, not ${mode}`);
-    process.exit(2);
+/** The command: no argument checks this repository's NOTICE, `write` writes it; 2 for another. */
+export function cli(args: readonly string[]): number {
+  const mode = args[0];
+  if (args.length > 1 || (mode !== undefined && mode !== "write")) {
+    console.error(`notice: the one argument is write, not ${args.join(" ")}`);
+    return 2;
   }
-  process.exit(run(".", mode === "write"));
+  return run(".", mode === "write");
 }
+
+if (import.meta.main) process.exit(cli(process.argv.slice(2)));

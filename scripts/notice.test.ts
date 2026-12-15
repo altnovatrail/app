@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  cli,
   licenseIds,
   noticeProblems,
   noticeWith,
@@ -259,6 +260,35 @@ describe("noticeWith", () => {
     expect(() => noticeWith("The app.\n\nText of MIT:\n", shipped)).toThrow(
       "it has no list of packages to write NovaTrail's lines into",
     );
+  });
+});
+
+describe("noticeWith, with no reader of notices", () => {
+  it("writes NovaTrail's lines and no notice of theirs", () => {
+    const shipped = shippedPackages({
+      packages: {
+        "node_modules/@altnovatrail/spec": pinned.packages["node_modules/@altnovatrail/spec"],
+      },
+    });
+    expect(noticeWith("react 19.3.1 — MIT — Copyright y\n\nText of MIT:", shipped)).toBe(
+      [
+        "@altnovatrail/spec 0.35.0 — Apache-2.0 — Copyright the NovaTrail authors.",
+        "react 19.3.1 — MIT — Copyright y",
+        "",
+        "Text of MIT:",
+      ].join("\n"),
+    );
+  });
+});
+
+describe("cli", () => {
+  it("checks this repository's NOTICE with no argument, and refuses any but write", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(cli([])).toBe(0);
+    expect(cli(["check"])).toBe(2);
+    expect(cli(["write", "more"])).toBe(2);
+    expect(error).toHaveBeenCalledWith("notice: the one argument is write, not write more");
   });
 });
 
