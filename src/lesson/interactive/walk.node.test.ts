@@ -471,6 +471,31 @@ describe("a step judged on the device", () => {
     expect(pickWords(gears, riddle, "way-back", say)).toBe("way-back");
     expect(pickWords(gears, riddle, "way-still")).toBe("way-still");
     expect(pickWords(line({}), riddle, "way-still", say)).toBe("way-still");
+    // A word of Pip's box of a code key, by its text, as the riddle of ciphers' SUN; a strip, by
+    // the letter of its place, whatever its ID, as the panel writes none; a thing the box lacks, by
+    // its ID.
+    const cipher = (things: unknown): open.Interactive => ({
+      ...laid({ key: [], note: [], box: things, goal: { decode: true } }),
+      kind: "cipher",
+    });
+    const words = cipher([
+      { id: "sun", text: "SUN" },
+      { id: "nus", text: "NUS" },
+      { id: "bun", text: "BUN" },
+    ]);
+    expect(pickWords(words, riddle, "sun")).toBe("SUN");
+    expect(pickWords(words, riddle, "bun")).toBe("BUN");
+    expect(pickWords(words, riddle, "pot")).toBe("pot");
+    expect(pickWords(words, riddle, "toString")).toBe("toString");
+    const strip = [["circle-red"], ["square-blue"]];
+    const strips = (ids: readonly string[]) => cipher(ids.map((id) => ({ id, strip })));
+    expect(pickWords(strips(["a", "b", "c"]), riddle, "b")).toBe("B");
+    expect(pickWords(strips(["a", "dish", "c"]), riddle, "dish")).toBe("B");
+    expect(pickWords(strips(["c", "a", "b"]), riddle, "c")).toBe("A");
+    expect(pickWords(strips(["a", "b"]), riddle, "e")).toBe("e");
+    expect(pickWords(cipher(null), riddle, "sun")).toBe("sun");
+    // A box of another kind is not read as a code key's.
+    expect(pickWords({ ...words, kind: "cards" }, riddle, "sun")).toBe("sun");
     expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
     // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty

@@ -402,6 +402,9 @@ function letterOf(options: readonly unknown[], at: number): string {
  * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
  * words of "It cannot be told", else a picture's name; of a way of the panel under a line of gears,
  * as a riddle of gears keeps its guess, the interface's words of the way, as the widget labels it;
+ * of a thing of Pip's box of a code key, a word by its text, as "SUN", and a strip by the letter
+ * of its place, from A, as a task writes its options "a" to "e" from the left: the panel writes no
+ * letter beside a strip, so an ID's own letter could name another strip than the one the child sees;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
  * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
@@ -467,6 +470,12 @@ export function pickWords(
     if (typeof card === "number") return String(card);
     const said = member(thing, "words") ?? member(thing, "name");
     if (typeof said === "string") return said;
+  }
+  if (interactive?.kind === "cipher" && Array.isArray(box)) {
+    const at = box.findIndex((thing: unknown) => member(thing, "id") === id);
+    const text = member(box[at], "text");
+    if (typeof text === "string") return text;
+    if (Array.isArray(member(box[at], "strip"))) return LETTERS[at] ?? String(at + 1);
   }
   if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
