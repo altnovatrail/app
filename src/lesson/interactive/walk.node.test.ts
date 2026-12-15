@@ -12,10 +12,12 @@ import {
   boxOf,
   chosenOf,
   forkPick,
+  guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
   openingStop,
+  optionsInRow,
   picksAtTap,
   pickWords,
   sameJson,
@@ -201,6 +203,17 @@ describe("a step judged on the device", () => {
     expect(forkPick(fork, [0], 2)).toEqual({ right: true, done: true, picked: [0, 2] });
   });
 
+  it("lays a fork's options in a row only while every one is short", () => {
+    const short = (...texts: string[]): open.Fork => ({ options: texts.map((text) => ({ text })) });
+    expect(optionsInRow(short("4", "5", "6"))).toBe(true);
+    expect(optionsInRow(short("Ema first", "Jon first", "Kai first"))).toBe(true);
+    // Twelve characters still stand in the row, thirteen do not.
+    expect(optionsInRow(short("Zoe is first", "Jon first"))).toBe(true);
+    expect(optionsInRow(short("Zoe is first!", "Jon first"))).toBe(false);
+    expect(optionsInRow(short("Ema first", "the helicopter"))).toBe(false);
+    expect(optionsInRow(interactive(5).walkthrough.steps[2]?.fork as open.Fork)).toBe(false);
+  });
+
   it("reads what the widget's state says is chosen", () => {
     expect(chosenOf({ chosen: ["C", 3] })).toEqual(["C"]);
     expect(chosenOf({ posts: [], chosen: "yellow" })).toEqual(["yellow"]);
@@ -222,6 +235,74 @@ describe("a step judged on the device", () => {
     expect(chosenOf({ chosen: ["A1"], option: "b" })).toEqual(["A1"]);
   });
 
+  it("keeps a riddle's guess from a card chosen or a number written into the thing asked", () => {
+    // The riddle of shape sums: two stars make 12, a star and a heart 10; which number is the heart?
+    const riddle = {
+      things: {},
+      balances: [],
+      box: [2, 4, 6],
+      goal: { weight: [{ thing: "heart" }] },
+    };
+    const state = (chosen: number | null, values: Record<string, number>) => ({
+      chosen,
+      values,
+      taken: {},
+    });
+    // A card of Pip's box chosen, as before.
+    expect(guessOf(state(6, {}), { choose: 6 }, riddle, undefined)).toBe("6");
+    // A number written into the heart is a guess too.
+    expect(
+      guessOf(
+        state(null, { heart: 4 }),
+        { swap: { shape: "heart", number: 4 } },
+        riddle,
+        undefined,
+      ),
+    ).toBe("4");
+    // With both, the last move counts, either way round.
+    expect(
+      guessOf(state(6, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, riddle, "6"),
+    ).toBe("4");
+    expect(guessOf(state(2, { heart: 4 }), { choose: 2 }, riddle, "4")).toBe("2");
+    // A number written into the star is no guess: the one before stays while the state holds it.
+    expect(
+      guessOf(
+        state(null, { heart: 4, star: 6 }),
+        { swap: { shape: "star", number: 6 } },
+        riddle,
+        "4",
+      ),
+    ).toBe("4");
+    expect(
+      guessOf(state(null, { star: 6 }), { swap: { shape: "star", number: 6 } }, riddle, undefined),
+    ).toBeUndefined();
+    // The heart's number taken back, or the card let go, leaves the other guess, else none.
+    expect(guessOf(state(6, {}), { swap: { shape: "heart", number: 4 } }, riddle, "4")).toBe("6");
+    expect(guessOf(state(null, { heart: 4 }), { choose: 6 }, riddle, "6")).toBe("4");
+    expect(guessOf(state(null, {}), { choose: 6 }, riddle, "6")).toBeUndefined();
+    // A move that is no guess, an undo among them, keeps one the state still holds, else reads it again.
+    expect(guessOf(state(6, { heart: 4 }), undefined, riddle, "4")).toBe("4");
+    expect(guessOf(state(6, {}), undefined, riddle, "4")).toBe("6");
+    // Two of a thing asked: a number written into it is no answer.
+    const two = { goal: { weight: [{ thing: "heart", count: 2 }] } };
+    expect(
+      guessOf(state(null, { heart: 4 }), { swap: { shape: "heart", number: 4 } }, two, undefined),
+    ).toBeUndefined();
+    // Any other kind or goal reads the card chosen alone, as before.
+    expect(
+      guessOf({ chosen: "5", painted: {} }, { choose: "5" }, { goal: { count: true } }, undefined),
+    ).toBe("5");
+    expect(
+      guessOf(
+        { chosen: null, values: { heart: 4 } },
+        { swap: { shape: "heart", number: 4 } },
+        { goal: { values: [{ thing: "heart" }] } },
+        undefined,
+      ),
+    ).toBeUndefined();
+    expect(guessOf({ chosen: ["C"] }, { choose: "C" }, undefined, undefined)).toBe("C");
+  });
+
   it("says a guess in the words of its option, else by its ID", () => {
     const segment = interactive(0);
     const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
@@ -239,6 +320,21 @@ describe("a step judged on the device", () => {
     expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
     // A scene with no options, as a line of beads, or none at all.
     expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
+    // A number card of Pip's box of a line, by its number; a bead, by its ID.
+    const line = (things: unknown): open.Interactive => ({
+      ...laid({ line: { things } }),
+      kind: "line",
+    });
+    expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "n12")).toBe("12");
+    expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "red")).toBe("red");
+    expect(pickWords(line({ n12: { card: 12 } }), riddle, "toString")).toBe("toString");
+    expect(pickWords(line(null), riddle, "n12")).toBe("n12");
+    const named = line({
+      untold: { words: "It cannot be told" },
+      eva: { picture: "girl", name: "Eva" },
+    });
+    expect(pickWords(named, riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
     // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
     // cell or none, by its ID.
@@ -343,6 +439,94 @@ describe("a step judged on the device", () => {
     expect(pickWords(machine(cards), riddle, "-5")).toBe("-5");
     expect(pickWords(machine(cards, "sums"), riddle, "-3")).toBe("-3");
     expect(pickWords(machine(null), riddle, "7")).toBe("7");
+    // An item of Pip's box of logic, as its cell writes it: words of an option, a child's name, a
+    // thing's name; a thing drawn as its picture alone, or a card of a number, by its ID, its
+    // hyphens spaces; an ID the box lacks by itself.
+    const ofKind = (scene: object, kind = "logic") => ({ ...laid(scene), kind });
+    const table = {
+      who: [
+        { id: "nia", name: "Nia" },
+        { id: "otto", name: "Otto" },
+      ],
+      what: [
+        { id: "cat", picture: "cat" },
+        { id: "yo-yo", picture: "yo-yo" },
+        { id: "kite", picture: "kite", name: "Red kite" },
+      ],
+      words: { untold: "It cannot be told", none: "No toy" },
+    };
+    const names = ofKind({ ...table, box: ["nia", "otto"] });
+    expect(pickWords(names, riddle, "otto")).toBe("Otto");
+    expect(pickWords(names, riddle, "suri")).toBe("suri");
+    const toys = ofKind({ ...table, box: ["cat", "yo-yo", "kite", "untold", "none"] });
+    expect(pickWords(toys, riddle, "kite")).toBe("Red kite");
+    expect(pickWords(toys, riddle, "yo-yo")).toBe("yo yo");
+    expect(pickWords(toys, riddle, "untold")).toBe("It cannot be told");
+    expect(pickWords(toys, riddle, "none")).toBe("No toy");
+    const row = ofKind({
+      who: [{ id: "mae", name: "Mae" }],
+      what: { row: { picture: "house", count: 4 } },
+      box: ["3", "4"],
+    });
+    expect(pickWords(row, riddle, "3")).toBe("3");
+    expect(pickWords(ofKind({ ...table, box: ["otto"] }, "cards"), riddle, "otto")).toBe("otto");
+    // A number of Pip's box of dots, which the state chooses as a number, by its digits.
+    expect(pickWords(ofKind({ points: {}, box: [4, 6, 8] }, "dots"), riddle, "6")).toBe("6");
+    // A clock to choose of a dial: its label where the scene gives one, else the time it shows; an
+    // ID the dial lacks by itself.
+    const dial = ofKind(
+      {
+        dial: {
+          face: "numbers",
+          clocks: [
+            { id: "R", time: "10:00", label: "R" },
+            { id: "s", time: "12:00" },
+          ],
+          rows: [["R"], ["s"]],
+        },
+      },
+      "cycle",
+    );
+    expect(pickWords(dial, riddle, "s")).toBe("12:00");
+    expect(pickWords(dial, riddle, "R")).toBe("R");
+    expect(pickWords(dial, riddle, "q")).toBe("q");
+    // A day of a wheel: the name the scene gives it, not the short one its pill writes; an ID the
+    // wheel lacks by itself.
+    const wheel = ofKind(
+      {
+        wheel: {
+          days: [
+            { id: "fri", label: "Friday", short: "Fri" },
+            { id: "sun", label: "Sunday", short: "Sun" },
+          ],
+          today: "fri",
+        },
+      },
+      "cycle",
+    );
+    expect(pickWords(wheel, riddle, "sun")).toBe("Sunday");
+    expect(pickWords(wheel, riddle, "mon")).toBe("mon");
+    // An option of rows of things: the label of its pill, which the scene gives under its rows; an
+    // ID the rows lack by itself.
+    const rows = ofKind(
+      {
+        bars: {
+          things: { cup: { picture: "cup" } },
+          groups: [{ id: "cups", items: { cup: 6 } }],
+          options: [
+            { id: "cups", label: "More cups" },
+            { id: "same", label: "The same" },
+          ],
+        },
+      },
+      "bars",
+    );
+    expect(pickWords(rows, riddle, "cups")).toBe("More cups");
+    expect(pickWords(rows, riddle, "saucers")).toBe("saucers");
+    expect(pickWords(ofKind({ bars: { groups: [] } }, "bars"), riddle, "cups")).toBe("cups");
+    expect(
+      pickWords(ofKind({ dial: { clocks: [{ id: "s", time: "12:00" }] } }, "cards"), riddle, "s"),
+    ).toBe("s");
   });
 });
 

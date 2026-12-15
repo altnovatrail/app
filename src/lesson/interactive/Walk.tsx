@@ -47,18 +47,19 @@ import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
-import { placePlaque } from "./plaque.ts";
+import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
   type BalanceWord,
   CHIPS,
-  chosenOf,
   forkPick,
+  guessOf,
   judgedAtMove,
   lessonSeed,
   marksOnWords,
   openingStop,
+  optionsInRow,
   picksAtTap,
   pickWords,
   type Seen,
@@ -222,14 +223,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
   const seen = useRef<Partial<Record<number, Seen>>>({});
-  /** The state the widget reported last, by its version, with the element and the widget it came from. */
+  /**
+   * The state the widget that stands reported last, by its version, with the element it came from;
+   * none since another widget came. The element keeps a widget given anew in a new object running,
+   * so it is the widget the element hosts, not the object given, that tells the state.
+   */
   const lastTold = useRef<
-    | {
-        readonly from: EventTarget | null;
-        readonly widget: Widget | undefined;
-        readonly version: number;
-        readonly state: unknown;
-      }
+    | { readonly from: EventTarget | null; readonly version: number; readonly state: unknown }
     | undefined
   >(undefined);
   const stop: Stop | undefined = stops[at];
@@ -538,10 +538,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       // No change seen on this step: the widget stands as the step began, on the state told last.
       const last = lastTold.current;
       const start =
-        last !== undefined && last.from === sheet.current && last.widget === sheet.current?.widget
+        last !== undefined && last.from === sheet.current
           ? { opened: { state: last.state }, net: 0 }
           : { net: 0 };
-      const verdict = stateVerdict(step.state, seen.current[at] ?? start);
+      const sight = seen.current[at] ?? start;
+      const told = stateVerdict(step.state, sight);
+      // A widget tells no state before its first change: on a segment's first step, untouched, the
+      // state its view laid is unknown, and so are the lesson's words for it; the step's
+      // instruction says what to change.
+      const verdict =
+        told.verdict === "empty" &&
+        told.text === undefined &&
+        sight.opened === undefined &&
+        step.instruction !== undefined
+          ? { verdict: "empty" as const, text: step.instruction }
+          : told;
       const line = words.text("walk.empty-state-line");
       change(at, (was) => judged(was, verdict, step.praise, line));
       return;
@@ -582,15 +593,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     (option: number) => {
       const fork = step?.fork;
       if (fork === undefined) return;
+      const praise = step?.praise;
       const chosen = fork.options[option];
       change(at, (was) => {
         if (was.right) return was;
         const picked = forkPick(fork, was.picked, option);
+        // The pick that ends a fork of all says the step's praise, as the right ones may be picked
+        // in any order and an option's words can say only what it is, not that it was the last.
+        const said =
+          picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
         return {
           ...was,
           picked: picked.picked,
           right: picked.done,
-          ...(chosen?.feedback === undefined ? {} : { said: chosen.feedback }),
+          ...(said === undefined ? {} : { said }),
           ...(chosen?.move === undefined ? {} : { option }),
         };
       });
@@ -605,16 +621,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       // The state told just before this one, from the same widget, is the one the step began on
       // where this is the first change the step sees.
       const from = event.target;
-      const element = from as CanvasElement | null;
       const last = lastTold.current;
       const before =
-        last !== undefined &&
-        last.from === from &&
-        last.widget === element?.widget &&
-        last.version === version - 1
+        last !== undefined && last.from === from && last.version === version - 1
           ? { state: last.state }
           : undefined;
-      lastTold.current = { from, widget: element?.widget, version, state: told };
+      lastTold.current = { from, version, state: told };
       const sight = seenAfter(seen.current[place], made, told, before);
       seen.current[place] = sight;
       if (now === undefined || made.by !== "learner") return;
@@ -632,8 +644,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           return { ...rest, right: false };
         });
       } else if (widgetWaits(now)) {
-        const [pick] = chosenOf(event.detail.state);
+        const interactive =
+          stopNow?.kind === "step" ? lesson.segments[stopNow.segment - 1]?.interactive : undefined;
+        const scene = interactive?.scenes[now.view.scene]?.scene;
+        const move = "move" in made ? made.move : undefined;
         change(place, (was) => {
+          const pick = guessOf(told, move, scene, was.pick);
           if (pick === undefined) {
             const { pick: _, verdict: __, ...rest } = was;
             return rest;
@@ -653,13 +669,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                     kind: "keep",
                     title: "walk.kept",
                     text: words.text("walk.kept-line", {
-                      pick: pickWords(
-                        stopNow?.kind === "step"
-                          ? lesson.segments[stopNow.segment - 1]?.interactive
-                          : undefined,
-                        now,
-                        pick,
-                        (word) => words.text(BALANCE_KEYS[word]),
+                      pick: pickWords(interactive, now, pick, (word) =>
+                        words.text(BALANCE_KEYS[word]),
                       ),
                     }),
                     lesson: false,
@@ -694,7 +705,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The tutor's plaque is placed anew after each render, as what it says may have changed, before
   // it is painted; and in the next frame as the window, the sheet's scroll, the paper, the widget's
   // panel or the plaque itself change — the element tells of none but the paper's place, and
-  // placing it at once as it resizes would resize it again within the observer's own round.
+  // placing it at once as it resizes would resize it again within the observer's own round. A change
+  // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
+  // the plaque; a scroll, the window or a zoom does not.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
@@ -704,18 +717,25 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const element = sheet.current;
     const root = element?.shadowRoot;
     let frame = 0;
+    let resized = false;
+    const seen = new WeakMap<Element, Resized["contentRect"]>();
+    const panel = root?.querySelector(".widget-panel");
     const again = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
+        if (plaque.current !== null) {
+          placePlaque(plaque.current, sheet.current);
+          if (resized) clearPanel(plaque.current, sheet.current);
+        }
+        resized = false;
       });
     };
-    const observer = new ResizeObserver(again);
-    for (const part of [
-      root?.querySelector(".widget-panel"),
-      root?.querySelector(".tracing-frame"),
-      plaque.current,
-    ]) {
+    const observer = new ResizeObserver((entries) => {
+      const parts = [panel, plaque.current].filter((part) => part instanceof Element);
+      if (heightChanged(entries, parts, seen)) resized = true;
+      again();
+    });
+    for (const part of [panel, root?.querySelector(".tracing-frame"), plaque.current]) {
       if (part !== null && part !== undefined) observer.observe(part);
     }
     addEventListener("resize", again);
@@ -731,6 +751,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, [onSheet]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
+  // Another widget, or none, on the paper: the state the last one told is not the new one's. A
+  // widget is told from another by its segment, bundle and seed, not by the object that gives it.
+  const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the widget that stands changes with it.
+  useEffect(() => {
+    lastTold.current = undefined;
+  }, [standing]);
   const done = phase === "end";
   const passed = done ? stages.length : stageAt(stages, reached);
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
@@ -1033,7 +1060,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               ) : null}
             </div>
             {waiting && step?.fork !== undefined ? (
-              <fieldset className="nt-walk-choices">
+              <fieldset
+                className="nt-walk-choices"
+                data-layout={optionsInRow(step.fork) ? "row" : undefined}
+              >
                 <legend>{words.text("walk.choose")}</legend>
                 {step.fork.options.map((option, i) => {
                   const picked = state.picked.includes(i);

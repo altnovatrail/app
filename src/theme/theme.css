@@ -12888,6 +12888,19 @@ button.nt-walk-choice {
   line-height: 1.35;
   text-align: start;
 }
+/*
+ * Short options share one row, each at least as wide as its words, which never break, and the row
+ * wraps where they do not fit side by side.
+ */
+.nt-walk-choices[data-layout="row"] {
+  flex-flow: row wrap;
+}
+.nt-walk-choices[data-layout="row"] > button.nt-walk-choice {
+  flex: 1 0 auto;
+  padding-inline: 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+}
 button.nt-walk-choice[data-tone="right"] {
   background: #e3f5e8;
   box-shadow: inset 0 0 0 2px #248a3d;

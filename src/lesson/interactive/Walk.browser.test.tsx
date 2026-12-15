@@ -255,6 +255,41 @@ describe("a lesson that goes by stages", () => {
     window.location.hash = "";
   });
 
+  it.each([
+    ["short options side by side, each on one line", true],
+    ["long options a line each", false],
+  ] as const)("lays a fork's %s", async (_, short) => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: short ? SHORT : SIGNS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const group = await panel().findByRole("group", { name: "Choose" });
+    const boxes = within(group)
+      .getAllByRole("button")
+      .map((button) => button.getBoundingClientRect());
+    const rows = new Set(boxes.map((box) => Math.round(box.top))).size;
+    if (short) {
+      expect(rows).toBeLessThan(boxes.length);
+      // No word of a short option breaks: each button is one line high, as the shortest is.
+      const heights = new Set(boxes.map((box) => Math.round(box.height)));
+      expect(heights.size).toBe(1);
+    } else expect(rows).toBe(boxes.length);
+  });
+
+  it("says a fork's praise at the pick that ends it where every right option is to be picked", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: SHORT });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const putIn = await primary("Put it in the box");
+    await userEvent.click(choices.getByRole("button", { name: "I told" }));
+    expect(panel().getByText("That’s it — say the signs, one at a time.")).toBeVisible();
+    expect(putIn).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(choices.getByRole("button", { name: "Two signs" }));
+    expect(panel().getByText("Both ways say it.")).toBeVisible();
+    expect(
+      panel().queryByText("That’s it — stripes and two eyes, checked one at a time."),
+    ).toBeNull();
+    expect(putIn).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("ends as any lesson where api ended the run otherwise than passed", async () => {
     const { asked, endedRuns } = await renderWalk({
       ended: [2, 3, 4, 5],
@@ -397,10 +432,11 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
-    // The segment's first step: the widget told no state yet, nothing of the learner's.
+    // The segment's first step: the widget told no state yet, nothing of the learner's, and the
+    // step's words for the state its view laid are unknown with it: its instruction says them.
     await userEvent.click(await primary("Check"));
     expect(await panel().findByText("The sheet is empty")).toBeVisible();
-    expect(panel().getByText("First change the picture by taps, as the step asks.")).toBeVisible();
+    expect(panel().getByText("Tap each creature with horns.")).toHaveAttribute("lang", "en");
     // A move takes the verdict off, and is judged only at Check.
     told(["A"], "learner", { version: 1 });
     await waitFor(() => expect(panel().queryByText("The sheet is empty")).toBeNull());
@@ -426,6 +462,26 @@ describe("a lesson that goes by stages", () => {
     told(["B"], "learner", { version: 6 });
     expect(await primary("Check")).toHaveAttribute("aria-disabled", "false");
     expect(panel().queryByText("Correct")).toBeNull();
+  });
+
+  it("says the words for the state the view laid once the widget told it, app's own where a step has none", async () => {
+    const plain: open.Lesson = structuredClone(STATE);
+    Reflect.deleteProperty(
+      plain.segments[0]?.interactive?.walkthrough.steps[1] ?? {},
+      "instruction",
+    );
+    await renderWalk({ kept: 1, lesson: plain, files: CARDS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("The sheet is empty")).toBeVisible();
+    expect(
+      panel().getByText("First change the picture by taps, as the step asks."),
+    ).not.toHaveAttribute("lang");
+    told([], "walkthrough");
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Start with A: has it horns?")).toBeVisible();
   });
 
   it("takes a hint's showing off the widget once its step is right, not before", async () => {
@@ -556,6 +612,23 @@ const PICK: open.Lesson = structuredClone(SIGNS);
   };
 }
 
+/**
+ * The lesson on signs, the options of its Box's why short words, as a fork's counts are, every
+ * right one to be picked, and the step's praise.
+ */
+const SHORT: open.Lesson = structuredClone(SIGNS);
+{
+  const why = SHORT.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+    praise?: string;
+    fork: { pick?: string; options: { text: string }[] };
+  };
+  why.praise = "Both ways say it.";
+  why.fork.pick = "all";
+  why.fork.options.forEach((option, i) => {
+    option.text = ["Green", "Two signs", "Stripes", "I told"][i] ?? option.text;
+  });
+}
+
 /** The call that takes what a hint showed off the widget. */
 const CLEAR = { handle: "clear", arguments: {} };
 
@@ -597,9 +670,11 @@ const STATE: open.Lesson = structuredClone(SIGNS);
     marks?: unknown;
     state?: unknown;
     hint?: unknown;
+    instruction?: string;
   };
   Reflect.deleteProperty(notice, "marks");
   notice.hint = { handle: "highlight", arguments: { parts: ["A"] } };
+  notice.instruction = "Tap each creature with horns.";
   notice.state = {
     state: { chosen: ["A", "B"] },
     wrong: [{ state: { chosen: [] }, text: "Start with A: has it horns?" }],

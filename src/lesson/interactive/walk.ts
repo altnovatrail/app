@@ -208,6 +208,18 @@ export function forkPick(
   return { right, done: all.every((i) => picked.includes(i)), picked };
 }
 
+/** The most characters an option may have and still stand in a row with the fork's others. */
+const SHORT_OPTION = 12;
+
+/**
+ * Whether a fork's options stand side by side, as short words do — "4 · 5 · 6", "Ema first" —,
+ * rather than a line each, which on a phone grows the panel over the widget it asks about. One
+ * longer option keeps every option on a line of its own, as words that long would break in a row.
+ */
+export function optionsInRow(fork: open.Fork): boolean {
+  return fork.options.every((option) => [...option.text].length <= SHORT_OPTION);
+}
+
 /**
  * A segment `interactive` as the widget lays it, by the protocol: its scenes by their names, and
  * the view of each step, in order, with the moves of its fork's options that are moves. No text of
@@ -279,6 +291,39 @@ export function chosenOf(state: unknown): readonly string[] {
   return typeof option === "string" ? [option] : [];
 }
 
+/**
+ * The guess a riddle keeps after a move of the learner: the card chosen, or the number written into
+ * the thing a riddle of balance asks, `goal.weight` of one thing, once, as the child may answer either way;
+ * where both are there, the one the move made, so the last guess counts. A move of anything else
+ * keeps the guess before it while the state still holds it.
+ */
+export function guessOf(
+  state: unknown,
+  move: unknown,
+  scene: unknown,
+  before: string | undefined,
+): string | undefined {
+  const member = (of: unknown, key: string): unknown =>
+    typeof of === "object" && of !== null && Object.hasOwn(of, key)
+      ? (of as Readonly<Record<string, unknown>>)[key]
+      : undefined;
+  const [chosen] = chosenOf(state);
+  const weight = member(member(scene, "goal"), "weight");
+  const count = Array.isArray(weight) ? member(weight[0], "count") : undefined;
+  const asked =
+    Array.isArray(weight) && weight.length === 1 && (count === undefined || count === 1)
+      ? member(weight[0], "thing")
+      : undefined;
+  const value = typeof asked === "string" ? member(member(state, "values"), asked) : undefined;
+  const written = typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+  if (asked !== undefined && member(member(move, "swap"), "shape") === asked)
+    return written ?? chosen;
+  if (member(move, "choose") !== undefined) return chosen ?? written;
+  return before !== undefined && (before === chosen || before === written)
+    ? before
+    : (chosen ?? written);
+}
+
 const LETTERS = "ABCDEFGHIJ";
 
 /** An option of balances that is no thing: "They weigh the same" and "It cannot be told". */
@@ -306,11 +351,20 @@ function letterOf(options: readonly unknown[], at: number): string {
  * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
  * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
  * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
+ * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
+ * words of "It cannot be told", else a picture's name;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
- * name —, else its ID, its hyphens spaces; or, of a cell of a sheet of cells, the name the scene
- * gives the thing it holds, as a child's, else the thing's ID, its hyphens spaces, as "teddy bear";
- * else the ID itself, the one name the scene gives a card or a thing.
+ * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
+ * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
+ * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
+ * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the
+ * panel writes nothing beside a clock with no label; of a day of a wheel, its name, as "Sunday",
+ * which the scene gives beside the short one its pill writes; of an option of rows of things, the
+ * label of its pill, which the scene gives under its rows, as "More cups"; or, of a cell of a sheet
+ * of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID, its
+ * hyphens spaces, as "teddy bear"; else the ID itself, the one name the scene gives a card or a
+ * thing.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
@@ -355,11 +409,51 @@ export function pickWords(
     if (/^[+-]\d+$/.test(id) && box.includes(id)) return id.replace("-", "\u2212");
     if (box.some((card: unknown) => typeof card === "number" && String(card) === id)) return id;
   }
+  if (interactive?.kind === "line") {
+    const thing = member(member(member(scene, "line"), "things"), id);
+    const card = member(thing, "card");
+    if (typeof card === "number") return String(card);
+    const said = member(thing, "words") ?? member(thing, "name");
+    if (typeof said === "string") return said;
+  }
   if (interactive?.kind === "balance" && Array.isArray(options) && options.includes(id)) {
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
     if (typeof said === "string") return said;
     if ((id === "same" || id === "untold") && told !== undefined) return told(id);
     return id.replaceAll("-", " ");
+  }
+  if (interactive?.kind === "logic" && Array.isArray(box) && box.includes(id)) {
+    const said = member(words, id);
+    if (typeof said === "string") return said;
+    for (const group of [member(scene, "who"), member(scene, "what")]) {
+      if (!Array.isArray(group)) continue;
+      const name = member(
+        group.find((each: unknown) => member(each, "id") === id),
+        "name",
+      );
+      if (typeof name === "string") return name;
+    }
+    return id.replaceAll("-", " ");
+  }
+  if (interactive?.kind === "cycle") {
+    const clocks = member(member(scene, "dial"), "clocks");
+    const clock = Array.isArray(clocks)
+      ? clocks.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const days = member(member(scene, "wheel"), "days");
+    const day = Array.isArray(days)
+      ? days.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const said = member(clock, "label") ?? member(clock, "time") ?? member(day, "label");
+    if (typeof said === "string") return said;
+  }
+  if (interactive?.kind === "bars") {
+    const pills = member(member(scene, "bars"), "options");
+    const pill = Array.isArray(pills)
+      ? pills.find((each: unknown) => member(each, "id") === id)
+      : undefined;
+    const label = member(pill, "label");
+    if (typeof label === "string") return label;
   }
   if (Array.isArray(options)) {
     const at = options.findIndex(

@@ -2,7 +2,8 @@
 // column of the tracing paper and the widget it reads from a sheet's own parts — in the middle of
 // the window's foot while it clears them, else beside them in the room the sheet leaves at its
 // start, or in the middle still where that room is too narrow —; and the lesson's screen on an iPad
-// held upright, its sheet across the whole width and the plaque no taller than what it says.
+// held upright, its sheet across the whole width and the plaque no taller than what it says; and how
+// `clearPanel` scrolls the sheet so that the widget's panel clears a plaque in the middle.
 import "@altnovatrail/canvas";
 import "../../theme/theme.css";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -10,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
 import { walkFixture } from "../../test/walk.tsx";
-import { placePlaque } from "./plaque.ts";
+import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.ts";
 
 interface Box {
   readonly x: number;
@@ -33,6 +34,26 @@ function sheetWith(paper: Box | undefined, widget: Box | undefined): HTMLElement
     ${paper === undefined ? "" : `<div class="tracing-frame" style="${placed(paper)}"></div>`}
     ${widget === undefined ? "" : `<div class="widget-panel" style="${placed(widget)}"></div>`}`;
   return host;
+}
+
+/**
+ * A sheet that scrolls, as the element's viewport does, its rail of tools from 68, under the
+ * consumer's bar, with the bar of tools in its middle, and the widget as given within what scrolls.
+ */
+function scrollingSheet(widget: Box): { host: HTMLElement; viewport: HTMLElement } {
+  const host = document.createElement("div");
+  host.style.cssText = "position: fixed; inset: 0";
+  document.body.append(host);
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = `<div class="viewport" style="position: absolute; inset: 0; overflow: auto">
+      <div style="position: relative; height: 2400px">
+        <div class="widget-panel" style="${placed(widget)}"></div>
+      </div>
+    </div>
+    <div class="rail" style="${placed({ x: 0, y: 68, w: 0, h: 600 })}">
+      <div class="tools" style="${placed({ x: 16, y: 120, w: 52, h: 360 })}"></div>
+    </div>`;
+  return { host, viewport: root.querySelector(".viewport") as HTMLElement };
 }
 
 /** A plaque of the screen's, a line and Next, and over its row a block as tall as `over`. */
@@ -136,6 +157,91 @@ describe("the tutor's plaque of a lesson's step", () => {
     expect(box.left).toBe(8);
     expect(box.right).toBe(390 - 8);
     expect(box.bottom).toBe(844 - 8);
+  });
+});
+
+describe("the widget's panel under a plaque in the middle", () => {
+  it("scrolls up to end 12 above a plaque that a verdict grows over its foot", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(0);
+    placePlaque(plaque, null);
+    // The panel ends 16 above the plaque with no verdict: it clears it, and nothing scrolls.
+    const { host, viewport } = scrollingSheet({
+      x: 88,
+      y: 243,
+      w: 290,
+      h: plaque.offsetTop - 16 - 243,
+    });
+    placePlaque(plaque, host);
+    clearPanel(plaque, host);
+    expect(plaque.dataset.at).toBe("middle");
+    expect(viewport.scrollTop).toBe(0);
+    plaque.remove();
+    const grown = plaqueOf(100);
+    placePlaque(grown, host);
+    clearPanel(grown, host);
+    expect(grown.dataset.at).toBe("middle");
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+    const panel = host.shadowRoot?.querySelector(".widget-panel")?.getBoundingClientRect();
+    expect(Math.round(panel?.bottom ?? 0)).toBe(grown.offsetTop - 12);
+  });
+
+  it("keeps the panel's top at the rail's, under the consumer's bar, when the panel is taller than the room above the plaque", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport } = scrollingSheet({ x: 88, y: 150, w: 290, h: 700 });
+    const plaque = plaqueOf(100);
+    placePlaque(plaque, host);
+    clearPanel(plaque, host);
+    expect(viewport.scrollTop).toBe(150 - 68);
+  });
+
+  it("leaves a panel the sheet has scrolled wholly under the plaque, as the child did", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport } = scrollingSheet({ x: 88, y: 760, w: 290, h: 324 });
+    const plaque = plaqueOf(100);
+    placePlaque(plaque, host);
+    clearPanel(plaque, host);
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  it("scrolls nothing beside the column", async () => {
+    await page.viewport(1194, 834);
+    const { host, viewport } = scrollingSheet({ x: 540, y: 236, w: 630, h: 580 });
+    const plaque = plaqueOf(160);
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("side");
+    clearPanel(plaque, host);
+    expect(viewport.scrollTop).toBe(0);
+  });
+});
+
+describe("the rounds of the observer the panel's scroll answers", () => {
+  const sized = (target: Element, width: number, height: number): Resized => ({
+    target,
+    contentRect: { width, height },
+  });
+
+  it("are a part laid, and a change of its height at the width it had", () => {
+    const panel = document.createElement("div");
+    const plaque = document.createElement("aside");
+    const paper = document.createElement("div");
+    const seen = new WeakMap<Element, Resized["contentRect"]>();
+    const parts = [panel, plaque];
+    // Hidden, then laid: the first round with a width.
+    expect(heightChanged([sized(panel, 0, 0)], parts, seen)).toBe(false);
+    expect(heightChanged([sized(panel, 298, 324)], parts, seen)).toBe(true);
+    expect(heightChanged([sized(plaque, 374, 252)], parts, seen)).toBe(true);
+    // A verdict grows the plaque; a new line of copies grows the panel.
+    expect(heightChanged([sized(plaque, 374, 350)], parts, seen)).toBe(true);
+    expect(heightChanged([sized(panel, 298, 370)], parts, seen)).toBe(true);
+    // The window turned, the plaque gone beside the column: a change of width is none.
+    expect(heightChanged([sized(plaque, 704, 120)], parts, seen)).toBe(false);
+    expect(heightChanged([sized(panel, 630, 520)], parts, seen)).toBe(false);
+    // Nor is a change of the paper's frame, which a zoom resizes, nor a round with no change.
+    expect(heightChanged([sized(paper, 298, 400), sized(paper, 298, 500)], parts, seen)).toBe(
+      false,
+    );
+    expect(heightChanged([sized(panel, 630, 520)], parts, seen)).toBe(false);
   });
 });
 
