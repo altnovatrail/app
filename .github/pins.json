@@ -1,0 +1,14 @@
+{
+  "spec": {
+    "recipe": "pin-notice",
+    "paths": ["NOTICE"]
+  },
+  "canvas": {
+    "recipe": "pin-notice",
+    "paths": ["NOTICE"]
+  },
+  "skill-map": {
+    "recipe": "pin-notice",
+    "paths": ["NOTICE"]
+  }
+}

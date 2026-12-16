@@ -61,15 +61,23 @@ ci-licenses: _install
     {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-2.tar.gz
     node scripts/notice.ts
 
+# The pin of a release of spec, canvas or skill-map, which spec's xrepo ship runs by
+# .github/pins.json once npm has moved the packages: NOTICE's lines and notices of the packages of
+# @altnovatrail written anew by the lock file, nested versions too, and the rest kept; nothing
+# written unless the NOTICE passes the check. The tag and the folder of the release's files, which
+# the pin gives every recipe, it does not read.
+pin-notice tag folder: _install
+    node scripts/notice.ts write
+
 # The build of the app into build/.
 build: _install
     {{ bin }}/vite build
 
 # The files of a release, for .github's release.yml, which runs this in the stage toolchain-core,
 # without the browsers, on the tree of the commit alone — no git, no spec submodule, no token —
-# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, the one file of
-# dist/, with NOTICE and LICENSE at its root, checked before it is written. The build
-# reads spec's part from parts/, which git holds.
+# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, with NOTICE and
+# LICENSE at its root, checked before it is written, and SHA256SUMS, its sum, by which infra's pins
+# take it. The build reads spec's part from parts/, which git holds.
 release-files version: (_release-version version) build
     rm -rf dist
     node scripts/release.ts {{ quote(version) }}
