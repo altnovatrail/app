@@ -636,6 +636,14 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
 }
 
 /**
+ * Whether a step is a step of words: no tap, and marks on words of its statement alone. canvas dots
+ * its places and tells a press off the words, which app answers with its line and the frame.
+ */
+export function wordStep(step: open.WalkthroughStep | undefined): boolean {
+  return step !== undefined && marksOnWords(step) && step.marks?.tap === undefined;
+}
+
+/**
  * Whether a step is a single choice, `pick: one` of its marks: canvas moves its one ring at each
  * tap, and the step is judged at the tap, with no Check.
  */

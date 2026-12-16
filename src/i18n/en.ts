@@ -979,6 +979,9 @@ export const en = {
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",
   "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  "walk.off-words": "Off the words",
+  "walk.off-words-line":
+    "Mark a word of the question with the pen: underline, circle or cross it out.",
   /** The options of balances that are no thing, where the lesson gives no words: the widget's own. */
   "walk.balance.same": "They weigh the same",
   "walk.balance.untold": "It cannot be told",

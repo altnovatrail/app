@@ -335,6 +335,18 @@ async function signsKey(verdict: MarksVerdict) {
   await signsPress("Check");
 }
 
+/** Key's first step, a press of the pen off the words: app's line and the frame, no verdict. */
+async function signsMissed() {
+  await signsShown();
+  await waitFor(() =>
+    expect((document.querySelector("novatrail-canvas") as CanvasElement | null)?.wordStep).toBe(
+      true,
+    ),
+  );
+  document.querySelector("novatrail-canvas")?.dispatchEvent(new CustomEvent("offwords"));
+  await within(screen.getByRole("complementary", { name: "Tutor" })).findByText("Off the words");
+}
+
 /** The Box put in, the lesson drawn at it, to the end of the lesson. */
 async function signsBoxed() {
   await signsShown();
@@ -6479,6 +6491,13 @@ const SCREENS: readonly Compared[] = [
     until: SIGNS_UNTIL,
     draw: signs({ kept: 1 }),
     settle: () => signsKey({ verdict: "right" }),
+    regions: SIGNS_REGIONS,
+  },
+  {
+    state: "signs-key-1-miss",
+    until: SIGNS_UNTIL,
+    draw: signs({ kept: 1 }),
+    settle: signsMissed,
     regions: SIGNS_REGIONS,
   },
   {

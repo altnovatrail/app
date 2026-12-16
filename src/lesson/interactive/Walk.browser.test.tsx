@@ -439,7 +439,7 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
     await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
-    canvas()?.dispatchEvent(new Event("historychange"));
+    canvas()?.dispatchEvent(new CustomEvent("historychange", { detail: { events: [] } }));
     const element = canvas() as CanvasElement;
     const marks = vi.spyOn(element, "checkMarks").mockImplementation(() => {
       throw new Error("not ready");
@@ -452,6 +452,68 @@ describe("a lesson that goes by stages", () => {
     await stage("Key");
     await waitFor(() => expect(Array.isArray(canvas()?.history)).toBe(true));
   });
+  it("answers a press off the words of a step of words with its line and the frame, till a stroke or Check", async () => {
+    await renderWalk({ kept: 1 });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect((canvas() as CanvasElement).wordStep).toBe(true));
+    const element = canvas() as CanvasElement;
+    expect(element.statementFramed).toBe(false);
+    element.dispatchEvent(new CustomEvent("offwords", { detail: null }));
+    expect(await panel().findByText("Off the words")).toBeVisible();
+    expect(
+      panel().getByText(
+        "Mark a word of the question with the pen: underline, circle or cross it out.",
+      ),
+    ).not.toHaveAttribute("lang");
+    await waitFor(() => expect(element.statementFramed).toBe(true));
+    // No verdict and no mistake: the step still waits on Check, its chip no trap.
+    expect(panel().queryByText("Not yet")).toBeNull();
+    expect(panel().queryByText("Trap")).toBeNull();
+    // A stroke takes the line and the frame away; a mark of a tap does not.
+    element.dispatchEvent(tapped(true));
+    expect(panel().getByText("Off the words")).toBeVisible();
+    element.dispatchEvent(written());
+    await waitFor(() => expect(panel().queryByText("Off the words")).toBeNull());
+    expect(element.statementFramed).toBe(false);
+    // Check takes them away too, its verdict in their place, and so does one the sheet cannot judge.
+    element.dispatchEvent(new CustomEvent("offwords", { detail: null }));
+    await waitFor(() => expect(element.statementFramed).toBe(true));
+    const marks = vi.spyOn(element, "checkMarks").mockImplementation(() => {
+      throw new Error("not ready");
+    });
+    await userEvent.click(await primary("Check"));
+    await waitFor(() => expect(element.statementFramed).toBe(false));
+    expect(panel().queryByText("Off the words")).toBeNull();
+    marks.mockReturnValue({
+      verdict: "not_yet",
+      text: "Read again what it says about the hat.",
+      trap: true,
+    });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().getByText("Trap")).toBeVisible();
+    // A press off the words then takes the place of the verdict and of its trap.
+    element.dispatchEvent(new CustomEvent("offwords", { detail: null }));
+    expect(await panel().findByText("Off the words")).toBeVisible();
+    expect(panel().queryByText("Not yet")).toBeNull();
+    expect(panel().queryByText("Trap")).toBeNull();
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(element.statementFramed).toBe(false);
+    // Once right, a press off the words changes nothing.
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    element.dispatchEvent(new CustomEvent("offwords", { detail: null }));
+    expect(panel().queryByText("Off the words")).toBeNull();
+    expect(element.statementFramed).toBe(false);
+    // Step 2 sifts by taps: no step of words.
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    await waitFor(() => expect(element.wordStep).toBe(false));
+  });
+
   it("judges a single choice at the tap that rings a part, with no Check", async () => {
     await renderWalk({ kept: 1, lesson: PICK });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -728,6 +790,19 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByText("Correct")).toBeNull();
   });
 });
+
+/** The change of the history by a stroke written on the tracing paper. */
+function written() {
+  const events: readonly HistoryEvent[] = [
+    {
+      kind: "write",
+      t: 1,
+      on: "tracing",
+      stroke: { id: 1, kind: "pen", points: [{ x: 1, y: 1, t: 1, p: 0.5 }] },
+    },
+  ];
+  return new CustomEvent("historychange", { detail: { events } });
+}
 
 /** The change of the history by a tap that puts a ring on a part, or takes it off. */
 function tapped(on: boolean) {

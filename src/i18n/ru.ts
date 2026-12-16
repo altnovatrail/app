@@ -707,6 +707,8 @@ export const ru = {
   "walk.kept-line": "Выбор — {pick}. Сохраним его и вернёмся к нему в конце.",
   "walk.fine": "Хорошо",
   "walk.fine-line": "Пока неясно? Ничего страшного — разберёмся вместе.",
+  "walk.off-words": "Мимо слов",
+  "walk.off-words-line": "Отметь ручкой слово вопроса: подчеркни, обведи или зачеркни.",
   "walk.balance.same": "Они весят одинаково",
   "walk.balance.untold": "Сказать нельзя",
   "walk.gears.clockwise": "по часовой стрелке",
