@@ -11,6 +11,7 @@ import {
   type GiveOwnConsentRequest,
   ProfileSchema,
   type RequestChildConsentRequest,
+  type RestateAgeRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { LegalTextSchema } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
@@ -20,14 +21,17 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { describe, expect, it, vi } from "vitest";
 import { createApi } from "../api/client.ts";
 import {
+  ageShut,
   type ChildDraft,
   childrenFull,
   childrenOf,
+  confirmsParent,
   giveOwn,
   makeChild,
   markOffered,
   ownGiven,
   resetPin,
+  restateAge,
   setPin,
   takeBack,
   verifyPin,
@@ -362,5 +366,76 @@ describe("a learner's own consent", () => {
     expect(await withdrawOwn(api, "gone")).toBeUndefined();
     expect(await withdrawOwn(api, "parent's")).toMatchObject({ kind: "refused" });
     expect(withdrawn).toEqual(["c3", "gone", "parent's"]);
+  });
+});
+
+describe("the age given again", () => {
+  it("shuts a profile till its age or a parent's consent is given, and tells a teen whose parent's consent stands", () => {
+    const of = (giver: ConsentGiver, need: ConsentNeed) =>
+      create(ProfileSchema, { profileId: "c1", consent: { giver, need } });
+    expect(ageShut(of(ConsentGiver.PARENT, ConsentNeed.AGE))).toBe(true);
+    expect(ageShut(of(ConsentGiver.LEARNER, ConsentNeed.AGE))).toBe(true);
+    expect(ageShut(of(ConsentGiver.PARENT, ConsentNeed.PARENT))).toBe(true);
+    expect(ageShut(of(ConsentGiver.LEARNER, ConsentNeed.OWN))).toBe(false);
+    expect(ageShut(of(ConsentGiver.PARENT, ConsentNeed.NONE))).toBe(false);
+    // Only due once a year, the profile stays open.
+    expect(ageShut(create(ProfileSchema, { profileId: "c1", ageCheckDue: true }))).toBe(false);
+    expect(confirmsParent(of(ConsentGiver.PARENT, ConsentNeed.OWN))).toBe(true);
+    expect(confirmsParent(of(ConsentGiver.LEARNER, ConsentNeed.OWN))).toBe(false);
+    expect(confirmsParent(of(ConsentGiver.PARENT, ConsentNeed.NONE))).toBe(false);
+    expect(confirmsParent(create(ProfileSchema, { profileId: "c1" }))).toBe(false);
+  });
+
+  it("sends the age, the country, the text and the mark with the press's key, and takes the profile", async () => {
+    const sent: RestateAgeRequest[] = [];
+    const api = apiOf({
+      restateAge: (request: RestateAgeRequest) => {
+        sent.push(request);
+        return {
+          profile: {
+            profileId: request.profileId,
+            country: request.country,
+            consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
+          },
+        };
+      },
+    });
+    const given = await restateAge(api, "c1", { ...MARKED, age: 9, country: "CA" }, "k1");
+    expect(given.kind === "restated" && given.profile.country).toBe("CA");
+    await restateAge(api, "c1", { age: 14, country: "US", text: undefined, marked: false }, "k2");
+    expect(
+      sent.map((each) => [
+        each.profileId,
+        each.idempotencyKey,
+        each.ageYears,
+        each.country,
+        each.parentConsentText?.version,
+        each.parentStated,
+      ]),
+    ).toEqual([
+      ["c1", "k1", 9, "CA", 2, true],
+      ["c1", "k2", 14, "US", undefined, false],
+    ]);
+  });
+
+  it("tells a country not taken, a version no longer current, an answer with no profile and a failure", async () => {
+    const of = (cause: Cause) =>
+      apiOf({
+        restateAge: () => {
+          throw refused(Code.FailedPrecondition, cause);
+        },
+      });
+    expect(await restateAge(of(Cause.COUNTRY_NOT_ACCEPTED), "c1", MARKED, "k")).toEqual({
+      kind: "country-not-accepted",
+    });
+    expect(await restateAge(of(Cause.TEXT_NOT_CURRENT), "c1", MARKED, "k")).toEqual({
+      kind: "text-not-current",
+    });
+    expect(await restateAge(apiOf({ restateAge: () => ({}) }), "c1", MARKED, "k")).toEqual({
+      kind: "failed",
+      failure: { kind: "invalid" },
+    });
+    const failed = await restateAge(of(Cause.STILL_GOING), "c1", MARKED, "k");
+    expect(failed.kind).toBe("failed");
   });
 });

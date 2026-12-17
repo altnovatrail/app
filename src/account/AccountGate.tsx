@@ -13,8 +13,11 @@
 // address reached otherwise asks it over the page —; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
 // change or a deletion they tell of comes here; a child's profile deleted leaves the account at
 // once. A learner's profile that waits for their own consent opens on the step where they give
-// it, in place of the learner's screens, and one who gave it withdraws it from the profile's menu,
-// which deletes the profile as Settings does. The legal pages show at any step, before signing in too, from
+// it, in place of the learner's screens — one whose parent's consent stands may withdraw it there
+// instead —, and one who gave it withdraws it from the profile's menu, which deletes the profile as
+// Settings does. A child's profile shut till its age is given again opens with the PIN on the steps
+// of the age, in the choice's place, and a child's page in the section opens the same steps in the
+// section's, which end back on the page. The legal pages show at any step, before signing in too, from
 // the sign-in screen, from the section's first page and from the steps of adding a learner, and
 // their bar goes back to where they were opened from; the section's first page tells of a text's
 // next version and opens its page. So does the license of a module's version, opened from a
@@ -63,8 +66,9 @@ import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { type AddFlow, AddLearner } from "./AddLearner.tsx";
+import { AgeAgain, type AgeFlow } from "./AgeAgain.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
-import { waitsForOwn } from "./children.ts";
+import { ageShut, waitsForOwn } from "./children.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
 import { NewPin } from "./NewPin.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
@@ -172,9 +176,15 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // its opening; a child added there is
   // the page the section opens on.
   const [pinFor, setPinFor] = useState<"owner" | "add" | undefined>(undefined);
-  // A PIN forgotten on the choice: the fresh sign-in, then the new PIN, for what the PIN was to open.
+  // A PIN forgotten on the choice: the fresh sign-in, then the new PIN, for what the PIN was to open —
+  // the owner's profile, adding a learner, or the age of the child's profile named.
   const [forgot, setForgot] = useState<
-    { readonly step: "sign-in" | "new"; readonly for: "owner" | "add" } | undefined
+    | {
+        readonly step: "sign-in" | "new";
+        readonly for: "owner" | "add" | "age";
+        readonly profileId?: string;
+      }
+    | undefined
   >(undefined);
   const [sectionPin, setSectionPin] = useState(false);
   // Whom the section was opened for past the PIN, or with none asked — the choice, "", or a learner —,
@@ -183,6 +193,14 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   const [adding, setAdding] = useState<"who" | "settings" | undefined>(undefined);
   const [added, setAdded] = useState<string | undefined>(undefined);
   const addFlow = useRef<AddFlow | undefined>(undefined);
+  // A child's age given again: the PIN asked on the choice for a profile shut till then, and the
+  // steps, from the choice or from the child's page in the section, held while the whole text of a
+  // parent's consent stands in theirs.
+  const [agePin, setAgePin] = useState<string | undefined>(undefined);
+  const [restating, setRestating] = useState<
+    { readonly profileId: string; readonly from: "who" | "settings" } | undefined
+  >(undefined);
+  const ageHeld = useRef<AgeFlow | undefined>(undefined);
   const open = state.step === "choose" || state.step === "learning";
   const inSection = route.screen === ADULTS.screen || route.screen === LEGAL.screen;
   const opener = !open ? undefined : state.step === "learning" ? state.learner.profileId : "";
@@ -205,13 +223,19 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     if (state.step !== "choose") {
       setPinFor(undefined);
       setForgot(undefined);
+      setAgePin(undefined);
+    }
+    const over = restating?.from === "who" ? state.step !== "choose" : !open || !inSection;
+    if (restating !== undefined && over) {
+      setRestating(undefined);
+      ageHeld.current = undefined;
     }
     const ended = adding === "who" ? state.step !== "choose" : !open || !inSection;
     if (adding !== undefined && ended) {
       setAdding(undefined);
       addFlow.current = undefined;
     }
-  }, [state.step, open, inSection, adding]);
+  }, [state.step, open, inSection, adding, restating]);
   useEffect(() => {
     if (route.screen !== ADULTS.screen) setAdded(undefined);
     if (!open || route.screen !== ADULTS.screen) setSectionPin(false);
@@ -313,6 +337,26 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         />
       );
     }
+    const ageOf =
+      restating?.from === "settings"
+        ? account.profiles.find((profile) => profile.profileId === restating.profileId)
+        : undefined;
+    if (ageOf !== undefined) {
+      return (
+        <AgeAgain
+          held={ageHeld}
+          profile={ageOf}
+          onRestated={onSaved}
+          onFailed={onFailed}
+          onClose={() => {
+            setRestating(undefined);
+            setAdded(ageOf.profileId);
+            navigate(PROFILE_PAGE);
+          }}
+          onWhole={() => openLegal(ADULTS, legalPage(PARENT_TEXT))}
+        />
+      );
+    }
     const startAdding = () => {
       addFlow.current = undefined;
       setAdding("settings");
@@ -348,6 +392,10 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             else startAdding();
           }}
           onDeleted={onDeleted}
+          onRestate={(profile) => {
+            ageHeld.current = undefined;
+            setRestating({ profileId: profile.profileId, from: "settings" });
+          }}
         />
         {sectionPin ? (
           <PinSheet
@@ -408,19 +456,44 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       const locked = account.profiles.some((profile) => !profile.owner);
       if (forgot?.step === "new") {
         const then = forgot.for;
+        const shutId = forgot.profileId;
         return (
           <NewPin
             onSet={() => {
               setForgot(undefined);
               session.pinWasSet();
               if (then === "owner") session.choose();
-              else setAdding("who");
+              else if (then === "add") setAdding("who");
+              else if (shutId !== undefined) {
+                ageHeld.current = undefined;
+                setRestating({ profileId: shutId, from: "who" });
+              }
             }}
-            onSignInAgain={() => setForgot({ step: "sign-in", for: then })}
+            onSignInAgain={() => setForgot({ ...forgot, step: "sign-in" })}
             onClose={() => setForgot(undefined)}
           />
         );
       }
+      const ageOf =
+        restating?.from === "who"
+          ? account.profiles.find((profile) => profile.profileId === restating.profileId)
+          : undefined;
+      if (ageOf !== undefined) {
+        return (
+          <AgeAgain
+            held={ageHeld}
+            profile={ageOf}
+            onRestated={onSaved}
+            onFailed={onFailed}
+            onClose={() => setRestating(undefined)}
+            onWhole={() => openLegal(HOME, legalPage(PARENT_TEXT))}
+          />
+        );
+      }
+      const shutOne =
+        agePin === undefined
+          ? undefined
+          : account.profiles.find((profile) => profile.profileId === agePin);
       if (adding === "who") {
         return (
           <AddLearner
@@ -446,6 +519,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             first={state.first}
             onChoose={(profile) => {
               if (profile.owner && locked) setPinFor("owner");
+              else if (!profile.owner && ageShut(profile)) setAgePin(profile.profileId);
               else session.choose(profile.profileId);
             }}
             onAdd={() => {
@@ -469,12 +543,27 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               }}
             />
           )}
+          {shutOne === undefined ? null : (
+            <PinSheet
+              why={words.text("pin.age", { name: shutOne.pseudonym })}
+              onRight={() => {
+                setAgePin(undefined);
+                ageHeld.current = undefined;
+                setRestating({ profileId: shutOne.profileId, from: "who" });
+              }}
+              onClose={() => setAgePin(undefined)}
+              onForgot={() => {
+                setAgePin(undefined);
+                setForgot({ step: "sign-in", for: "age", profileId: shutOne.profileId });
+              }}
+            />
+          )}
           {forgot?.step === "sign-in" ? (
             <FreshSignIn
               why={words.text("pin.reset-why")}
               waiting="signin.signing"
               act={async () => undefined}
-              onDone={() => setForgot({ step: "new", for: forgot.for })}
+              onDone={() => setForgot({ ...forgot, step: "new" })}
               onClose={() => setForgot(undefined)}
             />
           ) : null}
@@ -494,6 +583,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             onFailed={onFailed}
             onNotNow={() => session.switchLearner()}
             onWhole={() => openLegal(HOME, legalPage(TEEN_TEXT))}
+            onWithdrawn={onDeleted}
           />
         );
       }

@@ -8791,6 +8791,14 @@ main.nt-own form.nt-own-consent > button.nt-own-later {
   font-size: 1rem;
   font-weight: var(--nt-weight-bold);
 }
+/* A teen whose parent's consent stands may withdraw it instead: red on the dark card, under "Not now". */
+main.nt-own form.nt-own-consent > button.nt-own-withdraw {
+  align-self: center;
+  padding: 0 1rem;
+  color: var(--nt-sky-error);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
 @media (width < 600px) {
   main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) {
     padding: 1.75rem 1.25rem 1.5rem;

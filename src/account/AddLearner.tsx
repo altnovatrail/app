@@ -246,7 +246,8 @@ export function AddLearner({
     case "consent":
       body = (
         <ConsentStep
-          flow={flow}
+          name={flow.draft.pseudonym}
+          mark={flow.mark}
           onMark={(mark) => update({ mark })}
           onWhole={onWhole}
           onCreate={async (text, marked) => {
@@ -547,7 +548,7 @@ function NameStep({
 }
 
 /** Step 2: the age in years and the country, the owner's at first. */
-function AgeStep({
+export function AgeStep({
   draft,
   onDraft,
   onNext,
@@ -678,7 +679,7 @@ type Said =
   | { readonly kind: "failed"; readonly failure: Failure };
 
 /** What came of a press of Create, as the step shows it. */
-type Created =
+export type Created =
   | { readonly kind: "done" | "age" | "needs-mark" | "text-not-current" }
   | { readonly kind: "failed"; readonly failure: Failure };
 
@@ -687,13 +688,19 @@ type Created =
  * meanwhile —, the way to the whole text, the owner's mark and Create. With no version that takes
  * the mark in force, the line why in its place, and Create open: a teen's own consent needs none.
  */
-function ConsentStep({
-  flow,
+export function ConsentStep({
+  name,
+  mark,
+  create: createWords = "add.create",
   onMark,
   onWhole,
   onCreate,
 }: {
-  readonly flow: AddFlow;
+  /** The learner's pseudonym, which the mark names. */
+  readonly name: string;
+  readonly mark: boolean;
+  /** The words of the step's button: Create the profile, or Give the age. */
+  readonly create?: "add.create" | "age.give";
   readonly onMark: (mark: boolean) => void;
   readonly onWhole: () => void;
   readonly onCreate: (
@@ -711,7 +718,6 @@ function ConsentStep({
   );
   const texts = useRequest(read);
   const [said, setSaid] = useState<Said | undefined>(undefined);
-  const name = flow.draft.pseudonym;
   if (texts.status === "failed") {
     return (
       <>
@@ -725,7 +731,7 @@ function ConsentStep({
   const create = async (event: FormEvent) => {
     event.preventDefault();
     if (texts.status !== "done") return;
-    if (offered && !flow.mark) {
+    if (offered && !mark) {
       setSaid({ kind: "mark" });
       markField.current?.focus();
       return;
@@ -747,7 +753,7 @@ function ConsentStep({
       : said.kind === "mark"
         ? words.text("add.mark-needed")
         : said.kind === "needs-mark"
-          ? words.text("add.needs-mark", { name })
+          ? words.text(createWords === "age.give" ? "age.needs-mark" : "add.needs-mark", { name })
           : said.kind === "failed"
             ? failureText(said.failure, words)
             : words.text("add.text-changed");
@@ -779,7 +785,7 @@ function ConsentStep({
                   ref={markField}
                   id={`${id}-mark`}
                   type="checkbox"
-                  checked={flow.mark}
+                  checked={mark}
                   aria-describedby={described(saidText !== undefined && `${id}-said`)}
                   onChange={(event) => {
                     onMark(event.target.checked);
@@ -802,23 +808,26 @@ function ConsentStep({
         <button
           type="submit"
           className="nt-main"
-          aria-disabled={texts.status !== "done" || (offered && !flow.mark)}
+          aria-disabled={texts.status !== "done" || (offered && !mark)}
         >
-          {words.text("add.create")}
+          {words.text(createWords)}
         </button>
       </form>
     </>
   );
 }
 
-/** A teen's answer: the profile is made and waits for their own consent. */
-function TeenStep({
+/** A teen's answer: the profile is made, or its age given again, and waits for their own consent. */
+export function TeenStep({
   name,
   country,
+  again = false,
   onDone,
 }: {
   readonly name: string;
   readonly country: string;
+  /** The age given again: the profile was there before, and the teen agrees before the next task. */
+  readonly again?: boolean;
   readonly onDone: () => void;
 }) {
   const { language, words } = useLanguage();
@@ -826,7 +835,9 @@ function TeenStep({
   const where = countries.find(({ code }) => code === country)?.name ?? country;
   return (
     <>
-      <p className="nt-lead">{words.text("add.teen-line", { name, country: where })}</p>
+      <p className="nt-lead">
+        {words.text(again ? "age.teen-line" : "add.teen-line", { name, country: where })}
+      </p>
       <button type="button" className="nt-main" onClick={onDone}>
         {words.text("add.done")}
       </button>

@@ -2,6 +2,7 @@
 // every refusal and every erasure.
 import {
   AccountService,
+  ConsentNeed,
   type CreateAccountRequest,
   type CreateOwnerProfileRequest,
   Mode,
@@ -45,6 +46,7 @@ interface Routes {
   getAccount?: () => unknown;
   createAccount?: (request: CreateAccountRequest) => unknown;
   createOwnerProfile?: (request: CreateOwnerProfileRequest) => unknown;
+  updateProfile?: () => unknown;
 }
 
 /** A session on the router, its device's erasures wired as Boot wires them. */
@@ -73,6 +75,7 @@ function harness(routes: Routes, user: string | null = "uid-1", device?: Device)
             getAccount: async () => (routes.getAccount ?? (() => account()))() as never,
             createAccount: async (request) => routes.createAccount?.(request) as never,
             createOwnerProfile: async (request) => routes.createOwnerProfile?.(request) as never,
+            updateProfile: async () => routes.updateProfile?.() as never,
           }),
         { transport: { interceptors } },
       ),
@@ -86,7 +89,7 @@ function harness(routes: Routes, user: string | null = "uid-1", device?: Device)
   });
   const steps: SessionState["step"][] = [];
   session.subscribe(() => steps.push(session.snapshot().step));
-  return { session, service, checks, device: setup.device, steps };
+  return { session, service, checks, device: setup.device, steps, api };
 }
 
 /** Waits for the session to come to a step. */
@@ -766,6 +769,51 @@ describe("the forms of the account", () => {
     expect(asked).toBe(2);
     session.profileFailed({ kind: "sign-in" });
     expect(session.snapshot().step).toBe("signed-out");
+  });
+
+  it("reads the account again on any call refused for the consent or the age, and leaves a profile shut till its age for the choice", async () => {
+    let asked = 0;
+    let need = ConsentNeed.NONE;
+    let cause = Cause.AGE_NEEDED;
+    const comet = () => ({ profileId: "c1", pseudonym: "Comet", country: "US", consent: { need } });
+    const { session, api } = harness({
+      getAccount: () => {
+        asked += 1;
+        return account("account-1", [owner(), comet()]);
+      },
+      updateProfile: () => {
+        throw refused(Code.FailedPrecondition, cause);
+      },
+    });
+    const refusedCall = () => api.account.updateProfile({}).catch(() => {});
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    need = ConsentNeed.AGE;
+    await refusedCall();
+    await settled(session, "choose");
+    expect(asked).toBe(2);
+    // A parent's consent waited for shuts it the same way; a refusal for the consent reads again too.
+    need = ConsentNeed.PARENT;
+    session.choose("c1");
+    cause = Cause.NO_CONSENT;
+    await refusedCall();
+    await settled(session, "choose");
+    expect(asked).toBe(3);
+    // Waiting for the learner's own consent keeps them on their own screen.
+    need = ConsentNeed.OWN;
+    session.choose("c1");
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    // A profile changed — in Settings or another tab — that shuts the learner's sends them to the choice.
+    session.profileChanged(
+      create(ProfileSchema, { ...comet(), consent: { need: ConsentNeed.PARENT } }),
+    );
+    expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
+    // A stopped session listens no more.
+    session.stop();
+    await refusedCall();
+    expect(asked).toBe(4);
   });
 
   it("takes no profile changed while no account is open", async () => {

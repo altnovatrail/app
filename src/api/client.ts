@@ -61,6 +61,11 @@ export interface Api {
   readonly work: Client<typeof WorkService>;
   /** The debug mode, which answers an account with api's debug right alone. */
   readonly debug: Client<typeof DebugService>;
+  /**
+   * Listens for a refusal of any call that shuts a profile — `CAUSE_AGE_NEEDED`, `CAUSE_NO_CONSENT`
+   * — till the listener is taken off by the function returned. None in a screen's own test.
+   */
+  readonly onShut?: (listener: () => void) => () => void;
 }
 
 /** fetch whose failure is the network's: `unavailable`, which the client repeats. */
@@ -109,7 +114,15 @@ export function createApi(options: ApiOptions): Api {
   const sleep = options.sleep ?? wait;
   const fetcher = networked(options.fetch ?? globalThis.fetch.bind(globalThis));
   const logged = journaled(note);
-  const interceptors = [logged, effects(options.on), signIn(options.tokens), repeat(sleep, note)];
+  const shutting = new Set<() => void>();
+  const on: ApiEvents = {
+    ...options.on,
+    shut: () => {
+      options.on.shut?.();
+      for (const listener of shutting) listener();
+    },
+  };
+  const interceptors = [logged, effects(on), signIn(options.tokens), repeat(sleep, note)];
   const transport =
     options.transport?.(interceptors, "POST") ??
     createConnectTransport({
@@ -120,7 +133,7 @@ export function createApi(options: ApiOptions): Api {
       interceptors,
     });
   // No sign-in and no deadline: Connect-Timeout-Ms would make the request one with a preflight.
-  const open = [logged, effects(options.on), repeat(sleep, note)];
+  const open = [logged, effects(on), repeat(sleep, note)];
   const viewsTransport =
     options.transport?.(open, "GET") ??
     createConnectTransport({
@@ -154,5 +167,11 @@ export function createApi(options: ApiOptions): Api {
     legal: guarded(createClient(LegalService, legalTransport)),
     work: client(WorkService),
     debug: client(DebugService),
+    onShut: (listener) => {
+      shutting.add(listener);
+      return () => {
+        shutting.delete(listener);
+      };
+    },
   };
 }

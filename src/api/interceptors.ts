@@ -31,6 +31,8 @@ export interface ApiEvents {
   readonly noAccess: () => Promise<void>;
   /** api no longer gives a package's version: CheckPackages is asked. */
   readonly withdrawn?: () => void;
+  /** api shut a profile till a consent or its age is given: the account is read again. */
+  readonly shut?: () => void;
 }
 
 /** The methods that go without a token: the open views, the examples and the legal texts. */
@@ -124,6 +126,7 @@ export function effects(on: ApiEvents): Interceptor {
       } else if (cause === Cause.ACCOUNT_GONE) await on.accountGone().catch(() => {});
       else if (cause === Cause.NO_ACCESS) await on.noAccess().catch(() => {});
       else if (cause === Cause.VERSION_NOT_GIVEN && !NOT_WITHDRAWN.has(method)) on.withdrawn?.();
+      else if (cause === Cause.AGE_NEEDED || cause === Cause.NO_CONSENT) on.shut?.();
       throw error;
     }
   };

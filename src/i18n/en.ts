@@ -346,6 +346,10 @@ export const en = {
   "choose.full": "3 of 3 children. To add another, delete a profile in Settings",
   /** Below a child's name: a teen whose profile waits for their own consent. */
   "choose.waits": "Waits for their own consent",
+  /** A child's profile shut till its age is given again, one waiting for a parent's consent, and one whose year is past. */
+  "choose.age": "Age to give again",
+  "choose.waits-parent": "Waits for a grown-up’s consent",
+  "choose.age-due": "Learner · age to give again",
   /** Said of the owner's card, whose lock shows it, while the account holds a child. */
   "choose.locked": "Opens with the PIN",
   /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
@@ -378,6 +382,7 @@ export const en = {
     "The old PIN no longer opens anything. Your profile, Settings and adding a learner open with the new one",
   /** What the PIN opens when Settings is reached on a child's profile by its address. */
   "pin.settings": "To open Settings",
+  "pin.age": "To give {name}’s age again",
   /** The bar of the steps of adding a learner: before the PIN is set, then the step of three. */
   "add.before-first": "Before the first child",
   "add.step": "Add a learner · {step} of 3",
@@ -421,6 +426,15 @@ export const en = {
   "add.teen-line":
     "At {name}’s age in {country}, a learner decides about their own data. The profile is made; before the first task, {name} reads what NovaTrail keeps and agrees in it",
   "add.done": "Done",
+  /** The age of a child's profile given again: the bar, its button and its wait, and a teen's answer. */
+  "age.step": "{name}’s age · {step} of 2",
+  "age.title": "{name}’s age",
+  "age.give": "Give the age",
+  "age.needs-mark":
+    "{name} is below the age of digital consent in their country: their profile opens once a parent’s consent by your mark is in force",
+  "age.giving": "Giving the age…",
+  "age.teen-line":
+    "At {name}’s age in {country}, a learner decides about their own data. Before the next task, {name} reads what NovaTrail keeps and agrees in their profile, or withdraws the consent",
   /**
    * A learner's own consent, in their profile before their first task: its heading, the line under
    * it with their made-up name, the frame of the gist, how it is withdrawn, its two buttons and the
@@ -440,6 +454,9 @@ export const en = {
   "own.withdraw-line": "Your profile and everything of it are deleted on every device.",
   "own.withdraw-yes": "Withdraw",
   "own.withdrawing": "Withdrawing the consent…",
+  /** A teen whose parent's consent stands, asked for their own. */
+  "own.confirm-lede":
+    "{name}, until now a parent’s consent stood for you. At your age in {country}, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */
@@ -1562,6 +1579,14 @@ export const en = {
   "adults.unsaved-drop": "Don't Save",
   /** A child's profile in the list, while it waits for the learner's own consent. */
   "adults.learner-waits": "Learner · waits for their own consent",
+  /** A child's page: the age and the country given again, and why. */
+  "adults.age": "Age and country",
+  "adults.age-note":
+    "Only the age category is kept, never the age. Give it again when the country changes",
+  "adults.age-shut":
+    "The profile is closed till its age is given again. Only the age category is kept, never the age",
+  "adults.age-due":
+    "A year has passed since the age was given: give it again. Only the age category is kept, never the age",
   /** The foot of a child's page: its deletion, by a fresh sign-in, and what it does. */
   "adults.delete": "Delete profile",
   "adults.delete-note":

@@ -5,11 +5,14 @@
 // the heading says so: the owner's profile, as adding a learner once the PIN is set, opens with the
 // grown-ups' PIN, which the gate asks. Four cards are narrower; at three children the card to add
 // is gone, and the count stands under the heading in its place. A teen's card whose profile waits
-// for their own consent says so. Above, the name, and the sign-out a pill of glass; the section for
+// for their own consent says so, and so does one whose age is to be given again: shut till then — its
+// country raised its age of digital consent, or a new category waits for a parent's consent — it
+// carries the lock and opens with the PIN on the steps of the age; only due once a year, it opens as
+// any other, and the adult gives the age in Settings. Above, the name, and the sign-out a pill of glass; the section for
 // adults opens from the profile's menu once a learner is chosen. On the first sign-in it asks the
 // browser to keep the site's data, with no line of its own: the adult who just signed in is the one
 // who sees Firefox's prompt.
-import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { ConsentNeed, type Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { useEffect, useId } from "react";
 import { Brand } from "../app/Brand.tsx";
 import { Icon } from "../app/Icon.tsx";
@@ -17,7 +20,7 @@ import { Screen } from "../app/Screen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { siteStorage } from "../storage/browser.ts";
 import { Avatar } from "./Avatar.tsx";
-import { childrenFull, waitsForOwn } from "./children.ts";
+import { ageShut, childrenFull, waitsForOwn } from "./children.ts";
 import { Stars } from "./Stars.tsx";
 
 export interface ChooseScreenProps {
@@ -64,12 +67,19 @@ export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: Ch
       </p>
       <ul className="nt-learners" data-cards={cards >= 4 ? "four" : undefined}>
         {shown.map((profile) => {
+          const shut = !profile.owner && ageShut(profile);
           const line = profile.owner
             ? "choose.owner"
-            : waitsForOwn(profile)
-              ? "choose.waits"
-              : "choose.learner";
-          const pinned = profile.owner && locked;
+            : shut
+              ? profile.consent?.need === ConsentNeed.PARENT
+                ? "choose.waits-parent"
+                : "choose.age"
+              : waitsForOwn(profile)
+                ? "choose.waits"
+                : profile.ageCheckDue
+                  ? "choose.age-due"
+                  : "choose.learner";
+          const pinned = (profile.owner && locked) || shut;
           return (
             <li key={profile.profileId}>
               {/* Named by the pseudonym alone, whose profile it is its description; the button

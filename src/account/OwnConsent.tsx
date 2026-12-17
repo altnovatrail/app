@@ -5,9 +5,19 @@
 // that withdrawing it deletes the profile, "I agree", which sends `GiveOwnConsent` with the version
 // shown under the cover, and "Not now", back to the choice of the learner. A version no longer
 // current is read again and shown before the learner agrees once more; a failure the session's own
-// moves it, and the rest the screen says.
+// moves it, and the rest the screen says. A teen whose parent's consent stands, asked for their own
+// as the mockup's `teen-confirm`, is told so, and may withdraw it instead, in red under "Not now":
+// its question, as from the profile's menu, deletes the profile.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { type FormEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
@@ -21,8 +31,10 @@ import { OpeningWindow } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { readLegal, TEEN_TEXT } from "../legal/texts.ts";
 import { Avatar } from "./Avatar.tsx";
-import { giveOwn } from "./children.ts";
+import { confirmsParent, giveOwn } from "./children.ts";
+import { countryNames } from "./countries.ts";
 import { Stars } from "./Stars.tsx";
+import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
 export interface OwnConsentProps {
   readonly learner: Profile;
@@ -34,9 +46,21 @@ export interface OwnConsentProps {
   readonly onNotNow: () => void;
   /** The whole text, in place of the screen. */
   readonly onWhole: () => void;
+  /**
+   * A parent's consent withdrawn by the teen, and api deleted the profile: it leaves the account
+   * and the device. None, and the screen offers no withdrawal.
+   */
+  readonly onWithdrawn?: (profileId: string) => void;
 }
 
-export function OwnConsent({ learner, onGiven, onFailed, onNotNow, onWhole }: OwnConsentProps) {
+export function OwnConsent({
+  learner,
+  onGiven,
+  onFailed,
+  onNotNow,
+  onWhole,
+  onWithdrawn,
+}: OwnConsentProps) {
   const api = useApi();
   const { language, words } = useLanguage();
   const id = useId();
@@ -49,7 +73,11 @@ export function OwnConsent({ learner, onGiven, onFailed, onNotNow, onWhole }: Ow
   const [waiting, setWaiting] = useState(false);
   const [said, setSaid] = useState<string | undefined>(undefined);
   const busy = useRef(false);
+  const [asking, setAsking] = useState(false);
   const name = learner.pseudonym;
+  const before = confirmsParent(learner) && onWithdrawn !== undefined;
+  const countries = useMemo(() => countryNames(language), [language]);
+  const country = countries.find(({ code }) => code === learner.country)?.name ?? learner.country;
   const agree = async (event: FormEvent) => {
     event.preventDefault();
     if (texts.status !== "done" || texts.value === undefined || busy.current) return;
@@ -118,7 +146,11 @@ export function OwnConsent({ learner, onGiven, onFailed, onNotNow, onWhole }: Ow
         </span>
       }
     >
-      <p className="nt-lead">{words.text("own.lede", { name })}</p>
+      <p className="nt-lead">
+        {before
+          ? words.text("own.confirm-lede", { name, country })
+          : words.text("own.lede", { name })}
+      </p>
       <form className="nt-own-consent" noValidate onSubmit={(event) => void agree(event)}>
         {gist}
         <p className="nt-hint">{words.text("own.withdraw-hint")}</p>
@@ -138,7 +170,20 @@ export function OwnConsent({ learner, onGiven, onFailed, onNotNow, onWhole }: Ow
         <button type="button" className="nt-link nt-own-later" onClick={onNotNow}>
           {words.text("own.not-now")}
         </button>
+        {before ? (
+          <button type="button" className="nt-link nt-own-withdraw" onClick={() => setAsking(true)}>
+            {words.text("own.withdraw")}
+          </button>
+        ) : null}
       </form>
+      {asking && onWithdrawn !== undefined ? (
+        <WithdrawOwn
+          learner={learner}
+          onWithdrawn={onWithdrawn}
+          onFailed={onFailed}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
       {waiting ? <OpeningWindow words="own.giving" /> : null}
     </Screen>
   );

@@ -196,6 +196,7 @@ export function AdultSection({
   onLegal,
   onAdd,
   onDeleted,
+  onRestate,
   onOpenOwner,
   opened,
 }: {
@@ -217,6 +218,8 @@ export function AdultSection({
   readonly onAdd?: () => void;
   /** api deleted a child's profile on its page; none, and its page offers no deletion. */
   readonly onDeleted?: (profileId: string) => void;
+  /** Opens the steps of a child's age given again, in place of the section. */
+  readonly onRestate?: (profile: Profile) => void;
   /** Opens the owner profile as the learner, for its own key, while no learner is chosen. */
   readonly onOpenOwner?: () => void;
   /** The profile whose page the section opens on: a child just added. */
@@ -255,6 +258,7 @@ export function AdultSection({
         device={device}
         onSaved={onSaved}
         onFailed={onFailed}
+        {...(onRestate === undefined ? {} : { onRestate })}
         {...(onDeleted === undefined
           ? {}
           : {

@@ -17,6 +17,7 @@ import { accountSeen, eraseAccount, eraseDevice, profilesListed } from "../stora
 import { openProfileDatabase } from "../storage/profile.ts";
 import { eraseDatabases, readRegistry, type SignIn, setSignIn } from "../storage/registry.ts";
 import { profileDatabase } from "../storage/schema.ts";
+import { ageShut } from "./children.ts";
 import { withSettings } from "./settings.ts";
 
 export type SessionState =
@@ -97,6 +98,7 @@ export class Session {
   /** Each load is a run: the answer of one that another has replaced is dropped. */
   private run = 0;
   private stopService: (() => void) | undefined;
+  private stopShut: (() => void) | undefined;
   /** "Erase everything" under way: no user it signs out starts anything until it has erased. */
   private leaving = false;
   /**
@@ -122,6 +124,9 @@ export class Session {
   start(): void {
     if (this.stopService !== undefined) return;
     this.stopService = this.options.service.subscribe(() => this.userChanged());
+    // A refusal of any screen that shuts a profile reads the account again: the learner whose
+    // profile is shut till its age is given again goes to the choice.
+    this.stopShut = this.options.api.onShut?.(() => void this.refresh());
     this.userChanged();
   }
 
@@ -131,6 +136,8 @@ export class Session {
     this.user = undefined;
     this.stopService?.();
     this.stopService = undefined;
+    this.stopShut?.();
+    this.stopShut = undefined;
     this.options.checks?.stop();
   }
 
@@ -251,7 +258,8 @@ export class Session {
   /**
    * A failure of a change of a profile in the section for adults: one that is the session's own
    * moves it, and a profile api no longer has — deleted on another device — asks for the account
-   * again, which erases it here. The page shows the rest.
+   * again, which erases it here. The page shows the rest; a refusal that shuts a profile reads the
+   * account again by the client, as on every screen.
    */
   profileFailed(failure: Failure): void {
     if (refusedWith(failure, Cause.NO_PROFILE)) void this.load();
@@ -368,7 +376,8 @@ export class Session {
 
   /**
    * The account as `GetAccount` now names it, while the account is open, on the step it is on: the
-   * learner chosen stays chosen while the account still holds the profile, else the choice comes.
+   * learner chosen stays chosen while the account still holds the profile and it is not shut till
+   * an adult gives its age again, else the choice comes.
    */
   private renewed(account: Account): void {
     const state = this.state;
@@ -379,7 +388,7 @@ export class Session {
       state.step === "learning"
         ? account.profiles.find((profile) => profile.profileId === state.learner.profileId)
         : undefined;
-    if (state.step !== "learning" || fresh === undefined) {
+    if (state.step !== "learning" || fresh === undefined || (!fresh.owner && ageShut(fresh))) {
       this.set({ step: "choose", account, owner, first: state.step === "choose" && state.first });
       return;
     }
@@ -433,8 +442,9 @@ export class Session {
 
   /**
    * A profile api changed — in this tab, or in another that told of it —: the account's profile of
-   * its ID takes its settings, the learner chosen too. An account that holds no such profile
-   * is another's, and stays as it is.
+   * its ID takes its settings, the learner chosen too, unless the change shuts the learner's profile
+   * till its age is given again: then the choice comes. An account that holds no such profile is
+   * another's, and stays as it is.
    */
   profileChanged(changed: Profile): void {
     const state = this.state;
@@ -446,6 +456,13 @@ export class Session {
     const after = withSettings(before, changed);
     const swap = (profile: Profile) => (profile.profileId === changed.profileId ? after : profile);
     const account = { ...state.account, profiles: state.account.profiles.map(swap) };
+    if (state.step === "learning" && state.learner.profileId === after.profileId) {
+      if (!after.owner && ageShut(after)) {
+        const owner = account.profiles.find((profile) => profile.owner) ?? after;
+        this.set({ step: "choose", account, owner, first: false });
+        return;
+      }
+    }
     this.set(
       state.step === "choose"
         ? { ...state, account, owner: swap(state.owner) }

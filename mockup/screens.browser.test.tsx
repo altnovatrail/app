@@ -51,6 +51,7 @@ import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
 import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
+import { AgeAgain, ageFlow } from "../src/account/AgeAgain.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { NewPin } from "../src/account/NewPin.tsx";
@@ -1042,7 +1043,7 @@ function whoChildren(device: Device, mockup: string, app: string): Region[] {
       mockup: {
         css: '.ph-prow > button.pf:first-of-type .ph-pav > span[style*="border-radius: 19px"]',
       },
-      app: { css: ".nt-learner-lock" },
+      app: { css: ".nt-learners > li:first-child .nt-learner-lock" },
       ...row,
     },
     {
@@ -5887,6 +5888,7 @@ function SettingsDrawn({ kids = [] }: { readonly kids?: readonly Profile[] }) {
       onEraseAll={async () => "erased"}
       onLegal={() => {}}
       onAdd={() => {}}
+      onRestate={() => {}}
       onDeleted={(gone) => setProfiles((now) => now.filter((each) => each.profileId !== gone))}
     />
   );
@@ -5897,14 +5899,15 @@ const DELETING = routedApi((router) =>
   router.service(AccountService, { deleteProfile: () => ({}) }),
 );
 
-/** Settings from its page given: its list, or a page of it; with the mockup's first children given. */
-function settings(route: readonly string[] = [], kids = 0) {
+/** Settings from its page given: its list, or a page of it; with the mockup's first children given, or those named. */
+function settings(route: readonly string[] = [], kids: number | readonly Profile[] = 0) {
   return () => {
     window.location.hash = `#/adults${route.map((part) => `/${part}`).join("")}`;
+    const shown = typeof kids === "number" ? KIDS.slice(0, kids) : kids;
     return inLanguage(
       <SignInProvider value={fakeSignIn("uid-1")}>
-        <ApiProvider value={kids === 0 ? QUIET : DELETING}>
-          <SettingsDrawn kids={KIDS.slice(0, kids)} />
+        <ApiProvider value={shown.length === 0 ? QUIET : DELETING}>
+          <SettingsDrawn kids={shown} />
         </ApiProvider>
       </SignInProvider>,
     );
@@ -6029,6 +6032,9 @@ async function away(): Promise<void> {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
+/** Why a child's row of the age stands lower: app's pseudonym is a field with its note above it. */
+const AGE_LOWER =
+  "app's pseudonym is a field of its own group with its note under it, the mockup's a row";
 /** Why a child's Delete profile stands elsewhere on its page: what stands above it differs. */
 const DELETE_LOWER =
   "app's page holds the notes of its pseudonym and voicing and its tutor time above it, and the profile's deactivation, above it in the mockup, is not built yet";
@@ -6093,6 +6099,30 @@ async function toDelete(signIn: boolean): Promise<void> {
   if (signIn) await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 }
 
+/** The mockup's children a year on: Comet shut till the age is given again, Juniper's due, Pebble waiting. */
+const AGE_KIDS = [
+  create(ProfileSchema, {
+    profileId: "c1",
+    pseudonym: "Comet",
+    avatar: "rocket",
+    country: "US",
+    consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.AGE },
+  }),
+  create(ProfileSchema, {
+    profileId: "c2",
+    pseudonym: "Juniper",
+    avatar: "leaf",
+    country: "US",
+    ageCheckDue: true,
+  }),
+  KIDS[2] ?? create(ProfileSchema),
+];
+
+/** Why the parts under the line stand lower: app's line names "United States", the mockup's "the United States". */
+const CONFIRM_LEDE = "the line above in app's words, its own line height";
+/** Why the withdrawal's red is not the mockup's: app's red on the sky, which its contrast test holds. */
+const SKY_RED = "app's red on the sky, --nt-sky-error, held to 4.5:1 by its contrast test";
+
 const SETTINGS: readonly Compared[] = [
   ...DEVICES.map(
     (device): Compared => ({
@@ -6140,6 +6170,26 @@ const SETTINGS: readonly Compared[] = [
       },
     ];
   }),
+  {
+    state: "settings-child-age",
+    draw: settings([], AGE_KIDS),
+    settle: () => openProfileRow("Juniper"),
+    regions: [
+      {
+        name: "the page's heading",
+        mockup: { css: ".st-bar h2" },
+        app: { css: "main h1" },
+        followsText: "centre",
+        differs: { what: ["x"], by: WHOSE },
+      },
+      {
+        name: "Age and country",
+        mockup: { css: ".st-col > section.st-sec:nth-of-type(2) .st-row" },
+        app: { role: "button", name: "Age and country United States" },
+        differs: { what: ["y"], by: AGE_LOWER },
+      },
+    ],
+  },
   {
     state: "settings-child",
     draw: settings([], 3),
@@ -6292,6 +6342,190 @@ const ABOUT_KEY: Region = {
   mockup: { css: ".st-col > .st-sec:last-child > .st-group" },
   app: { css: ".nt-set-about > .nt-set-group" },
 };
+
+/** "Who's learning?" a year on. */
+function whoAgeDue() {
+  return inLanguage(
+    <ChooseScreen
+      profiles={[
+        create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Sam", avatar: "wave" }),
+        ...AGE_KIDS,
+      ]}
+      first={false}
+      onChoose={() => {}}
+      onAdd={() => {}}
+      onSignOut={() => {}}
+    />,
+  );
+}
+
+/** The steps of Comet's age given again, at the step given. */
+function ageAgain(step: "age" | "consent", age?: number, mark = false) {
+  return () => {
+    const comet = AGE_KIDS[0] ?? create(ProfileSchema);
+    const first = ageFlow(comet);
+    const held = {
+      current: {
+        ...first,
+        step,
+        mark,
+        draft: { ...first.draft, ...(age === undefined ? {} : { age }) },
+      },
+    };
+    return inLanguage(
+      <ApiProvider value={CHILDREN_API}>
+        <AgeAgain
+          held={held}
+          profile={comet}
+          onRestated={() => {}}
+          onFailed={() => {}}
+          onClose={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+    );
+  };
+}
+
+/** Pebble, whose parent's consent stands, asked for their own. */
+function teenConfirm() {
+  return inLanguage(
+    <ApiProvider value={TEEN_API}>
+      <OwnConsent
+        learner={create(ProfileSchema, {
+          profileId: "c3",
+          pseudonym: "Pebble",
+          avatar: "star",
+          ageCategory: "from_consent_to_18",
+          country: "US",
+          consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN },
+        })}
+        onGiven={() => {}}
+        onFailed={() => {}}
+        onNotNow={() => {}}
+        onWhole={() => {}}
+        onWithdrawn={() => {}}
+      />
+    </ApiProvider>,
+  );
+}
+
+/** The age given again, and a teen whose parent's consent stands. */
+const AGE_AGAIN: readonly Compared[] = [
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "who-age-due",
+      devices: [device],
+      draw: whoAgeDue,
+      regions: [
+        ...whoChildren(
+          device,
+          "3 of 3 children. To add another, delete a profile in Settings.",
+          "3 of 3 children. To add another, delete a profile in Settings",
+        ),
+        {
+          name: "the lock on Comet's avatar",
+          mockup: {
+            css: '.ph-prow > button.pf:nth-of-type(2) .ph-pav > span[style*="border-radius: 19px"]',
+          },
+          app: { css: ".nt-learners > li:nth-child(2) .nt-learner-lock" },
+          ...(device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {}),
+        },
+        {
+          name: "Juniper's profile",
+          mockup: { css: ".ph-prow > button.pf:nth-of-type(3)" },
+          app: { css: ".nt-learners > li:nth-child(3)" },
+          ...(device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {}),
+        },
+      ],
+    }),
+  ),
+  {
+    state: "who-age-pin",
+    draw: whoPin("To give Comet’s age again"),
+    regions: pinCard("To give Comet’s age again.", "To give Comet’s age again"),
+  },
+  {
+    state: "who-age",
+    draw: ageAgain("age"),
+    regions: [
+      ...addCard("Comet’s age · 1 of 2"),
+      addHeading("Age and country"),
+      {
+        name: "the fields",
+        mockup: { css: ".ph-owncol > div:has(button[aria-expanded])" },
+        app: { css: ".nt-rows" },
+      },
+      {
+        name: "Continue",
+        mockup: { role: "button", name: "Continue" },
+        app: { role: "button", name: "Continue" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "who-age-consent",
+    draw: ageAgain("consent", 9, true),
+    settle: () => screen.findByText(PARENT_GIST),
+    regions: [
+      ...addCard("Comet’s age · 2 of 2"),
+      addHeading("A parent’s consent"),
+      {
+        name: "the gist",
+        mockup: { role: "region", name: "The gist of the parent’s consent" },
+        app: { role: "region", name: "The gist of the parent’s consent" },
+      },
+      {
+        name: "the owner's mark",
+        mockup: { role: "checkbox", name: "I am Comet’s parent or legal guardian and I agree" },
+        app: { css: ".nt-add-mark" },
+      },
+      {
+        name: "Give the age",
+        mockup: { role: "button", name: "Give the age" },
+        app: { role: "button", name: "Give the age" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "teen-confirm",
+    draw: teenConfirm,
+    settle: () => screen.findByText(TEEN_GIST),
+    regions: [
+      ...OWN_CARD,
+      {
+        name: "the gist",
+        mockup: { role: "region", name: "The gist of your consent" },
+        app: { role: "region", name: "The gist of your consent" },
+        differs: { what: ["y"], by: CONFIRM_LEDE },
+      },
+      {
+        name: "I agree",
+        mockup: { role: "button", name: "I agree" },
+        app: { role: "button", name: "I agree" },
+        differs: { what: ["y"], by: `${SHIFTED}; ${CONFIRM_LEDE}` },
+      },
+      {
+        name: "Withdraw my consent",
+        mockup: { role: "button", name: "Withdraw my consent" },
+        app: { role: "button", name: "Withdraw my consent" },
+        followsText: "centre",
+        differs: { what: ["y", "colour"], by: `${SHIFTED}; ${CONFIRM_LEDE}; ${SKY_RED}` },
+      },
+    ],
+  },
+  {
+    state: "teen-confirm-withdraw",
+    draw: teenConfirm,
+    settle: async () => {
+      await screen.findByText(TEEN_GIST);
+      await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
+    },
+    regions: [askWindow("Withdraw your consent, Pebble?", ["y", "height"])],
+  },
+];
 
 /** A teen's own consent, and its withdrawal from their menu. */
 const OWN_CONSENT: readonly Compared[] = [
@@ -7113,6 +7347,7 @@ const SCREENS: readonly Compared[] = [
   ...LEGAL_TEXTS,
   ...SETTINGS,
   ...OWN_CONSENT,
+  ...AGE_AGAIN,
   ...OWN_KEY,
   ...DEVICES.map(
     (device): Compared => ({

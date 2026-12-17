@@ -707,3 +707,38 @@ describe("the children in the section", () => {
     expect(on.onDeleted).not.toHaveBeenCalled();
   });
 });
+
+describe("a child's row Age and country", () => {
+  it("says whether the profile is closed till its age, or its age due, and leaves for the steps", async () => {
+    const { api } = apiOf((request) => profile({ profileId: request.profileId }));
+    const restated: string[] = [];
+    const child = (init: Init) =>
+      profile({ profileId: "c1", owner: false, pseudonym: "Comet", country: "US", ...init });
+    const drawn = (of: Profile) =>
+      inLanguage(
+        <ApiProvider value={api}>
+          <ProfilePage
+            device={memoryDevice().device}
+            profile={of}
+            onSaved={() => {}}
+            onFailed={() => {}}
+            onRestate={(asked) => restated.push(asked.profileId)}
+          />
+        </ApiProvider>,
+      );
+    const rendered = render(drawn(child({ consent: { need: ConsentNeed.AGE } })));
+    expect(
+      await screen.findByText(
+        "The profile is closed till its age is given again. Only the age category is kept, never the age",
+      ),
+    ).toBeTruthy();
+    rendered.rerender(drawn(child({ consent: { need: ConsentNeed.PARENT }, ageCheckDue: true })));
+    expect(screen.getByText(/^The profile is closed till its age/)).toBeTruthy();
+    rendered.rerender(drawn(child({ ageCheckDue: true })));
+    expect(screen.getByText(/^A year has passed since the age was given/)).toBeTruthy();
+    rendered.rerender(drawn(child({})));
+    expect(screen.getByText(/^Only the age category is kept/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Age and country United States" }));
+    expect(restated).toEqual(["c1"]);
+  });
+});

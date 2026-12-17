@@ -41,6 +41,24 @@ export function childrenFull(profiles: readonly Profile[]): boolean {
   return profiles.filter((profile) => !profile.owner).length >= CHILDREN_MAX;
 }
 
+/**
+ * Whether a child's profile is shut until an adult gives its age again: its country raised its age
+ * of digital consent, or a new category asked for a parent's consent the owner's mark did not give.
+ * Either is given by `RestateAge`, past the grown-ups' PIN.
+ */
+export function ageShut(profile: Profile): boolean {
+  const need = profile.consent?.need;
+  return need === ConsentNeed.AGE || need === ConsentNeed.PARENT;
+}
+
+/**
+ * Whether a parent's consent stands and the learner, who reached the age of digital consent of their
+ * country, is asked for their own: they confirm it, or withdraw it, which deletes the profile.
+ */
+export function confirmsParent(profile: Profile): boolean {
+  return profile.consent?.giver === ConsentGiver.PARENT && profile.consent.need === ConsentNeed.OWN;
+}
+
 /** Whether a learner's profile waits for their own consent before their first work. */
 export function waitsForOwn(profile: Profile): boolean {
   return profile.consent?.need === ConsentNeed.OWN;
@@ -215,6 +233,48 @@ export async function makeChild(
 export async function takeBack(api: Api, consentIds: readonly string[]): Promise<void> {
   for (const consentId of consentIds) {
     await api.account.cancelChildConsent({ consentId }).catch(() => {});
+  }
+}
+
+/** What came of the age given again. */
+export type RestateResult =
+  /** Given: the profile of its new category, and what its consent now waits for. */
+  | { readonly kind: "restated"; readonly profile: Profile }
+  | { readonly kind: "country-not-accepted" }
+  /** The version of the text shown is no longer current, or takes no mark. */
+  | { readonly kind: "text-not-current" }
+  | { readonly kind: "failed"; readonly failure: Failure };
+
+/**
+ * `RestateAge` of a child's profile: the age in years, which api keeps nowhere, the country, and the
+ * owner's mark under the version of `parent-consent` shown, as at a new child. The key is the
+ * press's, so that a press again with the same data gets the same profile. Without the mark a new
+ * category that asks for a parent's consent leaves the profile waiting for it, which api says.
+ */
+export async function restateAge(
+  api: Api,
+  profileId: string,
+  asked: ConsentAsked,
+  key: string,
+): Promise<RestateResult> {
+  try {
+    const { profile } = await api.account.restateAge({
+      profileId,
+      idempotencyKey: key,
+      ageYears: asked.age,
+      country: asked.country,
+      ...(asked.text === undefined
+        ? {}
+        : { parentConsentText: { id: asked.text.id, version: asked.text.version } }),
+      parentStated: asked.marked,
+    });
+    if (profile === undefined) return { kind: "failed", failure: { kind: "invalid" } };
+    return { kind: "restated", profile };
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.COUNTRY_NOT_ACCEPTED)) return { kind: "country-not-accepted" };
+    if (refusedWith(failure, Cause.TEXT_NOT_CURRENT)) return { kind: "text-not-current" };
+    return { kind: "failed", failure };
   }
 }
 
