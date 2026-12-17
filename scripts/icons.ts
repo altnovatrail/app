@@ -159,6 +159,7 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "set-device": { base: "tablet-android", filled: true, mirrored: false },
   "set-language": { base: "language", filled: true, mirrored: false },
   "set-key": { base: "key", filled: true, mirrored: false },
+  "set-account": { base: "person", filled: true, mirrored: false },
   "set-server": { base: "dns", filled: true, mirrored: false },
   "set-card": { base: "credit-card", filled: true, mirrored: false },
   "set-lock": { base: "lock", filled: true, mirrored: false },

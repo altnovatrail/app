@@ -7496,6 +7496,9 @@ div.nt-set-row {
 .nt-set-tile[data-tile="purple"] {
   background: #af52de;
 }
+.nt-set-tile[data-tile="indigo"] {
+  background: #5856d6;
+}
 .nt-set-row > .nt-avatar-choice {
   inline-size: 3.5rem;
   block-size: 3.5rem;
@@ -8813,6 +8816,162 @@ main.nt-own .nt-gist .nt-sk {
     rgba(255, 255, 255, 0.14) 90%
   );
 }
+/*
+ * A deactivated child's card on "Who is learning?" (the mockup's `who-off`): the card at 0.75 with
+ * its edge dashed, the avatar under a grey veil at 0.72 with its picture white above it, and "Open"
+ * a pill of glass with its ring.
+ */
+.nt-who .nt-learners > li[data-off] {
+  border: 0.0625rem dashed rgba(255, 255, 255, 0.3);
+  background: rgba(22, 26, 61, 0.75);
+}
+.nt-learners > li[data-off] .nt-avatar-large {
+  position: relative;
+}
+.nt-learners > li[data-off] .nt-avatar-large::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(60, 62, 80, 0.72);
+}
+.nt-learners > li[data-off] .nt-avatar-large > svg {
+  position: relative;
+}
+.nt-learners > li[data-off] .nt-learner-start {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+/*
+ * A deactivated account's screen (the mockup's `account-off`): the dark card of 520 at 118 from the
+ * top, 32 32 28 inside, its words in the middle — the pause sign in a ring of 76, the heading at 36
+ * on 44, its line at 16 —; Reactivate at 54, the account's deletion red under it; and under a line
+ * the teens who agreed themselves, a row each — the avatar of 44, the name, Withdraw consent.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) {
+  align-items: center;
+  padding: 2rem 2rem 1.75rem;
+  text-align: center;
+}
+.nt-off-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4.75rem;
+  block-size: 4.75rem;
+  box-sizing: border-box;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nt-on-fill);
+}
+.nt-off-mark > svg {
+  inline-size: 2.125rem;
+  block-size: 2.125rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) > h1 {
+  margin-block-start: 1.125rem;
+  font-size: 2.25rem;
+  letter-spacing: -0.7px;
+  line-height: 2.75rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-off-mark) > p.nt-lead {
+  max-inline-size: 26.25rem;
+  margin: 0.625rem 0 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.nt-off-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  margin-block-start: 1.5rem;
+}
+.nt-off-actions > button.nt-main {
+  align-self: stretch;
+  min-block-size: 3.375rem;
+  border-radius: 1.6875rem;
+  background: var(--nt-who-start);
+  font-size: 1.125rem;
+}
+main.nt-own .nt-off-actions > button.nt-off-delete {
+  min-block-size: 2.75rem;
+  margin-block-start: 0.375rem;
+  padding: 0 1rem;
+  color: var(--nt-sky-error);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-off-own {
+  align-self: stretch;
+  margin-block-start: 0.875rem;
+  padding-block-start: 1rem;
+  border-block-start: 0.0625rem solid rgba(255, 255, 255, 0.12);
+  text-align: start;
+}
+.nt-off-own > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.nt-off-own > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-off-own > ul > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+}
+.nt-off-own .nt-avatar-choice {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  box-shadow: none;
+}
+.nt-off-own-name {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-off-own > ul > li > button {
+  flex: none;
+  min-block-size: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nt-sky-error);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) {
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) > h1 {
+    font-size: 2rem;
+    letter-spacing: -0.6px;
+    line-height: 2.5rem;
+  }
+  .nt-off-own > ul > li {
+    flex-wrap: wrap;
+  }
+  .nt-off-own-name {
+    flex-basis: calc(100% - 3.5rem);
+  }
+  .nt-off-own > ul > li > button {
+    flex: 1 1 0;
+  }
+}
 /* A row of the profile's menu that deletes: a teen's withdrawal of their own consent. */
 button.nt-menu-row[data-tone="delete"] {
   color: #d70015;
@@ -9765,6 +9924,50 @@ dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="danger"] {
   background: #d70015;
   color: var(--nt-on-fill);
   font-weight: 600;
+}
+/* The other colours of a question's buttons: orange that pauses, the accent that returns, and on
+   the grey the link's blue that leads further and orange words that delete past a question. */
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="pause"] {
+  background: var(--nt-error);
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="main"] {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="link"] {
+  color: var(--nt-accent-text);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="caution"] {
+  color: #b33000;
+  font-weight: 600;
+}
+/* A deactivated profile's avatar above its window's question: 64, under a grey veil at 0.72. */
+dialog.nt-ask > .nt-ask-avatar {
+  align-self: center;
+  margin-block-end: 0.75rem;
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar {
+  position: relative;
+  inline-size: 4rem;
+  block-size: 4rem;
+  box-shadow: none;
+  font-size: 1rem;
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(60, 62, 80, 0.72);
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar > svg {
+  position: relative;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
 }
 dialog.nt-ask .nt-ask-actions > button.nt-ask-google {
   display: flex;

@@ -1,13 +1,16 @@
 // The choice of the learner in the browser: each profile by its avatar — the one
 // of its code, or the set's own for none and for a code this build does not know — and its
 // pseudonym, whose profile it is its description; the owner's card locked while the account holds
-// a child; "Add a learner" with who it is for, and in its place at three children the count.
+// a child; "Add a learner" with who it is for, and in its place at three children the count; a
+// deactivated child's card muted, locked unless its teen agreed themselves, with "Open".
 import {
+  ConsentGiver,
   ConsentNeed,
   type Profile,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -113,5 +116,41 @@ describe("the choice of the learner", () => {
     expect(screen.getByRole("button", { name: "Pebble" })).toHaveAccessibleDescription(
       "Waits for their own consent",
     );
+  });
+
+  it("mutes a deactivated child's card, locked unless its teen agreed themselves, and opens it", async () => {
+    const off = { deactivatedAt: timestampFromDate(new Date(2026, 11, 17, 12)) };
+    const comet = create(ProfileSchema, { profileId: "p2", pseudonym: "Comet", deactivation: off });
+    const pebble = create(ProfileSchema, {
+      profileId: "p4",
+      pseudonym: "Pebble",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+      deactivation: off,
+    });
+    const onChoose = vi.fn();
+    render(
+      inLanguage(
+        <ChooseScreen
+          profiles={[PROFILES[0] ?? comet, comet, pebble]}
+          first={false}
+          onChoose={onChoose}
+          onAdd={() => {}}
+          onSignOut={() => {}}
+        />,
+      ),
+    );
+    const card = screen.getByRole("button", { name: "Comet" });
+    expect(card).toHaveAccessibleDescription("Deactivated · Opens with the PIN");
+    expect(screen.getByRole("button", { name: "Pebble" })).toHaveAccessibleDescription(
+      "Deactivated",
+    );
+    const item = card.closest("li") as HTMLElement;
+    expect(item).toHaveAttribute("data-off", "true");
+    expect(item.querySelector(".nt-learner-start")).toHaveTextContent("Open");
+    expect(item.querySelector(".nt-learner-lock")).not.toBeNull();
+    // Muted: the card's edge dashed.
+    expect(getComputedStyle(item).borderStyle).toBe("dashed");
+    await userEvent.click(card);
+    expect(onChoose).toHaveBeenCalledWith(comet);
   });
 });

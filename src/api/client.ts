@@ -63,7 +63,8 @@ export interface Api {
   readonly debug: Client<typeof DebugService>;
   /**
    * Listens for a refusal of any call that shuts a profile — `CAUSE_AGE_NEEDED`, `CAUSE_NO_CONSENT`
-   * — till the listener is taken off by the function returned. None in a screen's own test.
+   * — or finds it or its account deactivated — `CAUSE_DEACTIVATED` —, till the listener is taken
+   * off by the function returned. None in a screen's own test.
    */
   readonly onShut?: (listener: () => void) => () => void;
 }

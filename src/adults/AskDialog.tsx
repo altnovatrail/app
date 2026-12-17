@@ -1,22 +1,28 @@
-// A question of the account in Settings, as the mockup's `settings-delete`: a modal <dialog> over
-// the dimmed screen, as the grown-ups' PIN is drawn — its question, its line, its buttons one under
-// another, the first the action in its colour, and Cancel last. The screen under it is inert; the
+// A question of the account, as the mockup's `settings-delete`: a modal <dialog> over the dimmed
+// screen, as the grown-ups' PIN is drawn — a profile's avatar greyed above it where the question is
+// a deactivated profile's own, its question, its line, its buttons one under another, each in its
+// colour, and Cancel last. The screen under it is inert; the
 // focus opens on Cancel, so that a press again by habit deletes nothing; Escape is Cancel, and the
 // focus goes back to what was pressed. An action that waits on api stands under the cover in the
 // dialog, which nothing closes meanwhile, and what failed is said in it.
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { OpeningWindow, type WaitWords } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 
-/** A button of the question: its words, and its colour — red for one that deletes. */
+/**
+ * A button of the question: its words, and its colour — red for one that deletes, orange for one
+ * that pauses, the accent's for one that returns, and on the grey the accent's words for one that
+ * leads further or orange words for one that deletes past a question of its own.
+ */
 export interface AskAction {
   readonly label: string;
-  readonly tone: "danger";
+  readonly tone: "danger" | "pause" | "main" | "link" | "caution";
   readonly onPress: () => void;
 }
 
 export function AskDialog({
+  lead,
   title,
   line,
   actions,
@@ -24,6 +30,8 @@ export function AskDialog({
   waiting,
   said,
 }: {
+  /** What stands above the question: a deactivated profile's avatar. */
+  readonly lead?: ReactNode;
   readonly title: string;
   readonly line: string;
   readonly actions: readonly AskAction[];
@@ -44,15 +52,14 @@ export function AskDialog({
     if (shown === null) return;
     shown.showModal();
     cancel.current?.focus();
-    return () => shown.close();
-  }, []);
-  useEffect(
-    () => () => {
+    // Back to what was pressed as the window goes, before a window that follows it in the same
+    // commit takes the focus as its own opener.
+    return () => {
+      shown.close();
       const back = opener.current;
       if (back instanceof HTMLElement && back.isConnected) back.focus();
-    },
-    [],
-  );
+    };
+  }, []);
   return createPortal(
     <dialog
       ref={dialog}
@@ -65,6 +72,7 @@ export function AskDialog({
         if (waiting === undefined) onCancel();
       }}
     >
+      {lead}
       <h2 id={id} className="nt-pin-title">
         {title}
       </h2>

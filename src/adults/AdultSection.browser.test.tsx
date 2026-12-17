@@ -5,8 +5,9 @@
 // the language chosen in a pop-over, only what changed goes to UpdateProfile, nothing
 // when nothing did, the pseudonym checked first, a failure said, the language the build does not
 // have named —, what another tab saved meanwhile, and the question when a press would leave changes
-// not saved; the children's rows, "Add a learner" shut at three, and a child's deletion by a fresh
-// sign-in, with api on connect-es's router.
+// not saved; the children's rows, "Add a learner" shut at three, a child's deletion by a fresh
+// sign-in, a child's deactivation and return behind the PIN, and the account's deactivation and
+// deletion from its page, with api on connect-es's router.
 import {
   AccountService,
   ConsentNeed,
@@ -18,14 +19,16 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
-import type { Route } from "../app/hash.ts";
+import { parseHash, type Route } from "../app/hash.ts";
 import { en } from "../i18n/en.ts";
 import { WORDS, wordsOf } from "../i18n/words.ts";
 import { SignInProvider } from "../signin/SignInContext.tsx";
@@ -740,5 +743,218 @@ describe("a child's row Age and country", () => {
     expect(screen.getByText(/^Only the age category is kept/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Age and country United States" }));
     expect(restated).toEqual(["c1"]);
+  });
+});
+
+/**
+ * The section over the session's profiles, which take the profile api gave, its route following
+ * the hash as the app's does.
+ */
+function Held({
+  kids,
+  on,
+}: {
+  readonly kids: readonly Profile[];
+  readonly on: Pick<
+    Parameters<typeof AdultSection>[0],
+    "onFailed" | "onAccountChanged" | "onAccountDeleted"
+  >;
+}) {
+  const [profiles, setProfiles] = useState<readonly Profile[]>(() => [profile(), ...kids]);
+  const [device] = useState(() => memoryDevice().device);
+  const [route, setRoute] = useState(() => parseHash(window.location.hash));
+  useEffect(() => {
+    const follow = () => setRoute(parseHash(window.location.hash));
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  return (
+    <AdultSection
+      route={route}
+      device={device}
+      profiles={profiles}
+      onSaved={(saved) =>
+        setProfiles((now) => now.map((each) => (each.profileId === saved.profileId ? saved : each)))
+      }
+      onEraseAll={async () => "erased"}
+      onLegal={() => {}}
+      onDeleted={() => {}}
+      {...on}
+    />
+  );
+}
+
+describe("the deactivation in the section", () => {
+  /** A deactivation of noon on 17 December 2026, deleted a year after. */
+  const OFF = {
+    deactivatedAt: timestampFromDate(new Date(2026, 11, 17, 12)),
+    deletionDue: timestampFromDate(new Date(2027, 11, 17, 12)),
+  };
+  const comet = (off: boolean) =>
+    profile({
+      profileId: "c1",
+      owner: false,
+      pseudonym: "Comet",
+      ageCategory: "under_13",
+      ...(off ? { deactivation: OFF } : {}),
+    });
+
+  /** The section over the session's profiles, which take what api gave, its requests recorded. */
+  function section(kids: readonly Profile[], fresh: { now: boolean } = { now: true }) {
+    window.location.hash = "#/adults";
+    const service = fakeSignIn("uid-1");
+    const asked: string[] = [];
+    const on = { onFailed: vi.fn(), onAccountChanged: vi.fn(), onAccountDeleted: vi.fn() };
+    const stale = () =>
+      new ConnectError("old", Code.Unauthenticated, undefined, [
+        {
+          desc: RefusalSchema,
+          value: create(RefusalSchema, { cause: Cause.FRESH_SIGN_IN_NEEDED }),
+        },
+      ]);
+    const api = routedApi((router) =>
+      router.service(AccountService, {
+        verifyPin: () => ({ check: { matches: true } }),
+        deactivateProfile: ({ profileId }) => {
+          asked.push(`off ${profileId}`);
+          return { profile: { ...comet(true), profileId } };
+        },
+        reactivateProfile: ({ profileId }) => {
+          asked.push(`on ${profileId}`);
+          return { profile: { ...comet(false), profileId } };
+        },
+        deactivateAccount: () => {
+          asked.push("off account");
+          if (!fresh.now) throw stale();
+          return { account: { accountId: "a1", deactivation: OFF } };
+        },
+        deleteAccount: () => {
+          asked.push("delete account");
+          if (!fresh.now) throw stale();
+          return {};
+        },
+      }),
+    );
+    render(
+      inLanguage(
+        <SignInProvider value={service}>
+          <ApiProvider value={api}>
+            <Held kids={kids} on={on} />
+          </ApiProvider>
+        </SignInProvider>,
+      ),
+    );
+    return { ...on, asked, service };
+  }
+
+  /** Four digits on the keypad of the PIN's sheet. */
+  async function pin() {
+    const sheet = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    for (const digit of "2580") await userEvent.click(sheet.getByRole("button", { name: digit }));
+  }
+
+  it("deactivates a child by its question and the PIN, then returns it from its own page", async () => {
+    const on = section([comet(false)]);
+    await userEvent.click(screen.getByRole("button", { name: /^Comet / }));
+    // Above the deletion, with what it does; the question first, Cancel asking nothing.
+    await userEvent.click(await screen.findByRole("button", { name: "Deactivate profile" }));
+    let question = within(screen.getByRole("alertdialog", { name: "Deactivate Comet’s profile?" }));
+    await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
+    question = within(screen.getByRole("alertdialog", { name: "Deactivate Comet’s profile?" }));
+    await userEvent.click(question.getByRole("button", { name: "Deactivate" }));
+    expect(screen.getByText("To deactivate Comet’s profile")).toBeTruthy();
+    await pin();
+    await vi.waitFor(() => expect(on.asked).toEqual(["off c1"]));
+    // The page of a deactivated profile: no form, its days, its return and its deletion.
+    expect(await screen.findByText("Deactivated on December 17, 2026")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Comet doesn’t learn and the tutor is off, on every device. Unless you reactivate it, it is deleted on December 17, 2027",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete profile" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Comet / })).toHaveAccessibleName(
+      "Comet Learner · deactivated",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Reactivate profile" }));
+    expect(screen.getByText("To reactivate Comet’s profile")).toBeTruthy();
+    await pin();
+    await vi.waitFor(() => expect(on.asked).toEqual(["off c1", "on c1"]));
+    expect(await screen.findByRole("button", { name: "Deactivate profile" })).toBeTruthy();
+    expect(on.onFailed).not.toHaveBeenCalled();
+  });
+
+  it("asks of changes not saved before a child's deactivation", async () => {
+    const on = section([comet(false)]);
+    await userEvent.click(screen.getByRole("button", { name: /^Comet / }));
+    const name = await screen.findByRole("textbox", { name: "Pseudonym" });
+    await userEvent.type(name, "s");
+    await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
+    const unsaved = within(await screen.findByRole("alertdialog", { name: "Save changes?" }));
+    await userEvent.click(unsaved.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(name).toHaveValue("Comets");
+    await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Save changes?" })).getByRole(
+        "button",
+        { name: "Don't Save" },
+      ),
+    );
+    expect(
+      await screen.findByRole("alertdialog", { name: "Deactivate Comet’s profile?" }),
+    ).toBeTruthy();
+    expect(on.asked).toEqual([]);
+  });
+
+  it("deactivates the account from its page by the question and a fresh sign-in, and deletes it", async () => {
+    const fresh = { now: false };
+    const on = section([comet(false)], fresh);
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(window.location.hash).toBe("#/adults/account");
+    await userEvent.click(await screen.findByRole("button", { name: "Deactivate account" }));
+    const question = within(screen.getByRole("alertdialog", { name: "Deactivate the account?" }));
+    // No export is offered: this build makes none.
+    expect(question.queryByRole("button", { name: /Export/ })).toBeNull();
+    await userEvent.click(question.getByRole("button", { name: "Deactivate" }));
+    let signIn = within(screen.getByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    // A sign-in api finds too old is asked again, and the session hears nothing of it.
+    expect(await signIn.findByRole("alert")).toHaveTextContent(
+      "The sign-in is too old for this. Sign in again",
+    );
+    expect(on.onFailed).not.toHaveBeenCalled();
+    fresh.now = true;
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await vi.waitFor(() => expect(on.onAccountChanged).toHaveBeenCalledOnce());
+    expect(on.onAccountChanged.mock.calls[0]?.[0]).toMatchObject({ accountId: "a1" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Delete the account?" })).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    // Cancel in the sign-in closes it, the focus back on the row pressed.
+    await userEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Sign in again" })).getByRole("button", {
+        name: "Cancel",
+      }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete account" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Delete the account?" })).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    signIn = within(screen.getByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await vi.waitFor(() => expect(on.onAccountDeleted).toHaveBeenCalledOnce());
+    expect(on.asked).toEqual(["off account", "off account", "delete account"]);
   });
 });

@@ -11,7 +11,7 @@ import type { IconValue } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 
 /** The colours of the tiles, by what they stand for, as a device's settings colour its own. */
-export type Tile = "grey" | "blue" | "orange" | "green" | "purple";
+export type Tile = "grey" | "blue" | "orange" | "green" | "purple" | "indigo";
 
 /** A group: its caption, its rows, and its note; named by its caption, else by what it holds. */
 export function Group({

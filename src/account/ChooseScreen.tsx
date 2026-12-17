@@ -8,7 +8,10 @@
 // for their own consent says so, and so does one whose age is to be given again: shut till then — its
 // country raised its age of digital consent, or a new category waits for a parent's consent — it
 // carries the lock and opens with the PIN on the steps of the age; only due once a year, it opens as
-// any other, and the adult gives the age in Settings. Above, the name, and the sign-out a pill of glass; the section for
+// any other, and the adult gives the age in Settings. A child's card deactivated by the owner is
+// muted in its place — its edge dashed, its avatar greyed, "Deactivated" under the name and "Open" a
+// pill of glass —, with the lock but for a teen who agreed themselves: the gate opens its window,
+// past the PIN where it has the lock. Above, the name, and the sign-out a pill of glass; the section for
 // adults opens from the profile's menu once a learner is chosen. On the first sign-in it asks the
 // browser to keep the site's data, with no line of its own: the adult who just signed in is the one
 // who sees Firefox's prompt.
@@ -21,6 +24,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { siteStorage } from "../storage/browser.ts";
 import { Avatar } from "./Avatar.tsx";
 import { ageShut, childrenFull, waitsForOwn } from "./children.ts";
+import { agreedSelf, profileOff } from "./deactivation.ts";
 import { Stars } from "./Stars.tsx";
 
 export interface ChooseScreenProps {
@@ -67,21 +71,24 @@ export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: Ch
       </p>
       <ul className="nt-learners" data-cards={cards >= 4 ? "four" : undefined}>
         {shown.map((profile) => {
-          const shut = !profile.owner && ageShut(profile);
+          const off = profileOff(profile);
+          const shut = !profile.owner && !off && ageShut(profile);
           const line = profile.owner
             ? "choose.owner"
-            : shut
-              ? profile.consent?.need === ConsentNeed.PARENT
-                ? "choose.waits-parent"
-                : "choose.age"
-              : waitsForOwn(profile)
-                ? "choose.waits"
-                : profile.ageCheckDue
-                  ? "choose.age-due"
-                  : "choose.learner";
-          const pinned = (profile.owner && locked) || shut;
+            : off
+              ? "choose.off"
+              : shut
+                ? profile.consent?.need === ConsentNeed.PARENT
+                  ? "choose.waits-parent"
+                  : "choose.age"
+                : waitsForOwn(profile)
+                  ? "choose.waits"
+                  : profile.ageCheckDue
+                    ? "choose.age-due"
+                    : "choose.learner";
+          const pinned = (profile.owner && locked) || shut || (off && !agreedSelf(profile));
           return (
-            <li key={profile.profileId}>
+            <li key={profile.profileId} data-off={off || undefined}>
               {/* Named by the pseudonym alone, whose profile it is its description; the button
                   covers the whole card, and "Start" is the card's look, not a second button. */}
               <button
@@ -107,7 +114,7 @@ export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: Ch
                 ) : null}
               </p>
               <span className="nt-learner-start" aria-hidden="true">
-                {words.text("choose.start")}
+                {words.text(off ? "choose.open" : "choose.start")}
               </span>
             </li>
           );

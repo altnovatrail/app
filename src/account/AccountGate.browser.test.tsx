@@ -1,6 +1,7 @@
 // The way in, through Boot, in the browser: the sign-in, the invite code, the
 // owner's profile, the choice of the learner, which asks the browser to keep the site's data on the
-// first sign-in, the top bar of the learner's screens and the sign-out, each screen by its role and name, with api
+// first sign-in, the top bar of the learner's screens and the sign-out, a deactivated account's screen
+// and a deactivated child's card, each screen by its role and name, with api
 // answering by the test's fetch and the sign-in service the test's own.
 import {
   CancelChildConsentRequestSchema,
@@ -15,6 +16,8 @@ import {
   CreateChildProfileResponseSchema,
   CreateOwnerProfileRequestSchema,
   CreateOwnerProfileResponseSchema,
+  DeactivateProfileResponseSchema,
+  DeleteAccountResponseSchema,
   DeleteProfileRequestSchema,
   DeleteProfileResponseSchema,
   GetAccountResponseSchema,
@@ -24,6 +27,9 @@ import {
   ListOwnKeyProvidersResponseSchema,
   OwnKeyCheck,
   ProfileSchema,
+  ReactivateAccountResponseSchema,
+  ReactivateProfileRequestSchema,
+  ReactivateProfileResponseSchema,
   RequestChildConsentRequestSchema,
   RequestChildConsentResponseSchema,
   ResetPinRequestSchema,
@@ -72,6 +78,7 @@ import {
   type MessageInitShape,
   toBinary,
 } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -87,7 +94,13 @@ import { writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { type FakeSignIn, fakeSignIn } from "../test/signin.ts";
 import { AccountGate } from "./AccountGate.tsx";
-import { deletedMessage, PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
+import {
+  accountMessage,
+  deletedMessage,
+  PROFILES_CHANNEL,
+  profileMessage,
+  profileOf,
+} from "./settings.ts";
 
 const FILE = {
   format: 2,
@@ -1909,6 +1922,325 @@ describe("the children's profiles", () => {
     expect(
       within(screen.getByRole("dialog")).queryByRole("button", { name: "Withdraw my consent" }),
     ).toBeNull();
+  });
+
+  /** A deactivation of noon on 17 December 2026, deleted a year after. */
+  const OFF = {
+    deactivatedAt: timestampFromDate(new Date(2026, 11, 17, 12)),
+    deletionDue: timestampFromDate(new Date(2027, 11, 17, 12)),
+  };
+  const COMET = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+  /** Pebble, who agreed in their own profile. */
+  const PEBBLE = {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    avatar: "star",
+    ageCategory: "teen_13_15",
+    country: "US",
+    consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+  };
+
+  it("opens a deactivated child's card past the PIN, a teen's of their own with none, and returns or deletes it", async () => {
+    const service = fakeSignIn("uid-1");
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    let profiles: Profiles = [
+      { ...OWNER, country: "US" },
+      { ...COMET, deactivation: OFF },
+      { ...PEBBLE, deactivation: OFF },
+    ];
+    const asked: string[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet: true, profiles },
+          }),
+        verifyPin: () => message(VerifyPinResponseSchema, { check: { matches: true } }),
+        reactivateProfile: (body) => {
+          const { profileId } = fromBinary(ReactivateProfileRequestSchema, body);
+          asked.push(`on ${profileId}`);
+          profiles = profiles.map((each) => (each.profileId === profileId ? COMET : each));
+          return message(ReactivateProfileResponseSchema, { profile: COMET });
+        },
+        deleteProfile: (body) => {
+          const { profileId } = fromBinary(DeleteProfileRequestSchema, body);
+          asked.push(`delete ${profileId}`);
+          profiles = profiles.filter((each) => each.profileId !== profileId);
+          return message(DeleteProfileResponseSchema, {});
+        },
+      },
+      service,
+    );
+    // Comet's card is muted and opens past the PIN: their window, its days, Reactivate.
+    const comet = await screen.findByRole("button", { name: "Comet" });
+    expect(comet).toHaveAccessibleDescription("Deactivated · Opens with the PIN");
+    await userEvent.click(comet);
+    const pin = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    expect(pin.getByText("To open Comet’s deactivated profile")).toBeTruthy();
+    await digits("2580", pin);
+    const card = within(
+      await screen.findByRole("alertdialog", { name: "Comet’s profile is deactivated" }),
+    );
+    expect(
+      card.getByText(
+        "Since December 17, 2026, Comet doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on December 17, 2027",
+      ),
+    ).toBeTruthy();
+    // No export is offered: this build makes none.
+    expect(card.queryByRole("button", { name: /Export/ })).toBeNull();
+    await userEvent.click(card.getByRole("button", { name: "Reactivate" }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Comet" })).toHaveAccessibleDescription("Learner"),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    // Pebble agreed themselves: their window opens with no PIN, and a grown-up's way past it.
+    const pebble = screen.getByRole("button", { name: "Pebble" });
+    expect(pebble).toHaveAccessibleDescription("Deactivated");
+    await userEvent.click(pebble);
+    const own = within(
+      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
+    );
+    // Its withdrawal asks first; Cancel goes back to the window.
+    await userEvent.click(own.getByRole("button", { name: "Withdraw my consent" }));
+    await userEvent.click(
+      within(
+        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+      ).getByRole("button", { name: "Cancel" }),
+    );
+    const back = within(
+      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
+    );
+    await userEvent.click(back.getByRole("button", { name: "A grown-up: reactivate or delete" }));
+    await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
+    const grown = within(
+      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
+    );
+    await userEvent.click(grown.getByRole("button", { name: "Delete the profile" }));
+    const signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull());
+    expect(asked).toEqual(["on c1", "delete c3"]);
+    expect(service.calls.reauthenticate).toBe(1);
+  });
+
+  it("returns a learner to the choice when api finds their profile deactivated from another device, and erases nothing", async () => {
+    const service = fakeSignIn("uid-1");
+    const device = memoryDevice().device;
+    let off = false;
+    const account = () =>
+      message(GetAccountResponseSchema, {
+        account: {
+          accountId: "account-1",
+          pinSet: true,
+          profiles: [{ ...OWNER, country: "US" }, off ? { ...COMET, deactivation: OFF } : COMET],
+        },
+      });
+    // Once Comet is deactivated elsewhere, every request of their screens is refused.
+    const refused = new Proxy<Record<string, Route>>(
+      { getAccount: account },
+      {
+        get: (routes, method: string) =>
+          routes[method] ??
+          (off && !method.startsWith("device ")
+            ? () => refusal("failed_precondition", Cause.DEACTIVATED)
+            : undefined),
+      },
+    );
+    renderApp(refused, service, device);
+    await screen.findByRole("button", { name: "Comet" });
+    await addProfile(device, "c1");
+    off = true;
+    await userEvent.click(screen.getByRole("button", { name: "Comet" }));
+    // Back on the choice, Comet's card muted; their database still here.
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Comet" })).toHaveAccessibleDescription(
+        "Deactivated · Opens with the PIN",
+      ),
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Who is learning?" })).toBeTruthy();
+    const registry = await readRegistry(device);
+    expect(registry?.databases.get(profileDatabase("c1"))?.erase).toBeFalsy();
+    expect(registry?.databases.has(profileDatabase("c1"))).toBe(true);
+  });
+
+  it("leaves an account another tab deleted: signed out, and everything of it erased here", async () => {
+    const service = fakeSignIn("uid-1");
+    const device = memoryDevice().device;
+    const other = new BroadcastChannel(PROFILES_CHANNEL);
+    onTestFinished(() => other.close());
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", profiles: [{ ...OWNER, country: "US" }, COMET] },
+          }),
+      },
+      service,
+      device,
+    );
+    await screen.findByRole("button", { name: "Comet" });
+    await addProfile(device, "c1");
+    other.postMessage(accountMessage("deleted"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+    expect(service.calls.signOut).toBe(1);
+    await vi.waitFor(async () =>
+      expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBeFalsy(),
+    );
+  });
+
+  it("keeps Settings open past the PIN when a child deactivates their own profile from it", async () => {
+    const service = fakeSignIn("uid-1");
+    let comet: MessageInitShape<typeof ProfileSchema> = COMET;
+    let pins = 0;
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [{ ...OWNER, country: "US" }, comet],
+            },
+          }),
+        verifyPin: () => {
+          pins += 1;
+          return message(VerifyPinResponseSchema, { check: { matches: true } });
+        },
+        deactivateProfile: () => {
+          comet = { ...COMET, deactivation: OFF };
+          return message(DeactivateProfileResponseSchema, { profile: comet });
+        },
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await page.viewport(1194, 834);
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    const menu = within(await screen.findByRole("dialog"));
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    await digits("2580", menu);
+    await userEvent.click(await screen.findByRole("button", { name: "Deactivate profile" }));
+    await userEvent.click(
+      within(
+        await screen.findByRole("alertdialog", { name: "Deactivate Comet’s profile?" }),
+      ).getByRole("button", { name: "Deactivate" }),
+    );
+    await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
+    // The session went to the choice; the section stays, on Comet's page of a deactivated profile.
+    expect(await screen.findByText("Deactivated on December 17, 2026")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Enter your PIN" })).toBeNull();
+    expect(pins).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: "Close the settings" }));
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Comet" })).toHaveAccessibleDescription(
+        "Deactivated · Opens with the PIN",
+      ),
+    );
+  });
+
+  it("opens a deactivated account on its own screen: a teen withdraws, a grown-up reactivates, and deletes it", async () => {
+    const service = fakeSignIn("uid-1");
+    const device = memoryDevice().device;
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    let profiles: Profiles = [{ ...OWNER, country: "US" }, COMET, PEBBLE];
+    let deactivated = true;
+    const asked: string[] = [];
+    const heard: unknown[] = [];
+    const other = new BroadcastChannel(PROFILES_CHANNEL);
+    other.onmessage = (event) => heard.push(event.data);
+    onTestFinished(() => other.close());
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles,
+              ...(deactivated ? { deactivation: OFF } : {}),
+            },
+          }),
+        withdrawOwnConsent: (body) => {
+          const { profileId } = fromBinary(WithdrawOwnConsentRequestSchema, body);
+          asked.push(`withdraw ${profileId}`);
+          profiles = profiles.filter((each) => each.profileId !== profileId);
+          return message(WithdrawOwnConsentResponseSchema, {});
+        },
+        reactivateAccount: () => {
+          asked.push("on");
+          deactivated = false;
+          return message(ReactivateAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet: true, profiles },
+          });
+        },
+        deleteAccount: () => {
+          asked.push("delete");
+          return message(DeleteAccountResponseSchema, {});
+        },
+      },
+      service,
+      device,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "The account is deactivated" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Since December 17, 2026, no one learns in it and the tutor is off, on every device. Every profile and its data are kept. Unless you reactivate it, it is deleted on December 17, 2027",
+      ),
+    ).toBeTruthy();
+    await addProfile(device, "c1");
+    // No choice of the learner, and no way into Settings.
+    expect(screen.queryByRole("button", { name: "Comet" })).toBeNull();
+    window.location.hash = "#/adults";
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "The account is deactivated" }),
+    ).toBeTruthy();
+    // Pebble agreed themselves: they withdraw here, with no PIN.
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" }));
+    await userEvent.click(
+      within(
+        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+      ).getByRole("button", { name: "Withdraw" }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Withdraw Pebble’s consent" })).toBeNull(),
+    );
+    // Reactivate: a fresh sign-in, then the choice; the other tabs are told.
+    await userEvent.click(screen.getByRole("button", { name: "Reactivate" }));
+    const signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Who is learning?" })).toBeTruthy();
+    await vi.waitFor(() => expect(heard).toContainEqual(accountMessage()));
+    expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBe(true);
+    // Another tab deactivated it again: this one reads the account and shows its screen.
+    deactivated = true;
+    other.postMessage(accountMessage());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "The account is deactivated" }),
+    ).toBeTruthy();
+    // Its deletion: the question, a fresh sign-in, then signed out with the account erased here.
+    await userEvent.click(screen.getByRole("button", { name: "Delete the account" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Delete the account?" })).getByRole(
+        "button",
+        { name: "Delete" },
+      ),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Sign in again" })).getByRole(
+        "button",
+        { name: "Sign in with Google" },
+      ),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+    expect(asked).toEqual(["withdraw c3", "on", "delete"]);
+    expect(service.calls.signOut).toBe(1);
+    expect(heard).toContainEqual(accountMessage("deleted"));
+    await vi.waitFor(async () =>
+      expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBeFalsy(),
+    );
   });
 });
 

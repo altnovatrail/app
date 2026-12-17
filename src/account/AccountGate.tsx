@@ -17,14 +17,18 @@
 // instead —, and one who gave it withdraws it from the profile's menu, which deletes the profile as
 // Settings does. A child's profile shut till its age is given again opens with the PIN on the steps
 // of the age, in the choice's place, and a child's page in the section opens the same steps in the
-// section's, which end back on the page. The legal pages show at any step, before signing in too, from
+// section's, which end back on the page. A deactivated account opens on its own screen in place of
+// the choice, at every sign-in, and goes back to the choice once returned; a deactivated child's
+// card opens its own window, past the PIN but for a teen who agreed themselves, and Settings
+// deactivates, returns and deletes a child's profile and the account, which the other tabs hear
+// of. The legal pages show at any step, before signing in too, from
 // the sign-in screen, from the section's first page and from the steps of adding a learner, and
 // their bar goes back to where they were opened from; the section's first page tells of a text's
 // next version and opens its page. So does the license of a module's version, opened from a
 // module's card on Home, in the language of the learner's screens while a learner is chosen, and
 // closed home; and so does the page on the AI tutor, opened from Home too, which opens the page of
 // who runs this copy, whose bar comes back to it.
-import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   createContext,
   type ReactNode,
@@ -65,17 +69,22 @@ import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
+import { AccountOff } from "./AccountOff.tsx";
 import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { AgeAgain, type AgeFlow } from "./AgeAgain.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
 import { ageShut, waitsForOwn } from "./children.ts";
+import { agreedSelf, profileOff } from "./deactivation.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
 import { NewPin } from "./NewPin.tsx";
+import { OffCard, OwnOff } from "./OffWindows.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
 import { Session } from "./session.ts";
 import {
+  accountIn,
+  accountMessage,
   deletedMessage,
   deletedOf,
   PROFILES_CHANNEL,
@@ -181,7 +190,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   const [forgot, setForgot] = useState<
     | {
         readonly step: "sign-in" | "new";
-        readonly for: "owner" | "add" | "age";
+        readonly for: "owner" | "add" | "age" | "off";
         readonly profileId?: string;
       }
     | undefined
@@ -197,6 +206,11 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // steps, from the choice or from the child's page in the section, held while the whole text of a
   // parent's consent stands in theirs.
   const [agePin, setAgePin] = useState<string | undefined>(undefined);
+  // A deactivated child's card on the choice: the PIN asked for it, its window past the PIN, or the
+  // window of a teen who agreed themselves, opened with none.
+  const [offFor, setOffFor] = useState<
+    { readonly profileId: string; readonly step: "pin" | "card" | "own" } | undefined
+  >(undefined);
   const [restating, setRestating] = useState<
     { readonly profileId: string; readonly from: "who" | "settings" } | undefined
   >(undefined);
@@ -212,6 +226,13 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     state.account.pinSet &&
     state.account.profiles.some((profile) => !profile.owner) &&
     (state.step === "choose" || !state.learner.owner);
+  // The learner's own profile deactivated or shut in the section opened from it sends the session to
+  // the choice: the section stays open past the PIN given, now the choice's.
+  const [lastFor, setLastFor] = useState(sectionFor);
+  if (lastFor !== sectionFor) {
+    setLastFor(sectionFor);
+    if (sectionFor === "" && lastFor !== undefined && unlockedFor === lastFor) setUnlockedFor("");
+  }
   const unlocked = sectionFor !== undefined && unlockedFor === sectionFor;
   useEffect(() => {
     if (sectionFor === undefined) setUnlockedFor(undefined);
@@ -224,6 +245,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       setPinFor(undefined);
       setForgot(undefined);
       setAgePin(undefined);
+      setOffFor(undefined);
     }
     const over = restating?.from === "who" ? state.step !== "choose" : !open || !inSection;
     if (restating !== undefined && over) {
@@ -236,6 +258,11 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       addFlow.current = undefined;
     }
   }, [state.step, open, inSection, adding, restating]);
+  // A deactivated account has no section: once returned, the choice comes, not Settings.
+  const off = state.step === "off";
+  useEffect(() => {
+    if (off && route.screen === ADULTS.screen) navigate(HOME);
+  }, [off, route.screen]);
   useEffect(() => {
     if (route.screen !== ADULTS.screen) setAdded(undefined);
     if (!open || route.screen !== ADULTS.screen) setSectionPin(false);
@@ -255,6 +282,9 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       if (changed !== undefined) session.profileChanged(changed);
       const deleted = deletedOf(event.data);
       if (deleted !== undefined) void session.profileDeleted(deleted);
+      const account = accountIn(event.data);
+      if (account === "changed") void session.reread();
+      else if (account === "deleted") leaveDeleted.current();
     };
     channel.current = opened;
     return () => {
@@ -283,6 +313,26 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     [session],
   );
   const takeAccount = useCallback(() => session.takeReading(), [session]);
+  // The account api deactivated or returned: the session's, and the other tabs read it again.
+  const onAccountChanged = useCallback(
+    (account: Account) => {
+      void session.accountChanged(account);
+      channel.current?.postMessage(accountMessage());
+    },
+    [session],
+  );
+  // The account api deleted, here or in another tab: signed out, and everything of it erased here;
+  // the other tabs are told first, so that they let go of what they hold.
+  const leaveDeleted = useRef(() => {});
+  leaveDeleted.current = () => {
+    setLeft(false);
+    navigate(HOME);
+    void session.accountDeleted();
+  };
+  const onAccountDeleted = useCallback(() => {
+    channel.current?.postMessage(accountMessage("deleted"));
+    leaveDeleted.current();
+  }, []);
   // The screen they close to is Home while a learner is chosen, in their language.
   if (route.screen === MODULE_LICENSE.screen || route.screen === TUTOR.screen) {
     const pages =
@@ -392,6 +442,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             else startAdding();
           }}
           onDeleted={onDeleted}
+          onAccountChanged={onAccountChanged}
+          onAccountDeleted={onAccountDeleted}
           onRestate={(profile) => {
             ageHeld.current = undefined;
             setRestating({ profileId: profile.profileId, from: "settings" });
@@ -435,6 +487,17 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       return <Held onRetry={() => void session.load()} />;
     case "failed":
       return <ReadFailed failure={state.failure} onRetry={() => void session.load()} />;
+    case "off":
+      return (
+        <AccountOff
+          account={state.account}
+          onSignOut={() => void session.signOut()}
+          onReactivated={onAccountChanged}
+          onDeleted={onAccountDeleted}
+          onWithdrawn={onDeleted}
+          onFailed={onFailed}
+        />
+      );
     case "invite":
       return (
         <InviteStep
@@ -464,7 +527,9 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               session.pinWasSet();
               if (then === "owner") session.choose();
               else if (then === "add") setAdding("who");
-              else if (shutId !== undefined) {
+              else if (then === "off" && shutId !== undefined) {
+                setOffFor({ profileId: shutId, step: "card" });
+              } else if (shutId !== undefined) {
                 ageHeld.current = undefined;
                 setRestating({ profileId: shutId, from: "who" });
               }
@@ -494,6 +559,13 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         agePin === undefined
           ? undefined
           : account.profiles.find((profile) => profile.profileId === agePin);
+      // The window of a deactivated child's card, while the profile is there and still deactivated.
+      const offOne =
+        offFor === undefined
+          ? undefined
+          : account.profiles.find(
+              (profile) => profile.profileId === offFor.profileId && profileOff(profile),
+            );
       if (adding === "who") {
         return (
           <AddLearner
@@ -518,7 +590,10 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             profiles={account.profiles}
             first={state.first}
             onChoose={(profile) => {
-              if (profile.owner && locked) setPinFor("owner");
+              if (profileOff(profile)) {
+                const step = agreedSelf(profile) ? "own" : "pin";
+                setOffFor({ profileId: profile.profileId, step });
+              } else if (profile.owner && locked) setPinFor("owner");
               else if (!profile.owner && ageShut(profile)) setAgePin(profile.profileId);
               else session.choose(profile.profileId);
             }}
@@ -556,6 +631,42 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 setAgePin(undefined);
                 setForgot({ step: "sign-in", for: "age", profileId: shutOne.profileId });
               }}
+            />
+          )}
+          {offOne === undefined || offFor === undefined ? null : offFor.step === "pin" ? (
+            <PinSheet
+              why={words.text("pin.off", { name: offOne.pseudonym })}
+              onRight={() => setOffFor({ profileId: offOne.profileId, step: "card" })}
+              onClose={() => setOffFor(undefined)}
+              onForgot={() => {
+                setOffFor(undefined);
+                setForgot({ step: "sign-in", for: "off", profileId: offOne.profileId });
+              }}
+            />
+          ) : offFor.step === "card" ? (
+            <OffCard
+              profile={offOne}
+              onReactivated={(profile) => {
+                setOffFor(undefined);
+                onSaved(profile);
+              }}
+              onDeleted={(profileId) => {
+                setOffFor(undefined);
+                onDeleted(profileId);
+              }}
+              onFailed={onFailed}
+              onClose={() => setOffFor(undefined)}
+            />
+          ) : (
+            <OwnOff
+              profile={offOne}
+              onWithdrawn={(profileId) => {
+                setOffFor(undefined);
+                onDeleted(profileId);
+              }}
+              onFailed={onFailed}
+              onGrownUp={() => setOffFor({ profileId: offOne.profileId, step: "pin" })}
+              onClose={() => setOffFor(undefined)}
             />
           )}
           {forgot?.step === "sign-in" ? (

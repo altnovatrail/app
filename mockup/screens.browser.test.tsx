@@ -50,11 +50,13 @@ import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
 import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
+import { AccountOff } from "../src/account/AccountOff.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
 import { AgeAgain, ageFlow } from "../src/account/AgeAgain.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { NewPin } from "../src/account/NewPin.tsx";
+import { OffCard, OwnOff } from "../src/account/OffWindows.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
@@ -5890,6 +5892,8 @@ function SettingsDrawn({ kids = [] }: { readonly kids?: readonly Profile[] }) {
       onAdd={() => {}}
       onRestate={() => {}}
       onDeleted={(gone) => setProfiles((now) => now.filter((each) => each.profileId !== gone))}
+      onAccountChanged={() => {}}
+      onAccountDeleted={() => {}}
     />
   );
 }
@@ -6005,7 +6009,11 @@ function listOf(device: Device): readonly Region[] {
       name: "the quiet link Privacy",
       mockup: { css: ".st-side > button" },
       app: { css: `${side} > p.nt-set-foot > button` },
-      differs: { what: ["y"], by: NO_ACCOUNT_ROW },
+    },
+    {
+      name: "the row Account",
+      mockup: { role: "button", name: "Account" },
+      app: { role: "button", name: "Account" },
     },
     {
       name: "Add a learner",
@@ -6014,13 +6022,6 @@ function listOf(device: Device): readonly Region[] {
     },
   ];
 }
-
-/**
- * Why the link Privacy stands higher: the row Account above it — the account's export, its
- * deactivation and its deletion — is not built yet.
- */
-const NO_ACCOUNT_ROW =
-  "the row Account, the account's export, deactivation and deletion, is not built yet";
 
 /**
  * The pointer and the focus leave the list's rows, which the mockup draws neither hovered nor
@@ -6037,7 +6038,7 @@ const AGE_LOWER =
   "app's pseudonym is a field of its own group with its note under it, the mockup's a row";
 /** Why a child's Delete profile stands elsewhere on its page: what stands above it differs. */
 const DELETE_LOWER =
-  "app's page holds the notes of its pseudonym and voicing and its tutor time above it, and the profile's deactivation, above it in the mockup, is not built yet";
+  "app's page holds the notes of its pseudonym and voicing and its tutor time above it";
 
 /** Why the question of a deletion is lower: no export is offered first, since this build makes none. */
 const NO_EXPORT =
@@ -6206,6 +6207,12 @@ const SETTINGS: readonly Compared[] = [
         name: "the avatar",
         mockup: { css: ".st-av-big" },
         app: { css: ".nt-set-hero .nt-avatar" },
+      },
+      {
+        name: "Deactivate profile",
+        mockup: { role: "button", name: "Deactivate profile" },
+        app: { role: "button", name: "Deactivate profile" },
+        differs: { what: ["y"], by: DELETE_LOWER },
       },
       {
         name: "Delete profile",
@@ -7342,10 +7349,485 @@ const MODULE_TASKS: readonly Compared[] = [
   },
 ];
 
+/** Why a deactivated child's page has its rows higher: no avatar to change, no export. */
+const OFF_PAGE = "a deactivated child's page offers no avatar to change: nothing of it changes";
+
+/** The mockup's day of a deactivation, at noon, and the day api deletes it a year after. */
+const OFF_DAYS = {
+  deactivatedAt: timestampFromDate(new Date(2026, 11, 17, 12)),
+  deletionDue: timestampFromDate(new Date(2027, 11, 17, 12)),
+};
+
+/** Comet, deactivated by the owner. */
+const COMET_OFF = create(ProfileSchema, {
+  profileId: "c1",
+  pseudonym: "Comet",
+  avatar: "rocket",
+  deactivation: OFF_DAYS,
+});
+
+/** Pebble, who agreed in their own profile: deactivated with Comet, or with the account alone. */
+function pebbleSelf(off: boolean): Profile {
+  return create(ProfileSchema, {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    avatar: "star",
+    consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+    ...(off ? { deactivation: OFF_DAYS } : {}),
+  });
+}
+
+/** The mockup's three children with Comet deactivated, and Pebble as the state has them. */
+function offKids(pebble: Profile = KIDS[2] ?? create(ProfileSchema)): Profile[] {
+  return [COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebble];
+}
+
+/** "Who's learning?" with the children given, and what stands over it. */
+function whoOver(kids: readonly Profile[], over?: () => ReactNode) {
+  return () => (
+    <>
+      {inLanguage(
+        <ChooseScreen
+          profiles={[SAM.learner, ...kids]}
+          first={false}
+          onChoose={() => {}}
+          onAdd={() => {}}
+          onSignOut={() => {}}
+        />,
+      )}
+      {over === undefined
+        ? null
+        : inLanguage(
+            <SignInProvider value={fakeSignIn("uid-1")}>
+              <ApiProvider value={CHILDREN_API}>{over()}</ApiProvider>
+            </SignInProvider>,
+          )}
+    </>
+  );
+}
+
+/** Sam's account deactivated, with the children given. */
+function accountOff(kids: readonly Profile[]) {
+  return () =>
+    inLanguage(
+      <SignInProvider value={fakeSignIn("uid-1")}>
+        <ApiProvider value={QUIET}>
+          <AccountOff
+            account={create(AccountSchema, {
+              accountId: "a1",
+              profiles: [SAM.learner, ...kids],
+              deactivation: OFF_DAYS,
+            })}
+            onSignOut={() => {}}
+            onReactivated={() => {}}
+            onDeleted={() => {}}
+            onWithdrawn={() => {}}
+            onFailed={() => {}}
+          />
+        </ApiProvider>
+      </SignInProvider>,
+    );
+}
+
+/**
+ * Why a question's line says "12 months from now" where the mockup names the day: api gives the
+ * day only with its answer, and app does not count it itself.
+ */
+const NO_DAY_YET =
+  "the line says 12 months from now: api gives the day of the deletion only with its answer";
+
+/**
+ * Why the PIN of a child's deactivation and return is not the mockup's window: app asks it by its
+ * one sheet of the grown-ups' PIN, as on "Who's learning?", with its own keys and line heights.
+ */
+const ONE_PIN = "app asks the PIN by its one sheet of the grown-ups' PIN, as on Who's learning";
+
+/** The PIN of a child's deactivation or return in Settings, over the child's page. */
+function settingsPin(mockup: string, app: string): Region[] {
+  const sheet = {
+    what: ["x", "y", "width", "height", "background", "colour"] as const,
+    by: ONE_PIN,
+  };
+  return [
+    {
+      name: "the PIN's window",
+      mockup: { role: "dialog", name: "Enter your PIN" },
+      app: { css: "dialog.nt-pin-sheet" },
+      differs: { ...sheet, what: [...sheet.what, "radius", "font-size", "border"] },
+    },
+    {
+      name: "the heading",
+      mockup: { text: "Enter your PIN" },
+      app: { role: "heading", name: "Enter your PIN" },
+      followsText: "centre",
+      differs: { ...sheet, what: [...sheet.what, "font-size"] },
+    },
+    {
+      name: "what it opens",
+      mockup: { text: mockup },
+      app: { text: app },
+      followsText: "centre",
+      differs: { ...sheet, by: `${SHIFTED}; ${ONE_PIN}` },
+    },
+    {
+      name: "the key 1",
+      mockup: { role: "button", name: "1" },
+      app: { role: "button", name: "1" },
+      differs: { ...sheet, what: [...sheet.what, "radius", "font-size", "font-weight", "border"] },
+    },
+  ];
+}
+
+/** A question's button by its place in the mockup's window, and by its colour in app's. */
+function askButton(name: string, nth: number, tone: string, lower?: string): Region {
+  return {
+    name,
+    mockup: { css: `[role=alertdialog] button:nth-of-type(${nth})` },
+    app: { css: `[role=alertdialog] button.nt-ask-act[data-tone="${tone}"]` },
+    ...(lower === undefined ? {} : { differs: { what: ["y"], by: lower } }),
+  };
+}
+
+/** A question's Cancel, the last of its buttons. */
+function askCancel(lower?: string): Region {
+  return {
+    name: "its Cancel",
+    mockup: { css: "[role=alertdialog] button:last-of-type" },
+    app: { css: "[role=alertdialog] button.nt-ask-plain" },
+    ...(lower === undefined ? {} : { differs: { what: ["y"], by: lower } }),
+  };
+}
+
+/** The fresh sign-in of the account: its window, Google's button and Cancel. */
+const FRESH_SIGN_IN: readonly Region[] = [
+  askWindow("Sign in again"),
+  {
+    name: "Google's button",
+    mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+    app: { css: "[role=alertdialog] button.nt-ask-google" },
+  },
+  askCancel(),
+];
+
+/** A deactivated account's card: its frame, its sign, its heading and Reactivate, and the sign-out. */
+const OFF_CARD: readonly Region[] = [
+  {
+    name: "the card",
+    mockup: { css: ".ph-offcol" },
+    app: { css: ".nt-profiles-top ~ .nt-column" },
+    differs: { what: ["height"], by: NO_EXPORT },
+  },
+  {
+    name: "the pause sign",
+    mockup: { css: ".ph-offcol > span" },
+    app: { css: ".nt-off-mark" },
+  },
+  addHeading("The account is deactivated"),
+  {
+    name: "Reactivate",
+    mockup: { role: "button", name: "Reactivate" },
+    app: { role: "button", name: "Reactivate" },
+  },
+  {
+    name: "Delete the account",
+    mockup: { role: "button", name: "Delete the account" },
+    app: { role: "button", name: "Delete the account" },
+    followsText: "centre",
+    differs: { what: ["y", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
+  },
+  {
+    name: "Sign out",
+    mockup: { role: "button", name: "Sign out" },
+    app: { role: "button", name: "Sign out" },
+    followsText: "end",
+  },
+];
+
+/** A deactivated child's window on "Who's learning?": its frame and its greyed avatar. */
+function offWindow(name: string): Region[] {
+  return [
+    {
+      name: "the window",
+      mockup: { role: "alertdialog", name },
+      app: { role: "alertdialog", name },
+      differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${NO_EXPORT}` },
+    },
+    {
+      name: "the greyed avatar",
+      mockup: { css: "[role=alertdialog] > span" },
+      app: { css: "[role=alertdialog] .nt-ask-avatar > .nt-avatar" },
+      differs: { what: ["y"], by: NO_EXPORT },
+    },
+  ];
+}
+
+/** The deactivation of a child's profile and of the account, in Settings, on "Who's learning?" and on its own screen. */
+const DEACTIVATION: readonly Compared[] = [
+  {
+    state: "settings-deactivate",
+    draw: settings([], 3),
+    settle: async () => {
+      await openProfileRow("Comet");
+      await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
+    },
+    regions: [
+      {
+        name: "the window",
+        mockup: { role: "alertdialog", name: "Deactivate Comet’s profile?" },
+        app: { role: "alertdialog", name: "Deactivate Comet’s profile?" },
+        differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${NO_DAY_YET}` },
+      },
+      askButton("its Deactivate", 1, "pause", NO_DAY_YET),
+      askCancel(NO_DAY_YET),
+    ],
+  },
+  {
+    state: "settings-deactivate-pin",
+    draw: settings([], 3),
+    settle: async () => {
+      await openProfileRow("Comet");
+      await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
+      await userEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+    },
+    regions: settingsPin("To deactivate Comet’s profile.", "To deactivate Comet’s profile"),
+  },
+  {
+    state: "settings-child-off",
+    draw: settings([], offKids()),
+    settle: () => openProfileRow("Comet"),
+    regions: [
+      {
+        name: "the page's heading",
+        mockup: { css: ".st-bar h2" },
+        app: { css: "main h1" },
+        followsText: "centre",
+        differs: { what: ["x"], by: WHOSE },
+      },
+      {
+        name: "the avatar",
+        mockup: { css: ".st-av-big" },
+        app: { css: ".nt-set-hero .nt-avatar" },
+      },
+      {
+        name: "Reactivate profile",
+        mockup: { role: "button", name: "Reactivate profile" },
+        app: { role: "button", name: "Reactivate profile" },
+        contrast: ACCENT_TEXT,
+        differs: { what: ["y"], by: OFF_PAGE },
+      },
+      {
+        name: "Delete profile",
+        mockup: { role: "button", name: "Delete profile" },
+        app: { role: "button", name: "Delete profile" },
+        differs: { what: ["y"], by: `${OFF_PAGE}; ${NO_EXPORT}` },
+      },
+    ],
+  },
+  {
+    state: "settings-reactivate-pin",
+    draw: settings([], offKids()),
+    settle: async () => {
+      await openProfileRow("Comet");
+      await userEvent.click(screen.getByRole("button", { name: "Reactivate profile" }));
+    },
+    regions: settingsPin("To reactivate Comet’s profile.", "To reactivate Comet’s profile"),
+  },
+  {
+    state: "settings-account",
+    draw: settings(["account"], 3),
+    regions: [
+      {
+        name: "the page's heading",
+        mockup: { css: ".st-bar h2" },
+        app: { css: "main h1" },
+        followsText: "centre",
+      },
+      {
+        name: "Deactivate account",
+        mockup: { role: "button", name: "Deactivate account" },
+        app: { role: "button", name: "Deactivate account" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+      {
+        name: "Delete account",
+        mockup: { role: "button", name: "Delete account" },
+        app: { role: "button", name: "Delete account" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+    ],
+  },
+  {
+    state: "settings-account-deactivate",
+    draw: settings(["account"], 3),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Deactivate account" })),
+    regions: [
+      {
+        name: "the window",
+        mockup: { role: "alertdialog", name: "Deactivate the account?" },
+        app: { role: "alertdialog", name: "Deactivate the account?" },
+        differs: {
+          what: ["font-size", "y", "height"],
+          by: `${NO_TEXT}; ${NO_EXPORT}; ${NO_DAY_YET}`,
+        },
+      },
+      askButton("its Deactivate", 1, "pause", `${NO_EXPORT}; ${NO_DAY_YET}`),
+      askCancel(`${NO_EXPORT}; ${NO_DAY_YET}`),
+    ],
+  },
+  {
+    state: "settings-account-signin",
+    draw: settings(["account"], 3),
+    settle: async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
+      await userEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+    },
+    regions: FRESH_SIGN_IN,
+  },
+  { state: "account-off", draw: accountOff(KIDS), regions: OFF_CARD },
+  {
+    state: "account-off-reactivate",
+    draw: accountOff(KIDS),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Reactivate" })),
+    regions: FRESH_SIGN_IN,
+  },
+  {
+    state: "account-off-delete",
+    draw: accountOff(KIDS),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Delete the account" })),
+    regions: [
+      askWindow("Delete the account?", ["y", "height"]),
+      askButton("its Delete", 1, "danger", NO_EXPORT),
+      askCancel(NO_EXPORT),
+    ],
+  },
+  {
+    state: "account-off-own",
+    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
+    regions: [
+      ...OFF_CARD.filter((region) => region.name !== "the card"),
+      {
+        name: "Pebble's Withdraw consent",
+        mockup: { role: "button", name: "Withdraw Pebble’s consent" },
+        app: { role: "button", name: "Withdraw Pebble’s consent" },
+        differs: { what: ["x", "y", "width", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
+      },
+    ],
+  },
+  {
+    state: "account-off-withdraw",
+    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
+    settle: () =>
+      userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" })),
+    regions: [
+      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
+      askButton("its Withdraw", 1, "danger", NO_EXPORT),
+      askCancel(NO_EXPORT),
+    ],
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "who-off",
+      devices: [device],
+      draw: whoOver(offKids()),
+      regions: [
+        ...whoChildren(
+          device,
+          "3 of 3 children. To add another, delete a profile in Settings.",
+          "3 of 3 children. To add another, delete a profile in Settings",
+        ).filter((region) => region.name !== "Comet's profile"),
+        ...offCardOn(device),
+      ],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "who-off-pin",
+      devices: [device],
+      draw: whoOver(offKids(), () => (
+        <PinSheet
+          why="To open Comet’s deactivated profile"
+          onRight={() => {}}
+          onClose={() => {}}
+          onForgot={() => {}}
+        />
+      )),
+      regions: pinCard(
+        "To open Comet’s deactivated profile.",
+        "To open Comet’s deactivated profile",
+      ),
+    }),
+  ),
+  {
+    state: "who-off-card",
+    draw: whoOver(offKids(), () => (
+      <OffCard
+        profile={COMET_OFF}
+        onReactivated={() => {}}
+        onDeleted={() => {}}
+        onFailed={() => {}}
+        onClose={() => {}}
+      />
+    )),
+    regions: [
+      ...offWindow("Comet’s profile is deactivated"),
+      askButton("its Reactivate", 1, "main", NO_EXPORT),
+      askButton("its Delete the profile", 3, "caution", NO_EXPORT),
+      askCancel(NO_EXPORT),
+    ],
+  },
+  {
+    state: "who-off-own",
+    draw: whoOver([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(true)], () => (
+      <OwnOff
+        profile={pebbleSelf(true)}
+        onWithdrawn={() => {}}
+        onFailed={() => {}}
+        onGrownUp={() => {}}
+        onClose={() => {}}
+      />
+    )),
+    regions: [
+      ...offWindow("Pebble’s profile is deactivated"),
+      askButton("its Withdraw my consent", 2, "caution", NO_EXPORT),
+      askButton("its A grown-up", 3, "link", NO_EXPORT),
+      askCancel(NO_EXPORT),
+    ],
+  },
+];
+
+/** Comet's muted card, in its place among the three: its frame, its lock and "Open". */
+function offCardOn(device: Device): Region[] {
+  const row: Partial<Region> =
+    device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {};
+  return [
+    {
+      name: "Comet's muted card",
+      mockup: { css: ".ph-prow > button.pf:nth-of-type(2)" },
+      app: { css: ".nt-learners > li:nth-child(2)" },
+      ...row,
+    },
+    {
+      name: "the lock on Comet's avatar",
+      mockup: {
+        css: '.ph-prow > button.pf:nth-of-type(2) .ph-pav > span[style*="border-radius: 19px"]',
+      },
+      app: { css: ".nt-learners > li:nth-child(2) .nt-learner-lock" },
+      ...row,
+    },
+    {
+      name: "Open, a pill of glass",
+      mockup: { css: ".ph-prow > button.pf:nth-of-type(2) .ph-pstart" },
+      app: { css: ".nt-learners > li:nth-child(2) .nt-learner-start" },
+      ...row,
+    },
+  ];
+}
+
 const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
   ...SETTINGS,
+  ...DEACTIVATION,
   ...OWN_CONSENT,
   ...AGE_AGAIN,
   ...OWN_KEY,

@@ -816,6 +816,108 @@ describe("the forms of the account", () => {
     expect(asked).toBe(4);
   });
 
+  it("opens a deactivated account on its own screen, erasing nothing, and the choice once returned", async () => {
+    const off = { deactivatedAt: { seconds: 1n }, deletionDue: { seconds: 2n } };
+    let deactivated = true;
+    const { session, device } = harness(
+      {
+        getAccount: () => ({
+          account: {
+            accountId: "account-1",
+            profiles: [owner(), { profileId: "c1", pseudonym: "Comet" }],
+            ...(deactivated ? { deactivation: off } : {}),
+          },
+        }),
+      },
+      "uid-1",
+      await deviceOf("account-1", "p1", "c1"),
+    );
+    session.start();
+    const state = await settled(session, "off");
+    expect(state).toMatchObject({ account: { accountId: "account-1" } });
+    expect([...((await readRegistry(device))?.databases.keys() ?? [])].sort()).toEqual([
+      profileDatabase("c1"),
+      profileDatabase("p1"),
+    ]);
+    // Nothing of a learner opens on it.
+    session.choose("c1");
+    expect(session.snapshot().step).toBe("off");
+    // Returned — by this tab's answer, or another's told —, the choice comes.
+    deactivated = false;
+    await session.reread();
+    await settled(session, "choose");
+    // Deactivated again by another tab's answer: its own screen.
+    if (state.step !== "off") throw new Error("not off");
+    await session.accountChanged({ ...state.account });
+    await settled(session, "off");
+    // An answer of another account changes nothing.
+    await session.accountChanged({
+      ...state.account,
+      accountId: "account-2",
+      deactivation: undefined,
+    });
+    expect(session.snapshot().step).toBe("off");
+  });
+
+  it("sends a learner whose profile is deactivated to the choice, by a refusal or a change, and erases nothing", async () => {
+    let comet: MessageInitShape<typeof ProfileSchema> = { profileId: "c1", pseudonym: "Comet" };
+    let asked = 0;
+    const { session, api, device } = harness(
+      {
+        getAccount: () => {
+          asked += 1;
+          return account("account-1", [owner(), comet]);
+        },
+        updateProfile: () => {
+          throw refused(Code.FailedPrecondition, Cause.DEACTIVATED);
+        },
+      },
+      "uid-1",
+      await deviceOf("account-1", "p1", "c1"),
+    );
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    comet = { ...comet, deactivation: { deactivatedAt: { seconds: 1n } } };
+    await api.account.updateProfile({}).catch(() => {});
+    await settled(session, "choose");
+    expect(asked).toBe(2);
+    expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBe(true);
+    // Returned, it learns again; deactivated by another tab's change, the choice comes.
+    session.profileChanged(create(ProfileSchema, { profileId: "c1", pseudonym: "Comet" }));
+    session.choose("c1");
+    expect(session.snapshot().step).toBe("learning");
+    session.profileChanged(create(ProfileSchema, comet));
+    expect(session.snapshot().step).toBe("choose");
+  });
+
+  it("signs out and erases everything of the account once api deleted it", async () => {
+    const { session, service, device } = harness({}, "uid-1", await deviceOf("account-1", "p1"));
+    session.start();
+    await settled(session, "choose");
+    await session.accountDeleted();
+    expect(session.snapshot().step).toBe("signed-out");
+    expect(service.calls.signOut).toBe(1);
+    expect((await readRegistry(device))?.account).toBeUndefined();
+  });
+
+  it("takes a teen's withdrawal on a deactivated account's screen: the profile leaves it", async () => {
+    let profiles = [owner(), { profileId: "c3", pseudonym: "Pebble" }];
+    const { session } = harness({
+      getAccount: () => ({
+        account: { accountId: "account-1", profiles, deactivation: { deactivatedAt: {} } },
+      }),
+    });
+    session.start();
+    await settled(session, "off");
+    profiles = [owner()];
+    await session.profileDeleted("c3");
+    expect(session.snapshot()).toMatchObject({
+      step: "off",
+      account: { profiles: [{ profileId: "p1" }] },
+    });
+  });
+
   it("takes no profile changed while no account is open", async () => {
     const { session } = harness({}, null);
     session.start();

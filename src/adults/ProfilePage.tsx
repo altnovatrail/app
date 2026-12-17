@@ -9,8 +9,8 @@
 // (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
 // own, and the share of today's tutor time the profile and the account have used (the contract's
 // quota); at a child's page, under its pseudonym, the row of its age and country, which opens the
-// steps of the age given again — with a year past since it was given, its note says so —, and its
-// deletion last. While the form holds changes not saved, a press that would leave the page asks first:
+// steps of the age given again — with a year past since it was given, its note says so —, its
+// deactivation behind the PIN, and its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
 // Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
 // goes on; Cancel stays.
 import {
@@ -32,6 +32,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold, useLeave } from "./leave.tsx";
+import { DeactivateProfile } from "./ProfileOff.tsx";
 import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
@@ -278,6 +279,9 @@ export function ProfilePage({
       </form>
       <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
       <QuotaSection profile={profile} />
+      {profile.owner ? null : (
+        <DeactivateProfile profile={profile} onSaved={onSaved} onFailed={onFailed} />
+      )}
       {profile.owner || onDeleted === undefined ? null : (
         <DeleteProfile profile={profile} onDeleted={onDeleted} onFailed={onFailed} />
       )}

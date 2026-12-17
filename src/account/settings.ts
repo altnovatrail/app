@@ -2,8 +2,8 @@
 // form of the profile's page as the profile gives it, and the settings `UpdateProfile` sends — only
 // those that changed, so that a value the build does not know is never written back; the profile
 // api gave after a change, with what the tab learnt itself of its open attempt and lesson runs,
-// which stays the profile GetAccount gave for that; and the message the other tabs hear of a change
-// by. No DOM.
+// which stays the profile GetAccount gave for that; and the messages the other tabs hear of a
+// change by — of a profile, of its deletion, and of the account deactivated or returned. No DOM.
 import {
   HintMode,
   type Profile,
@@ -116,6 +116,24 @@ export interface DeletedMessage {
 
 export function deletedMessage(profileId: string): DeletedMessage {
   return { deleted: profileId };
+}
+
+/**
+ * What a tab tells the others of the account: api deactivated or returned it, and they read it
+ * again, or deleted it, and they leave it as this tab does.
+ */
+export interface AccountMessage {
+  readonly account: "changed" | "deleted";
+}
+
+export function accountMessage(what: AccountMessage["account"] = "changed"): AccountMessage {
+  return { account: what };
+}
+
+/** What a message of another tab tells of the account, if it is one. */
+export function accountIn(data: unknown): AccountMessage["account"] | undefined {
+  if (typeof data !== "object" || data === null || !("account" in data)) return undefined;
+  return data.account === "changed" || data.account === "deleted" ? data.account : undefined;
 }
 
 /** The ID of the profile a message of another tab tells is deleted; none for another message. */

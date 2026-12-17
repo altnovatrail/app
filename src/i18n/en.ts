@@ -83,6 +83,8 @@ export const en = {
   "api.too-many-consents": "No more consents can be given on this account for now",
   /** The learner's country raised its age of digital consent: an adult gives the age again. */
   "api.age-needed": "The learner's age needs to be given again",
+  /** The profile or its account is deactivated by the owner: no learning and no tutor. */
+  "api.deactivated": "This profile or its account is deactivated",
   /** The legal text shown is not the current one: the screen shows the current one. */
   "api.text-not-current": "The text has changed. Read it again",
   /** The learner gave their own consent, and this is theirs to decide. */
@@ -352,6 +354,20 @@ export const en = {
   "choose.age-due": "Learner · age to give again",
   /** Said of the owner's card, whose lock shows it, while the account holds a child. */
   "choose.locked": "Opens with the PIN",
+  /** A child's card deactivated by the owner: muted, its data kept; "Open" opens its own window. */
+  "choose.off": "Deactivated",
+  "choose.open": "Open",
+  /** The window of a deactivated child's profile, past the PIN on its card. */
+  "off.title": "{name}’s profile is deactivated",
+  "off.line":
+    "Since {since}, {name} doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on {due}",
+  "off.reactivate": "Reactivate",
+  "off.delete": "Delete the profile",
+  /** The same window of a teen who agreed themselves, opened with no PIN. */
+  "off.own-line":
+    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may withdraw your consent, which deletes it",
+  "off.grown-up": "A grown-up: reactivate or delete",
+  "off.reactivating": "Reactivating the profile…",
   /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
   "pin.enter": "Enter your PIN",
   "pin.owner": "Your profile opens with the grown-ups’ PIN while children learn on this device",
@@ -383,6 +399,10 @@ export const en = {
   /** What the PIN opens when Settings is reached on a child's profile by its address. */
   "pin.settings": "To open Settings",
   "pin.age": "To give {name}’s age again",
+  /** What the PIN opens: a deactivated child's profile, its deactivation and its return. */
+  "pin.off": "To open {name}’s deactivated profile",
+  "pin.deactivate": "To deactivate {name}’s profile",
+  "pin.reactivate": "To reactivate {name}’s profile",
   /** The bar of the steps of adding a learner: before the PIN is set, then the step of three. */
   "add.before-first": "Before the first child",
   "add.step": "Add a learner · {step} of 3",
@@ -1600,6 +1620,60 @@ export const en = {
   "adults.delete-why":
     "To delete a profile, sign in with Google once more: it shows that the account’s grown-up is here",
   "adults.deleting": "Deleting the profile…",
+  /** A child's page: its deactivation behind the PIN, above its deletion, and what it does. */
+  "adults.deactivate": "Deactivate profile",
+  "adults.deactivate-note":
+    "Pauses {pseudonym}’s learning and the tutor on every device. Nothing is lost: you reactivate it with the PIN",
+  "adults.deactivate-title": "Deactivate {pseudonym}’s profile?",
+  "adults.deactivate-line":
+    "{pseudonym} stops learning and the tutor is off, on every device. Nothing is lost, and the profile keeps its place among the three children. Unless you reactivate it with the PIN, it is deleted 12 months from now.",
+  "adults.deactivate-yes": "Deactivate",
+  "adults.deactivating": "Deactivating the profile…",
+  /** A deactivated child's page: since when, until when, and its return behind the PIN. */
+  "adults.learner-off": "Learner · deactivated",
+  "adults.off-since": "Deactivated on {date}",
+  "adults.off-line":
+    "{pseudonym} doesn’t learn and the tutor is off, on every device. Unless you reactivate it, it is deleted on {due}",
+  "adults.reactivate": "Reactivate profile",
+  "adults.reactivate-note": "With the PIN. {pseudonym} learns again, with everything kept",
+  /** The page Account: the account's deactivation and its deletion, each by a fresh sign-in. */
+  "adults.account": "Account",
+  "adults.account-deactivate": "Deactivate account",
+  "adults.account-deactivate-note":
+    "Pauses the whole account on every device: no one learns in it, and the tutor is off. Every profile and its data are kept: after signing in, Reactivate brings it back",
+  "adults.account-delete": "Delete account",
+  "adults.account-delete-note":
+    "Deletes the account, every profile in it and their data on every device",
+  /** The question before the account's deactivation, and why it asks the fresh sign-in. */
+  "account.deactivate-title": "Deactivate the account?",
+  "account.deactivate-line":
+    "No one learns in it and the tutor is off, on every device. Every profile and its data are kept: after signing in, Reactivate brings it back. Unless you reactivate it, it is deleted 12 months from now.",
+  "account.deactivate-yes": "Deactivate",
+  "account.deactivate-why":
+    "To deactivate the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.deactivating": "Deactivating the account…",
+  /** A deactivated account's screen, at every sign-in to it in place of the choice of the learner. */
+  "account.off-title": "The account is deactivated",
+  "account.off-line":
+    "Since {since}, no one learns in it and the tutor is off, on every device. Every profile and its data are kept. Unless you reactivate it, it is deleted on {due}",
+  "account.reactivate": "Reactivate",
+  "account.reactivate-why":
+    "To reactivate the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.reactivating": "Reactivating the account…",
+  /** The account's deletion: from its screen while deactivated, and from the page Account. */
+  "account.delete": "Delete the account",
+  "account.delete-title": "Delete the account?",
+  "account.delete-line":
+    "The account, every profile in it and all their data are deleted on every device, and the consents given are withdrawn.",
+  "account.delete-yes": "Delete",
+  "account.delete-why":
+    "To delete the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.deleting": "Deleting the account…",
+  /** A teen who agreed in their own profile withdraws it there, with no PIN. */
+  "account.own-note":
+    "A teen who agreed in their own profile withdraws the consent here, with no PIN",
+  "account.own-withdraw": "Withdraw consent",
+  "account.own-withdraw-name": "Withdraw {name}’s consent",
   /** The storage of a profile's works on the server, on the profile's page. */
   "storage.title": "Keeping works on the server",
   "storage.on": "Keeping this profile's works on the server is on",

@@ -3,8 +3,11 @@
 // each. An account in the registry other than the one api names goes before anything of the app
 // opens; a profile the list does not hold goes; a failure of the network erases nothing. A user
 // with no account gets the invite code, an account with no owner's profile gets that profile, and
-// the learner chosen lives in memory alone. The sign-out leaves the sign-in service and erases
-// nothing; "Erase everything on this device" signs out first, then erases.
+// the learner chosen lives in memory alone. A deactivated account opens on its own screen at every
+// sign-in, in place of the choice, and a learner whose profile is deactivated meanwhile goes back to
+// the choice; a refusal for a deactivation erases nothing. The sign-out leaves the sign-in service and erases
+// nothing; "Erase everything on this device" signs out first, then erases; the account deleted
+// signs out too, then erases everything of it.
 import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { LegalTextRef } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
@@ -18,6 +21,7 @@ import { openProfileDatabase } from "../storage/profile.ts";
 import { eraseDatabases, readRegistry, type SignIn, setSignIn } from "../storage/registry.ts";
 import { profileDatabase } from "../storage/schema.ts";
 import { ageShut } from "./children.ts";
+import { accountOff, profileOff } from "./deactivation.ts";
 import { withSettings } from "./settings.ts";
 
 export type SessionState =
@@ -50,7 +54,9 @@ export type SessionState =
       readonly first: boolean;
     }
   /** A learner chosen, in memory alone. */
-  | { readonly step: "learning"; readonly account: Account; readonly learner: Profile };
+  | { readonly step: "learning"; readonly account: Account; readonly learner: Profile }
+  /** The account is deactivated: its own screen, with no learner, until it is returned. */
+  | { readonly step: "off"; readonly account: Account };
 
 /** What came of a form that asks api: done, the form's own refusal, or a failure to show. */
 export type FormResult<Own extends string> = "done" | Own | Failure;
@@ -77,6 +83,11 @@ export async function marksFollow(device: Device, profiles: readonly Profile[]):
     const kept = await openProfileDatabase(device, name).catch(() => undefined);
     await kept?.clearStored().catch(() => {});
   }
+}
+
+/** Whether a learner's profile opens on no learner's screen: shut till its age, or deactivated. */
+function shut(profile: Profile): boolean {
+  return !profile.owner && (ageShut(profile) || profileOff(profile));
 }
 
 export interface SessionOptions {
@@ -124,8 +135,9 @@ export class Session {
   start(): void {
     if (this.stopService !== undefined) return;
     this.stopService = this.options.service.subscribe(() => this.userChanged());
-    // A refusal of any screen that shuts a profile reads the account again: the learner whose
-    // profile is shut till its age is given again goes to the choice.
+    // A refusal of any screen that shuts a profile, or finds it deactivated, reads the account
+    // again: the learner whose profile is shut goes to the choice, and a deactivated account to
+    // its own screen.
     this.stopShut = this.options.api.onShut?.(() => void this.refresh());
     this.userChanged();
   }
@@ -227,6 +239,10 @@ export class Session {
       return;
     }
     if (run !== this.run) return;
+    if (accountOff(account)) {
+      this.set({ step: "off", account });
+      return;
+    }
     const owner = account.profiles.find((profile) => profile.owner);
     this.named = true;
     this.set(
@@ -376,19 +392,24 @@ export class Session {
 
   /**
    * The account as `GetAccount` now names it, while the account is open, on the step it is on: the
-   * learner chosen stays chosen while the account still holds the profile and it is not shut till
-   * an adult gives its age again, else the choice comes.
+   * learner chosen stays chosen while the account still holds the profile and it is neither shut
+   * till an adult gives its age again nor deactivated, else the choice comes; a deactivated account
+   * goes to its own screen.
    */
   private renewed(account: Account): void {
     const state = this.state;
     if (state.step !== "choose" && state.step !== "learning") return;
     const owner = account.profiles.find((profile) => profile.owner);
     if (owner === undefined || account.accountId !== state.account.accountId) return;
+    if (accountOff(account)) {
+      this.set({ step: "off", account });
+      return;
+    }
     const fresh =
       state.step === "learning"
         ? account.profiles.find((profile) => profile.profileId === state.learner.profileId)
         : undefined;
-    if (state.step !== "learning" || fresh === undefined || (!fresh.owner && ageShut(fresh))) {
+    if (state.step !== "learning" || fresh === undefined || shut(fresh)) {
       this.set({ step: "choose", account, owner, first: state.step === "choose" && state.first });
       return;
     }
@@ -420,30 +441,33 @@ export class Session {
   }
 
   /**
-   * A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: it leaves the account at once — the choice comes if
-   * it was the learner —, its database goes from the device, unless another tab holds it, which the
+   * A profile api deleted — a child's in Settings, or a learner's by their own withdrawal, a
+   * deactivated account's too: it leaves the account at once — the choice comes if it was the
+   * learner —, its database goes from the device, unless another tab holds it, which the
    * next start then erases, and the account is read again.
    */
   async profileDeleted(profileId: string): Promise<void> {
     const state = this.state;
-    if (state.step !== "choose" && state.step !== "learning") return;
+    if (state.step !== "choose" && state.step !== "learning" && state.step !== "off") return;
     const account = {
       ...state.account,
       profiles: state.account.profiles.filter((profile) => profile.profileId !== profileId),
     };
-    this.renewed(account);
+    if (state.step === "off") this.set({ step: "off", account });
+    else this.renewed(account);
     await profilesListed(
       this.options.device,
       account.accountId,
       account.profiles.map((profile) => profile.profileId),
     ).catch(() => false);
-    await this.refresh();
+    if (state.step === "off") await this.reread();
+    else await this.refresh();
   }
 
   /**
    * A profile api changed — in this tab, or in another that told of it —: the account's profile of
    * its ID takes its settings, the learner chosen too, unless the change shuts the learner's profile
-   * till its age is given again: then the choice comes. An account that holds no such profile is
+   * till its age is given again, or deactivates it: then the choice comes. An account that holds no such profile is
    * another's, and stays as it is.
    */
   profileChanged(changed: Profile): void {
@@ -457,7 +481,7 @@ export class Session {
     const swap = (profile: Profile) => (profile.profileId === changed.profileId ? after : profile);
     const account = { ...state.account, profiles: state.account.profiles.map(swap) };
     if (state.step === "learning" && state.learner.profileId === after.profileId) {
-      if (!after.owner && ageShut(after)) {
+      if (shut(after)) {
         const owner = account.profiles.find((profile) => profile.owner) ?? after;
         this.set({ step: "choose", account, owner, first: false });
         return;
@@ -468,6 +492,53 @@ export class Session {
         ? { ...state, account, owner: swap(state.owner) }
         : { ...state, account, learner: swap(state.learner) },
     );
+  }
+
+  /**
+   * The account as api gave it after its deactivation or its return, by this tab or another: a
+   * deactivated one goes to its own screen, one returned to the choice of the learner, as a
+   * sign-in would open it.
+   */
+  async accountChanged(account: Account): Promise<void> {
+    const state = this.state;
+    if (state.step !== "choose" && state.step !== "learning" && state.step !== "off") return;
+    if (account.accountId !== state.account.accountId) return;
+    this.run += 1;
+    await this.seen(this.run, account);
+  }
+
+  /**
+   * `GetAccount` again for another tab's change of the account, with no wait shown: an answer of
+   * another account, or a failure, leaves the step as it stands.
+   */
+  async reread(): Promise<void> {
+    const state = this.state;
+    if (state.step !== "choose" && state.step !== "learning" && state.step !== "off") return;
+    const run = this.run;
+    let account: Account | undefined;
+    try {
+      account = (await this.options.api.account.getAccount({})).account;
+    } catch {
+      return;
+    }
+    if (account === undefined || run !== this.run) return;
+    await this.accountChanged(account);
+  }
+
+  /**
+   * The account api deleted: the sign-out, then everything of it on this device, as a refusal that
+   * finds it gone has it, with no token refreshed; the sign-in comes next. What another tab holds,
+   * the next start erases.
+   */
+  async accountDeleted(): Promise<void> {
+    this.run += 1;
+    this.leaving = true;
+    this.set({ step: "loading" });
+    await this.options.service.signOut().catch(() => {});
+    await eraseAccount(this.options.device).catch(() => false);
+    this.leaving = false;
+    this.user = undefined;
+    this.userChanged();
   }
 
   /**
