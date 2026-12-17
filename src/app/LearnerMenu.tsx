@@ -89,18 +89,23 @@ function MenuPin({
 }) {
   const { words } = useLanguage();
   const { pin, said, checking, digit, back } = usePinCheck(onRight);
+  const keys = useRef({ digit, back });
+  keys.current = { digit, back };
+  // The keypad's keys are buttons; the keyboard's digits come to it too, wherever the focus is
+  // while the PIN stands in the menu's place.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      const key = keyOfPad(event.key);
+      if (key === undefined) return;
+      event.preventDefault();
+      if (key === "delete") keys.current.back();
+      else keys.current.digit(key);
+    };
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, []);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the keypad's keys are buttons; the keyboard's digits come to it as well.
-    <div
-      className="nt-menu-pin"
-      onKeyDown={(event) => {
-        const key = keyOfPad(event.key);
-        if (key === undefined) return;
-        event.preventDefault();
-        if (key === "delete") back();
-        else digit(key);
-      }}
-    >
+    <div className="nt-menu-pin">
       <h2 ref={heading} tabIndex={-1}>
         {words.text("learner.grown-ups")}
       </h2>

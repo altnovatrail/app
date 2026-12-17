@@ -56,6 +56,7 @@ import {
   waitsForOwn,
 } from "./children.ts";
 import { countryInLine, countryNames } from "./countries.ts";
+import { Gist } from "./Gist.tsx";
 import { keyOfPad, PinPad } from "./PinPad.tsx";
 import { Stars } from "./Stars.tsx";
 import { pseudonymOf } from "./session.ts";
@@ -771,11 +772,12 @@ export function ConsentStep({
           </Loading>
         ) : offered && text !== undefined ? (
           <>
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a frame that scrolls takes the keys that scroll it. */}
-            <section className="nt-gist" aria-label={words.text("add.gist")} tabIndex={0}>
-              <p className="nt-gist-caption">{words.text("add.gist-caption")}</p>
-              <p lang={text.summaryLanguage === "" ? "en" : text.summaryLanguage}>{text.summary}</p>
-            </section>
+            <Gist
+              label={words.text("add.gist")}
+              caption={words.text("add.gist-caption")}
+              language={text.summaryLanguage}
+              summary={text.summary}
+            />
             <button type="button" className="nt-link nt-gist-whole" onClick={onWhole}>
               {words.text("add.read-whole")}
             </button>

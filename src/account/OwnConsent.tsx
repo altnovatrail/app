@@ -25,6 +25,7 @@ import { readLegal, TEEN_TEXT } from "../legal/texts.ts";
 import { Avatar } from "./Avatar.tsx";
 import { confirmsParent, giveOwn } from "./children.ts";
 import { countryInLine } from "./countries.ts";
+import { Gist } from "./Gist.tsx";
 import { Stars } from "./Stars.tsx";
 import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
@@ -104,13 +105,12 @@ export function OwnConsent({
   } else if (texts.value !== undefined) {
     gist = (
       <>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a frame that scrolls takes the keys that scroll it. */}
-        <section className="nt-gist" aria-label={words.text("own.gist")} tabIndex={0}>
-          <p className="nt-gist-caption">{words.text("add.gist-caption")}</p>
-          <p lang={texts.value.summaryLanguage === "" ? "en" : texts.value.summaryLanguage}>
-            {texts.value.summary}
-          </p>
-        </section>
+        <Gist
+          label={words.text("own.gist")}
+          caption={words.text("add.gist-caption")}
+          language={texts.value.summaryLanguage}
+          summary={texts.value.summary}
+        />
         <button type="button" className="nt-link nt-gist-whole" onClick={onWhole}>
           {words.text("add.read-whole")}
         </button>
