@@ -8,7 +8,7 @@ Table 4 of [RUN.md](../RUN.md): what was put off on purpose, its risk, when to r
 
 ## Table 4. Technical debt
 
-Numbers are not reused: next — Д72.
+Numbers are not reused: next — Д73.
 
 | ID | Debt | From | Risk while open | When to return |
 |---|---|---|---|---|
@@ -50,3 +50,4 @@ Numbers are not reused: next — Д72.
 | Д69 | In a task of Сам whose widget takes the pointers (`widgetTakesPointers`, `cells` with an operation), the widget's state is kept nowhere: its fills and ways are gone after a reload or a return to the attempt, the pen's strokes stay; `init` sends no `resume`; a palm on the panel while the pen writes can make a move | T730 spec | A child who comes back finds the square empty and fills it again | When a lesson on such a task shows the loss on a device: keep the last state with the attempt and send it as `resume` |
 | Д70 | On a phone, `clearPanel` of `src/lesson/interactive/plaque.ts` keeps the top of a step's panel in sight under Pip's plaque and never scrolls back: when the plaque grows — a wrong verdict while «Подсказка» is open — over a panel taller than the room above it (a fork of 491 px under `tree`), the options at the panel's foot go under the plaque, and after a tall plaque the sheet stays scrolled on the next step, its statement under the header | T735 spec | A child on a phone cannot see the options to tap until the hint is closed, and starts a step with its statement out of sight | When a lesson on a phone shows it, or the plaque's rules change: keep the panel's foot (its taps and Pip's box) in sight when the panel is taller than the room, or scroll to the step's `tap_on` parts; decide whether a new step brings the sheet back to its statement |
 | Д71 | `src/config/deployment.node.test.ts` «has vectors that accept and refuse at each step» goes over every case of `vectors/reading` of the deployment's format in one body with no limit of time of its own, Vitest's default of five seconds | T748 spec | Low: the walk is cheap; it grows with the format's vectors and could fail on a busy host in a test nobody touched | When the format's vectors grow, or the test fails by time |
+| Д72 | Settings offers no export: the question before a child's deletion has no Export first and does not tell to export first, unlike the mockup's `settings-delete`; the deletion goes with the profile's data, which the owner cannot keep | T762 spec | The owner deletes a child's work with no way to keep it first | With the export of a profile and of the account, E4 of [run/EPICS.md](EPICS.md): Export first in the question, by `ExportProfile` |

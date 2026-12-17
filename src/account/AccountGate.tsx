@@ -2,12 +2,14 @@
 // texts it accepts, the owner's own profile and the choice of the learner, each a screen of its own
 // in the language of the device; the sign-out asks nothing and erases nothing. On the choice, once
 // the account holds a child, the owner's profile opens with the grown-ups' PIN, as adding a learner
-// does once the PIN is set; adding a learner stands in the choice's place, step by step. The app
-// below it opens only once a learner is chosen, so that nothing of it opens before the device has
-// erased what an account other than the one api names left there. The section for adults opens
-// from the choice of the learner and from the bar above the learner's screens, in place of either,
-// while the account is open; a profile it changes, the other tabs hear of by BroadcastChannel, and
-// a change they tell of comes here. The legal pages show at any step, before signing in too, from
+// does once the PIN is set; adding a learner stands in the choice's place, step by step, and in the
+// section's, from its list, where it ends on the new child's page. The app below it opens only
+// once a learner is chosen, so that nothing of it opens before the device has erased what an
+// account other than the one api names left there. The section for adults opens from the choice of
+// the learner and from the bar above the learner's screens, in place of either, while the account
+// is open; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
+// change or a deletion they tell of comes here; a child's profile deleted leaves the account at
+// once. The legal pages show at any step, before signing in too, from
 // the sign-in screen, from the section's first page and from the steps of adding a learner, and
 // their bar goes back to where they were opened from; the section's first page tells of a text's
 // next version and opens its page. So does the license of a module's version, opened from a
@@ -27,7 +29,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { AdultSection } from "../adults/AdultSection.tsx";
+import { AdultSection, PROFILE_PAGE } from "../adults/AdultSection.tsx";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
@@ -60,7 +62,13 @@ import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
 import { Session } from "./session.ts";
-import { PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
+import {
+  deletedMessage,
+  deletedOf,
+  PROFILES_CHANNEL,
+  profileMessage,
+  profileOf,
+} from "./settings.ts";
 
 /** The learner chosen, and what the bar above the learner's screens does. */
 export interface Learner {
@@ -140,22 +148,35 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   }, [state.step]);
   // "Who is learning?": the grown-ups' PIN it asks over itself — before the owner's profile while
   // the account holds a child, and before adding a learner once the PIN is set —, and the steps of
-  // adding a learner in its place, held while the whole text of a parent's consent stands in theirs.
+  // adding a learner in its place or in the section's, held while the whole text of a parent's
+  // consent stands in theirs. Begun again, as a PIN set meanwhile on another device asks, they are
+  // drawn anew. Adding from the section asks the PIN as well once it is set; a child added there is
+  // the page the section opens on.
   const [pinFor, setPinFor] = useState<"owner" | "add" | undefined>(undefined);
-  const [adding, setAdding] = useState(false);
+  const [sectionPin, setSectionPin] = useState(false);
+  const [adding, setAdding] = useState<"who" | "settings" | undefined>(undefined);
+  const [added, setAdded] = useState<string | undefined>(undefined);
   const addFlow = useRef<AddFlow | undefined>(undefined);
+  const open = state.step === "choose" || state.step === "learning";
+  const inSection = route.screen === ADULTS.screen || route.screen === LEGAL.screen;
   useEffect(() => {
-    if (state.step !== "choose") {
-      setPinFor(undefined);
-      setAdding(false);
+    if (state.step !== "choose") setPinFor(undefined);
+    const ended = adding === "who" ? state.step !== "choose" : !open || !inSection;
+    if (adding !== undefined && ended) {
+      setAdding(undefined);
       addFlow.current = undefined;
     }
-  }, [state.step]);
+  }, [state.step, open, inSection, adding]);
+  useEffect(() => {
+    if (route.screen !== ADULTS.screen) setAdded(undefined);
+    if (!open || route.screen !== ADULTS.screen) setSectionPin(false);
+  }, [route.screen, open]);
   const openLegal = useCallback((back: Route, page: Route = LEGAL) => {
     setLegalBack(back);
     navigate(page);
   }, []);
-  // One channel for the tab, which tells the others of a profile api changed here and hears theirs.
+  // One channel for the tab, which tells the others of a profile api changed or deleted here and
+  // hears theirs.
   const channel = useRef<BroadcastChannel | undefined>(undefined);
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -163,6 +184,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     opened.onmessage = (event: MessageEvent) => {
       const changed = profileOf(event.data);
       if (changed !== undefined) session.profileChanged(changed);
+      const deleted = deletedOf(event.data);
+      if (deleted !== undefined) void session.profileDeleted(deleted);
     };
     channel.current = opened;
     return () => {
@@ -170,7 +193,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       opened.close();
     };
   }, [session]);
-  const open = state.step === "choose" || state.step === "learning";
+
   // A profile api changed — in the section or on a learner's screen —: the session's, and the other
   // tabs'.
   const onSaved = useCallback(
@@ -181,6 +204,14 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     [session],
   );
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
+  // A child's profile api deleted: gone from this tab at once, and from the others.
+  const onDeleted = useCallback(
+    (profileId: string) => {
+      void session.profileDeleted(profileId);
+      channel.current?.postMessage(deletedMessage(profileId));
+    },
+    [session],
+  );
   const takeAccount = useCallback(() => session.takeReading(), [session]);
   // The screen they close to is Home while a learner is chosen, in their language.
   if (route.screen === MODULE_LICENSE.screen || route.screen === TUTOR.screen) {
@@ -199,12 +230,42 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     return <LegalPages route={route} back={back} />;
   }
   if (open && route.screen === ADULTS.screen) {
+    const { account } = state;
+    const owner = account.profiles.find((profile) => profile.owner);
+    if (adding === "settings" && owner !== undefined) {
+      return (
+        <AddLearner
+          held={addFlow}
+          account={account}
+          country={owner.country}
+          onPinSet={() => session.pinWasSet()}
+          onPinElsewhere={() => {
+            session.pinWasSet();
+            setAdding(undefined);
+            setSectionPin(true);
+          }}
+          onChanged={() => session.refresh()}
+          onClose={(made) => {
+            setAdding(undefined);
+            if (made === undefined) return;
+            setAdded(made);
+            navigate(PROFILE_PAGE);
+          }}
+          onWhole={() => openLegal(ADULTS, legalPage(PARENT_TEXT))}
+        />
+      );
+    }
+    const startAdding = () => {
+      addFlow.current = undefined;
+      setAdding("settings");
+    };
     return (
       <KeyHolderProvider holder={holder}>
         <AdultSection
           route={route}
           device={device}
-          profiles={state.account.profiles}
+          profiles={account.profiles}
+          {...(added === undefined ? {} : { opened: added })}
           {...(state.step === "learning" ? { learner: state.learner.profileId } : {})}
           onSaved={onSaved}
           onFailed={onFailed}
@@ -222,7 +283,23 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             return done;
           }}
           onLegal={() => openLegal(ADULTS)}
+          onAdd={() => {
+            setAdded(undefined);
+            if (account.pinSet) setSectionPin(true);
+            else startAdding();
+          }}
+          onDeleted={onDeleted}
         />
+        {sectionPin ? (
+          <PinSheet
+            why={words.text("pin.add")}
+            onRight={() => {
+              setSectionPin(false);
+              startAdding();
+            }}
+            onClose={() => setSectionPin(false)}
+          />
+        ) : null}
       </KeyHolderProvider>
     );
   }
@@ -270,7 +347,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     case "choose": {
       const { account } = state;
       const locked = account.profiles.some((profile) => !profile.owner);
-      if (adding) {
+      if (adding === "who") {
         return (
           <AddLearner
             held={addFlow}
@@ -279,11 +356,11 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             onPinSet={() => session.pinWasSet()}
             onPinElsewhere={() => {
               session.pinWasSet();
-              setAdding(false);
+              setAdding(undefined);
               setPinFor("add");
             }}
             onChanged={() => session.refresh()}
-            onClose={() => setAdding(false)}
+            onClose={() => setAdding(undefined)}
             onWhole={() => openLegal(HOME, legalPage(PARENT_TEXT))}
           />
         );
@@ -299,7 +376,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             }}
             onAdd={() => {
               if (account.pinSet) setPinFor("add");
-              else setAdding(true);
+              else setAdding("who");
             }}
             onSignOut={() => void session.signOut()}
           />
@@ -309,7 +386,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               onRight={() => {
                 setPinFor(undefined);
                 if (pinFor === "owner") session.choose();
-                else setAdding(true);
+                else setAdding("who");
               }}
               onClose={() => setPinFor(undefined)}
             />

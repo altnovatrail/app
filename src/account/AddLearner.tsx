@@ -77,6 +77,8 @@ export interface AddFlow {
   readonly consentId?: string;
   /** The teen whose profile was made: their pseudonym, avatar and country. */
   readonly teen?: Pick<ChildDraft, "pseudonym" | "avatar" | "country">;
+  /** The ID of the profile made, for where the steps end. */
+  readonly made?: string;
   /** Whether the consents with no profile that another flow left were taken back. */
   readonly swept: boolean;
   /** api did not take the country chosen: the step of the age says so until another is chosen. */
@@ -111,8 +113,8 @@ export interface AddLearnerProps {
   readonly onPinElsewhere: () => void;
   /** The account to be read again: a child made, or a consent taken back. */
   readonly onChanged: () => Promise<void>;
-  /** Back to "Who is learning?". */
-  readonly onClose: () => void;
+  /** Back where the steps began: with the ID of the profile they made, if they made one. */
+  readonly onClose: (made?: string) => void;
   /** The whole text of a parent's consent, in place of the steps. */
   readonly onWhole: () => void;
 }
@@ -155,7 +157,7 @@ export function AddLearner({
     const left = flow.consentId;
     held.current = undefined;
     if (left !== undefined) void takeBack(api, [left]).then(onChanged);
-    onClose();
+    onClose(flow.made);
   };
 
   const number = NUMBER[flow.step];
@@ -276,10 +278,11 @@ export function AddLearner({
                   consentId: undefined,
                   step: "teen",
                   teen: { pseudonym, avatar, country: made.country },
+                  made: made.profileId,
                 }));
               } else {
                 held.current = undefined;
-                onClose();
+                onClose(made?.profileId);
               }
               return { kind: "done" };
             }
@@ -315,7 +318,7 @@ export function AddLearner({
           country={teen?.country ?? ""}
           onDone={() => {
             held.current = undefined;
-            onClose();
+            onClose(flow.made);
           }}
         />
       );

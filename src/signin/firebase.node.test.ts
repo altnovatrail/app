@@ -6,17 +6,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({
   languageCode: null as string | null,
-  currentUser: null as null | { getIdToken: (refresh: boolean) => Promise<string> },
+  currentUser: null as null | {
+    uid?: string;
+    getIdToken: (refresh: boolean) => Promise<string>;
+  },
   listener: undefined as undefined | ((user: { uid: string } | null) => void),
 }));
 const calls = vi.hoisted(() => ({
   app: [] as unknown[],
   auth: [] as unknown[],
   popup: 0,
+  reauth: [] as unknown[],
   custom: [] as string[],
 }));
 const popup = vi.hoisted(() => ({ error: undefined as unknown }));
-const custom = vi.hoisted(() => ({ error: undefined as unknown }));
+const custom = vi.hoisted(() => ({
+  error: undefined as unknown,
+  uid: undefined as string | undefined,
+}));
+const reauth = vi.hoisted(() => ({ error: undefined as unknown }));
 
 vi.mock("@firebase/app", () => ({
   initializeApp: (options: unknown) => {
@@ -43,9 +51,16 @@ vi.mock("@firebase/auth", () => ({
     expect(provider.providerId).toBe("google.com");
     if (popup.error !== undefined) throw popup.error;
   },
+  reauthenticateWithPopup: async (user: unknown, provider: { providerId: string }) => {
+    calls.reauth.push(user);
+    expect(provider.providerId).toBe("google.com");
+    if (reauth.error !== undefined) throw reauth.error;
+  },
   signInWithCustomToken: async (_auth: unknown, token: string) => {
     calls.custom.push(token);
     if (custom.error !== undefined) throw custom.error;
+    if (custom.uid !== undefined)
+      auth.currentUser = { uid: custom.uid, getIdToken: async () => "t" };
   },
   signOut: async () => {
     auth.listener?.(null);
@@ -75,8 +90,11 @@ beforeEach(() => {
   calls.auth.length = 0;
   calls.custom.length = 0;
   calls.popup = 0;
+  calls.reauth.length = 0;
   popup.error = undefined;
   custom.error = undefined;
+  custom.uid = undefined;
+  reauth.error = undefined;
   server.token = undefined;
   auth.currentUser = null;
 });
@@ -154,6 +172,40 @@ describe("firebaseSignIn", () => {
     expect(await service.signIn()).toEqual({ kind: "offline" });
     expect(calls.popup).toBe(0);
   });
+
+  it("signs the same user in again in Google's window, and refreshes the token after it", async () => {
+    const service = firebaseSignIn(SIGN_IN);
+    expect(await service.reauthenticate()).toEqual({ kind: "unknown", code: "no-user" });
+    const refreshed: boolean[] = [];
+    const user = {
+      uid: "uid-1",
+      getIdToken: async (refresh: boolean) => {
+        refreshed.push(refresh);
+        return "fresh";
+      },
+    };
+    auth.currentUser = user;
+    expect(await service.reauthenticate()).toEqual({ kind: "done" });
+    expect(calls.reauth).toEqual([user]);
+    expect(refreshed).toEqual([true]);
+    reauth.error = { code: "auth/user-mismatch" };
+    expect(await service.reauthenticate()).toEqual({ kind: "mismatch" });
+    reauth.error = { code: "auth/popup-closed-by-user" };
+    expect(await service.reauthenticate()).toEqual({ kind: "closed" });
+    expect(refreshed).toEqual([true]);
+  });
+
+  it("in the local build, signs in again by the development token, and only as the same user", async () => {
+    const service = firebaseSignIn(SIGN_IN);
+    auth.currentUser = { uid: "uid-1", getIdToken: async () => "t" };
+    server.token = "header.payload.signature";
+    custom.uid = "uid-1";
+    expect(await service.reauthenticate()).toEqual({ kind: "done" });
+    custom.uid = "uid-2";
+    expect(await service.reauthenticate()).toEqual({ kind: "mismatch" });
+    expect(calls.custom).toHaveLength(2);
+    expect(calls.reauth).toEqual([]);
+  });
 });
 
 describe("resultOf", () => {
@@ -162,6 +214,7 @@ describe("resultOf", () => {
     expect(resultOf({ code: "auth/cancelled-popup-request" })).toEqual({ kind: "closed" });
     expect(resultOf({ code: "auth/user-cancelled" })).toEqual({ kind: "closed" });
     expect(resultOf({ code: "auth/network-request-failed" })).toEqual({ kind: "offline" });
+    expect(resultOf({ code: "auth/user-mismatch" })).toEqual({ kind: "mismatch" });
     expect(resultOf({ code: "auth/unauthorized-domain" })).toEqual({
       kind: "unconfigured",
       code: "unauthorized-domain",

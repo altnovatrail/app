@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import {
   asGiven,
   changes,
+  deletedMessage,
+  deletedOf,
   formOf,
   type ProfileForm,
   profileMessage,
@@ -156,6 +158,20 @@ describe("withSettings", () => {
     expect(asGiven(given)).toBe(given);
     expect(asGiven(once)).toBe(given);
     expect(asGiven(twice)).toBe(given);
+  });
+});
+
+describe("the message of a profile deleted", () => {
+  it("carries its ID, and gives it back", () => {
+    expect(deletedOf(structuredClone(deletedMessage("c1")))).toBe("c1");
+  });
+
+  it("is none for what is not one", () => {
+    expect(deletedOf("c1")).toBeUndefined();
+    expect(deletedOf(null)).toBeUndefined();
+    expect(deletedOf({ deleted: "" })).toBeUndefined();
+    expect(deletedOf({ deleted: 7 })).toBeUndefined();
+    expect(deletedOf(profileMessage(profile()))).toBeUndefined();
   });
 });
 

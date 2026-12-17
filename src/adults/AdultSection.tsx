@@ -1,19 +1,21 @@
 // Settings, the section for adults: its pages in the hash, `#/adults` the first and `#/adults/<page>`
 // the others, in the language of the device, drawn as a device's settings by SectionScreen. Its
 // list holds what an adult sets — the profiles of the account, the owner's first, each a page of its
-// own, then This device, the device's language and the own key; under it a quiet link Privacy, to
+// own, and under them "Add a learner", shut with the count at three children; then This device, the
+// device's language and the own key; under it a quiet link Privacy, to
 // the legal pages, as Connecticut's law asks a link with the word in the settings — the legal texts
 // and Accessibility are otherwise Help's. From 600 CSS px the list stands beside the page, and the first page shows the page of
 // the profile chosen — the learner's, else the owner's — beside it, below 600 the list alone. The
 // profile chosen in the section lives in memory, as the hash names no profile: a profile's page with
 // none chosen — after a reload — and a page this build does not know go to the first page in place
-// of themselves. The section opens with no PIN: the account holds the owner's profile of the
-// category `adult` alone. A page of the account or the device — This device, `#/adults/device`, its
+// of themselves; a child's page whose profile is deleted gives way to the first page. The section
+// opens with no PIN for now. A page of the account or the device — This device, `#/adults/device`, its
 // language, `#/adults/language`, and Own AI key, `#/adults/own-key` — takes a part of the hash and a
 // row of the list.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Avatar } from "../account/Avatar.tsx";
+import { childrenFull, waitsForOwn } from "../account/children.ts";
 import type { Failure } from "../api/failure.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useNarrow } from "../app/narrow.ts";
@@ -38,21 +40,60 @@ export const DEVICE_PAGE: Route = { screen: ADULTS.screen, parts: ["device"] };
 /** The page of the device's language. */
 export const LANGUAGE_PAGE: Route = { screen: ADULTS.screen, parts: ["language"] };
 
+/** What a profile's row says under its name: yours, a learner's, or one waiting for their consent. */
+function subOf(profile: Profile): "learner.yours" | "adults.learner-waits" | "choose.learner" {
+  if (profile.owner) return "learner.yours";
+  return waitsForOwn(profile) ? "adults.learner-waits" : "choose.learner";
+}
+
 /**
- * The section's list: the account's profiles, the owner's first, This device, its language and the
- * own key, and under them the quiet link Privacy, to the legal pages. `shown` is the page beside it:
- * its row is marked so.
+ * The row "Add a learner" under the profiles: a plus on blue, and under its words "A child or a
+ * teen"; at three children grey and shut, the count saying why. Shut, it stays in the keyboard's
+ * order and does nothing.
+ */
+function AddRow({ full, onAdd }: { readonly full: boolean; readonly onAdd: () => void }) {
+  const { words } = useLanguage();
+  const leave = useLeave();
+  const id = useId();
+  return (
+    <button
+      type="button"
+      className="nt-set-row nt-set-add"
+      aria-disabled={full || undefined}
+      aria-describedby={`${id}-sub`}
+      onClick={() => {
+        if (!full) leave(onAdd);
+      }}
+    >
+      <TileIcon icon="add" tile={full ? "grey" : "blue"} />
+      <span className="nt-set-text">
+        <span className="nt-set-label">{words.text("choose.add")}</span>{" "}
+        <span id={`${id}-sub`} className="nt-set-sub">
+          {words.text(full ? "choose.full" : "choose.add-why")}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The section's list: the account's profiles, the owner's first, and "Add a learner"; This device,
+ * its language and the own key, and under them the quiet link Privacy, to the legal pages. `shown`
+ * is the page beside it: its row is marked so.
  */
 export function SectionList({
   profiles,
   shown,
   onProfile,
+  onAdd,
   onLegal,
 }: {
   readonly profiles: readonly Profile[];
   /** The page beside the list: a part of the hash, or a profile's ID. */
   readonly shown?: string;
   readonly onProfile: (profile: Profile) => void;
+  /** Opens the steps of adding a learner; none, and the list has no row for it. */
+  readonly onAdd?: () => void;
   /** Opens the list of the legal pages, whose bar comes back here. */
   readonly onLegal: () => void;
 }) {
@@ -66,7 +107,7 @@ export function SectionList({
           <LinkRow
             key={profile.profileId}
             label={profile.pseudonym}
-            sub={words.text(profile.owner ? "learner.yours" : "choose.learner")}
+            sub={words.text(subOf(profile))}
             lead={<Avatar code={profile.avatar} size="choice" />}
             current={shown === profile.profileId}
             onPress={() =>
@@ -74,6 +115,7 @@ export function SectionList({
             }
           />
         ))}
+        {onAdd === undefined ? null : <AddRow full={childrenFull(profiles)} onAdd={onAdd} />}
       </Group>
       <Group label={words.text("device.title")}>
         <LinkRow
@@ -152,7 +194,10 @@ export function AdultSection({
   onFailed,
   onEraseAll,
   onLegal,
+  onAdd,
+  onDeleted,
   onOpenOwner,
+  opened,
 }: {
   readonly route: Route;
   readonly device: Device;
@@ -168,12 +213,18 @@ export function AdultSection({
   readonly onEraseAll: () => Promise<"erased" | "left" | "failed">;
   /** Opens the list of the legal pages, whose bar comes back here. */
   readonly onLegal: () => void;
+  /** Opens the steps of adding a learner, in place of the section. */
+  readonly onAdd?: () => void;
+  /** api deleted a child's profile on its page; none, and its page offers no deletion. */
+  readonly onDeleted?: (profileId: string) => void;
   /** Opens the owner profile as the learner, for its own key, while no learner is chosen. */
   readonly onOpenOwner?: () => void;
+  /** The profile whose page the section opens on: a child just added. */
+  readonly opened?: string;
 }) {
   const { words } = useLanguage();
   const narrow = useNarrow();
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const [chosen, setChosen] = useState<string | undefined>(opened);
   const page = route.parts.join("/");
   // Beside the list the first page is a profile's: the one chosen, else the learner's, else the owner's.
   const besideList = page === "" && !narrow;
@@ -204,6 +255,19 @@ export function AdultSection({
         device={device}
         onSaved={onSaved}
         onFailed={onFailed}
+        {...(onDeleted === undefined
+          ? {}
+          : {
+              onDeleted: (profileId: string) => {
+                if (chosen === profileId) setChosen(undefined);
+                onDeleted(profileId);
+                navigate(ADULTS);
+                // The row pressed went with its page: the focus goes to the first of the profiles.
+                requestAnimationFrame(() =>
+                  document.querySelector<HTMLElement>(".nt-set-profiles .nt-set-row")?.focus(),
+                );
+              },
+            })}
       />
     );
   }
@@ -217,6 +281,7 @@ export function AdultSection({
       profiles={profiles}
       shown={profilePage ? profile?.profileId : page}
       onLegal={onLegal}
+      {...(onAdd === undefined ? {} : { onAdd })}
       onProfile={(each) => {
         setChosen(each.profileId);
         navigate(PROFILE_PAGE);

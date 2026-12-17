@@ -110,6 +110,12 @@ export const en = {
     "The browser didn't open the sign-in window. Allow pop-ups for this site and try again",
   /** The sign-in failed for a reason app cannot name. */
   "signin.failed": "The sign-in didn't go through. Try again",
+  /** The fresh sign-in an action of the account asks: its heading. */
+  "signin.again": "Sign in again",
+  /** The fresh sign-in went to another Google account than the one of this account. */
+  "signin.mismatch": "That is another Google account. Sign in with the one of this account",
+  /** api still found the fresh sign-in too old. */
+  "signin.not-fresh": "The sign-in is too old for this. Sign in again",
   /** Another tab still holds the sign-in of the copy's previous project. */
   "signin.other-tab":
     "The app is open in another tab with the previous sign-in. Close that tab and try again",
@@ -1512,6 +1518,21 @@ export const en = {
   "adults.unsaved-own": "The changes to your profile are not saved yet.",
   "adults.unsaved-line": "The changes to {pseudonym}'s profile are not saved yet.",
   "adults.unsaved-drop": "Don't Save",
+  /** A child's profile in the list, while it waits for the learner's own consent. */
+  "adults.learner-waits": "Learner · waits for their own consent",
+  /** The foot of a child's page: its deletion, by a fresh sign-in, and what it does. */
+  "adults.delete": "Delete profile",
+  "adults.delete-note":
+    "Deletes {pseudonym}’s profile and its data on every device, and frees its place: an account has three children at most",
+  /** The question before the deletion: the export is not offered, since this build makes none. */
+  "adults.delete-title": "Delete {pseudonym}’s profile?",
+  "adults.delete-line":
+    "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
+  "adults.delete-yes": "Delete",
+  /** Why the deletion asks the fresh sign-in. */
+  "adults.delete-why":
+    "To delete a profile, sign in with Google once more: it shows that the account’s grown-up is here",
+  "adults.deleting": "Deleting the profile…",
   /** The storage of a profile's works on the server, on the profile's page. */
   "storage.title": "Keeping works on the server",
   "storage.on": "Keeping this profile's works on the server is on",

@@ -109,6 +109,22 @@ export function profileMessage(profile: Profile): ProfileMessage {
   return { profile: toBinary(ProfileSchema, profile) };
 }
 
+/** What a tab tells the others of a profile api deleted: its ID. */
+export interface DeletedMessage {
+  readonly deleted: string;
+}
+
+export function deletedMessage(profileId: string): DeletedMessage {
+  return { deleted: profileId };
+}
+
+/** The ID of the profile a message of another tab tells is deleted; none for another message. */
+export function deletedOf(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null || !("deleted" in data)) return undefined;
+  const { deleted } = data;
+  return typeof deleted === "string" && deleted !== "" ? deleted : undefined;
+}
+
 /** The profile a message of another tab names; none for a message that is not one. */
 export function profileOf(data: unknown): Profile | undefined {
   if (typeof data !== "object" || data === null || !("profile" in data)) return undefined;

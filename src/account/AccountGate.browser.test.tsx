@@ -14,6 +14,8 @@ import {
   CreateChildProfileResponseSchema,
   CreateOwnerProfileRequestSchema,
   CreateOwnerProfileResponseSchema,
+  DeleteProfileRequestSchema,
+  DeleteProfileResponseSchema,
   GetAccountResponseSchema,
   HintMode,
   ListOwnKeyProvidersResponseSchema,
@@ -62,7 +64,7 @@ import {
   toBinary,
 } from "@bufbuild/protobuf";
 import { render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { App } from "../app/App.tsx";
 import { Boot } from "../boot/Boot.tsx";
@@ -76,7 +78,7 @@ import { writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { type FakeSignIn, fakeSignIn } from "../test/signin.ts";
 import { AccountGate } from "./AccountGate.tsx";
-import { PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
+import { deletedMessage, PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
 
 const FILE = {
   format: 2,
@@ -897,6 +899,10 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
 };
 
 describe("the children's profiles", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
   /** A version of parent-consent, synthetic, beside the account's texts. */
   function parentTexts(version: number) {
     return message(GetLegalTextsResponseSchema, {
@@ -1171,6 +1177,113 @@ describe("the children's profiles", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Create the profile" }));
     await screen.findByText("3 of 3 children. To add another, delete a profile in Settings");
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("adds a child from Settings onto their page, and deletes a profile there by a fresh sign-in", async () => {
+    const service = fakeSignIn("uid-1");
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    const nova = { profileId: "c3", pseudonym: "Nova", ageCategory: "under_13", country: "US" };
+    let profiles: Profiles = [
+      { ...OWNER, country: "US" },
+      { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+      { profileId: "c2", pseudonym: "Juniper", ageCategory: "under_13", country: "US" },
+    ];
+    const deleted: string[] = [];
+    let fresh = false;
+    const device = memoryDevice().device;
+    const heard: unknown[] = [];
+    const other = new BroadcastChannel(PROFILES_CHANNEL);
+    other.onmessage = (event) => heard.push(event.data);
+    onTestFinished(() => other.close());
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet: true, profiles },
+          }),
+        getLegalTexts: () => parentTexts(2),
+        verifyPin: () => message(VerifyPinResponseSchema, { check: { matches: true } }),
+        requestChildConsent: () =>
+          message(RequestChildConsentResponseSchema, { consent: { consentId: "k3" } }),
+        createChildProfile: () => {
+          profiles = [...profiles, nova];
+          return message(CreateChildProfileResponseSchema, { profile: nova });
+        },
+        deleteProfile: (body) => {
+          if (!fresh) return refusal("unauthenticated", Cause.FRESH_SIGN_IN_NEEDED);
+          const { profileId } = fromBinary(DeleteProfileRequestSchema, body);
+          deleted.push(profileId);
+          profiles = profiles.filter((each) => each.profileId !== profileId);
+          return message(DeleteProfileResponseSchema, {});
+        },
+      },
+      service,
+      device,
+    );
+    // A child's card opens at once; Settings from the menu of their profile.
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await grownUps();
+    const list = within(await settingsList());
+    await userEvent.click(list.getByRole("button", { name: /^Add a learner/ }));
+    // The PIN is set: it is asked, as on "Who is learning?", and the steps begin at the name and
+    // end on the new child's page.
+    await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
+    // The steps stand in the section's place: Comet's page has a Pseudonym of its own.
+    await screen.findByRole("heading", { name: "A new learner" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Pseudonym" }), "Nova");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Age Choose" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "8" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(
+      await screen.findByRole("checkbox", {
+        name: "I am Nova’s parent or legal guardian and I agree",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Create the profile" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Profile: Nova" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/adults/profile");
+    // Nova learned on this device meanwhile: their database is here.
+    await addProfile(device, "c3");
+    // Three children: the row is shut, the count saying why.
+    const shut = within(await settingsList()).getByRole("button", { name: /^Add a learner/ });
+    expect(shut).toHaveAttribute("aria-disabled", "true");
+    expect(shut).toHaveAccessibleDescription(
+      "3 of 3 children. To add another, delete a profile in Settings",
+    );
+    // The deletion: the question, then the fresh sign-in, which api asks again while it is not.
+    await userEvent.click(screen.getByRole("button", { name: "Delete profile" }));
+    const question = within(
+      await screen.findByRole("alertdialog", { name: "Delete Nova’s profile?" }),
+    );
+    await userEvent.click(question.getByRole("button", { name: "Delete" }));
+    const signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    expect(await signIn.findByRole("alert")).toHaveTextContent(
+      "The sign-in is too old for this. Sign in again",
+    );
+    fresh = true;
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await vi.waitFor(() => expect(deleted).toEqual(["c3"]));
+    expect(service.calls.reauthenticate).toBe(2);
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/adults"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const after = within(await settingsList());
+    await vi.waitFor(() => expect(after.queryByRole("button", { name: /^Nova / })).toBeNull());
+    expect(after.getByRole("button", { name: /^Add a learner/ })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+    // The profile's database went from the device.
+    await vi.waitFor(async () =>
+      expect((await readRegistry(device))?.databases.has(profileDatabase("c3"))).toBe(false),
+    );
+    // The other tabs are told, and a deletion of another tab's is this one's too.
+    await vi.waitFor(() => expect(heard).toContainEqual(deletedMessage("c3")));
+    profiles = profiles.filter((each) => each.profileId !== "c2");
+    other.postMessage(deletedMessage("c2"));
+    await vi.waitFor(() => expect(after.queryByRole("button", { name: /^Juniper / })).toBeNull());
   });
 });
 

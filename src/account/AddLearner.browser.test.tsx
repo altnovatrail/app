@@ -6,6 +6,7 @@ import {
   AccountSchema,
   AccountService,
   type CancelChildConsentRequest,
+  ConsentNeed,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { LegalService } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
@@ -82,6 +83,35 @@ function steps(
 const MARK = "I am Comet’s parent or legal guardian and I agree";
 
 describe("adding a learner", () => {
+  it("ends with the profile it made: at once, or a teen's after Done", async () => {
+    for (const teen of [false, true]) {
+      const on = steps((router) => {
+        router.service(
+          LegalService,
+          texts(() => 2),
+        );
+        router.service(AccountService, {
+          requestChildConsent: () => ({ consent: { consentId: "k1" } }),
+          createChildProfile: () => ({
+            profile: {
+              profileId: "c1",
+              pseudonym: "Comet",
+              country: "US",
+              ...(teen ? { consent: { need: ConsentNeed.OWN } } : {}),
+            },
+          }),
+        });
+      }, atConsent());
+      await userEvent.click(await screen.findByRole("checkbox", { name: MARK }));
+      await userEvent.click(screen.getByRole("button", { name: "Create the profile" }));
+      if (teen) {
+        await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+      }
+      await vi.waitFor(() => expect(on.onClose).toHaveBeenCalledWith("c1"));
+      cleanup();
+    }
+  });
+
   it("takes back on Close the consent whose profile failed", async () => {
     const cancelled: string[] = [];
     const on = steps((router) => {

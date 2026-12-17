@@ -8,7 +8,7 @@
 // is the session's own goes to it as well
 // (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
 // own, and the share of today's tutor time the profile and the account have used (the contract's
-// quota). While the form holds changes not saved, a press that would leave the page asks first:
+// quota); at a child's page, its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
 // Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
 // goes on; Cancel stays.
 import {
@@ -18,6 +18,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
+import { waitsForOwn } from "../account/children.ts";
 import { pseudonymOf } from "../account/session.ts";
 import { changes, formOf, type ProfileForm } from "../account/settings.ts";
 import { useApi } from "../api/ApiContext.tsx";
@@ -26,6 +27,7 @@ import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Device } from "../storage/device.ts";
+import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold } from "./leave.tsx";
 import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
@@ -48,6 +50,7 @@ export function ProfilePage({
   device,
   onSaved,
   onFailed,
+  onDeleted,
 }: {
   readonly profile: Profile;
   /** The device whose works of the profile its storage on the server sends. */
@@ -56,6 +59,8 @@ export function ProfilePage({
   readonly onSaved: (profile: Profile) => void;
   /** The request did not go through: the page says why, and the session may move by it. */
   readonly onFailed: (failure: Failure) => void;
+  /** api deleted a child's profile from its page; none, and the page offers no deletion. */
+  readonly onDeleted?: (profileId: string) => void;
 }) {
   const api = useApi();
   const { words } = useLanguage();
@@ -144,7 +149,13 @@ export function ProfilePage({
         <AvatarChoice code={form.avatar} onChoose={(avatar) => edit({ avatar })}>
           <p className="nt-set-hero-name">{profile.pseudonym}</p>
           <p className="nt-set-hero-sub">
-            {words.text(profile.owner ? "choose.owner" : "choose.learner")}
+            {words.text(
+              profile.owner
+                ? "choose.owner"
+                : waitsForOwn(profile)
+                  ? "adults.learner-waits"
+                  : "choose.learner",
+            )}
           </p>
         </AvatarChoice>
       </div>
@@ -236,6 +247,9 @@ export function ProfilePage({
       </form>
       <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
       <QuotaSection profile={profile} />
+      {profile.owner || onDeleted === undefined ? null : (
+        <DeleteProfile profile={profile} onDeleted={onDeleted} onFailed={onFailed} />
+      )}
       {leaving === undefined ? null : (
         <UnsavedDialog
           line={

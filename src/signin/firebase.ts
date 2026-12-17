@@ -1,9 +1,11 @@
 // The sign-in by Firebase Auth: `initializeApp` with the parameters of /deployment.json,
 // explicitly, and `initializeAuth` with indexedDBLocalPersistence alone and the popup resolver —
 // never `getAuth`, which looks for parameters and an emulator in the environment. The sign-in is
-// Google's window, in the language of the screen. Nothing of it asks the network before the sign-in
-// window on a computer: the script of gapi and the hidden iframe come with the window. The local
-// build signs in by api's development token instead, when the development server has one.
+// Google's window, in the language of the screen, and so is the fresh sign-in of the user signed
+// in, whose tokens are then refreshed, so that the next request names the new time of sign-in.
+// Nothing of it asks the network before the sign-in window on a computer: the script of gapi and the
+// hidden iframe come with the window. The local build signs in by api's development token instead,
+// when the development server has one.
 import { initializeApp } from "@firebase/app";
 import {
   type Auth,
@@ -12,6 +14,7 @@ import {
   indexedDBLocalPersistence,
   initializeAuth,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut,
 } from "@firebase/auth";
@@ -24,6 +27,7 @@ const RESULTS: Readonly<Record<string, SignInResult["kind"]>> = {
   "cancelled-popup-request": "closed",
   "user-cancelled": "closed",
   "popup-blocked": "blocked",
+  "user-mismatch": "mismatch",
   "network-request-failed": "offline",
   // The project does not take this copy: its domain is not authorized, its key is not the
   // project's, or Google is not a provider of it. Whoever deployed it fixes that.
@@ -39,6 +43,7 @@ export function resultOf(error: unknown): SignInResult {
   const kind = Object.hasOwn(RESULTS, code) ? RESULTS[code] : undefined;
   switch (kind) {
     case "closed":
+    case "mismatch":
     case "blocked":
     case "offline":
       return { kind };
@@ -84,6 +89,25 @@ export function firebaseSignIn(signIn: Deployment["signIn"]): SignInService {
           if (await signInLocally(auth)) return { kind: "done" };
         }
         await signInWithPopup(auth, new GoogleAuthProvider());
+        return { kind: "done" };
+      } catch (error) {
+        return resultOf(error);
+      }
+    },
+    async reauthenticate() {
+      const user = auth.currentUser;
+      if (user === null) return { kind: "unknown", code: "no-user" };
+      try {
+        let again = false;
+        if (import.meta.env.DEV) {
+          const { signInLocally } = await import("./local.ts");
+          again = await signInLocally(auth);
+        }
+        if (!again) await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        // The development token may be another user's: only the same one is a fresh sign-in.
+        const now = auth.currentUser;
+        if (now === null || now.uid !== user.uid) return { kind: "mismatch" };
+        await now.getIdToken(true);
         return { kind: "done" };
       } catch (error) {
         return resultOf(error);

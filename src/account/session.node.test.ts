@@ -317,6 +317,70 @@ describe("the session", () => {
     expect(session.snapshot().step).toBe("learning");
   });
 
+  it("reads the account again in Settings too, the learner chosen kept while the account holds it", async () => {
+    const comet = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    let profiles = [owner(), comet];
+    let accountId = "account-1";
+    const { session, steps } = harness({ getAccount: () => account(accountId, profiles) });
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    session.pinWasSet();
+    expect(session.snapshot()).toMatchObject({ step: "learning", account: { pinSet: true } });
+    profiles = [
+      owner(),
+      { ...comet, pseudonym: "Comet B", openAttempt: { attemptId: "a9" } },
+      { profileId: "c2", pseudonym: "Juniper" },
+    ];
+    steps.length = 0;
+    await session.refresh();
+    expect(steps).not.toContain("loading");
+    const read = session.snapshot();
+    expect(read).toMatchObject({
+      step: "learning",
+      learner: { profileId: "c1", pseudonym: "Comet B" },
+    });
+    if (read.step !== "learning") throw new Error(read.step);
+    // The learner takes api's settings and keeps what the tab holds: the attempt is not api's.
+    expect(read.learner.openAttempt).toBeUndefined();
+    expect(read.account.profiles.find((each) => each.profileId === "c1")).toBe(read.learner);
+    // The learner's profile gone, the choice comes.
+    profiles = [owner()];
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
+    // An answer of another account is not this one's.
+    accountId = "account-2";
+    const before = session.snapshot();
+    await session.refresh();
+    expect(session.snapshot()).toBe(before);
+  });
+
+  it("takes a child's profile deleted out of the account at once, and erases its database", async () => {
+    const device = await deviceOf("account-1", "p1", "c1");
+    const comet = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    let profiles = [owner(), comet];
+    const { session } = harness(
+      { getAccount: () => account("account-1", profiles) },
+      "uid-1",
+      device,
+    );
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    profiles = [owner()];
+    const deleting = session.profileDeleted("c1");
+    // The choice comes before api is asked again: the learner was the profile deleted.
+    expect(session.snapshot()).toMatchObject({ step: "choose", owner: { profileId: "p1" } });
+    const state = session.snapshot();
+    expect(state.step === "choose" && state.account.profiles.map((each) => each.profileId)).toEqual(
+      ["p1"],
+    );
+    await deleting;
+    const databases = (await readRegistry(device))?.databases;
+    expect(databases?.has(profileDatabase("c1"))).toBe(false);
+    expect(databases?.has(profileDatabase("p1"))).toBe(true);
+  });
+
   it("gives each answer of GetAccount away once, to the first screen that takes it", async () => {
     const { session } = harness({});
     expect(session.takeReading()).toBe(false);

@@ -1,6 +1,6 @@
-// The sign-in service as app needs it: who is signed in, the sign-in window, the sign-out,
-// the ID tokens of the client of api and the language of the window. Firebase Auth gives it
-// in the browser (firebase.ts); the tests give one of their own. No DOM.
+// The sign-in service as app needs it: who is signed in, the sign-in window, the fresh sign-in of
+// the same user, the sign-out, the ID tokens of the client of api and the language of the window.
+// Firebase Auth gives it in the browser (firebase.ts); the tests give one of their own. No DOM.
 import type { Tokens } from "../api/tokens.ts";
 
 /** What came of the sign-in window. */
@@ -9,6 +9,8 @@ export type SignInResult =
   | { readonly kind: "done" }
   /** The window was closed, or another took its place: nothing to say. */
   | { readonly kind: "closed" }
+  /** The window of a fresh sign-in was signed in by another user than the one signed in here. */
+  | { readonly kind: "mismatch" }
   /** The browser did not open the window. */
   | { readonly kind: "blocked" }
   /** The network did not answer. */
@@ -28,6 +30,11 @@ export interface SignInService extends Tokens {
   subscribe(listener: () => void): () => void;
   /** Opens the sign-in window of Google, on a press. */
   signIn(): Promise<SignInResult>;
+  /**
+   * The sign-in window again for the user signed in, on a press, so that the tokens after it name a
+   * sign-in api takes as fresh: deleting a profile asks one. Another user is refused, `mismatch`.
+   */
+  reauthenticate(): Promise<SignInResult>;
   /** The language of the sign-in window: the screen's. */
   setLanguage(language: string): void;
 }

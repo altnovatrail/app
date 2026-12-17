@@ -7464,6 +7464,23 @@ div.nt-set-row {
   font-size: 1.25rem;
   font-weight: var(--nt-weight-bold);
 }
+/* "Add a learner" under the profiles: a row of the list's size, its words the accent's; shut at
+   three children, grey, its tile too, the count under it. */
+.nt-set-profiles .nt-set-add {
+  color: var(--nt-accent);
+}
+.nt-set-profiles .nt-set-add .nt-set-label {
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+.nt-set-profiles .nt-set-add[aria-disabled="true"] {
+  color: #8e8e93;
+  cursor: default;
+}
+.nt-set-profiles .nt-set-add[aria-disabled="true"] .nt-set-tile {
+  background: #aeaeb2;
+}
 .nt-set-side .nt-set-sec:not(.nt-set-profiles) :is(.nt-set-label, .nt-set-value) {
   overflow-wrap: break-word;
 }
@@ -7692,6 +7709,9 @@ button.nt-set-row.nt-set-action {
 }
 button.nt-set-row.nt-set-action[data-tone="danger"] {
   color: var(--nt-error);
+}
+button.nt-set-row.nt-set-action[data-tone="delete"] {
+  color: #d70015;
 }
 button.nt-set-row.nt-set-action[aria-disabled="true"] {
   color: #aeaeb2;
@@ -9566,6 +9586,67 @@ dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-save {
 dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-drop {
   color: var(--nt-error);
   font-weight: 600;
+}
+/*
+ * A question of the account in Settings and its fresh sign-in, the mockup's: 340 wide on the PIN's
+ * warm white, the question at 18 bold, its line at 13, then the buttons one under another, 44 high
+ * and round — the action's red, Google's own white one with its edge, Cancel on its grey.
+ */
+dialog.nt-pin.nt-ask {
+  align-items: stretch;
+  padding: 1.375rem 1.25rem 1rem;
+  text-align: center;
+}
+dialog.nt-pin.nt-ask > h2.nt-pin-title {
+  margin: 0;
+  line-height: 1.3;
+}
+dialog.nt-pin.nt-ask > p.nt-pin-line {
+  margin-block-start: 0.375rem;
+  line-height: 1.4;
+}
+dialog.nt-pin.nt-ask > p.nt-ask-said {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.nt-ask-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-start: 1.125rem;
+}
+dialog.nt-ask .nt-ask-actions > button {
+  min-block-size: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(120, 120, 128, 0.12);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="danger"] {
+  background: #d70015;
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  border-radius: 1.5rem;
+  background: var(--nt-on-fill);
+  box-shadow: inset 0 0 0 1px var(--nt-google-edge);
+  color: var(--nt-google-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-google > img {
+  flex: none;
 }
 .nt-pin-lock {
   display: flex;

@@ -7,6 +7,7 @@ import {
   AccountSchema,
   AccountService,
   ConsentNeed,
+  type Profile,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -75,6 +76,7 @@ import { KeyHolderProvider } from "../src/ownkey/OwnKeyContext.tsx";
 import { DeviceFiles } from "../src/packages/files.ts";
 import { type Packages, PackagesProvider } from "../src/packages/PackagesContext.tsx";
 import { OpenViews } from "../src/packages/views.ts";
+import { SignInProvider } from "../src/signin/SignInContext.tsx";
 import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
@@ -99,6 +101,7 @@ import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
 import { inLanguage } from "../src/test/language.tsx";
+import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
@@ -5632,30 +5635,40 @@ const TRY_AGAIN: Region = {
   contrast: ACCENT_TEXT,
 };
 
-/** Settings, the section for adults, at the hash: Sam's account, its owner alone. */
-function SettingsDrawn() {
+/** Settings, the section for adults, at the hash: Sam's account, its owner and the children given. */
+function SettingsDrawn({ kids = [] }: { readonly kids?: readonly Profile[] }) {
   const route = useRoute();
+  const [profiles, setProfiles] = useState<readonly Profile[]>(() => [SAM.learner, ...kids]);
   return (
     <AdultSection
       route={route.screen === "adults" ? route : { screen: "adults", parts: [] }}
       device={memoryDevice().device}
-      profiles={[SAM.learner]}
+      profiles={profiles}
       onSaved={() => {}}
       onFailed={() => {}}
       onEraseAll={async () => "erased"}
       onLegal={() => {}}
+      onAdd={() => {}}
+      onDeleted={(gone) => setProfiles((now) => now.filter((each) => each.profileId !== gone))}
     />
   );
 }
 
-/** Settings from its page given: its list, or a page of it. */
-function settings(route: readonly string[] = []) {
+/** api of a child's deletion: `DeleteProfile` answers "deleted". */
+const DELETING = routedApi((router) =>
+  router.service(AccountService, { deleteProfile: () => ({}) }),
+);
+
+/** Settings from its page given: its list, or a page of it; with the mockup's first children given. */
+function settings(route: readonly string[] = [], kids = 0) {
   return () => {
     window.location.hash = `#/adults${route.map((part) => `/${part}`).join("")}`;
     return inLanguage(
-      <ApiProvider value={QUIET}>
-        <SettingsDrawn />
-      </ApiProvider>,
+      <SignInProvider value={fakeSignIn("uid-1")}>
+        <ApiProvider value={kids === 0 ? QUIET : DELETING}>
+          <SettingsDrawn kids={KIDS.slice(0, kids)} />
+        </ApiProvider>
+      </SignInProvider>,
     );
   };
 }
@@ -5708,7 +5721,7 @@ const CLOSE = "app's close of its closed list of icon buttons, its glass ring a 
 const SAVE_WAITS =
   "Save waiting for a change keeps the contrast of text, 4.5:1, the mockup's the grey of a switched-off control";
 
-/** The section's list: its heading, its close, the owner's row and the groups of the device and of the texts. */
+/** The section's list: its heading, its close, the owner's row, Add a learner, the group of the device and the link Privacy. */
 function listOf(device: Device): readonly Region[] {
   const side = device === "ipad" ? ".nt-set-side" : "main.nt-settings-list";
   return [
@@ -5722,12 +5735,21 @@ function listOf(device: Device): readonly Region[] {
       name: "the close",
       mockup: { role: "button", name: "Close the settings" },
       app: { role: "button", name: "Close the settings" },
-      differs: { what: ["border", "font-size", "font-weight"], by: CLOSE },
+      differs: {
+        what: [
+          "border",
+          "font-size",
+          "font-weight",
+          // On a phone app's close is filled, as every close of a page alone is.
+          ...(device === "ipad" ? [] : (["background"] as const)),
+        ],
+        by: CLOSE,
+      },
     },
     {
       name: "the owner's row",
-      mockup: { css: ".st-side .st-prof" },
-      app: { css: `${side} .nt-set-profiles .nt-set-row` },
+      mockup: { css: '.st-side .st-prof[aria-label^="Sam, your profile"]' },
+      app: { css: `${side} .nt-set-profiles .nt-set-row:first-child` },
     },
     {
       name: "the group of the device, the language and the key",
@@ -5742,9 +5764,51 @@ function listOf(device: Device): readonly Region[] {
       name: "the quiet link Privacy",
       mockup: { css: ".st-side > button" },
       app: { css: `${side} > p.nt-set-foot > button` },
+      differs: { what: ["y"], by: NO_ACCOUNT_ROW },
+    },
+    {
+      name: "Add a learner",
+      mockup: { css: ".st-side button.st-row:has(#st-add-sub)" },
+      app: { css: `${side} .nt-set-add` },
     },
   ];
 }
+
+/**
+ * Why the link Privacy stands higher: the row Account above it — the account's export, its
+ * deactivation and its deletion — is not built yet.
+ */
+const NO_ACCOUNT_ROW =
+  "the row Account, the account's export, deactivation and deletion, is not built yet";
+
+/**
+ * The pointer and the focus leave the list's rows, which the mockup draws neither hovered nor
+ * focused: the pointer a state before left over a row, and a deletion puts the focus on the first.
+ */
+async function away(): Promise<void> {
+  const heading = document.querySelector<HTMLElement>(".nt-set-side-title, main h1");
+  if (heading !== null) await userEvent.hover(heading);
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+/** Why a child's Delete profile stands elsewhere on its page: what stands above it differs. */
+const DELETE_LOWER =
+  "app's page holds the notes of its pseudonym and voicing and its tutor time above it, and the profile's deactivation, above it in the mockup, is not built yet";
+
+/** Why the question of a deletion is lower: no export is offered first, since this build makes none. */
+const NO_EXPORT =
+  "no Export first, and no line to export first: this build makes no export yet (Д72)";
+
+/** The question of a deletion and the fresh sign-in, the mockup's window and app's dialog. */
+const askWindow = (name: string, what: readonly ("y" | "height")[] = []): Region => ({
+  name: "the window",
+  mockup: { role: "alertdialog", name },
+  app: { role: "alertdialog", name },
+  differs: {
+    what: ["font-size", ...what],
+    by: what.length === 0 ? NO_TEXT : `${NO_TEXT}; ${NO_EXPORT}`,
+  },
+});
 
 /**
  * A profile's page beside the list or alone: its bar, Save — waiting for a change, or lit by one —,
@@ -5778,6 +5842,19 @@ const profilePage = (lit: boolean): readonly Region[] => [
   },
 ];
 
+/** Opens a profile's page from the list by its name: on the iPad beside it, on the phone in its place. */
+async function openProfileRow(name: string): Promise<void> {
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name} `) }));
+  await screen.findByRole("heading", { level: 1, name: `Profile: ${name}` });
+}
+
+/** Comet's page, its deletion pressed and, past the question, Delete. */
+async function toDelete(signIn: boolean): Promise<void> {
+  await openProfileRow("Comet");
+  await userEvent.click(screen.getByRole("button", { name: "Delete profile" }));
+  if (signIn) await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+}
+
 const SETTINGS: readonly Compared[] = [
   ...DEVICES.map(
     (device): Compared => ({
@@ -5787,6 +5864,107 @@ const SETTINGS: readonly Compared[] = [
       regions: [...listOf(device), ...(device === "ipad" ? profilePage(false) : [])],
     }),
   ),
+  ...DEVICES.flatMap((device): Compared[] => {
+    const side = device === "ipad" ? ".nt-set-side" : "main.nt-settings-list";
+    const row = (n: number, name: string): Region => ({
+      name,
+      mockup: { css: `.st-side .st-group:nth-child(2) > button.st-prof:nth-child(${n})` },
+      app: { css: `${side} .nt-set-profiles .nt-set-row:nth-child(${n})` },
+    });
+    return [
+      {
+        state: "settings-children",
+        devices: [device],
+        draw: settings([], 2),
+        settle: away,
+        regions: [...listOf(device), row(2, "Comet's row"), row(3, "Juniper's row")],
+      },
+      {
+        state: "settings-full",
+        devices: [device],
+        draw: settings([], 3),
+        settle: away,
+        regions: [...listOf(device), row(4, "Pebble's row, waiting for their own consent")],
+      },
+      {
+        state: "settings-deleted",
+        devices: [device],
+        // The list as the deletion leaves it: Juniper and Pebble, and the row open again.
+        draw: settings([], 3),
+        settle: async () => {
+          await toDelete(true);
+          await userEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+          await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+          await screen.findByText("A child or a teen");
+          await away();
+        },
+        regions: [...listOf(device), row(2, "Juniper's row")],
+      },
+    ];
+  }),
+  {
+    state: "settings-child",
+    draw: settings([], 3),
+    settle: () => openProfileRow("Comet"),
+    regions: [
+      {
+        name: "the page's heading",
+        mockup: { css: ".st-bar h2" },
+        app: { css: "main h1" },
+        followsText: "centre",
+        differs: { what: ["x"], by: WHOSE },
+      },
+      {
+        name: "the avatar",
+        mockup: { css: ".st-av-big" },
+        app: { css: ".nt-set-hero .nt-avatar" },
+      },
+      {
+        name: "Delete profile",
+        mockup: { role: "button", name: "Delete profile" },
+        app: { role: "button", name: "Delete profile" },
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+    ],
+  },
+  {
+    state: "settings-delete",
+    draw: settings([], 3),
+    settle: () => toDelete(false),
+    regions: [
+      askWindow("Delete Comet’s profile?", ["y", "height"]),
+      {
+        name: "its Delete",
+        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+        app: { css: "[role=alertdialog] button.nt-ask-act" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+      {
+        name: "its Cancel",
+        mockup: { css: "[role=alertdialog] button:last-of-type" },
+        app: { css: "[role=alertdialog] button.nt-ask-plain" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+    ],
+  },
+  {
+    state: "settings-delete-signin",
+    draw: settings([], 3),
+    settle: () => toDelete(true),
+    regions: [
+      askWindow("Sign in again"),
+      {
+        name: "Google's button",
+        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+        app: { css: "[role=alertdialog] button.nt-ask-google" },
+      },
+      {
+        name: "its Cancel",
+        mockup: { css: "[role=alertdialog] button:last-of-type" },
+        app: { css: "[role=alertdialog] button.nt-ask-plain" },
+      },
+    ],
+  },
   {
     state: "settings-profile",
     draw: settings(),

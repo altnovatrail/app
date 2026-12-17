@@ -362,30 +362,73 @@ export class Session {
   /** The grown-ups' PIN set, by this tab or on another device: the account has one now. */
   pinWasSet(): void {
     const state = this.state;
-    if (state.step !== "choose" || state.account.pinSet) return;
+    if ((state.step !== "choose" && state.step !== "learning") || state.account.pinSet) return;
     this.set({ ...state, account: { ...state.account, pinSet: true } });
   }
 
   /**
-   * `GetAccount` again on the choice of the learner, with no wait shown: a child's profile made, or
-   * a consent taken back. Its answer is the choice's alone: a learner chosen meanwhile stays
-   * chosen, and a failure, or an answer of another account, leaves the choice as it stands for the
-   * next start to read.
+   * The account as `GetAccount` now names it, while the account is open, on the step it is on: the
+   * learner chosen stays chosen while the account still holds the profile, else the choice comes.
+   */
+  private renewed(account: Account): void {
+    const state = this.state;
+    if (state.step !== "choose" && state.step !== "learning") return;
+    const owner = account.profiles.find((profile) => profile.owner);
+    if (owner === undefined || account.accountId !== state.account.accountId) return;
+    const fresh =
+      state.step === "learning"
+        ? account.profiles.find((profile) => profile.profileId === state.learner.profileId)
+        : undefined;
+    if (state.step !== "learning" || fresh === undefined) {
+      this.set({ step: "choose", account, owner, first: state.step === "choose" && state.first });
+      return;
+    }
+    // The learner keeps what the tab holds of them — the attempt, the runs, the settings as given —
+    // and takes api's settings, as a profile changed does.
+    const learner = withSettings(state.learner, fresh);
+    const profiles = account.profiles.map((profile) =>
+      profile.profileId === learner.profileId ? learner : profile,
+    );
+    this.set({ step: "learning", account: { ...account, profiles }, learner });
+  }
+
+  /**
+   * `GetAccount` again while the account is open, with no wait shown: a child's profile made, or a
+   * consent taken back, on the choice of the learner or in Settings. A failure, or an answer of
+   * another account, leaves the account as it stands for the next start to read.
    */
   async refresh(): Promise<void> {
-    if (this.state.step !== "choose") return;
+    if (this.state.step !== "choose" && this.state.step !== "learning") return;
     const run = this.run;
-    const before = this.state.account.accountId;
     let account: Account | undefined;
     try {
       account = (await this.options.api.account.getAccount({})).account;
     } catch {
       return;
     }
-    const owner = account?.profiles.find((profile) => profile.owner);
-    if (account === undefined || owner === undefined || account.accountId !== before) return;
-    if (run !== this.run || this.state.step !== "choose") return;
-    this.set({ ...this.state, account, owner });
+    if (account === undefined || run !== this.run) return;
+    this.renewed(account);
+  }
+
+  /**
+   * A child's profile api deleted in Settings: it leaves the account at once — the choice comes if
+   * it was the learner —, its database goes from the device, unless another tab holds it, which the
+   * next start then erases, and the account is read again.
+   */
+  async profileDeleted(profileId: string): Promise<void> {
+    const state = this.state;
+    if (state.step !== "choose" && state.step !== "learning") return;
+    const account = {
+      ...state.account,
+      profiles: state.account.profiles.filter((profile) => profile.profileId !== profileId),
+    };
+    this.renewed(account);
+    await profilesListed(
+      this.options.device,
+      account.accountId,
+      account.profiles.map((profile) => profile.profileId),
+    ).catch(() => false);
+    await this.refresh();
   }
 
   /**
