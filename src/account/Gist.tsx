@@ -1,7 +1,7 @@
 // The gist of a consent's text on the dark card of adding a learner, as the mockup's `add-consent`
 // and `teen-consent`: its caption, then the summary in its own language, in a frame no taller than
 // the mockup's, which scrolls past it.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * A gist under its caption. The frame takes the keys that scroll it, a stop of Tab, only while its
@@ -19,11 +19,14 @@ export function Gist({
   readonly summary: string;
 }) {
   const frame = useRef<HTMLElement>(null);
-  const [scrolls, setScrolls] = useState(false);
   useLayoutEffect(() => {
     const element = frame.current;
     if (element === null) return;
-    const measure = () => setScrolls(element.scrollHeight > element.clientHeight);
+    // Set on the element, not in JSX: whether it is a stop is known only once its size is.
+    const measure = () => {
+      if (element.scrollHeight > element.clientHeight) element.tabIndex = 0;
+      else element.removeAttribute("tabindex");
+    };
     measure();
     // The frame stops growing at its height while its text may still grow: both are watched.
     const watch = new ResizeObserver(measure);
@@ -32,7 +35,7 @@ export function Gist({
     return () => watch.disconnect();
   }, []);
   return (
-    <section ref={frame} className="nt-gist" aria-label={label} tabIndex={scrolls ? 0 : undefined}>
+    <section ref={frame} className="nt-gist" aria-label={label}>
       <p className="nt-gist-caption">{caption}</p>
       <p lang={language === "" ? "en" : language}>{summary}</p>
     </section>
