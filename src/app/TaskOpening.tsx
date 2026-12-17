@@ -113,7 +113,7 @@ export function TaskOpeningProvider({ children }: { readonly children: ReactNode
  * Its words go into a live region there from the cover's start, outside the busy cover: one that
  * comes with its words, or one inside a busy part, is not read by every screen reader.
  */
-function OpeningWindow({
+export function OpeningWindow({
   words: said = "task.opening",
 }: {
   readonly words?: WaitWords | undefined;

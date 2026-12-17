@@ -54,11 +54,24 @@ export function versionsOf(legal: Legal, id: string): Versions {
 /** The text `SetWorkStorage` names when it switches the storage of works on. */
 export const STORAGE_TEXT = "storage-consent";
 
+/** The text of a parent's consent, which the owner's mark is given under. */
+export const PARENT_TEXT = "parent-consent";
+
+/** The text of a learner's own consent, which they give in their own profile. */
+export const TEEN_TEXT = "teen-consent";
+
 /**
- * The texts that are legal pages of their own: the account's two and the consent to the
- * storage of works. A family's text has none: the build has no screens of a child's consent.
+ * The texts whose next version the bell tells of: the account's two and the consent to the
+ * storage of works, which every account has. A parent's consent is only an account's with a child.
  */
-export const PAGE_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
+const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
+
+/**
+ * The texts that are legal pages of their own: those the bell tells of, a parent's consent, which
+ * the way of adding a learner opens whole, and a learner's own, which the step where they agree
+ * opens whole. The notices to a learner have none.
+ */
+export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT, TEEN_TEXT] as const;
 
 /** The ID of a text that is a legal page. */
 export type PageText = (typeof PAGE_TEXTS)[number];
@@ -66,9 +79,9 @@ export type PageText = (typeof PAGE_TEXTS)[number];
 /** A text that is a legal page, by its ID. */
 export type PageLegalText = LegalText & { readonly id: PageText };
 
-/** The next versions of the texts that are legal pages, in the order of PAGE_TEXTS. */
+/** The next versions of the texts the bell tells of, in the order of TOLD_TEXTS. */
 export function pageNext(next: readonly LegalText[]): PageLegalText[] {
-  return PAGE_TEXTS.flatMap((id) => next.filter((text): text is PageLegalText => text.id === id));
+  return TOLD_TEXTS.flatMap((id) => next.filter((text): text is PageLegalText => text.id === id));
 }
 
 /** Whether a part of the hash names a text that is a legal page. */

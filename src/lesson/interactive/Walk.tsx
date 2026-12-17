@@ -76,6 +76,7 @@ import {
   stopsOf,
   UNSURE,
   widgetWaits,
+  wordStep,
   wordsKept,
 } from "./walk.ts";
 import { bundleSrc, type Kind, readKind } from "./widget.ts";
@@ -93,7 +94,13 @@ export interface WalkProps {
 /** What a step came to, as the panel says it. */
 interface Verdict {
   readonly kind: "ok" | "no" | "info" | "keep";
-  readonly title: "walk.correct" | "walk.not-yet" | "walk.empty" | "walk.kept" | "walk.fine";
+  readonly title:
+    | "walk.correct"
+    | "walk.not-yet"
+    | "walk.empty"
+    | "walk.kept"
+    | "walk.fine"
+    | "walk.off-words";
   readonly text: string;
   /** Its words are the lesson's, in the module's language. */
   readonly lesson: boolean;
@@ -115,20 +122,33 @@ interface StepState {
   readonly pick?: string;
   /** The last check found the sheet unable to judge yet: a single choice's tap then needs Check. */
   readonly unjudged?: boolean;
+  /**
+   * A press off the words on a step of words: its line stands in the place of a verdict and the
+   * step's picture is framed, till the next stroke or Check.
+   */
+  readonly missed?: boolean;
 }
 
 const FRESH: StepState = { right: false, trap: false, hinted: false, picked: [] };
+
+/** A step with the line of a press off the words taken away, and its frame: the step itself else. */
+function unmissed(was: StepState): StepState {
+  if (was.missed !== true) return was;
+  const { verdict: _, ...rest } = was;
+  return { ...rest, missed: false };
+}
 
 /**
  * A step as a verdict leaves it: empty, with the lesson's words or else `emptyLine`, which counts no
  * mistake; right, with its praise; or not yet, with its words and whether they are its trap.
  */
 function judged(
-  was: StepState,
+  before: StepState,
   verdict: StepVerdict,
   praise: string | undefined,
   emptyLine: string,
 ): StepState {
+  const was = { ...before, missed: false };
   if (verdict.verdict === "empty") {
     return {
       ...was,
@@ -398,7 +418,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, []);
 
   const change = useCallback((place: number, next: (was: StepState) => StepState) => {
-    setSteps((was) => ({ ...was, [place]: next(was[place] ?? FRESH) }));
+    // A step left as it was changes nothing, and draws nothing again.
+    setSteps((was) => {
+      const old = was[place] ?? FRESH;
+      const now = next(old);
+      return now === old ? was : { ...was, [place]: now };
+    });
   }, []);
 
   /**
@@ -565,7 +590,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     }
     const element = sheet.current;
     if (element === null || step?.marks === undefined) return;
-    const unjudged = () => change(at, (was) => ({ ...was, unjudged: true }));
+    const unjudged = () => change(at, (was) => ({ ...unmissed(was), unjudged: true }));
     if (paper?.stop !== at) return unjudged();
     let verdict: ReturnType<CanvasElement["checkMarks"]>;
     try {
@@ -609,6 +634,29 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const pickUnsure = useCallback(() => {
     change(at, (was) => ({ ...was, pick: UNSURE, verdict: fine }));
   }, [at, change, fine]);
+
+  /**
+   * A press off the words on a step of words: app's line in the place of a verdict, and of its
+   * trap, and the step's picture framed, till the next stroke or Check. No verdict, no mistake
+   * counted, no ring.
+   */
+  const offWords = useCallback(() => {
+    change(at, (was) =>
+      was.right
+        ? was
+        : {
+            ...was,
+            missed: true,
+            trap: false,
+            verdict: {
+              kind: "keep",
+              title: "walk.off-words",
+              text: words.text("walk.off-words-line"),
+              lesson: false,
+            },
+          },
+    );
+  }, [at, change, words]);
 
   const pickOption = useCallback(
     (option: number) => {
@@ -711,12 +759,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       if (element !== null && stageKey !== undefined) {
         histories.current[stageKey] = element.history;
       }
+      // The next stroke takes the line of a press off the words away, with its frame.
+      if (event.detail.events.some((each) => each.kind === "write")) change(at, unmissed);
       // A single choice is judged at the tap that rings a part, as Check judges another step.
       if (picksAtTap(step) && event.detail.events.some((each) => each.kind === "mark" && each.on)) {
         check();
       }
     },
-    [stageKey, step, check],
+    [stageKey, step, check, change, at],
   );
 
   const leave = useCallback(() => navigate(HOME), []);
@@ -1014,7 +1064,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               tapOn={step?.marks?.tap_on}
               tapPick={picksAtTap(step)}
               tapJoined={step?.marks?.joined === true}
+              // A step of words dots its places, and answers a press off them with app's line.
+              wordStep={wordStep(step)}
+              statementFramed={state.missed === true}
               onhistorychange={onHistory}
+              onoffwords={offWords}
               onwidgetstate={onWidgetState}
               onwidgetfail={onWidgetFail}
             />

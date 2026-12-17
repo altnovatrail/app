@@ -273,3 +273,54 @@ export function countryNames(language: Language): { code: string; name: string }
     collator(language).compare(a.name, b.name),
   );
 }
+
+/**
+ * The countries whose English name, as Intl gives it, takes "the" inside a sentence: a plural, a
+ * union, a republic or islands named as such.
+ */
+const WITH_THE = new Set<string>([
+  "AE",
+  "AX",
+  "BQ",
+  "BS",
+  "CC",
+  "CF",
+  "CK",
+  "DO",
+  "FK",
+  "FO",
+  "GB",
+  "GM",
+  "GS",
+  "HM",
+  "IO",
+  "KM",
+  "KY",
+  "MH",
+  "MP",
+  "MV",
+  "NL",
+  "PH",
+  "PN",
+  "PS",
+  "SB",
+  "SC",
+  "TC",
+  "TF",
+  "UM",
+  "US",
+  "VG",
+  "VI",
+]);
+
+/**
+ * A country's name as a line says it after "in": in English with "the" where the name takes it —
+ * "in the United States" —, in another language its name alone, which its lines quote. An unknown
+ * code is itself.
+ */
+export function countryInLine(code: string, language: Language): string {
+  // DisplayNames throws on what is no region code, as an empty one.
+  if (!/^[A-Z]{2}$/.test(code)) return code;
+  const name = new Intl.DisplayNames([language, "en"], { type: "region" }).of(code) ?? code;
+  return language === "en" && WITH_THE.has(code) ? `the ${name}` : name;
+}

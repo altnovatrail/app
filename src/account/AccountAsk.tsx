@@ -1,0 +1,120 @@
+// The account's own questions, as the mockup's `settings-account-deactivate`,
+// `settings-account-signin`, `account-off-reactivate` and `account-off-delete`: the account's
+// deactivation and its deletion ask their question first, then a fresh sign-in — its return asks the
+// sign-in alone —, then `DeactivateAccount`, `ReactivateAccount` or `DeleteAccount` under the cover.
+// No export is offered first, since this build makes none. What failed the sign-in's window says,
+// and the session hears of it; the account api gave, or its deletion, goes to the screen.
+import type { Account } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { useRef } from "react";
+import { AskDialog } from "../adults/AskDialog.tsx";
+import { useApi } from "../api/ApiContext.tsx";
+import type { Failure } from "../api/failure.ts";
+import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { FreshSignIn } from "../signin/FreshSignIn.tsx";
+import {
+  type AccountResult,
+  deactivateAccount,
+  deleteAccount,
+  reactivateAccount,
+} from "./deactivation.ts";
+
+/** What is asked of the account, at its question or at its fresh sign-in. */
+export interface AccountAsking {
+  readonly what: "deactivate" | "reactivate" | "delete";
+  readonly step: "ask" | "sign-in";
+}
+
+/** The words of each question, its button and its sign-in. */
+const ASKED = {
+  deactivate: {
+    title: "account.deactivate-title",
+    line: "account.deactivate-line",
+    yes: "account.deactivate-yes",
+    tone: "pause",
+    why: "account.deactivate-why",
+    waiting: "account.deactivating",
+  },
+  delete: {
+    title: "account.delete-title",
+    line: "account.delete-line",
+    yes: "account.delete-yes",
+    tone: "danger",
+    why: "account.delete-why",
+    waiting: "account.deleting",
+  },
+  reactivate: {
+    title: undefined,
+    line: undefined,
+    yes: undefined,
+    tone: undefined,
+    why: "account.reactivate-why",
+    waiting: "account.reactivating",
+  },
+} as const;
+
+export function AccountAsk({
+  asking,
+  onAsking,
+  onChanged,
+  onDeleted,
+  onFailed,
+}: {
+  readonly asking: AccountAsking;
+  /** The next step, or none: the question closed. */
+  readonly onAsking: (asking: AccountAsking | undefined) => void;
+  /** api deactivated or returned the account: the account as its answer gives it. */
+  readonly onChanged: (account: Account) => void;
+  /** api deleted the account. */
+  readonly onDeleted: () => void;
+  /** A failure of a request, for the session: one that is its own moves it. */
+  readonly onFailed: (failure: Failure) => void;
+}) {
+  const api = useApi();
+  const { words } = useLanguage();
+  const given = useRef<Account | undefined>(undefined);
+  const asked = ASKED[asking.what];
+  const act = async (): Promise<Failure | undefined> => {
+    let failure: Failure | undefined;
+    if (asking.what === "delete") {
+      failure = await deleteAccount(api);
+    } else {
+      const result: AccountResult =
+        asking.what === "deactivate" ? await deactivateAccount(api) : await reactivateAccount(api);
+      if (result.kind === "done") given.current = result.account;
+      else failure = result.failure;
+    }
+    if (failure !== undefined && failure.kind !== "fresh-sign-in") onFailed(failure);
+    return failure;
+  };
+  if (asking.step === "ask" && asked.title !== undefined) {
+    return (
+      <AskDialog
+        title={words.text(asked.title)}
+        line={words.text(asked.line)}
+        actions={[
+          {
+            label: words.text(asked.yes),
+            tone: asked.tone,
+            onPress: () => onAsking({ what: asking.what, step: "sign-in" }),
+          },
+        ]}
+        onCancel={() => onAsking(undefined)}
+      />
+    );
+  }
+  return (
+    <FreshSignIn
+      why={words.text(asked.why)}
+      waiting={asked.waiting}
+      act={act}
+      onDone={() => {
+        onAsking(undefined);
+        const account = given.current;
+        given.current = undefined;
+        if (asking.what === "delete") onDeleted();
+        else if (account !== undefined) onChanged(account);
+      }}
+      onClose={() => onAsking(undefined)}
+    />
+  );
+}

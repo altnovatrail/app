@@ -9,8 +9,12 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
+  accountIn,
+  accountMessage,
   asGiven,
   changes,
+  deletedMessage,
+  deletedOf,
   formOf,
   type ProfileForm,
   profileMessage,
@@ -159,6 +163,20 @@ describe("withSettings", () => {
   });
 });
 
+describe("the message of a profile deleted", () => {
+  it("carries its ID, and gives it back", () => {
+    expect(deletedOf(structuredClone(deletedMessage("c1")))).toBe("c1");
+  });
+
+  it("is none for what is not one", () => {
+    expect(deletedOf("c1")).toBeUndefined();
+    expect(deletedOf(null)).toBeUndefined();
+    expect(deletedOf({ deleted: "" })).toBeUndefined();
+    expect(deletedOf({ deleted: 7 })).toBeUndefined();
+    expect(deletedOf(profileMessage(profile()))).toBeUndefined();
+  });
+});
+
 describe("the message of a profile changed", () => {
   it("carries the profile in binary, and gives it back", () => {
     const sent = profile({ pseudonym: "Ёж", interfaceLanguage: "ru" });
@@ -176,5 +194,19 @@ describe("the message of a profile changed", () => {
     expect(profileOf(null)).toBeUndefined();
     expect(profileOf({ profile: "p1" })).toBeUndefined();
     expect(profileOf({ profile: new Uint8Array([0xff, 0xff, 0xff]) })).toBeUndefined();
+  });
+});
+
+describe("the message of the account", () => {
+  it("carries what came of the account, and gives it back", () => {
+    expect(accountIn(structuredClone(accountMessage()))).toBe("changed");
+    expect(accountIn(structuredClone(accountMessage("deleted")))).toBe("deleted");
+  });
+
+  it("is none for what is not one", () => {
+    expect(accountIn("changed")).toBeUndefined();
+    expect(accountIn(null)).toBeUndefined();
+    expect(accountIn({ account: "gone" })).toBeUndefined();
+    expect(accountIn(deletedMessage("c1"))).toBeUndefined();
   });
 });

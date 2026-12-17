@@ -11,7 +11,7 @@ import type { IconValue } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 
 /** The colours of the tiles, by what they stand for, as a device's settings colour its own. */
-export type Tile = "grey" | "blue" | "orange" | "green" | "purple";
+export type Tile = "grey" | "blue" | "orange" | "green" | "purple" | "indigo";
 
 /** A group: its caption, its rows, and its note; named by its caption, else by what it holds. */
 export function Group({
@@ -384,12 +384,14 @@ export function InfoRow({
 }
 
 /**
- * A row that acts: its words in the middle, the accent's, or the error's for one that erases. A row
- * not ready yet is grey and stays in the keyboard's order: its form says why when it is pressed.
+ * A row that acts: its words in the middle, the accent's, the error's for one that erases, or red for
+ * one that deletes a profile. A row not ready yet is grey and stays in the keyboard's order: its form
+ * says why when it is pressed.
  */
 export function ActionRow({
   label,
   danger = false,
+  deletes = false,
   submit = false,
   off = false,
   describedBy,
@@ -398,6 +400,7 @@ export function ActionRow({
 }: {
   readonly label: string;
   readonly danger?: boolean;
+  readonly deletes?: boolean;
   /** It sends its form. */
   readonly submit?: boolean;
   readonly off?: boolean;
@@ -410,7 +413,7 @@ export function ActionRow({
       ref={buttonRef}
       type={submit ? "submit" : "button"}
       className="nt-set-row nt-set-action"
-      data-tone={danger ? "danger" : undefined}
+      data-tone={deletes ? "delete" : danger ? "danger" : undefined}
       aria-disabled={off || undefined}
       aria-describedby={describedBy}
       onClick={onPress}

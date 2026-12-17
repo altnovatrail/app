@@ -254,6 +254,7 @@ describe("the words of what a call came to", () => {
     const cases: [Failure, string][] = [
       [refused(Cause.ATTEMPT_CLOSED, none), "Эта задача уже закончена"],
       [refused(Cause.NO_CONSENT, none), "Сначала нужно согласие взрослого"],
+      [refused(Cause.DEACTIVATED, none), "Этот профиль или его аккаунт деактивирован"],
       [refused(Cause.VERSION_NOT_GIVEN, none), "Эта версия модуля больше не выдаётся"],
       [refused(Cause.PIN_LOCKED, none), "Эта версия приложения этого ещё не знает"],
       [refused(999 as Cause, none), "Эта версия приложения этого ещё не знает"],

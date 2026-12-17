@@ -112,6 +112,8 @@ describe("the legal pages", () => {
       "Privacy Policy",
       "Terms of Use",
       "Consent to keeping works on the server",
+      "A parent’s consent",
+      "A teen’s consent",
       "Who runs this copy of the app",
       "Accessibility",
       "Licenses and third-party notices",
@@ -119,6 +121,8 @@ describe("the legal pages", () => {
     for (const [name, hash] of [
       ["Terms of Use", "#/legal/terms-of-use"],
       ["Consent to keeping works on the server", "#/legal/storage-consent"],
+      ["A parent’s consent", "#/legal/parent-consent"],
+      ["A teen’s consent", "#/legal/teen-consent"],
       ["Who runs this copy of the app", "#/legal/operator"],
       ["Accessibility", "#/legal/accessibility"],
       ["Licenses and third-party notices", "#/legal/notices"],
@@ -414,9 +418,9 @@ describe("the legal pages", () => {
     expect(document.querySelectorAll("a")).toHaveLength(0);
   });
 
-  it("go to their list from a page this build does not know, a family's text among them", async () => {
-    window.location.hash = "#/legal/parent-consent";
-    const { show } = renderPages(legal("parent-consent"));
+  it("go to their list from a page this build does not know, a notice to a learner among them", async () => {
+    window.location.hash = "#/legal/teen-notice";
+    const { show } = renderPages(legal("teen-notice"));
     await vi.waitFor(() => expect(window.location.hash).toBe("#/legal"));
     show(legal());
     expect(

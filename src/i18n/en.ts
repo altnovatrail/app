@@ -83,6 +83,8 @@ export const en = {
   "api.too-many-consents": "No more consents can be given on this account for now",
   /** The learner's country raised its age of digital consent: an adult gives the age again. */
   "api.age-needed": "The learner's age needs to be given again",
+  /** The profile or its account is deactivated by the owner: no learning and no tutor. */
+  "api.deactivated": "This profile or its account is deactivated",
   /** The legal text shown is not the current one: the screen shows the current one. */
   "api.text-not-current": "The text has changed. Read it again",
   /** The learner gave their own consent, and this is theirs to decide. */
@@ -110,6 +112,12 @@ export const en = {
     "The browser didn't open the sign-in window. Allow pop-ups for this site and try again",
   /** The sign-in failed for a reason app cannot name. */
   "signin.failed": "The sign-in didn't go through. Try again",
+  /** The fresh sign-in an action of the account asks: its heading. */
+  "signin.again": "Sign in again",
+  /** The fresh sign-in went to another Google account than the one of this account. */
+  "signin.mismatch": "That is another Google account. Sign in with the one of this account",
+  /** api still found the fresh sign-in too old. */
+  "signin.not-fresh": "The sign-in is too old for this. Sign in again",
   /** Another tab still holds the sign-in of the copy's previous project. */
   "signin.other-tab":
     "The app is open in another tab with the previous sign-in. Close that tab and try again",
@@ -178,6 +186,8 @@ export const en = {
   "legal.privacy-policy": "Privacy Policy",
   "legal.terms-of-use": "Terms of Use",
   "legal.storage-consent": "Consent to keeping works on the server",
+  "legal.parent-consent": "A parent’s consent",
+  "legal.teen-consent": "A teen’s consent",
   "legal.accessibility": "Accessibility",
   "legal.notices": "Licenses and third-party notices",
   /** The page of the section Who we are of the privacy policy in force, and its button. */
@@ -328,9 +338,145 @@ export const en = {
   "choose.learner": "Learner",
   /** On a profile's card: the look of the card's one button, not a button of its own. */
   "choose.start": "Start",
-  /** Shown but not open until a child's profile comes with a parent's consent. */
+  /** The card that adds a learner, and who it is for. */
   "choose.add": "Add a learner",
-  "choose.add-why": "Comes later: a child's profile waits for a parent's consent",
+  "choose.add-why": "A child or a teen",
+  /** Under the heading while the account holds a child: the owner's profile is behind the PIN. */
+  "choose.intro-locked":
+    "Choose a profile. Yours opens with the PIN while children learn on this device",
+  /** Under the heading at three children, in place of the card that adds one. */
+  "choose.full": "3 of 3 children. To add another, delete a profile in Settings",
+  /** Below a child's name: a teen whose profile waits for their own consent. */
+  "choose.waits": "Waits for their own consent",
+  /** A child's profile shut till its age is given again, one waiting for a parent's consent, and one whose year is past. */
+  "choose.age": "Age to give again",
+  "choose.waits-parent": "Waits for a grown-up’s consent",
+  "choose.age-due": "Learner · age to give again",
+  /** Said of the owner's card, whose lock shows it, while the account holds a child. */
+  "choose.locked": "Opens with the PIN",
+  /** A child's card deactivated by the owner: muted, its data kept; "Open" opens its own window. */
+  "choose.off": "Deactivated",
+  "choose.open": "Open",
+  /** The window of a deactivated child's profile, past the PIN on its card. */
+  "off.title": "{name}’s profile is deactivated",
+  "off.line":
+    "Since {since}, {name} doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on {due}",
+  "off.reactivate": "Reactivate",
+  "off.delete": "Delete the profile",
+  /** The same window of a teen who agreed themselves, opened with no PIN. */
+  "off.own-line":
+    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may withdraw your consent, which deletes it",
+  "off.grown-up": "A grown-up: reactivate or delete",
+  "off.reactivating": "Reactivating the profile…",
+  /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
+  "pin.enter": "Enter your PIN",
+  "pin.owner": "Your profile opens with the grown-ups’ PIN while children learn on this device",
+  "pin.add": "To add a learner",
+  /** A wrong PIN: how many more may be tried before the input closes. */
+  "pin.wrong": plural({
+    one: "Wrong PIN. {count} more try",
+    other: "Wrong PIN. {count} more tries",
+  }),
+  /** Too many wrong PINs: the input opens again at this time. */
+  "pin.locked": "Too many wrong PINs. Try again at {time}",
+  "pin.locked-later": "Too many wrong PINs. Try again later",
+  "pin.checking": "Checking the PIN…",
+  /** The PIN set at the first child: its heading, then the same four digits again. */
+  "pin.set": "Set a PIN for grown-ups",
+  "pin.again": "Enter the PIN again",
+  "pin.set-line":
+    "Children will learn on this device. Your profile, Settings and adding a learner open with this PIN",
+  "pin.differ": "The two PINs differ. Set it again",
+  "pin.setting": "Setting the PIN…",
+  /** A forgotten PIN: the link at the PIN's foot, the fresh sign-in's why, then the new PIN's step. */
+  "pin.forgot": "Forgot the PIN? Sign in again",
+  "pin.reset-why":
+    "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+  "pin.new-step": "A new PIN",
+  "pin.new": "Set a new PIN",
+  "pin.new-line":
+    "The old PIN no longer opens anything. Your profile, Settings and adding a learner open with the new one",
+  /** What the PIN opens when Settings is reached on a child's profile by its address. */
+  "pin.settings": "To open Settings",
+  "pin.age": "To give {name}’s age again",
+  /** What the PIN opens: a deactivated child's profile, its deactivation and its return. */
+  "pin.off": "To open {name}’s deactivated profile",
+  "pin.deactivate": "To deactivate {name}’s profile",
+  "pin.reactivate": "To reactivate {name}’s profile",
+  /** The bar of the steps of adding a learner: before the PIN is set, then the step of three. */
+  "add.before-first": "Before the first child",
+  "add.step": "Add a learner · {step} of 3",
+  "add.title": "A new learner",
+  "add.language": "Language",
+  "add.name-hint":
+    "A made-up name, never a real one: it shows on the profile and its work. The language is that of the profile’s screens",
+  "add.age-title": "Age and country",
+  /** Under the heading of the step of the age: the learner's made-up name. */
+  "add.age-lede": "{name} · how old, and where they live",
+  "add.age": "Age",
+  "add.age-choose": "Choose",
+  "add.age-years": plural({ one: "{count} year", other: "{count} years" }),
+  /** The pop-over of the ages, and the line under them. */
+  "add.ages": "Age in years",
+  "add.ages-note": "Years. Only the age category is kept",
+  "add.age-hint":
+    "We keep only the age category, never the age or a date of birth. From the age of digital consent in their country, a teen agrees in their own profile",
+  "add.age-needed": "Choose an age",
+  "add.consent-title": "A parent’s consent",
+  "add.consent-lede": "Read what NovaTrail keeps, and why, before you agree",
+  /** The frame of the gist of the text of a parent's consent, and its caption. */
+  "add.gist": "The gist of the parent’s consent",
+  "add.gist-caption": "The gist",
+  "add.read-whole": "Read the whole text",
+  /** The owner's mark, which gives a parent's consent under the text. */
+  "add.mark": "I am {name}’s parent or legal guardian and I agree",
+  "add.mark-needed": "Tick the box to give your consent",
+  "add.teen-instead":
+    "From the age of digital consent in their country, a teen agrees in their own profile instead",
+  /** No version of the text in force takes the mark yet: a teen's profile is made all the same. */
+  "add.no-mark":
+    "A parent’s consent by your mark is not in force yet. A teen’s profile can be made now, a younger child’s once it is",
+  "add.needs-mark":
+    "{name} is below the age of digital consent in their country: their profile can be made once a parent’s consent by your mark is in force",
+  "add.text-changed": "The text has changed. Read it again before you agree",
+  "add.create": "Create the profile",
+  "add.creating": "Creating the profile…",
+  /** A learner from the age of digital consent of their country: the profile waits for them. */
+  "add.teen-title": "{name} agrees in their profile",
+  "add.teen-line":
+    "At {name}’s age in {country}, a learner decides about their own data. The profile is made; before the first task, {name} reads what NovaTrail keeps and agrees in it",
+  "add.done": "Done",
+  /** The age of a child's profile given again: the bar, its button and its wait, and a teen's answer. */
+  "age.step": "{name}’s age · {step} of 2",
+  "age.title": "{name}’s age",
+  "age.give": "Give the age",
+  "age.needs-mark":
+    "{name} is below the age of digital consent in their country: their profile opens once a parent’s consent by your mark is in force",
+  "age.giving": "Giving the age…",
+  "age.teen-line":
+    "At {name}’s age in {country}, a learner decides about their own data. Before the next task, {name} reads what NovaTrail keeps and agrees in their profile, or withdraws the consent",
+  /**
+   * A learner's own consent, in their profile before their first task: its heading, the line under
+   * it with their made-up name, the frame of the gist, how it is withdrawn, its two buttons and the
+   * wait of the first.
+   */
+  "own.title": "Your consent",
+  "own.lede": "{name}, read what NovaTrail keeps, and why, before you agree",
+  "own.gist": "The gist of your consent",
+  "own.withdraw-hint":
+    "You can withdraw it any time, in one step, from your profile’s menu: that deletes your profile and its data",
+  "own.agree": "I agree",
+  "own.not-now": "Not now",
+  "own.giving": "Giving the consent…",
+  /** The profile's menu of a learner who agreed themselves: the withdrawal, its question and its wait. */
+  "own.withdraw": "Withdraw my consent",
+  "own.withdraw-title": "Withdraw your consent, {name}?",
+  "own.withdraw-line": "Your profile and everything of it are deleted on every device.",
+  "own.withdraw-yes": "Withdraw",
+  "own.withdrawing": "Withdrawing the consent…",
+  /** A teen whose parent's consent stands, asked for their own. */
+  "own.confirm-lede":
+    "{name}, until now a parent’s consent stood for you. At your age in {country}, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */
@@ -340,6 +486,10 @@ export const en = {
   /** The profile's menu: the way to the section for adults, and back to the menu from Help. */
   "learner.settings": "Settings",
   "learner.back": "Profile",
+  /** Settings on a child's profile, behind the grown-ups' PIN inside the menu. */
+  "learner.settings-locked": "Settings, behind the PIN",
+  "learner.grown-ups": "For grown-ups",
+  "learner.pin": "Enter the PIN",
   /** The hint mode on the profile's page: its group, and each mode's title, "Show where" with its line. */
   "hints.title": "Hints",
   "hints.questions-line": "The tutor asks about a step of the work",
@@ -353,6 +503,14 @@ export const en = {
     "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task",
   "help.name": "Your name is made up",
   "help.name-text": "Write no real names in the work",
+  /** A learner's Help under 18: who the tutor is, where to turn, and the made-up name. */
+  "help.child-ai": "Who is the tutor?",
+  "help.child-ai-text":
+    "An AI — a computer program, not a person. The AI checks a task from your paper, a program the rest",
+  "help.child-sad": "If something makes you sad or scared",
+  "help.child-sad-text": "Tell a grown-up you trust, or call a helpline",
+  "help.child-name": "Your name stays yours",
+  "help.child-name-text": "Here you have a made-up name. Don’t write your real one on your work",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
@@ -979,6 +1137,9 @@ export const en = {
   "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
   "walk.fine": "Fine",
   "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
+  "walk.off-words": "Off the words",
+  "walk.off-words-line":
+    "Mark a word of the question with the pen: underline, circle or cross it out.",
   /** The options of balances that are no thing, where the lesson gives no words: the widget's own. */
   "walk.balance.same": "They weigh the same",
   "walk.balance.untold": "It cannot be told",
@@ -1436,6 +1597,83 @@ export const en = {
   "adults.unsaved-own": "The changes to your profile are not saved yet.",
   "adults.unsaved-line": "The changes to {pseudonym}'s profile are not saved yet.",
   "adults.unsaved-drop": "Don't Save",
+  /** A child's profile in the list, while it waits for the learner's own consent. */
+  "adults.learner-waits": "Learner · waits for their own consent",
+  /** A child's page: the age and the country given again, and why. */
+  "adults.age": "Age and country",
+  "adults.age-note":
+    "Only the age category is kept, never the age. Give it again when the country changes",
+  "adults.age-shut":
+    "The profile is closed till its age is given again. Only the age category is kept, never the age",
+  "adults.age-due":
+    "A year has passed since the age was given: give it again. Only the age category is kept, never the age",
+  /** The foot of a child's page: its deletion, by a fresh sign-in, and what it does. */
+  "adults.delete": "Delete profile",
+  "adults.delete-note":
+    "Deletes {pseudonym}’s profile and its data on every device, and frees its place: an account has three children at most",
+  /** The question before the deletion: the export is not offered, since this build makes none. */
+  "adults.delete-title": "Delete {pseudonym}’s profile?",
+  "adults.delete-line":
+    "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
+  "adults.delete-yes": "Delete",
+  /** Why the deletion asks the fresh sign-in. */
+  "adults.delete-why":
+    "To delete a profile, sign in with Google once more: it shows that the account’s grown-up is here",
+  "adults.deleting": "Deleting the profile…",
+  /** A child's page: its deactivation behind the PIN, above its deletion, and what it does. */
+  "adults.deactivate": "Deactivate profile",
+  "adults.deactivate-note":
+    "Pauses {pseudonym}’s learning and the tutor on every device. Nothing is lost: you reactivate it with the PIN",
+  "adults.deactivate-title": "Deactivate {pseudonym}’s profile?",
+  "adults.deactivate-line":
+    "{pseudonym} stops learning and the tutor is off, on every device. Nothing is lost, and the profile keeps its place among the three children. Unless you reactivate it with the PIN, it is deleted 12 months from now.",
+  "adults.deactivate-yes": "Deactivate",
+  "adults.deactivating": "Deactivating the profile…",
+  /** A deactivated child's page: since when, until when, and its return behind the PIN. */
+  "adults.learner-off": "Learner · deactivated",
+  "adults.off-since": "Deactivated on {date}",
+  "adults.off-line":
+    "{pseudonym} doesn’t learn and the tutor is off, on every device. Unless you reactivate it, it is deleted on {due}",
+  "adults.reactivate": "Reactivate profile",
+  "adults.reactivate-note": "With the PIN. {pseudonym} learns again, with everything kept",
+  /** The page Account: the account's deactivation and its deletion, each by a fresh sign-in. */
+  "adults.account": "Account",
+  "adults.account-deactivate": "Deactivate account",
+  "adults.account-deactivate-note":
+    "Pauses the whole account on every device: no one learns in it, and the tutor is off. Every profile and its data are kept: after signing in, Reactivate brings it back",
+  "adults.account-delete": "Delete account",
+  "adults.account-delete-note":
+    "Deletes the account, every profile in it and their data on every device",
+  /** The question before the account's deactivation, and why it asks the fresh sign-in. */
+  "account.deactivate-title": "Deactivate the account?",
+  "account.deactivate-line":
+    "No one learns in it and the tutor is off, on every device. Every profile and its data are kept: after signing in, Reactivate brings it back. Unless you reactivate it, it is deleted 12 months from now.",
+  "account.deactivate-yes": "Deactivate",
+  "account.deactivate-why":
+    "To deactivate the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.deactivating": "Deactivating the account…",
+  /** A deactivated account's screen, at every sign-in to it in place of the choice of the learner. */
+  "account.off-title": "The account is deactivated",
+  "account.off-line":
+    "Since {since}, no one learns in it and the tutor is off, on every device. Every profile and its data are kept. Unless you reactivate it, it is deleted on {due}",
+  "account.reactivate": "Reactivate",
+  "account.reactivate-why":
+    "To reactivate the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.reactivating": "Reactivating the account…",
+  /** The account's deletion: from its screen while deactivated, and from the page Account. */
+  "account.delete": "Delete the account",
+  "account.delete-title": "Delete the account?",
+  "account.delete-line":
+    "The account, every profile in it and all their data are deleted on every device, and the consents given are withdrawn.",
+  "account.delete-yes": "Delete",
+  "account.delete-why":
+    "To delete the account, sign in with Google once more: it shows that the account’s grown-up is here",
+  "account.deleting": "Deleting the account…",
+  /** A teen who agreed in their own profile withdraws it there, with no PIN. */
+  "account.own-note":
+    "A teen who agreed in their own profile withdraws the consent here, with no PIN",
+  "account.own-withdraw": "Withdraw consent",
+  "account.own-withdraw-name": "Withdraw {name}’s consent",
   /** The storage of a profile's works on the server, on the profile's page. */
   "storage.title": "Keeping works on the server",
   "storage.on": "Keeping this profile's works on the server is on",

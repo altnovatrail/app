@@ -46,6 +46,7 @@ export const CAUSE_KEYS = {
   [Cause.AGE_NEEDED]: "api.age-needed",
   [Cause.TEXT_NOT_CURRENT]: "api.text-not-current",
   [Cause.LEARNER_DECIDES]: "api.learner-decides",
+  [Cause.DEACTIVATED]: "api.deactivated",
   // The checks of an own key beyond the account's: with when the next one opens, below.
   [Cause.KEY_CHECKS_EXHAUSTED]: "api.key-checks",
 } as const;

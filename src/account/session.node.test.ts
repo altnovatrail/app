@@ -1,7 +1,9 @@
 // The sign-in and the account on connect-es's router, with no network (the contract):
 // every refusal and every erasure.
 import {
+  AccountSchema,
   AccountService,
+  ConsentNeed,
   type CreateAccountRequest,
   type CreateOwnerProfileRequest,
   Mode,
@@ -45,6 +47,7 @@ interface Routes {
   getAccount?: () => unknown;
   createAccount?: (request: CreateAccountRequest) => unknown;
   createOwnerProfile?: (request: CreateOwnerProfileRequest) => unknown;
+  updateProfile?: () => unknown;
 }
 
 /** A session on the router, its device's erasures wired as Boot wires them. */
@@ -73,6 +76,7 @@ function harness(routes: Routes, user: string | null = "uid-1", device?: Device)
             getAccount: async () => (routes.getAccount ?? (() => account()))() as never,
             createAccount: async (request) => routes.createAccount?.(request) as never,
             createOwnerProfile: async (request) => routes.createOwnerProfile?.(request) as never,
+            updateProfile: async () => routes.updateProfile?.() as never,
           }),
         { transport: { interceptors } },
       ),
@@ -86,7 +90,7 @@ function harness(routes: Routes, user: string | null = "uid-1", device?: Device)
   });
   const steps: SessionState["step"][] = [];
   session.subscribe(() => steps.push(session.snapshot().step));
-  return { session, service, checks, device: setup.device, steps };
+  return { session, service, checks, device: setup.device, steps, api };
 }
 
 /** Waits for the session to come to a step. */
@@ -278,6 +282,107 @@ describe("the session", () => {
     expect(session.snapshot().step).toBe("learning");
     session.switchLearner();
     expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
+  });
+
+  it("chooses a child's profile, and switches back to the choice with the owner's", async () => {
+    const child = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    const { session } = harness({ getAccount: () => account("account-1", [owner(), child]) });
+    session.start();
+    await settled(session, "choose");
+    session.choose("nobody");
+    expect(session.snapshot().step).toBe("choose");
+    session.choose("c1");
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    session.switchLearner();
+    expect(session.snapshot()).toMatchObject({ step: "choose", owner: { profileId: "p1" } });
+  });
+
+  it("takes the PIN set, and reads the account again on the choice with no wait shown", async () => {
+    let profiles = [owner()];
+    const { session, steps } = harness({ getAccount: () => account("account-1", profiles) });
+    session.start();
+    await settled(session, "choose");
+    session.pinWasSet();
+    expect(session.snapshot()).toMatchObject({ step: "choose", account: { pinSet: true } });
+    profiles = [owner(), { profileId: "c1", pseudonym: "Comet" }];
+    steps.length = 0;
+    await session.refresh();
+    expect(steps).not.toContain("loading");
+    const state = session.snapshot();
+    expect(state.step === "choose" && state.account.profiles.map((each) => each.profileId)).toEqual(
+      ["p1", "c1"],
+    );
+    // A learner chosen while the answer is on its way stays chosen; and none is read while one is.
+    const asked = session.refresh();
+    session.choose("c1");
+    await asked;
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    await session.refresh();
+    expect(session.snapshot().step).toBe("learning");
+  });
+
+  it("reads the account again in Settings too, the learner chosen kept while the account holds it", async () => {
+    const comet = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    let profiles = [owner(), comet];
+    let accountId = "account-1";
+    const { session, steps } = harness({ getAccount: () => account(accountId, profiles) });
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    session.pinWasSet();
+    expect(session.snapshot()).toMatchObject({ step: "learning", account: { pinSet: true } });
+    profiles = [
+      owner(),
+      { ...comet, pseudonym: "Comet B", openAttempt: { attemptId: "a9" } },
+      { profileId: "c2", pseudonym: "Juniper" },
+    ];
+    steps.length = 0;
+    await session.refresh();
+    expect(steps).not.toContain("loading");
+    const read = session.snapshot();
+    expect(read).toMatchObject({
+      step: "learning",
+      learner: { profileId: "c1", pseudonym: "Comet B" },
+    });
+    if (read.step !== "learning") throw new Error(read.step);
+    // The learner takes api's settings and keeps what the tab holds: the attempt is not api's.
+    expect(read.learner.openAttempt).toBeUndefined();
+    expect(read.account.profiles.find((each) => each.profileId === "c1")).toBe(read.learner);
+    // The learner's profile gone, the choice comes.
+    profiles = [owner()];
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
+    // An answer of another account is not this one's.
+    accountId = "account-2";
+    const before = session.snapshot();
+    await session.refresh();
+    expect(session.snapshot()).toBe(before);
+  });
+
+  it("takes a child's profile deleted out of the account at once, and erases its database", async () => {
+    const device = await deviceOf("account-1", "p1", "c1");
+    const comet = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    let profiles = [owner(), comet];
+    const { session } = harness(
+      { getAccount: () => account("account-1", profiles) },
+      "uid-1",
+      device,
+    );
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    profiles = [owner()];
+    const deleting = session.profileDeleted("c1");
+    // The choice comes before api is asked again: the learner was the profile deleted.
+    expect(session.snapshot()).toMatchObject({ step: "choose", owner: { profileId: "p1" } });
+    const state = session.snapshot();
+    expect(state.step === "choose" && state.account.profiles.map((each) => each.profileId)).toEqual(
+      ["p1"],
+    );
+    await deleting;
+    const databases = (await readRegistry(device))?.databases;
+    expect(databases?.has(profileDatabase("c1"))).toBe(false);
+    expect(databases?.has(profileDatabase("p1"))).toBe(true);
   });
 
   it("gives each answer of GetAccount away once, to the first screen that takes it", async () => {
@@ -665,6 +770,200 @@ describe("the forms of the account", () => {
     expect(asked).toBe(2);
     session.profileFailed({ kind: "sign-in" });
     expect(session.snapshot().step).toBe("signed-out");
+  });
+
+  it("reads the account again on any call refused for the consent or the age, and leaves a profile shut till its age for the choice", async () => {
+    let asked = 0;
+    let need = ConsentNeed.NONE;
+    let cause = Cause.AGE_NEEDED;
+    const comet = () => ({ profileId: "c1", pseudonym: "Comet", country: "US", consent: { need } });
+    const { session, api } = harness({
+      getAccount: () => {
+        asked += 1;
+        return account("account-1", [owner(), comet()]);
+      },
+      updateProfile: () => {
+        throw refused(Code.FailedPrecondition, cause);
+      },
+    });
+    const refusedCall = () => api.account.updateProfile({}).catch(() => {});
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    need = ConsentNeed.AGE;
+    await refusedCall();
+    await settled(session, "choose");
+    expect(asked).toBe(2);
+    // A parent's consent waited for shuts it the same way; a refusal for the consent reads again too.
+    need = ConsentNeed.PARENT;
+    session.choose("c1");
+    cause = Cause.NO_CONSENT;
+    await refusedCall();
+    await settled(session, "choose");
+    expect(asked).toBe(3);
+    // Waiting for the learner's own consent keeps them on their own screen.
+    need = ConsentNeed.OWN;
+    session.choose("c1");
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    // A profile changed — in Settings or another tab — that shuts the learner's sends them to the choice.
+    session.profileChanged(
+      create(ProfileSchema, { ...comet(), consent: { need: ConsentNeed.PARENT } }),
+    );
+    expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
+    // A stopped session listens no more.
+    session.stop();
+    await refusedCall();
+    expect(asked).toBe(4);
+  });
+
+  it("opens a deactivated account on its own screen, erasing nothing, and the choice once returned", async () => {
+    const off = { deactivatedAt: { seconds: 1n }, deletionDue: { seconds: 2n } };
+    let deactivated = true;
+    const { session, device } = harness(
+      {
+        getAccount: () => ({
+          account: {
+            accountId: "account-1",
+            profiles: [owner(), { profileId: "c1", pseudonym: "Comet" }],
+            ...(deactivated ? { deactivation: off } : {}),
+          },
+        }),
+      },
+      "uid-1",
+      await deviceOf("account-1", "p1", "c1"),
+    );
+    session.start();
+    const state = await settled(session, "off");
+    expect(state).toMatchObject({ account: { accountId: "account-1" } });
+    expect([...((await readRegistry(device))?.databases.keys() ?? [])].sort()).toEqual([
+      profileDatabase("c1"),
+      profileDatabase("p1"),
+    ]);
+    // Nothing of a learner opens on it.
+    session.choose("c1");
+    expect(session.snapshot().step).toBe("off");
+    // Returned — by this tab's answer, or another's told —, the choice comes.
+    deactivated = false;
+    await session.reread();
+    await settled(session, "choose");
+    // Deactivated again by another tab's answer: its own screen.
+    if (state.step !== "off") throw new Error("not off");
+    await session.accountChanged({ ...state.account });
+    await settled(session, "off");
+    // An answer of another account changes nothing.
+    await session.accountChanged({
+      ...state.account,
+      accountId: "account-2",
+      deactivation: undefined,
+    });
+    expect(session.snapshot().step).toBe("off");
+  });
+
+  it("sends a learner whose profile is deactivated to the choice, by a refusal or a change, and erases nothing", async () => {
+    let comet: MessageInitShape<typeof ProfileSchema> = { profileId: "c1", pseudonym: "Comet" };
+    let asked = 0;
+    const { session, api, device } = harness(
+      {
+        getAccount: () => {
+          asked += 1;
+          return account("account-1", [owner(), comet]);
+        },
+        updateProfile: () => {
+          throw refused(Code.FailedPrecondition, Cause.DEACTIVATED);
+        },
+      },
+      "uid-1",
+      await deviceOf("account-1", "p1", "c1"),
+    );
+    session.start();
+    await settled(session, "choose");
+    session.choose("c1");
+    comet = { ...comet, deactivation: { deactivatedAt: { seconds: 1n } } };
+    await api.account.updateProfile({}).catch(() => {});
+    await settled(session, "choose");
+    expect(asked).toBe(2);
+    expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBe(true);
+    // Returned, it learns again; deactivated by another tab's change, the choice comes.
+    session.profileChanged(create(ProfileSchema, { profileId: "c1", pseudonym: "Comet" }));
+    session.choose("c1");
+    expect(session.snapshot().step).toBe("learning");
+    session.profileChanged(create(ProfileSchema, comet));
+    expect(session.snapshot().step).toBe("choose");
+  });
+
+  it("signs out and erases everything of the account once api deleted it", async () => {
+    const { session, service, device } = harness({}, "uid-1", await deviceOf("account-1", "p1"));
+    session.start();
+    await settled(session, "choose");
+    await session.accountDeleted();
+    expect(session.snapshot().step).toBe("signed-out");
+    expect(service.calls.signOut).toBe(1);
+    expect((await readRegistry(device))?.account).toBeUndefined();
+  });
+
+  it("takes a teen's withdrawal on a deactivated account's screen: the profile leaves it", async () => {
+    let profiles = [owner(), { profileId: "c3", pseudonym: "Pebble" }];
+    const { session } = harness({
+      getAccount: () => ({
+        account: { accountId: "account-1", profiles, deactivation: { deactivatedAt: {} } },
+      }),
+    });
+    session.start();
+    await settled(session, "off");
+    profiles = [owner()];
+    await session.profileDeleted("c3");
+    expect(session.snapshot()).toMatchObject({
+      step: "off",
+      account: { profiles: [{ profileId: "p1" }] },
+    });
+  });
+
+  it("keeps the account as it stands when a reading again fails or names none or another, and takes a deactivation it finds", async () => {
+    let answer: "account" | "failed" | "none" | "other" | "off" = "account";
+    const { session } = harness({
+      getAccount: () => {
+        if (answer === "failed") throw new ConnectError("down", Code.Internal);
+        if (answer === "none") return {};
+        if (answer === "other") return account("account-2");
+        if (answer === "off") {
+          return { account: { ...account().account, deactivation: { deactivatedAt: {} } } };
+        }
+        return account();
+      },
+    });
+    session.start();
+    const before = await settled(session, "choose");
+    for (const next of ["failed", "none", "other"] as const) {
+      answer = next;
+      await session.refresh();
+      await session.reread();
+      expect(session.snapshot()).toBe(before);
+    }
+    answer = "off";
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "off", account: { accountId: "account-1" } });
+  });
+
+  it("takes no deletion, change of the account nor reading again while no account is open", async () => {
+    let asked = 0;
+    const { session } = harness(
+      {
+        getAccount: () => {
+          asked += 1;
+          return account();
+        },
+      },
+      null,
+    );
+    session.start();
+    const before = await settled(session, "signed-out");
+    await session.profileDeleted("p1");
+    await session.accountChanged(create(AccountSchema, account().account));
+    await session.reread();
+    await session.refresh();
+    expect(session.snapshot()).toBe(before);
+    expect(asked).toBe(0);
   });
 
   it("takes no profile changed while no account is open", async () => {

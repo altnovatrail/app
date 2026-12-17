@@ -5257,6 +5257,57 @@ button.nt-menu-back {
   padding: 0 calc(0.625rem - 0.0625rem);
   font-size: var(--nt-size-body);
 }
+/*
+ * The grown-ups' PIN in the menu's place, as the mockup's `later-grownups`: a column 14 apart —
+ * "For grown-ups" at 17, "Enter the PIN" at 13 six under it, four dots of 14, and keys of 56 high
+ * in three columns 228 wide, 10 apart, at 22.
+ */
+.nt-menu-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.625rem 0.5rem 0.375rem;
+}
+.nt-menu-pin h2 {
+  margin: 0;
+  line-height: 1.5;
+  font-size: var(--nt-size-emphasis);
+}
+.nt-menu-pin h2:focus {
+  outline: none;
+}
+.nt-menu-pin > p.nt-menu-pin-line {
+  margin: -0.5rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.nt-menu-pin > p.nt-menu-pin-line[data-wrong="true"] {
+  color: var(--nt-error);
+}
+.nt-menu-pin .nt-pin-dots {
+  margin: 0;
+}
+.nt-menu-pin .nt-pin-dots > span {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.nt-menu-pin .nt-pin-dots > span[data-on="true"] {
+  background: currentColor;
+}
+.nt-menu-pin .nt-pinpad {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  inline-size: 14.25rem;
+}
+.nt-menu-pin .nt-pinpad > button,
+.nt-menu-pin .nt-pinpad button.nt-pinpad-delete {
+  inline-size: auto;
+  block-size: 3.5rem;
+  border-radius: 1.75rem;
+  font-size: 1.375rem;
+  font-weight: 500;
+}
 @media (width >= 600px) {
   dialog.nt-pop.nt-pop-menu {
     min-inline-size: 0;
@@ -7445,6 +7496,9 @@ div.nt-set-row {
 .nt-set-tile[data-tile="purple"] {
   background: #af52de;
 }
+.nt-set-tile[data-tile="indigo"] {
+  background: #5856d6;
+}
 .nt-set-row > .nt-avatar-choice {
   inline-size: 3.5rem;
   block-size: 3.5rem;
@@ -7463,6 +7517,23 @@ div.nt-set-row {
 .nt-set-profiles .nt-set-label {
   font-size: 1.25rem;
   font-weight: var(--nt-weight-bold);
+}
+/* "Add a learner" under the profiles: a row of the list's size, its words the accent's; shut at
+   three children, grey, its tile too, the count under it. */
+.nt-set-profiles .nt-set-add {
+  color: var(--nt-accent);
+}
+.nt-set-profiles .nt-set-add .nt-set-label {
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+.nt-set-profiles .nt-set-add[aria-disabled="true"] {
+  color: #8e8e93;
+  cursor: default;
+}
+.nt-set-profiles .nt-set-add[aria-disabled="true"] .nt-set-tile {
+  background: #aeaeb2;
 }
 .nt-set-side .nt-set-sec:not(.nt-set-profiles) :is(.nt-set-label, .nt-set-value) {
   overflow-wrap: break-word;
@@ -7692,6 +7763,9 @@ button.nt-set-row.nt-set-action {
 }
 button.nt-set-row.nt-set-action[data-tone="danger"] {
   color: var(--nt-error);
+}
+button.nt-set-row.nt-set-action[data-tone="delete"] {
+  color: #d70015;
 }
 button.nt-set-row.nt-set-action[aria-disabled="true"] {
   color: #aeaeb2;
@@ -8243,6 +8317,664 @@ main.nt-profiles.nt-own form > button.nt-main:not(:disabled, [aria-disabled="tru
     letter-spacing: -0.6px;
     line-height: 2.5rem;
   }
+}
+/*
+ * The children on "Who is learning?" (the mockup's `who-1` to `who-3`): the owner's card, while
+ * the account holds a child, with a white lock of 38 on its avatar's corner; four cards of 250 in
+ * place of 300 from 600 CSS px.
+ */
+.nt-learner-avatar {
+  position: relative;
+  display: flex;
+}
+.nt-learner-lock {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 1.5rem;
+  display: grid;
+  place-items: center;
+  inline-size: 2.375rem;
+  block-size: 2.375rem;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  color: #1d1d1f;
+}
+.nt-learner-lock > svg {
+  inline-size: 1.0625rem;
+  block-size: 1.0625rem;
+}
+@media (width >= 600px) {
+  .nt-who .nt-learners[data-cards="four"] > li,
+  .nt-who .nt-learners[data-cards="four"] > li.nt-learner-add {
+    inline-size: 15.625rem;
+  }
+}
+@media (width < 600px) {
+  .nt-learner-lock {
+    inset-block-end: 0.875rem;
+  }
+  /* The cards take halves of the whole width, whatever the lines in them. */
+  .nt-who .nt-learners {
+    align-self: stretch;
+  }
+}
+
+/*
+ * The grown-ups' PIN over "Who is learning?" (the mockup's `who-pin`): a white card of 340, radius
+ * 30, in the window's middle over the sky dimmed — the lock of 26, the heading at 19, what it opens
+ * at 13, four dots of 13 and round keys of 68, grey; below 600 a sheet from the bottom with its ×.
+ */
+dialog.nt-pin-sheet {
+  box-sizing: border-box;
+  inline-size: min(21.25rem, calc(100vw - 2rem));
+  max-inline-size: none;
+  padding: 1.625rem 1.625rem 1.25rem;
+  border: 0;
+  border-radius: 1.875rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.25);
+  color: #1d1d1f;
+}
+dialog.nt-pin-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+dialog.nt-pin-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.22);
+}
+dialog.nt-pin-sheet :focus-visible {
+  outline-color: var(--nt-accent);
+}
+dialog.nt-pin-sheet button.nt-pin-sheet-x {
+  display: none;
+}
+.nt-pin-sheet-lock > svg {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+}
+.nt-pin-sheet-lock {
+  display: flex;
+}
+dialog.nt-pin-sheet > h2 {
+  margin: 0.625rem 0 0;
+  font-size: 1.1875rem;
+  font-weight: var(--nt-weight-heading);
+}
+dialog.nt-pin-sheet > p.nt-pin-sheet-why {
+  margin: 0.25rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
+}
+dialog.nt-pin-sheet > p.nt-pin-sheet-why[data-wrong="true"] {
+  color: var(--nt-error);
+}
+dialog.nt-pin-sheet .nt-pin-dots {
+  margin: 1.125rem 0 1rem;
+}
+/* "Forgot the PIN? Sign in again" at the card's foot: 8 under the keys, at 13, as the mockup's. */
+dialog.nt-pin-sheet > button.nt-pin-forgot {
+  margin-block-start: 0.5rem;
+  padding: 0 0.75rem;
+  border-radius: 1.375rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.nt-pin-sheet .nt-pin-dots > span,
+.nt-add-pin .nt-pin-dots > span {
+  inline-size: 0.8125rem;
+  block-size: 0.8125rem;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.nt-pin-sheet .nt-pin-dots > span[data-on="true"],
+.nt-add-pin .nt-pin-dots > span[data-on="true"] {
+  background: currentColor;
+}
+.nt-pinpad {
+  display: grid;
+  grid-template-columns: repeat(3, 4.25rem);
+  gap: 0.75rem 1.125rem;
+}
+.nt-pinpad > button {
+  display: grid;
+  place-items: center;
+  inline-size: 4.25rem;
+  block-size: 4.25rem;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+.nt-pinpad > button.nt-pinpad-key {
+  background: rgba(118, 118, 128, 0.12);
+}
+.nt-pinpad button.nt-pinpad-delete {
+  inline-size: 4.25rem;
+  block-size: 4.25rem;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+.nt-pinpad button.nt-pinpad-delete > svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+@media (width < 600px) {
+  dialog.nt-pin-sheet {
+    inline-size: 100%;
+    margin: auto 0 0;
+    padding: 3.5rem 1rem 1.75rem;
+    border-radius: 1.75rem 1.75rem 0 0;
+    background: rgba(255, 255, 255, 0.98);
+  }
+  dialog.nt-pin-sheet button.nt-pin-sheet-x {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-end: 0.5rem;
+    display: grid;
+    color: var(--nt-text-muted);
+  }
+}
+
+/*
+ * "Add a learner" (the mockup's `add-*`): the owner profile's dark card, 24 32 32 inside, its bar of
+ * 44 — Back in the link's blue, the step at 13, Close —, then the step: the PIN's lock of 30, its
+ * heading at 32 and its keys of glass; the name, the age and the mark, each heading at 40 and the
+ * rows, the hints and Continue a little closer than the owner's; the gist in a frame of its own that
+ * scrolls; a teen's answer, the avatar first.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-add-bar) {
+  padding: 1.5rem 2rem 2rem;
+}
+.nt-add-bar {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: space-between;
+  gap: 0.5rem;
+  block-size: 2.75rem;
+}
+.nt-add-bar > span:first-child {
+  inline-size: var(--nt-target);
+}
+.nt-add-bar button.nt-icon-only {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 1rem;
+  font-weight: 400;
+}
+main.nt-own .nt-add-bar > button.nt-back > svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+main.nt-own .nt-add-bar > button.nt-back {
+  margin: 0;
+  gap: 0.125rem;
+  padding: 0 0.625rem 0 0.125rem;
+  color: var(--nt-own-link);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-add-step {
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.1;
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0.2px;
+}
+main.nt-own .nt-column:has(> .nt-add-bar) > h1 {
+  margin-block-start: 0.5rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-add-lock) > h1,
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-avatar-profile + h1) > h1 {
+  font-size: 2rem;
+  letter-spacing: -0.6px;
+  line-height: 2.5rem;
+}
+.nt-add-lock {
+  display: flex;
+  margin-block-start: 0.25rem;
+}
+.nt-add-lock > svg {
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+}
+main.nt-own .nt-column:has(> .nt-add-lock) > h1 {
+  margin-block-start: 0.625rem;
+}
+.nt-add-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column .nt-add-pin > p.nt-lead {
+  max-inline-size: 23.75rem;
+  margin: 0.5rem 0 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.nt-add-pin .nt-pin-dots {
+  margin: 1.25rem 0 0.5rem;
+  color: #ffffff;
+}
+.nt-add-said {
+  min-block-size: 1.25rem;
+  margin: 0;
+  color: var(--nt-sky-error);
+  font-size: 0.875rem;
+}
+.nt-add-pin .nt-pinpad {
+  margin-block-start: 0.375rem;
+}
+.nt-add-pin .nt-pinpad > button.nt-pinpad-key {
+  background: rgba(255, 255, 255, 0.14);
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) .nt-avatar-profile {
+  margin-block-start: 1.125rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form .nt-rows {
+  margin-block-start: 0.875rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) > p.nt-lead {
+  margin: 0.375rem 0 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1rem;
+  line-height: 1.375rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) > p.nt-lead + form .nt-rows {
+  margin-block-start: 1.125rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form .nt-hint {
+  margin-block-start: 0.875rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form > button.nt-main {
+  margin-block-start: 1.25rem;
+}
+.nt-ages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-ages button {
+  inline-size: 100%;
+  block-size: 3rem;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.875rem;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-ages button[aria-pressed="true"] {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-ages-note {
+  margin: 0.5rem 0.25rem 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+@media (width >= 600px) {
+  .nt-ages {
+    inline-size: 19.75rem;
+  }
+}
+.nt-gist {
+  box-sizing: border-box;
+  max-block-size: 12.25rem;
+  margin-block-start: 0.875rem;
+  padding: 0.875rem 1rem;
+  overflow-y: auto;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.1);
+  border-radius: 1.125rem;
+  background: rgba(255, 255, 255, 0.07);
+  text-align: start;
+}
+.nt-gist > p {
+  margin: 0.375rem 0 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.nt-gist > p.nt-gist-caption {
+  margin: 0;
+  line-height: normal;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.6875rem;
+  font-weight: var(--nt-weight-bold);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.nt-gist.nt-loading,
+.nt-gist[aria-busy] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+main.nt-own form > button.nt-gist-whole {
+  align-self: center;
+  padding: 0 0.75rem;
+  color: var(--nt-own-link);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+main.nt-own .nt-check.nt-add-mark {
+  gap: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  margin: 0;
+  padding: 0.375rem 0.25rem;
+}
+/* The box of 26, as the mockup's, in a target of 44 that takes no more room than the box. */
+.nt-add-mark > .nt-tick {
+  margin: -0.5625rem;
+}
+.nt-add-mark > .nt-tick > .nt-tick-mark {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: 0.5rem;
+}
+.nt-add-mark > label {
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.35;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form .nt-add-mark + .nt-hint {
+  margin-block-start: 0.375rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form:has(.nt-gist) > button.nt-main {
+  margin-block-start: 1rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar):has(.nt-gist) > p.nt-lead {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-add-bar) form .nt-add-no-mark {
+  margin-block-start: 0.875rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9375rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-avatar-profile + h1) .nt-avatar-profile {
+  margin-block-start: 0.75rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-avatar-profile + h1) > h1 {
+  margin-block-start: 1.375rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-avatar-profile + h1) > p.nt-lead {
+  max-inline-size: 25rem;
+  margin-block-start: 0.625rem;
+  color: rgba(255, 255, 255, 0.75);
+  line-height: 1.45;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-avatar-profile + h1) > button.nt-main {
+  align-self: stretch;
+  min-block-size: 3.375rem;
+  margin-block-start: 1.625rem;
+  border-radius: 1.6875rem;
+  background: var(--nt-who-start);
+  font-size: 1.125rem;
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-add-bar) {
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+  main.nt-own .nt-column:has(> .nt-add-bar) > h1 {
+    font-size: 2rem;
+    letter-spacing: -0.6px;
+    line-height: 2.5rem;
+  }
+  .nt-gist {
+    max-block-size: 10.5rem;
+  }
+}
+/*
+ * A learner's own consent (the mockup's `teen-consent`): the dark card of adding a learner, 28 32
+ * inside, the profile's avatar of 64 with its ring of 6, the heading at 32 and its line at 15; the
+ * gist's frame as a parent's, the line on the withdrawal, "I agree" at 54 and "Not now" a link.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) {
+  padding: 1.75rem 2rem;
+}
+.nt-own-avatar {
+  display: flex;
+}
+main.nt-profiles.nt-own .nt-own-avatar > .nt-avatar-profile {
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin: 0;
+  box-shadow:
+    0 0 0 6px rgba(255, 255, 255, 0.08),
+    0 12px 30px rgba(30, 90, 230, 0.4);
+}
+main.nt-profiles.nt-own .nt-own-avatar > .nt-avatar-profile > svg {
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) > h1 {
+  margin-block-start: 0.875rem;
+  font-size: 2rem;
+  letter-spacing: -0.6px;
+  line-height: 2.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-avatar) > p.nt-lead {
+  margin: 0.375rem 0 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+main.nt-profiles.nt-own form.nt-own-consent .nt-hint {
+  margin-block-start: 0.125rem;
+}
+main.nt-profiles.nt-own form.nt-own-consent > button.nt-main {
+  margin-block-start: 1rem;
+}
+main.nt-own form.nt-own-consent > button.nt-own-later {
+  align-self: center;
+  margin-block-start: 0.375rem;
+  padding: 0 1rem;
+  color: var(--nt-own-link);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* A teen whose parent's consent stands may withdraw it instead: red on the dark card, under "Not now". */
+main.nt-own form.nt-own-consent > button.nt-own-withdraw {
+  align-self: center;
+  padding: 0 1rem;
+  color: var(--nt-sky-error);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) {
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+}
+/* The gist's shapes on the dark card, a parent's and a teen's: white at 0.14, as the mockup's, the light sweeping a little brighter. */
+main.nt-own .nt-gist .nt-sk {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.22) 45%,
+    rgba(255, 255, 255, 0.14) 90%
+  );
+}
+/*
+ * A deactivated child's card on "Who is learning?" (the mockup's `who-off`): the card at 0.75 with
+ * its edge dashed, the avatar under a grey veil at 0.72 with its picture white above it, and "Open"
+ * a pill of glass with its ring.
+ */
+.nt-who .nt-learners > li[data-off] {
+  border: 0.0625rem dashed rgba(255, 255, 255, 0.3);
+  background: rgba(22, 26, 61, 0.75);
+}
+.nt-learners > li[data-off] .nt-avatar-large {
+  position: relative;
+}
+.nt-learners > li[data-off] .nt-avatar-large::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(60, 62, 80, 0.72);
+}
+.nt-learners > li[data-off] .nt-avatar-large > svg {
+  position: relative;
+}
+.nt-learners > li[data-off] .nt-learner-start {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+/*
+ * A deactivated account's screen (the mockup's `account-off`): the dark card of 520 at 118 from the
+ * top, 32 32 28 inside, its words in the middle — the pause sign in a ring of 76, the heading at 36
+ * on 44, its line at 16 —; Reactivate at 54, the account's deletion red under it; and under a line
+ * the teens who agreed themselves, a row each — the avatar of 44, the name, Withdraw consent.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) {
+  align-items: center;
+  padding: 2rem 2rem 1.75rem;
+  text-align: center;
+}
+.nt-off-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4.75rem;
+  block-size: 4.75rem;
+  box-sizing: border-box;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nt-on-fill);
+}
+.nt-off-mark > svg {
+  inline-size: 2.125rem;
+  block-size: 2.125rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) > h1 {
+  margin-block-start: 1.125rem;
+  font-size: 2.25rem;
+  letter-spacing: -0.7px;
+  line-height: 2.75rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-off-mark) > p.nt-lead {
+  max-inline-size: 26.25rem;
+  margin: 0.625rem 0 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.nt-off-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  margin-block-start: 1.5rem;
+}
+.nt-off-actions > button.nt-main {
+  align-self: stretch;
+  min-block-size: 3.375rem;
+  border-radius: 1.6875rem;
+  background: var(--nt-who-start);
+  font-size: 1.125rem;
+}
+main.nt-own .nt-off-actions > button.nt-off-delete {
+  min-block-size: 2.75rem;
+  margin-block-start: 0.375rem;
+  padding: 0 1rem;
+  color: var(--nt-sky-error);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-off-own {
+  align-self: stretch;
+  margin-block-start: 0.875rem;
+  padding-block-start: 1rem;
+  border-block-start: 0.0625rem solid rgba(255, 255, 255, 0.12);
+  text-align: start;
+}
+.nt-off-own > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.nt-off-own > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-off-own > ul > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 0.75rem;
+}
+.nt-off-own .nt-avatar-choice {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  box-shadow: none;
+}
+.nt-off-own-name {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+  overflow-wrap: anywhere;
+}
+.nt-off-own > ul > li > button {
+  flex: none;
+  min-block-size: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nt-sky-error);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) {
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-off-mark) > h1 {
+    font-size: 2rem;
+    letter-spacing: -0.6px;
+    line-height: 2.5rem;
+  }
+  .nt-off-own > ul > li {
+    flex-wrap: wrap;
+  }
+  .nt-off-own-name {
+    flex-basis: calc(100% - 3.5rem);
+  }
+  .nt-off-own > ul > li > button {
+    flex: 1 1 0;
+  }
+}
+/* A row of the profile's menu that deletes: a teen's withdrawal of their own consent. */
+button.nt-menu-row[data-tone="delete"] {
+  color: #d70015;
 }
 /*
  * A legal text's sheet over the screen, `LegalSheet` (the mockup's `.ph-legal`): from 600 a
@@ -9147,6 +9879,111 @@ dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-save {
 dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-drop {
   color: var(--nt-error);
   font-weight: 600;
+}
+/*
+ * A question of the account in Settings and its fresh sign-in, the mockup's: 340 wide on the PIN's
+ * warm white, the question at 18 bold, its line at 13, then the buttons one under another, 44 high
+ * and round — the action's red, Google's own white one with its edge, Cancel on its grey.
+ */
+dialog.nt-pin.nt-ask {
+  align-items: stretch;
+  padding: 1.375rem 1.25rem 1rem;
+  text-align: center;
+}
+dialog.nt-pin.nt-ask > h2.nt-pin-title {
+  margin: 0;
+  line-height: 1.3;
+}
+dialog.nt-pin.nt-ask > p.nt-pin-line {
+  margin-block-start: 0.375rem;
+  line-height: 1.4;
+}
+dialog.nt-pin.nt-ask > p.nt-ask-said {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.nt-ask-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-start: 1.125rem;
+}
+dialog.nt-ask .nt-ask-actions > button {
+  min-block-size: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(120, 120, 128, 0.12);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="danger"] {
+  background: #d70015;
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+/* The other colours of a question's buttons: orange that pauses, the accent that returns, and on
+   the grey the link's blue that leads further and orange words that delete past a question. */
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="pause"] {
+  background: var(--nt-error);
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="main"] {
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="link"] {
+  color: var(--nt-accent-text);
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-act[data-tone="caution"] {
+  color: #b33000;
+  font-weight: 600;
+}
+/* A deactivated profile's avatar above its window's question: 64, under a grey veil at 0.72. */
+dialog.nt-ask > .nt-ask-avatar {
+  align-self: center;
+  margin-block-end: 0.75rem;
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar {
+  position: relative;
+  inline-size: 4rem;
+  block-size: 4rem;
+  box-shadow: none;
+  font-size: 1rem;
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(60, 62, 80, 0.72);
+}
+dialog.nt-ask > .nt-ask-avatar > .nt-avatar > svg {
+  position: relative;
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  border-radius: 1.5rem;
+  background: var(--nt-on-fill);
+  box-shadow: inset 0 0 0 1px var(--nt-google-edge);
+  color: var(--nt-google-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+dialog.nt-ask .nt-ask-actions > button.nt-ask-google > img {
+  flex: none;
 }
 .nt-pin-lock {
   display: flex;

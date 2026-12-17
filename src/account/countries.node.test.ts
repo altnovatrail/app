@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRIES, countryNames } from "./countries.ts";
+import { COUNTRIES, countryInLine, countryNames } from "./countries.ts";
 
 describe("the countries", () => {
   it("are the 249 codes of ISO 3166-1 alpha-2, each once, in their order", () => {
@@ -22,5 +22,21 @@ describe("the countries", () => {
     expect(ru[0]?.name).toBe("Австралия");
     expect(ru.find((country) => country.code === "US")?.name).toBe("Соединенные Штаты");
     expect(countryNames("en")[0]).toEqual({ code: "AF", name: "Afghanistan" });
+  });
+});
+
+describe("a country in a line", () => {
+  it("takes the article in English where its name does", () => {
+    expect(countryInLine("US", "en")).toBe("the United States");
+    expect(countryInLine("GB", "en")).toBe("the United Kingdom");
+    expect(countryInLine("CA", "en")).toBe("Canada");
+  });
+
+  it("is the name alone in Russian, which its lines quote", () => {
+    expect(countryInLine("US", "ru")).toBe("Соединенные Штаты");
+  });
+
+  it("is the code itself when it is no region code", () => {
+    expect(countryInLine("", "en")).toBe("");
   });
 });

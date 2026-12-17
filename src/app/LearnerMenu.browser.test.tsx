@@ -1,10 +1,15 @@
 // The profile's menu: the pill shows the avatar and the pseudonym and is named by what it
 // opens; the menu names who is learning now, with no tick — there is nothing to choose there —, and
-// holds the switch, Settings — the section for adults —, Help for an adult, in the menu's own place
-// with a way back, and Sign out, each that leaves closing it first; none with no learner. And the
-// bar that holds it on each learner's screen.
+// holds the switch, Settings — the section for adults, on a child's profile behind the PIN asked in
+// the menu's own place —, Help, a child's under 18, in the menu's place too, with a way back, and
+// Sign out, each that leaves closing it first; none with no learner. And the bar that holds it on
+// each learner's screen.
 
-import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  AccountService,
+  ProfileSchema,
+  type VerifyPinRequest,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -13,6 +18,7 @@ import { userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
+import { routedApi } from "../test/api.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
 import { LearnerBar } from "./App.tsx";
@@ -36,9 +42,9 @@ function chosen(ageCategory = "adult"): Learner {
 }
 
 /** The menu of the learner given, under a client that is never called. */
-function menuOf(learner: Learner, language?: "ru"): ReactNode {
+function menuOf(learner: Learner, language?: "ru", api = {} as Api): ReactNode {
   return inLanguage(
-    <ApiProvider value={{} as Api}>
+    <ApiProvider value={api}>
       <LearnerProvider value={learner}>
         <LearnerMenu />
       </LearnerProvider>
@@ -111,12 +117,44 @@ describe("the profile's menu", () => {
     expect(screen.getByRole("button", { name: "Switch learner" })).toBeVisible();
   });
 
-  it("has no Help for a learner of another category, as Help is the adult's", async () => {
-    render(menuOf(chosen("under_13")));
+  it("asks the PIN in its place before a child's Settings, and gives a child a Help of their own", async () => {
+    const pins: string[] = [];
+    const api = routedApi((router) =>
+      router.service(AccountService, {
+        verifyPin: (request: VerifyPinRequest) => {
+          pins.push(request.pin);
+          return {
+            check: request.pin === "2580" ? { matches: true } : { matches: false, attemptsLeft: 2 },
+          };
+        },
+      }),
+    );
+    const openSettings = vi.fn();
+    render(menuOf({ ...chosen("under_13"), settingsLocked: true, openSettings }, undefined, api));
     await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
     const menu = within(screen.getByRole("dialog", { name: "Profile menu" }));
-    expect(menu.getByRole("button", { name: "Settings" })).toBeVisible();
-    expect(menu.queryByRole("button", { name: "Help" })).toBeNull();
+    expect(menu.getByText("Learner")).toBeVisible();
+    await userEvent.click(menu.getByRole("button", { name: "Help" }));
+    expect(menu.getByRole("heading", { level: 2, name: "Help" })).toHaveFocus();
+    expect(menu.getByText("Tell a grown-up you trust, or call a helpline")).toBeVisible();
+    expect(menu.queryByRole("button", { name: "Privacy Policy" })).toBeNull();
+    await userEvent.click(menu.getByRole("button", { name: "Profile" }));
+    const settings = menu.getByRole("button", { name: "Settings, behind the PIN" });
+    await userEvent.click(settings);
+    expect(menu.getByRole("heading", { level: 2, name: "For grown-ups" })).toHaveFocus();
+    // Back to the rows, the focus on Settings, which led there.
+    await userEvent.click(menu.getByRole("button", { name: "Profile" }));
+    expect(menu.getByRole("button", { name: "Settings, behind the PIN" })).toHaveFocus();
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    // Typed or tapped: a wrong PIN says the tries left, the right one opens Settings.
+    await userEvent.keyboard("1111");
+    expect(await menu.findByRole("alert")).toHaveTextContent("Wrong PIN. 2 more tries");
+    expect(openSettings).not.toHaveBeenCalled();
+    for (const digit of "2580") await userEvent.click(menu.getByRole("button", { name: digit }));
+    await vi.waitFor(() => expect(openSettings).toHaveBeenCalledOnce());
+    expect(pins).toEqual(["1111", "2580"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.hash).toBe("");
   });
 
   it("is in Russian on a Russian screen, and not there with no learner", async () => {

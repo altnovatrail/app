@@ -85,10 +85,12 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // The home screen's own: the camera of "A task from my paper", shown disabled.
   camera: { base: "photo-camera", filled: false, mirrored: false },
   // The profile's menu: the chevron down of its pill; "Switch learner", two arrows that swap;
-  // "Sign out", a door with an arrow out. "For grown-ups" is the group of the way in.
+  // "Sign out", a door with an arrow out; a teen's "Withdraw my consent", a circle with a bar.
+  // "For grown-ups" is the group of the way in.
   "menu-open": { base: "keyboard-arrow-down", filled: false, mirrored: false },
   "switch-learner": { base: "swap-horiz", filled: false, mirrored: false },
   "sign-out": { base: "logout", filled: false, mirrored: true },
+  withdraw: { base: "do-not-disturb-on", filled: false, mirrored: false },
   // The end of a lesson: a star, filled, before "Lesson complete". The chevron of the
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },
@@ -157,6 +159,7 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "set-device": { base: "tablet-android", filled: true, mirrored: false },
   "set-language": { base: "language", filled: true, mirrored: false },
   "set-key": { base: "key", filled: true, mirrored: false },
+  "set-account": { base: "person", filled: true, mirrored: false },
   "set-server": { base: "dns", filled: true, mirrored: false },
   "set-card": { base: "credit-card", filled: true, mirrored: false },
   "set-lock": { base: "lock", filled: true, mirrored: false },

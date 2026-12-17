@@ -8,7 +8,9 @@
 // is the session's own goes to it as well
 // (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
 // own, and the share of today's tutor time the profile and the account have used (the contract's
-// quota). While the form holds changes not saved, a press that would leave the page asks first:
+// quota); at a child's page, under its pseudonym, the row of its age and country, which opens the
+// steps of the age given again — with a year past since it was given, its note says so —, its
+// deactivation behind the PIN, and its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
 // Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
 // goes on; Cancel stays.
 import {
@@ -16,8 +18,10 @@ import {
   type Profile,
   VoicingSpeed,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
+import { ageShut, waitsForOwn } from "../account/children.ts";
+import { countryNames } from "../account/countries.ts";
 import { pseudonymOf } from "../account/session.ts";
 import { changes, formOf, type ProfileForm } from "../account/settings.ts";
 import { useApi } from "../api/ApiContext.tsx";
@@ -26,9 +30,11 @@ import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Device } from "../storage/device.ts";
-import { useHold } from "./leave.tsx";
+import { DeleteProfile } from "./DeleteProfile.tsx";
+import { useHold, useLeave } from "./leave.tsx";
+import { DeactivateProfile } from "./ProfileOff.tsx";
 import { QuotaSection } from "./QuotaSection.tsx";
-import { Group, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
+import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
 import { UnsavedDialog } from "./UnsavedDialog.tsx";
 import { WorkStorage } from "./WorkStorage.tsx";
@@ -48,6 +54,8 @@ export function ProfilePage({
   device,
   onSaved,
   onFailed,
+  onDeleted,
+  onRestate,
 }: {
   readonly profile: Profile;
   /** The device whose works of the profile its storage on the server sends. */
@@ -56,10 +64,16 @@ export function ProfilePage({
   readonly onSaved: (profile: Profile) => void;
   /** The request did not go through: the page says why, and the session may move by it. */
   readonly onFailed: (failure: Failure) => void;
+  /** api deleted a child's profile from its page; none, and the page offers no deletion. */
+  readonly onDeleted?: (profileId: string) => void;
+  /** Opens the steps of a child's age given again; none, and the page has no such row. */
+  readonly onRestate?: (profile: Profile) => void;
 }) {
   const api = useApi();
-  const { words } = useLanguage();
+  const { language, words } = useLanguage();
   const id = useId();
+  const leave = useLeave();
+  const countries = useMemo(() => countryNames(language), [language]);
   const pseudonymField = useRef<HTMLInputElement>(null);
   const [edits, setEdits] = useState<Edits>({});
   const [pseudonymError, setPseudonymError] = useState(false);
@@ -144,7 +158,13 @@ export function ProfilePage({
         <AvatarChoice code={form.avatar} onChoose={(avatar) => edit({ avatar })}>
           <p className="nt-set-hero-name">{profile.pseudonym}</p>
           <p className="nt-set-hero-sub">
-            {words.text(profile.owner ? "choose.owner" : "choose.learner")}
+            {words.text(
+              profile.owner
+                ? "choose.owner"
+                : waitsForOwn(profile)
+                  ? "adults.learner-waits"
+                  : "choose.learner",
+            )}
           </p>
         </AvatarChoice>
       </div>
@@ -181,6 +201,29 @@ export function ProfilePage({
             />
           </div>
         </Group>
+        {profile.owner || onRestate === undefined ? null : (
+          <Group
+            note={
+              <p>
+                {words.text(
+                  ageShut(profile)
+                    ? "adults.age-shut"
+                    : profile.ageCheckDue
+                      ? "adults.age-due"
+                      : "adults.age-note",
+                )}
+              </p>
+            }
+          >
+            <LinkRow
+              label={words.text("adults.age")}
+              value={
+                countries.find(({ code }) => code === profile.country)?.name ?? profile.country
+              }
+              onPress={() => leave(() => onRestate(profile))}
+            />
+          </Group>
+        )}
         <Group title={words.text("hints.title")}>
           <fieldset className="nt-set-choices">
             <legend className="nt-hidden-label">{words.text("hints.title")}</legend>
@@ -236,6 +279,12 @@ export function ProfilePage({
       </form>
       <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
       <QuotaSection profile={profile} />
+      {profile.owner ? null : (
+        <DeactivateProfile profile={profile} onSaved={onSaved} onFailed={onFailed} />
+      )}
+      {profile.owner || onDeleted === undefined ? null : (
+        <DeleteProfile profile={profile} onDeleted={onDeleted} onFailed={onFailed} />
+      )}
       {leaving === undefined ? null : (
         <UnsavedDialog
           line={

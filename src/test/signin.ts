@@ -7,11 +7,13 @@ export interface FakeSignIn extends SignInService {
   set(user: string | null | undefined): void;
   /** What the next sign-in window comes to; `done` signs in `signInAs`. */
   answer: SignInResult;
+  /** What the next fresh sign-in comes to. */
+  again: SignInResult;
   signInAs: string;
   /** The languages the window was set to, in order. */
   readonly languages: string[];
   /** How often each was called. */
-  readonly calls: { signIn: number; signOut: number; refresh: number };
+  readonly calls: { signIn: number; reauthenticate: number; signOut: number; refresh: number };
 }
 
 export function fakeSignIn(user: string | null | undefined = null, token = "t"): FakeSignIn {
@@ -24,9 +26,10 @@ export function fakeSignIn(user: string | null | undefined = null, token = "t"):
   };
   const fake: FakeSignIn = {
     answer: { kind: "done" },
+    again: { kind: "done" },
     signInAs: "uid-1",
     languages: [],
-    calls: { signIn: 0, signOut: 0, refresh: 0 },
+    calls: { signIn: 0, reauthenticate: 0, signOut: 0, refresh: 0 },
     set,
     user: () => current,
     subscribe(listener) {
@@ -37,6 +40,10 @@ export function fakeSignIn(user: string | null | undefined = null, token = "t"):
       fake.calls.signIn += 1;
       if (fake.answer.kind === "done") set(fake.signInAs);
       return fake.answer;
+    },
+    async reauthenticate() {
+      fake.calls.reauthenticate += 1;
+      return fake.again;
     },
     async signOut() {
       fake.calls.signOut += 1;

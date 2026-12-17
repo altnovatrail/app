@@ -34,6 +34,7 @@ import {
   UNSURE,
   walks,
   widgetWaits,
+  wordStep,
   wordsKept,
 } from "./walk.ts";
 
@@ -862,6 +863,28 @@ describe("where a lesson opens", () => {
       false,
       false,
     ]);
+  });
+
+  it("knows a step of words: marks on its words alone and no tap", () => {
+    const steps = SIGNS.segments.flatMap((segment) => segment.interactive?.walkthrough.steps ?? []);
+    expect(steps.map(wordStep)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(wordStep(undefined)).toBe(false);
+    // A step whose tap takes the words is none, though its marks are on them alone.
+    const notice = steps[1];
+    if (notice?.marks === undefined) throw new Error("no step of words");
+    expect(
+      wordStep({ ...notice, marks: { ...notice.marks, tap: "loop", tap_on: ["horns"] } }),
+    ).toBe(false);
   });
 });
 

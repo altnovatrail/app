@@ -15,6 +15,7 @@ import type {
   GridChangeEvent,
   HistoryChangeEvent,
   MarkPressEvent,
+  OffWordsEvent,
   OptionTapEvent,
   PenChangeEvent,
   ToolChangeEvent,
@@ -68,6 +69,8 @@ export interface CanvasProps
       | "tapOn"
       | "tapPick"
       | "tapJoined"
+      | "wordStep"
+      | "statementFramed"
     >
   > {
   readonly key?: Key;
@@ -88,6 +91,7 @@ export interface CanvasProps
   readonly onpenchange?: (event: PenChangeEvent) => void;
   readonly onoptiontap?: (event: OptionTapEvent) => void;
   readonly onmarkpress?: (event: MarkPressEvent) => void;
+  readonly onoffwords?: (event: OffWordsEvent) => void;
   readonly onwidgetstate?: (event: WidgetStateEvent) => void;
   readonly onwidgetfail?: (event: WidgetFailEvent) => void;
 }
