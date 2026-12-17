@@ -52,10 +52,12 @@ jobs:
   # .github's action toolchain — from the cache typescript.yml fills, or built — and
   # without its Go caches, which nothing here has. Its snapshots and reports are an artifact of the
   # run, kept a week, whatever its end.
+  # Every state of the mockup in three engines runs on one runner, and the runners of main take
+  # about 40% longer than those of a pull request: the limit leaves room for both.
   mockup:
     name: Mockup
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
