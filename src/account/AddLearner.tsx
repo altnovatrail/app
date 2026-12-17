@@ -203,6 +203,7 @@ export function AddLearner({
     case "pin-again":
       body = (
         <PinSteps
+          line={words.text("pin.set-line")}
           again={flow.step === "pin-again"}
           onFirst={() => go("pin-again")}
           onDiffer={() => go("pin")}
@@ -356,15 +357,18 @@ export function AddLearner({
 }
 
 /**
- * The PIN at the first child: four digits, then the same four again; two that differ go back to the
- * first with why. The digits come by the keyboard too.
+ * A PIN set, at the first child or past a forgotten one: four digits, then the same four again; two
+ * that differ go back to the first with why. The digits come by the keyboard too.
  */
-function PinSteps({
+export function PinSteps({
+  line,
   again,
   onFirst,
   onDiffer,
   onSet,
 }: {
+  /** What the PIN opens, above the dots. */
+  readonly line: string;
   readonly again: boolean;
   readonly onFirst: () => void;
   readonly onDiffer: () => void;
@@ -428,7 +432,7 @@ function PinSteps({
   }, []);
   return (
     <div className="nt-add-pin">
-      <p className="nt-lead">{words.text("pin.set-line")}</p>
+      <p className="nt-lead">{line}</p>
       <PinPad
         entered={typed.length}
         between={

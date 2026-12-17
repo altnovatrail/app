@@ -27,6 +27,7 @@ import {
   makeChild,
   markOffered,
   ownGiven,
+  resetPin,
   setPin,
   takeBack,
   verifyPin,
@@ -250,6 +251,28 @@ describe("the grown-ups' PIN", () => {
     expect(await verifyPin(api, "0000", "k")).toEqual({ kind: "wrong", left: 2 });
     expect(await verifyPin(api, "9999", "k")).toEqual({ kind: "locked", until });
     expect(await verifyPin(api, "1234", "k")).toEqual({ kind: "locked", until });
+  });
+
+  it("sets a forgotten PIN anew with its key, and tells a sign-in api finds too old", async () => {
+    const sent: string[] = [];
+    const api = apiOf({
+      resetPin: (request: { newPin: string; idempotencyKey: string }) => {
+        sent.push(`${request.newPin}:${request.idempotencyKey}`);
+        if (request.newPin === "1111") {
+          throw refused(Code.Unauthenticated, Cause.FRESH_SIGN_IN_NEEDED, {
+            case: "maxAuthAgeSeconds",
+            value: 300,
+          });
+        }
+        return {};
+      },
+    });
+    expect(await resetPin(api, "2580", "k1")).toBeUndefined();
+    expect(await resetPin(api, "1111", "k2")).toEqual({
+      kind: "fresh-sign-in",
+      maxAuthAgeSeconds: 300,
+    });
+    expect(sent).toEqual(["2580:k1", "1111:k2"]);
   });
 
   it("takes an answer with no check for no answer, not for a wrong PIN", async () => {

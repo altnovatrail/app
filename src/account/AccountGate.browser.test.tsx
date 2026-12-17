@@ -26,6 +26,8 @@ import {
   ProfileSchema,
   RequestChildConsentRequestSchema,
   RequestChildConsentResponseSchema,
+  ResetPinRequestSchema,
+  ResetPinResponseSchema,
   SetPinRequestSchema,
   SetPinResponseSchema,
   SetWorkStorageRequestSchema,
@@ -1225,14 +1227,17 @@ describe("the children's profiles", () => {
       service,
       device,
     );
-    // A child's card opens at once; Settings from the menu of their profile.
+    // A child's card opens at once; Settings from the menu of their profile, past the PIN there.
     await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
-    await grownUps();
+    await page.viewport(1194, 834);
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    const menu = within(await screen.findByRole("dialog"));
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    await digits("2580", menu);
     const list = within(await settingsList());
     await userEvent.click(list.getByRole("button", { name: /^Add a learner/ }));
-    // The PIN is set: it is asked, as on "Who is learning?", and the steps begin at the name and
-    // end on the new child's page.
-    await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
+    // The PIN asked at this opening is not asked again: the steps begin at the name and end on the
+    // new child's page.
     // The steps stand in the section's place: Comet's page has a Pseudonym of its own.
     await screen.findByRole("heading", { name: "A new learner" });
     await userEvent.type(screen.getByRole("textbox", { name: "Pseudonym" }), "Nova");
@@ -1290,6 +1295,204 @@ describe("the children's profiles", () => {
     other.postMessage(deletedMessage("c2"));
     await vi.waitFor(() => expect(after.queryByRole("button", { name: /^Juniper / })).toBeNull());
   });
+  it("keeps Settings behind the PIN on a child's profile, at each opening and by its address, and gives the child a Help of their own", async () => {
+    const service = fakeSignIn("uid-1");
+    const checked: string[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+        verifyPin: (body) => {
+          const { pin } = fromBinary(VerifyPinRequestSchema, body);
+          checked.push(pin);
+          return message(VerifyPinResponseSchema, {
+            check: pin === "2580" ? { matches: true } : { matches: false, attemptsLeft: 4 },
+          });
+        },
+      },
+      service,
+    );
+    await page.viewport(1194, 834);
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    // The menu says whose profile it is, and Settings is behind the PIN, asked in the menu's place.
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    const menu = within(await screen.findByRole("dialog"));
+    expect(menu.getByText("Learner")).toBeTruthy();
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    await vi.waitFor(() =>
+      expect(menu.getByRole("heading", { name: "For grown-ups" })).toHaveFocus(),
+    );
+    expect(menu.getByText("Enter the PIN")).toBeTruthy();
+    await userEvent.keyboard("1111");
+    expect(await menu.findByRole("alert")).toHaveTextContent("Wrong PIN. 4 more tries");
+    expect(window.location.hash).not.toBe("#/adults");
+    await digits("2580", menu);
+    await settingsList();
+    expect(checked).toEqual(["1111", "2580"]);
+    // Left, the section asks the PIN again; reached by its address, it asks it over the page.
+    window.location.hash = "#/home";
+    await screen.findByRole("button", { name: "Comet, profile menu" });
+    window.location.hash = "#/adults";
+    const sheet = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    expect(sheet.getByText("To open Settings")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Settings" })).toBeNull();
+    // Only where the PIN may be forgotten on the choice is the way to a new one.
+    expect(sheet.queryByRole("button", { name: "Forgot the PIN? Sign in again" })).toBeNull();
+    // Its × stands on a phone alone; Escape closes it at any width.
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
+    window.location.hash = "#/adults";
+    await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
+    await settingsList();
+    expect(checked).toEqual(["1111", "2580", "2580"]);
+    // A child's Help, outside the PIN: where to turn, in words for a child, and no page.
+    window.location.hash = "#/home";
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    const help = within(await screen.findByRole("dialog"));
+    await userEvent.click(help.getByRole("button", { name: "Help" }));
+    expect(await help.findByRole("heading", { name: "Help" })).toHaveFocus();
+    expect(help.getByText("If something makes you sad or scared")).toBeTruthy();
+    expect(help.getByText("Tell a grown-up you trust, or call a helpline")).toBeTruthy();
+    expect(help.getByText("Who is the tutor?")).toBeTruthy();
+    expect(help.queryByRole("button", { name: "Privacy Policy" })).toBeNull();
+    await userEvent.click(help.getByRole("button", { name: "Profile" }));
+    expect(await help.findByRole("button", { name: "Help" })).toHaveFocus();
+  });
+
+  it("adds the first child from Settings on the choice, onto their page, with no PIN asked mid-way", async () => {
+    const comet = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    let account = {
+      accountId: "account-1",
+      pinSet: false,
+      profiles: [{ ...OWNER, country: "US" }] as Profiles,
+    };
+    const checked: string[] = [];
+    window.location.hash = "#/adults";
+    renderApp(
+      {
+        getAccount: () => message(GetAccountResponseSchema, { account }),
+        getLegalTexts: () => parentTexts(2),
+        setPin: () => {
+          account = { ...account, pinSet: true };
+          return message(SetPinResponseSchema, {});
+        },
+        requestChildConsent: () =>
+          message(RequestChildConsentResponseSchema, { consent: { consentId: "k1" } }),
+        createChildProfile: () => {
+          account = { ...account, profiles: [...account.profiles, comet] };
+          return message(CreateChildProfileResponseSchema, { profile: comet });
+        },
+        verifyPin: (body) => {
+          checked.push(fromBinary(VerifyPinRequestSchema, body).pin);
+          return message(VerifyPinResponseSchema, { check: { matches: true } });
+        },
+      },
+      fakeSignIn("uid-1"),
+    );
+    await page.viewport(1194, 834);
+    const list = within(await settingsList());
+    await userEvent.click(list.getByRole("button", { name: /^Add a learner/ }));
+    await screen.findByRole("heading", { level: 1, name: "Set a PIN for grown-ups" });
+    await digits("2580");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("2580");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Pseudonym" }), "Comet");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Age Choose" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "8" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(
+      await screen.findByRole("checkbox", {
+        name: "I am Comet’s parent or legal guardian and I agree",
+      }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Create the profile" }));
+    // The section opened with no PIN to ask: the child it now holds asks none until it is left.
+    expect(await screen.findByRole("heading", { level: 1, name: "Profile: Comet" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/adults/profile");
+    expect(screen.queryByRole("dialog", { name: "Enter your PIN" })).toBeNull();
+    expect(checked).toEqual([]);
+    // Left and opened again, it asks the PIN.
+    window.location.hash = "#/home";
+    await screen.findByRole("button", { name: "Ёжик" });
+    window.location.hash = "#/adults";
+    expect(await screen.findByRole("dialog", { name: "Enter your PIN" })).toBeTruthy();
+  });
+
+  it("sets a forgotten PIN anew from the choice: a fresh sign-in, the new PIN twice, then the owner's profile", async () => {
+    const service = fakeSignIn("uid-1");
+    let fresh = false;
+    const reset: string[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+        verifyPin: () =>
+          message(VerifyPinResponseSchema, { check: { matches: false, attemptsLeft: 4 } }),
+        resetPin: (body) => {
+          if (!fresh) return refusal("unauthenticated", Cause.FRESH_SIGN_IN_NEEDED);
+          reset.push(fromBinary(ResetPinRequestSchema, body).newPin);
+          return message(ResetPinResponseSchema, {});
+        },
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    let pin = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    await userEvent.click(pin.getByRole("button", { name: "Forgot the PIN? Sign in again" }));
+    let signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    expect(
+      signIn.getByText(
+        "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+      ),
+    ).toBeTruthy();
+    // Cancel goes back to the choice, the PIN as it was.
+    await userEvent.click(signIn.getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Ёжик" }));
+    pin = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    await userEvent.click(pin.getByRole("button", { name: "Forgot the PIN? Sign in again" }));
+    signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Set a new PIN" })).toBeTruthy();
+    expect(screen.getByText("A new PIN")).toBeTruthy();
+    await digits("1357");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("1357");
+    // api found the sign-in too old by then: it is asked again, and the new PIN after it.
+    signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    fresh = true;
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+    await digits("1357");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("1357");
+    expect(await screen.findByRole("button", { name: "Ёжик, profile menu" })).toBeTruthy();
+    expect(reset).toEqual(["1357"]);
+    expect(service.calls.reauthenticate).toBe(2);
+  });
+
   /** A version of teen-consent, synthetic: what a learner reads before agreeing. */
   function teenTexts(version: number) {
     return message(GetLegalTextsResponseSchema, {

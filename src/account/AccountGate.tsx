@@ -2,12 +2,15 @@
 // texts it accepts, the owner's own profile and the choice of the learner, each a screen of its own
 // in the language of the device; the sign-out asks nothing and erases nothing. On the choice, once
 // the account holds a child, the owner's profile opens with the grown-ups' PIN, as adding a learner
-// does once the PIN is set; adding a learner stands in the choice's place, step by step, and in the
+// does once the PIN is set, and a PIN forgotten there is set anew past a fresh sign-in; adding a
+// learner stands in the choice's place, step by step, and in the
 // section's, from its list, where it ends on the new child's page. The app below it opens only
 // once a learner is chosen, so that nothing of it opens before the device has erased what an
 // account other than the one api names left there. The section for adults opens from the choice of
 // the learner and from the bar above the learner's screens, in place of either, while the account
-// is open; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
+// is open — behind the PIN, asked at each opening, while a child's profile is chosen or none is and
+// the account holds a child: the menu of a child's profile asks it in its place, and the section's
+// address reached otherwise asks it over the page —; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
 // change or a deletion they tell of comes here; a child's profile deleted leaves the account at
 // once. A learner's profile that waits for their own consent opens on the step where they give
 // it, in place of the learner's screens, and one who gave it withdraws it from the profile's menu,
@@ -54,6 +57,7 @@ import { accountTexts, type Legal, PARENT_TEXT, readLegal, TEEN_TEXT } from "../
 import { KeyHolderProvider, keyed, useTabHolder } from "../ownkey/OwnKeyContext.tsx";
 import { LicensePages } from "../packages/LicensePage.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
@@ -62,6 +66,7 @@ import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
 import { waitsForOwn } from "./children.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
+import { NewPin } from "./NewPin.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
@@ -98,6 +103,10 @@ export interface Learner {
   readonly takeAccount?: () => boolean;
   /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
   readonly storing?: boolean;
+  /** Settings is behind the grown-ups' PIN on this profile: a child's, once the PIN is set. */
+  readonly settingsLocked?: boolean;
+  /** Opens Settings, its PIN passed where it has one. None in a screen's own test. */
+  readonly openSettings?: () => void;
   /**
    * The device, whose profile database keeps the goal's ends the bell has shown; none in a screen's
    * own test.
@@ -159,17 +168,44 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // the account holds a child, and before adding a learner once the PIN is set —, and the steps of
   // adding a learner in its place or in the section's, held while the whole text of a parent's
   // consent stands in theirs. Begun again, as a PIN set meanwhile on another device asks, they are
-  // drawn anew. Adding from the section asks the PIN as well once it is set; a child added there is
+  // drawn anew. Adding from the section asks the PIN as well once it is set, unless the section asked it at
+  // its opening; a child added there is
   // the page the section opens on.
   const [pinFor, setPinFor] = useState<"owner" | "add" | undefined>(undefined);
+  // A PIN forgotten on the choice: the fresh sign-in, then the new PIN, for what the PIN was to open.
+  const [forgot, setForgot] = useState<
+    { readonly step: "sign-in" | "new"; readonly for: "owner" | "add" } | undefined
+  >(undefined);
   const [sectionPin, setSectionPin] = useState(false);
+  // Whom the section was opened for past the PIN, or with none asked — the choice, "", or a learner —,
+  // until it is left or its account closes: it asks the PIN again at each opening, and of no one else.
+  const [unlockedFor, setUnlockedFor] = useState<string | undefined>(undefined);
   const [adding, setAdding] = useState<"who" | "settings" | undefined>(undefined);
   const [added, setAdded] = useState<string | undefined>(undefined);
   const addFlow = useRef<AddFlow | undefined>(undefined);
   const open = state.step === "choose" || state.step === "learning";
   const inSection = route.screen === ADULTS.screen || route.screen === LEGAL.screen;
+  const opener = !open ? undefined : state.step === "learning" ? state.learner.profileId : "";
+  const sectionFor = inSection ? opener : undefined;
+  // From a child's profile or the choice, once a child is there, the section asks the PIN; opened
+  // with none, a child added in it asks none until the section is left.
+  const guarded =
+    open &&
+    state.account.pinSet &&
+    state.account.profiles.some((profile) => !profile.owner) &&
+    (state.step === "choose" || !state.learner.owner);
+  const unlocked = sectionFor !== undefined && unlockedFor === sectionFor;
   useEffect(() => {
-    if (state.step !== "choose") setPinFor(undefined);
+    if (sectionFor === undefined) setUnlockedFor(undefined);
+  }, [sectionFor]);
+  useEffect(() => {
+    if (sectionFor !== undefined && !guarded) setUnlockedFor(sectionFor);
+  }, [sectionFor, guarded]);
+  useEffect(() => {
+    if (state.step !== "choose") {
+      setPinFor(undefined);
+      setForgot(undefined);
+    }
     const ended = adding === "who" ? state.step !== "choose" : !open || !inSection;
     if (adding !== undefined && ended) {
       setAdding(undefined);
@@ -242,6 +278,18 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   if (open && route.screen === ADULTS.screen) {
     const { account } = state;
     const owner = account.profiles.find((profile) => profile.owner);
+    if (guarded && !unlocked) {
+      return (
+        <>
+          <Waiting ground="page" />
+          <PinSheet
+            why={words.text("pin.settings")}
+            onRight={() => setUnlockedFor(sectionFor)}
+            onClose={() => navigate(HOME)}
+          />
+        </>
+      );
+    }
     if (adding === "settings" && owner !== undefined) {
       return (
         <AddLearner
@@ -295,7 +343,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           onLegal={() => openLegal(ADULTS)}
           onAdd={() => {
             setAdded(undefined);
-            if (account.pinSet) setSectionPin(true);
+            // Asked at this opening already where the section is guarded.
+            if (account.pinSet && !guarded) setSectionPin(true);
             else startAdding();
           }}
           onDeleted={onDeleted}
@@ -357,6 +406,21 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     case "choose": {
       const { account } = state;
       const locked = account.profiles.some((profile) => !profile.owner);
+      if (forgot?.step === "new") {
+        const then = forgot.for;
+        return (
+          <NewPin
+            onSet={() => {
+              setForgot(undefined);
+              session.pinWasSet();
+              if (then === "owner") session.choose();
+              else setAdding("who");
+            }}
+            onSignInAgain={() => setForgot({ step: "sign-in", for: then })}
+            onClose={() => setForgot(undefined)}
+          />
+        );
+      }
       if (adding === "who") {
         return (
           <AddLearner
@@ -399,8 +463,21 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 else setAdding("who");
               }}
               onClose={() => setPinFor(undefined)}
+              onForgot={() => {
+                setPinFor(undefined);
+                setForgot({ step: "sign-in", for: pinFor });
+              }}
             />
           )}
+          {forgot?.step === "sign-in" ? (
+            <FreshSignIn
+              why={words.text("pin.reset-why")}
+              waiting="signin.signing"
+              act={async () => undefined}
+              onDone={() => setForgot({ step: "new", for: forgot.for })}
+              onClose={() => setForgot(undefined)}
+            />
+          ) : null}
         </>
       );
     }
@@ -434,6 +511,11 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               takeAccount,
               storing: state.account.profiles.some((each) => each.workStorage),
               device,
+              settingsLocked: state.account.pinSet && !state.learner.owner,
+              openSettings: () => {
+                setUnlockedFor(state.learner.profileId);
+                navigate(ADULTS);
+              },
             }}
           >
             {children}

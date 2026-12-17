@@ -110,6 +110,19 @@ export async function verifyPin(api: Api, pin: string, key: string): Promise<Pin
   }
 }
 
+/**
+ * `ResetPin`, a forgotten PIN changed by a fresh sign-in: none once set — the input opens again
+ * if it was closed —, else what failed, a sign-in api finds too old among them.
+ */
+export async function resetPin(api: Api, pin: string, key: string): Promise<Failure | undefined> {
+  try {
+    await api.account.resetPin({ newPin: pin, idempotencyKey: key });
+    return undefined;
+  } catch (reason) {
+    return parseFailure(reason);
+  }
+}
+
 /** What the owner gave of a new child, step by step. */
 export interface ChildDraft {
   readonly pseudonym: string;

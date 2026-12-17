@@ -368,6 +368,16 @@ export const en = {
     "Children will learn on this device. Your profile, Settings and adding a learner open with this PIN",
   "pin.differ": "The two PINs differ. Set it again",
   "pin.setting": "Setting the PIN…",
+  /** A forgotten PIN: the link at the PIN's foot, the fresh sign-in's why, then the new PIN's step. */
+  "pin.forgot": "Forgot the PIN? Sign in again",
+  "pin.reset-why":
+    "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+  "pin.new-step": "A new PIN",
+  "pin.new": "Set a new PIN",
+  "pin.new-line":
+    "The old PIN no longer opens anything. Your profile, Settings and adding a learner open with the new one",
+  /** What the PIN opens when Settings is reached on a child's profile by its address. */
+  "pin.settings": "To open Settings",
   /** The bar of the steps of adding a learner: before the PIN is set, then the step of three. */
   "add.before-first": "Before the first child",
   "add.step": "Add a learner · {step} of 3",
@@ -439,6 +449,10 @@ export const en = {
   /** The profile's menu: the way to the section for adults, and back to the menu from Help. */
   "learner.settings": "Settings",
   "learner.back": "Profile",
+  /** Settings on a child's profile, behind the grown-ups' PIN inside the menu. */
+  "learner.settings-locked": "Settings, behind the PIN",
+  "learner.grown-ups": "For grown-ups",
+  "learner.pin": "Enter the PIN",
   /** The hint mode on the profile's page: its group, and each mode's title, "Show where" with its line. */
   "hints.title": "Hints",
   "hints.questions-line": "The tutor asks about a step of the work",
@@ -452,6 +466,14 @@ export const en = {
     "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task",
   "help.name": "Your name is made up",
   "help.name-text": "Write no real names in the work",
+  /** A learner's Help under 18: who the tutor is, where to turn, and the made-up name. */
+  "help.child-ai": "Who is the tutor?",
+  "help.child-ai-text":
+    "An AI — a computer program, not a person. The AI checks a task from your paper, a program the rest",
+  "help.child-sad": "If something makes you sad or scared",
+  "help.child-sad-text": "Tell a grown-up you trust, or call a helpline",
+  "help.child-name": "Your name stays yours",
+  "help.child-name-text": "Here you have a made-up name. Don’t write your real one on your work",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",

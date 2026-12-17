@@ -53,6 +53,7 @@ import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
+import { NewPin } from "../src/account/NewPin.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
@@ -78,6 +79,7 @@ import { KeyHolderProvider } from "../src/ownkey/OwnKeyContext.tsx";
 import { DeviceFiles } from "../src/packages/files.ts";
 import { type Packages, PackagesProvider } from "../src/packages/PackagesContext.tsx";
 import { OpenViews } from "../src/packages/views.ts";
+import { FreshSignIn } from "../src/signin/FreshSignIn.tsx";
 import { SignInProvider } from "../src/signin/SignInContext.tsx";
 import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
@@ -845,7 +847,7 @@ function whoPin(why: string) {
       {whoWith(1)()}
       {inLanguage(
         <ApiProvider value={CHILDREN_API}>
-          <PinSheet why={why} onRight={() => {}} onClose={() => {}} />
+          <PinSheet why={why} onRight={() => {}} onClose={() => {}} onForgot={() => {}} />
         </ApiProvider>,
       )}
     </>
@@ -1052,10 +1054,6 @@ function whoChildren(device: Device, mockup: string, app: string): Region[] {
   ];
 }
 
-/** Why the PIN's card stands elsewhere: the mockup's has the way to a forgotten PIN at its foot. */
-const NO_FORGOT =
-  "no way to a forgotten PIN yet: it comes with the fresh sign-in, the epic's task of the child's mode";
-
 /**
  * Why the colours of the PIN's card differ: its white is 0.96 over what holds it in the DOM — the
  * mockup's sky, app's page under the top layer —, and the mockup's heading and line inherit the
@@ -1064,9 +1062,15 @@ const NO_FORGOT =
 const SHEET_OVER =
   "the card's white over its DOM parent: the mockup's sky, app's page under the top layer";
 
-/** The PIN's card over "Who's learning?". */
+/**
+ * Why the PIN's card stands 10 taller and its parts lower: app's heading and what it opens keep
+ * their own line heights, and what it opens is in app's words; the card stays in the middle.
+ */
+const PIN_LINES = "app's heading and line at their own line heights, the line in app's words";
+
+/** The PIN's card over "Who's learning?", with the way to a forgotten PIN at its foot. */
 function pinCard(mockup: string, app: string): Region[] {
-  const lower = { what: ["y", "background", "colour"] as const, by: `${NO_FORGOT}; ${SHEET_OVER}` };
+  const lower = { what: ["y", "background", "colour"] as const, by: `${PIN_LINES}; ${SHEET_OVER}` };
   return [
     {
       name: "the PIN's card",
@@ -1074,7 +1078,7 @@ function pinCard(mockup: string, app: string): Region[] {
       app: { css: "dialog.nt-pin-sheet" },
       differs: {
         what: ["y", "height", "background", "colour", "font-size"],
-        by: `${NO_FORGOT}; ${SHEET_OVER}`,
+        by: `${PIN_LINES}; ${SHEET_OVER}`,
       },
     },
     {
@@ -1091,7 +1095,7 @@ function pinCard(mockup: string, app: string): Region[] {
       followsText: "centre",
       differs: {
         what: ["x", "y", "width", "height", "background", "colour"],
-        by: `${SHIFTED}; "this device"; ${NO_FORGOT}; ${SHEET_OVER}`,
+        by: `${SHIFTED}; "this device"; ${PIN_LINES}; ${SHEET_OVER}`,
       },
     },
     {
@@ -1100,7 +1104,43 @@ function pinCard(mockup: string, app: string): Region[] {
       app: { role: "button", name: "1" },
       differs: lower,
     },
+    {
+      name: "Forgot the PIN",
+      mockup: { role: "button", name: "Forgot the PIN? Sign in again" },
+      app: { role: "button", name: "Forgot the PIN? Sign in again" },
+      followsText: "centre",
+      differs: lower,
+    },
   ];
+}
+
+/** "Forgot the PIN?" pressed: the fresh sign-in over "Who's learning?" with Comet. */
+function whoForgot() {
+  return (
+    <>
+      {whoWith(1)()}
+      {inLanguage(
+        <SignInProvider value={fakeSignIn("uid-1")}>
+          <FreshSignIn
+            why="To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here"
+            waiting="signin.signing"
+            act={async () => undefined}
+            onDone={() => {}}
+            onClose={() => {}}
+          />
+        </SignInProvider>,
+      )}
+    </>
+  );
+}
+
+/** The new PIN past the fresh sign-in, on the dark card of adding a learner. */
+function newPin() {
+  return inLanguage(
+    <ApiProvider value={CHILDREN_API}>
+      <NewPin onSet={() => {}} onSignInAgain={() => {}} onClose={() => {}} />
+    </ApiProvider>,
+  );
 }
 
 /** What the PIN opens over the owner's card, in app's words. */
@@ -1701,6 +1741,22 @@ const WAY_IN: readonly Compared[] = [
     state: "who-add-pin",
     draw: whoPin("To add a learner"),
     regions: pinCard("To add a learner.", "To add a learner"),
+  },
+  {
+    state: "who-pin-new",
+    draw: newPin,
+    regions: [
+      ...addCard("A new PIN").filter((region) => region.name !== "the step"),
+      {
+        // "A new PIN" is in the heading too: the bar's step by its place.
+        name: "the step",
+        mockup: { css: ".ph-owncol header > span:last-of-type" },
+        app: { css: ".nt-add-bar > .nt-add-step" },
+        followsText: "centre",
+      },
+      addHeading("Set a new PIN"),
+      ...ADD_KEYS,
+    ],
   },
   {
     state: "add-teen",
@@ -2666,50 +2722,121 @@ const MENU: readonly Region[] = [
   ),
 ];
 
-/** Pebble's Home, once they gave their own consent. */
+/** Pebble's Home, once they gave their own consent, Settings behind the PIN. */
 function teenHome() {
-  return framed("home", <OwnHome />, LEGAL_API, { ...SAM, learner: pebble(ConsentNeed.NONE) });
+  return framed("home", <OwnHome />, LEGAL_API, {
+    ...SAM,
+    learner: pebble(ConsentNeed.NONE),
+    settingsLocked: true,
+  });
 }
 
-/**
- * Why a teen's menu is shorter and its rows stand elsewhere: it has neither "Learner" under the name
- * nor Help yet, which come with the child's mode; on the phone the sheet stands at the foot.
- */
-const NO_CHILD_HELP =
-  "no \"Learner\" under the name and no Help in a learner's menu yet: they come with the child's mode";
+/** Comet, the mockup's child under 13, whose consent a parent gave. */
+const COMET_CHILD = create(ProfileSchema, {
+  profileId: "c1",
+  pseudonym: "Comet",
+  avatar: "rocket",
+  ageCategory: "under_13",
+  consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
+});
 
-/** A teen's menu, once they agreed: Switch learner, Settings, Withdraw my consent and Sign out. */
-const TEEN_MENU: readonly Region[] = [
+/** Comet's Home, Settings behind the PIN. */
+function childHome() {
+  return framed("home", <OwnHome />, LEGAL_API, {
+    ...SAM,
+    learner: COMET_CHILD,
+    settingsLocked: true,
+  });
+}
+
+/** Comet's menu, opened. */
+const childMenuOpen = () =>
+  userEvent.click(screen.getByRole("button", { name: "Comet, profile menu" }));
+
+/** A child's menu: its pill, the menu, and its rows, Settings behind the PIN among them. */
+function childMenu(name: string, rows: readonly string[]): Region[] {
+  return [
+    {
+      ...PILL,
+      mockup: { role: "button", name: `${name}, profile menu` },
+      app: { role: "button", name: `${name}, profile menu` },
+    },
+    popOver("the profile's menu", "Profile", "Profile menu"),
+    ...rows.map(
+      (row): Region => ({
+        name: row,
+        mockup: { role: "button", name: row },
+        app: { role: "button", name: row },
+        differs: { what: ["background"], by: SHEET_SEES_THROUGH },
+      }),
+    ),
+  ];
+}
+
+/** A teen's menu, once they agreed: Withdraw my consent before Sign out. */
+const TEEN_MENU = childMenu("Pebble", [
+  "Switch learner",
+  "Settings, behind the PIN",
+  "Help",
+  "Withdraw my consent",
+  "Sign out",
+]);
+
+/** A child's Help in the menu's place: who the tutor is, where to turn, the made-up name. */
+const CHILD_HELP: readonly Region[] = [
   {
-    ...PILL,
-    mockup: { role: "button", name: "Pebble, profile menu" },
-    app: { role: "button", name: "Pebble, profile menu" },
+    ...popOver("the profile's menu on Help", "Help", "Profile menu"),
+    differs: {
+      what: ["background", "border", "font-size", "height"],
+      by: `${OVER_INERT}; ${NO_TEXT}; ${AI_CHECKS}`,
+    },
   },
-  (() => {
-    const menu = popOver("the profile's menu", "Profile", "Profile menu");
-    return {
-      ...menu,
-      differs: {
-        what: [...(menu.differs?.what ?? []), "y", "height"],
-        by: `${menu.differs?.by}; ${NO_CHILD_HELP}`,
-      },
-    };
-  })(),
-  ...(
-    [
-      ["Switch learner", "Switch learner"],
-      ["Settings, behind the PIN", "Settings"],
-      ["Withdraw my consent", "Withdraw my consent"],
-      ["Sign out", "Sign out"],
-    ] as const
-  ).map(
-    ([mockup, app]): Region => ({
-      name: app,
-      mockup: { role: "button", name: mockup },
-      app: { role: "button", name: app },
-      differs: { what: ["background", "y"], by: `${SHEET_SEES_THROUGH}; ${NO_CHILD_HELP}` },
-    }),
-  ),
+  {
+    name: "back to the menu",
+    mockup: { role: "button", name: "Profile" },
+    app: { role: "button", name: "Profile" },
+    followsText: "start",
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "Who is the tutor?",
+    mockup: { css: 'div.nt-pop span:text-is("Who is the tutor?")' },
+    app: { css: ".nt-help-item:first-of-type > b" },
+    followsText: "start",
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "where to turn",
+    mockup: { css: 'div.nt-pop span:text-is("If something makes you sad or scared")' },
+    app: { css: ".nt-help-item:nth-of-type(2) > b" },
+    followsText: "start",
+    differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
+  },
+];
+
+/** The grown-ups' PIN in the menu's place: its heading, its line and the key 1. */
+const MENU_PIN: readonly Region[] = [
+  popOver("the profile's menu on the PIN", "For grown-ups", "Profile menu"),
+  {
+    name: "For grown-ups",
+    mockup: { text: "For grown-ups" },
+    app: { role: "heading", name: "For grown-ups" },
+    followsText: "centre",
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "Enter the PIN",
+    mockup: { text: "Enter the PIN" },
+    app: { text: "Enter the PIN" },
+    followsText: "centre",
+    differs: { what: ["background"], by: OVER_INERT },
+  },
+  {
+    name: "the key 1",
+    mockup: { role: "button", name: "1" },
+    app: { role: "button", name: "1" },
+    differs: { what: ["background"], by: OVER_INERT },
+  },
 ];
 
 /** The notifications, open: nothing new yet. */
@@ -6077,6 +6204,23 @@ const SETTINGS: readonly Compared[] = [
     ],
   },
   {
+    state: "who-pin-forgot",
+    draw: whoForgot,
+    regions: [
+      askWindow("Sign in again"),
+      {
+        name: "Google's button",
+        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+        app: { css: "[role=alertdialog] button.nt-ask-google" },
+      },
+      {
+        name: "its Cancel",
+        mockup: { css: "[role=alertdialog] button:last-of-type" },
+        app: { css: "[role=alertdialog] button.nt-ask-plain" },
+      },
+    ],
+  },
+  {
     state: "settings-profile",
     draw: settings(),
     settle: async () => {
@@ -6244,7 +6388,11 @@ const OWN_KEY: readonly Compared[] = [
   {
     state: "settings-key",
     draw: ownKey(false),
-    settle: () => screen.findByRole("button", { name: "AI provider Anthropic" }),
+    // The pointer a menu’s row left over Connect leaves it.
+    settle: async () => {
+      await screen.findByRole("button", { name: "AI provider Anthropic" });
+      await away();
+    },
     regions: [
       KEY_HEADING,
       {
@@ -7071,6 +7219,30 @@ const SCREENS: readonly Compared[] = [
     draw: home,
     settle: () => userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" })),
     regions: MENU,
+  },
+  {
+    state: "later-switch",
+    draw: childHome,
+    settle: childMenuOpen,
+    regions: childMenu("Comet", ["Switch learner", "Settings, behind the PIN", "Help", "Sign out"]),
+  },
+  {
+    state: "later-help",
+    draw: childHome,
+    settle: async () => {
+      await childMenuOpen();
+      await userEvent.click(screen.getByRole("button", { name: "Help" }));
+    },
+    regions: CHILD_HELP,
+  },
+  {
+    state: "later-grownups",
+    draw: childHome,
+    settle: async () => {
+      await childMenuOpen();
+      await userEvent.click(screen.getByRole("button", { name: "Settings, behind the PIN" }));
+    },
+    regions: MENU_PIN,
   },
   {
     state: "home-help",

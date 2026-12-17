@@ -2,15 +2,19 @@
 // learner chosen — the avatar, the pseudonym and a chevron — at the top right of Home, Subjects and
 // the skill map, the avatar alone on a phone, and at the end of a lesson's and a task's bar; behind
 // it, as a pop-over, who is learning now and "Switch learner"; "Settings", the section for adults,
-// where each profile's hints are set; "Help", for an adult, which opens in the menu's own place with
-// a way back; for a learner who gave the profile's consent themselves, "Withdraw my consent" in
-// red, with no PIN, whose question stands over the screen once the menu has closed; and "Sign out"
-// last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
+// where each profile's hints are set — on a child's profile behind the grown-ups' PIN, which opens in
+// the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's
+// `later-switch` and `later-grownups` —; "Help", open to every learner outside the PIN, a child's
+// own under 18, in the menu's place too, each with a way back; for a learner who gave the profile's
+// consent themselves, "Withdraw my consent" in red, with no PIN, whose question stands over the
+// screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
 // the switch on it.
 import { type Ref, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
 import { ownGiven } from "../account/children.ts";
+import { keyOfPad, PinPad } from "../account/PinPad.tsx";
+import { usePinCheck } from "../account/PinSheet.tsx";
 import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
@@ -22,6 +26,7 @@ import { Icon } from "./Icon.tsx";
 import type { IconValue } from "./icons.ts";
 import { PopOver } from "./PopOver.tsx";
 import { ADULTS, navigate } from "./router.ts";
+import { OpeningWindow } from "./TaskOpening.tsx";
 
 /** A row of a menu: its icon and its words, a target of the menu's whole width. */
 export function MenuRow({
@@ -30,6 +35,7 @@ export function MenuRow({
   onPress,
   opens = false,
   tone,
+  locked,
   ref,
 }: {
   readonly icon: IconValue;
@@ -39,14 +45,28 @@ export function MenuRow({
   readonly opens?: boolean;
   /** Red, for a row that deletes. */
   readonly tone?: "delete";
+  /** Behind the PIN: a lock before the chevron, and this name in place of the words. */
+  readonly locked?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <button ref={ref} type="button" className="nt-menu-row" data-tone={tone} onClick={onPress}>
+    <button
+      ref={ref}
+      type="button"
+      className="nt-menu-row"
+      data-tone={tone}
+      aria-label={locked}
+      onClick={onPress}
+    >
       <span className="nt-menu-icon">
         <Icon value={icon} />
       </span>
       <span className="nt-menu-label">{text}</span>
+      {locked === undefined ? null : (
+        <span className="nt-menu-more">
+          <Icon value="pin-lock" />
+        </span>
+      )}
       {opens ? (
         <span className="nt-menu-more">
           <Icon value="more" />
@@ -57,8 +77,49 @@ export function MenuRow({
 }
 
 /**
- * What the menu holds: its rows, or Help in their place. The focus goes to Help's heading when it
- * opens and back to its row when the rows come back, as what it stood on is gone.
+ * The grown-ups' PIN in the menu's place: "For grown-ups", "Enter the PIN", what a wrong one left,
+ * four dots and the keypad, the digits by the keys and the keyboard; the right one opens Settings.
+ */
+function MenuPin({
+  heading,
+  onRight,
+}: {
+  readonly heading: Ref<HTMLHeadingElement>;
+  readonly onRight: () => void;
+}) {
+  const { words } = useLanguage();
+  const { pin, said, checking, digit, back } = usePinCheck(onRight);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the keypad's keys are buttons; the keyboard's digits come to it as well.
+    <div
+      className="nt-menu-pin"
+      onKeyDown={(event) => {
+        const key = keyOfPad(event.key);
+        if (key === undefined) return;
+        event.preventDefault();
+        if (key === "delete") back();
+        else digit(key);
+      }}
+    >
+      <h2 ref={heading} tabIndex={-1}>
+        {words.text("learner.grown-ups")}
+      </h2>
+      {said === undefined ? (
+        <p className="nt-menu-pin-line">{words.text("learner.pin")}</p>
+      ) : (
+        <p className="nt-menu-pin-line" data-wrong="true" role="alert">
+          {said}
+        </p>
+      )}
+      <PinPad entered={pin.length} onDigit={digit} onDelete={back} />
+      {checking ? <OpeningWindow words="pin.checking" /> : null}
+    </div>
+  );
+}
+
+/**
+ * What the menu holds: its rows, or Help or the PIN in their place. The focus goes to the heading
+ * of either when it opens and back to its row when the rows come back, as what it stood on is gone.
  */
 function MenuBody({
   close,
@@ -71,36 +132,51 @@ function MenuBody({
 }) {
   const chosen = useLearner();
   const { words } = useLanguage();
-  const [help, setHelp] = useState(false);
+  const [view, setView] = useState<"rows" | "help" | "pin">("rows");
   const heading = useRef<HTMLHeadingElement>(null);
   const helpRow = useRef<HTMLButtonElement>(null);
+  const settingsRow = useRef<HTMLButtonElement>(null);
+  const left = useRef<"help" | "pin">("help");
   // The menu opens on its rows with the focus where the pop-over puts it; only a move between the
-  // rows and Help takes it.
+  // rows and Help or the PIN takes it.
   const moved = useRef(false);
   useEffect(() => {
-    if (moved.current) (help ? heading : helpRow).current?.focus();
-  }, [help]);
+    if (!moved.current) return;
+    if (view !== "rows") heading.current?.focus();
+    else (left.current === "pin" ? settingsRow : helpRow).current?.focus();
+  }, [view]);
   if (chosen === undefined) return null;
   const { learner } = chosen;
-  const show = (to: boolean) => {
+  const show = (to: "rows" | "help" | "pin") => {
     moved.current = true;
-    setHelp(to);
+    if (to !== "rows") left.current = to;
+    setView(to);
   };
-  if (help) {
+  const settings = () => {
+    close();
+    if (chosen.openSettings === undefined) navigate(ADULTS);
+    else chosen.openSettings();
+  };
+  if (view !== "rows") {
     return (
       <>
-        <button type="button" className="nt-menu-back" onClick={() => show(false)}>
+        <button type="button" className="nt-menu-back" onClick={() => show("rows")}>
           <Icon value="back" />
           {words.text("learner.back")}
         </button>
-        <HelpView
-          heading={heading}
-          onPage={(page) => {
-            close();
-            if (isPageText(page)) onSheet(page);
-            else chosen.openLegal(legalPage(page));
-          }}
-        />
+        {view === "pin" ? (
+          <MenuPin heading={heading} onRight={settings} />
+        ) : (
+          <HelpView
+            heading={heading}
+            child={learner.ageCategory !== "adult"}
+            onPage={(page) => {
+              close();
+              if (isPageText(page)) onSheet(page);
+              else chosen.openLegal(legalPage(page));
+            }}
+          />
+        )}
       </>
     );
   }
@@ -111,9 +187,9 @@ function MenuBody({
         <Avatar code={learner.avatar} size="menu" />
         <span className="nt-menu-who">
           <span className="nt-learner-name">{learner.pseudonym}</span>
-          {learner.owner ? (
-            <span className="nt-menu-whose">{words.text("learner.yours")}</span>
-          ) : null}
+          <span className="nt-menu-whose">
+            {words.text(learner.owner ? "learner.yours" : "choose.learner")}
+          </span>
         </span>
       </p>
       {/* Each that leaves closes the menu first: what it opens takes the screen's place. */}
@@ -127,23 +203,22 @@ function MenuBody({
       />
       <hr />
       <MenuRow
+        ref={settingsRow}
         icon="settings"
         text={words.text("learner.settings")}
         opens
-        onPress={() => {
-          close();
-          navigate(ADULTS);
-        }}
+        {...(chosen.settingsLocked === true
+          ? { locked: words.text("learner.settings-locked") }
+          : {})}
+        onPress={() => (chosen.settingsLocked === true ? show("pin") : settings())}
       />
-      {learner.ageCategory === "adult" ? (
-        <MenuRow
-          ref={helpRow}
-          icon="help"
-          text={words.text("icon.help")}
-          opens
-          onPress={() => show(true)}
-        />
-      ) : null}
+      <MenuRow
+        ref={helpRow}
+        icon="help"
+        text={words.text("icon.help")}
+        opens
+        onPress={() => show("help")}
+      />
       {ownGiven(learner) ? (
         <MenuRow
           icon="withdraw"
