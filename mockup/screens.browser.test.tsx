@@ -6,6 +6,7 @@
 import {
   AccountSchema,
   AccountService,
+  ConsentGiver,
   ConsentNeed,
   type Profile,
   ProfileSchema,
@@ -52,6 +53,7 @@ import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
+import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
@@ -849,6 +851,69 @@ function whoPin(why: string) {
     </>
   );
 }
+
+/** The summary of version 2 of teen-consent, as the mockup's gist has it word for word. */
+const TEEN_GIST =
+  "You have reached the age at which you decide about your data, so NovaTrail asks you; if a parent consented before, you confirm or withdraw it here. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, your age category and country, your settings, the tutor's goal the adult may set, and what you have done — never your name, date of birth or school — in the US. Your work stays on your device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. The tutor is an AI; the adult sees your progress, and both of you your map. From counts of what you did, never your work, an AI writes a letter; it may err; you and the adult read it; your export holds it. Keeping your works on our server is your own choice, asked separately; say no, and you are not asked again for a year. Withdrawing, in one step in your profile, deletes it and its data; the adult can delete it too, or deactivate it: kept, no learning, deleted 12 months on unless returned.";
+
+/** api for a learner's own consent: version 2 of teen-consent in force, or a read that never ends. */
+const TEEN_API = routedApi((router) =>
+  router.service(LegalService, {
+    getLegalTexts: () => ({
+      texts: [
+        create(LegalTextSchema, {
+          id: "teen-consent",
+          version: 2,
+          inForceSince: "2026-12-17",
+          body: "# A teen's consent\n",
+          summary: TEEN_GIST,
+          summaryLanguage: "en",
+        }),
+      ],
+    }),
+  }),
+);
+const TEEN_READING = routedApi((router) =>
+  router.service(LegalService, { getLegalTexts: () => new Promise<never>(() => {}) }),
+);
+
+/** Pebble, the mockup's teen, whose profile waits for their own consent, or who gave it. */
+function pebble(need: ConsentNeed): Profile {
+  return create(ProfileSchema, {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    avatar: "star",
+    ageCategory: "teen_13_15",
+    consent: { giver: ConsentGiver.LEARNER, need },
+  });
+}
+
+/** Pebble's own consent, the step their waiting profile opens on. */
+function ownConsent(api: Api) {
+  return () =>
+    inLanguage(
+      <ApiProvider value={api}>
+        <OwnConsent
+          learner={pebble(ConsentNeed.OWN)}
+          onGiven={() => {}}
+          onFailed={() => {}}
+          onNotNow={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+    );
+}
+
+/** The card of a learner's own consent, its heading and its avatar. */
+const OWN_CARD: readonly Region[] = [
+  {
+    name: "the card",
+    mockup: { css: ".ph-owncol" },
+    app: { css: ".nt-profiles-top ~ .nt-column" },
+  },
+  addHeading("Your consent"),
+  { name: "the avatar", mockup: { css: ".ph-owncol > span" }, app: { css: ".nt-avatar-profile" } },
+];
 
 /** The steps of adding a learner, from the flow given: the first at the PIN, or past it. */
 function adding(flow?: Partial<AddFlow>, pinSet = true) {
@@ -2597,6 +2662,52 @@ const MENU: readonly Region[] = [
       mockup: { role: "button", name },
       app: { role: "button", name },
       differs: { what: ["background"], by: SHEET_SEES_THROUGH },
+    }),
+  ),
+];
+
+/** Pebble's Home, once they gave their own consent. */
+function teenHome() {
+  return framed("home", <OwnHome />, LEGAL_API, { ...SAM, learner: pebble(ConsentNeed.NONE) });
+}
+
+/**
+ * Why a teen's menu is shorter and its rows stand elsewhere: it has neither "Learner" under the name
+ * nor Help yet, which come with the child's mode; on the phone the sheet stands at the foot.
+ */
+const NO_CHILD_HELP =
+  "no \"Learner\" under the name and no Help in a learner's menu yet: they come with the child's mode";
+
+/** A teen's menu, once they agreed: Switch learner, Settings, Withdraw my consent and Sign out. */
+const TEEN_MENU: readonly Region[] = [
+  {
+    ...PILL,
+    mockup: { role: "button", name: "Pebble, profile menu" },
+    app: { role: "button", name: "Pebble, profile menu" },
+  },
+  (() => {
+    const menu = popOver("the profile's menu", "Profile", "Profile menu");
+    return {
+      ...menu,
+      differs: {
+        what: [...(menu.differs?.what ?? []), "y", "height"],
+        by: `${menu.differs?.by}; ${NO_CHILD_HELP}`,
+      },
+    };
+  })(),
+  ...(
+    [
+      ["Switch learner", "Switch learner"],
+      ["Settings, behind the PIN", "Settings"],
+      ["Withdraw my consent", "Withdraw my consent"],
+      ["Sign out", "Sign out"],
+    ] as const
+  ).map(
+    ([mockup, app]): Region => ({
+      name: app,
+      mockup: { role: "button", name: mockup },
+      app: { role: "button", name: app },
+      differs: { what: ["background", "y"], by: `${SHEET_SEES_THROUGH}; ${NO_CHILD_HELP}` },
     }),
   ),
 ];
@@ -6038,6 +6149,97 @@ const ABOUT_KEY: Region = {
   app: { css: ".nt-set-about > .nt-set-group" },
 };
 
+/** A teen's own consent, and its withdrawal from their menu. */
+const OWN_CONSENT: readonly Compared[] = [
+  {
+    state: "teen-consent",
+    draw: ownConsent(TEEN_API),
+    settle: () => screen.findByText(TEEN_GIST),
+    regions: [
+      ...OWN_CARD,
+      {
+        name: "the gist",
+        mockup: { role: "region", name: "The gist of your consent" },
+        app: { role: "region", name: "The gist of your consent" },
+      },
+      {
+        name: "I agree",
+        mockup: { role: "button", name: "I agree" },
+        app: { role: "button", name: "I agree" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+      {
+        name: "Not now",
+        mockup: { role: "button", name: "Not now" },
+        app: { role: "button", name: "Not now" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "teen-consent-loading",
+    draw: ownConsent(TEEN_READING),
+    regions: [
+      ...OWN_CARD,
+      {
+        name: "the gist's shapes",
+        mockup: { css: ".ph-gistbox[aria-busy]" },
+        app: { css: ".nt-gist[aria-busy]" },
+      },
+      {
+        name: "I agree, shut",
+        mockup: { role: "button", name: "I agree" },
+        app: { role: "button", name: "I agree" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "teen-consent-menu",
+    draw: teenHome,
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
+    regions: TEEN_MENU,
+  },
+  {
+    state: "teen-consent-withdraw",
+    draw: teenHome,
+    settle: async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
+      await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
+    },
+    regions: [
+      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
+      {
+        name: "its Withdraw",
+        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+        app: { css: "[role=alertdialog] button.nt-ask-act" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+      {
+        name: "its Cancel",
+        mockup: { css: "[role=alertdialog] button:last-of-type" },
+        app: { css: "[role=alertdialog] button.nt-ask-plain" },
+        differs: { what: ["y"], by: NO_EXPORT },
+      },
+    ],
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "teen-consent-withdrawn",
+      devices: [device],
+      draw: whoWith(2),
+      regions: [
+        ...whoChildren(
+          device,
+          `Choose a profile. Yours opens with the PIN while children learn on this ${deviceName(device)}.`,
+          WHO_LOCKED,
+        ),
+        ...addCardOn(device),
+      ],
+    }),
+  ),
+];
+
 const OWN_KEY: readonly Compared[] = [
   {
     state: "settings-key",
@@ -6762,6 +6964,7 @@ const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
   ...SETTINGS,
+  ...OWN_CONSENT,
   ...OWN_KEY,
   ...DEVICES.map(
     (device): Compared => ({

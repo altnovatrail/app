@@ -7,6 +7,7 @@ import {
   CancelChildConsentResponseSchema,
   CheckOwnKeyRequestSchema,
   CheckOwnKeyResponseSchema,
+  ConsentGiver,
   ConsentNeed,
   CreateAccountRequestSchema,
   CreateAccountResponseSchema,
@@ -17,6 +18,8 @@ import {
   DeleteProfileRequestSchema,
   DeleteProfileResponseSchema,
   GetAccountResponseSchema,
+  GiveOwnConsentRequestSchema,
+  GiveOwnConsentResponseSchema,
   HintMode,
   ListOwnKeyProvidersResponseSchema,
   OwnKeyCheck,
@@ -31,6 +34,8 @@ import {
   UpdateProfileResponseSchema,
   VerifyPinRequestSchema,
   VerifyPinResponseSchema,
+  WithdrawOwnConsentRequestSchema,
+  WithdrawOwnConsentResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   Cause,
@@ -1284,6 +1289,217 @@ describe("the children's profiles", () => {
     profiles = profiles.filter((each) => each.profileId !== "c2");
     other.postMessage(deletedMessage("c2"));
     await vi.waitFor(() => expect(after.queryByRole("button", { name: /^Juniper / })).toBeNull());
+  });
+  /** A version of teen-consent, synthetic: what a learner reads before agreeing. */
+  function teenTexts(version: number) {
+    return message(GetLegalTextsResponseSchema, {
+      texts: [
+        {
+          id: "teen-consent",
+          version,
+          inForceSince: "2026-12-01",
+          body: "# A teen's consent\n\nThe whole text.\n",
+          summary: `You decide about your data, version ${version}.`,
+          summaryLanguage: "en",
+        },
+      ],
+    });
+  }
+
+  it("opens a teen's waiting profile on their own consent: Not now, a text changed, I agree, then Withdraw from the menu", async () => {
+    const service = fakeSignIn("uid-1");
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    const waiting = {
+      profileId: "c3",
+      pseudonym: "Pebble",
+      avatar: "star",
+      ageCategory: "teen_13_15",
+      country: "US",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.OWN },
+    };
+    let profiles: Profiles = [
+      { ...OWNER, country: "US" },
+      { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+      waiting,
+    ];
+    let version = 1;
+    let reads = 0;
+    const given: unknown[] = [];
+    const withdrawn: string[] = [];
+    let release: () => void = () => {};
+    const heard: unknown[] = [];
+    const other = new BroadcastChannel(PROFILES_CHANNEL);
+    other.onmessage = (event) => heard.push(event.data);
+    onTestFinished(() => other.close());
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet: true, profiles },
+          }),
+        getLegalTexts: async () => {
+          reads += 1;
+          // The first read waits: its shapes stand meanwhile.
+          if (reads === 1) await new Promise<void>((done) => (release = done));
+          return teenTexts(version);
+        },
+        giveOwnConsent: (body) => {
+          const request = fromBinary(GiveOwnConsentRequestSchema, body);
+          given.push({ profileId: request.profileId, version: request.text?.version });
+          // The version shown has just been replaced: api asks for the new one.
+          if (request.text?.version !== version) {
+            return refusal("failed_precondition", Cause.TEXT_NOT_CURRENT);
+          }
+          const agreed = {
+            ...waiting,
+            consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+          };
+          profiles = profiles.map((each) => (each.profileId === "c3" ? agreed : each));
+          return message(GiveOwnConsentResponseSchema, { profile: agreed });
+        },
+        withdrawOwnConsent: (body) => {
+          const { profileId } = fromBinary(WithdrawOwnConsentRequestSchema, body);
+          withdrawn.push(profileId);
+          profiles = profiles.filter((each) => each.profileId !== profileId);
+          return message(WithdrawOwnConsentResponseSchema, {});
+        },
+      },
+      service,
+    );
+    // The card says the profile waits, and opens the step where Pebble agrees, not their home.
+    const card = await screen.findByRole("button", { name: "Pebble" });
+    expect(card).toHaveAccessibleDescription("Waits for their own consent");
+    await userEvent.click(card);
+    await screen.findByRole("heading", { level: 1, name: "Your consent" });
+    expect(
+      screen.getByText("Pebble, read what NovaTrail keeps, and why, before you agree"),
+    ).toBeTruthy();
+    // While the text is read: its shapes, busy, and I agree shut.
+    expect(document.querySelector(".nt-gist[aria-busy='true']")).not.toBeNull();
+    const agree = screen.getByRole("button", { name: "I agree" });
+    expect(agree).toHaveAttribute("aria-disabled", "true");
+    release();
+    const gist = await screen.findByRole("region", { name: "The gist of your consent" });
+    expect(within(gist).getByText("You decide about your data, version 1.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /profile menu$/ })).toBeNull();
+    // The whole text, a legal page, closes back onto the step.
+    await userEvent.click(screen.getByRole("button", { name: "Read the whole text" }));
+    await screen.findByRole("heading", { level: 1, name: "A teen’s consent" });
+    expect(await screen.findByText("The whole text.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("heading", { level: 1, name: "Your consent" });
+    // Not now: back to the choice, the profile still waiting; chosen again, the step again.
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
+    await screen.findByRole("region", { name: "The gist of your consent" });
+    // A version replaced meanwhile: the step says so and shows the new one.
+    version = 2;
+    await userEvent.click(screen.getByRole("button", { name: "I agree" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The text has changed. Read it again before you agree",
+    );
+    await screen.findByText("You decide about your data, version 2.");
+    await userEvent.click(screen.getByRole("button", { name: "I agree" }));
+    // Given: Pebble's screens open, and the other tabs hear of the profile.
+    const withdraw = await inMenu("Withdraw my consent");
+    expect(given).toEqual([
+      { profileId: "c3", version: 1 },
+      { profileId: "c3", version: 2 },
+    ]);
+    await vi.waitFor(() => expect(heard.map((each) => profileOf(each)?.profileId)).toContain("c3"));
+    // The withdrawal: its question, Cancel keeps everything, Withdraw deletes the profile.
+    await userEvent.click(withdraw);
+    let question = within(
+      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+    );
+    expect(
+      question.getByText("Your profile and everything of it are deleted on every device."),
+    ).toBeTruthy();
+    await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await userEvent.click(await inMenu("Withdraw my consent"));
+    question = within(
+      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+    );
+    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
+    await vi.waitFor(() => expect(withdrawn).toEqual(["c3"]));
+    // Back on the choice, without Pebble, and a place free again; the other tabs are told.
+    await screen.findByRole("button", { name: "Add a learner" });
+    expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull();
+    await vi.waitFor(() => expect(heard).toContainEqual(deletedMessage("c3")));
+  });
+
+  it("lets no teen agree while no version of teen-consent is in force", async () => {
+    const service = fakeSignIn("uid-1");
+    const given: unknown[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                {
+                  profileId: "c3",
+                  pseudonym: "Pebble",
+                  ageCategory: "teen_13_15",
+                  country: "US",
+                  consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.OWN },
+                },
+              ],
+            },
+          }),
+        getLegalTexts: () => message(GetLegalTextsResponseSchema, { texts: [] }),
+        giveOwnConsent: (body) => {
+          given.push(body);
+          return message(GiveOwnConsentResponseSchema, {});
+        },
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
+    expect(
+      await screen.findByText("This copy of the app has no version of this text in force"),
+    ).toBeVisible();
+    const agree = screen.getByRole("button", { name: "I agree" });
+    expect(agree).toHaveAttribute("aria-disabled", "true");
+    agree.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(given).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Read the whole text" })).toBeNull();
+  });
+
+  it("offers no withdrawal to a profile whose consent a parent gave", async () => {
+    const service = fakeSignIn("uid-1");
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                {
+                  profileId: "c1",
+                  pseudonym: "Comet",
+                  ageCategory: "under_13",
+                  country: "US",
+                  consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
+                },
+              ],
+            },
+          }),
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await inMenu("Switch learner");
+    expect(
+      within(screen.getByRole("dialog")).queryByRole("button", { name: "Withdraw my consent" }),
+    ).toBeNull();
   });
 });
 

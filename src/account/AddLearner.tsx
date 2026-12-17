@@ -764,7 +764,7 @@ function ConsentStep({
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a frame that scrolls takes the keys that scroll it. */}
             <section className="nt-gist" aria-label={words.text("add.gist")} tabIndex={0}>
               <p className="nt-gist-caption">{words.text("add.gist-caption")}</p>
-              <p lang={text.summary === "" ? undefined : language}>{text.summary}</p>
+              <p lang={text.summaryLanguage === "" ? "en" : text.summaryLanguage}>{text.summary}</p>
             </section>
             <button type="button" className="nt-link nt-gist-whole" onClick={onWhole}>
               {words.text("add.read-whole")}

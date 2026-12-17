@@ -2,9 +2,11 @@
 // the dimmed screen, as the grown-ups' PIN is drawn — its question, its line, its buttons one under
 // another, the first the action in its colour, and Cancel last. The screen under it is inert; the
 // focus opens on Cancel, so that a press again by habit deletes nothing; Escape is Cancel, and the
-// focus goes back to what was pressed.
+// focus goes back to what was pressed. An action that waits on api stands under the cover in the
+// dialog, which nothing closes meanwhile, and what failed is said in it.
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { OpeningWindow, type WaitWords } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 
 /** A button of the question: its words, and its colour — red for one that deletes. */
@@ -19,11 +21,17 @@ export function AskDialog({
   line,
   actions,
   onCancel,
+  waiting,
+  said,
 }: {
   readonly title: string;
   readonly line: string;
   readonly actions: readonly AskAction[];
   readonly onCancel: () => void;
+  /** What the cover says while an action waits on api: no press and no Escape goes meanwhile. */
+  readonly waiting?: WaitWords | undefined;
+  /** What an action came to that did not go through. */
+  readonly said?: string | undefined;
 }) {
   const { words } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,7 +62,7 @@ export function AskDialog({
       aria-describedby={`${id}-line`}
       onCancel={(event) => {
         event.preventDefault();
-        onCancel();
+        if (waiting === undefined) onCancel();
       }}
     >
       <h2 id={id} className="nt-pin-title">
@@ -63,6 +71,11 @@ export function AskDialog({
       <p id={`${id}-line`} className="nt-pin-line">
         {line}
       </p>
+      {said === undefined ? null : (
+        <p role="alert" className="nt-error nt-ask-said">
+          {said}
+        </p>
+      )}
       <div className="nt-ask-actions">
         {actions.map((action) => (
           <button
@@ -70,15 +83,25 @@ export function AskDialog({
             type="button"
             className="nt-ask-act"
             data-tone={action.tone}
-            onClick={action.onPress}
+            onClick={() => {
+              if (waiting === undefined) action.onPress();
+            }}
           >
             {action.label}
           </button>
         ))}
-        <button ref={cancel} type="button" className="nt-ask-plain" onClick={onCancel}>
+        <button
+          ref={cancel}
+          type="button"
+          className="nt-ask-plain"
+          onClick={() => {
+            if (waiting === undefined) onCancel();
+          }}
+        >
           {words.text("common.cancel")}
         </button>
       </div>
+      {waiting === undefined ? null : <OpeningWindow words={waiting} />}
     </dialog>,
     document.body,
   );

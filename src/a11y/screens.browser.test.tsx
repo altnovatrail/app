@@ -10,6 +10,7 @@ import { page } from "vitest/browser";
 import "../theme/theme.css";
 import {
   AccountSchema,
+  ConsentGiver,
   ConsentNeed,
   GetQuotaResponseSchema,
   ProfileSchema,
@@ -46,6 +47,7 @@ import { LearnerProvider } from "../account/AccountGate.tsx";
 import { AddLearner, newFlow } from "../account/AddLearner.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../account/InviteScreen.tsx";
+import { OwnConsent } from "../account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../account/PinSheet.tsx";
 import { AdultSection } from "../adults/AdultSection.tsx";
@@ -930,6 +932,49 @@ function adding(step: "pin" | "name" | "consent") {
   );
 }
 
+/** Pebble, who gave their own consent, or waits to give it. */
+function pebble(need: ConsentNeed) {
+  return create(ProfileSchema, {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    avatar: "star",
+    ageCategory: "teen_13_15",
+    consent: { giver: ConsentGiver.LEARNER, need },
+  });
+}
+
+/** Pebble's own consent, with teen-consent 2 in force. */
+function ownConsent() {
+  return (
+    <ApiProvider
+      value={routedApi((router) =>
+        router.service(LegalService, {
+          getLegalTexts: () => ({
+            texts: [
+              {
+                id: "teen-consent",
+                version: 2,
+                inForceSince: "2026-12-17",
+                body: "# A teen's consent\n",
+                summary: "You decide about your data, so NovaTrail asks you.",
+                summaryLanguage: "en",
+              },
+            ],
+          }),
+        }),
+      )}
+    >
+      <OwnConsent
+        learner={pebble(ConsentNeed.OWN)}
+        onGiven={() => {}}
+        onFailed={() => {}}
+        onNotNow={() => {}}
+        onWhole={() => {}}
+      />
+    </ApiProvider>
+  );
+}
+
 /** The gist read, in place of its skeleton. */
 async function gistShown() {
   await vi.waitFor(() => {
@@ -1081,6 +1126,27 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ["adding a learner: the PIN at the first child", () => adding("pin")],
   ["adding a learner: the name", () => adding("name")],
   ["adding a learner: the owner's mark", () => adding("consent"), () => gistShown()],
+  ["a teen's own consent", () => ownConsent(), () => gistShown()],
+  [
+    "a teen's question before withdrawing their own consent",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <LearnerProvider value={{ ...CHOSEN, learner: pebble(ConsentNeed.NONE) }}>
+          <div className="nt-shell">
+            <ShellBar place="home" />
+            <HomeScreen connected={[]} />
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await userEvent.click(document.querySelector(".nt-learner-pill") as HTMLElement);
+      await userEvent.click(
+        document.querySelector('button.nt-menu-row[data-tone="delete"]') as HTMLElement,
+      );
+      await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    },
+  ],
   [
     "Home, in the frame of its bar, with a card of each kind",
     () => (

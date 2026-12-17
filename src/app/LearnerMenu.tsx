@@ -3,11 +3,15 @@
 // the skill map, the avatar alone on a phone, and at the end of a lesson's and a task's bar; behind
 // it, as a pop-over, who is learning now and "Switch learner"; "Settings", the section for adults,
 // where each profile's hints are set; "Help", for an adult, which opens in the menu's own place with
-// a way back; and "Sign out" last. The pill stands on each of those screens, so that an adult who
-// hands the tablet over finds the switch on it.
+// a way back; for a learner who gave the profile's consent themselves, "Withdraw my consent" in
+// red, with no PIN, whose question stands over the screen once the menu has closed; and "Sign out"
+// last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
+// the switch on it.
 import { type Ref, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
+import { ownGiven } from "../account/children.ts";
+import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
 import { ReadLegalSheet } from "../legal/LegalSheet.tsx";
@@ -25,6 +29,7 @@ export function MenuRow({
   text,
   onPress,
   opens = false,
+  tone,
   ref,
 }: {
   readonly icon: IconValue;
@@ -32,10 +37,12 @@ export function MenuRow({
   readonly onPress: () => void;
   /** A chevron at its end: it leads further, to a page or into the menu. */
   readonly opens?: boolean;
+  /** Red, for a row that deletes. */
+  readonly tone?: "delete";
   readonly ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <button ref={ref} type="button" className="nt-menu-row" onClick={onPress}>
+    <button ref={ref} type="button" className="nt-menu-row" data-tone={tone} onClick={onPress}>
       <span className="nt-menu-icon">
         <Icon value={icon} />
       </span>
@@ -56,9 +63,11 @@ export function MenuRow({
 function MenuBody({
   close,
   onSheet,
+  onWithdraw,
 }: {
   readonly close: () => void;
   readonly onSheet: (page: PageText) => void;
+  readonly onWithdraw: () => void;
 }) {
   const chosen = useLearner();
   const { words } = useLanguage();
@@ -135,6 +144,17 @@ function MenuBody({
           onPress={() => show(true)}
         />
       ) : null}
+      {ownGiven(learner) ? (
+        <MenuRow
+          icon="withdraw"
+          text={words.text("own.withdraw")}
+          tone="delete"
+          onPress={() => {
+            close();
+            onWithdraw();
+          }}
+        />
+      ) : null}
       <hr />
       <MenuRow
         icon="sign-out"
@@ -154,6 +174,7 @@ export function LearnerMenu() {
   const { words } = useLanguage();
   // The text of Help whose sheet stands over the screen, once the menu has closed.
   const [sheet, setSheet] = useState<PageText | undefined>(undefined);
+  const [withdrawing, setWithdrawing] = useState(false);
   if (chosen === undefined) return null;
   const { pseudonym, avatar } = chosen.learner;
   return (
@@ -174,11 +195,24 @@ export function LearnerMenu() {
           </>
         }
       >
-        {(close) => <MenuBody close={close} onSheet={setSheet} />}
+        {(close) => (
+          <MenuBody close={close} onSheet={setSheet} onWithdraw={() => setWithdrawing(true)} />
+        )}
       </PopOver>
       {sheet === undefined ? null : (
         <ReadLegalSheet id={sheet} onClose={() => setSheet(undefined)} onPage={chosen.openLegal} />
       )}
+      {withdrawing ? (
+        <WithdrawOwn
+          learner={chosen.learner}
+          onWithdrawn={(profileId) => {
+            setWithdrawing(false);
+            chosen.onWithdrawn?.(profileId);
+          }}
+          onFailed={chosen.onFailed}
+          onClose={() => setWithdrawing(false)}
+        />
+      ) : null}
     </>
   );
 }

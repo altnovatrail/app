@@ -5,9 +5,11 @@
 // the two steps of a child's profile — the consent with the owner's mark under `parent-consent`,
 // then the profile by it —, which only api decides the category of. The mark is offered only under
 // a version of the text written for it: an earlier one asks for a signed form, and a consent by the
-// mark under it would stand on terms never met; a teen's own consent needs no mark at all.
+// mark under it would stand on terms never met; a teen's own consent needs no mark at all, and the
+// teen gives it, or withdraws it, in their own profile.
 import {
   type Account,
+  ConsentGiver,
   ConsentNeed,
   type Profile,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -42,6 +44,18 @@ export function childrenFull(profiles: readonly Profile[]): boolean {
 /** Whether a learner's profile waits for their own consent before their first work. */
 export function waitsForOwn(profile: Profile): boolean {
   return profile.consent?.need === ConsentNeed.OWN;
+}
+
+/**
+ * Whether the learner gave the profile's consent themselves and it stands, the profile not deactivated:
+ * they may withdraw it, in their own profile, with no PIN.
+ */
+export function ownGiven(profile: Profile): boolean {
+  return (
+    profile.consent?.giver === ConsentGiver.LEARNER &&
+    profile.consent.need === ConsentNeed.NONE &&
+    profile.deactivation === undefined
+  );
 }
 
 /** Whether the current version of `parent-consent` takes the owner's mark: none, or an older, does not. */
@@ -188,5 +202,50 @@ export async function makeChild(
 export async function takeBack(api: Api, consentIds: readonly string[]): Promise<void> {
   for (const consentId of consentIds) {
     await api.account.cancelChildConsent({ consentId }).catch(() => {});
+  }
+}
+
+/** What came of the learner's own consent. */
+export type OwnResult =
+  /** Given: the profile as api gives it now, its consent the learner's. */
+  | { readonly kind: "given"; readonly profile: Profile }
+  /** The version of the text shown is no longer current: it is read again and shown. */
+  | { readonly kind: "text-not-current" }
+  | { readonly kind: "failed"; readonly failure: Failure };
+
+/**
+ * `GiveOwnConsent` under the version of `teen-consent` the learner read, none while the text has no
+ * current version. It repeats by the profile's state, so a press again needs no key.
+ */
+export async function giveOwn(
+  api: Api,
+  profileId: string,
+  text: Pick<LegalText, "id" | "version"> | undefined,
+): Promise<OwnResult> {
+  try {
+    const { profile } = await api.account.giveOwnConsent({
+      profileId,
+      ...(text === undefined ? {} : { text: { id: text.id, version: text.version } }),
+    });
+    if (profile === undefined) return { kind: "failed", failure: { kind: "invalid" } };
+    return { kind: "given", profile };
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.TEXT_NOT_CURRENT)) return { kind: "text-not-current" };
+    return { kind: "failed", failure };
+  }
+}
+
+/**
+ * `WithdrawOwnConsent`, which deletes the profile and everything of it: none when it is gone — a
+ * profile api no longer has is gone too, as a repeat finds it —, else what failed.
+ */
+export async function withdrawOwn(api: Api, profileId: string): Promise<Failure | undefined> {
+  try {
+    await api.account.withdrawOwnConsent({ profileId });
+    return undefined;
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    return refusedWith(failure, Cause.NO_PROFILE) ? undefined : failure;
   }
 }

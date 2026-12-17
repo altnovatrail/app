@@ -185,6 +185,7 @@ export const en = {
   "legal.terms-of-use": "Terms of Use",
   "legal.storage-consent": "Consent to keeping works on the server",
   "legal.parent-consent": "A parent’s consent",
+  "legal.teen-consent": "A teen’s consent",
   "legal.accessibility": "Accessibility",
   "legal.notices": "Licenses and third-party notices",
   /** The page of the section Who we are of the privacy policy in force, and its button. */
@@ -410,6 +411,25 @@ export const en = {
   "add.teen-line":
     "At {name}’s age in {country}, a learner decides about their own data. The profile is made; before the first task, {name} reads what NovaTrail keeps and agrees in it",
   "add.done": "Done",
+  /**
+   * A learner's own consent, in their profile before their first task: its heading, the line under
+   * it with their made-up name, the frame of the gist, how it is withdrawn, its two buttons and the
+   * wait of the first.
+   */
+  "own.title": "Your consent",
+  "own.lede": "{name}, read what NovaTrail keeps, and why, before you agree",
+  "own.gist": "The gist of your consent",
+  "own.withdraw-hint":
+    "You can withdraw it any time, in one step, from your profile’s menu: that deletes your profile and its data",
+  "own.agree": "I agree",
+  "own.not-now": "Not now",
+  "own.giving": "Giving the consent…",
+  /** The profile's menu of a learner who agreed themselves: the withdrawal, its question and its wait. */
+  "own.withdraw": "Withdraw my consent",
+  "own.withdraw-title": "Withdraw your consent, {name}?",
+  "own.withdraw-line": "Your profile and everything of it are deleted on every device.",
+  "own.withdraw-yes": "Withdraw",
+  "own.withdrawing": "Withdrawing the consent…",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */

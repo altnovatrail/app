@@ -57,6 +57,9 @@ export const STORAGE_TEXT = "storage-consent";
 /** The text of a parent's consent, which the owner's mark is given under. */
 export const PARENT_TEXT = "parent-consent";
 
+/** The text of a learner's own consent, which they give in their own profile. */
+export const TEEN_TEXT = "teen-consent";
+
 /**
  * The texts whose next version the bell tells of: the account's two and the consent to the
  * storage of works, which every account has. A parent's consent is only an account's with a child.
@@ -64,10 +67,11 @@ export const PARENT_TEXT = "parent-consent";
 const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
 
 /**
- * The texts that are legal pages of their own: those the bell tells of, and a parent's consent,
- * which the way of adding a learner opens whole. A teen's and the notices to a learner have none.
+ * The texts that are legal pages of their own: those the bell tells of, a parent's consent, which
+ * the way of adding a learner opens whole, and a learner's own, which the step where they agree
+ * opens whole. The notices to a learner have none.
  */
-export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT] as const;
+export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT, TEEN_TEXT] as const;
 
 /** The ID of a text that is a legal page. */
 export type PageText = (typeof PAGE_TEXTS)[number];

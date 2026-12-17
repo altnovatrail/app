@@ -9,7 +9,9 @@
 // the learner and from the bar above the learner's screens, in place of either, while the account
 // is open; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
 // change or a deletion they tell of comes here; a child's profile deleted leaves the account at
-// once. The legal pages show at any step, before signing in too, from
+// once. A learner's profile that waits for their own consent opens on the step where they give
+// it, in place of the learner's screens, and one who gave it withdraws it from the profile's menu,
+// which deletes the profile as Settings does. The legal pages show at any step, before signing in too, from
 // the sign-in screen, from the section's first page and from the steps of adding a learner, and
 // their bar goes back to where they were opened from; the section's first page tells of a text's
 // next version and opens its page. So does the license of a module's version, opened from a
@@ -48,7 +50,7 @@ import { useDeployment, useStorage } from "../boot/Boot.tsx";
 import { Held, Offline, ReadFailed, StorageGone } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LegalPages, legalPage, OPERATOR } from "../legal/LegalPages.tsx";
-import { accountTexts, type Legal, PARENT_TEXT, readLegal } from "../legal/texts.ts";
+import { accountTexts, type Legal, PARENT_TEXT, readLegal, TEEN_TEXT } from "../legal/texts.ts";
 import { KeyHolderProvider, keyed, useTabHolder } from "../ownkey/OwnKeyContext.tsx";
 import { LicensePages } from "../packages/LicensePage.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -58,7 +60,9 @@ import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
+import { waitsForOwn } from "./children.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
+import { OwnConsent } from "./OwnConsent.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
 import { Session } from "./session.ts";
@@ -81,6 +85,11 @@ export interface Learner {
   readonly onSaved: (profile: Profile) => void;
   /** A request of a learner's screen about the profile did not go through. */
   readonly onFailed: (failure: Failure) => void;
+  /**
+   * The learner withdrew their own consent, and api deleted the profile: it leaves the account and
+   * the device. None in a screen's own test.
+   */
+  readonly onWithdrawn?: (profileId: string) => void;
   /**
    * Whether the profile is as `GetAccount` just named it to the session, true once a reading: the
    * bell of the frame that opens first on it reads no account again, and a screen where api may end
@@ -204,7 +213,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     [session],
   );
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
-  // A child's profile api deleted: gone from this tab at once, and from the others.
+  // A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: gone from
+  // this tab at once, and from the others.
   const onDeleted = useCallback(
     (profileId: string) => {
       void session.profileDeleted(profileId);
@@ -398,6 +408,18 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       // The learner's screens open once the key the owner profile keeps here is in memory: their
       // first request already names its provider.
       if (owner !== "" && !opened) return <Waiting ground="page" />;
+      if (waitsForOwn(state.learner)) {
+        return (
+          <OwnConsent
+            key={state.learner.profileId}
+            learner={state.learner}
+            onGiven={onSaved}
+            onFailed={onFailed}
+            onNotNow={() => session.switchLearner()}
+            onWhole={() => openLegal(HOME, legalPage(TEEN_TEXT))}
+          />
+        );
+      }
       return (
         <KeyHolderProvider holder={holder}>
           <LearnerProvider
@@ -408,6 +430,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               openLegal: (page) => openLegal(HOME, page),
               onSaved,
               onFailed,
+              onWithdrawn: onDeleted,
               takeAccount,
               storing: state.account.profiles.some((each) => each.workStorage),
               device,

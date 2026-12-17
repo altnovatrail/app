@@ -411,7 +411,7 @@ export class Session {
   }
 
   /**
-   * A child's profile api deleted in Settings: it leaves the account at once — the choice comes if
+   * A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: it leaves the account at once — the choice comes if
    * it was the learner —, its database goes from the device, unless another tab holds it, which the
    * next start then erases, and the account is read again.
    */

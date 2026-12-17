@@ -1,11 +1,14 @@
 // The children of an account and the two steps of a child's profile on connect-es's router, with
 // no network (the contract): the places among the three, the mark offered only under a version
-// written for it, every refusal of the steps, and the PIN set and checked.
+// written for it, every refusal of the steps, the PIN set and checked, and a learner's own
+// consent given and withdrawn.
 import {
   AccountSchema,
   AccountService,
+  ConsentGiver,
   ConsentNeed,
   type CreateChildProfileRequest,
+  type GiveOwnConsentRequest,
   ProfileSchema,
   type RequestChildConsentRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -20,12 +23,15 @@ import {
   type ChildDraft,
   childrenFull,
   childrenOf,
+  giveOwn,
   makeChild,
   markOffered,
+  ownGiven,
   setPin,
   takeBack,
   verifyPin,
   waitsForOwn,
+  withdrawOwn,
 } from "./children.ts";
 
 function refused(code: Code, cause: Cause, data?: unknown): ConnectError {
@@ -252,5 +258,86 @@ describe("the grown-ups' PIN", () => {
       kind: "failed",
       failure: { kind: "invalid" },
     });
+  });
+});
+
+describe("a learner's own consent", () => {
+  it("is theirs to withdraw once they gave it and it stands, not a parent's, one waited for nor a deactivated profile's", () => {
+    const of = (giver: ConsentGiver, need: ConsentNeed) =>
+      create(ProfileSchema, { profileId: "c3", consent: { giver, need } });
+    expect(ownGiven(of(ConsentGiver.LEARNER, ConsentNeed.NONE))).toBe(true);
+    expect(ownGiven(of(ConsentGiver.LEARNER, ConsentNeed.OWN))).toBe(false);
+    expect(ownGiven(of(ConsentGiver.PARENT, ConsentNeed.NONE))).toBe(false);
+    expect(ownGiven(of(ConsentGiver.OWNER, ConsentNeed.NONE))).toBe(false);
+    expect(ownGiven(create(ProfileSchema, { profileId: "c3" }))).toBe(false);
+    const off = create(ProfileSchema, {
+      profileId: "c3",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+      deactivation: {},
+    });
+    expect(ownGiven(off)).toBe(false);
+  });
+
+  it("gives it under the version read, none while the text has none, and takes the profile", async () => {
+    const sent: GiveOwnConsentRequest[] = [];
+    const api = apiOf({
+      giveOwnConsent: (request: GiveOwnConsentRequest) => {
+        sent.push(request);
+        return {
+          profile: {
+            profileId: "c3",
+            consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+          },
+        };
+      },
+    });
+    const given = await giveOwn(api, "c3", { id: "teen-consent", version: 2 });
+    expect(given.kind).toBe("given");
+    expect(given.kind === "given" && ownGiven(given.profile)).toBe(true);
+    await giveOwn(api, "c3", undefined);
+    expect(sent.map((each) => [each.profileId, each.text?.id, each.text?.version])).toEqual([
+      ["c3", "teen-consent", 2],
+      ["c3", undefined, undefined],
+    ]);
+  });
+
+  it("tells a version no longer current, an answer with no profile and a failure", async () => {
+    const text = { id: "teen-consent", version: 1 };
+    const changed = apiOf({
+      giveOwnConsent: () => {
+        throw refused(Code.FailedPrecondition, Cause.TEXT_NOT_CURRENT);
+      },
+    });
+    expect(await giveOwn(changed, "c3", text)).toEqual({ kind: "text-not-current" });
+    const empty = apiOf({ giveOwnConsent: () => ({}) });
+    expect(await giveOwn(empty, "c3", text)).toEqual({
+      kind: "failed",
+      failure: { kind: "invalid" },
+    });
+    const adult = apiOf({
+      giveOwnConsent: () => {
+        throw refused(Code.PermissionDenied, Cause.ADULT_NEEDED);
+      },
+    });
+    const failed = await giveOwn(adult, "c3", text);
+    expect(failed.kind).toBe("failed");
+  });
+
+  it("withdraws it, a profile gone already being withdrawn too, and tells another failure", async () => {
+    const withdrawn: string[] = [];
+    const api = apiOf({
+      withdrawOwnConsent: (request: { profileId: string }) => {
+        withdrawn.push(request.profileId);
+        if (request.profileId === "gone") throw refused(Code.NotFound, Cause.NO_PROFILE);
+        if (request.profileId === "parent's") {
+          throw refused(Code.PermissionDenied, Cause.ADULT_NEEDED);
+        }
+        return {};
+      },
+    });
+    expect(await withdrawOwn(api, "c3")).toBeUndefined();
+    expect(await withdrawOwn(api, "gone")).toBeUndefined();
+    expect(await withdrawOwn(api, "parent's")).toMatchObject({ kind: "refused" });
+    expect(withdrawn).toEqual(["c3", "gone", "parent's"]);
   });
 });

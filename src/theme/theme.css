@@ -8684,6 +8684,73 @@ main.nt-profiles.nt-own .nt-column:has(> .nt-avatar-profile + h1) > button.nt-ma
   }
 }
 /*
+ * A learner's own consent (the mockup's `teen-consent`): the dark card of adding a learner, 28 32
+ * inside, the profile's avatar of 64 with its ring of 6, the heading at 32 and its line at 15; the
+ * gist's frame as a parent's, the line on the withdrawal, "I agree" at 54 and "Not now" a link.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) {
+  padding: 1.75rem 2rem;
+}
+.nt-own-avatar {
+  display: flex;
+}
+main.nt-profiles.nt-own .nt-own-avatar > .nt-avatar-profile {
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin: 0;
+  box-shadow:
+    0 0 0 6px rgba(255, 255, 255, 0.08),
+    0 12px 30px rgba(30, 90, 230, 0.4);
+}
+main.nt-profiles.nt-own .nt-own-avatar > .nt-avatar-profile > svg {
+  inline-size: 1.875rem;
+  block-size: 1.875rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) > h1 {
+  margin-block-start: 0.875rem;
+  font-size: 2rem;
+  letter-spacing: -0.6px;
+  line-height: 2.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-avatar) > p.nt-lead {
+  margin: 0.375rem 0 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+main.nt-profiles.nt-own form.nt-own-consent .nt-hint {
+  margin-block-start: 0.125rem;
+}
+main.nt-profiles.nt-own form.nt-own-consent > button.nt-main {
+  margin-block-start: 1rem;
+}
+main.nt-own form.nt-own-consent > button.nt-own-later {
+  align-self: center;
+  margin-block-start: 0.375rem;
+  padding: 0 1rem;
+  color: var(--nt-own-link);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-avatar) {
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+}
+/* The gist's shapes on the dark card, a parent's and a teen's: white at 0.14, as the mockup's, the light sweeping a little brighter. */
+main.nt-own .nt-gist .nt-sk {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.22) 45%,
+    rgba(255, 255, 255, 0.14) 90%
+  );
+}
+/* A row of the profile's menu that deletes: a teen's withdrawal of their own consent. */
+button.nt-menu-row[data-tone="delete"] {
+  color: #d70015;
+}
+/*
  * A legal text's sheet over the screen, `LegalSheet` (the mockup's `.ph-legal`): from 600 a
  * white card of 560, radius 28, its top where the mockup's card of 580 in the window's middle has
  * it, over the window dimmed by 0.28, as tall as its text down to 16 above the window's foot, and
