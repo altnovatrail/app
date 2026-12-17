@@ -55,7 +55,7 @@ import {
   takeBack,
   waitsForOwn,
 } from "./children.ts";
-import { countryNames } from "./countries.ts";
+import { countryInLine, countryNames } from "./countries.ts";
 import { keyOfPad, PinPad } from "./PinPad.tsx";
 import { Stars } from "./Stars.tsx";
 import { pseudonymOf } from "./session.ts";
@@ -831,8 +831,7 @@ export function TeenStep({
   readonly onDone: () => void;
 }) {
   const { language, words } = useLanguage();
-  const countries = useMemo(() => countryNames(language), [language]);
-  const where = countries.find(({ code }) => code === country)?.name ?? country;
+  const where = countryInLine(country, language);
   return (
     <>
       <p className="nt-lead">

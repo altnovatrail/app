@@ -1118,6 +1118,9 @@ describe("the children's profiles", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Create the profile" }));
     await screen.findByRole("heading", { level: 1, name: "Pebble agrees in their profile" });
+    expect(
+      screen.getByText(/^At Pebble’s age in the United States, a learner decides/),
+    ).toBeTruthy();
     expect(consent).toMatchObject({
       ageYears: 14,
       parentConsentText: { id: "parent-consent", version: 1 },
@@ -1880,7 +1883,7 @@ describe("the children's profiles", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
     expect(
       await screen.findByText(
-        "Pebble, until now a parent’s consent stood for you. At your age in United States, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
+        "Pebble, until now a parent’s consent stood for you. At your age in the United States, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));

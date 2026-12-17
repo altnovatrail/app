@@ -9,15 +9,7 @@
 // as the mockup's `teen-confirm`, is told so, and may withdraw it instead, in red under "Not now":
 // its question, as from the profile's menu, deletes the profile.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import {
-  type FormEvent,
-  type ReactNode,
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
@@ -32,7 +24,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { readLegal, TEEN_TEXT } from "../legal/texts.ts";
 import { Avatar } from "./Avatar.tsx";
 import { confirmsParent, giveOwn } from "./children.ts";
-import { countryNames } from "./countries.ts";
+import { countryInLine } from "./countries.ts";
 import { Stars } from "./Stars.tsx";
 import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
@@ -76,8 +68,7 @@ export function OwnConsent({
   const [asking, setAsking] = useState(false);
   const name = learner.pseudonym;
   const before = confirmsParent(learner) && onWithdrawn !== undefined;
-  const countries = useMemo(() => countryNames(language), [language]);
-  const country = countries.find(({ code }) => code === learner.country)?.name ?? learner.country;
+  const country = countryInLine(learner.country, language);
   const agree = async (event: FormEvent) => {
     event.preventDefault();
     if (texts.status !== "done" || texts.value === undefined || busy.current) return;
