@@ -1062,7 +1062,7 @@ describe("the children's profiles", () => {
     expect(await pin.findByRole("alert")).toHaveTextContent("Wrong PIN. 4 more tries");
     await digits("2580", pin);
     expect(await screen.findByRole("button", { name: /, profile menu$/ })).toBeTruthy();
-  });
+  }, 30_000);
 
   it("makes a teen's profile while no version takes the mark, and shows the count at three children", async () => {
     const service = fakeSignIn("uid-1");
@@ -1350,7 +1350,8 @@ describe("the children's profiles", () => {
       expect(menu.getByRole("heading", { name: "For grown-ups" })).toHaveFocus(),
     );
     expect(menu.getByText("Enter the PIN")).toBeTruthy();
-    await userEvent.keyboard("1111");
+    // A key of no pad is nobody's; Backspace takes back a digit.
+    await userEvent.keyboard("a1{Backspace}1111");
     expect(await menu.findByRole("alert")).toHaveTextContent("Wrong PIN. 4 more tries");
     expect(window.location.hash).not.toBe("#/adults");
     await digits("2580", menu);
@@ -2244,6 +2245,388 @@ describe("the children's profiles", () => {
     await vi.waitFor(async () =>
       expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBeFalsy(),
     );
+  });
+  /** The fresh sign-in of a forgotten PIN, then the new PIN twice. */
+  async function newPin() {
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Sign in again" })).getByRole(
+        "button",
+        { name: "Sign in with Google" },
+      ),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+    await digits("1357");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("1357");
+  }
+
+  /** The PIN's sheet the choice asks, with the line of what it opens. */
+  async function pinSheet(why: string) {
+    const sheet = within(await screen.findByRole("dialog", { name: "Enter your PIN" }));
+    expect(sheet.getByText(why)).toBeTruthy();
+    return sheet;
+  }
+
+  it("closes each PIN of the choice with nothing opened, and gives a shut profile's age past a PIN forgotten", async () => {
+    const service = fakeSignIn("uid-1");
+    let fresh = false;
+    const reset: string[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                { ...COMET, consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.AGE } },
+              ],
+            },
+          }),
+        getLegalTexts: () => parentTexts(2),
+        resetPin: (body) => {
+          if (!fresh) {
+            fresh = true;
+            return refusal("unauthenticated", Cause.FRESH_SIGN_IN_NEEDED);
+          }
+          reset.push(fromBinary(ResetPinRequestSchema, body).newPin);
+          return message(ResetPinResponseSchema, {});
+        },
+      },
+      service,
+    );
+    // The owner's PIN and the age's, closed: the choice as it was.
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    await pinSheet(
+      "Your profile opens with the grown-ups’ PIN while children learn on this device",
+    );
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Comet" }));
+    await pinSheet("To give Comet’s age again");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Forgotten: the new PIN's screen closes back to the choice.
+    await userEvent.click(screen.getByRole("button", { name: "Comet" }));
+    await userEvent.click(
+      (await pinSheet("To give Comet’s age again")).getByRole("button", {
+        name: "Forgot the PIN? Sign in again",
+      }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Sign in again" })).getByRole(
+        "button",
+        { name: "Sign in with Google" },
+      ),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("heading", { level: 1, name: "Who is learning?" });
+    // Again: api finds the sign-in too old, and asks it anew; then the age's steps open.
+    await userEvent.click(screen.getByRole("button", { name: "Comet" }));
+    await userEvent.click(
+      (await pinSheet("To give Comet’s age again")).getByRole("button", {
+        name: "Forgot the PIN? Sign in again",
+      }),
+    );
+    await newPin();
+    await newPin();
+    await screen.findByRole("heading", { level: 1, name: "Age and country" });
+    expect(reset).toEqual(["1357"]);
+    expect(service.calls.reauthenticate).toBe(3);
+    await userEvent.click(screen.getByRole("button", { name: "Age Choose" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "9" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The whole text stands in the steps' place, and its close comes back to them.
+    await userEvent.click(await screen.findByRole("button", { name: "Read the whole text" }));
+    expect(await screen.findByText("The whole text.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("Comet’s age · 2 of 2")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("heading", { level: 1, name: "Who is learning?" });
+  }, 30_000);
+
+  it("closes a deactivated teen's windows, opens their card past a PIN forgotten, and takes their withdrawal", async () => {
+    const service = fakeSignIn("uid-1");
+    type Profiles = MessageInitShape<typeof ProfileSchema>[];
+    let profiles: Profiles = [
+      { ...OWNER, country: "US" },
+      { ...PEBBLE, deactivation: OFF },
+    ];
+    let withdrawals = 0;
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet: true, profiles },
+          }),
+        resetPin: () => message(ResetPinResponseSchema, {}),
+        withdrawOwnConsent: () => {
+          withdrawals += 1;
+          if (withdrawals === 1) return plain("internal", 500);
+          profiles = profiles.filter((each) => each.profileId !== "c3");
+          return message(WithdrawOwnConsentResponseSchema, {});
+        },
+      },
+      service,
+    );
+    const own = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
+      return within(
+        await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
+      );
+    };
+    const grownUp = async () => {
+      await userEvent.click(
+        (await own()).getByRole("button", { name: "A grown-up: reactivate or delete" }),
+      );
+      return pinSheet("To open Pebble’s deactivated profile");
+    };
+    // Its own window and the grown-up's PIN, each closed.
+    await userEvent.click((await own()).getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await grownUp();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The PIN forgotten: the new one opens the card, whose Cancel closes it.
+    await userEvent.click(
+      (await grownUp()).getByRole("button", { name: "Forgot the PIN? Sign in again" }),
+    );
+    await newPin();
+    const card = within(
+      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
+    );
+    expect(card.getByRole("button", { name: "Reactivate" })).toBeTruthy();
+    await userEvent.click(card.getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // The withdrawal: a failure said in the question, then the profile gone.
+    await userEvent.click((await own()).getByRole("button", { name: "Withdraw my consent" }));
+    const question = within(
+      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+    );
+    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
+    expect(await question.findByRole("alert")).toBeTruthy();
+    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull());
+    expect(withdrawals).toBe(2);
+  }, 30_000);
+
+  it("adds a learner past a PIN forgotten, and asks the PIN when one was set meanwhile elsewhere", async () => {
+    const service = fakeSignIn("uid-1");
+    let pinSet = false;
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet, profiles: [{ ...OWNER, country: "US" }] },
+          }),
+        setPin: () => {
+          pinSet = true;
+          return refusal("failed_precondition", Cause.PIN_ALREADY_SET);
+        },
+        resetPin: () => message(ResetPinResponseSchema, {}),
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Add a learner" }));
+    await screen.findByRole("heading", { level: 1, name: "Set a PIN for grown-ups" });
+    await digits("2580");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("2580");
+    // Set on another device meanwhile: the steps give way to the PIN's sheet.
+    const sheet = await pinSheet("To add a learner");
+    await userEvent.click(sheet.getByRole("button", { name: "Forgot the PIN? Sign in again" }));
+    await newPin();
+    expect(await screen.findByRole("heading", { level: 1, name: "A new learner" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("heading", { level: 1, name: "Who is learning?" });
+  }, 30_000);
+
+  it("adds from Settings past the PIN set meanwhile elsewhere, and its steps end once Settings is left", async () => {
+    const service = fakeSignIn("uid-1");
+    let pinSet = false;
+    const checked: string[] = [];
+    window.location.hash = "#/adults";
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", pinSet, profiles: [{ ...OWNER, country: "US" }] },
+          }),
+        getLegalTexts: () => parentTexts(2),
+        setPin: () => {
+          pinSet = true;
+          return refusal("failed_precondition", Cause.PIN_ALREADY_SET);
+        },
+        verifyPin: (body) => {
+          checked.push(fromBinary(VerifyPinRequestSchema, body).pin);
+          return message(VerifyPinResponseSchema, { check: { matches: true } });
+        },
+      },
+      service,
+    );
+    await page.viewport(1194, 834);
+    const add = async () =>
+      userEvent.click(within(await settingsList()).getByRole("button", { name: /^Add a learner/ }));
+    await add();
+    await screen.findByRole("heading", { level: 1, name: "Set a PIN for grown-ups" });
+    await digits("2580");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("2580");
+    // The PIN set elsewhere is asked over the section; closed, nothing opens.
+    await pinSheet("To add a learner");
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Asked at each adding while the account holds no child: the steps, closed with none made.
+    await add();
+    await digits("2580", await pinSheet("To add a learner"));
+    await screen.findByRole("heading", { level: 1, name: "A new learner" });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await settingsList();
+    expect(window.location.hash).toBe("#/adults");
+    await add();
+    await digits("2580", await pinSheet("To add a learner"));
+    await screen.findByRole("heading", { level: 1, name: "A new learner" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Pseudonym" }), "Comet");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Age Choose" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "8" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The whole text, from Settings, comes back to the steps.
+    await userEvent.click(await screen.findByRole("button", { name: "Read the whole text" }));
+    expect(await screen.findByText("The whole text.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("checkbox", {
+      name: "I am Comet’s parent or legal guardian and I agree",
+    });
+    expect(checked).toEqual(["2580", "2580"]);
+    // Settings left, the steps are over: back in it, its page, not the steps.
+    window.location.hash = "#/home";
+    await screen.findByRole("heading", { level: 1, name: "Who is learning?" });
+    window.location.hash = "#/adults";
+    await settingsList();
+    expect(screen.queryByRole("heading", { level: 1, name: "A parent’s consent" })).toBeNull();
+  }, 30_000);
+
+  it("opens the owner's profile from the own key's page in Settings while the account holds no child", async () => {
+    window.location.hash = "#/adults";
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: { accountId: "account-1", profiles: [{ ...OWNER, country: "US" }] },
+          }),
+        listOwnKeyProviders: () =>
+          message(ListOwnKeyProvidersResponseSchema, {
+            providers: [{ provider: "anthropic", name: "Anthropic" }],
+          }),
+      },
+      fakeSignIn("uid-1"),
+    );
+    await page.viewport(1194, 834);
+    await userEvent.click(within(await settingsList()).getByRole("button", { name: "Own AI key" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open my profile" }));
+    expect(await screen.findByLabelText("Key")).toBeTruthy();
+  });
+
+  it("ends the age's steps from Settings once Settings is left, and their whole text comes back to them", async () => {
+    const service = fakeSignIn("uid-1");
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                {
+                  ...COMET,
+                  consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
+                  ageCheckDue: true,
+                },
+              ],
+            },
+          }),
+        getLegalTexts: () => parentTexts(2),
+        verifyPin: () => message(VerifyPinResponseSchema, { check: { matches: true } }),
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await page.viewport(1194, 834);
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    const menu = within(await screen.findByRole("dialog"));
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    await digits("2580", menu);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Age and country United States" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Age Choose" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "9" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read the whole text" }));
+    expect(await screen.findByText("The whole text.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("Comet’s age · 2 of 2")).toBeTruthy();
+    // Left by its address, the steps are over: Settings opens again on its PIN, then its page.
+    window.location.hash = "#/home";
+    await screen.findByRole("button", { name: "Comet, profile menu" });
+    window.location.hash = "#/adults";
+    await digits("2580", await pinSheet("To open Settings"));
+    await settingsList();
+    expect(screen.queryByText("Comet’s age · 2 of 2")).toBeNull();
+  }, 30_000);
+
+  it("signs out of a deactivated account, past questions closed and a return that failed", async () => {
+    const service = fakeSignIn("uid-1");
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [{ ...OWNER, country: "US" }, PEBBLE],
+              deactivation: OFF,
+            },
+          }),
+        reactivateAccount: () => plain("internal", 500),
+      },
+      service,
+    );
+    await screen.findByRole("heading", { level: 1, name: "The account is deactivated" });
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" }));
+    await userEvent.click(
+      within(
+        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
+      ).getByRole("button", { name: "Cancel" }),
+    );
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Delete the account" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Delete the account?" })).getByRole(
+        "button",
+        { name: "Cancel" },
+      ),
+    );
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Reactivate" }));
+    const signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    expect(await signIn.findByRole("alert")).toBeTruthy();
+    await userEvent.click(signIn.getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+    expect(service.calls.signOut).toBe(1);
   });
 });
 

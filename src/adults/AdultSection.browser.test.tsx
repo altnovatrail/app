@@ -323,6 +323,18 @@ describe("the section's first page", () => {
 });
 
 describe("a profile's page", () => {
+  it("says under a child's name whether they wait for their own consent", () => {
+    const teen = profile({
+      profileId: "c3",
+      owner: false,
+      pseudonym: "Pebble",
+      ageCategory: "teen_13_15",
+      consent: { need: ConsentNeed.OWN },
+    });
+    renderPage(teen, () => teen);
+    expect(screen.getByText("Learner · waits for their own consent")).toBeTruthy();
+  });
+
   it("asks nothing when nothing changed, and says so", async () => {
     const { asked } = renderPage(profile(), () => profile());
     // Save waits for a change, shown so, and pressed still it says why it sends nothing.

@@ -9,6 +9,8 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
+  accountIn,
+  accountMessage,
   asGiven,
   changes,
   deletedMessage,
@@ -192,5 +194,19 @@ describe("the message of a profile changed", () => {
     expect(profileOf(null)).toBeUndefined();
     expect(profileOf({ profile: "p1" })).toBeUndefined();
     expect(profileOf({ profile: new Uint8Array([0xff, 0xff, 0xff]) })).toBeUndefined();
+  });
+});
+
+describe("the message of the account", () => {
+  it("carries what came of the account, and gives it back", () => {
+    expect(accountIn(structuredClone(accountMessage()))).toBe("changed");
+    expect(accountIn(structuredClone(accountMessage("deleted")))).toBe("deleted");
+  });
+
+  it("is none for what is not one", () => {
+    expect(accountIn("changed")).toBeUndefined();
+    expect(accountIn(null)).toBeUndefined();
+    expect(accountIn({ account: "gone" })).toBeUndefined();
+    expect(accountIn(deletedMessage("c1"))).toBeUndefined();
   });
 });

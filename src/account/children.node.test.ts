@@ -205,6 +205,18 @@ describe("the two steps of a child's profile", () => {
     });
   });
 
+  it("takes an answer with no consent for no answer, and asks for no profile", async () => {
+    const consented = vi.fn();
+    const created = vi.fn(() => ({}));
+    const api = apiOf({ requestChildConsent: () => ({}), createChildProfile: created });
+    expect(await makeChild(api, DRAFT, MARKED, "k", consented)).toEqual({
+      kind: "failed",
+      failure: { kind: "invalid" },
+    });
+    expect(consented).not.toHaveBeenCalled();
+    expect(created).not.toHaveBeenCalled();
+  });
+
   it("takes back each consent with no profile, past one taken back already", async () => {
     const taken: string[] = [];
     const api = apiOf({
@@ -277,6 +289,21 @@ describe("the grown-ups' PIN", () => {
       maxAuthAgeSeconds: 300,
     });
     expect(sent).toEqual(["2580:k1", "1111:k2"]);
+  });
+
+  it("tells a failure of the PIN set or checked, and a closed input with no time named", async () => {
+    const api = apiOf({
+      setPin: () => {
+        throw new ConnectError("down", Code.Internal);
+      },
+      verifyPin: (request: { pin: string }) => {
+        if (request.pin === "1111") throw refused(Code.ResourceExhausted, Cause.PIN_LOCKED);
+        throw new ConnectError("down", Code.Internal);
+      },
+    });
+    expect((await setPin(api, "2580", "k")).kind).toBe("failed");
+    expect(await verifyPin(api, "1111", "k")).toEqual({ kind: "locked", until: undefined });
+    expect((await verifyPin(api, "2580", "k")).kind).toBe("failed");
   });
 
   it("takes an answer with no check for no answer, not for a wrong PIN", async () => {

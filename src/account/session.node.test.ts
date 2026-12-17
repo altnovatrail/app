@@ -1,6 +1,7 @@
 // The sign-in and the account on connect-es's router, with no network (the contract):
 // every refusal and every erasure.
 import {
+  AccountSchema,
   AccountService,
   ConsentNeed,
   type CreateAccountRequest,
@@ -916,6 +917,53 @@ describe("the forms of the account", () => {
       step: "off",
       account: { profiles: [{ profileId: "p1" }] },
     });
+  });
+
+  it("keeps the account as it stands when a reading again fails or names none or another, and takes a deactivation it finds", async () => {
+    let answer: "account" | "failed" | "none" | "other" | "off" = "account";
+    const { session } = harness({
+      getAccount: () => {
+        if (answer === "failed") throw new ConnectError("down", Code.Internal);
+        if (answer === "none") return {};
+        if (answer === "other") return account("account-2");
+        if (answer === "off") {
+          return { account: { ...account().account, deactivation: { deactivatedAt: {} } } };
+        }
+        return account();
+      },
+    });
+    session.start();
+    const before = await settled(session, "choose");
+    for (const next of ["failed", "none", "other"] as const) {
+      answer = next;
+      await session.refresh();
+      await session.reread();
+      expect(session.snapshot()).toBe(before);
+    }
+    answer = "off";
+    await session.refresh();
+    expect(session.snapshot()).toMatchObject({ step: "off", account: { accountId: "account-1" } });
+  });
+
+  it("takes no deletion, change of the account nor reading again while no account is open", async () => {
+    let asked = 0;
+    const { session } = harness(
+      {
+        getAccount: () => {
+          asked += 1;
+          return account();
+        },
+      },
+      null,
+    );
+    session.start();
+    const before = await settled(session, "signed-out");
+    await session.profileDeleted("p1");
+    await session.accountChanged(create(AccountSchema, account().account));
+    await session.reread();
+    await session.refresh();
+    expect(session.snapshot()).toBe(before);
+    expect(asked).toBe(0);
   });
 
   it("takes no profile changed while no account is open", async () => {

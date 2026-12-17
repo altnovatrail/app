@@ -2,6 +2,9 @@
 // its answer is awaited hears nothing of it, so the answer leads nowhere the grown-up has left.
 
 import { AccountService } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -54,4 +57,49 @@ it("sets the PIN typed twice, and leads nowhere once closed before api answers",
   await new Promise((done) => setTimeout(done, 50));
   expect(onSet).not.toHaveBeenCalled();
   expect(onSignInAgain).not.toHaveBeenCalled();
+});
+
+it("goes back to the first PIN by Back and on two that differ, says a failure, and asks a sign-in too old anew", async () => {
+  const answers = [
+    new ConnectError("down", Code.Internal),
+    new ConnectError("refused", Code.Unauthenticated, undefined, [
+      {
+        desc: RefusalSchema,
+        value: create(RefusalSchema, { cause: Cause.FRESH_SIGN_IN_NEEDED }),
+      },
+    ]),
+  ];
+  const api = routedApi((router) =>
+    router.service(AccountService, {
+      resetPin: () => {
+        throw answers.shift();
+      },
+    }),
+  );
+  const onSignInAgain = vi.fn();
+  render(
+    inLanguage(
+      <ApiProvider value={api}>
+        <NewPin onSet={() => {}} onSignInAgain={onSignInAgain} onClose={() => {}} />
+      </ApiProvider>,
+    ),
+  );
+  await digits("1357");
+  await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+  await digits("1357");
+  await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+  await digits("2468");
+  await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+  expect(screen.getByRole("status")).toHaveTextContent("The two PINs differ. Set it again");
+  await digits("1357");
+  await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+  await digits("1357");
+  await screen.findByRole("heading", { level: 1, name: "Set a new PIN" });
+  await vi.waitFor(() => expect(screen.getByRole("status").textContent).not.toMatch(/^$|differ/));
+  await digits("1357");
+  await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+  await digits("1357");
+  await vi.waitFor(() => expect(onSignInAgain).toHaveBeenCalledOnce());
 });

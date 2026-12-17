@@ -4,12 +4,16 @@ import {
   AccountService,
   type VerifyPinRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
+import { en } from "../i18n/en.ts";
 import { routedApi } from "../test/api.ts";
 import { inLanguage } from "../test/language.tsx";
 import "../theme/theme.css";
@@ -29,6 +33,12 @@ function sheet(api: Api, on: { onRight?: () => void; onClose?: () => void } = {}
       </ApiProvider>,
     ),
   );
+}
+
+function refused(code: Code, cause: Cause): ConnectError {
+  return new ConnectError("refused", code, undefined, [
+    { desc: RefusalSchema, value: create(RefusalSchema, { cause }) },
+  ]);
 }
 
 /** A paste of this text on the sheet, as the browser's own of the clipboard. */
@@ -128,5 +138,84 @@ describe("the grown-ups' PIN", () => {
     unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it("says a failure of the check, and a closed input whose time api does not name", async () => {
+    const api = routedApi((router) =>
+      router.service(AccountService, {
+        verifyPin: (request: VerifyPinRequest) => {
+          if (request.pin === "1111") throw refused(Code.ResourceExhausted, Cause.PIN_LOCKED);
+          throw new ConnectError("down", Code.Internal);
+        },
+      }),
+    );
+    sheet(api);
+    await userEvent.keyboard("1111");
+    expect((await screen.findByRole("alert")).textContent).toBe(en["pin.locked-later"]);
+    await userEvent.keyboard("2580");
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert").textContent).not.toBe(en["pin.locked-later"]),
+    );
+    expect(screen.getByRole("alert").textContent).not.toBe("");
+  });
+
+  it("takes no digit and no deletion while it checks, and nothing of a paste with no digits", async () => {
+    const pins: string[] = [];
+    let answer: (value: { check: { matches: boolean; attemptsLeft: number } }) => void = () => {};
+    const api = routedApi((router) =>
+      router.service(AccountService, {
+        verifyPin: (request: VerifyPinRequest) => {
+          pins.push(request.pin);
+          return new Promise((done) => {
+            answer = done;
+          });
+        },
+      }),
+    );
+    sheet(api);
+    paste("no digits");
+    expect(document.querySelectorAll(".nt-pin-dots [data-on='true']").length).toBe(0);
+    await userEvent.keyboard("2580");
+    await screen.findByText("Checking the PIN…", { selector: ".nt-opening-words" });
+    await userEvent.keyboard("1{Backspace}");
+    answer({ check: { matches: false, attemptsLeft: 3 } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Wrong PIN. 3 more tries");
+    expect(pins).toEqual(["2580"]);
+  });
+
+  it("closes by its × and by a tap outside it, not by one inside", async () => {
+    const onClose = vi.fn();
+    sheet(
+      routedApi(() => {}),
+      { onClose },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole("dialog");
+    const box = dialog.getBoundingClientRect();
+    const tap = (x: number, y: number) => {
+      dialog.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y }),
+      );
+      dialog.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+    };
+    // Inside its box, on the dialog itself: no close.
+    tap(box.left + 1, box.top + 1);
+    expect(onClose).toHaveBeenCalledOnce();
+    // Pressed outside but released on a child: no close either.
+    dialog.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: -1, clientY: -1 }),
+    );
+    screen.getByRole("heading").click();
+    expect(onClose).toHaveBeenCalledOnce();
+    for (const [x, y] of [
+      [box.left - 1, box.top + 1],
+      [box.right + 1, box.top + 1],
+      [box.left + 1, box.top - 1],
+      [box.left + 1, box.bottom + 1],
+    ] as const) {
+      tap(x, y);
+    }
+    expect(onClose).toHaveBeenCalledTimes(5);
   });
 });
