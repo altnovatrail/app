@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import "../theme/theme.css";
 import {
+  AccountSchema,
+  ConsentNeed,
   GetQuotaResponseSchema,
   ProfileSchema,
   type QuotaShareSchema,
@@ -26,7 +28,10 @@ import {
   LessonState,
   ListLessonsResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
-import { LegalTextSchema } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
+import {
+  LegalService,
+  LegalTextSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import {
   AnchorSkillHolding,
   GetPortraitLetterResponseSchema,
@@ -38,9 +43,11 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { userEvent } from "vitest/browser";
 import { LearnerProvider } from "../account/AccountGate.tsx";
+import { AddLearner, newFlow } from "../account/AddLearner.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../account/InviteScreen.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
+import { PinSheet } from "../account/PinSheet.tsx";
 import { AdultSection } from "../adults/AdultSection.tsx";
 import { DevicePage } from "../adults/DevicePage.tsx";
 import { ProfilePage } from "../adults/ProfilePage.tsx";
@@ -97,6 +104,7 @@ import {
   smallTargets,
 } from "../test/a11y.ts";
 import { ability } from "../test/abilities.ts";
+import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
@@ -868,6 +876,67 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
 /** The photo of a page on the pick screen: a white picture, synthetic. */
 const PAGE_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fff"/></svg>')}`;
 
+/** The owner's children: Comet, and Pebble, whose profile waits for their own consent. */
+const KIDS = [
+  create(ProfileSchema, { profileId: "c1", pseudonym: "Comet", avatar: "rocket" }),
+  create(ProfileSchema, { profileId: "c2", pseudonym: "Juniper", avatar: "leaf" }),
+  create(ProfileSchema, {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    consent: { need: ConsentNeed.OWN },
+  }),
+];
+
+/** The steps of adding a learner at one of them, Comet's, with parent-consent 2 in force. */
+function adding(step: "pin" | "name" | "consent") {
+  const flow = newFlow(step !== "pin", "US", "en");
+  return (
+    <ApiProvider
+      value={routedApi((router) =>
+        router.service(LegalService, {
+          getLegalTexts: () => ({
+            texts: [
+              {
+                id: "parent-consent",
+                version: 2,
+                inForceSince: "2026-12-17",
+                body: "# A parent's consent\n",
+                summary: "You ask NovaTrail to let your child learn.",
+                summaryLanguage: "en",
+              },
+            ],
+          }),
+        }),
+      )}
+    >
+      <AddLearner
+        held={{
+          current: {
+            ...flow,
+            step,
+            swept: true,
+            draft: { ...flow.draft, pseudonym: "Comet", age: 8 },
+          },
+        }}
+        account={create(AccountSchema, { pinSet: step !== "pin" })}
+        country="US"
+        onPinSet={() => {}}
+        onPinElsewhere={() => {}}
+        onChanged={async () => {}}
+        onClose={() => {}}
+        onWhole={() => {}}
+      />
+    </ApiProvider>
+  );
+}
+
+/** The gist read, in place of its skeleton. */
+async function gistShown() {
+  await vi.waitFor(() => {
+    expect(document.querySelector("section.nt-gist")?.textContent).toContain("NovaTrail");
+  });
+}
+
 const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ["framed", () => <Framed />],
   ["offline", () => <Offline onRetry={() => {}} />],
@@ -982,6 +1051,36 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       <ChooseScreen profiles={[OWNER]} first={false} onChoose={() => {}} onSignOut={() => {}} />
     ),
   ],
+  [
+    "choice of the learner at three children, a teen's waiting for their consent",
+    () => (
+      <ChooseScreen
+        profiles={[OWNER, ...KIDS]}
+        first={false}
+        onChoose={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+      />
+    ),
+  ],
+  [
+    "the grown-ups' PIN over the choice of the learner",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <ChooseScreen
+          profiles={[OWNER, ...KIDS.slice(0, 1)]}
+          first={false}
+          onChoose={() => {}}
+          onAdd={() => {}}
+          onSignOut={() => {}}
+        />
+        <PinSheet why="To add a learner" onRight={() => {}} onClose={() => {}} />
+      </ApiProvider>
+    ),
+  ],
+  ["adding a learner: the PIN at the first child", () => adding("pin")],
+  ["adding a learner: the name", () => adding("name")],
+  ["adding a learner: the owner's mark", () => adding("consent"), () => gistShown()],
   [
     "Home, in the frame of its bar, with a card of each kind",
     () => (

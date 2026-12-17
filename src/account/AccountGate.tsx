@@ -1,17 +1,19 @@
-// The way into the app: the sign-in, the invite code of a user with no account with
-// the legal texts it accepts, the owner's own profile and the choice of the learner, each a
-// screen of its own in the language of the device; the sign-out asks nothing and erases nothing.
-// The app below it opens only once a learner is chosen, so that nothing of it opens before
-// the device has erased what an account other than the one api names left there. The section for
-// adults opens from the choice of the learner and from the bar above the learner's screens, in
-// place of either, while the account is open; a profile it changes, the other tabs hear of by
-// BroadcastChannel, and a change they tell of comes here. The legal pages show at any step, before
-// signing in too, from the sign-in screen and from the section's first page, and their bar goes
-// back to where they were opened from; the section's first page tells of a text's next version
-// and opens its page. So does the license of a module's version,
-// opened from a module's card on Home, in the language of the learner's screens while a learner is
-// chosen, and closed home; and so does the page on the AI tutor, opened from Home too,
-// which opens the page of who runs this copy, whose bar comes back to it.
+// The way into the app: the sign-in, the invite code of a user with no account with the legal
+// texts it accepts, the owner's own profile and the choice of the learner, each a screen of its own
+// in the language of the device; the sign-out asks nothing and erases nothing. On the choice, once
+// the account holds a child, the owner's profile opens with the grown-ups' PIN, as adding a learner
+// does once the PIN is set; adding a learner stands in the choice's place, step by step. The app
+// below it opens only once a learner is chosen, so that nothing of it opens before the device has
+// erased what an account other than the one api names left there. The section for adults opens
+// from the choice of the learner and from the bar above the learner's screens, in place of either,
+// while the account is open; a profile it changes, the other tabs hear of by BroadcastChannel, and
+// a change they tell of comes here. The legal pages show at any step, before signing in too, from
+// the sign-in screen, from the section's first page and from the steps of adding a learner, and
+// their bar goes back to where they were opened from; the section's first page tells of a text's
+// next version and opens its page. So does the license of a module's version, opened from a
+// module's card on Home, in the language of the learner's screens while a learner is chosen, and
+// closed home; and so does the page on the AI tutor, opened from Home too, which opens the page of
+// who runs this copy, whose bar comes back to it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   createContext,
@@ -44,7 +46,7 @@ import { useDeployment, useStorage } from "../boot/Boot.tsx";
 import { Held, Offline, ReadFailed, StorageGone } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LegalPages, legalPage, OPERATOR } from "../legal/LegalPages.tsx";
-import { accountTexts, type Legal, readLegal } from "../legal/texts.ts";
+import { accountTexts, type Legal, PARENT_TEXT, readLegal } from "../legal/texts.ts";
 import { KeyHolderProvider, keyed, useTabHolder } from "../ownkey/OwnKeyContext.tsx";
 import { LicensePages } from "../packages/LicensePage.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -52,9 +54,11 @@ import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
+import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
+import { PinSheet } from "./PinSheet.tsx";
 import { Session } from "./session.ts";
 import { PROFILES_CHANNEL, profileMessage, profileOf } from "./settings.ts";
 
@@ -123,7 +127,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     else void holder.open(owner);
   }, [holder, owner]);
   const [left, setLeft] = useState(false);
-  const { language } = useLanguage();
+  const { language, words } = useLanguage();
   const route = useRoute();
   // Where the legal pages' close goes back to: home, unless the section opened them. Memory alone,
   // as the profile the section chose: after a reload, home.
@@ -133,6 +137,19 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   const inviteDraft = useRef<InviteDraft | undefined>(undefined);
   useEffect(() => {
     if (state.step !== "invite") inviteDraft.current = undefined;
+  }, [state.step]);
+  // "Who is learning?": the grown-ups' PIN it asks over itself — before the owner's profile while
+  // the account holds a child, and before adding a learner once the PIN is set —, and the steps of
+  // adding a learner in its place, held while the whole text of a parent's consent stands in theirs.
+  const [pinFor, setPinFor] = useState<"owner" | "add" | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
+  const addFlow = useRef<AddFlow | undefined>(undefined);
+  useEffect(() => {
+    if (state.step !== "choose") {
+      setPinFor(undefined);
+      setAdding(false);
+      addFlow.current = undefined;
+    }
   }, [state.step]);
   const openLegal = useCallback((back: Route, page: Route = LEGAL) => {
     setLegalBack(back);
@@ -192,8 +209,10 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           onSaved={onSaved}
           onFailed={onFailed}
           // The own key is the owner profile's: the page opens it, with no PIN while the account
-          // has no child.
-          {...(state.step === "choose" ? { onOpenOwner: () => session.choose() } : {})}
+          // has no child, and with none at all while it has: the PIN stands on the choice.
+          {...(state.step === "choose" && !state.account.profiles.some((profile) => !profile.owner)
+            ? { onOpenOwner: () => session.choose() }
+            : {})}
           onEraseAll={async () => {
             const done = await session.eraseEverything();
             if (done === "failed") return "failed";
@@ -248,15 +267,56 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           }
         />
       );
-    case "choose":
+    case "choose": {
+      const { account } = state;
+      const locked = account.profiles.some((profile) => !profile.owner);
+      if (adding) {
+        return (
+          <AddLearner
+            held={addFlow}
+            account={account}
+            country={state.owner.country}
+            onPinSet={() => session.pinWasSet()}
+            onPinElsewhere={() => {
+              session.pinWasSet();
+              setAdding(false);
+              setPinFor("add");
+            }}
+            onChanged={() => session.refresh()}
+            onClose={() => setAdding(false)}
+            onWhole={() => openLegal(HOME, legalPage(PARENT_TEXT))}
+          />
+        );
+      }
       return (
-        <ChooseScreen
-          profiles={[state.owner]}
-          first={state.first}
-          onChoose={() => session.choose()}
-          onSignOut={() => void session.signOut()}
-        />
+        <>
+          <ChooseScreen
+            profiles={account.profiles}
+            first={state.first}
+            onChoose={(profile) => {
+              if (profile.owner && locked) setPinFor("owner");
+              else session.choose(profile.profileId);
+            }}
+            onAdd={() => {
+              if (account.pinSet) setPinFor("add");
+              else setAdding(true);
+            }}
+            onSignOut={() => void session.signOut()}
+          />
+          {pinFor === undefined ? null : (
+            <PinSheet
+              why={words.text(pinFor === "owner" ? "pin.owner" : "pin.add")}
+              onRight={() => {
+                setPinFor(undefined);
+                if (pinFor === "owner") session.choose();
+                else setAdding(true);
+              }}
+              onClose={() => setPinFor(undefined)}
+            />
+          )}
+        </>
       );
+    }
     case "learning":
       // The learner's screens open once the key the owner profile keeps here is in memory: their
       // first request already names its provider.

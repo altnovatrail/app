@@ -178,6 +178,7 @@ export const en = {
   "legal.privacy-policy": "Privacy Policy",
   "legal.terms-of-use": "Terms of Use",
   "legal.storage-consent": "Consent to keeping works on the server",
+  "legal.parent-consent": "A parent’s consent",
   "legal.accessibility": "Accessibility",
   "legal.notices": "Licenses and third-party notices",
   /** The page of the section Who we are of the privacy policy in force, and its button. */
@@ -328,9 +329,81 @@ export const en = {
   "choose.learner": "Learner",
   /** On a profile's card: the look of the card's one button, not a button of its own. */
   "choose.start": "Start",
-  /** Shown but not open until a child's profile comes with a parent's consent. */
+  /** The card that adds a learner, and who it is for. */
   "choose.add": "Add a learner",
-  "choose.add-why": "Comes later: a child's profile waits for a parent's consent",
+  "choose.add-why": "A child or a teen",
+  /** Under the heading while the account holds a child: the owner's profile is behind the PIN. */
+  "choose.intro-locked":
+    "Choose a profile. Yours opens with the PIN while children learn on this device",
+  /** Under the heading at three children, in place of the card that adds one. */
+  "choose.full": "3 of 3 children. To add another, delete a profile in Settings",
+  /** Below a child's name: a teen whose profile waits for their own consent. */
+  "choose.waits": "Waits for their own consent",
+  /** Said of the owner's card, whose lock shows it, while the account holds a child. */
+  "choose.locked": "Opens with the PIN",
+  /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
+  "pin.enter": "Enter your PIN",
+  "pin.owner": "Your profile opens with the grown-ups’ PIN while children learn on this device",
+  "pin.add": "To add a learner",
+  /** A wrong PIN: how many more may be tried before the input closes. */
+  "pin.wrong": plural({
+    one: "Wrong PIN. {count} more try",
+    other: "Wrong PIN. {count} more tries",
+  }),
+  /** Too many wrong PINs: the input opens again at this time. */
+  "pin.locked": "Too many wrong PINs. Try again at {time}",
+  "pin.locked-later": "Too many wrong PINs. Try again later",
+  "pin.checking": "Checking the PIN…",
+  /** The PIN set at the first child: its heading, then the same four digits again. */
+  "pin.set": "Set a PIN for grown-ups",
+  "pin.again": "Enter the PIN again",
+  "pin.set-line":
+    "Children will learn on this device. Your profile, Settings and adding a learner open with this PIN",
+  "pin.differ": "The two PINs differ. Set it again",
+  "pin.setting": "Setting the PIN…",
+  /** The bar of the steps of adding a learner: before the PIN is set, then the step of three. */
+  "add.before-first": "Before the first child",
+  "add.step": "Add a learner · {step} of 3",
+  "add.title": "A new learner",
+  "add.language": "Language",
+  "add.name-hint":
+    "A made-up name, never a real one: it shows on the profile and its work. The language is that of the profile’s screens",
+  "add.age-title": "Age and country",
+  /** Under the heading of the step of the age: the learner's made-up name. */
+  "add.age-lede": "{name} · how old, and where they live",
+  "add.age": "Age",
+  "add.age-choose": "Choose",
+  "add.age-years": plural({ one: "{count} year", other: "{count} years" }),
+  /** The pop-over of the ages, and the line under them. */
+  "add.ages": "Age in years",
+  "add.ages-note": "Years. Only the age category is kept",
+  "add.age-hint":
+    "We keep only the age category, never the age or a date of birth. From the age of digital consent in their country, a teen agrees in their own profile",
+  "add.age-needed": "Choose an age",
+  "add.consent-title": "A parent’s consent",
+  "add.consent-lede": "Read what NovaTrail keeps, and why, before you agree",
+  /** The frame of the gist of the text of a parent's consent, and its caption. */
+  "add.gist": "The gist of the parent’s consent",
+  "add.gist-caption": "The gist",
+  "add.read-whole": "Read the whole text",
+  /** The owner's mark, which gives a parent's consent under the text. */
+  "add.mark": "I am {name}’s parent or legal guardian and I agree",
+  "add.mark-needed": "Tick the box to give your consent",
+  "add.teen-instead":
+    "From the age of digital consent in their country, a teen agrees in their own profile instead",
+  /** No version of the text in force takes the mark yet: a teen's profile is made all the same. */
+  "add.no-mark":
+    "A parent’s consent by your mark is not in force yet. A teen’s profile can be made now, a younger child’s once it is",
+  "add.needs-mark":
+    "{name} is below the age of digital consent in their country: their profile can be made once a parent’s consent by your mark is in force",
+  "add.text-changed": "The text has changed. Read it again before you agree",
+  "add.create": "Create the profile",
+  "add.creating": "Creating the profile…",
+  /** A learner from the age of digital consent of their country: the profile waits for them. */
+  "add.teen-title": "{name} agrees in their profile",
+  "add.teen-line":
+    "At {name}’s age in {country}, a learner decides about their own data. The profile is made; before the first task, {name} reads what NovaTrail keeps and agrees in it",
+  "add.done": "Done",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */

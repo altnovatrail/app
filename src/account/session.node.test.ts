@@ -280,6 +280,43 @@ describe("the session", () => {
     expect(session.snapshot()).toMatchObject({ step: "choose", first: false });
   });
 
+  it("chooses a child's profile, and switches back to the choice with the owner's", async () => {
+    const child = { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" };
+    const { session } = harness({ getAccount: () => account("account-1", [owner(), child]) });
+    session.start();
+    await settled(session, "choose");
+    session.choose("nobody");
+    expect(session.snapshot().step).toBe("choose");
+    session.choose("c1");
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    session.switchLearner();
+    expect(session.snapshot()).toMatchObject({ step: "choose", owner: { profileId: "p1" } });
+  });
+
+  it("takes the PIN set, and reads the account again on the choice with no wait shown", async () => {
+    let profiles = [owner()];
+    const { session, steps } = harness({ getAccount: () => account("account-1", profiles) });
+    session.start();
+    await settled(session, "choose");
+    session.pinWasSet();
+    expect(session.snapshot()).toMatchObject({ step: "choose", account: { pinSet: true } });
+    profiles = [owner(), { profileId: "c1", pseudonym: "Comet" }];
+    steps.length = 0;
+    await session.refresh();
+    expect(steps).not.toContain("loading");
+    const state = session.snapshot();
+    expect(state.step === "choose" && state.account.profiles.map((each) => each.profileId)).toEqual(
+      ["p1", "c1"],
+    );
+    // A learner chosen while the answer is on its way stays chosen; and none is read while one is.
+    const asked = session.refresh();
+    session.choose("c1");
+    await asked;
+    expect(session.snapshot()).toMatchObject({ step: "learning", learner: { profileId: "c1" } });
+    await session.refresh();
+    expect(session.snapshot().step).toBe("learning");
+  });
+
   it("gives each answer of GetAccount away once, to the first screen that takes it", async () => {
     const { session } = harness({});
     expect(session.takeReading()).toBe(false);

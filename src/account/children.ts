@@ -1,0 +1,192 @@
+// The children of an account and the way a child's profile is made (the contract), with no DOM:
+// the children among the three — api counts the consents with no profile too, which the steps of
+// adding a learner take back, so that only three children's profiles leave no way to add one;
+// the grown-ups' PIN, set at the first child and checked by api, whose counter is api's alone; and
+// the two steps of a child's profile — the consent with the owner's mark under `parent-consent`,
+// then the profile by it —, which only api decides the category of. The mark is offered only under
+// a version of the text written for it: an earlier one asks for a signed form, and a consent by the
+// mark under it would stand on terms never met; a teen's own consent needs no mark at all.
+import {
+  type Account,
+  ConsentNeed,
+  type Profile,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import type { Api } from "../api/client.ts";
+import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
+
+/** The children an account holds at most: their profiles and the consents with no profile. */
+export const CHILDREN_MAX = 3;
+
+/** The first version of `parent-consent` written for the owner's mark, as api's own bound. */
+export const MARKED_FROM = 2;
+
+/** The digits of the grown-ups' PIN that the screens take. */
+export const PIN_LENGTH = 4;
+
+/** The children's profiles of an account, in the order api lists them. */
+export function childrenOf(account: Account): Profile[] {
+  return account.profiles.filter((profile) => !profile.owner);
+}
+
+/**
+ * Whether the account has three children's profiles. A consent with no profile holds a place on
+ * api too, but the steps of adding a learner take it back first: it closes no way to add one.
+ */
+export function childrenFull(profiles: readonly Profile[]): boolean {
+  return profiles.filter((profile) => !profile.owner).length >= CHILDREN_MAX;
+}
+
+/** Whether a learner's profile waits for their own consent before their first work. */
+export function waitsForOwn(profile: Profile): boolean {
+  return profile.consent?.need === ConsentNeed.OWN;
+}
+
+/** Whether the current version of `parent-consent` takes the owner's mark: none, or an older, does not. */
+export function markOffered(text: LegalText | undefined): boolean {
+  return text !== undefined && text.version >= MARKED_FROM;
+}
+
+/** What came of a PIN set or checked. */
+export type PinResult =
+  /** Set, or the PIN matches. */
+  | { readonly kind: "right" }
+  /** A wrong PIN: how many are left before the input closes. */
+  | { readonly kind: "wrong"; readonly left: number }
+  /** The input is closed, until this time when api names one. */
+  | { readonly kind: "locked"; readonly until: Date | undefined }
+  /** `SetPin` found a PIN set already, on another device: it is checked instead. */
+  | { readonly kind: "set-already" }
+  | { readonly kind: "failed"; readonly failure: Failure };
+
+/** `SetPin`, at the first child. */
+export async function setPin(api: Api, pin: string, key: string): Promise<PinResult> {
+  try {
+    await api.account.setPin({ pin, idempotencyKey: key });
+    return { kind: "right" };
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.PIN_ALREADY_SET)) return { kind: "set-already" };
+    return { kind: "failed", failure };
+  }
+}
+
+/** `VerifyPin`: a wrong PIN counts on api, and its answer says how many are left. */
+export async function verifyPin(api: Api, pin: string, key: string): Promise<PinResult> {
+  try {
+    const { check } = await api.account.verifyPin({ pin, idempotencyKey: key });
+    if (check === undefined) return { kind: "failed", failure: { kind: "invalid" } };
+    if (check.matches) return { kind: "right" };
+    if (check.attemptsLeft <= 0) {
+      return { kind: "locked", until: check.lockedUntil && timestampDate(check.lockedUntil) };
+    }
+    return { kind: "wrong", left: check.attemptsLeft };
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.PIN_LOCKED)) {
+      const data = failure.kind === "refused" ? failure.data : undefined;
+      return {
+        kind: "locked",
+        until: data?.case === "lockedUntil" ? timestampDate(data.value) : undefined,
+      };
+    }
+    return { kind: "failed", failure };
+  }
+}
+
+/** What the owner gave of a new child, step by step. */
+export interface ChildDraft {
+  readonly pseudonym: string;
+  readonly avatar: string | undefined;
+  readonly language: string;
+  readonly age: number | undefined;
+  readonly country: string;
+}
+
+/** What is sent with the consent: the age, the country, and the mark under a version of the text. */
+export interface ConsentAsked {
+  readonly age: number;
+  readonly country: string;
+  /** The current version of `parent-consent`, sent whenever it has one. */
+  readonly text: Pick<LegalText, "id" | "version"> | undefined;
+  readonly marked: boolean;
+}
+
+/** What came of the two steps of a child's profile. */
+export type ChildResult =
+  /** Made: the profile, or none when a repeat found it made already. */
+  | { readonly kind: "made"; readonly profile: Profile | undefined }
+  /** The account has its three children already. */
+  | { readonly kind: "too-many" }
+  | { readonly kind: "country-not-accepted" }
+  /** The version of the text shown is no longer current, or takes no mark. */
+  | { readonly kind: "text-not-current" }
+  /** The child needs a parent's consent, which no mark gave: none is in force to give it by. */
+  | { readonly kind: "needs-mark" }
+  | { readonly kind: "failed"; readonly failure: Failure };
+
+/**
+ * `RequestChildConsent`, then `CreateChildProfile` right after it. The key is the press's: a press
+ * again with the same draft repeats it, and api gives the same consent. `consented` hears of the
+ * consent once it is recorded, so that a flow closed before its profile takes it back.
+ */
+export async function makeChild(
+  api: Api,
+  draft: ChildDraft,
+  asked: ConsentAsked,
+  key: string,
+  consented: (consentId: string) => void,
+): Promise<ChildResult> {
+  let consentId: string;
+  try {
+    const { consent } = await api.account.requestChildConsent({
+      idempotencyKey: key,
+      ageYears: asked.age,
+      country: asked.country,
+      ...(asked.text === undefined
+        ? {}
+        : { parentConsentText: { id: asked.text.id, version: asked.text.version } }),
+      parentStated: asked.marked,
+    });
+    if (consent === undefined) return { kind: "failed", failure: { kind: "invalid" } };
+    consentId = consent.consentId;
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.TOO_MANY_CONSENTS)) return { kind: "too-many" };
+    if (refusedWith(failure, Cause.COUNTRY_NOT_ACCEPTED)) return { kind: "country-not-accepted" };
+    if (refusedWith(failure, Cause.TEXT_NOT_CURRENT)) return { kind: "text-not-current" };
+    // With no mark the request is malformed only where the category needs a parent's consent.
+    if (failure.kind === "invalid" && !asked.marked) return { kind: "needs-mark" };
+    return { kind: "failed", failure };
+  }
+  consented(consentId);
+  try {
+    // An avatar left unchosen is no field: the profile shows the set's own.
+    const { profile } = await api.account.createChildProfile({
+      consentId,
+      settings: {
+        pseudonym: draft.pseudonym,
+        interfaceLanguage: draft.language,
+        ...(draft.avatar === undefined ? {} : { avatar: draft.avatar }),
+      },
+    });
+    return { kind: "made", profile };
+  } catch (reason) {
+    const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.ALREADY_EXISTS)) return { kind: "made", profile: undefined };
+    return { kind: "failed", failure };
+  }
+}
+
+/**
+ * `CancelChildConsent` of each consent with no profile: a flow that failed between the two steps,
+ * or was closed, frees its place. One taken back already is so; a failure leaves it, and the
+ * count shows it.
+ */
+export async function takeBack(api: Api, consentIds: readonly string[]): Promise<void> {
+  for (const consentId of consentIds) {
+    await api.account.cancelChildConsent({ consentId }).catch(() => {});
+  }
+}

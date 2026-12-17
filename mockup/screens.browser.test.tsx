@@ -4,7 +4,9 @@
 // to the mockup yet: its differences are reported in mockup/out/ and not held. Without it, every
 // difference but those a region's `differs` names fails the test.
 import {
+  AccountSchema,
   AccountService,
+  ConsentNeed,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -46,9 +48,11 @@ import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
 import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
+import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
+import { PinSheet } from "../src/account/PinSheet.tsx";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
 import "@altnovatrail/skill-map/week";
@@ -778,6 +782,277 @@ const OWNER: readonly Region[] = [
 /** Why the avatars stand lower: 12 below their button, and the phone's sheet with its ×. */
 const AVATARS_HUNG = "the pop-over 12 below its button, the phone's sheet with its ×";
 
+/** The summary of version 2 of parent-consent, as the mockup's gist has it word for word. */
+const PARENT_GIST =
+  "You ask NovaTrail to let your child learn. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, the age category and country, the profile's settings, the tutor's goal you may set and what your child has done — never a name, birth date or photo — in the US. The work stays on the device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. An AI letter from counts, not work, may err; you both read it. Data goes to our providers alone, but by law or to save a life. Your child is told the tutor is an AI, that you see their progress, and where to find help. You consent by your mark below; we keep it and the text version. It verifies nobody, so only the operator's family's children learn. You may deactivate the profile: data kept, no learning, deleted 12 months on unless returned. Name no child in email. Withdrawing, in one step, deletes the profile; the consent record stays 5 years, a problem report a year.";
+
+/** api for the steps of adding a learner: version 2 of parent-consent in force, and nothing else. */
+const CHILDREN_API = routedApi((router) =>
+  router.service(LegalService, {
+    getLegalTexts: () => ({
+      texts: [
+        create(LegalTextSchema, {
+          id: "parent-consent",
+          version: 2,
+          inForceSince: "2026-12-17",
+          body: "# A parent's consent\n",
+          summary: PARENT_GIST,
+          summaryLanguage: "en",
+        }),
+      ],
+    }),
+  }),
+);
+
+/** The mockup's children, synthetic: Comet, Juniper, and Pebble, whose profile waits for them. */
+const KIDS = [
+  create(ProfileSchema, { profileId: "c1", pseudonym: "Comet", avatar: "rocket" }),
+  create(ProfileSchema, { profileId: "c2", pseudonym: "Juniper", avatar: "leaf" }),
+  create(ProfileSchema, {
+    profileId: "c3",
+    pseudonym: "Pebble",
+    avatar: "star",
+    consent: { need: ConsentNeed.OWN },
+  }),
+];
+
+/** "Who's learning?" with the owner and the first `kids` of the mockup's children. */
+function whoWith(kids: number) {
+  return () =>
+    inLanguage(
+      <ChooseScreen
+        profiles={[
+          create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Sam", avatar: "wave" }),
+          ...KIDS.slice(0, kids),
+        ]}
+        first={false}
+        onChoose={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+      />,
+    );
+}
+
+/** The grown-ups' PIN over "Who's learning?" with Comet, opened for the owner's profile or adding. */
+function whoPin(why: string) {
+  return () => (
+    <>
+      {whoWith(1)()}
+      {inLanguage(
+        <ApiProvider value={CHILDREN_API}>
+          <PinSheet why={why} onRight={() => {}} onClose={() => {}} />
+        </ApiProvider>,
+      )}
+    </>
+  );
+}
+
+/** The steps of adding a learner, from the flow given: the first at the PIN, or past it. */
+function adding(flow?: Partial<AddFlow>, pinSet = true) {
+  return () => {
+    const held = {
+      current:
+        flow === undefined
+          ? undefined
+          : {
+              ...newFlow(true, "US", "en"),
+              swept: true,
+              ...flow,
+              draft: { ...newFlow(true, "US", "en").draft, ...flow.draft },
+            },
+    };
+    return inLanguage(
+      <ApiProvider value={CHILDREN_API}>
+        <AddLearner
+          held={held}
+          account={create(AccountSchema, { pinSet })}
+          country="US"
+          onPinSet={() => {}}
+          onPinElsewhere={() => {}}
+          onChanged={async () => {}}
+          onClose={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+    );
+  };
+}
+
+/** Comet named, with the mockup's avatar, past step 1. */
+const COMET = {
+  pseudonym: "Comet",
+  avatar: "rocket",
+  language: "en",
+  age: undefined,
+  country: "US",
+};
+
+/** The card of the steps and its bar, on every step. */
+function addCard(step: string): Region[] {
+  return [
+    {
+      name: "the card",
+      mockup: { css: ".ph-owncol" },
+      app: { css: ".nt-profiles-top ~ .nt-column" },
+    },
+    {
+      name: "the step",
+      mockup: { text: step },
+      app: { text: step },
+      followsText: "centre",
+    },
+    {
+      name: "Close",
+      mockup: { css: '.ph-owncol header button[aria-label="Close"]' },
+      app: { css: ".nt-add-bar button.nt-icon-only" },
+    },
+  ];
+}
+
+/** The heading of a step. */
+function addHeading(mockup: string, app = mockup): Region {
+  return {
+    name: "the heading",
+    mockup: { text: mockup },
+    app: { role: "heading", name: app },
+    followsText: "centre",
+  };
+}
+
+/** The keypad of the PIN set at the first child. */
+const ADD_KEYS: readonly Region[] = [
+  { name: "the key 1", mockup: { role: "button", name: "1" }, app: { role: "button", name: "1" } },
+  {
+    name: "the delete key",
+    mockup: { role: "button", name: "Delete" },
+    app: { role: "button", name: "Delete" },
+  },
+];
+
+/** The device the mockup names where app says "this device". */
+function deviceName(device: Device): string {
+  return device === "phone" ? "phone" : "iPad";
+}
+
+/**
+ * Why the cards stand lower on a phone: the mockup's row has a fixed top, under which its line in
+ * two lines fits; app's row follows the line.
+ */
+const ROW_FOLLOWS = "the row of cards follows the line above it, which takes two lines on a phone";
+
+/** "Who's learning?" with children: its heading, its line, the owner's card and its lock. */
+function whoChildren(device: Device, mockup: string, app: string): Region[] {
+  const row: Partial<Region> =
+    device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {};
+  return [
+    {
+      name: "the heading",
+      mockup: { text: "Who’s learning?" },
+      app: { role: "heading", name: "Who is learning?" },
+      followsText: "centre",
+    },
+    {
+      name: "the line under the heading",
+      mockup: { text: mockup },
+      app: { text: app },
+      followsText: "centre",
+      differs: {
+        what: ["x", "y", "width", "height"],
+        by: `${SHIFTED}; "this device" for the mockup's device; the lead's own line height`,
+      },
+    },
+    {
+      name: "the owner's profile",
+      mockup: { css: ".ph-prow > button.pf:first-of-type" },
+      app: { css: ".nt-learners > li:first-child" },
+      ...row,
+    },
+    {
+      name: "the lock on the owner's avatar",
+      mockup: {
+        css: '.ph-prow > button.pf:first-of-type .ph-pav > span[style*="border-radius: 19px"]',
+      },
+      app: { css: ".nt-learner-lock" },
+      ...row,
+    },
+    {
+      name: "Comet's profile",
+      mockup: { css: ".ph-prow > button.pf:nth-of-type(2)" },
+      app: { css: ".nt-learners > li:nth-child(2)" },
+      ...row,
+    },
+  ];
+}
+
+/** Why the PIN's card stands elsewhere: the mockup's has the way to a forgotten PIN at its foot. */
+const NO_FORGOT =
+  "no way to a forgotten PIN yet: it comes with the fresh sign-in, the epic's task of the child's mode";
+
+/**
+ * Why the colours of the PIN's card differ: its white is 0.96 over what holds it in the DOM — the
+ * mockup's sky, app's page under the top layer —, and the mockup's heading and line inherit the
+ * sky's white text.
+ */
+const SHEET_OVER =
+  "the card's white over its DOM parent: the mockup's sky, app's page under the top layer";
+
+/** The PIN's card over "Who's learning?". */
+function pinCard(mockup: string, app: string): Region[] {
+  const lower = { what: ["y", "background", "colour"] as const, by: `${NO_FORGOT}; ${SHEET_OVER}` };
+  return [
+    {
+      name: "the PIN's card",
+      mockup: { css: ".ph-sheetx" },
+      app: { css: "dialog.nt-pin-sheet" },
+      differs: {
+        what: ["y", "height", "background", "colour", "font-size"],
+        by: `${NO_FORGOT}; ${SHEET_OVER}`,
+      },
+    },
+    {
+      name: "the heading",
+      mockup: { text: "Enter your PIN" },
+      app: { role: "heading", name: "Enter your PIN" },
+      followsText: "centre",
+      differs: lower,
+    },
+    {
+      name: "what it opens",
+      mockup: { text: mockup },
+      app: { text: app },
+      followsText: "centre",
+      differs: {
+        what: ["x", "y", "width", "height", "background", "colour"],
+        by: `${SHIFTED}; "this device"; ${NO_FORGOT}; ${SHEET_OVER}`,
+      },
+    },
+    {
+      name: "the key 1",
+      mockup: { role: "button", name: "1" },
+      app: { role: "button", name: "1" },
+      differs: lower,
+    },
+  ];
+}
+
+/** What the PIN opens over the owner's card, in app's words. */
+const PIN_OWNER = "Your profile opens with the grown-ups’ PIN while children learn on this device";
+
+/** The line under the heading while the account holds a child, in app's words. */
+const WHO_LOCKED = "Choose a profile. Yours opens with the PIN while children learn on this device";
+
+/** "Add a learner" on "Who's learning?". */
+function addCardOn(device: Device): Region[] {
+  return [
+    {
+      name: "Add a learner",
+      mockup: { css: "button.ph-addp" },
+      app: { css: ".nt-learner-add" },
+      ...(device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {}),
+    },
+  ];
+}
+
 /**
  * The policy and the terms in force, synthetic, and the policy's next version, as api gives them;
  * and a fifth of today's tutor time used, renewing tomorrow at 08:00, as the mockup's ring has it.
@@ -1155,6 +1430,7 @@ const WAY_IN: readonly Compared[] = [
           ]}
           first={false}
           onChoose={() => {}}
+          onAdd={() => {}}
           onSignOut={() => {}}
         />,
       ),
@@ -1188,6 +1464,218 @@ const WAY_IN: readonly Compared[] = [
       },
     ],
   },
+  {
+    state: "add-pin",
+    draw: adding(undefined, false),
+    regions: [
+      ...addCard("Before the first child"),
+      addHeading("Set a PIN for grown-ups"),
+      ...ADD_KEYS,
+    ],
+  },
+  {
+    state: "add-pin-again",
+    draw: adding(undefined, false),
+    settle: async () => {
+      for (const digit of "1234") {
+        await userEvent.click(screen.getByRole("button", { name: digit }));
+      }
+      await screen.findByRole("heading", { name: "Enter the PIN again" });
+    },
+    regions: [
+      ...addCard("Before the first child"),
+      addHeading("Enter the PIN again"),
+      {
+        name: "Back",
+        mockup: { css: ".ph-owncol header > button:first-child" },
+        app: { css: ".nt-add-bar > button.nt-back" },
+      },
+      ...ADD_KEYS,
+    ],
+  },
+  {
+    state: "add-name",
+    draw: adding(),
+    regions: [
+      ...addCard("Add a learner · 1 of 3"),
+      addHeading("A new learner"),
+      {
+        name: "the avatar",
+        mockup: { css: ".ph-owncol > span" },
+        app: { css: ".nt-avatar-profile" },
+      },
+      {
+        name: "the fields",
+        mockup: { css: ".ph-owncol > div:has(label)" },
+        app: { css: ".nt-rows" },
+      },
+      {
+        name: "Continue",
+        mockup: { role: "button", name: "Continue" },
+        app: { role: "button", name: "Continue" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "add-avatars",
+    draw: adding(),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Choose an avatar" })),
+    regions: [
+      ...addCard("Add a learner · 1 of 3"),
+      {
+        name: "the avatars",
+        mockup: { role: "radiogroup", name: "Avatar" },
+        app: { role: "dialog", name: "Choose an avatar" },
+        differs: { what: ["y", "height"], by: AVATARS_HUNG },
+      },
+    ],
+  },
+  {
+    state: "add-age",
+    draw: adding({ step: "age", draft: COMET }),
+    regions: [
+      ...addCard("Add a learner · 2 of 3"),
+      addHeading("Age and country"),
+      {
+        name: "the fields",
+        mockup: { css: ".ph-owncol > div:has(button[aria-expanded])" },
+        app: { css: ".nt-rows" },
+      },
+      {
+        name: "Continue",
+        mockup: { role: "button", name: "Continue" },
+        app: { role: "button", name: "Continue" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "add-ages",
+    draw: adding({ step: "age", draft: COMET }),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Age Choose" })),
+    regions: [
+      ...addCard("Add a learner · 2 of 3"),
+      {
+        name: "the ages",
+        mockup: { role: "listbox", name: "Age in years" },
+        app: { role: "dialog", name: "Age in years" },
+        differs: { what: ["x", "y", "height"], by: AVATARS_HUNG },
+      },
+    ],
+  },
+  {
+    state: "add-consent",
+    draw: adding({ step: "consent", draft: { ...COMET, age: 8 } }),
+    settle: () => screen.findByText(PARENT_GIST),
+    regions: [
+      ...addCard("Add a learner · 3 of 3"),
+      addHeading("A parent’s consent"),
+      {
+        name: "the gist",
+        mockup: { role: "region", name: "The gist of the parent’s consent" },
+        app: { role: "region", name: "The gist of the parent’s consent" },
+      },
+      {
+        name: "the owner's mark",
+        mockup: { role: "checkbox", name: "I am Comet’s parent or legal guardian and I agree" },
+        app: { css: ".nt-add-mark" },
+      },
+      {
+        name: "Create the profile",
+        mockup: { role: "button", name: "Create the profile" },
+        app: { role: "button", name: "Create the profile" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  {
+    state: "add-consent-ticked",
+    draw: adding({ step: "consent", draft: { ...COMET, age: 8 }, mark: true }),
+    settle: () => screen.findByText(PARENT_GIST),
+    regions: [
+      ...addCard("Add a learner · 3 of 3"),
+      {
+        name: "Create the profile",
+        mockup: { role: "button", name: "Create the profile" },
+        app: { role: "button", name: "Create the profile" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  ...DEVICES.flatMap((device): Compared[] => {
+    const locked = `Choose a profile. Yours opens with the PIN while children learn on this ${deviceName(device)}.`;
+    return [
+      {
+        state: "who-1",
+        devices: [device],
+        draw: whoWith(1),
+        regions: [...whoChildren(device, locked, WHO_LOCKED), ...addCardOn(device)],
+      },
+      {
+        state: "who-pin",
+        devices: [device],
+        draw: whoPin(PIN_OWNER),
+        regions: pinCard(
+          `Your profile opens with the grown-ups’ PIN while children learn on this ${deviceName(device)}.`,
+          PIN_OWNER,
+        ),
+      },
+      {
+        state: "who-2",
+        devices: [device],
+        draw: whoWith(2),
+        regions: [...whoChildren(device, locked, WHO_LOCKED), ...addCardOn(device)],
+      },
+    ];
+  }),
+  {
+    state: "who-add-pin",
+    draw: whoPin("To add a learner"),
+    regions: pinCard("To add a learner.", "To add a learner"),
+  },
+  {
+    state: "add-teen",
+    draw: adding({
+      step: "teen",
+      teen: { pseudonym: "Pebble", avatar: "star", country: "US" },
+    }),
+    regions: [
+      ...addCard("Add a learner"),
+      addHeading("Pebble agrees in their profile"),
+      {
+        name: "the avatar",
+        mockup: { css: ".ph-owncol > span" },
+        app: { css: ".nt-avatar-profile" },
+      },
+      {
+        name: "Done",
+        mockup: { role: "button", name: "Done" },
+        app: { role: "button", name: "Done" },
+        differs: { what: ["y"], by: SHIFTED },
+      },
+    ],
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "who-3",
+      devices: [device],
+      draw: whoWith(3),
+      regions: [
+        ...whoChildren(
+          device,
+          "3 of 3 children. To add another, delete a profile in Settings.",
+          "3 of 3 children. To add another, delete a profile in Settings",
+        ),
+        {
+          name: "Pebble's profile",
+          mockup: { css: ".ph-prow > button.pf:nth-of-type(4)" },
+          app: { css: ".nt-learners > li:nth-child(4)" },
+          ...(device === "phone" ? { differs: { what: ["y"], by: ROW_FOLLOWS } } : {}),
+        },
+      ],
+    }),
+  ),
 ];
 
 /** The counts of a module's skills: the five states, then the marks. */

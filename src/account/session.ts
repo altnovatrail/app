@@ -343,11 +343,49 @@ export class Session {
     return "done";
   }
 
-  /** The learner chosen: the owner's profile, with no PIN while the account has no child. */
-  choose(): void {
+  /**
+   * The learner chosen, by the ID of a profile of the account: the owner's when none is named. The
+   * screen asks the PIN before the owner's profile while the account holds a child.
+   */
+  choose(profileId?: string): void {
     if (this.state.step !== "choose") return;
+    const { account, owner } = this.state;
+    const learner =
+      profileId === undefined
+        ? owner
+        : account.profiles.find((profile) => profile.profileId === profileId);
+    if (learner === undefined) return;
     this.fresh = undefined;
-    this.set({ step: "learning", account: this.state.account, learner: this.state.owner });
+    this.set({ step: "learning", account, learner });
+  }
+
+  /** The grown-ups' PIN set, by this tab or on another device: the account has one now. */
+  pinWasSet(): void {
+    const state = this.state;
+    if (state.step !== "choose" || state.account.pinSet) return;
+    this.set({ ...state, account: { ...state.account, pinSet: true } });
+  }
+
+  /**
+   * `GetAccount` again on the choice of the learner, with no wait shown: a child's profile made, or
+   * a consent taken back. Its answer is the choice's alone: a learner chosen meanwhile stays
+   * chosen, and a failure, or an answer of another account, leaves the choice as it stands for the
+   * next start to read.
+   */
+  async refresh(): Promise<void> {
+    if (this.state.step !== "choose") return;
+    const run = this.run;
+    const before = this.state.account.accountId;
+    let account: Account | undefined;
+    try {
+      account = (await this.options.api.account.getAccount({})).account;
+    } catch {
+      return;
+    }
+    const owner = account?.profiles.find((profile) => profile.owner);
+    if (account === undefined || owner === undefined || account.accountId !== before) return;
+    if (run !== this.run || this.state.step !== "choose") return;
+    this.set({ ...this.state, account, owner });
   }
 
   /**
@@ -388,7 +426,8 @@ export class Session {
   switchLearner(): void {
     if (this.state.step !== "learning") return;
     const { account, learner } = this.state;
-    this.set({ step: "choose", account, owner: learner, first: false });
+    const owner = account.profiles.find((profile) => profile.owner) ?? learner;
+    this.set({ step: "choose", account, owner, first: false });
   }
 
   /**
