@@ -269,7 +269,7 @@ export function seedOf(text: string): string {
 
 /**
  * The IDs the widget's state says are chosen, if it says so: `chosen`, a list of IDs, as cards
- * report the cards chosen, or one ID, as line reports the thing of Pip's box chosen, null when none —
+ * report the cards chosen, or one ID, as line reports the thing among the options chosen, null when none —
  * a number by its digits, as expr, sums and balance report a number card of the box chosen; else,
  * where it names none, `option`, the one ID of the option tapped, as cells reports a piece of a
  * task's options.
@@ -403,19 +403,19 @@ function letterOf(options: readonly unknown[], at: number): string {
 /**
  * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
  * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
- * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing of Pip's
- * box of solids, what its cell writes — a side's label, else the scene's caption of the side, else
- * the side; a card's number; a picture's one-letter ID in capitals —; of a card of Pip's box of a
+ * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing among the
+ * options of solids, what its cell writes — a side's label, else the scene's caption of the side, else
+ * the side; a card's number; a picture's one-letter ID in capitals —; of a card among the options of a
  * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
- * of a thing of Pip's box of a line, a number card's number, dots too, as "12" of "n12", else the
+ * of a thing among the options of a line, a number card's number, dots too, as "12" of "n12", else the
  * words of "It cannot be told", else a picture's name; of a way of the panel under a line of gears,
  * as a riddle of gears keeps its guess, the interface's words of the way, as the widget labels it;
- * of a thing of Pip's box of a code key, a word by its text, as "SUN", and a strip by the letter
+ * of a thing among the options of a code key, a word by its text, as "SUN", and a strip by the letter
  * of its place, from A, as a task writes its options "a" to "e" from the left: the panel writes no
  * letter beside a strip, so an ID's own letter could name another strip than the one the child sees;
  * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
  * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
- * name —, else its ID, its hyphens spaces; of an item of Pip's box of logic, what its cell writes —
+ * name —, else its ID, its hyphens spaces; of an item among the options of logic, what its cell writes —
  * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
  * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
  * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the

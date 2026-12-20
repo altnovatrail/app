@@ -305,9 +305,9 @@ function lessonEnd() {
 
 /**
  * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
- * that its cards did not load, and Pip, "my pick" and "Call a grown-up" are still to come (Д65).
+ * that its cards did not load, and the children's tutor, "my pick" and "Call a grown-up" are still to come (Д65).
  */
-const SIGNS_UNTIL = "the lesson by stages without its widget and Pip (Д65)";
+const SIGNS_UNTIL = "the lesson by stages without its widget and the children's tutor (Д65)";
 
 const MARKER_UNTIL =
   "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
@@ -2139,7 +2139,7 @@ const ACCENT_TEXT = [{ property: "colour", mockup: "#0071e3", app: "#0066cc" }] 
 
 /** The tutor's panel: 344 at the right of the iPad, a sheet over the lower half of the phone. */
 const PANEL: Region = {
-  name: "the tutor's panel",
+  name: "Thetutor's panel",
   mockup: { css: ".ph-tutor" },
   app: { css: "aside.nt-tutor-panel" },
   differs: { what: ["font-size"], by: NO_TEXT },
@@ -7126,7 +7126,7 @@ const MODULE_TASKS: readonly Compared[] = [
           ? differing(
               region,
               ["x", "y"],
-              "the choice of Home's tile, whose lines above the skills stand farther apart than the mockup draws them at the pill",
+              "Thechoice of Home's tile, whose lines above the skills stand farther apart than the mockup draws them at the pill",
             )
           : region,
       ),

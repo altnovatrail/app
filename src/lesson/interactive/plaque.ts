@@ -73,7 +73,7 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
 }
 
 /**
- * Scrolls the sheet so that the widget's panel, where its taps and Pip's box are, ends a gap above
+ * Scrolls the sheet so that the widget's panel, where its taps and the row of options are, ends a gap above
  * a plaque in the middle that covers its foot — as on a phone, where a verdict grows the plaque over
  * a line of copies —, or, with the plaque beside the column, above the foot of the sheet's viewport
  * — as on an iPad, where a step's panel taller than the room under the paper would keep the line
