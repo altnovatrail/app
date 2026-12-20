@@ -29,6 +29,7 @@ import { type AttemptOrigin, attemptGoalOf, goalSign, noteOrigin } from "../next
 import { useEngine } from "../next/useEngine.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { canvasManifest } from "../packages/views.ts";
 import type { Device } from "../storage/device.ts";
 import { attemptOver, type Profile } from "../storage/profile.ts";
 import { SkillPill } from "../subjects/SkillPick.tsx";
@@ -142,6 +143,11 @@ export function ModuleSheet({
   // The package's files, for the pictures of the techniques a hint shows: one function for the
   // package, so that a picture is not read again on every drawing.
   const media = useMemo(() => files.media(opened.digest), [files, opened.digest]);
+  // A widget on the sheet lays its own words in the language of the manifest canvas is given.
+  const sheetManifest = useMemo(
+    () => canvasManifest(manifest, opened.textLanguage),
+    [manifest, opened.textLanguage],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
@@ -378,6 +384,7 @@ export function ModuleSheet({
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
         language: opened.textLanguage,
+        ...(sheetManifest === undefined ? {} : { manifest: sheetManifest }),
         catalog: opened.catalog,
         media,
         statementWidth: opened.statementWidth,

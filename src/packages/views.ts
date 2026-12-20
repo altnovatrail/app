@@ -411,3 +411,16 @@ export function textsManifest(
     ? view
     : { ...view, languages: { ...view.languages, explanation: language } };
 }
+
+/**
+ * The manifest a sheet of canvas is given, its text language where its explanation language is, or
+ * none: canvas reads the newest version of the format alone and refuses a manifest of another,
+ * which this build still opens.
+ */
+export function canvasManifest(
+  view: open.Manifest | undefined,
+  textLanguage?: string,
+): open.Manifest | undefined {
+  if (view === undefined || view.module_format_version !== FORMATS.at(-1)) return undefined;
+  return textsManifest({ view, ...(textLanguage === undefined ? {} : { textLanguage }) });
+}

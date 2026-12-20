@@ -285,6 +285,11 @@ export interface ModuleSide {
    * language every request on its attempt names.
    */
   readonly language: string | undefined;
+  /**
+   * The module's manifest as canvas reads it, its text language where its explanation language
+   * is: a widget on the sheet lays its own words in it.
+   */
+  readonly manifest?: open.Manifest | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
   /** The files of its package: the pictures of the techniques a hint shows. */
@@ -1821,6 +1826,7 @@ export function Solve({
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
+            {...(module?.manifest === undefined ? {} : { manifest: module.manifest })}
             {...(module?.widget === undefined ? {} : widgetProps(module.widget))}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}

@@ -90,7 +90,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.6",
+  module_format_version: "0.10",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -162,6 +162,8 @@ interface Setup {
   readonly wordsHeld?: Promise<void>;
   /** The language of the interface: English. */
   readonly language?: Language;
+  /** The language api names the task's open view in; none, as an api before the text language. */
+  readonly textLanguage?: string;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
@@ -235,7 +237,11 @@ async function renderSheet(setup: Setup = {}) {
         attempt: {
           start: {
             attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.6" },
+            task: {
+              json: encode(task),
+              moduleFormatVersion: "0.10",
+              ...(setup.textLanguage === undefined ? {} : { textLanguage: setup.textLanguage }),
+            },
             packageDigest: D1,
             answerOptions: [...(setup.options ?? (task === CHOICE ? MONTHS : []))],
           },
@@ -348,18 +354,18 @@ async function renderSheet(setup: Setup = {}) {
       }),
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.6" } }),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.10" } }),
       getSolvingSteps: () => ({}),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.6",
+          moduleFormatVersion: "0.10",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.6" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.10" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });
@@ -642,6 +648,12 @@ it("draws a module's picture in the middle across, under its text at the left", 
   expect(Math.abs(left - (drawn.width - 1 - right))).toBeLessThanOrEqual(1);
 });
 
+it("gives the sheet the manifest in the task's text language, which a widget's words follow", async () => {
+  await renderSheet({ task: COUNT, textLanguage: "ru" });
+  await expect.poll(() => sheet().manifest?.languages.explanation).toBe("ru");
+  expect(sheet().manifest?.id).toBe(MODULE);
+});
+
 it("sends an option tapped at once as the answer, with no work, and draws what it came to", async () => {
   const { submitted } = await renderSheet({
     task: COUNT,
@@ -668,6 +680,8 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
   // A module's task names the language of its texts on the sheet, not that of the words on paper.
   expect(sent?.textLanguage).toBe("en");
   expect(sent?.wordsLanguage).toBe("");
+  // The sheet has the module's manifest, whose explanation language is the task's text language.
+  expect(sheet().manifest).toMatchObject({ id: MODULE, languages: { explanation: "en" } });
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(screen.getByText("You chose 12")).toBeVisible();
   expect(sheet().chosen).toBe(0);

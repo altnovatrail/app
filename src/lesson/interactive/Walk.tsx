@@ -40,6 +40,7 @@ import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
+import { canvasManifest } from "../../packages/views.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -1046,6 +1047,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               lang={screenLanguage}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
+              // The manifest, its text language where its explanation language is, before the widget:
+              // its init tells the widget the language of its own words.
+              manifest={canvasManifest(manifest)}
               // Each of the widget's properties is always given: one left out goes to undefined,
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.

@@ -15,6 +15,7 @@ import {
   PackageService,
   PackageStatus,
 } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
@@ -28,7 +29,7 @@ import { DAY, memoryDevice } from "../test/device.ts";
 import { checkPackages, keptDigests, LATER_MS, PackageChecks, type Timer } from "./checks.ts";
 import { DeviceFiles, FileError, fileUrl, isDigest } from "./files.ts";
 import { readLicense } from "./license.ts";
-import { FORMATS, OpenViews } from "./views.ts";
+import { canvasManifest, FORMATS, OpenViews } from "./views.ts";
 
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
@@ -566,6 +567,25 @@ describe("OpenViews and what the cache keeps", () => {
     views.timeoutMs = 20;
     const error = await views.get(D2, "manifest").catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "offline" });
+  });
+});
+
+describe("canvasManifest", () => {
+  const view = (version: string) =>
+    ({
+      module_format_version: version,
+      id: "probe",
+      languages: { explanation: "en" },
+    }) as unknown as open.Manifest;
+
+  it("gives canvas a manifest of the newest format, in the text language, and none of an older one", () => {
+    const newest = view(FORMATS.at(-1) ?? "");
+    expect(canvasManifest(newest)).toBe(newest);
+    expect(canvasManifest(newest, "en")).toBe(newest);
+    expect(canvasManifest(newest, "ru")?.languages.explanation).toBe("ru");
+    expect(newest.languages.explanation).toBe("en");
+    expect(canvasManifest(view(FORMATS.at(-2) ?? ""), "ru")).toBeUndefined();
+    expect(canvasManifest(undefined, "ru")).toBeUndefined();
   });
 });
 

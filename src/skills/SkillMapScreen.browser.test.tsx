@@ -584,6 +584,11 @@ describe("a module's map", () => {
     await expect.poll(() => document.title).toBe("Карта навыков: Fair shares — NovaTrail");
     // The map's own words are Russian, and its bands' headings are below the screen's.
     expect(element.shadowRoot?.querySelector("h2")).not.toBeNull();
+    // An anchor skill is named in the screen's language too, by the shared taxonomy's dictionary.
+    const anchor = [...(element.shadowRoot?.querySelectorAll("button.tile") ?? [])].find((tile) =>
+      tile.textContent?.startsWith("Таблица умножения"),
+    );
+    expect(anchor?.querySelector(".title")?.closest("[lang]")?.getAttribute("lang")).toBe("ru");
     expect(screen.queryByRole("heading", { name: "Модули, которые можно подключить" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Предметы" }));
     expect(window.location.hash).toBe(`#/${SUBJECTS.screen}`);
