@@ -208,7 +208,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const { views, files, checks } = usePackages();
   const { words, language: screenLanguage } = useLanguage();
   const { lesson, digest, manifest, id, profile, runId } = opened;
-  const language = manifest?.languages.explanation;
+  const language = opened.textLanguage;
   const lang = language === undefined ? {} : { lang: language };
   const stops = useMemo(() => stopsOf(lesson), [lesson]);
   const stages = useMemo(() => stagesOf(stops), [stops]);
@@ -496,6 +496,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         await api.learning.getLessonRun({
           profileId,
           lessonRunId: runId,
+          screenLanguage,
           ...holder.routeFields(profileId),
         })
       ).run;
@@ -506,7 +507,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       void finish(runEnd, endChoiceOf(parseFailure(reason)));
       return "over";
     }
-  }, [api, holder, profileId, runId, finish]);
+  }, [api, holder, profileId, runId, screenLanguage, finish]);
 
   const complete = useCallback(() => {
     setPending(true);

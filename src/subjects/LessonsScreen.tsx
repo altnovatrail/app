@@ -84,7 +84,7 @@ function LessonsScreen({
   const read = useCallback(
     async (api: Api) => {
       const [list, connected] = await Promise.all([
-        api.learning.listLessons({ profileId, moduleId }),
+        api.learning.listLessons({ profileId, moduleId, screenLanguage: views.language }),
         api.module.listConnectedModules({ profileId }),
       ]);
       const ref = connected.modules.find((module) => module.moduleId === moduleId);

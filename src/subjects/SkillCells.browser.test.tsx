@@ -86,6 +86,19 @@ describe("the cells of a module's skills by tier", () => {
     expect(cells.getBoundingClientRect().width).toBeLessThanOrEqual(200);
   });
 
+  it("marks a tier's own name with the language of the module's texts, and a number by none", () => {
+    const { container } = render(
+      inLanguage(
+        <SkillCells
+          tiers={[GRADE_1[0] as DotTier, { tier: 2, dots: GRADE_1[1]?.dots ?? [] }]}
+          lang="ru"
+        />,
+      ),
+    );
+    const names = [...container.querySelectorAll(".nt-cells-name > span:first-child")];
+    expect(names.map((name) => name.getAttribute("lang"))).toEqual(["ru", null]);
+  });
+
   it("draws each state's icon, and none for a skill not assessed", () => {
     const states = [
       "mastered",

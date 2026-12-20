@@ -17,6 +17,7 @@ import {
 import type { DemoState } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRenewLanguage } from "../account/LearnerLanguage.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
@@ -29,6 +30,7 @@ import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { textsManifest } from "../packages/views.ts";
 import type { Device } from "../storage/device.ts";
 import { addProfile, type LessonState, openProfile, type Profile } from "../storage/profile.ts";
 import { ModuleTile } from "../subjects/ModuleTile.tsx";
@@ -48,6 +50,11 @@ export interface Opened {
   readonly lesson: open.Lesson;
   readonly digest: string;
   readonly manifest: open.Manifest | undefined;
+  /**
+   * The language of the lesson's texts, as api named it, else the manifest's explanation language;
+   * none with neither.
+   */
+  readonly textLanguage: string | undefined;
   /** The lesson's full ID, which keys its state; none when neither the manifest nor a ref gave it. */
   readonly id: string | undefined;
   readonly profile: Profile | undefined;
@@ -86,6 +93,13 @@ export function Lesson(props: LessonProps) {
   const { views, checks } = usePackages();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // A lesson opened is a next screen: it is in the profile's language as it is now.
+  const renew = useRenewLanguage();
+  const lessonOpened =
+    what.kind === "run" ? what.run.lesson : what.kind === "lesson" ? what.lesson : what.choiceId;
+  useEffect(() => {
+    if (lessonOpened !== undefined) renew();
+  }, [lessonOpened, renew]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a retry reads the run again.
   useEffect(() => {
@@ -131,11 +145,13 @@ export function Lesson(props: LessonProps) {
           ? await api.learning.getLessonRun({
               profileId,
               lessonRunId: what.run.lessonRunId,
+              screenLanguage: views.language,
               ...holder.routeFields(profileId),
             })
           : await api.learning.openLesson({
               profileId,
               ...(what.kind === "choice" ? { choiceId: what.choiceId } : { lesson: what.lesson }),
+              screenLanguage: views.language,
               ...holder.routeFields(profileId),
             })
       ).run;
@@ -145,7 +161,10 @@ export function Lesson(props: LessonProps) {
         run.lesson.moduleFormatVersion,
       ) as open.Lesson;
       const digest = run.packageDigest;
-      const manifest = (await views.get(digest, "manifest"))?.view;
+      // The manifest as the elements read it: its texts' language where its explanation language is.
+      const read = await views.get(digest, "manifest");
+      const manifest = read === undefined ? undefined : textsManifest(read);
+      const explanation = read?.view.languages.explanation;
       const id =
         manifest === undefined
           ? what.kind === "run"
@@ -166,6 +185,7 @@ export function Lesson(props: LessonProps) {
         lesson,
         digest,
         manifest,
+        textLanguage: run.lesson.textLanguage === "" ? explanation : run.lesson.textLanguage,
         id,
         profile,
         kept,
@@ -297,7 +317,7 @@ function OpenLesson({
   const api = useApi();
   const holder = useKeyHolder();
   const { checks, files } = usePackages();
-  const { words } = useLanguage();
+  const { words, language: screen } = useLanguage();
   const { lesson, digest, manifest, id, profile, runId } = opened;
   const segments = lesson.segments;
   const kinds = useMemo(() => segments.map(kindOf), [segments]);
@@ -327,7 +347,7 @@ function OpenLesson({
   const latest = useRef({ place, demo, shown });
   latest.current = { place, demo, shown };
   const media = useMemo(() => files.media(digest), [files, digest]);
-  const language = manifest?.languages.explanation;
+  const language = opened.textLanguage;
 
   /** The state of the lesson, written on every move and every change of a demo. */
   const persist = useCallback(
@@ -402,6 +422,7 @@ function OpenLesson({
           await api.learning.getLessonRun({
             profileId,
             lessonRunId: runId,
+            screenLanguage: screen,
             ...holder.routeFields(profileId),
           })
         ).run;
@@ -414,7 +435,7 @@ function OpenLesson({
         return undefined;
       }
     },
-    [api, holder, profileId, runId, learn, finish, words],
+    [api, holder, profileId, runId, screen, learn, finish, words],
   );
 
   /**

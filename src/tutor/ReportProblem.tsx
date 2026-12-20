@@ -33,7 +33,7 @@ export interface ReportProblemProps {
   readonly action?: Action | undefined;
   /** The words the report is about, as the screen shows them, and the reply that brought them. */
   readonly said: Said;
-  /** The module's explanation language, the words' `lang`. */
+  /** The module's text language, the words' `lang`. */
   readonly language?: string | undefined;
   /** The words stand in lines of their own, as paragraphs: the letter's. */
   readonly lines?: boolean;

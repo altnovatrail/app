@@ -3,7 +3,7 @@
 // the modules' cards stand in the first screen: "Open camera", which opens the camera of a new page,
 // and, their icons alone, "From a file", a photo or a scan of the device to the same page to pick
 // the tasks on, and "Solving history", the pages kept on the device; then the modules
-// connected, each a card with its title in its own explanation language, the states of its skills
+// connected, each a card with its title in its text language, the states of its skills
 // counted by the rule of skill-map's map, the mark "in order" of a chain, the way to its map, and
 // its two ways in (HomeCard.tsx): its lesson and its tasks.
 // A course comes first, one card for its grades connected, showing one: the grade chosen last on
@@ -282,9 +282,10 @@ export function MySubjects({
   readonly device?: Device;
 }) {
   const api = useApi();
+  const { language } = useLanguage();
   const paper = usePaper();
   const modules = useModules(profileId, false, true);
-  const connected = useLessonTiles(api, profileId, modules.connected);
+  const connected = useLessonTiles(api, profileId, modules.connected, language);
   const [grades, onGrade] = useCourseGrades(profileId, device);
   const { onSolve, noteOf, fail, clear } = useSolve(profileId, device);
   const [unreadable, setUnreadable] = useState(false);

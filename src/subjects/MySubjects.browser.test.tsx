@@ -57,6 +57,7 @@ import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
 import { restPointer } from "../test/pointer.ts";
 import { MySubjects } from "./MySubjects.tsx";
+import type { ModuleCard } from "./modules.ts";
 import { CatalogScreen, SubjectsPage } from "./SubjectsPage.tsx";
 
 beforeEach(restPointer);
@@ -618,7 +619,7 @@ describe("Subjects", () => {
         });
       },
     });
-    expect((await card("Odd")).getByText(/· In en_US$/)).toBeTruthy();
+    expect((await card("Odd")).getByText(/· en_US$/)).toBeTruthy();
   });
 
   it("opens a module's page over Subjects, inert beneath it, and gives the focus back as it goes", async () => {
@@ -770,12 +771,16 @@ describe("Subjects", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Subjects" })).toBeTruthy();
     expect(await screen.findByText("No subjects are connected yet")).toBeTruthy();
     const more = within(screen.getByRole("region", { name: "More on this server" }));
-    // The card in Russian says so to an English screen; the English one does not.
+    // Each card names its languages; the one in Russian alone says so to an English screen.
     const physics = await card("Физика");
     expect(physics.getByRole("heading", { level: 3 })).toHaveAttribute("lang", "ru");
-    expect(physics.getByText("Mathematics · Grades 1–6 · In Russian")).toBeTruthy();
+    expect(physics.getByText("Mathematics · Grades 1–6 · Russian")).toBeTruthy();
+    expect(
+      physics.getByText("Explanation language: Russian · no English translation"),
+    ).toBeTruthy();
     const maths = await card("Number puzzles");
-    expect(maths.getByText("Mathematics · Grades 1–6")).toBeTruthy();
+    expect(maths.getByText("Mathematics · Grades 1–6 · English")).toBeTruthy();
+    expect(maths.queryByText(/no English translation/)).toBeNull();
     const connect = maths.getByRole("button", { name: "Connect" });
     expect(connect).toHaveAccessibleDescription("Number puzzles");
     // Titles in the order of the language: Latin before Cyrillic in English.
@@ -837,7 +842,7 @@ describe("Subjects", () => {
       "ru",
     );
     const maths = await card("Number puzzles");
-    expect(maths.getByText("Язык: английский")).toBeTruthy();
+    expect(maths.getByText("Язык объяснений: английский · перевода на русский нет")).toBeTruthy();
     expect(maths.getByText("Сейчас недоступен")).toBeTruthy();
     // No map for a module with no current version.
     expect(maths.queryByRole("button", { name: "Карта навыков" })).toBeNull();
@@ -914,10 +919,10 @@ describe("Subjects", () => {
     // The mark comes once the graph has, after the card: a pill beside the title, not in the line.
     const maths = await card("Number puzzles");
     expect(await maths.findByText("Последовательный")).toBeVisible();
-    expect(maths.getByText("Математика · 1–6 класс · Язык: английский")).toBeVisible();
+    expect(maths.getByText("Математика · 1–6 класс · английский")).toBeVisible();
     const physics = await card("Физика");
     expect(await physics.findByText("Адаптивный")).toBeVisible();
-    expect(physics.getByText("Математика · 1–6 класс")).toBeVisible();
+    expect(physics.getByText("Математика · 1–6 класс · русский")).toBeVisible();
     expect(physics.queryByText("Последовательный")).toBeNull();
   });
 
@@ -1382,6 +1387,39 @@ describe("the foot of Home and the task from paper", () => {
 });
 
 describe("Subjects while its lists are read", () => {
+  it("names a module's languages on its card, and says by a globe where none is the screen's", () => {
+    const card = (moduleId: string, explanation: string, translations: string[]): ModuleCard => ({
+      moduleId,
+      digest: D1,
+      title: moduleId,
+      language: explanation,
+      languages: { explanation, translations },
+      about: {
+        subject: "mathematics",
+        ageCategories: ["under_13"],
+        grades: [1],
+        version: "1.0.0",
+        authors: [],
+        license: "Apache-2.0",
+      },
+    });
+    render(
+      inLanguage(
+        <CatalogScreen
+          connected={[]}
+          catalog={[card("m/both", "ru", ["en"]), card("m/russian", "ru", [])]}
+          onConnect={() => {}}
+        />,
+      ),
+    );
+    expect(screen.getByText("Mathematics · Grade 1 · Russian, English")).toBeTruthy();
+    const notes = document.querySelectorAll(".nt-lang-note");
+    expect([...notes].map((note) => note.textContent)).toEqual([
+      "Explanation language: Russian · no English translation",
+    ]);
+    expect(notes[0]?.querySelector("svg")).not.toBeNull();
+  });
+
   it("stands with the shapes of the cards and of the count under their headings", () => {
     const screenOf = (lists: { connected?: []; catalog?: [] }) =>
       inLanguage(

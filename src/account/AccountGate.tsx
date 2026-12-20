@@ -76,6 +76,7 @@ import { ChooseScreen } from "./ChooseScreen.tsx";
 import { ageShut, waitsForOwn } from "./children.ts";
 import { agreedSelf, profileOff } from "./deactivation.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
+import { LearnerLanguage } from "./LearnerLanguage.tsx";
 import { NewPin } from "./NewPin.tsx";
 import { OffCard, OwnOff } from "./OffWindows.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
@@ -171,6 +172,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // Where the legal pages' close goes back to: home, unless the section opened them. Memory alone,
   // as the profile the section chose: after a reload, home.
   const [legalBack, setLegalBack] = useState<Route>(HOME);
+  // Whether the legal pages were opened from a learner's screens, which they then speak as.
+  const [legalOfLearner, setLegalOfLearner] = useState(false);
   // What the owner typed and ticked on the invite code's screen, kept while the legal pages stand in
   // its place, and dropped once the step is over: the account made, or signed out.
   const inviteDraft = useRef<InviteDraft | undefined>(undefined);
@@ -267,8 +270,9 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     if (route.screen !== ADULTS.screen) setAdded(undefined);
     if (!open || route.screen !== ADULTS.screen) setSectionPin(false);
   }, [route.screen, open]);
-  const openLegal = useCallback((back: Route, page: Route = LEGAL) => {
+  const openLegal = useCallback((back: Route, page: Route = LEGAL, ofLearner = false) => {
     setLegalBack(back);
+    setLegalOfLearner(ofLearner);
     navigate(page);
   }, []);
   // One channel for the tab, which tells the others of a profile api changed or deleted here and
@@ -341,13 +345,26 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       ) : (
         <LicensePages route={route} />
       );
-    return pages;
+    return state.step === "learning" ? (
+      <LearnerLanguage profile={state.learner} route={route}>
+        {pages}
+      </LearnerLanguage>
+    ) : (
+      pages
+    );
   }
   // Back to the section only while its account is open: once it has gone, home. The page on the AI
   // tutor shows at any step, and so is gone back to at any step.
   if (route.screen === LEGAL.screen) {
     const back = open || legalBack.screen === TUTOR.screen ? legalBack : HOME;
-    return <LegalPages route={route} back={back} />;
+    const pages = <LegalPages route={route} back={back} />;
+    return legalOfLearner && state.step === "learning" ? (
+      <LearnerLanguage profile={state.learner} route={route}>
+        {pages}
+      </LearnerLanguage>
+    ) : (
+      pages
+    );
   }
   if (open && route.screen === ADULTS.screen) {
     const { account } = state;
@@ -687,41 +704,45 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       if (owner !== "" && !opened) return <Waiting ground="page" />;
       if (waitsForOwn(state.learner)) {
         return (
-          <OwnConsent
-            key={state.learner.profileId}
-            learner={state.learner}
-            onGiven={onSaved}
-            onFailed={onFailed}
-            onNotNow={() => session.switchLearner()}
-            onWhole={() => openLegal(HOME, legalPage(TEEN_TEXT))}
-            onWithdrawn={onDeleted}
-          />
+          <LearnerLanguage key={state.learner.profileId} profile={state.learner} route={route}>
+            <OwnConsent
+              key={state.learner.profileId}
+              learner={state.learner}
+              onGiven={onSaved}
+              onFailed={onFailed}
+              onNotNow={() => session.switchLearner()}
+              onWhole={() => openLegal(HOME, legalPage(TEEN_TEXT), true)}
+              onWithdrawn={onDeleted}
+            />
+          </LearnerLanguage>
         );
       }
       return (
-        <KeyHolderProvider holder={holder}>
-          <LearnerProvider
-            value={{
-              learner: state.learner,
-              switchLearner: () => session.switchLearner(),
-              signOut: () => void session.signOut(),
-              openLegal: (page) => openLegal(HOME, page),
-              onSaved,
-              onFailed,
-              onWithdrawn: onDeleted,
-              takeAccount,
-              storing: state.account.profiles.some((each) => each.workStorage),
-              device,
-              settingsLocked: state.account.pinSet && !state.learner.owner,
-              openSettings: () => {
-                setUnlockedFor(state.learner.profileId);
-                navigate(ADULTS);
-              },
-            }}
-          >
-            {children}
-          </LearnerProvider>
-        </KeyHolderProvider>
+        <LearnerLanguage key={state.learner.profileId} profile={state.learner} route={route}>
+          <KeyHolderProvider holder={holder}>
+            <LearnerProvider
+              value={{
+                learner: state.learner,
+                switchLearner: () => session.switchLearner(),
+                signOut: () => void session.signOut(),
+                openLegal: (page) => openLegal(HOME, page, true),
+                onSaved,
+                onFailed,
+                onWithdrawn: onDeleted,
+                takeAccount,
+                storing: state.account.profiles.some((each) => each.workStorage),
+                device,
+                settingsLocked: state.account.pinSet && !state.learner.owner,
+                openSettings: () => {
+                  setUnlockedFor(state.learner.profileId);
+                  navigate(ADULTS);
+                },
+              }}
+            >
+              {children}
+            </LearnerProvider>
+          </KeyHolderProvider>
+        </LearnerLanguage>
       );
   }
 }

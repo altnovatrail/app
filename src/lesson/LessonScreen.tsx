@@ -22,7 +22,7 @@ import type { Kind } from "./run.ts";
 import { KIND_KEYS, SegmentBar } from "./SegmentBar.tsx";
 
 export interface LessonScreenProps {
-  /** The lesson's title, in its module's explanation language. */
+  /** The lesson's title, in its module's text language. */
   readonly title: string;
   readonly language: string | undefined;
   /** The module's title, which the segments' pop-over names under the lesson's. */

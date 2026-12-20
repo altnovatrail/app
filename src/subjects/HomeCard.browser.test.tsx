@@ -1407,6 +1407,7 @@ const COURSE: CourseInfo = {
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
+  languages: { explanation: "en", translations: [] },
   evolving: true,
   grades: [1, 2, 3].map((grade) => ({ grade, moduleId: `novatrail/olympiad-tasks-${grade}` })),
 };

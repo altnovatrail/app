@@ -665,6 +665,9 @@ it("sends an option tapped at once as the answer, with no work, and draws what i
     [[1, 1, "12"]],
   );
   expect(sent?.work).toBeUndefined();
+  // A module's task names the language of its texts on the sheet, not that of the words on paper.
+  expect(sent?.textLanguage).toBe("en");
+  expect(sent?.wordsLanguage).toBe("");
   expect(await screen.findByText("Not yet")).toBeVisible();
   expect(screen.getByText("You chose 12")).toBeVisible();
   expect(sheet().chosen).toBe(0);

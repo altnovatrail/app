@@ -1,5 +1,5 @@
 // The cards of a task's techniques: the IDs api gave, at a step or on request, by their
-// titles, pictures and descriptions in the open catalog, in the module's explanation language. An
+// titles, pictures and descriptions in the open catalog, in the module's text language. An
 // ID the catalog does not name has nothing to show.
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -14,7 +14,7 @@ export function TechniqueCards({
 }: {
   readonly ids: readonly string[];
   readonly catalog: open.Techniques | undefined;
-  /** The module's explanation language. */
+  /** The language of the module's texts on the task. */
   readonly language: string | undefined;
   /** The package's files, for the pictures of the techniques. */
   readonly media: Media | undefined;

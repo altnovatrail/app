@@ -1,7 +1,7 @@
 // An explanation of a lesson: its paragraphs and pictures, as a statement's, and from format
 // 0.4 its numbered lists, which app draws itself, without the canvas — a picture an <img> with its
 // `alt`, by an address `blob:`, and a list an <ol>, whose numbers the list sets, not the text.
-// All of it is the module's text, in its explanation language. "Read aloud" above it
+// All of it is the module's text, in its text language. "Read aloud" above it
 // reads its paragraphs and lists.
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -15,7 +15,7 @@ export function Explanation({
   media,
 }: {
   readonly parts: readonly open.ExplanationPart[];
-  /** The module's explanation language. */
+  /** The language of the lesson's texts. */
   readonly language: string | undefined;
   readonly media: Media;
 }) {

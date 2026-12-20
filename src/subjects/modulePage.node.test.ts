@@ -285,6 +285,43 @@ describe("the module page", () => {
   });
 });
 
+describe("the module page of a module and its translations", () => {
+  const translated = manifest({ languages: { explanation: "en", translations: ["ru"] } });
+
+  it("names its languages, its explanation language first, and its texts in the language api named", () => {
+    const view = pageOf(
+      { card: CARD, own: false, manifest: translated, textLanguage: "ru", examples: [] },
+      WORDS.ru,
+      "ru",
+      compare,
+    );
+    expect(view.language).toBe("ru");
+    expect(view.line).toMatch(/ · английский, русский$/);
+    expect(view.languageNote).toBeUndefined();
+    expect(view.facts.at(-1)).toEqual({
+      name: "Языки",
+      value: "EN · RU",
+      sub: "английский, русский",
+    });
+    expect(view.info.slice(-2)).toEqual([
+      { name: "Язык объяснений", value: "английский" },
+      { name: "Переводы", value: "русский" },
+    ]);
+  });
+
+  it("says a module has no translation into the screen's language, its texts in its explanation language", () => {
+    const view = pageOf(
+      { card: CARD, own: false, manifest: manifest(), examples: [] },
+      WORDS.ru,
+      "ru",
+      compare,
+    );
+    expect(view.language).toBe("en");
+    expect(view.languageNote).toBe("Язык объяснений: английский · перевода на русский нет");
+    expect(page({ manifest: translated }).languageNote).toBeUndefined();
+  });
+});
+
 describe("the module page of a module that says less", () => {
   // The format requires an audience with an age category: these are manifests outside it.
   it("leaves whom it is for out of the header, the facts and Information where it has no audience", () => {

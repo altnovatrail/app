@@ -31,7 +31,7 @@ export function ReadAloud({
   language,
 }: {
   readonly phrases: readonly Phrase[];
-  /** The language of the text, the module's explanation language: its voice says it. */
+  /** The language of the text, the module's text language: its voice says it. */
   readonly language: string | undefined;
 }) {
   const voicing = useVoicing();

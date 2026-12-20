@@ -33,3 +33,11 @@ export function deviceLanguage(languages: readonly string[]): Language {
   }
   return "en";
 }
+
+/**
+ * The language of a learner's screens: their profile's, found by Lookup, else the device's — a
+ * profile with no language, or one the build does not have, which stays as it is in the profile.
+ */
+export function learnerLanguage(tag: string | undefined, device: Language): Language {
+  return (tag === undefined ? undefined : lookup(tag)) ?? device;
+}

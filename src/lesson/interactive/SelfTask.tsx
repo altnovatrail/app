@@ -11,6 +11,7 @@ import { idempotencyKey } from "../../api/keys.ts";
 import { ProfilePill } from "../../app/LearnerMenu.tsx";
 import { useTaskOpening } from "../../app/TaskOpening.tsx";
 import { ReadFailed } from "../../boot/Screens.tsx";
+import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { SheetLoading } from "../../paper/PaperScreen.tsx";
 import type { Device } from "../../storage/device.ts";
@@ -56,6 +57,7 @@ export function SelfTask(props: SelfTaskProps) {
   } = props;
   const api = useApi();
   const holder = useKeyHolder();
+  const { language } = useLanguage();
   const [begun, setBegun] = useState<Begun>(
     held === undefined ? { status: "beginning" } : { status: "open", attemptId: held },
   );
@@ -99,6 +101,7 @@ export function SelfTask(props: SelfTaskProps) {
           profileId,
           idempotencyKey: key.current,
           start: { case: "segment", value: { lessonRunId, segment } },
+          screenLanguage: language,
           ...holder.routeFields(profileId),
         });
         key.current = undefined;
@@ -113,6 +116,7 @@ export function SelfTask(props: SelfTaskProps) {
           await api.learning.getLessonRun({
             profileId,
             lessonRunId,
+            screenLanguage: language,
             ...holder.routeFields(profileId),
           })
         ).run;
@@ -121,7 +125,7 @@ export function SelfTask(props: SelfTaskProps) {
         return open.attemptId;
       }
     }
-  }, [api, holder, profileId, lessonRunId, segment, held, retry]);
+  }, [api, holder, profileId, lessonRunId, segment, held, retry, language]);
 
   if (begun.status === "beginning") return <SheetLoading />;
   if (begun.status === "failed") {

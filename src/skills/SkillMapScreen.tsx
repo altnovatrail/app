@@ -368,7 +368,9 @@ async function readOffMap(
 ): Promise<OffMap | undefined> {
   const [catalog, courses] = await Promise.all([
     api.module.listCatalog({ profileId }),
-    api.module.listCourses({ profileId }).catch(() => ({ courses: [] })),
+    api.module
+      .listCourses({ profileId, screenLanguage: views.language })
+      .catch(() => ({ courses: [] })),
   ]);
   const digest = catalog.modules.find((module) => module.moduleId === moduleId)?.packageDigest;
   if (digest === undefined || digest === "") return undefined;

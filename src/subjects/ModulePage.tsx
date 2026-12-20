@@ -9,7 +9,7 @@
 // example tasks on their squared sheets with no answer, the skills by tier, Information, and on a
 // connected module "Disconnect the module", the one place a module is disconnected. A block the
 // module has no data for is not drawn; while the module is read, the shapes of the page stand. The
-// module's own texts are in its explanation language, the rest in the screen's. The focus comes to
+// module's own texts are in its text language, the rest in the screen's. The focus comes to
 // the page's heading as it opens, and goes back to the link that opened it as it closes.
 import type { Media } from "@altnovatrail/spec/canvas";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -20,6 +20,7 @@ import { Loading, Sk } from "../app/Skeleton.tsx";
 import { collator } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { Picture } from "../packages/Picture.tsx";
+import { LanguageNote } from "./CardHeading.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { type ModulePageView, pageOf, TECHNIQUES_SHOWN } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
@@ -314,6 +315,7 @@ function PageBody({
             </p>
           )}
           <p className="nt-mp-line">{view.line}</p>
+          <LanguageNote note={view.languageNote} className="nt-mp-lang" />
           <div className="nt-mp-acts">
             {own ? (
               <>

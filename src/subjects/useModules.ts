@@ -59,7 +59,9 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
           : { modules: [] },
       // A course only joins cards the other lists give: with no courses, each module is its own.
       withCourses
-        ? api.module.listCourses({ profileId }).catch(() => ({ courses: [] }))
+        ? api.module
+            .listCourses({ profileId, screenLanguage: views.language })
+            .catch(() => ({ courses: [] }))
         : { courses: [] },
     ])
       .then(async ([own, listed, courses]) => {

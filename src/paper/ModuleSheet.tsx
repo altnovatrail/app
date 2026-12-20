@@ -47,6 +47,11 @@ export interface Opened {
   readonly task: open.Task;
   readonly digest: string;
   readonly manifest: open.Manifest | undefined;
+  /**
+   * The language of the task's texts, as api named it with its open view, else the manifest's
+   * explanation language; none with neither.
+   */
+  readonly textLanguage: string | undefined;
   readonly catalog: open.Techniques | undefined;
   readonly profile: Profile | undefined;
   /** The history of writing this device keeps of the attempt. */
@@ -209,6 +214,7 @@ export function ModuleSheet({
         profileId,
         idempotencyKey: renewKey.current,
         start: { case: "previousAttemptId", value: was.attemptId },
+        screenLanguage: language,
         ...holder.routeFields(profileId),
       });
       renewKey.current = undefined;
@@ -237,7 +243,17 @@ export function ModuleSheet({
       onAttempt(now, true);
       return now;
     },
-    [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
+    [
+      api,
+      holder,
+      profileId,
+      language,
+      profile,
+      opened.digest,
+      opened.statementWidth,
+      task,
+      onAttempt,
+    ],
   );
 
   /**
@@ -361,7 +377,7 @@ export function ModuleSheet({
         ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
-        language: manifest?.languages.explanation,
+        language: opened.textLanguage,
         catalog: opened.catalog,
         media,
         statementWidth: opened.statementWidth,

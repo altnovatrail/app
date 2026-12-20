@@ -1984,7 +1984,12 @@ const MODULES: readonly ModuleCard[] = [
       ],
     },
   },
-].map((card, i) => ({ ...card, digest: `sha256:${String(i + 1).repeat(64)}`, language: "en" }));
+].map((card, i) => ({
+  ...card,
+  digest: `sha256:${String(i + 1).repeat(64)}`,
+  language: "en",
+  languages: { explanation: "en", translations: ["ru"] },
+}));
 
 /** A lesson of the mockup's list: its title, its state, its steps, its group and its technique. */
 function listed(
@@ -3105,8 +3110,17 @@ function skillsOf(named: string[], count: number): SkillList {
   return { tiers: [{ tier: 1, skills: [...named, ...rest] }], count };
 }
 
-/** Subjects, the catalog, with the mockup's module connected and the check board to connect. */
-function subjects() {
+/** The check board's languages as the mockup's has them: Russian, and its English translation. */
+const BOARD_LANGUAGES = { explanation: "ru", translations: ["en"] };
+
+/** The check board with Russian alone, a module with no translation into the screen's language. */
+const RUSSIAN_ALONE = { language: "ru", languages: { explanation: "ru", translations: [] } };
+
+/**
+ * Subjects, the catalog, with the mockup's module connected and the check board to connect: with its
+ * English translation, or with Russian alone.
+ */
+function subjects(alone = false) {
   const about: readonly Pick<ModuleCard, "about" | "skillList">[] = [
     {
       about: aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
@@ -3119,6 +3133,8 @@ function subjects() {
     title: "Introductory block",
     digest: `sha256:${"4".repeat(64)}`,
     language: "en",
+    languages: BOARD_LANGUAGES,
+    ...(alone ? RUSSIAN_ALONE : {}),
     about: { ...aboutOf("mathematics", []), ageCategories: ["adult"] },
     skillList: skillsOf(["Arithmetic", "Word problems", "Equations"], 3),
   };
@@ -3193,6 +3209,7 @@ const COURSE: CourseInfo = {
     "Olympiad problems by grade. Each grade is a module of its own, and the higher grades build on the skills of the lower ones. AI writes the tasks, and the course improves as learners work.",
   subject: "mathematics",
   language: "en",
+  languages: { explanation: "en", translations: ["ru"] },
   evolving: true,
   grades: COURSE_GRADES.map(([grade]) => ({ grade, moduleId: `${COURSE_ID}/grade-${grade}` })),
 };
@@ -3482,7 +3499,7 @@ const OLYMPIAD_PAGE_MANIFEST = {
   subject: "mathematics",
   audience: { age_categories: ["under_13", "adult"], grades: [1, 2, 3, 4, 5, 6] },
   version: "0.1.0",
-  languages: { explanation: "en" },
+  languages: { explanation: "en", translations: ["ru"] },
   authors: [{ name: "The NovaTrail authors" }],
   license: "Apache-2.0",
   bands: [
@@ -3592,10 +3609,11 @@ const BOARD_PAGE: PageParts = {
     ],
     selection: "fixed",
     audience: { age_categories: ["adult"] },
-    languages: { explanation: "ru" },
+    languages: BOARD_LANGUAGES,
     bands: [{ id: "board", title: "Tasks of the board" }],
     dependencies: undefined,
   } as unknown as open.Manifest,
+  textLanguage: "en",
   ...graphOf(BOARD_SKILLS, (n) => BOARD_COUNTS[n] ?? 0),
   examples: [
     {
@@ -3621,9 +3639,18 @@ const BOARD_CARD: ModuleCard = {
   title: "Introductory block",
   digest: `sha256:${"4".repeat(64)}`,
   language: "en",
+  languages: BOARD_LANGUAGES,
   sheet: true,
   sheetSolved: Array.from({ length: 11 }, () => false),
   skillList: skillsOf(["Arithmetic", "Word problems", "Equations"], 3),
+};
+
+/** The check board with Russian alone: its page in its explanation language. */
+const BOARD_RU_CARD: ModuleCard = { ...BOARD_CARD, ...RUSSIAN_ALONE };
+const BOARD_RU_PAGE: PageParts = {
+  ...BOARD_PAGE,
+  manifest: { ...BOARD_PAGE.manifest, languages: { explanation: "ru" } },
+  textLanguage: "ru",
 };
 
 /** Grade 6 of the course, not connected: the olympiad module's texts and its first 20 skills. */
@@ -6063,6 +6090,14 @@ const askWindow = (name: string, what: readonly ("y" | "height")[] = []): Region
  * A profile's page beside the list or alone: its bar, Save — waiting for a change, or lit by one —,
  * its avatar and its group of hints.
  */
+/** The group Language of a profile's page: a tick a language, the profile's own ticked. */
+const LANGUAGE_GROUP: Region = {
+  name: "the group Language",
+  mockup: { css: ".st-col > .st-sec:has(.st-label[lang=ru]) > .st-group" },
+  app: { css: "form > section:has(label[lang=ru]) > .nt-set-group" },
+  differs: { what: ["y"], by: APP_WORDS },
+};
+
 const profilePage = (lit: boolean): readonly Region[] => [
   {
     name: "the page's heading",
@@ -6083,10 +6118,11 @@ const profilePage = (lit: boolean): readonly Region[] => [
     mockup: { css: ".st-av-big" },
     app: { css: ".nt-set-hero .nt-avatar" },
   },
+  LANGUAGE_GROUP,
   {
     name: "the group Hints",
-    mockup: { css: ".st-col > .st-sec:nth-child(3) > .st-group" },
-    app: { css: "form > section:nth-of-type(2) > .nt-set-group" },
+    mockup: { css: ".st-col > .st-sec:nth-child(4) > .st-group" },
+    app: { css: "form > section:nth-of-type(3) > .nt-set-group" },
     differs: { what: ["y"], by: APP_WORDS },
   },
 ];
@@ -6292,6 +6328,15 @@ const SETTINGS: readonly Compared[] = [
       await userEvent.click(await screen.findByRole("radio", { name: "Questions only" }));
     },
     regions: profilePage(true),
+  },
+  {
+    state: "settings-language",
+    draw: settings([], 3),
+    settle: async () => {
+      await openProfileRow("Comet");
+      await userEvent.click(screen.getByRole("radio", { name: "Русский" }));
+    },
+    regions: [LANGUAGE_GROUP],
   },
   {
     state: "settings-unsaved",
@@ -8083,7 +8128,7 @@ const SCREENS: readonly Compared[] = [
     (device): Compared => ({
       state: "subjects",
       devices: [device],
-      draw: subjects,
+      draw: () => subjects(),
       regions: [
         ...frameOf(device).filter((region) => region.name !== "Home, the place shown"),
         ...SUBJECTS_REGIONS,
@@ -8112,6 +8157,19 @@ const SCREENS: readonly Compared[] = [
   ]),
   { state: "subjects-course", draw: subjectsCourse, regions: SUBJECTS_COURSE },
   {
+    state: "subjects-no-translation",
+    draw: () => subjects(true),
+    regions: [
+      {
+        name: "the check board's line",
+        mockup: { css: 'div[data-card="Introductory block"] .nt-lang-note' },
+        app: { css: ".nt-catalog-card .nt-lang-note" },
+        followsText: "start",
+        differs: { what: ["y"], by: NO_ABOUT },
+      },
+    ],
+  },
+  {
     state: "module-page",
     draw: modulePage(
       { ...(MODULES[0] as ModuleCard), skillList: skillsOf([], 45) },
@@ -8138,6 +8196,20 @@ const SCREENS: readonly Compared[] = [
     draw: modulePage(BOARD_CARD, BOARD_PAGE, true),
     settle: pageIn,
     regions: [...pageHead(false, true), PAGE_OFF],
+  },
+  {
+    state: "module-page-no-translation",
+    draw: modulePage(BOARD_RU_CARD, BOARD_RU_PAGE, false),
+    settle: pageIn,
+    regions: [
+      ...pageHead(false, true),
+      {
+        name: "the note of no translation",
+        mockup: { css: ".nt-mp-lang" },
+        app: { css: ".nt-mp-lang" },
+        followsText: "start",
+      },
+    ],
   },
   { state: "course-page", draw: coursePage, settle: pageIn, regions: COURSE_PAGE },
   {

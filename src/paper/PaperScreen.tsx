@@ -70,7 +70,7 @@ export function PaperScreen({
   const paper = usePaper();
   const api = useApi();
   const holder = useKeyHolder();
-  const { words } = useLanguage();
+  const { words, language } = useLanguage();
   const [starting, setStarting] = useState(false);
   // What Start came to, on the photo it was pressed on.
   const [started, setStarted] = useState<
@@ -127,6 +127,7 @@ export function PaperScreen({
         pageId,
         moduleId,
         tasks: 0,
+        screenLanguage: language,
         ...holder.routeFields(profileId),
       })
       .then((answer) => modulePageOf(answer, pageId, moduleId))
@@ -141,7 +142,7 @@ export function PaperScreen({
     return () => {
       current = false;
     };
-  }, [api, holder, profileId, moduleId, moduleTry, beginModule, heldModule]);
+  }, [api, holder, profileId, moduleId, moduleTry, beginModule, heldModule, language]);
   // The wait from Solve ends as the module's page of tasks is drawn, or as beginning it fails.
   const { end } = useTaskOpening();
   const moduleShown =

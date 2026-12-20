@@ -1,7 +1,7 @@
 // The tutor's words on the task screen: bubbles of the conversation in the
 // tutor's panel — the words of the rung after "Not yet", marked a hint as the mockup's
 // `task-rung`, or of the correct answer, in the module's
-// explanation language with its own `lang`.
+// text language with its own `lang`.
 // Until a model's words are admitted, the words of the rung are its fallback text, which api gives
 // as words. While the words of a rung or "Explain differently" are asked, a bubble says
 // the tutor is writing: they take seconds to come. The words are no live region: the whole text
@@ -22,7 +22,7 @@ export interface TutorWordsProps {
   readonly rung?: boolean;
   /** The words are the tutor's on what it did in grown-up mode, marked so, as the mockup marks them. */
   readonly grown?: boolean;
-  /** The module's explanation language. */
+  /** The language of the module's texts on the task. */
   readonly language: string | undefined;
   /**
    * What the request of the words came to: when it gave none, or, below the fallback text of a

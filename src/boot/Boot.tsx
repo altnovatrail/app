@@ -7,11 +7,12 @@
 // erases what is left of the account before, and when api no longer has a method it offers the
 // reload. The sign-in service is made only once the storage's start has compared its project with
 // the registry's, and never while another tab holds the previous project's session; its
-// window is in the language of the screens. The language of the screens is the device's: the choice
-// kept in the device's settings, which are no part of the account's storage and are read beside the
-// request for the file, before the first screen and for a second at most, else navigator.languages;
-// a choice made in another tab comes by BroadcastChannel. In a frame,
-// navigator.languages alone.
+// window is in the device's language. The device's language is the choice kept in the device's
+// settings, which are no part of the account's storage and are read beside the request for the
+// file, before the first screen and for a second at most, else navigator.languages; a choice made in
+// another tab comes by BroadcastChannel. In a frame, navigator.languages alone. The screens before a
+// learner is chosen and the section for adults speak it; a learner's screens speak their profile's
+// language, which the account gate sets below.
 import "../theme/theme.css";
 import {
   createContext,
@@ -275,6 +276,12 @@ export function Boot({
     () => ({ language, words: WORDS[language], choose }),
     [language, choose],
   );
+  // The views ask in the device's language; a learner's screens ask in their own (LearnerLanguage).
+  const spoken = useMemo<Packages | undefined>(
+    () =>
+      packages === undefined ? undefined : { ...packages, views: packages.views.in(language) },
+    [packages, language],
+  );
 
   useEffect(() => {
     // Vite tells of a module of the build that is not on the hosting any more.
@@ -361,7 +368,7 @@ export function Boot({
   /** The app, once the storage has started and the sign-in service is there. */
   function app(): ReactNode {
     // Until the storage and the sign-in service are there, the sky the first screen stands on.
-    if (storage === undefined || api === undefined || packages === undefined) {
+    if (storage === undefined || api === undefined || spoken === undefined) {
       return <Waiting ground="sky" />;
     }
     if (storage.signIn === "blocked") return <OtherTab />;
@@ -370,7 +377,7 @@ export function Boot({
     return (
       <StorageContext.Provider value={storage}>
         <ApiProvider value={api}>
-          <PackagesProvider value={packages}>
+          <PackagesProvider value={spoken}>
             <SignInProvider value={service}>{children}</SignInProvider>
           </PackagesProvider>
         </ApiProvider>

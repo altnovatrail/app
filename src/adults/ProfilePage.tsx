@@ -1,5 +1,6 @@
 // A profile's page in Settings, the section for adults: what an adult sets of the profile — its
-// avatar, its pseudonym, its hint mode and its voicing — in one form of grouped lists, saved by
+// avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode
+// and its voicing — in one form of grouped lists, saved by
 // Save in the page's bar with `UpdateProfile` and only the fields that changed. A choice — a
 // tick, a switch, a segment, a value in its pop-over, the avatar in its own — changes nothing
 // until Save (WCAG 3.2.2), which waits for a change and says Saved once it has gone. What
@@ -28,7 +29,9 @@ import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
+import { NAMES } from "../i18n/LanguageButtons.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { LANGUAGES } from "../i18n/language.ts";
 import type { Device } from "../storage/device.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold, useLeave } from "./leave.tsx";
@@ -70,6 +73,7 @@ export function ProfilePage({
   readonly onRestate?: (profile: Profile) => void;
 }) {
   const api = useApi();
+  // The section's language, the device's: a profile with no language of its own has its screens so.
   const { language, words } = useLanguage();
   const id = useId();
   const leave = useLeave();
@@ -89,6 +93,7 @@ export function ProfilePage({
     voicing: edits.voicing ?? saved.voicing,
     speed: edits.speed ?? saved.speed,
     hintMode: edits.hintMode ?? saved.hintMode,
+    language: edits.language ?? saved.language,
   };
 
   function edit(change: Edits) {
@@ -224,6 +229,34 @@ export function ProfilePage({
             />
           </Group>
         )}
+        <Group
+          title={words.text("adults.profile-language")}
+          note={
+            <p>
+              {words.text(
+                profile.owner ? "adults.profile-language-own" : "adults.profile-language-line",
+                { pseudonym: profile.pseudonym },
+              )}
+              {profile.owner
+                ? null
+                : ` ${words.text("adults.profile-language-child", { pseudonym: profile.pseudonym })}`}
+            </p>
+          }
+        >
+          <fieldset className="nt-set-choices">
+            <legend className="nt-hidden-label">{words.text("adults.profile-language")}</legend>
+            {LANGUAGES.map((tag) => (
+              <TickRow
+                key={tag}
+                name={`${id}-language`}
+                label={NAMES[tag]}
+                lang={tag}
+                checked={(form.language ?? language) === tag}
+                onChange={() => edit({ language: tag })}
+              />
+            ))}
+          </fieldset>
+        </Group>
         <Group title={words.text("hints.title")}>
           <fieldset className="nt-set-choices">
             <legend className="nt-hidden-label">{words.text("hints.title")}</legend>

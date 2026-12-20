@@ -15,6 +15,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { LESSON, navigate, TASK } from "../app/router.ts";
+import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useLessons } from "../lesson/LessonContext.tsx";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import type { Device } from "../storage/device.ts";
@@ -48,6 +49,7 @@ export interface Engine {
 export function useEngine(profileId: string, device: Device | undefined): Engine {
   const api = useApi();
   const holder = useKeyHolder();
+  const { language } = useLanguage();
   const lessons = useLessons();
   const setAttempt = useAttempt()?.setAttempt;
   const works = useWorks(profileId);
@@ -104,6 +106,7 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
           profileId,
           idempotencyKey: beginKey.current,
           start: { case: "choiceId", value: choiceId },
+          screenLanguage: language,
           ...holder.routeFields(profileId),
         });
         beginKey.current = undefined;
@@ -128,7 +131,7 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
       setAttempt?.(attemptId);
       navigate(TASK);
     },
-    [api, holder, profileId, setAttempt, left],
+    [api, holder, profileId, language, setAttempt, left],
   );
 
   const act = useCallback(

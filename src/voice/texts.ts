@@ -1,5 +1,5 @@
 // What a speaker button reads: the open texts of a module that the learner reads anyway, each
-// a phrase in the module's explanation language — what a hint gives; a lesson's explanation; and a
+// a phrase in the module's text language — what a hint gives; a lesson's explanation; and a
 // worked example's statement, lines and the parts of its demo that are open. Pictures are not read, nor their `alt`:
 // a screen reader reads that. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";

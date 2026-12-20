@@ -37,6 +37,7 @@ describe("a course's card", () => {
       description: "Tasks of olympiads, a module a grade.",
       subject: "mathematics",
       language: "en",
+      languages: { explanation: "en", translations: [] },
       evolving: true,
       grades: [
         { grade: 1, moduleId: "novatrail/olympiad-tasks-1" },
@@ -45,6 +46,19 @@ describe("a course's card", () => {
       ],
     });
     expect(gradeSpan(COURSE)).toEqual({ from: 1, to: 3 });
+  });
+
+  it("takes the language api named of its texts, and its translations", () => {
+    const translated = courseOf(
+      create(CourseSchema, {
+        courseId: "c",
+        language: "en",
+        translations: ["ru"],
+        textLanguage: "ru",
+      }),
+    );
+    expect(translated.language).toBe("ru");
+    expect(translated.languages).toEqual({ explanation: "en", translations: ["ru"] });
   });
 
   it("takes the course's icon where the answer gives one, and none where it gives none", () => {

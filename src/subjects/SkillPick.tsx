@@ -12,7 +12,7 @@ import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { ModuleCard, SkillPick, SkillPicks } from "./modules.ts";
 
-/** The `lang` of a module's text, where its explanation language is known. */
+/** The `lang` of a module's text, where its text language is known. */
 function langOf(language: string | undefined): { lang?: string } {
   return language === undefined ? {} : { lang: language };
 }

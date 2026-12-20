@@ -52,6 +52,7 @@ describe("formOf", () => {
       voicing: true,
       speed: VoicingSpeed.SLOW,
       hintMode: HintMode.QUESTIONS_ONLY,
+      language: "ru",
     });
   });
 
@@ -66,7 +67,11 @@ describe("formOf", () => {
       voicing: false,
       speed: VoicingSpeed.NORMAL,
       hintMode: HintMode.SHOW_WHERE,
+      language: "ru",
     });
+    // A tag the build has no language of, and none at all, are the device's language.
+    expect(formOf(profile({ interfaceLanguage: "kk-KZ" })).language).toBeUndefined();
+    expect(formOf(profile()).language).toBeUndefined();
   });
 });
 
@@ -108,6 +113,17 @@ describe("changes", () => {
     });
     const none = profile({ hintMode: HintMode.UNSPECIFIED });
     expect(changes(none, same(none))).toBeUndefined();
+  });
+
+  it("names the language chosen, and never writes back a tag the build reads its own way", () => {
+    expect(changes(profile(), { ...same(), language: "ru" })).toEqual({ interfaceLanguage: "ru" });
+    const regional = profile({ interfaceLanguage: "ru-RU" });
+    expect(changes(regional, same(regional))).toBeUndefined();
+    expect(changes(regional, { ...same(regional), language: "en" })).toEqual({
+      interfaceLanguage: "en",
+    });
+    const unknown = profile({ interfaceLanguage: "kk-KZ" });
+    expect(changes(unknown, same(unknown))).toBeUndefined();
   });
 
   it("never writes back a value the build reads its own way, unless the adult changed it", () => {

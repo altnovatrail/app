@@ -5,19 +5,24 @@
 // last, else the grade of the profile, else the lowest connected. No DOM.
 import type { Course } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { type IconCodes, iconOfMessage } from "./icons.ts";
-import type { ModuleCard } from "./modules.ts";
+import type { ModuleCard, ModuleLanguages } from "./modules.ts";
 
 /** A course, as `ListCourses` gives it. */
 export interface CourseInfo {
   readonly courseId: string;
   readonly version: string;
   readonly title: string;
-  /** What the course is, a paragraph in its explanation language. */
+  /** What the course is, a paragraph in the language of its texts. */
   readonly description: string;
   /** The subject's code, as a manifest writes it. */
   readonly subject: string;
-  /** Its explanation language, the `lang` of its texts. */
+  /**
+   * The language its title and description came in, the `lang` of its texts: the one api named,
+   * else its explanation language.
+   */
   readonly language: string;
+  /** Its languages: its explanation language and those of its translations. */
+  readonly languages: ModuleLanguages;
   /** Its authors let AI write its tasks and improve it: the mark Evolving. */
   readonly evolving: boolean;
   /** Its grades whose module is in the profile's catalog, from the lowest. */
@@ -35,7 +40,8 @@ export function courseOf(course: Course): CourseInfo {
     title: course.title,
     description: course.description,
     subject: course.subject,
-    language: course.language,
+    language: course.textLanguage === "" ? course.language : course.textLanguage,
+    languages: { explanation: course.language, translations: course.translations },
     evolving: course.evolving,
     grades: course.grades
       .map(({ grade, moduleId }) => ({ grade, moduleId }))

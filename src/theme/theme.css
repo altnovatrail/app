@@ -3761,6 +3761,31 @@ div.nt-map-off > p {
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
 }
+/* A module with no translation into the screen's language: a globe and the note, on its card and its page. */
+.nt-module article .nt-catalog-name > p.nt-lang-note,
+.nt-mp-lang {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--nt-segmented);
+}
+.nt-module article .nt-catalog-name > p.nt-lang-note {
+  margin-block-start: 0.25rem;
+  line-height: 1.35;
+}
+.nt-mp-lang {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.nt-lang-note > svg,
+.nt-mp-lang > svg {
+  flex: none;
+  color: var(--nt-text-muted);
+  font-size: 0.875rem;
+}
+.nt-mp-lang > svg {
+  font-size: 1rem;
+}
 /* The card's ways at the end of its bottom row: About the module, and a connected one's map. */
 .nt-catalog-ways {
   display: flex;

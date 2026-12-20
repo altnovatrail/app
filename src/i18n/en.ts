@@ -409,7 +409,7 @@ export const en = {
   "add.title": "A new learner",
   "add.language": "Language",
   "add.name-hint":
-    "A made-up name, never a real one: it shows on the profile and its work. The language is that of the profile’s screens",
+    "A made-up name, never a real one: it shows on the profile and its work. The language is that of the profile’s screens and of a module’s texts on them, and Settings change it",
   "add.age-title": "Age and country",
   /** Under the heading of the step of the age: the learner's made-up name. */
   "add.age-lede": "{name} · how old, and where they live",
@@ -811,6 +811,7 @@ export const en = {
   "subjects.about-authors": "Authors",
   "subjects.about-for": "For",
   "subjects.about-language": "Explanation language",
+  "subjects.about-translations": "Translations",
   "subjects.about-license": "License",
   /** The subject of a module, on the line under its title. */
   "subjects.subject-mathematics": "Mathematics",
@@ -825,8 +826,11 @@ export const en = {
   "subjects.age-adult": "Grown-ups",
   "subjects.age-any": "Any age",
   /** The kind of a module solved on the sheet of a task from paper. */
-  /** On the line under a module's title: its explanation language, when it is not the screen's. */
-  "subjects.in-language": "In {language}",
+  /**
+   * Under the line of a module's card and of its page: the module has no translation into the
+   * screen's language, so its texts are in its explanation language.
+   */
+  "subjects.no-translation": "Explanation language: {language} · no {screen} translation",
   /** The heading of a module's skills on its card and in their pop-over. */
   "subjects.skills-head": "Skills · {count}",
   /** The chip of the skills a card does not name, which opens them all. */
@@ -877,6 +881,7 @@ export const en = {
   /** Under "Grown-ups", for a module of grown-ups alone. */
   "module.for-adult": "18 and up",
   "module.fact-language": "Language",
+  "module.fact-languages": "Languages",
   "module.techniques": "Techniques",
   "module.examples": "Example tasks",
   "module.examples-sub": "one for each band",
@@ -1570,7 +1575,19 @@ export const en = {
   "adults.back-to": "Back to {name}",
   /** The heading above the rows of the language of this device, on its page Language. */
   "adults.device-language": "Language on this device",
-  "adults.device-language-hint": "Every screen of this device is in it, a learner's too",
+  "adults.device-language-hint":
+    "Sign-in, choosing the learner and Settings on this device are in it. A learner’s screens are in the language of their profile, set on its page.",
+  /**
+   * The group of a profile's page that sets the language of the profile's screens and of a
+   * module's texts on them, and its note: the owner's own, another's, and of a learner who is not
+   * the owner, who has no switch.
+   */
+  "adults.profile-language": "Language",
+  "adults.profile-language-own":
+    "Your screens and a module’s texts are in it; a module without it is in its explanation language.",
+  "adults.profile-language-line":
+    "{pseudonym}’s screens and a module’s texts are in it; a module without it is in its explanation language.",
+  "adults.profile-language-child": "{pseudonym} has no switch of their own.",
   /** The heading above the profiles of the account, each a page of its own. */
   "adults.profiles": "Profiles",
   /** A profile's page and the button that opens it: the pseudonym is not declined. */
@@ -2036,7 +2053,7 @@ export const en = {
    * request and its buttons, and the program's line of what the request came to.
    */
   "paper.ask-hello":
-    "Tell me which tasks to take from this page and how to split them: a column, a row, each example on its own. I only change the frames.",
+    "Say which tasks to take from this page and how to split them: a column, a row, each example on its own. Only the frames change.",
   "paper.ask-label": "Your request about the page",
   "paper.ask-placeholder": "Say which tasks to take…",
   "paper.ask-send": "Send",

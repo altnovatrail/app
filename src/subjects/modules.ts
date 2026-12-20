@@ -1,5 +1,5 @@
-// The cards of Home's modules (ModuleService in the contract): each module by the title
-// and explanation language of the open view of its current version's manifest. A module with no
+// The cards of Home's modules (ModuleService in the contract): each module by the title, the text
+// language and the languages of the open view of its current version's manifest. A module with no
 // current version for the learner is named by the manifest the cache keeps of an earlier version,
 // or else by its ID, and shown unavailable; a manifest that cannot be had names the module by its
 // ID too, and says so, so that the screen can ask again. A module whose skill graph is a chain is
@@ -10,7 +10,7 @@
 // tier, from the same graph. A card of Home also holds the module's task skill, the skills it
 // offers for it, the tasks done of its pool and of each skill's, and the tile of its lesson. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { OpenViews } from "../packages/views.ts";
+import { type KeptManifest, type OpenViews, textLanguageOf } from "../packages/views.ts";
 import type { DotTier, SkillCounts, SkillStatus, TasksDone } from "./states.ts";
 
 export interface ModuleCard {
@@ -19,8 +19,16 @@ export interface ModuleCard {
   readonly digest?: string;
   /** What it is called: its manifest's title, or its ID. */
   readonly title: string;
-  /** The explanation language of the title's manifest, the `lang` of the title; none for an ID. */
+  /**
+   * The language of the title's manifest's texts, the `lang` of the title and of the module's other
+   * texts on the card; none for an ID.
+   */
   readonly language?: string;
+  /**
+   * The module's languages, as the title's manifest names them: its explanation language and those
+   * of its translations; none for an ID.
+   */
+  readonly languages?: ModuleLanguages;
   /** The icon the title's manifest names; none where it names none, or the title is an ID. */
   readonly icon?: open.Icon;
   /** The manifest of its current version did not come: the ID stands in until a retry. */
@@ -123,7 +131,7 @@ export interface LessonSquare {
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */
 export interface ModuleAbout {
   readonly subject: string;
-  /** What it teaches in one line, in its explanation language, where the manifest says it. */
+  /** What it teaches in one line, in its text language, where the manifest says it. */
   readonly tagline?: string;
   readonly ageCategories: readonly string[];
   readonly grades: readonly number[];
@@ -246,7 +254,21 @@ export function sequentialOf(views: OpenViews, digest: string): Promise<boolean>
 }
 
 /** The manifests kept of earlier versions, read once for all the cards that need them. */
-type Kept = () => Promise<ReadonlyMap<string, open.Manifest>>;
+type Kept = () => Promise<ReadonlyMap<string, KeptManifest>>;
+
+/** The languages of a module: the one it is written in, and those it is translated into. */
+export interface ModuleLanguages {
+  readonly explanation: string;
+  readonly translations: readonly string[];
+}
+
+/** A manifest's languages, the explanation language first. */
+export function languagesOf(manifest: open.Manifest): ModuleLanguages {
+  return {
+    explanation: manifest.languages.explanation,
+    translations: manifest.languages.translations ?? [],
+  };
+}
 
 /** The facts of a current version's manifest, as a part of its card. */
 function aboutPart(manifest: open.Manifest | undefined): { about?: ModuleAbout } {
@@ -261,24 +283,25 @@ export async function cardOf(
   kept?: Kept,
 ): Promise<ModuleCard> {
   const { moduleId, packageDigest } = module;
-  let manifest: open.Manifest | undefined;
+  let read: KeptManifest | undefined;
   let unnamed = false;
   if (packageDigest === "") {
-    manifest = (await (kept ?? (() => views.keptManifests()))().catch(() => undefined))?.get(
-      moduleId,
-    );
+    read = (await (kept ?? (() => views.keptManifests()))().catch(() => undefined))?.get(moduleId);
   } else {
     try {
-      manifest = (await views.get(packageDigest, "manifest"))?.view;
+      read = await views.get(packageDigest, "manifest");
     } catch {
       unnamed = true;
     }
   }
+  const manifest = read?.view;
   return {
     moduleId,
     ...(packageDigest === "" ? {} : { digest: packageDigest }),
     title: manifest?.title ?? moduleId,
-    ...(manifest === undefined ? {} : { language: manifest.languages.explanation }),
+    ...(read === undefined
+      ? {}
+      : { language: textLanguageOf(read), languages: languagesOf(read.view) }),
     ...(manifest?.icon === undefined ? {} : { icon: manifest.icon }),
     ...(unnamed ? { unnamed: true as const } : {}),
     ...(module.onSheet === true || (packageDigest !== "" && manifest?.selection === "fixed")
@@ -299,7 +322,7 @@ export async function cardsOf(
   views: OpenViews,
   modules: readonly ModuleRef[],
 ): Promise<ModuleCard[]> {
-  let read: Promise<ReadonlyMap<string, open.Manifest>> | undefined;
+  let read: Promise<ReadonlyMap<string, KeptManifest>> | undefined;
   const kept: Kept = () => {
     read ??= views.keptManifests();
     return read;

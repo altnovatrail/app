@@ -11,6 +11,7 @@ const COURSE: CourseInfo = {
   description: "Tasks of olympiads, a module a grade.",
   subject: "mathematics",
   language: "en",
+  languages: { explanation: "en", translations: [] },
   evolving: true,
   grades: [1, 2, 3].map((grade) => ({ grade, moduleId: `novatrail/olympiad-tasks-${grade}` })),
 };
@@ -90,6 +91,29 @@ describe("the course's page", () => {
   });
 });
 
+describe("the course's page of a course with translations", () => {
+  const translated: CourseInfo = {
+    ...COURSE,
+    language: "ru",
+    languages: { explanation: "en", translations: ["ru"] },
+  };
+
+  it("names its languages, its explanation language first, and its translations under Information", () => {
+    const view = coursePageOf({ ...cardOf([14, 16, 18], []), course: translated }, WORDS.ru, "ru");
+    expect(view.language).toBe("ru");
+    expect(view.line).toMatch(/ · английский, русский$/);
+    expect(view.facts.at(-1)).toEqual({
+      name: "Языки",
+      value: "EN · RU",
+      sub: "английский, русский",
+    });
+    expect(view.info.slice(-2)).toEqual([
+      { name: "Язык объяснений", value: "английский" },
+      { name: "Переводы", value: "русский" },
+    ]);
+  });
+});
+
 describe("the course's page of a course of another kind", () => {
   const one: CourseInfo = {
     ...COURSE,
@@ -153,7 +177,7 @@ describe("the course's page of a course of another kind", () => {
   });
 
   it("names a language tag Intl cannot read by itself", () => {
-    const view = of({}, { ...one, language: "zz-not-a-tag-!" });
+    const view = of({}, { ...one, languages: { explanation: "zz-not-a-tag-!", translations: [] } });
     expect(view.line).toMatch(/ · zz-not-a-tag-!$/);
     expect(view.facts.at(-1)).toEqual({ name: "Language", value: "ZZ", sub: "zz-not-a-tag-!" });
   });
