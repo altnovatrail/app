@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md). An entry that still has dated amendments, or one marked "Superseded", stays as it is until a task touches it, and that task rewrites it whole, its amendments folded in.
 >
-> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R96.
+> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R97.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -2223,3 +2223,15 @@
 — *Rejected:* the options left in their first order with the one taken out faded — the place of the key would show; the red "Not yet" on the answers used up — the mockup keeps it for a mistake that may be mended; Try again on that card — no answer is left; the row's Next task beside the card's — two buttons of one act.
 
 — *Consequence:* `src/paper/Solve.tsx`, `moduleTask.ts`, `solve.ts`, `ModuleSheet.tsx`; `src/task/TaskRoute.tsx`; `src/solving/parts.tsx`, `shared.ts`; `src/canvas/jsx.ts`; `src/theme/theme.css`; `scripts/icons.ts`, `src/app/icons.ts`; `src/i18n/en.ts`, `ru.ts`; `docs/architecture.md`.
+
+## The comparison on pull requests alone
+
+**R96. The job Mockup of `.github/workflows/ci.yml` runs on a pull request alone: on a push to `main` it is skipped, `if: github.event_name == 'pull_request'`, as DCO is, and CI on `main` ends green without it.**
+- **Why the merge needs no second run.** The ruleset `main` asks a pull request to be up to date with `main` before the merge, so its run compared the very tree the merge commit holds; `xrepo ship` brings a pull request behind `main` up to date before it merges. A run on `main` repeats a comparison that passed, on runners about 40% slower than a pull request's: every state of the mockup in three engines, 418 states an engine, ran past its 30 minutes on `main` three times in a row while the pull request passed, and Release, which waits for CI on `main`, waited 25 to 35 minutes more each release of `app`.
+- **What stays.** Every pull request runs it, with its snapshots and reports the artifact `mockup`, whatever its end; a session still runs `just mockup-compare` before its pull request.
+
+— *Why:* a check that the merge cannot change is spent once, where it holds the merge, and the release of `app` no longer waits for a slower copy of it.
+
+— *Rejected:* a longer limit on `main` alone — the release would still wait for the slowest run of all; the comparison split by engine, a job each — three images of `toolchain` and three checks to require, for a run that `main` does not need; a rerun of a failure on `main` by hand — what E51's and E52's ships did, a round of CI each.
+
+— *Consequence:* `.github/workflows/ci.yml`; [architecture.md](architecture.md).

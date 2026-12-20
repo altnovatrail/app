@@ -2293,6 +2293,10 @@ function hintOf(skill: string, state: string) {
     const n = (MODULES[at]?.skillDots ?? [])
       .flatMap((tier) => tier.dots)
       .findIndex((dot) => dot.title === skill);
+    // The pointer a state before left may stand on another skill's cell, whose hint, a pop-over
+    // opened by hovering, would take the click: it leaves for a heading, and that hint closes.
+    await userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(cells.querySelector(`i[data-n="${n}"]`) as HTMLElement);
     await screen.findByRole("dialog", { name: `${skill}, ${state}` });
     // The focus in the hint scrolls nothing, and the mockup's page stays at its top.
