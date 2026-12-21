@@ -1,5 +1,5 @@
-// The shared cache of the open views of packages, by package digest: content of
-// modules, not a learner's data, written with relaxed durability. A view untouched for 30 days
+// The shared cache of the open views of packages, by package digest and the language of the screen
+// whose request named it: content of modules, not a learner's data, written with relaxed durability. A view untouched for 30 days
 // goes, and a withdrawn version goes at once. A view is kept as api gave it — the bytes of its JSON
 // and the version of the module format they are in, beside a skill graph its tiers and the area of
 // each skill and beside a manifest the counts of the package's tasks and lessons — or as a part the module does not have.
@@ -35,6 +35,8 @@ export interface CachedView {
   readonly skillTaskCounts?: Readonly<Record<string, number>>;
   /** Beside a manifest: how many lessons the package holds. */
   readonly lessonCount?: number;
+  /** The language its texts are in, as api named it; none where api named none. */
+  readonly textLanguage?: string;
 }
 
 interface View extends CachedView {
@@ -53,20 +55,20 @@ export class Cache {
     this.now = now;
   }
 
-  /** A view, as `api` gave it; marked used, at most once a day. */
-  async get(digest: string, kind: ViewKind): Promise<CachedView | undefined> {
-    const view = (await this.connection.read(["views"], (tx) => tx.get("views", [digest, kind]))) as
+  /**
+   * A view, as `api` gave it to a request that named the language of a screen, `language`; marked
+   * used, at most once a day.
+   */
+  async get(digest: string, kind: ViewKind, language = ""): Promise<CachedView | undefined> {
+    const key = [digest, kind, language];
+    const view = (await this.connection.read(["views"], (tx) => tx.get("views", key))) as
       | View
       | undefined;
     if (view === undefined) return undefined;
     const now = this.now();
     if (now - view.usedAt >= MARK_MS) {
       await this.connection
-        .write(
-          ["views"],
-          (tx) => tx.put("views", [digest, kind], { ...view, usedAt: now }),
-          "relaxed",
-        )
+        .write(["views"], (tx) => tx.put("views", key, { ...view, usedAt: now }), "relaxed")
         .catch(() => undefined);
     }
     const { usedAt: _, ...kept } = view;
@@ -79,21 +81,33 @@ export class Cache {
     return [...new Set(keys.map((key) => (key as [string, string])[0]))];
   }
 
+  /**
+   * The manifests the cache keeps, each by its digest and the language of the screen it was asked
+   * for: a view kept before the language was part of the key is none.
+   */
+  async manifests(): Promise<{ readonly digest: string; readonly language: string }[]> {
+    const keys = await this.connection.read(["views"], (tx) => tx.keys("views"));
+    return keys.flatMap((key) => {
+      const [digest, kind, language] = key as [string, string, string?];
+      return kind === "manifest" && language !== undefined ? [{ digest, language }] : [];
+    });
+  }
+
   /** Keeps a view; a cache that cannot keep it asks `api` again next time. */
-  async put(digest: string, kind: ViewKind, view: CachedView): Promise<void> {
+  async put(digest: string, kind: ViewKind, view: CachedView, language = ""): Promise<void> {
     await this.connection
       .write(
         ["views"],
-        (tx) => tx.put("views", [digest, kind], { ...view, usedAt: this.now() }),
+        (tx) => tx.put("views", [digest, kind, language], { ...view, usedAt: this.now() }),
         "relaxed",
       )
       .catch(() => undefined);
   }
 
   /** One view goes: one in a version of the format the build no longer reads. */
-  async forget(digest: string, kind: ViewKind): Promise<void> {
+  async forget(digest: string, kind: ViewKind, language = ""): Promise<void> {
     await this.connection
-      .write(["views"], (tx) => tx.delete("views", [digest, kind]), "relaxed")
+      .write(["views"], (tx) => tx.delete("views", [digest, kind, language]), "relaxed")
       .catch(() => undefined);
   }
 

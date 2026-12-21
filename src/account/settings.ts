@@ -12,6 +12,7 @@ import {
   VoicingSpeed,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { type Language, lookup } from "../i18n/language.ts";
 
 /** The settings of a profile's page, each as the build shows it. */
 export interface ProfileForm {
@@ -22,6 +23,11 @@ export interface ProfileForm {
   readonly voicing: boolean;
   readonly speed: VoicingSpeed.NORMAL | VoicingSpeed.SLOW;
   readonly hintMode: HintMode.QUESTIONS_ONLY | HintMode.SHOW_WHERE;
+  /**
+   * The language of the learner's screens, as the build reads the profile's tag; none for a profile
+   * with none, or with one the build does not have, whose screens are in the device's language.
+   */
+  readonly language: Language | undefined;
 }
 
 /** The hint mode a profile has: "Show where" for one that names none, as a new profile's. */
@@ -45,6 +51,8 @@ export function formOf(profile: Profile): ProfileForm {
     voicing: voicing?.enabled === true,
     speed: voicing?.speed === VoicingSpeed.SLOW ? VoicingSpeed.SLOW : VoicingSpeed.NORMAL,
     hintMode: hintModeOf(profile),
+    language:
+      profile.interfaceLanguage === undefined ? undefined : lookup(profile.interfaceLanguage),
   };
 }
 
@@ -66,6 +74,9 @@ export function changes(profile: Profile, form: ProfileForm): Settings | undefin
     ...(form.avatar === before.avatar ? {} : { avatar: form.avatar }),
     ...(Object.keys(voicing).length === 0 ? {} : { voicing }),
     ...(form.hintMode === before.hintMode ? {} : { hintMode: form.hintMode }),
+    ...(form.language === before.language || form.language === undefined
+      ? {}
+      : { interfaceLanguage: form.language }),
   };
   return Object.keys(settings).length === 0 ? undefined : settings;
 }

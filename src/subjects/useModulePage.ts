@@ -31,6 +31,7 @@ export async function readPage(views: OpenViews, digest: string): Promise<PagePa
   if (manifest === undefined) throw new Error("api: a package without its manifest");
   return {
     manifest: manifest.view,
+    ...(manifest.textLanguage === undefined ? {} : { textLanguage: manifest.textLanguage }),
     ...(manifest.counts === undefined ? {} : { counts: manifest.counts }),
     ...(manifest.lessons === undefined ? {} : { lessons: manifest.lessons }),
     ...(graph === undefined ? {} : { graph }),

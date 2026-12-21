@@ -29,6 +29,7 @@ import { type AttemptOrigin, attemptGoalOf, goalSign, noteOrigin } from "../next
 import { useEngine } from "../next/useEngine.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { canvasManifest } from "../packages/views.ts";
 import type { Device } from "../storage/device.ts";
 import { attemptOver, type Profile } from "../storage/profile.ts";
 import { SkillPill } from "../subjects/SkillPick.tsx";
@@ -47,6 +48,11 @@ export interface Opened {
   readonly task: open.Task;
   readonly digest: string;
   readonly manifest: open.Manifest | undefined;
+  /**
+   * The language of the task's texts, as api named it with its open view, else the manifest's
+   * explanation language; none with neither.
+   */
+  readonly textLanguage: string | undefined;
   readonly catalog: open.Techniques | undefined;
   readonly profile: Profile | undefined;
   /** The history of writing this device keeps of the attempt. */
@@ -137,6 +143,11 @@ export function ModuleSheet({
   // The package's files, for the pictures of the techniques a hint shows: one function for the
   // package, so that a picture is not read again on every drawing.
   const media = useMemo(() => files.media(opened.digest), [files, opened.digest]);
+  // A widget on the sheet lays its own words in the language of the manifest canvas is given.
+  const sheetManifest = useMemo(
+    () => canvasManifest(manifest, opened.textLanguage),
+    [manifest, opened.textLanguage],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is drawn once, as it opens, and again on a try.
   useEffect(() => {
@@ -209,6 +220,7 @@ export function ModuleSheet({
         profileId,
         idempotencyKey: renewKey.current,
         start: { case: "previousAttemptId", value: was.attemptId },
+        screenLanguage: language,
         ...holder.routeFields(profileId),
       });
       renewKey.current = undefined;
@@ -237,7 +249,17 @@ export function ModuleSheet({
       onAttempt(now, true);
       return now;
     },
-    [api, holder, profileId, profile, opened.digest, opened.statementWidth, task, onAttempt],
+    [
+      api,
+      holder,
+      profileId,
+      language,
+      profile,
+      opened.digest,
+      opened.statementWidth,
+      task,
+      onAttempt,
+    ],
   );
 
   /**
@@ -361,7 +383,8 @@ export function ModuleSheet({
         ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options }),
         writes: writesOn(task),
-        language: manifest?.languages.explanation,
+        language: opened.textLanguage,
+        ...(sheetManifest === undefined ? {} : { manifest: sheetManifest }),
         catalog: opened.catalog,
         media,
         statementWidth: opened.statementWidth,

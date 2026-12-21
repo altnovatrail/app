@@ -328,6 +328,21 @@ describe("the module page", () => {
     }
   });
 
+  it("says by a globe under its line that the module has no translation into the screen's language", () => {
+    const { page } = draw();
+    const note = page.querySelector(".nt-mp-lang");
+    expect(note?.textContent).toBe("Explanation language: Russian · no English translation");
+    const translated: PageParts = {
+      ...READ,
+      manifest: { ...MANIFEST, languages: { explanation: "ru", translations: ["en"] } },
+      textLanguage: "en",
+    };
+    cleanup();
+    const other = draw({ page: { status: "done", read: translated } });
+    expect(other.page.querySelector(".nt-mp-lang")).toBeNull();
+    expect(other.page.querySelector(".nt-mp-line")?.textContent).toMatch(/ · Russian, English$/);
+  });
+
   it("draws no block the module has no data for, and one band as no scale", () => {
     const bare: PageParts = {
       manifest: {

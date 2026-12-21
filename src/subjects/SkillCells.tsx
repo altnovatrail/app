@@ -101,14 +101,17 @@ function tierLabel(tier: DotTier, words: ReturnType<typeof useLanguage>["words"]
   );
 }
 
-/** A tier's name and its count, "Foundations · 4/5": its name, its number, or none without a tier. */
-function TierName({ tier }: { readonly tier: DotTier }) {
+/**
+ * A tier's name and its count, "Foundations · 4/5": its name, in the language of the module's
+ * texts, its number, or none without a tier.
+ */
+function TierName({ tier, lang }: { readonly tier: DotTier; readonly lang: string | undefined }) {
   const { words } = useLanguage();
   const { done, judged } = doneOf(tier.dots);
   const name = tierLabel(tier, words);
   return (
     <span className="nt-cells-name">
-      <span>{name}</span>
+      <span {...(tier.name === undefined || lang === undefined ? {} : { lang })}>{name}</span>
       {judged === 0 ? null : (
         <span className="nt-cells-count">
           <b>{done}</b>/{judged}
@@ -170,9 +173,12 @@ function useTierRows(shape: string) {
 /** The cells by tier, in one line while it fits the card and a line a tier where it does not. */
 export function SkillCells({
   tiers,
+  lang,
   onPoint,
 }: {
   readonly tiers: readonly DotTier[];
+  /** The language of the module's texts, which its tiers' own names are in. */
+  readonly lang?: string | undefined;
   readonly onPoint?: (event: Pointed) => void;
 }) {
   // With no tiers to name, the cells simply wrap.
@@ -198,7 +204,7 @@ export function SkillCells({
       {tiers.map(
         (tier): ReactNode => (
           <span key={tier.tier ?? "none"} className="nt-cells-tier">
-            {named ? <TierName tier={tier} /> : null}
+            {named ? <TierName tier={tier} lang={lang} /> : null}
             <span className="nt-cells-row">
               {tier.dots.map((dot) => {
                 const at = n++;

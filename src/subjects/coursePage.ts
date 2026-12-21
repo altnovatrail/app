@@ -1,34 +1,26 @@
 // What the course's page says of a course, in the screen's words but for the course's own texts: its
-// header — a line of its subject, grades, kinds and explanation language, and how many of its grades
-// are connected —, the facts — grades, skills, whom it is for, language —, and Information — its ID,
-// version, grades and explanation language. All of it is the course's, as ListCourses gives it, and
-// its grades' cards, which Subjects has read: the page reads nothing of its own. The authors and the
-// license are each grade's module's, on its page. No DOM.
-import { languageName } from "../i18n/intl.ts";
+// header — a line of its subject, grades, kinds and languages, its explanation language first, and
+// how many of its grades are connected —, the facts — grades, skills, whom it is for, languages —,
+// and Information — its ID, version, grades, explanation language and translations. All of it is
+// the course's, as ListCourses gives it, and its grades' cards, which Subjects has read: the page
+// reads nothing of its own. The authors and the license are each grade's module's, on its page. No
+// DOM.
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import { agesOf, kindOf, othersOf, subjectOf } from "./audience.ts";
 import { type CourseCard, gradeSpan } from "./courses.ts";
+import { languageNames, nameOf } from "./languages.ts";
 import type { PageFact, PageInfo } from "./modulePage.ts";
 
 export interface CoursePageView {
   readonly title: string;
-  /** The course's explanation language, the `lang` of its texts. */
+  /** The language of the course's texts, the `lang` of them. */
   readonly language: string;
   readonly description: string;
   readonly line: string;
   readonly progress: string;
   readonly facts: readonly PageFact[];
   readonly info: readonly PageInfo[];
-}
-
-/** A language's name in the screen's language; a tag Intl cannot read stands for itself. */
-function nameOf(tag: string, language: Language): string {
-  try {
-    return languageName(language, tag);
-  } catch {
-    return tag;
-  }
 }
 
 /** The page of a course, from its card. */
@@ -53,7 +45,7 @@ export function coursePageOf(card: CourseCard, words: Words, language: Language)
     span,
     ...(kindWord === undefined ? [] : [kindWord]),
     ...(course.evolving ? [words.text("home.evolving")] : []),
-    nameOf(course.language, language),
+    languageNames(course.languages, language),
   ].join(" · ");
   const facts: PageFact[] = [
     {
@@ -79,10 +71,11 @@ export function coursePageOf(card: CourseCard, words: Words, language: Language)
     value: span,
     ...(others === undefined ? {} : { sub: others }),
   });
+  const tags = [course.languages.explanation, ...course.languages.translations];
   facts.push({
-    name: words.text("module.fact-language"),
-    value: (course.language.split("-")[0] ?? course.language).toUpperCase(),
-    sub: nameOf(course.language, language),
+    name: words.text(tags.length > 1 ? "module.fact-languages" : "module.fact-language"),
+    value: tags.map((tag) => (tag.split("-")[0] ?? tag).toUpperCase()).join(" · "),
+    sub: languageNames(course.languages, language),
   });
   return {
     title: course.title,
@@ -98,7 +91,18 @@ export function coursePageOf(card: CourseCard, words: Words, language: Language)
       { name: words.text("subjects.about-course"), value: course.courseId, lang: "en" },
       { name: words.text("subjects.about-version"), value: course.version },
       { name: words.text("subjects.about-grades"), value: span },
-      { name: words.text("subjects.about-language"), value: nameOf(course.language, language) },
+      {
+        name: words.text("subjects.about-language"),
+        value: nameOf(course.languages.explanation, language),
+      },
+      ...(course.languages.translations.length === 0
+        ? []
+        : [
+            {
+              name: words.text("subjects.about-translations"),
+              value: course.languages.translations.map((tag) => nameOf(tag, language)).join(", "),
+            },
+          ]),
     ],
   };
 }

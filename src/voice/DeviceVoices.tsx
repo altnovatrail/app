@@ -1,7 +1,7 @@
 // The section Voicing of the page This device: on Android and Linux, why the voicing
 // waits for an adult here and the leave to give or take back; and for each language a text may be
-// in — the device's, which every screen is in, and the explanation languages of the modules the
-// cache holds, not every language of the build — that has a voice here, the voice that says it,
+// in — the device's, and the languages of the texts of the modules the cache holds, not every
+// language of the build — that has a voice here, the voice that says it,
 // chosen among its candidates, with a sample. A language with no voice is not named: the languages
 // are many, and the speaker's line on a screen says it where it is needed. The choice and the leave lie in the registry of this device, the other tabs
 // hear of a change of them, and "Erase everything on this device" or another account signing in
@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import { languageName } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useOptionalPackages } from "../packages/PackagesContext.tsx";
+import { textLanguageOf } from "../packages/views.ts";
 import type { Device } from "../storage/device.ts";
 import {
   allowVoicing,
@@ -38,7 +39,7 @@ function useLanguagesHere(): readonly string[] {
       .keptManifests()
       .then((manifests) => {
         if (!current) return;
-        setModules([...manifests.values()].map((manifest) => manifest.languages.explanation));
+        setModules([...manifests.values()].map(textLanguageOf));
       })
       .catch(() => {});
     return () => {

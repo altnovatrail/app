@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceLanguage, lookup } from "./language.ts";
+import { deviceLanguage, learnerLanguage, lookup } from "./language.ts";
 
 describe("lookup", () => {
   it("cuts a tag from the right until the build has it, a one-letter subtag with the next", () => {
@@ -19,5 +19,14 @@ describe("deviceLanguage", () => {
     expect(deviceLanguage(["kk-KZ", "ru-RU", "en"])).toBe("ru");
     expect(deviceLanguage(["de-DE"])).toBe("en");
     expect(deviceLanguage([])).toBe("en");
+  });
+});
+
+describe("learnerLanguage", () => {
+  it("is the profile's language as the build finds it, else the device's", () => {
+    expect(learnerLanguage("ru-RU", "en")).toBe("ru");
+    expect(learnerLanguage("en", "ru")).toBe("en");
+    expect(learnerLanguage("kk-KZ", "ru")).toBe("ru");
+    expect(learnerLanguage(undefined, "en")).toBe("en");
   });
 });

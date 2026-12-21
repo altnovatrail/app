@@ -2,7 +2,7 @@
 // to find, from its open view; the cards of its techniques, which api gave, from the open catalog,
 // each with its picture;
 // and its leading question, the author's question that breaks the task down, in the module's
-// explanation language. After a wrong answer the hint is the words of the current rung again, which
+// text language. After a wrong answer the hint is the words of the current rung again, which
 // the block "Tutor" shows. Nothing of it needs the key. "Read aloud" below it reads it all.
 // In the tutor's panel it is a bubble of the hint's tint, its heading the bubble's label with a
 // bulb, as the mockup's `task-hint`.
@@ -46,7 +46,7 @@ export function Hint({
   readonly hint: HintGiven;
   readonly task: open.Task;
   readonly catalog: open.Techniques | undefined;
-  /** The module's explanation language. */
+  /** The language of the module's texts on the task. */
   readonly language: string | undefined;
   /** The package's files, for the pictures of the techniques. */
   readonly media: Media | undefined;

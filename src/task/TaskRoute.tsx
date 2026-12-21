@@ -157,7 +157,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
 
     async function load(): Promise<Opened> {
       const answer: OpenAttempt | undefined = (
-        await api.learning.getOpenAttempt({ profileId, attemptId })
+        await api.learning.getOpenAttempt({ profileId, attemptId, screenLanguage: views.language })
       ).attempt;
       const start = answer?.start;
       if (answer === undefined || start?.task === undefined) {
@@ -193,6 +193,10 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         task,
         digest,
         manifest: manifest?.view,
+        textLanguage:
+          start.task.textLanguage === ""
+            ? manifest?.view.languages.explanation
+            : start.task.textLanguage,
         catalog: catalog?.view,
         profile,
         history: kept?.history ?? [],
@@ -306,6 +310,7 @@ function useAgain(
 ) {
   const api = useApi();
   const holder = useKeyHolder();
+  const { language } = useLanguage();
   const key = useRef<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
@@ -318,6 +323,7 @@ function useAgain(
         profileId,
         idempotencyKey: key.current,
         start: { case: "previousAttemptId", value: attemptId },
+        screenLanguage: language,
         ...holder.routeFields(profileId),
       })
       .then(
@@ -331,6 +337,6 @@ function useAgain(
         (reason: unknown) => setFailure(parseFailure(reason)),
       )
       .finally(() => setPending(false));
-  }, [api, holder, profileId, attemptId, onAttempt, origin]);
+  }, [api, holder, profileId, attemptId, language, onAttempt, origin]);
   return { start, pending, failure };
 }

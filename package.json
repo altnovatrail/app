@@ -10,9 +10,9 @@
   },
   "type": "module",
   "dependencies": {
-    "@altnovatrail/canvas": "0.8.2",
-    "@altnovatrail/contracts": "0.35.0",
-    "@altnovatrail/skill-map": "0.1.35",
+    "@altnovatrail/canvas": "0.9.0",
+    "@altnovatrail/contracts": "0.36.0",
+    "@altnovatrail/skill-map": "0.1.36",
     "@bufbuild/protobuf": "2.17.0",
     "@connectrpc/connect": "2.4.1",
     "@connectrpc/connect-web": "2.4.1",
@@ -24,7 +24,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@altnovatrail/spec": "0.35.0",
+    "@altnovatrail/spec": "0.36.0",
     "@biomejs/biome": "2.6.10",
     "@iconify/utils": "3.1.7",
     "@testing-library/dom": "10.4.2",

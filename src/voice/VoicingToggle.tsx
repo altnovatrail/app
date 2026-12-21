@@ -15,7 +15,7 @@ import { useVoicing } from "./VoicingContext.tsx";
 export function VoicingToggle({
   language,
 }: {
-  /** The language of the tutor's words, the module's explanation language. */
+  /** The language of the tutor's words, the module's text language. */
   readonly language: string | undefined;
 }) {
   const { profile } = useVoicing();

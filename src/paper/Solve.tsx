@@ -280,8 +280,16 @@ export interface ModuleSide {
   readonly options?: AnswerOptions;
   /** Its answer is written: a slot not bound `choice`, which Check reads from its strokes. */
   readonly writes: boolean;
-  /** The module's explanation language: its hints and the tutor's words on it. */
+  /**
+   * The language of its texts, the text language: its hints, the tutor's words on it, and the
+   * language every request on its attempt names.
+   */
   readonly language: string | undefined;
+  /**
+   * The module's manifest as canvas reads it, its text language where its explanation language
+   * is: a widget on the sheet lays its own words in it.
+   */
+  readonly manifest?: open.Manifest | undefined;
   /** The open catalog of the module's techniques, which a hint names. */
   readonly catalog: open.Techniques | undefined;
   /** The files of its package: the pictures of the techniques a hint shows. */
@@ -384,6 +392,15 @@ export function Solve({
   const holder = useKeyHolder();
   const { language, words } = useLanguage();
   const wordsLanguage = module?.language ?? language;
+  // The language each request on the attempt names: on a task of a module the language of its
+  // texts on the sheet, which the tutor's words take whatever the profile's became meanwhile; on a
+  // task from paper the screen's, the language of the words.
+  const moduleLanguage = module === undefined ? undefined : (module.language ?? "");
+  const spoken = useMemo(
+    () =>
+      moduleLanguage === undefined ? { wordsLanguage: language } : { textLanguage: moduleLanguage },
+    [moduleLanguage, language],
+  );
   // The profile's hint mode: "Show where" for one that names none, and outside a learner's screens.
   const learner = useLearner()?.learner;
   const showWhere =
@@ -705,7 +722,7 @@ export function Solve({
           attemptId: ask.attemptId,
           idempotencyKey: ask.key,
           wrongAnswers: ask.wrongAnswers,
-          wordsLanguage: language,
+          ...spoken,
           ...(ask.work === undefined ? {} : { work: ask.work }),
           ...ai,
         },
@@ -761,6 +778,7 @@ export function Solve({
         profileId,
         attemptId: ask.attemptId,
         idempotencyKey: ask.key,
+        ...spoken,
         ...(ask.work === undefined ? {} : { work: ask.work }),
         ...ai,
       }),
@@ -816,7 +834,7 @@ export function Solve({
     const ai = holder.aiFields(profileId);
     const answer = await watched(api, () =>
       api.attempt.getOpeningWords(
-        { profileId, attemptId: now, idempotencyKey: key, work, wordsLanguage: language, ...ai },
+        { profileId, attemptId: now, idempotencyKey: key, work, ...spoken, ...ai },
         { timeoutMs: PAPER_TIMEOUT_MS },
       ),
     );
@@ -902,7 +920,7 @@ export function Solve({
           const answer = await api.attempt.getHint({
             profileId,
             attemptId: now,
-            wordsLanguage: language,
+            ...spoken,
           });
           if (asked !== epoch.current) return;
           // Before the first wrong answer a task from paper has no techniques: the opening question.
@@ -1005,7 +1023,7 @@ export function Solve({
                 question,
                 turns: [...turns],
                 ...(work === undefined ? {} : { work }),
-                wordsLanguage: language,
+                ...spoken,
                 ...ai,
               },
               { timeoutMs: PAPER_TIMEOUT_MS, signal: stopping.signal },
@@ -1104,7 +1122,7 @@ export function Solve({
                 pixelsPerMm: pixelsPerMm(context.crop),
                 freeBelow: work.free?.below,
                 freeRight: work.free?.right,
-                wordsLanguage: language,
+                ...spoken,
                 ...ai,
               },
               { timeoutMs: GROWN_UP_TIMEOUT_MS, signal: stopping.signal },
@@ -1179,7 +1197,7 @@ export function Solve({
           attemptId,
           idempotencyKey: key,
           wrongAnswers,
-          wordsLanguage: language,
+          ...spoken,
           ...(raised === undefined ? {} : { rung: raised }),
           ...ai,
         },
@@ -1262,7 +1280,7 @@ export function Solve({
           idempotencyKey: key,
           rung,
           ...(work === undefined ? {} : { work }),
-          wordsLanguage: language,
+          ...spoken,
           ...ai,
         },
         expecting(RAISED),
@@ -1313,7 +1331,7 @@ export function Solve({
     const asked = epoch.current;
     setExplained(false);
     explainKey.current = undefined;
-    void api.attempt.getHint({ profileId, attemptId, wordsLanguage: language }).then(
+    void api.attempt.getHint({ profileId, attemptId, ...spoken }).then(
       (answer) => {
         if (asked !== epoch.current || answer.hint.case !== "rung") return;
         const { words: text, rung: now } = answer.hint.value;
@@ -1460,7 +1478,7 @@ export function Solve({
                   idempotencyKey: key,
                   ...fields,
                   ...(tapped.length === 0 ? {} : { tappedChoices: tapped }),
-                  wordsLanguage: language,
+                  ...spoken,
                 },
                 { timeoutMs: PAPER_TIMEOUT_MS },
               ),
@@ -1808,6 +1826,7 @@ export function Solve({
             {...(placed === undefined ? {} : { tracing: placed })}
             {...(from === "module" ? {} : { reading: readings.get(taskId) ?? READY })}
             {...(grid === undefined ? {} : { grid })}
+            {...(module?.manifest === undefined ? {} : { manifest: module.manifest })}
             {...(module?.widget === undefined ? {} : widgetProps(module.widget))}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}

@@ -1,5 +1,6 @@
-// The open views of a package by its digest: from the shared cache when
-// it keeps them, otherwise from api by Connect GET, and kept then. A view is the JSON of the module
+// The open views of a package by its digest, in the language of a screen: each request names it, and
+// api answers in the module's text language, which the view names. From the shared cache when it
+// keeps them for that language, otherwise from api by Connect GET, and kept then. A view is the JSON of the module
 // format, read by the types of @altnovatrail/spec, in a version of the format the build reads,
 // `FORMATS`; a view in another version is the build's to give up on: a reload is offered,
 // and the cache keeps none of it. A part the module does not have is no view, and the
@@ -16,7 +17,7 @@ import { type Cache, type CachedView, openCache, type ViewKind } from "../storag
 import type { Device } from "../storage/device.ts";
 
 /** The versions of the module format this build reads: the window of the build. */
-export const FORMATS: readonly string[] = ["0.6", "0.7", "0.8", "0.9"];
+export const FORMATS: readonly string[] = ["0.6", "0.7", "0.8", "0.9", "0.10"];
 
 /** The types of the open views, by their kind. */
 export interface Views {
@@ -47,7 +48,12 @@ export interface Opened<K extends ViewKind> {
   readonly counts?: TaskCounts;
   /** Each lesson of the module once, the same for every viewer; 0 for a module without lessons. */
   readonly lessons?: number;
+  /** The language its texts are in, as api named it; none from an api that names none. */
+  readonly textLanguage?: string;
 }
+
+/** A manifest the cache keeps, and the language api named of its texts. */
+export type KeptManifest = Pick<Opened<"manifest">, "view" | "textLanguage">;
 
 /** An example task of a package, as its module's page shows it: neither an attempt nor its task. */
 export interface ExampleTask {
@@ -74,17 +80,26 @@ async function ask(
   api: Api,
   kind: ViewKind,
   packageDigest: string,
+  screenLanguage: string,
   signal: AbortSignal,
 ): Promise<CachedView> {
   const kept = (
     view: OpenView | undefined,
-    beside: Omit<CachedView, "json" | "version"> = {},
+    beside: Omit<CachedView, "json" | "version" | "textLanguage"> = {},
   ): CachedView =>
-    view === undefined ? {} : { json: view.json, version: view.moduleFormatVersion, ...beside };
+    view === undefined
+      ? {}
+      : {
+          json: view.json,
+          version: view.moduleFormatVersion,
+          ...(view.textLanguage === "" ? {} : { textLanguage: view.textLanguage }),
+          ...beside,
+        };
   const options = { signal };
+  const request = { packageDigest, screenLanguage };
   switch (kind) {
     case "manifest": {
-      const answer = await api.views.getManifest({ packageDigest }, options);
+      const answer = await api.views.getManifest(request, options);
       return kept(answer.manifest, {
         taskCount: answer.taskCount,
         skillTaskCounts: answer.skillTaskCounts,
@@ -92,20 +107,20 @@ async function ask(
       });
     }
     case "skill-graph": {
-      const answer = await api.views.getSkillGraph({ packageDigest }, options);
+      const answer = await api.views.getSkillGraph(request, options);
       return kept(answer.skillGraph, {
         skillTiers: answer.skillTiers,
         skillAreas: answer.skillAreas,
       });
     }
     case "techniques":
-      return kept((await api.views.getTechniques({ packageDigest }, options)).techniques);
+      return kept((await api.views.getTechniques(request, options)).techniques);
     case "solving-steps":
       return kept((await api.views.getSolvingSteps({ packageDigest }, options)).solvingSteps);
     case "classes":
-      return kept((await api.views.getClasses({ packageDigest }, options)).classes);
+      return kept((await api.views.getClasses(request, options)).classes);
     case "memo":
-      return kept((await api.views.getMemo({ packageDigest }, options)).memo);
+      return kept((await api.views.getMemo(request, options)).memo);
   }
 }
 
@@ -144,33 +159,68 @@ function parsed(json: Uint8Array): unknown {
   }
 }
 
-export class OpenViews {
-  private readonly options: OpenViewsOptions;
+/** What the views of every language share: the cache, and the reads under way. */
+class Shared {
   /** The cache of the account signed in, opened once: none before sign-in, asked for again. */
-  private cache: Promise<Cache | undefined> | undefined;
+  cache: Promise<Cache | undefined> | undefined;
   /** How long a call waits, ms; the tests make it shorter. */
   timeoutMs = TIMEOUT_MS;
   /** The reads under way: a view asked for twice at once is asked of api once. */
-  private readonly going = new Map<string, Promise<unknown>>();
+  readonly going = new Map<string, Promise<unknown>>();
+  /**
+   * The views of each language, one each: a screen whose language did not change keeps the same
+   * views, and what it reads by them is not read again.
+   */
+  readonly languages = new Map<string, OpenViews>();
+}
 
-  constructor(options: OpenViewsOptions) {
+export class OpenViews {
+  private readonly options: OpenViewsOptions;
+  private readonly shared: Shared;
+  /**
+   * The language of the screen its requests name, a BCP 47 tag: empty, none named, gets a module's
+   * explanation language.
+   */
+  readonly language: string;
+
+  constructor(options: OpenViewsOptions, language = "", shared = new Shared()) {
     this.options = options;
+    this.language = language;
+    this.shared = shared;
+    if (!shared.languages.has(language)) shared.languages.set(language, this);
+  }
+
+  /** The views in the language of another screen, with the same cache and reads under way. */
+  in(language: string): OpenViews {
+    return (
+      this.shared.languages.get(language) ?? new OpenViews(this.options, language, this.shared)
+    );
+  }
+
+  /** How long a call waits, ms; the tests make it shorter. */
+  get timeoutMs(): number {
+    return this.shared.timeoutMs;
+  }
+
+  set timeoutMs(ms: number) {
+    this.shared.timeoutMs = ms;
   }
 
   private async opened(): Promise<Cache | undefined> {
-    this.cache ??= openCache(this.options.device).catch(() => undefined);
-    const cache = await this.cache;
-    if (cache === undefined) this.cache = undefined;
+    this.shared.cache ??= openCache(this.options.device).catch(() => undefined);
+    const cache = await this.shared.cache;
+    if (cache === undefined) this.shared.cache = undefined;
     return cache;
   }
 
   /** A view of a package, or `undefined` when the module has no such part. */
   get<K extends ViewKind>(digest: string, kind: K): Promise<Opened<K> | undefined> {
-    const key = `${digest} ${kind}`;
-    let read = this.going.get(key) as Promise<Opened<K> | undefined> | undefined;
+    const key = `${digest} ${kind} ${this.language}`;
+    const going = this.shared.going;
+    let read = going.get(key) as Promise<Opened<K> | undefined> | undefined;
     if (read === undefined) {
-      read = this.read(digest, kind).finally(() => this.going.delete(key));
-      this.going.set(key, read);
+      read = this.read(digest, kind).finally(() => going.delete(key));
+      going.set(key, read);
     }
     return read;
   }
@@ -182,15 +232,18 @@ export class OpenViews {
     fresh = false,
   ): Promise<Opened<K> | undefined> {
     const cache = await this.opened();
-    let view = fresh ? undefined : await cache?.get(digest, kind).catch(() => undefined);
+    const language = this.language;
+    let view = fresh ? undefined : await cache?.get(digest, kind, language).catch(() => undefined);
     // A view kept in a version this build does not read is one api may give anew in another.
     if (view?.json !== undefined && !FORMATS.includes(view.version ?? "")) {
-      await cache?.forget(digest, kind);
+      await cache?.forget(digest, kind, language);
       view = undefined;
     }
     const kept = view !== undefined;
     if (view === undefined) {
-      view = await inTime(this.timeoutMs, (signal) => ask(this.options.api, kind, digest, signal));
+      view = await inTime(this.timeoutMs, (signal) =>
+        ask(this.options.api, kind, digest, language, signal),
+      );
     }
     if (view.json === undefined) {
       if (!kept) await this.keep(cache, digest, kind, view);
@@ -206,6 +259,7 @@ export class OpenViews {
         ? {}
         : { counts: { tasks: view.taskCount, bySkill: view.skillTaskCounts ?? {} } }),
       ...(view.lessonCount === undefined ? {} : { lessons: view.lessonCount }),
+      ...(view.textLanguage === undefined ? {} : { textLanguage: view.textLanguage }),
     };
   }
 
@@ -218,7 +272,7 @@ export class OpenViews {
     if (read === undefined || (read.counts !== undefined && read.lessons !== undefined))
       return read;
     const cache = await this.opened();
-    await cache?.forget(digest, "manifest");
+    await cache?.forget(digest, "manifest", this.language);
     return this.get(digest, "manifest");
   }
 
@@ -238,7 +292,10 @@ export class OpenViews {
    */
   async examples(digest: string): Promise<ExampleTask[]> {
     const answer = await inTime(this.timeoutMs, (signal) =>
-      this.options.api.views.getExamples({ packageDigest: digest }, { signal }),
+      this.options.api.views.getExamples(
+        { packageDigest: digest, screenLanguage: this.language },
+        { signal },
+      ),
     );
     return answer.examples.flatMap((example) =>
       example.task === undefined
@@ -264,7 +321,10 @@ export class OpenViews {
    */
   async skillExamples(digest: string): Promise<Readonly<Record<string, readonly open.Task[]>>> {
     const answer = await inTime(this.timeoutMs, (signal) =>
-      this.options.api.views.getSkillExamples({ packageDigest: digest }, { signal }),
+      this.options.api.views.getSkillExamples(
+        { packageDigest: digest, screenLanguage: this.language },
+        { signal },
+      ),
     );
     return Object.fromEntries(
       Object.entries(answer.skills).map(([skill, examples]) => [
@@ -294,21 +354,29 @@ export class OpenViews {
   /**
    * The manifests the cache keeps, by module, each of its latest version there, in one pass and with
    * no request: how a module with no current version for the learner is named (ModuleService in the
-   * contract). None before sign-in, and none in a version this build does not read or without a
-   * module ID and version to go by.
+   * contract) — in the language of this screen where one was kept for it, else in another. None
+   * before sign-in, and none in a version this build does not read or without a module ID and
+   * version to go by.
    */
-  async keptManifests(): Promise<ReadonlyMap<string, open.Manifest>> {
-    const found = new Map<string, open.Manifest>();
+  async keptManifests(): Promise<ReadonlyMap<string, KeptManifest>> {
+    const found = new Map<string, KeptManifest>();
     const cache = await this.opened();
     if (cache === undefined) return found;
-    for (const digest of await cache.digests().catch((): string[] => [])) {
-      const view = await cache.get(digest, "manifest").catch(() => undefined);
+    const languages = new Map<string, string>();
+    for (const { digest, language } of await cache.manifests().catch(() => [])) {
+      if (!languages.has(digest) || language === this.language) languages.set(digest, language);
+    }
+    for (const [digest, language] of languages) {
+      const view = await cache.get(digest, "manifest", language).catch(() => undefined);
       if (view?.json === undefined || !FORMATS.includes(view.version ?? "")) continue;
       const manifest = parsed(view.json) as Partial<open.Manifest> | null | undefined;
       if (typeof manifest?.id !== "string" || typeof manifest.version !== "string") continue;
       const held = found.get(manifest.id);
-      if (held === undefined || newer(manifest.version, held.version)) {
-        found.set(manifest.id, manifest as open.Manifest);
+      if (held === undefined || newer(manifest.version, held.view.version)) {
+        found.set(manifest.id, {
+          view: manifest as open.Manifest,
+          ...(view.textLanguage === undefined ? {} : { textLanguage: view.textLanguage }),
+        });
       }
     }
     return found;
@@ -317,6 +385,42 @@ export class OpenViews {
   /** Keeps a view read, unless this tab has learnt meanwhile that its package is withdrawn. */
   private async keep(cache: Cache | undefined, digest: string, kind: ViewKind, view: CachedView) {
     if (this.options.withdrawn?.(digest) === true) return;
-    await cache?.put(digest, kind, view);
+    await cache?.put(digest, kind, view, this.language);
   }
+}
+
+/**
+ * The language a manifest's texts are in: the one api named, else its explanation language, which
+ * an api that names none gives.
+ */
+export function textLanguageOf(read: Pick<Opened<"manifest">, "view" | "textLanguage">): string {
+  return read.textLanguage ?? read.view.languages.explanation;
+}
+
+/**
+ * A manifest as the elements of canvas and skill-map read it, which mark a module's texts by its
+ * explanation language: with its text language in that place, the language of the texts they are
+ * given. What a module's card and page name its explanation language, app reads from the view itself.
+ */
+export function textsManifest(
+  read: Pick<Opened<"manifest">, "view" | "textLanguage">,
+): open.Manifest {
+  const language = textLanguageOf(read);
+  const { view } = read;
+  return language === view.languages.explanation
+    ? view
+    : { ...view, languages: { ...view.languages, explanation: language } };
+}
+
+/**
+ * The manifest a sheet of canvas is given, its text language where its explanation language is, or
+ * none: canvas reads the newest version of the format alone and refuses a manifest of another,
+ * which this build still opens.
+ */
+export function canvasManifest(
+  view: open.Manifest | undefined,
+  textLanguage?: string,
+): open.Manifest | undefined {
+  if (view === undefined || view.module_format_version !== FORMATS.at(-1)) return undefined;
+  return textsManifest({ view, ...(textLanguage === undefined ? {} : { textLanguage }) });
 }

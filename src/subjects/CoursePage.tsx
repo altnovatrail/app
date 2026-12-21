@@ -3,7 +3,7 @@
 // and a swipe from the left edge back. Under it the course's header — its tile, title and line, and
 // how many of its grades are connected —, the facts, About the course, its grades as the tiles of
 // its card with no Connect — the page tells of the course, and a grade is connected in Subjects or
-// on its own page —, which open the grade's module page, which goes back here, and Information. The course's own texts are in its explanation language, the rest in the
+// on its own page —, which open the grade's module page, which goes back here, and Information. The course's own texts are in its text language, the rest in the
 // screen's; the focus comes to the page's heading as it opens.
 import { useId } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";

@@ -1,9 +1,10 @@
 // A module's card on Home (the mockup's `home`): each module connected a card of
-// its own — its tile, its title in its own explanation language, its kind, how many of its skills
+// its own — its tile, its title in its text language, its kind, how many of its skills
 // are mastered, those to review among them, the way to its skill map —, under them a square for each skill in the colour of its
 // state, which opens the hint of that one skill, and the module's two ways in. The kind is "Fixed set" for a module solved on the sheet,
 // "Sequential" where its skills go in a chain, and "Adaptive" otherwise; the line
-// under the title names the explanation language when it is not the screen's, and a module not
+// under the title names the explanation language when the module has no translation into the
+// screen's language, and a module not
 // available, which has no way in. The tile of its lesson names the lesson `ListLessons` gives for
 // it, with the ring of the lessons passed, its step and Continue; a module with no lessons, a
 // course's grade too, has neither it nor the choice of Skills or Lessons. The tile of its tasks, green, names the skill they train — the tutor's
@@ -42,9 +43,9 @@ import type { Key, Words } from "../i18n/words.ts";
 import { useLessons } from "../lesson/LessonContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Kind } from "./audience.ts";
-import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
 import type { CourseInfo } from "./courses.ts";
 import { lessonsRoute } from "./LessonsScreen.tsx";
+import { nameOf, untranslated } from "./languages.ts";
 import { GradeSign, ModuleTile } from "./ModuleTile.tsx";
 import type { LessonSquare, LessonTile, ModuleCard } from "./modules.ts";
 import {
@@ -296,7 +297,7 @@ const LINED = new Set<string>(STATES);
 
 /**
  * The cells of a module's skills on Home, and the hint of one skill, the one under the pointer: the
- * cell of its state beside its title, in the module's explanation language, and the state's word;
+ * cell of its state beside its title, in the language of the module's texts, and the state's word;
  * what the state means for it; and "Tasks done", how many tasks of its pool the learner has solved of
  * how many the pool holds, over a bar as wide as that share. A skill with no tasks for the profile,
  * or whose pool the card was not told, has its line and no count; a skill with a mark its title and
@@ -330,7 +331,7 @@ function SkillHint({ card, counts }: { readonly card: ModuleCard; readonly count
           ? wordOf(dot)
           : words.text("home.dots-name", { skill: dot.title, state: wordOf(dot) });
       }}
-      caption={(point) => <SkillCells tiers={tiers} onPoint={point} />}
+      caption={(point) => <SkillCells tiers={tiers} lang={card.language} onPoint={point} />}
       className="nt-dots-open nt-cells-open"
       popClassName="nt-skill-hint"
       first={first}
@@ -528,7 +529,7 @@ function stepsPassed(square: LessonSquare): number {
 /**
  * The squares of a module's lessons on Home, by the tiers of its skill map, and the hint of one
  * lesson, the one under the pointer — the tile's, next, while none is —, as a skill's: the cell of
- * its state beside its title, in the module's explanation language, and the state's word, "next" on
+ * its state beside its title, in the module's text language, and the state's word, "next" on
  * the tile's; what the state means for it; and "Steps passed", how many of its steps of how many,
  * over a bar of a segment a step, those passed filled and the one a begun lesson opens at framed.
  * The states have no legend here, and All lessons stays on the tile.
@@ -839,7 +840,7 @@ function oneLine(row: HTMLElement): boolean {
   });
 }
 
-/** The `lang` of a module's text, where its explanation language is known. */
+/** The `lang` of a module's text, where its text language is known. */
 function langOf(language: string | undefined): { lang?: string } {
   return language === undefined ? {} : { lang: language };
 }
@@ -1339,6 +1340,7 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
   // A module solved on the sheet counts its tasks, not its skills: its solved tasks master none.
   const tasks = card.sheet === true ? card.sheetSolved : undefined;
   const explanation = card.language;
+  const shown = untranslated(card, language);
   const more = course === undefined ? 0 : course.connected.length - 1;
   const stat = [
     ...(card.sheet === true
@@ -1353,13 +1355,9 @@ export function HomeCard({ card, course, onSolve, onTaskSkill, note }: HomeCardP
             ? []
             : [words.text("subjects.mastered", masteredOf(counts))]),
     ...(more > 0 ? [words.text("home.course-more", { count: more })] : []),
-    ...(explanation === undefined || isScreenLanguage(explanation, language)
+    ...(shown === undefined
       ? []
-      : [
-          words.text("subjects.explanation-language", {
-            language: nameOf(explanation, language),
-          }),
-        ]),
+      : [words.text("subjects.explanation-language", { language: nameOf(shown, language) })]),
     ...(card.digest === undefined ? [words.text("subjects.unavailable")] : []),
   ];
   const waiting = card.counting === true || lesson === undefined;

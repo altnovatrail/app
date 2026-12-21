@@ -23,7 +23,7 @@ export function TechniquePicture({
   readonly picture: open.Picture | undefined;
   /** The package's files; none where the screen has no package to read them from. */
   readonly media: Media | undefined;
-  /** The module's explanation language, the language of the picture's `alt`. */
+  /** The module's text language, the language of the picture's `alt`. */
   readonly language: string | undefined;
   readonly className: string;
 }) {

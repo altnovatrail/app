@@ -393,6 +393,46 @@ describe("a profile's page", () => {
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
   });
 
+  it("sends the language of the screens chosen, the device's at first for a profile with none", async () => {
+    const { asked } = renderPage(profile(), (request) =>
+      profile({ interfaceLanguage: request.settings?.interfaceLanguage ?? "" }),
+    );
+    const group = screen.getByRole("group", { name: "Language" });
+    const languages = within(group);
+    expect(languages.getByRole("radio", { name: "English" })).toBeChecked();
+    expect(languages.getByRole("radio", { name: "Русский" }).closest("label")).toHaveAttribute(
+      "lang",
+      "ru",
+    );
+    expect(
+      screen.getByText(
+        "Your screens and a module’s texts are in it; a module without it is in its explanation language.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(languages.getByRole("radio", { name: "Русский" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(asked.map((each) => each.settings?.interfaceLanguage)).toEqual(["ru"]);
+    expect(asked[0]?.settings?.pseudonym).toBeUndefined();
+  });
+
+  it("says that a child has no switch of their own, and shows the language their profile has", () => {
+    const child = profile({
+      profileId: "c1",
+      owner: false,
+      pseudonym: "Pebble",
+      ageCategory: "under_13",
+      interfaceLanguage: "ru-RU",
+    });
+    renderPage(child, () => child);
+    expect(
+      within(screen.getByRole("group", { name: "Language" })).getByRole("radio", {
+        name: "Русский",
+      }),
+    ).toBeChecked();
+    expect(screen.getByText(/Pebble has no switch of their own\.$/)).toBeTruthy();
+  });
+
   it("changes the avatar by its pop-over, and sends it alone on Save", async () => {
     const { asked } = renderPage(profile(), (request) =>
       profile({ avatar: request.settings?.avatar ?? "" }),

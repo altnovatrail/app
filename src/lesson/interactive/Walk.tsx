@@ -40,6 +40,7 @@ import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
+import { canvasManifest } from "../../packages/views.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -208,7 +209,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const { views, files, checks } = usePackages();
   const { words, language: screenLanguage } = useLanguage();
   const { lesson, digest, manifest, id, profile, runId } = opened;
-  const language = manifest?.languages.explanation;
+  const language = opened.textLanguage;
   const lang = language === undefined ? {} : { lang: language };
   const stops = useMemo(() => stopsOf(lesson), [lesson]);
   const stages = useMemo(() => stagesOf(stops), [stops]);
@@ -496,6 +497,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         await api.learning.getLessonRun({
           profileId,
           lessonRunId: runId,
+          screenLanguage,
           ...holder.routeFields(profileId),
         })
       ).run;
@@ -506,7 +508,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       void finish(runEnd, endChoiceOf(parseFailure(reason)));
       return "over";
     }
-  }, [api, holder, profileId, runId, finish]);
+  }, [api, holder, profileId, runId, screenLanguage, finish]);
 
   const complete = useCallback(() => {
     setPending(true);
@@ -1045,6 +1047,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               lang={screenLanguage}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
+              // The manifest, its text language where its explanation language is, before the widget:
+              // its init tells the widget the language of its own words.
+              manifest={canvasManifest(manifest)}
               // Each of the widget's properties is always given: one left out goes to undefined,
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.

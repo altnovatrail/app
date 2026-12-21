@@ -29,7 +29,9 @@ export async function openModuleOf(
 ): Promise<OpenModule | undefined> {
   let attempt: Awaited<ReturnType<Api["learning"]["getOpenAttempt"]>>["attempt"];
   try {
-    attempt = (await api.learning.getOpenAttempt({ profileId, attemptId })).attempt;
+    attempt = (
+      await api.learning.getOpenAttempt({ profileId, attemptId, screenLanguage: views.language })
+    ).attempt;
   } catch (reason) {
     if (reason instanceof ConnectError && reason.code === Code.InvalidArgument) return undefined;
     if (openNoMore(reason)) return undefined;

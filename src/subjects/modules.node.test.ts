@@ -36,16 +36,18 @@ const reads = { count: 0 };
 function viewsOf(
   current: Record<string, open.Manifest | "fails">,
   kept: Record<string, open.Manifest> = {},
+  textLanguage?: string,
 ): OpenViews {
+  const named = textLanguage === undefined ? {} : { textLanguage };
   return {
     async get(digest: string) {
       const found = current[digest];
       if (found === "fails") throw new ApiError({ kind: "offline" });
-      return found === undefined ? undefined : { view: found, skillTiers: {} };
+      return found === undefined ? undefined : { view: found, skillTiers: {}, ...named };
     },
     async keptManifests() {
       reads.count += 1;
-      return new Map(Object.entries(kept));
+      return new Map(Object.entries(kept).map(([id, view]) => [id, { view, ...named }]));
     },
   } as unknown as OpenViews;
 }
@@ -58,6 +60,7 @@ describe("the cards of modules", () => {
       digest: D1,
       title: "Number puzzles",
       language: "en",
+      languages: { explanation: "en", translations: [] },
       about: {
         subject: "mathematics",
         ageCategories: ["under_13"],
@@ -67,6 +70,19 @@ describe("the cards of modules", () => {
         license: "Apache-2.0",
       },
     });
+  });
+
+  it("name a module in the language api named of its texts, with all its languages", async () => {
+    const translated = {
+      ...manifest("Числовые головоломки"),
+      languages: { explanation: "en", translations: ["ru"] },
+    };
+    const views = viewsOf({ [D1]: translated }, { "m/kept": translated }, "ru");
+    const card = await cardOf(views, { moduleId: "m/one", packageDigest: D1 });
+    expect(card.language).toBe("ru");
+    expect(card.languages).toEqual({ explanation: "en", translations: ["ru"] });
+    const kept = await cardOf(views, { moduleId: "m/kept", packageDigest: "" });
+    expect(kept.language).toBe("ru");
   });
 
   it("carry the icon the manifest names, current or kept", async () => {
@@ -124,6 +140,7 @@ describe("the cards of modules", () => {
       moduleId: "novatrail/kept",
       title: "Kept title",
       language: "ru",
+      languages: { explanation: "ru", translations: [] },
     });
     reads.count = 0;
     const cards = await cardsOf(views, [

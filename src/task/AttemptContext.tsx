@@ -6,6 +6,7 @@
 // gives a new profile, and its own word.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { useRenewLanguage } from "../account/LearnerLanguage.tsx";
 import { asGiven } from "../account/settings.ts";
 
 export interface CurrentAttempt {
@@ -34,12 +35,15 @@ export function AttemptProvider({
   readonly children: ReactNode;
 }) {
   const [attemptId, setHeld] = useState(() => openAttemptOf(learner));
+  const renew = useRenewLanguage();
   const setAttempt = useCallback(
     (next: string | undefined) => {
       learnt.set(asGiven(learner), { attemptId: next });
       setHeld(next);
+      // A task begun is a next screen: it is in the profile's language as it is now.
+      if (next !== undefined) renew();
     },
-    [learner],
+    [learner, renew],
   );
   const value = useMemo(() => ({ attemptId, setAttempt }), [attemptId, setAttempt]);
   return <AttemptContext.Provider value={value}>{children}</AttemptContext.Provider>;

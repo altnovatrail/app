@@ -1,17 +1,19 @@
-// What the module page says of a module, in the screen's words but for the module's own texts: its
-// header — the tagline, a line of its subject, grades, kind and explanation language, and the
-// profile's progress on a connected module —, the facts, the description and the techniques of its
+// What the module page says of a module, in the screen's words but for the module's own texts, which
+// are in the language of its texts: its header — the tagline, a line of its subject, grades, kind and
+// languages, its explanation language first, a note where it has no translation into the screen's
+// language, and the profile's progress on a connected module —, the facts, the description and the techniques of its
 // catalog, the example tasks, the skills by tier with each one's state and count of tasks, and the
 // facts of Information. What the module has no data for is left out, and its block with it: one band is no scale, so neither the fact of the bands nor the
 // band of an example stands; a module solved on the sheet has no skill map and no state on its
 // skills, as its tasks master none. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { languageName, listFormat } from "../i18n/intl.ts";
+import { listFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import type { ExampleTask, Opened, TaskCounts } from "../packages/views.ts";
 import { agesOf, gradesOf, othersOf, subjectOf } from "./audience.ts";
-import { aboutOf, type ModuleCard } from "./modules.ts";
+import { languageNames, nameOf, noTranslation } from "./languages.ts";
+import { aboutOf, languagesOf, type ModuleCard } from "./modules.ts";
 import { judged, MARKS, type SkillStatus, STATES } from "./states.ts";
 
 /** How many techniques the page names before the chip of the rest. */
@@ -25,6 +27,8 @@ export interface PageInput {
   readonly own: boolean;
   /** The open view of its current version's manifest. */
   readonly manifest: open.Manifest;
+  /** The language its texts came in, as api named it; its explanation language where none. */
+  readonly textLanguage?: string;
   /** The counts of its package's tasks, which api gives with the manifest. */
   readonly counts?: TaskCounts;
   /** Its skill graph and tiers; none for a module without one, or one that did not come. */
@@ -79,14 +83,16 @@ export interface PageInfo {
 
 export interface ModulePageView {
   readonly title: string;
-  /** The module's explanation language, the `lang` of its own texts. */
+  /** The language of the module's texts, the `lang` of its own texts. */
   readonly language: string;
   /** The icon its manifest names. */
   readonly icon?: open.Icon;
   readonly tagline?: string;
   readonly description: readonly string[];
-  /** "Mathematics · Grades 1–6 · Adaptive · English". */
+  /** "Mathematics · Grades 1–6 · Adaptive · English, Russian". */
   readonly line: string;
+  /** "Explanation language: Russian · no English translation": none where it has the screen's. */
+  readonly languageNote?: string;
   /** The profile's progress, on a connected module. */
   readonly progress?: string;
   readonly facts: readonly PageFact[];
@@ -103,15 +109,6 @@ export interface ModulePageView {
   readonly info: readonly PageInfo[];
   /** A connected module with a map of its own: the skill map is a way from the page. */
   readonly hasMap: boolean;
-}
-
-/** A language's name in the screen's language; a tag Intl cannot read stands for itself. */
-function nameOf(tag: string, language: Language): string {
-  try {
-    return languageName(language, tag);
-  } catch {
-    return tag;
-  }
 }
 
 /** The kind of a module as its card on Home names it: a fixed set, in order, adaptive. */
@@ -260,16 +257,17 @@ function factsOf(
   }
   const audience = forFact(manifest, words, language);
   if (audience !== undefined) facts.push(audience);
-  const tag = manifest.languages.explanation;
+  const languages = languagesOf(manifest);
+  const tags = [languages.explanation, ...languages.translations];
   facts.push({
-    name: words.text("module.fact-language"),
-    value: (tag.split("-")[0] ?? tag).toUpperCase(),
-    sub: nameOf(tag, language),
+    name: words.text(tags.length > 1 ? "module.fact-languages" : "module.fact-language"),
+    value: tags.map((tag) => (tag.split("-")[0] ?? tag).toUpperCase()).join(" · "),
+    sub: languageNames(languages, language),
   });
   return facts;
 }
 
-/** Information: the version, authors, license, whom it is for and its language. */
+/** Information: the version, authors, license, whom it is for, its explanation language and its translations. */
 function infoOf(manifest: open.Manifest, words: Words, language: Language): PageInfo[] {
   const about = aboutOf(manifest);
   const info: PageInfo[] = [
@@ -296,6 +294,13 @@ function infoOf(manifest: open.Manifest, words: Words, language: Language): Page
     name: words.text("subjects.about-language"),
     value: nameOf(manifest.languages.explanation, language),
   });
+  const translations = manifest.languages.translations ?? [];
+  if (translations.length > 0) {
+    info.push({
+      name: words.text("subjects.about-translations"),
+      value: translations.map((tag) => nameOf(tag, language)).join(", "),
+    });
+  }
   return info;
 }
 
@@ -322,8 +327,9 @@ export function pageOf(
     subjectOf(manifest.subject, words),
     ...(grades === undefined ? [] : [grades]),
     ...(kind === undefined ? [] : [kind]),
-    nameOf(manifest.languages.explanation, language),
+    languageNames(languagesOf(manifest), language),
   ].join(" · ");
+  const languageNote = noTranslation(languagesOf(manifest), words, language);
   const bands = manifest.bands ?? [];
   const banded = bands.length > 1;
   const titles = input.graph?.view.skills;
@@ -344,11 +350,12 @@ export function pageOf(
   const progress = own ? progressOf(card, words) : undefined;
   return {
     title: manifest.title,
-    language: manifest.languages.explanation,
+    language: input.textLanguage ?? manifest.languages.explanation,
     ...(manifest.icon === undefined ? {} : { icon: manifest.icon }),
     ...(manifest.tagline === undefined ? {} : { tagline: manifest.tagline }),
     description: manifest.description ?? [],
     line,
+    ...(languageNote === undefined ? {} : { languageNote }),
     ...(progress === undefined ? {} : { progress }),
     facts: factsOf(input, skillCount, tiers.length, words, language),
     techniques: Object.values(input.techniques?.techniques ?? {})

@@ -35,7 +35,7 @@ export interface SegmentBarProps {
   readonly shown: number;
   /** Where the segment shown is, "Worked example · 2 of 4", as its heading says it. */
   readonly where: string;
-  /** The lesson's title, in its module's explanation language, and that language. */
+  /** The lesson's title, in its module's text language, and that language. */
   readonly title: string;
   readonly language: string | undefined;
   /** The module's title, under the lesson's, if the manifest gave it. */

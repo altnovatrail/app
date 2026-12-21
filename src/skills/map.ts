@@ -13,7 +13,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { Api } from "../api/client.ts";
-import type { Opened, OpenViews } from "../packages/views.ts";
+import { type Opened, type OpenViews, textsManifest } from "../packages/views.ts";
 
 /** The example tasks of each skill of a version, and the digest whose media their pictures are. */
 export interface MapExamples {
@@ -22,7 +22,10 @@ export interface MapExamples {
   readonly bySkill: Readonly<Record<string, readonly open.Task[]>>;
 }
 
-/** A module's map: its state, and its graph and manifest, which a module may not have. */
+/**
+ * A module's map: its state, and its graph and manifest, which a module may not have. The manifest
+ * names the language of the texts in its explanation language's place, as skill-map reads it.
+ */
 export interface ModuleMap {
   readonly skillMap: GetSkillMapResponse;
   /** The skill graph with its tiers; none when the module has no skill graph. */
@@ -64,7 +67,7 @@ export async function openMapOf(views: OpenViews, digest: string): Promise<OpenM
   return {
     skillMap: null,
     ...(graph === undefined ? {} : { graph }),
-    ...(manifest === undefined ? {} : { manifest: manifest.view }),
+    ...(manifest === undefined ? {} : { manifest: textsManifest(manifest) }),
   };
 }
 
@@ -87,7 +90,7 @@ export async function mapOf(views: OpenViews, skillMap: GetSkillMapResponse): Pr
   return {
     skillMap,
     ...(graph === undefined ? {} : { graph }),
-    ...(manifest === undefined ? {} : { manifest: manifest.view }),
+    ...(manifest === undefined ? {} : { manifest: textsManifest(manifest) }),
   };
 }
 

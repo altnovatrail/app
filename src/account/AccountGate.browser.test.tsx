@@ -84,7 +84,6 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { App } from "../app/App.tsx";
 import { Boot } from "../boot/Boot.tsx";
-import { en } from "../i18n/en.ts";
 import { ru } from "../i18n/ru.ts";
 import { OWN_KEY_CHANNEL } from "../ownkey/OwnKeyContext.tsx";
 import { addProfile, openProfile } from "../storage/profile.ts";
@@ -2681,10 +2680,10 @@ describe("the section for adults", () => {
     });
     expect(screen.getByRole("heading", { level: 1, name: "Profile: Ёжик" })).toBeTruthy();
 
-    // The learner's screens are in the device's language too.
+    // The learner's screens take the language the profile came back with; the section stays.
     await userEvent.click(screen.getByRole("button", { name: "Close the settings" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
-    expect(document.documentElement.lang).toBe("en");
+    expect(await screen.findByRole("heading", { level: 1, name: ru["home.screen"] })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("ru");
     other.close();
   });
 
@@ -2719,14 +2718,14 @@ describe("the section for adults", () => {
         }),
       ),
     );
-    // Its language is no language of this device's screens.
-    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    // Its language is the learner's screens' at once, off a screen of solving.
+    expect(await screen.findByRole("heading", { level: 1, name: ru["home.screen"] })).toBeTruthy();
     await came;
     probe.close();
     // The open attempt GetAccount named stays: other settings make no other profile of it.
     window.location.hash = "#/task";
     expect(
-      await screen.findByRole("heading", { level: 1, name: en["paper.module-task"] }),
+      await screen.findByRole("heading", { level: 1, name: ru["paper.module-task"] }),
     ).toBeTruthy();
     other.close();
   });

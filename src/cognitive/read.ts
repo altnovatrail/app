@@ -18,7 +18,7 @@ import type {
 import type { MosaicModule } from "@altnovatrail/skill-map/mosaic-counts";
 import type { Api } from "../api/client.ts";
 import { parseFailure } from "../api/failure.ts";
-import type { OpenViews } from "../packages/views.ts";
+import { type OpenViews, textsManifest } from "../packages/views.ts";
 
 /** The zone a request names when the device's is not to be had or api does not know it. */
 export const FALLBACK_ZONE = "UTC";
@@ -71,7 +71,7 @@ async function mosaicModuleOf(views: OpenViews, digest: string): Promise<MosaicM
   ]);
   if (manifest === undefined || graph === undefined) return undefined;
   return {
-    manifest: manifest.view,
+    manifest: textsManifest(manifest),
     graph: graph.view,
     tiers: graph.skillTiers,
     areas: graph.skillAreas ?? {},
@@ -90,7 +90,12 @@ export async function readCognitiveMap(
       api.progress.getCognitiveMap({ profileId, action: Action.LEARNING, timeZone }),
     ),
     inZone(zone, (timeZone) =>
-      api.progress.getAbilityProfile({ profileId, action: Action.LEARNING, timeZone }),
+      api.progress.getAbilityProfile({
+        profileId,
+        action: Action.LEARNING,
+        timeZone,
+        screenLanguage: views.language,
+      }),
     ),
   ]);
   const read = await Promise.all(

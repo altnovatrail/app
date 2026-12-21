@@ -1,9 +1,10 @@
 // Subjects, a place of the row of places: the catalog of the server, as the
 // mockup's `subjects`. The modules connected to the profile come first, by their count, the others
 // below, "More on this server"; each list is in the order of the screen's language, and the focus
-// goes with a card to its new place. A card says what its module is: its title in its own
-// explanation language beside the pill of its kind; a line of its subject, whom it is for and, when
-// it is not the screen's, its explanation language; its skills, three by name and the rest in a pop-over by tier;
+// goes with a card to its new place. A card says what its module is: its title in the language of
+// its texts beside the pill of its kind; a line of its subject, whom it is for and its languages,
+// its explanation language first, and under it, by a globe, a note where it has no translation into
+// the screen's language; its skills, three by name and the rest in a pop-over by tier;
 // on a connected one a square for each skill in its state's colour, as Home's card, its counts, the
 // mark "Connected" and its skill map; on another, Connect. "About the
 // module" in its bottom row opens the module page (ModulePage.tsx), at `#/subjects/<module ID>`,
@@ -32,11 +33,12 @@ import { usePackages } from "../packages/PackagesContext.tsx";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { audienceOf, kindOf, subjectOf } from "./audience.ts";
-import { isScreenLanguage, nameOf } from "./CardHeading.tsx";
+import { LanguageNote } from "./CardHeading.tsx";
 import { CoursePage } from "./CoursePage.tsx";
 import { type CourseCard, type CourseInfo, grouped } from "./courses.ts";
 import { courseGrades, courseKind, GradeTile } from "./GradeTile.tsx";
 import { KindMark, KindPill, masteredOf, SkillDots, useTightMarks } from "./HomeCard.tsx";
+import { languageNames, noTranslation } from "./languages.ts";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
@@ -49,15 +51,13 @@ import { useSolve } from "./useSolve.tsx";
 /** How many skills a card names before the chip of the rest. */
 const NAMED = 3;
 
-/** The line under a card's title: its subject, whom it is for, its language; its kind is its pill. */
+/** The line under a card's title: its subject, whom it is for, its languages; its kind is its pill. */
 function lineOf(card: ModuleCard, words: Words, language: Language): string {
   const parts: string[] = [];
   if (card.about !== undefined) {
     parts.push(subjectOf(card.about.subject, words), audienceOf(card.about, words, language));
   }
-  if (card.language !== undefined && !isScreenLanguage(card.language, language)) {
-    parts.push(words.text("subjects.in-language", { language: nameOf(card.language, language) }));
-  }
+  if (card.languages !== undefined) parts.push(languageNames(card.languages, language));
   return parts.join(" · ");
 }
 
@@ -206,6 +206,14 @@ function Card({
               )}
             </div>
             {line === "" ? null : <p>{line}</p>}
+            <LanguageNote
+              className="nt-lang-note"
+              note={
+                card.languages === undefined
+                  ? undefined
+                  : noTranslation(card.languages, words, language)
+              }
+            />
             {card.digest === undefined ? <p>{words.text("subjects.unavailable")}</p> : null}
           </div>
         </div>

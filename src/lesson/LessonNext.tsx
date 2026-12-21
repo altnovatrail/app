@@ -39,7 +39,7 @@ type Read =
 export function LessonNext({ profileId, device, moduleId, lesson, choice }: LessonNextProps) {
   const api = useApi();
   const lessons = useLessons();
-  const { words } = useLanguage();
+  const { words, language } = useLanguage();
   const { choose, act } = useEngine(profileId, device);
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [pending, setPending] = useState(false);
@@ -49,7 +49,7 @@ export function LessonNext({ profileId, device, moduleId, lesson, choice }: Less
   useEffect(() => {
     if (moduleId === undefined) return;
     let current = true;
-    api.learning.listLessons({ profileId, moduleId }).then(
+    api.learning.listLessons({ profileId, moduleId, screenLanguage: language }).then(
       (answer) => {
         if (current) setRead({ status: "done", next: nextLessonOf(answer, lesson ?? "") });
       },
@@ -61,7 +61,7 @@ export function LessonNext({ profileId, device, moduleId, lesson, choice }: Less
     return () => {
       current = false;
     };
-  }, [api, profileId, moduleId, lesson]);
+  }, [api, profileId, moduleId, lesson, language]);
 
   if (moduleId === undefined) {
     return (

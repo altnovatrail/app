@@ -15,6 +15,7 @@ import {
   PackageService,
   PackageStatus,
 } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
+import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
@@ -28,7 +29,7 @@ import { DAY, memoryDevice } from "../test/device.ts";
 import { checkPackages, keptDigests, LATER_MS, PackageChecks, type Timer } from "./checks.ts";
 import { DeviceFiles, FileError, fileUrl, isDigest } from "./files.ts";
 import { readLicense } from "./license.ts";
-import { FORMATS, OpenViews } from "./views.ts";
+import { canvasManifest, FORMATS, OpenViews } from "./views.ts";
 
 const D1 = `sha256:${"1".repeat(64)}`;
 const D2 = `sha256:${"2".repeat(64)}`;
@@ -98,7 +99,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9"]);
+    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9", "0.10"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -215,6 +216,71 @@ describe("OpenViews", () => {
     const signedOut = new OpenViews({ api, device: bare.device, stale: () => {} });
     expect(await signedOut.get(D1, "manifest")).toEqual(READ);
     expect(bare.backend.databases.size).toBe(0);
+  });
+});
+
+describe("OpenViews in the language of a screen", () => {
+  it("names the screen's language, keeps a view for each, and gives the language api named of its texts", async () => {
+    const asked: string[] = [];
+    const { views, device } = await harness(({ service }) =>
+      service(PackageService, {
+        getManifest(request) {
+          asked.push(request.screenLanguage);
+          return create(GetManifestResponseSchema, {
+            manifest: {
+              ...view(MANIFEST),
+              textLanguage: request.screenLanguage === "ru" ? "ru" : "",
+            },
+          });
+        },
+        getTechniques(request) {
+          asked.push(`techniques ${request.screenLanguage}`);
+          return create(GetTechniquesResponseSchema, {});
+        },
+      }),
+    );
+    const ru = views.in("ru");
+    expect(views.in("")).toBe(views);
+    expect(ru.in("ru")).toBe(ru);
+    // One views a language: a screen whose language stays keeps the same.
+    expect(views.in("ru")).toBe(ru);
+    expect(ru.in("")).toBe(views);
+    expect(ru.language).toBe("ru");
+    expect(await ru.get(D1, "manifest")).toEqual({ ...READ, textLanguage: "ru" });
+    expect(await views.in("ru").get(D1, "manifest")).toEqual({ ...READ, textLanguage: "ru" });
+    expect(await views.get(D1, "manifest")).toEqual(READ);
+    await ru.get(D1, "techniques");
+    expect(asked).toEqual(["ru", "", "techniques ru"]);
+    const cache = await openCache(device);
+    expect((await cache?.get(D1, "manifest", "ru"))?.textLanguage).toBe("ru");
+    expect(await cache?.manifests()).toEqual(
+      expect.arrayContaining([
+        { digest: D1, language: "" },
+        { digest: D1, language: "ru" },
+      ]),
+    );
+    // The views of every language wait as long.
+    ru.timeoutMs = 30;
+    expect(views.timeoutMs).toBe(30);
+  });
+
+  it("asks the examples in the screen's language", async () => {
+    const asked: string[] = [];
+    const { views } = await harness(({ service }) =>
+      service(PackageService, {
+        getExamples(request) {
+          asked.push(request.screenLanguage);
+          return create(GetExamplesResponseSchema, {});
+        },
+        getSkillExamples(request) {
+          asked.push(request.screenLanguage);
+          return create(GetSkillExamplesResponseSchema, {});
+        },
+      }),
+    );
+    expect(await views.in("ru").examples(D1)).toEqual([]);
+    expect(await views.in("en").skillExamples(D1)).toEqual({});
+    expect(asked).toEqual(["ru", "en"]);
   });
 });
 
@@ -335,7 +401,7 @@ describe("OpenViews of the module page", () => {
     expect(await views.examples(D1)).toEqual([
       { task: TASK, bandId: "easy", difficulty: 2, skillIds: ["adding"] },
     ]);
-    version = "0.10";
+    version = "0.11";
     const error = await views.examples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
@@ -373,7 +439,7 @@ describe("OpenViews.skillExamples", () => {
     );
     expect(await views.skillExamples(D1)).toEqual({ adding: [OTHER, TASK] });
     // No view the cache keeps: asked anew.
-    version = "0.10";
+    version = "0.11";
     const error = await views.skillExamples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
@@ -423,9 +489,32 @@ describe("OpenViews.keptManifests", () => {
       version: "0.6",
     });
     const kept = await views.keptManifests();
-    expect(kept.get("probe")?.title).toBe("Newer");
-    expect(kept.get("other")?.version).toBe("9.0.0");
+    expect(kept.get("probe")?.view.title).toBe("Newer");
+    expect(kept.get("other")?.view.version).toBe("9.0.0");
     expect(kept.has("absent")).toBe(false);
+  });
+
+  it("prefers the manifest kept for the screen's language, with the language of its texts", async () => {
+    const { views, device } = await harness(() => {});
+    const cache = await openCache(device);
+    const json = (title: string) =>
+      new TextEncoder().encode(JSON.stringify({ ...MANIFEST, title }));
+    await cache?.put(D1, "manifest", { json: json("Probe"), version: "0.6" }, "en");
+    await cache?.put(
+      D1,
+      "manifest",
+      { json: json("Проба"), version: "0.6", textLanguage: "ru" },
+      "ru",
+    );
+    expect((await views.in("ru").keptManifests()).get("probe")).toEqual({
+      view: { ...MANIFEST, title: "Проба" },
+      textLanguage: "ru",
+    });
+    expect((await views.in("en").keptManifests()).get("probe")).toEqual({
+      view: { ...MANIFEST, title: "Probe" },
+    });
+    // A screen whose language the cache keeps none of takes another.
+    expect((await views.in("de").keptManifests()).get("probe")?.view.id).toBe("probe");
   });
 
   it("finds none before sign-in, with no cache", async () => {
@@ -478,6 +567,25 @@ describe("OpenViews and what the cache keeps", () => {
     views.timeoutMs = 20;
     const error = await views.get(D2, "manifest").catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "offline" });
+  });
+});
+
+describe("canvasManifest", () => {
+  const view = (version: string) =>
+    ({
+      module_format_version: version,
+      id: "probe",
+      languages: { explanation: "en" },
+    }) as unknown as open.Manifest;
+
+  it("gives canvas a manifest of the newest format, in the text language, and none of an older one", () => {
+    const newest = view(FORMATS.at(-1) ?? "");
+    expect(canvasManifest(newest)).toBe(newest);
+    expect(canvasManifest(newest, "en")).toBe(newest);
+    expect(canvasManifest(newest, "ru")?.languages.explanation).toBe("ru");
+    expect(newest.languages.explanation).toBe("en");
+    expect(canvasManifest(view(FORMATS.at(-2) ?? ""), "ru")).toBeUndefined();
+    expect(canvasManifest(undefined, "ru")).toBeUndefined();
   });
 });
 

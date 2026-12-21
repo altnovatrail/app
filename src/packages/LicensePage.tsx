@@ -1,6 +1,6 @@
 // The page of a module's license: LICENSE and NOTICE of the device part of a
 // version, as they are, each in `<pre lang="en">`, and the module by its manifest — its title in
-// its explanation language, its version and its license by name. The files come from api by the
+// its text language, its version and its license by name. The files come from api by the
 // digest of the package (files.ts), and nothing on the page leads out of app. The page shows at
 // `#/license/<digest>` at any step, as the legal pages do, by its address: a sheet of the mockup's
 // legal text that closes home.
@@ -15,6 +15,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { isDigest } from "./files.ts";
 import { type LicenseRead, readLicense } from "./license.ts";
 import { usePackages } from "./PackagesContext.tsx";
+import { textsManifest } from "./views.ts";
 
 /** The route of the license of a version, by the digest of its package. */
 export function licenseRoute(digest: string): Route {
@@ -104,7 +105,8 @@ function ModuleLicense({ digest }: { readonly digest: string }) {
     setManifest(undefined);
     views.get(digest, "manifest").then(
       (opened) => {
-        if (current) setManifest(opened?.view);
+        // The title in the language of the module's texts, which the manifest then names.
+        if (current) setManifest(opened === undefined ? undefined : textsManifest(opened));
       },
       () => {},
     );

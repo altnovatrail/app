@@ -29,7 +29,7 @@ export const SETTINGS_SCHEMA: Schema = { version: 1, stores: { settings: {} } };
  */
 export const REGISTRY_SCHEMA: Schema = { version: 1, stores: { registry: {}, databases: {} } };
 
-/** `views` by `[digest, kind]`. */
+/** `views` by `[digest, kind, language]`, the language of the screen that asked for the view. */
 export const CACHE_SCHEMA: Schema = {
   version: 1,
   stores: { views: { usedAt: "usedAt" } },
