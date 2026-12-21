@@ -19,7 +19,7 @@
     "@firebase/app": "0.16.8",
     "@firebase/auth": "1.13.12",
     "@iconify-json/material-symbols": "1.2.99",
-    "marked": "18.4.1",
+    "marked": "18.4.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
