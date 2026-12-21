@@ -17,7 +17,7 @@
     "@connectrpc/connect": "2.4.1",
     "@connectrpc/connect-web": "2.4.1",
     "@firebase/app": "0.16.8",
-    "@firebase/auth": "1.13.12",
+    "@firebase/auth": "1.13.13",
     "@iconify-json/material-symbols": "1.2.99",
     "marked": "18.4.1",
     "react": "19.3.1",
