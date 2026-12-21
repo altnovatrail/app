@@ -129,7 +129,7 @@ describe("Read aloud", () => {
 const GERMAN = {
   views: {
     keptManifests: async () =>
-      new Map([["sha256:1", { languages: { explanation: "de" } } as open.Manifest]]),
+      new Map([["sha256:1", { view: { languages: { explanation: "de" } } as open.Manifest }]]),
   },
 } as unknown as Packages;
 
