@@ -72,6 +72,69 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
   plaque.style.setProperty("--nt-plaque-size", `${Math.min(room, MOST * rem)}px`);
 }
 
+/** The parts of the sheet its scroll goes by, client px; none without the element's viewport. */
+function sightOf(plaque: HTMLElement, sheet: Element | null) {
+  const root = sheet?.shadowRoot;
+  const viewport = root?.querySelector(".viewport");
+  if (!(viewport instanceof HTMLElement)) return undefined;
+  const boxOf = (part: string) => {
+    const box = root?.querySelector(part)?.getBoundingClientRect();
+    return box === undefined || box.height === 0 ? undefined : box;
+  };
+  const port = viewport.getBoundingClientRect();
+  return {
+    viewport,
+    panel: boxOf(".widget-panel"),
+    // The picture's box: the element shows its frame, round the widget too, only on a paper chosen.
+    paper: boxOf(".tracing-cover"),
+    // The rail sticks under the consumer's bar; the bar of buttons in it stands in its middle.
+    top: boxOf(".rail")?.top ?? port.top,
+    foot:
+      plaque.dataset.at === "middle"
+        ? plaque.offsetTop
+        : Math.min(port.bottom, document.documentElement.clientHeight),
+  };
+}
+
+/** Where a round left a viewport, and how far down the rounds have brought it there, px. */
+const brought = new WeakMap<Element, { readonly at: number; readonly by: number }>();
+
+/** How far down a viewport stands by the rounds alone: nothing once the learner scrolled it. */
+function heldBy(viewport: Element): number {
+  const last = brought.get(viewport);
+  return last?.at === viewport.scrollTop ? last.by : 0;
+}
+
+/** Scrolls a viewport, up where `by` is negative; whether it moved. */
+function scrollBy(viewport: Element, by: number): boolean {
+  if (by === 0) return false;
+  const held = heldBy(viewport);
+  const from = viewport.scrollTop;
+  viewport.scrollTop += by;
+  const moved = viewport.scrollTop - from;
+  brought.set(viewport, { at: viewport.scrollTop, by: Math.max(0, held + moved) });
+  return moved !== 0;
+}
+
+/**
+ * Keeps in sight the statement of a step that brings a new one, which the learner has not read yet:
+ * the top of its paper stays at or below the top of the rail of tools, clear of the consumer's bar
+ * and of the learner's chip, and only as far as that allows is the widget's panel brought above the
+ * plaque in the middle or the viewport's foot. A sheet the step before left scrolled comes back, and
+ * a panel that shrinks as it settles gives back what it no longer needs. Says whether it scrolled: the
+ * element lays its parts anew only in the frame after the scroll's event, and till then their boxes
+ * are the old ones, by which a second scroll would go twice as far.
+ */
+export function showStatement(plaque: HTMLElement, sheet: Element | null): boolean {
+  const sight = sightOf(plaque, sheet);
+  if (sight?.paper === undefined) return false;
+  const room = sight.paper.top - sight.top;
+  const over = sight.panel === undefined ? 0 : sight.panel.bottom + GAP - sight.foot;
+  if (room < 0) return scrollBy(sight.viewport, room);
+  const by = over > 0 ? Math.min(over, room) : Math.max(over, -heldBy(sight.viewport));
+  return scrollBy(sight.viewport, by);
+}
+
 /**
  * Scrolls the sheet so that the widget's panel, where its taps and the row of options are, ends a gap above
  * a plaque in the middle that covers its foot — as on a phone, where a verdict grows the plaque over
@@ -82,30 +145,31 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
  * answers only `panelChanged`, the panel laid or changed in height, never the plaque's words: a
  * plaque there covers nothing, and a verdict must not scroll away the statement the child scrolled
  * up to read. A panel the sheet has scrolled wholly under the plaque or past the viewport's foot is
- * left there: that is the child's own scroll.
+ * left there: that is the child's own scroll. While the step's panel is `settling`, laid and not yet
+ * touched, a panel beside the column that shrinks gives back what of this scroll it no longer needs,
+ * so that the statement is cut no more than the panel asks; not after a scroll of the child's. Says
+ * whether it scrolled, as `showStatement` does.
  */
 export function clearPanel(
   plaque: HTMLElement,
   sheet: Element | null,
   panelChanged: boolean,
-): void {
+  settling = false,
+): boolean {
   const middle = plaque.dataset.at === "middle";
-  if (!middle && !panelChanged) return;
-  const root = sheet?.shadowRoot;
-  const panel = root?.querySelector(".widget-panel")?.getBoundingClientRect();
-  const viewport = root?.querySelector(".viewport");
-  if (panel === undefined || panel.height === 0 || !(viewport instanceof HTMLElement)) return;
-  const foot = middle
-    ? plaque.offsetTop
-    : Math.min(viewport.getBoundingClientRect().bottom, document.documentElement.clientHeight);
+  if (!middle && !panelChanged) return false;
+  const sight = sightOf(plaque, sheet);
+  if (sight?.panel === undefined) return false;
+  const { viewport, panel, top, foot } = sight;
   const over = panel.bottom + GAP - foot;
-  if (over <= 0 || panel.top >= foot) return;
-  // The rail sticks under the consumer's bar; the bar of buttons in it stands in its middle.
-  const rail = root?.querySelector(".rail")?.getBoundingClientRect();
-  const top =
-    rail === undefined || rail.height === 0 ? viewport.getBoundingClientRect().top : rail.top;
-  const by = Math.min(over, panel.top - top);
-  if (by > 0) viewport.scrollTop += by;
+  if (panel.top >= foot) return false;
+  const by =
+    over > 0
+      ? Math.max(0, Math.min(over, panel.top - top))
+      : settling && !middle
+        ? Math.max(over, -heldBy(viewport))
+        : 0;
+  return scrollBy(viewport, by);
 }
 
 /** A part's size as a round of a ResizeObserver tells it. */

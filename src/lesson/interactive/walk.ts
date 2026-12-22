@@ -401,40 +401,47 @@ function letterOf(options: readonly unknown[], at: number): string {
 }
 
 /**
- * The words of what a guess chose, by its ID: the label the scene of the step's view gives the
- * option of that ID, as a scene of cards gives each option that is no card, as "Basket A", else, of
- * an option on a sheet of cells, the letter its panel writes beside it, as "B"; of a thing among the
- * options of solids, what its cell writes — a side's label, else the scene's caption of the side, else
- * the side; a card's number; a picture's one-letter ID in capitals —; of a card among the options of a
- * number machine, as the card writes it — its number, or its operation signed, as "+3" or "−3" —;
- * of a thing among the options of a line, a number card's number, dots too, as "12" of "n12", else the
- * words of "It cannot be told", else a picture's name; of a way of the panel under a line of gears,
- * as a riddle of gears keeps its guess, the interface's words of the way, as the widget labels it;
- * of a thing among the options of a code key, a word by its text, as "SUN", and a strip by the letter
- * of its place, from A, as a task writes its options "a" to "e" from the left: the panel writes no
- * letter beside a strip, so an ID's own letter could name another strip than the one the child sees;
- * of an option of balances, what its pill writes — the scene's words of "same" or "untold", as "It
- * cannot be told", else `told`'s, the interface's, as the widget falls back to its own; a thing's
- * name —, else its ID, its hyphens spaces; of an item among the options of logic, what its cell writes —
- * the scene's words of an option, as "It cannot be told", a child's name, a thing's name —, else
- * its ID, its hyphens spaces, as of a thing drawn as its picture alone or a card of a number; of a
- * clock to choose of a dial, its label, as "A", else the time its face shows, as "12:00", as the
- * panel writes nothing beside a clock with no label; of a day of a wheel, its name, as "Sunday",
- * which the scene gives beside the short one its pill writes; of an option of rows of things, the
- * label of its pill, which the scene gives under its rows, as "More cups"; or, of a cell of a sheet
- * of cells, the name the scene gives the thing it holds, as a child's, else the thing's ID, its
- * hyphens spaces, as "teddy bear", and so of a thing of the sheet by its own ID, as a riddle of a
- * square to fill keeps the thing on its "?"; else the ID itself, the one name the scene gives a card
- * or a thing.
+ * An ID that is what the child sees of its option, a letter or a number; any other is the author's
+ * own word, in English whatever the lesson's language, which no line shows.
+ */
+const seenId = (id: string): string | undefined =>
+  /^(?:[A-Za-z]|[+-]?\d+)$/.test(id) ? id : undefined;
+
+/**
+ * The words of what a guess chose, by its ID, none where the scene has no name for it: the label
+ * the scene of the step's view gives the option of that ID, as a scene of cards gives each option
+ * that is no card, as "Basket A", else, of an option on a sheet of cells, the letter its panel
+ * writes beside it, as "B"; of a thing among the options of solids, what its cell writes — a side's
+ * label, else the scene's caption of the side; a card's number; a picture's one-letter ID in
+ * capitals —; of a card among the options of a number machine, as the card writes it — its number,
+ * or its operation signed, as "+3" or "−3" —; of a thing among the options of a line, a number
+ * card's number, dots too, as "12" of "n12", else the words of "It cannot be told", else a
+ * picture's name; of a way of the panel under a line of gears, as a riddle of gears keeps its
+ * guess, the interface's words of the way, as the widget labels it; of a thing among the options of
+ * a code key, a word by its text, as "SUN", and a strip by the letter of its place, from A, as a
+ * task writes its options "a" to "e" from the left: the panel writes no letter beside a strip, so
+ * an ID's own letter could name another strip than the one the child sees; of an option of
+ * balances, what its pill writes — the scene's words of "same" or "untold", as "It cannot be told",
+ * else `told`'s, the interface's, as the widget falls back to its own; a thing's name —; of an item
+ * among the options of logic, what its cell writes — the scene's words of an option, as "It cannot
+ * be told", a child's name, a thing's name, the label of one who speaks or of a sign, as "Emi", the
+ * words of a set of them —; of a clock to choose of a dial, its label, as "A", else the time its
+ * face shows, as "12:00", as the panel writes nothing beside a clock with no label; of a day of a
+ * wheel, its name, as "Sunday", which the scene gives beside the short one its pill writes; of an
+ * option of rows of things, the label of its pill, which the scene gives under its rows, as "More
+ * cups"; or, of a cell of a sheet of cells, the name the scene gives the thing it holds, as a
+ * child's, and so of a thing of the sheet by its own ID, as a riddle of a square to fill keeps the
+ * thing on its "?"; else the ID itself where it is a letter or a number, as a card's "C". A thing
+ * drawn as its picture alone, as a bead, has no name.
  */
 export function pickWords(
   interactive: open.Interactive | undefined,
   step: open.WalkthroughStep,
   id: string,
   told?: (word: PickWord) => string,
-): string {
+): string | undefined {
   const scene = interactive?.scenes[step.view.scene]?.scene;
-  if (typeof scene !== "object" || scene === null) return id;
+  if (typeof scene !== "object" || scene === null) return seenId(id);
   const { options, sheet, box, words } = scene as {
     readonly options?: unknown;
     readonly sheet?: unknown;
@@ -459,7 +466,7 @@ export function pickWords(
           typeof words === "object" && words !== null && Object.hasOwn(words, thing.side)
             ? (words as Readonly<Record<string, unknown>>)[thing.side]
             : undefined;
-        return typeof caption === "string" ? caption : thing.side;
+        return typeof caption === "string" ? caption : undefined;
       }
       if (typeof thing.number === "number") return String(thing.number);
       if (/^[a-z]$/.test(id)) return id.toUpperCase();
@@ -479,6 +486,7 @@ export function pickWords(
     if (typeof card === "number") return String(card);
     const said = member(thing, "words") ?? member(thing, "name");
     if (typeof said === "string") return said;
+    if (thing !== undefined) return undefined;
   }
   if (interactive?.kind === "cipher" && Array.isArray(box)) {
     const at = box.findIndex((thing: unknown) => member(thing, "id") === id);
@@ -490,7 +498,7 @@ export function pickWords(
     const said = member(words, id) ?? member(member(member(scene, "things"), id), "name");
     if (typeof said === "string") return said;
     if ((id === "same" || id === "untold") && told !== undefined) return told(id);
-    return id.replaceAll("-", " ");
+    return seenId(id);
   }
   if (interactive?.kind === "logic" && Array.isArray(box) && box.includes(id)) {
     const said = member(words, id);
@@ -503,7 +511,19 @@ export function pickWords(
       );
       if (typeof name === "string") return name;
     }
-    return id.replaceAll("-", " ");
+    const truth = member(scene, "truth");
+    for (const [group, key] of [
+      [member(truth, "tellers"), "label"],
+      [member(truth, "sets"), "words"],
+    ] as const) {
+      if (!Array.isArray(group)) continue;
+      const name = member(
+        group.find((each: unknown) => member(each, "id") === id),
+        key,
+      );
+      if (typeof name === "string") return name;
+    }
+    return seenId(id);
   }
   if (interactive?.kind === "cycle") {
     const clocks = member(member(scene, "dial"), "clocks");
@@ -541,9 +561,9 @@ export function pickWords(
       : interactive?.kind === "cells" && member(member(sheet, "things"), id) !== undefined
         ? id
         : undefined;
-  if (thing === undefined) return id;
+  if (thing === undefined) return seenId(id);
   const name = member(member(member(sheet, "things"), thing), "name");
-  return typeof name === "string" ? name : thing.replaceAll("-", " ");
+  return typeof name === "string" ? name : undefined;
 }
 
 /** The colours of each stage's chip on the paper, its background and its text, as the mockup's. */
@@ -633,6 +653,20 @@ export function marksOnWords(step: open.WalkthroughStep): boolean {
   );
   const { places } = step.marks;
   return places.length > 0 && places.every(({ place }) => words.has(place));
+}
+
+/** Whether a step's view begins with moves made: its sheet has work on it before the learner's own. */
+export function workLaid(step: open.WalkthroughStep): boolean {
+  return step.view.moves.length > 0;
+}
+
+/** The words of a step's statement as one line, whatever pieces its places cut it in; "" for none. */
+export function statementOf(step: open.WalkthroughStep | undefined): string {
+  return (step?.statement ?? [])
+    .map((piece) => piece.text)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**

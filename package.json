@@ -17,16 +17,16 @@
     "@connectrpc/connect": "2.4.1",
     "@connectrpc/connect-web": "2.4.1",
     "@firebase/app": "0.16.8",
-    "@firebase/auth": "1.13.12",
+    "@firebase/auth": "1.13.13",
     "@iconify-json/material-symbols": "1.2.99",
-    "marked": "18.4.1",
+    "marked": "18.4.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@altnovatrail/spec": "0.36.0",
     "@biomejs/biome": "2.6.10",
-    "@iconify/utils": "3.1.7",
+    "@iconify/utils": "3.1.8",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "24.19.5",
@@ -38,8 +38,8 @@
     "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "playwright": "1.65.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
