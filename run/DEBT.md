@@ -8,7 +8,7 @@ Table 4 of [RUN.md](../RUN.md): what was put off on purpose, its risk, when to r
 
 ## Table 4. Technical debt
 
-Numbers are not reused: next — Д78.
+Numbers are not reused: next — Д79.
 
 | ID | Debt | From | Risk while open | When to return |
 |---|---|---|---|---|
@@ -56,3 +56,4 @@ Numbers are not reused: next — Д78.
 | Д75 | On a module task at 1280 wide, the open tutor panel lies over the right half of the task card, its picture and options included, and the card does not move aside; after the right answer with the panel open, the card moved off the screen (to about −99, −558), seen twice on the stand of E54 | T813 spec (E54) | A child who opened a hint cannot see the picture beside it, and after the right answer loses the task until they pan back | the next change of the task screen or the tutor panel |
 | Д76 | A profile the tutor is not admitted for (a child under 13 without the facts of the platform's AI) still gets «Ещё подсказка» and «Объяснить иначе»: each tap answers that the tutor is not available, and `RaiseRung` fails with `failed_precondition` (a 400 in the console); no question rung and no solution is shown, and a lost task says only that it comes back later | T813 spec (E54) | The child taps buttons that never help, and never sees a solution | the next change of hints, or the facts that admit the platform's AI for under 13 |
 | Д77 | Seen once on the stand of E54, not reproduced: after «Next task» had opened a task of equal groups, choosing «Dates and days» and Solve showed a task of equal groups under that skill's pill; at 390 wide the strip of five picture options of a mirror task shrinks to tiles about 30 px wide whose letters cannot be read | T813 spec (E54) | A pill that names another skill than the task; options a child cannot tell apart on a phone | a pill that names another skill again, or the next change of the options strip |
+| Д78 | The owner's card asks for a PIN while a child learns on the device even when no PIN was ever set: `VerifyPin` refuses with `CAUSE_NO_PIN`, which the app does not know, and the dialog says «Эта версия приложения этого ещё не знает»; only «Забыли PIN-код? Войдите снова» sets one. Seen on the stand of E54, whose child profile was made by a walk | T813 spec (E54) | An owner without a PIN cannot open their own profile but through a fresh sign-in, told nothing of why | the next change of the PIN or of the choice of profile |
