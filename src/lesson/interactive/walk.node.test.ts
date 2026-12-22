@@ -28,6 +28,7 @@ import {
   segmentOf,
   stageAt,
   stagesOf,
+  statementOf,
   stateVerdict,
   stepOf,
   stopsOf,
@@ -36,6 +37,7 @@ import {
   widgetWaits,
   wordStep,
   wordsKept,
+  workLaid,
 } from "./walk.ts";
 
 const interactive = (at: number) => {
@@ -474,7 +476,23 @@ describe("a step judged on the device", () => {
     expect(offersUnsure(undefined)).toBe(false);
   });
 
-  it("says a guess in the words of its option, else by its ID", () => {
+  it("tells a step whose view begins with moves made, and a statement whatever its pieces", () => {
+    const [first] = interactive(0).walkthrough.steps;
+    if (first === undefined) throw new Error("no step");
+    expect(workLaid(first)).toBe(false);
+    expect(workLaid({ ...first, view: { ...first.view, moves: [{ pack: { count: 3 } }] } })).toBe(
+      true,
+    );
+    const said = (statement: open.WalkthroughStep["statement"]) =>
+      statementOf({ ...first, statement });
+    expect(said([{ text: "Which has " }, { word: "horns", text: "horns" }, { text: "?" }])).toBe(
+      said([{ text: "Which  has horns?" }]),
+    );
+    expect(said([])).toBe("");
+    expect(statementOf(undefined)).toBe("");
+  });
+
+  it("says a guess in the words of its option, and never by an ID the child does not see", () => {
     const segment = interactive(0);
     const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
     expect(pickWords(segment, riddle, "unsure")).toBe("Not sure yet");
@@ -490,16 +508,18 @@ describe("a step judged on the device", () => {
     expect(pickWords(options(3), riddle, "a")).toBe("a");
     expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
     // A scene with no options, as a line of beads, or none at all.
-    expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBe("yellow");
-    // A number card of the row of options of a line, by its number; a bead, by its ID.
+    expect(pickWords(laid({ line: {} }), riddle, "yellow")).toBeUndefined();
+    // A number card of the row of options of a line, by its number; a bead has no name.
     const line = (things: unknown): open.Interactive => ({
       ...laid({ line: { things } }),
       kind: "line",
     });
     expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "n12")).toBe("12");
-    expect(pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "red")).toBe("red");
-    expect(pickWords(line({ n12: { card: 12 } }), riddle, "toString")).toBe("toString");
-    expect(pickWords(line(null), riddle, "n12")).toBe("n12");
+    expect(
+      pickWords(line({ n12: { card: 12 }, red: { bead: "red" } }), riddle, "red"),
+    ).toBeUndefined();
+    expect(pickWords(line({ n12: { card: 12 } }), riddle, "toString")).toBeUndefined();
+    expect(pickWords(line(null), riddle, "n12")).toBeUndefined();
     const named = line({
       untold: { words: "It cannot be told" },
       eva: { picture: "girl", name: "Eva" },
@@ -515,12 +535,12 @@ describe("a step judged on the device", () => {
     expect(pickWords(gears, riddle, "way-anticlockwise", say)).toBe("<anticlockwise>");
     expect(pickWords(gears, riddle, "way-still", say)).toBe("<still>");
     expect(pickWords(gears, riddle, "way-clockwise", say)).toBe("<clockwise>");
-    expect(pickWords(gears, riddle, "way-back", say)).toBe("way-back");
-    expect(pickWords(gears, riddle, "way-still")).toBe("way-still");
-    expect(pickWords(line({}), riddle, "way-still", say)).toBe("way-still");
+    expect(pickWords(gears, riddle, "way-back", say)).toBeUndefined();
+    expect(pickWords(gears, riddle, "way-still")).toBeUndefined();
+    expect(pickWords(line({}), riddle, "way-still", say)).toBeUndefined();
     // A word of the row of options of a code key, by its text, as the riddle of ciphers' SUN; a strip, by
-    // the letter of its place, whatever its ID, as the panel writes none; a thing the box lacks, by
-    // its ID.
+    // the letter of its place, whatever its ID, as the panel writes none; a thing the box lacks has
+    // no name.
     const cipher = (things: unknown): open.Interactive => ({
       ...laid({ key: [], note: [], box: things, goal: { decode: true } }),
       kind: "cipher",
@@ -532,21 +552,21 @@ describe("a step judged on the device", () => {
     ]);
     expect(pickWords(words, riddle, "sun")).toBe("SUN");
     expect(pickWords(words, riddle, "bun")).toBe("BUN");
-    expect(pickWords(words, riddle, "pot")).toBe("pot");
-    expect(pickWords(words, riddle, "toString")).toBe("toString");
+    expect(pickWords(words, riddle, "pot")).toBeUndefined();
+    expect(pickWords(words, riddle, "toString")).toBeUndefined();
     const strip = [["circle-red"], ["square-blue"]];
     const strips = (ids: readonly string[]) => cipher(ids.map((id) => ({ id, strip })));
     expect(pickWords(strips(["a", "b", "c"]), riddle, "b")).toBe("B");
     expect(pickWords(strips(["a", "dish", "c"]), riddle, "dish")).toBe("B");
     expect(pickWords(strips(["c", "a", "b"]), riddle, "c")).toBe("A");
     expect(pickWords(strips(["a", "b"]), riddle, "e")).toBe("e");
-    expect(pickWords(cipher(null), riddle, "sun")).toBe("sun");
+    expect(pickWords(cipher(null), riddle, "sun")).toBeUndefined();
     // A box of another kind is not read as a code key's.
-    expect(pickWords({ ...words, kind: "cards" }, riddle, "sun")).toBe("sun");
+    expect(pickWords({ ...words, kind: "cards" }, riddle, "sun")).toBeUndefined();
     expect(pickWords(named, riddle, "eva")).toBe("Eva");
     expect(pickWords(laid(undefined), riddle, "a")).toBe("a");
-    // A cell of a sheet of cells, by the name of the thing it holds, else the thing's ID; an empty
-    // cell or none, by its ID.
+    // A cell of a sheet of cells, by the name of the thing it holds, if it has one; an empty
+    // cell has none.
     const sheet = laid({
       sheet: {
         rows: 1,
@@ -559,19 +579,19 @@ describe("a step judged on the device", () => {
       },
       options: [{ id: "x" }],
     });
-    expect(pickWords(sheet, riddle, "A1")).toBe("teddy bear");
+    expect(pickWords(sheet, riddle, "A1")).toBeUndefined();
     expect(pickWords(sheet, riddle, "A2")).toBe("Lena");
-    expect(pickWords(sheet, riddle, "A3")).toBe("A3");
-    expect(pickWords(sheet, riddle, "toString")).toBe("toString");
-    expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBe("A1");
-    expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBe("A1");
+    expect(pickWords(sheet, riddle, "A3")).toBeUndefined();
+    expect(pickWords(sheet, riddle, "toString")).toBeUndefined();
+    expect(pickWords(laid({ sheet: { holds: { A1: 7 } } }), riddle, "A1")).toBeUndefined();
+    expect(pickWords(laid({ sheet: null }), riddle, "A1")).toBeUndefined();
     // A thing of a sheet of cells by its own ID, as a riddle of a square to fill keeps the thing
-    // on its "?": by its name, else its ID; of another kind, or no thing of the sheet, by the ID.
+    // on its "?": by its name, if it has one; of another kind, or no thing of the sheet, none.
     const square = (kind: string) => ({ ...sheet, kind });
-    expect(pickWords(square("cells"), riddle, "teddy-bear")).toBe("teddy bear");
+    expect(pickWords(square("cells"), riddle, "teddy-bear")).toBeUndefined();
     expect(pickWords(square("cells"), riddle, "lena")).toBe("Lena");
-    expect(pickWords(square("cells"), riddle, "star")).toBe("star");
-    expect(pickWords(square("cards"), riddle, "lena")).toBe("lena");
+    expect(pickWords(square("cells"), riddle, "star")).toBeUndefined();
+    expect(pickWords(square("cards"), riddle, "lena")).toBeUndefined();
     // An option on a sheet of cells with no label, by the letter its panel writes: its ID in
     // capitals where every ID is one character, else the letter of its place.
     const pieces = (ids: readonly unknown[], kind = "cells") => ({
@@ -591,8 +611,8 @@ describe("a step judged on the device", () => {
       ),
     ).toBe("Piece A");
     // A thing of the row of options of solids, as its cell writes it: a side's label, else the scene's
-    // caption of the side, else the side; a card's number; a picture's one-letter ID in capitals;
-    // any other ID, or a thing the box lacks, by its ID.
+    // caption of the side; a card's number; a picture's one-letter ID in capitals; any other has no
+    // name.
     const box = (things: unknown, kind = "solids") => ({
       ...laid({ building: { rows: [[1]] }, box: things, words: { back: "From behind" } }),
       kind,
@@ -608,15 +628,14 @@ describe("a step judged on the device", () => {
     expect(pickWords(box(things), riddle, "a")).toBe("A");
     expect(pickWords(box(things), riddle, "s")).toBe("In front");
     expect(pickWords(box(things), riddle, "f")).toBe("From behind");
-    expect(pickWords(box(things), riddle, "r")).toBe("right");
+    expect(pickWords(box(things), riddle, "r")).toBeUndefined();
     expect(pickWords(box(things), riddle, "n")).toBe("4");
-    expect(pickWords(box(things), riddle, "cue")).toBe("cue");
+    expect(pickWords(box(things), riddle, "cue")).toBeUndefined();
     expect(pickWords(box(things), riddle, "b")).toBe("b");
     expect(pickWords(box(things, "line"), riddle, "a")).toBe("a");
     expect(pickWords(box(null), riddle, "a")).toBe("a");
     // An option of balances, as its pill writes it: "same" and "untold" by the scene's words, else
-    // by the interface's where given; a thing by its name, else by its ID with its hyphens spaces;
-    // an ID among no options by itself.
+    // by the interface's where given; a thing by its name, if it has one.
     const balances = (words: unknown, kind = "balance") => ({
       ...laid({
         things: {
@@ -633,14 +652,14 @@ describe("a step judged on the device", () => {
     expect(pickWords(balances(told), riddle, "untold")).toBe("It cannot be told");
     expect(pickWords(balances(told), riddle, "same")).toBe("They weigh the same");
     expect(pickWords(balances(told), riddle, "kite")).toBe("kite");
-    expect(pickWords(balances(told), riddle, "teddy-bear")).toBe("teddy bear");
-    expect(pickWords(balances(undefined), riddle, "untold")).toBe("untold");
+    expect(pickWords(balances(told), riddle, "teddy-bear")).toBeUndefined();
+    expect(pickWords(balances(undefined), riddle, "untold")).toBeUndefined();
     const own = (word: string) => `own ${word}`;
     expect(pickWords(balances(undefined), riddle, "untold", own)).toBe("own untold");
     expect(pickWords(balances(told), riddle, "untold", own)).toBe("It cannot be told");
-    expect(pickWords(balances(undefined), riddle, "teddy-bear", own)).toBe("teddy bear");
-    expect(pickWords(balances(told), riddle, "bus")).toBe("bus");
-    expect(pickWords(balances(told, "line"), riddle, "untold")).toBe("untold");
+    expect(pickWords(balances(undefined), riddle, "teddy-bear", own)).toBeUndefined();
+    expect(pickWords(balances(told), riddle, "bus")).toBeUndefined();
+    expect(pickWords(balances(told, "line"), riddle, "untold")).toBeUndefined();
     // A card of the row of options of a number machine, as it writes it: a number by its digits, an
     // operation signed, its minus a minus sign; an ID the box lacks by itself.
     const machine = (cards: unknown, kind = "expr") => ({
@@ -656,8 +675,8 @@ describe("a step judged on the device", () => {
     expect(pickWords(machine(cards, "sums"), riddle, "-3")).toBe("-3");
     expect(pickWords(machine(null), riddle, "7")).toBe("7");
     // An item of the row of options of logic, as its cell writes it: words of an option, a child's name, a
-    // thing's name; a thing drawn as its picture alone, or a card of a number, by its ID, its
-    // hyphens spaces; an ID the box lacks by itself.
+    // thing's name; a thing drawn as its picture alone has none; a card of a number, by its
+    // number; one who speaks or a sign, by its label, and a set of them, by its words.
     const ofKind = (scene: object, kind = "logic") => ({ ...laid(scene), kind });
     const table = {
       who: [
@@ -673,10 +692,10 @@ describe("a step judged on the device", () => {
     };
     const names = ofKind({ ...table, box: ["nia", "otto"] });
     expect(pickWords(names, riddle, "otto")).toBe("Otto");
-    expect(pickWords(names, riddle, "suri")).toBe("suri");
+    expect(pickWords(names, riddle, "suri")).toBeUndefined();
     const toys = ofKind({ ...table, box: ["cat", "yo-yo", "kite", "untold", "none"] });
     expect(pickWords(toys, riddle, "kite")).toBe("Red kite");
-    expect(pickWords(toys, riddle, "yo-yo")).toBe("yo yo");
+    expect(pickWords(toys, riddle, "yo-yo")).toBeUndefined();
     expect(pickWords(toys, riddle, "untold")).toBe("It cannot be told");
     expect(pickWords(toys, riddle, "none")).toBe("No toy");
     const row = ofKind({
@@ -685,7 +704,21 @@ describe("a step judged on the device", () => {
       box: ["3", "4"],
     });
     expect(pickWords(row, riddle, "3")).toBe("3");
-    expect(pickWords(ofKind({ ...table, box: ["otto"] }, "cards"), riddle, "otto")).toBe("otto");
+    const truth = {
+      tellers: [
+        { id: "nico", label: "Нико" },
+        { id: "emi", label: "Эми" },
+        { id: "c1", label: "1" },
+        { id: "bare" },
+      ],
+      sets: [{ id: "nico-emi", of: ["nico", "emi"], words: "Нико и Эми" }],
+    };
+    const signs = ofKind({ truth, box: ["nico", "emi", "c1", "bare", "nico-emi"] });
+    expect(pickWords(signs, riddle, "emi")).toBe("Эми");
+    expect(pickWords(signs, riddle, "c1")).toBe("1");
+    expect(pickWords(signs, riddle, "nico-emi")).toBe("Нико и Эми");
+    expect(pickWords(signs, riddle, "bare")).toBeUndefined();
+    expect(pickWords(ofKind({ ...table, box: ["otto"] }, "cards"), riddle, "otto")).toBeUndefined();
     // A number of the row of options of dots, which the state chooses as a number, by its digits.
     expect(pickWords(ofKind({ points: {}, box: [4, 6, 8] }, "dots"), riddle, "6")).toBe("6");
     // A clock to choose of a dial: its label where the scene gives one, else the time it shows; an
@@ -721,7 +754,7 @@ describe("a step judged on the device", () => {
       "cycle",
     );
     expect(pickWords(wheel, riddle, "sun")).toBe("Sunday");
-    expect(pickWords(wheel, riddle, "mon")).toBe("mon");
+    expect(pickWords(wheel, riddle, "mon")).toBeUndefined();
     // An option of rows of things: the label of its pill, which the scene gives under its rows; an
     // ID the rows lack by itself.
     const rows = ofKind(
@@ -738,8 +771,8 @@ describe("a step judged on the device", () => {
       "bars",
     );
     expect(pickWords(rows, riddle, "cups")).toBe("More cups");
-    expect(pickWords(rows, riddle, "saucers")).toBe("saucers");
-    expect(pickWords(ofKind({ bars: { groups: [] } }, "bars"), riddle, "cups")).toBe("cups");
+    expect(pickWords(rows, riddle, "saucers")).toBeUndefined();
+    expect(pickWords(ofKind({ bars: { groups: [] } }, "bars"), riddle, "cups")).toBeUndefined();
     expect(
       pickWords(ofKind({ dial: { clocks: [{ id: "s", time: "12:00" }] } }, "cards"), riddle, "s"),
     ).toBe("s");

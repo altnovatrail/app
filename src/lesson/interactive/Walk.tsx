@@ -33,6 +33,7 @@ import { type Failure, parseFailure } from "../../api/failure.ts";
 import { failureText } from "../../api/words.ts";
 import { IconButton } from "../../app/IconButton.tsx";
 import { LearnerMenu } from "../../app/LearnerMenu.tsx";
+import { isNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
 import { useWidgets } from "../../boot/Boot.tsx";
@@ -48,7 +49,7 @@ import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
-import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.ts";
+import { clearPanel, heightChanged, placePlaque, type Resized, showStatement } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
@@ -72,6 +73,7 @@ import {
   segmentOf,
   stageAt,
   stagesOf,
+  statementOf,
   stateVerdict,
   stepOf,
   stopsOf,
@@ -79,6 +81,7 @@ import {
   widgetWaits,
   wordStep,
   wordsKept,
+  workLaid,
 } from "./walk.ts";
 import { bundleSrc, type Kind, readKind } from "./widget.ts";
 
@@ -99,6 +102,7 @@ interface Verdict {
     | "walk.correct"
     | "walk.not-yet"
     | "walk.empty"
+    | "walk.untouched"
     | "walk.kept"
     | "walk.fine"
     | "walk.off-words";
@@ -141,13 +145,14 @@ function unmissed(was: StepState): StepState {
 
 /**
  * A step as a verdict leaves it: empty, with the lesson's words or else `emptyLine`, which counts no
- * mistake; right, with its praise; or not yet, with its words and whether they are its trap.
+ * mistake — nothing done yet where the step began with work `laid`, as its sheet is not empty —; right, with its praise; or not yet, with its words and whether they are its trap.
  */
 function judged(
   before: StepState,
   verdict: StepVerdict,
   praise: string | undefined,
   emptyLine: string,
+  laid: boolean,
 ): StepState {
   const was = { ...before, missed: false };
   if (verdict.verdict === "empty") {
@@ -157,7 +162,7 @@ function judged(
       unjudged: false,
       verdict: {
         kind: "info",
-        title: "walk.empty",
+        title: laid ? "walk.untouched" : "walk.empty",
         text: verdict.text ?? emptyLine,
         lesson: verdict.text !== undefined,
       },
@@ -202,6 +207,9 @@ const PICK_WORD_KEYS = {
 } as const satisfies Record<PickWord, string>;
 
 type Phase = "walk" | "end";
+
+/** What a learner touches the screen by: from then on the sheet's scroll is theirs. */
+const TOUCHES = ["pointerdown", "keydown", "wheel"] as const;
 
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
@@ -587,7 +595,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ? { verdict: "empty" as const, text: step.instruction }
           : told;
       const line = words.text("walk.empty-state-line");
-      change(at, (was) => judged(was, verdict, step.praise, line));
+      change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
       return;
     }
     const element = sheet.current;
@@ -605,7 +613,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const line = words.text(
       step.marks.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
     );
-    change(at, (was) => judged(was, verdict, step.praise, line));
+    change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
   }, [step, paper, at, change, words]);
 
   const hint = useCallback(() => {
@@ -703,6 +711,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       const sight = seenAfter(seen.current[place], made, told, before);
       seen.current[place] = sight;
       if (now === undefined || made.by !== "learner") return;
+      // A tap on the widget's own frame is no event of this window.
+      if (laying.current !== undefined) laying.current.touched = true;
       if (now.state !== undefined) {
         if (!judgedAtMove(now, stageNow)) {
           // A move after Check: its verdict no longer holds, and Check judges the new state.
@@ -711,7 +721,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
         const verdict = stateVerdict(now.state, sight);
         change(place, (was) => {
-          if (verdict.verdict !== "empty") return judged(was, verdict, now.praise, "");
+          if (verdict.verdict !== "empty") return judged(was, verdict, now.praise, "", false);
           // The card let go: nothing is chosen, and nothing is judged.
           const { verdict: _, ...rest } = was;
           return { ...rest, right: false, trap: false };
@@ -727,6 +737,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             const { pick: _, verdict: __, ...rest } = was;
             return rest;
           }
+          const chosen =
+            pick === UNSURE
+              ? undefined
+              : pickWords(interactive, now, pick, (word) => words.text(PICK_WORD_KEYS[word]));
           return {
             ...was,
             pick,
@@ -736,11 +750,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                 : {
                     kind: "keep",
                     title: "walk.kept",
-                    text: words.text("walk.kept-line", {
-                      pick: pickWords(interactive, now, pick, (word) =>
-                        words.text(PICK_WORD_KEYS[word]),
-                      ),
-                    }),
+                    text:
+                      chosen === undefined
+                        ? words.text("walk.kept-unnamed-line")
+                        : words.text("walk.kept-line", { pick: chosen }),
                     lesson: false,
                   },
           };
@@ -778,53 +791,143 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // placing it at once as it resizes would resize it again within the observer's own round. A change
   // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
   // the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
-  // scroll, the window or a zoom does not.
+  // scroll, the window or a zoom does not. But a step whose statement or stage is new, the learner
+  // has not read: the sheet keeps the top of its paper in sight as its parts are laid, till the
+  // learner's first touch. The next step on that statement brings the panel into sight, wider than a
+  // phone though the panel's height stays the same.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
   const onSheet = phase === "walk" && stop?.kind === "step";
+  /** The step as the sheet's scroll sees it, and the statement the sheet showed last. */
+  const laying = useRef<
+    | {
+        readonly at: number;
+        readonly statement: string;
+        /** The stage as it was opened: one opened afresh is new again. */
+        readonly stage: string;
+        /** Its statement or its stage is new. */
+        readonly unread: boolean;
+        touched: boolean;
+        /** It is read and marked on its statement: only a new height of its panel scrolls it. */
+        readonly onWords: boolean;
+      }
+    | undefined
+  >(undefined);
+  /** Asks for a round of the plaque and the scroll in the next frame. */
+  const round = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!onSheet) return;
     const element = sheet.current;
     const root = element?.shadowRoot;
     let frame = 0;
+    let relaid = false;
+    // The frames till the element has laid its parts by a round's own scroll, or by a new place of its
+    // paper: it does so in the frame of the event, after this round's, and a few frames are enough
+    // for an event never sent.
+    let lag = 0;
     let resized = false;
     let panelResized = false;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
+    const settle = () => {
+      if (plaque.current !== null) {
+        placePlaque(plaque.current, sheet.current);
+        if (lag > 0) {
+          lag -= 1;
+          frame = requestAnimationFrame(settle);
+          return;
+        }
+        const now = laying.current;
+        const settling = now?.touched === false;
+        // The element may lay the step's paper anew where the sheet stands, its panel as tall.
+        const laid = settling && relaid && !now.onWords && !isNarrow();
+        let scrolled = false;
+        if (settling && now.unread) {
+          if (relaid) scrolled = showStatement(plaque.current, sheet.current);
+        } else if (resized || laid) {
+          scrolled = clearPanel(plaque.current, sheet.current, panelResized || laid, settling);
+        }
+        if (scrolled) lag = 4;
+      }
+      relaid = false;
+      resized = false;
+      panelResized = false;
+    };
     const again = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (plaque.current !== null) {
-          placePlaque(plaque.current, sheet.current);
-          if (resized) clearPanel(plaque.current, sheet.current, panelResized);
-        }
-        resized = false;
-        panelResized = false;
-      });
+      frame = requestAnimationFrame(settle);
+    };
+    const moved = () => {
+      relaid = true;
+      again();
+    };
+    const replaced = () => {
+      lag = Math.max(lag, 1);
+      moved();
+    };
+    const onScroll = () => {
+      if (lag > 0) lag = 1;
+      again();
+    };
+    round.current = moved;
+    const touch = () => {
+      if (laying.current !== undefined) laying.current.touched = true;
     };
     const observer = new ResizeObserver((entries) => {
       const parts = [panel, plaque.current].filter((part) => part instanceof Element);
       if (heightChanged(entries, parts, seen)) resized = true;
       if (panel instanceof Element && heightChanged(entries, [panel], seenPanel))
         panelResized = true;
-      again();
+      moved();
     });
-    for (const part of [panel, root?.querySelector(".tracing-frame"), plaque.current]) {
+    const papers = [".tracing-frame", ".tracing-cover"].map((part) => root?.querySelector(part));
+    for (const part of [panel, ...papers, plaque.current]) {
       if (part !== null && part !== undefined) observer.observe(part);
     }
     addEventListener("resize", again);
-    element?.addEventListener("tracingchange", again);
-    root?.addEventListener("scroll", again, { capture: true, passive: true });
+    element?.addEventListener("tracingchange", replaced);
+    root?.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      round.current = undefined;
+      for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
       removeEventListener("resize", again);
-      element?.removeEventListener("tracingchange", again);
-      root?.removeEventListener("scroll", again, { capture: true });
+      element?.removeEventListener("tracingchange", replaced);
+      root?.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [onSheet]);
+  // Another step on the sheet: its statement is new unless it is the one shown last; a step with
+  // none, as the Box's why, leaves that one the last.
+  const onWords = step !== undefined && marksOnWords(step);
+  const opening = `${stageKey} ${afresh}`;
+  useLayoutEffect(() => {
+    if (!onSheet) {
+      laying.current = undefined;
+      return;
+    }
+    const last = laying.current;
+    if (last?.at === at && last.stage === opening) return;
+    const own = statementOf(step);
+    const unread = opening !== last?.stage || (own !== "" && own !== last.statement);
+    laying.current = {
+      at,
+      statement: own === "" ? (last?.statement ?? "") : own,
+      stage: opening,
+      unread,
+      touched: false,
+      onWords,
+    };
+  }, [onSheet, at, step, onWords, opening]);
+  // The step's picture on the sheet, which may resize nothing.
+  const drawn = paper?.stop === at;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
+  useEffect(() => {
+    if (onSheet && drawn) round.current?.();
+  }, [onSheet, drawn, at, opening]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A

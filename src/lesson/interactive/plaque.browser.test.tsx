@@ -4,7 +4,8 @@
 // start, or in the middle still where that room is too narrow —; and the lesson's screen on an iPad
 // held upright, its sheet across the whole width and the plaque no taller than what it says; and how
 // `clearPanel` scrolls the sheet so that the widget's panel clears a plaque in the middle, or the
-// window's foot beside the column.
+// window's foot beside the column, and `showStatement` so that the top of a new statement stays in
+// sight.
 import "@altnovatrail/canvas";
 import "../../theme/theme.css";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -12,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
 import { walkFixture } from "../../test/walk.tsx";
-import { clearPanel, heightChanged, placePlaque, type Resized } from "./plaque.ts";
+import { clearPanel, heightChanged, placePlaque, type Resized, showStatement } from "./plaque.ts";
 
 interface Box {
   readonly x: number;
@@ -39,15 +40,17 @@ function sheetWith(paper: Box | undefined, widget: Box | undefined): HTMLElement
 
 /**
  * A sheet that scrolls, as the element's viewport does, its rail of tools from 68, under the
- * consumer's bar, with the bar of tools in its middle, and the widget as given within what scrolls.
+ * consumer's bar, with the bar of tools in its middle, and the widget, and the paper if any, as given
+ * within what scrolls.
  */
-function scrollingSheet(widget: Box): { host: HTMLElement; viewport: HTMLElement } {
+function scrollingSheet(widget: Box, paper?: Box): { host: HTMLElement; viewport: HTMLElement } {
   const host = document.createElement("div");
   host.style.cssText = "position: fixed; inset: 0";
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<div class="viewport" style="position: absolute; inset: 0; overflow: auto">
       <div style="position: relative; height: 2400px">
+        ${paper === undefined ? "" : `<div class="tracing-cover" style="${placed(paper)}"></div>`}
         <div class="widget-panel" style="${placed(widget)}"></div>
       </div>
     </div>
@@ -243,6 +246,81 @@ describe("the widget's panel under a plaque in the middle, or at the window's fo
     expect(again.dataset.at).toBe("side");
     clearPanel(again, below.host, true);
     expect(below.viewport.scrollTop).toBe(0);
+  });
+});
+
+describe("the sheet as a step is laid", () => {
+  const PAPER = { x: 378, y: 102, w: 800, h: 200 };
+  const PANEL = { x: 378, y: 302, w: 800 };
+  const boxIn = (host: HTMLElement, part: string) =>
+    host.shadowRoot?.querySelector(part)?.getBoundingClientRect() as DOMRect;
+  const resize = (host: HTMLElement, height: number) => {
+    const panel = host.shadowRoot?.querySelector(".widget-panel") as HTMLElement;
+    panel.style.height = `${height}px`;
+  };
+
+  it("keeps a new statement's top under the bar, beside the column, however tall the panel", async () => {
+    await page.viewport(1194, 834);
+    const { host, viewport } = scrollingSheet({ ...PANEL, h: 700 }, PAPER);
+    const plaque = plaqueOf(160);
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("side");
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+    // The panel settles shorter, and the sheet goes no further than it asks.
+    resize(host, 834 - 12 - 302 + 10);
+    showStatement(plaque, host);
+    expect(viewport.scrollTop).toBe(10);
+    resize(host, 300);
+    showStatement(plaque, host);
+    expect(viewport.scrollTop).toBe(0);
+    // The step before left the sheet scrolled past where the statement is: it comes back.
+    viewport.scrollTop = 220;
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+    // A paper laid lower on the sheet stays there, however short its panel.
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+  });
+
+  it("keeps it there over a plaque in the middle, and with no panel laid", async () => {
+    await page.viewport(820, 1180);
+    const paper = { x: 10, y: 102, w: 800, h: 200 };
+    const { host, viewport } = scrollingSheet({ x: 10, y: 302, w: 800, h: 900 }, paper);
+    const plaque = plaqueOf(100);
+    viewport.scrollTop = 300;
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("middle");
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+    resize(host, 0);
+    viewport.scrollTop = 0;
+    showStatement(plaque, host);
+    expect(viewport.scrollTop).toBe(0);
+    viewport.scrollTop = 300;
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+  });
+
+  it("gives back what a panel that settles shorter no longer needs, while the step is untouched and the sheet is where it was left", async () => {
+    await page.viewport(1194, 834);
+    const { host, viewport } = scrollingSheet({ ...PANEL, h: 700 }, PAPER);
+    const plaque = plaqueOf(160);
+    placePlaque(plaque, host);
+    clearPanel(plaque, host, true, true);
+    expect(viewport.scrollTop).toBe(302 + 700 + 12 - 834);
+    resize(host, 600);
+    clearPanel(plaque, host, true, true);
+    expect(viewport.scrollTop).toBe(302 + 600 + 12 - 834);
+    expect(boxIn(host, ".widget-panel").bottom).toBe(834 - 12);
+    // Once the learner touched the step, a shrinking panel moves nothing.
+    resize(host, 560);
+    clearPanel(plaque, host, true, false);
+    expect(viewport.scrollTop).toBe(302 + 600 + 12 - 834);
+    // Nor is the learner's own scroll given back.
+    viewport.scrollTop = 60;
+    clearPanel(plaque, host, true, true);
+    expect(viewport.scrollTop).toBe(60);
   });
 });
 

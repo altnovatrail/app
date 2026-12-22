@@ -19,7 +19,12 @@ function subscribe(changed: () => void): () => void {
   return () => list.removeEventListener("change", changed);
 }
 
+/** The window is in the phone's layout now, read once. */
+export function isNarrow(): boolean {
+  return narrow().matches;
+}
+
 /** The window is in the phone's layout now, and the screen draws again when it no longer is. */
 export function useNarrow(): boolean {
-  return useSyncExternalStore(subscribe, () => narrow().matches);
+  return useSyncExternalStore(subscribe, isNarrow);
 }
