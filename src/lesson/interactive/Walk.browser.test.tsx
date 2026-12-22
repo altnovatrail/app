@@ -35,12 +35,14 @@ const foot = (name: string) => Math.round(part(name).getBoundingClientRect().bot
 /** How far the top of the statement is from the top of the rail of tools, to a pixel's rounding. */
 const underBar = () => Math.abs(top(".tracing-cover") - top(".rail"));
 
+/** How far the panel's foot is from where it clears the window's, to a pixel's rounding. */
+const offFoot = () => Math.abs(foot(".widget-panel") - (834 - 12));
+
 /** The step laid with a widget too tall for the window under its statement, the plaque `at` its place. */
-async function tallPanel(at: "side" | "middle" = "side") {
+async function tallPanel(at: "side" | "middle" = "side", share = at === "side" ? 0.9 : 1.6) {
   await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
   const tall = document.createElement("style");
   // By its proportions, as the element scales the panel to its paper.
-  const share = at === "side" ? 0.9 : 1.6;
   tall.textContent = `.widget-panel { block-size: auto !important; aspect-ratio: 1 / ${share} }`;
   canvas()?.shadowRoot?.append(tall);
   await waitFor(() => {
@@ -51,6 +53,7 @@ async function tallPanel(at: "side" | "middle" = "side") {
   const plaque = screen.getByRole("complementary", { name: "Tutor" });
   await waitFor(() => expect(plaque.dataset.at).toBe(at));
   await frames();
+  return tall;
 }
 
 /** A few frames, in which the sheet's scroll is settled. */
@@ -956,6 +959,19 @@ const STATE_NEXT: open.Lesson = structuredClone(SIGNS);
   next.state = { state: { chosen: ["A", "B"] }, otherwise: "Choose every creature with horns." };
 }
 
+/** The lesson on signs, its first step a fork of an option that only speaks and one that plays its move. */
+const PLAYED: open.Lesson = structuredClone(SIGNS);
+{
+  const first = PLAYED.segments[0]?.interactive?.walkthrough.steps[0] as { fork?: unknown };
+  first.fork = {
+    options: [
+      { text: "Say it", feedback: "Said." },
+      { text: "Play it", feedback: "Played.", move: { choose: "A" } },
+      { text: "End it", feedback: "Ended.", right: true },
+    ],
+  };
+}
+
 /** The lesson on signs, its Riddle's cards beads, which have no name, and its Key begun by a move. */
 const BEADS: open.Lesson = structuredClone(STATE);
 {
@@ -1078,15 +1094,64 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     );
   });
 
-  it("leaves the sheet where it is at a verdict beside the column", async () => {
+  it("beside the column, brings the panel into sight at an answer, its height unchanged, once an act", async () => {
     await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
     await tallPanel();
     expect(underBar()).toBeLessThanOrEqual(1);
-    const at = part(".viewport").scrollTop;
+    const height = part(".widget-panel").offsetHeight;
     told(["th0"]);
     expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
+    expect(part(".widget-panel").offsetHeight).toBe(height);
+    // Scrolled back to the statement, the sheet stays there, till another act is answered.
+    await frames();
+    part(".viewport").scrollTop = 0;
+    await frames();
+    expect(part(".viewport").scrollTop).toBe(0);
+    told(["th1"]);
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
+  });
+
+  it("leaves the sheet at an answer whose panel is in sight", async () => {
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    const tall = await tallPanel();
+    const viewport = part(".viewport");
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
+    await frames();
+    // A panel in sight, with room under it.
+    tall.textContent = ".widget-panel { block-size: auto !important; aspect-ratio: 3 / 1 }";
+    await frames();
+    viewport.scrollTop = 10;
+    await frames();
+    expect(foot(".widget-panel")).toBeLessThan(834 - 12);
+    told(["th1"]);
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await frames();
+    expect(viewport.scrollTop).toBe(10);
+  });
+
+  it("brings the panel into sight at a fork's choice that plays its scene, and at no other", async () => {
+    await renderWalk({ files: CARDS, lesson: PLAYED });
+    await tallPanel("side", 1.1);
+    expect(foot(".widget-panel")).toBeGreaterThan(834);
+    const at = part(".viewport").scrollTop;
+    await userEvent.click(await primary("Say it"));
+    expect(await panel().findByText("Said.")).toBeVisible();
     await frames();
     expect(part(".viewport").scrollTop).toBe(at);
+    await userEvent.click(await primary("Play it"));
+    expect(await panel().findByText("Played.")).toBeVisible();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
+    await frames();
+    // The learner scrolls as the scene played again is answered: the sheet stays theirs.
+    const play = await primary("Play it");
+    play.click();
+    part(".viewport").scrollTop = 5;
+    await frames();
+    expect(part(".viewport").scrollTop).toBe(5);
   });
 
   it("on a phone, opens a new stage at its statement, and leaves room to scroll the panel clear of a verdict", async () => {

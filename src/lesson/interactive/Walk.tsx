@@ -550,6 +550,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       .finally(() => setPending(false));
   }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
 
+  /** The acts of the learner's the lesson has answered, by a verdict or by a scene played. */
+  const [answers, setAnswers] = useState(0);
+  const answer = useCallback(() => setAnswers((n) => n + 1), []);
+
   const next = useCallback(() => {
     // The step moves on: the words it expects marked stay under the marker, every stroke on the
     // statement leaves it, so that the next step's question reads clean, and the cards it tapped
@@ -596,6 +600,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           : told;
       const line = words.text("walk.empty-state-line");
       change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
+      answer();
       return;
     }
     const element = sheet.current;
@@ -614,7 +619,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       step.marks.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
     );
     change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
-  }, [step, paper, at, change, words]);
+    answer();
+  }, [step, paper, at, change, words, answer]);
 
   const hint = useCallback(() => {
     if (step === undefined) return;
@@ -674,6 +680,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       if (fork === undefined) return;
       const praise = step?.praise;
       const chosen = fork.options[option];
+      if (chosen?.move !== undefined && !state.right) answer();
       change(at, (was) => {
         if (was.right) return was;
         const picked = forkPick(fork, was.picked, option);
@@ -692,7 +699,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         };
       });
     },
-    [step, at, change],
+    [step, at, change, state.right, answer],
   );
 
   const onWidgetState = useCallback(
@@ -726,6 +733,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           const { verdict: _, ...rest } = was;
           return { ...rest, right: false, trap: false };
         });
+        if (verdict.verdict !== "empty") answer();
       } else if (widgetWaits(now)) {
         const interactive =
           stopNow?.kind === "step" ? lesson.segments[stopNow.segment - 1]?.interactive : undefined;
@@ -760,7 +768,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         });
       }
     },
-    [change, words, lesson, fine],
+    [change, words, lesson, fine, answer],
   );
 
   const onWidgetFail = useCallback((_: WidgetFailEvent) => {
@@ -794,7 +802,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // scroll, the window or a zoom does not. But a step whose statement or stage is new, the learner
   // has not read: the sheet keeps the top of its paper in sight as its parts are laid, till the
   // learner's first touch. The next step on that statement brings the panel into sight, wider than a
-  // phone though the panel's height stays the same.
+  // phone though the panel's height stays the same; and so does, at every width, each act of the
+  // learner's that is answered — a fork's choice that plays its scene, a verdict —, as what answers it
+  // is drawn on the panel: once an act, and not past a scroll of theirs since.
   useLayoutEffect(() => {
     if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
   });
@@ -809,13 +819,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         /** Its statement or its stage is new. */
         readonly unread: boolean;
         touched: boolean;
-        /** It is read and marked on its statement: only a new height of its panel scrolls it. */
+        /** It is read and marked on its statement: only a new height of its panel scrolls it, no answer. */
         readonly onWords: boolean;
       }
     | undefined
   >(undefined);
   /** Asks for a round of the plaque and the scroll in the next frame. */
   const round = useRef<(() => void) | undefined>(undefined);
+  /** Asks for such a round for an act just answered. */
+  const answerRound = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!onSheet) return;
     const element = sheet.current;
@@ -828,6 +840,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     let lag = 0;
     let resized = false;
     let panelResized = false;
+    let answered = false;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
@@ -846,14 +859,16 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         let scrolled = false;
         if (settling && now.unread) {
           if (relaid) scrolled = showStatement(plaque.current, sheet.current);
-        } else if (resized || laid) {
-          scrolled = clearPanel(plaque.current, sheet.current, panelResized || laid, settling);
+        } else if (resized || laid || answered) {
+          const changed = panelResized || laid || answered;
+          scrolled = clearPanel(plaque.current, sheet.current, changed, settling);
         }
         if (scrolled) lag = 4;
       }
       relaid = false;
       resized = false;
       panelResized = false;
+      answered = false;
     };
     const again = () => {
       cancelAnimationFrame(frame);
@@ -869,9 +884,17 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
     const onScroll = () => {
       if (lag > 0) lag = 1;
+      // No scroll of a round's own: the learner's, which an answer leaves as it is.
+      else answered = false;
       again();
     };
     round.current = moved;
+    answerRound.current = () => {
+      if (laying.current === undefined || laying.current.onWords) return;
+      laying.current.touched = true;
+      answered = true;
+      again();
+    };
     const touch = () => {
       if (laying.current !== undefined) laying.current.touched = true;
     };
@@ -893,6 +916,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return () => {
       cancelAnimationFrame(frame);
       round.current = undefined;
+      answerRound.current = undefined;
       for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
       removeEventListener("resize", again);
@@ -928,6 +952,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   useEffect(() => {
     if (onSheet && drawn) round.current?.();
   }, [onSheet, drawn, at, opening]);
+  // An act answered, once what it says is laid.
+  useEffect(() => {
+    if (answers > 0) answerRound.current?.();
+  }, [answers]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A
