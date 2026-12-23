@@ -66,10 +66,12 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
+import cardsBundle from "../parts/widgets/cards.bundle.json?raw";
+import cardsHandles from "../parts/widgets/cards.handles.json?raw";
 import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { AccountOff } from "../src/account/AccountOff.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
@@ -170,6 +172,10 @@ declare module "vitest/browser" {
       device: Device,
       regions: readonly Region[],
     ) => Promise<Difference[]>;
+    mouseStroke: (points: readonly (readonly [x: number, y: number])[]) => Promise<void>;
+    widgetShown: (card: string) => Promise<void>;
+    widgetsDomain: () => Promise<string>;
+    widgetTap: (card: string, column?: string) => Promise<void>;
   }
 }
 
@@ -338,64 +344,132 @@ function lessonEnd() {
   );
 }
 
-/**
- * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
- * that its cards did not load, and the children's tutor, "my pick" and "Call a grown-up" are still to come (Д65).
- */
-const SIGNS_UNTIL = "the lesson by stages without its widget and the children's tutor (Д65)";
+/** The widgets' domain of the run, which serves the kind `cards` as widgets released it. */
+let widgets = "";
+beforeAll(async () => {
+  widgets = await commands.widgetsDomain();
+});
 
-/** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
+/** The synthetic lesson on signs over its widget, at its first stop, or where `setup` opens it. */
 function signs(setup: WalkSetup = {}) {
-  return () => inLanguage(walkFixture(setup).element);
+  const files = { "cards.bundle.json": cardsBundle, "cards.handles.json": cardsHandles };
+  return () => inLanguage(speaking(walkFixture({ widgets, files, ...setup }).element));
 }
 
-/** The lesson on signs drawn: its title, and the tutor's panel with its first words. */
-async function signsShown() {
+/** The lesson's sheet. */
+const signsSheet = () => document.querySelector("novatrail-canvas") as CanvasElement;
+
+/** The lesson on signs drawn: its title, the tutor's panel with its words, and its widget's card. */
+async function signsShown(card = "A") {
   await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
   await within(screen.getByRole("complementary", { name: "Tutor" })).findByRole("button", {
     name: /^(Next|Check|Put it in the box)$/,
   });
+  await commands.widgetShown(card);
 }
 
-/** The panel's main button pressed. */
+/** The panel's main button, able to be pressed, pressed. */
 async function signsPress(name: string) {
   const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
-  await userEvent.click(await panel.findByRole("button", { name }));
+  const button = await panel.findByRole("button", { name });
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
+  await userEvent.click(button);
 }
 
-/**
- * Key's first step checked, the element's verdict on its marks as `verdict` says: the lesson drawn
- * at Key, as a stage after the one reached is shut.
- */
-async function signsKey(verdict: MarksVerdict) {
-  await signsShown();
-  await waitFor(() =>
-    expect(
-      (document.querySelector("novatrail-canvas") as CanvasElement | null)?.paper?.source,
-    ).toBe("lesson"),
+/** Check pressed until the sheet could judge the step, as its widget's parts may still be moving. */
+async function signsCheck(title: string) {
+  const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
+  await waitFor(
+    async () => {
+      await signsPress("Check");
+      await panel.findByText(title, {}, { timeout: 500 });
+    },
+    { timeout: 20_000 },
   );
-  vi.spyOn(
-    document.querySelector("novatrail-canvas") as CanvasElement,
-    "checkMarks",
-  ).mockReturnValue(verdict);
-  await signsPress("Check");
+}
+
+/** Cards tapped, or cells of the table, each once the sheet holds the mark of the one before. */
+async function signsTap(...parts: readonly (string | readonly [card: string, column: string])[]) {
+  for (const part of parts) {
+    const before = signsSheet().history.length;
+    await waitFor(
+      async () => {
+        if (typeof part === "string") await commands.widgetTap(part);
+        else await commands.widgetTap(...part);
+        await waitFor(() => expect(signsSheet().history.length).toBeGreaterThan(before), {
+          timeout: 500,
+        });
+      },
+      { timeout: 20_000 },
+    );
+  }
+}
+
+/** A line drawn under a word of the step's statement by its ID, or a tap of the pen off the words. */
+async function signsMark(word: string | undefined) {
+  await waitFor(() => expect(signsSheet().wordStep).toBe(true));
+  const paper = signsSheet().paper;
+  const cover = signsSheet().shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect();
+  if (paper === undefined || cover === undefined) throw new Error("no step's paper is laid");
+  const box = paper.words?.find((each) => each.id === word)?.box;
+  if (box === undefined) {
+    const at = [cover.right - 20, cover.top + 20] as const;
+    return commands.mouseStroke([at, at]);
+  }
+  const scale = cover.width / (await createImageBitmap(paper.statement)).width;
+  const y = cover.top + (box.y + box.height * 0.6) * scale;
+  const x = (share: number) => cover.left + (box.x + box.width * share) * scale;
+  await commands.mouseStroke([0, 0.25, 0.5, 0.75, 1].map((share) => [x(share), y] as const));
+}
+
+/** Key's first step right: both signs of the question marked, and Check. */
+async function signsNoticed() {
+  await signsShown();
+  await signsMark("horns");
+  await signsMark("no-hat");
+  await signsCheck("Correct");
+}
+
+/** Key's step `step`, 2 to 4, the steps before it done. */
+async function signsAtKey(step: 2 | 3 | 4) {
+  await signsNoticed();
+  await signsPress("Next step");
+  await screen.findByText("Step 2 of 4");
+  if (step === 2) return;
+  await signsTap("C", "D");
+  await signsCheck("Correct");
+  await signsPress("Next step");
+  await screen.findByText("Step 3 of 4");
+  if (step === 3) return;
+  await signsTap("A", "E");
+  await signsCheck("Correct");
+  await signsPress("Next step");
+  await screen.findByText("Step 4 of 4");
+}
+
+/** The table of signs filled in by taps, ✓ by one and ✗ by two, but for `but`, a cell and its taps. */
+async function signsTable(but?: readonly [cell: string, taps: number]) {
+  const taps = { A: [1, 2], B: [1, 1], C: [2, 2], D: [2, 1], E: [1, 2] };
+  for (const [card, each] of Object.entries(taps)) {
+    for (const [i, column] of (["horns", "no hat"] as const).entries()) {
+      const count = but?.[0] === `${card} ${column}` ? but[1] : (each[i] ?? 0);
+      for (let n = 0; n < count; n += 1) await signsTap([card, column]);
+    }
+  }
 }
 
 /** Key's first step, a press of the pen off the words: app's line and the frame, no verdict. */
 async function signsMissed() {
   await signsShown();
-  await waitFor(() =>
-    expect((document.querySelector("novatrail-canvas") as CanvasElement | null)?.wordStep).toBe(
-      true,
-    ),
-  );
-  document.querySelector("novatrail-canvas")?.dispatchEvent(new CustomEvent("offwords"));
+  await signsMark(undefined);
   await within(screen.getByRole("complementary", { name: "Tutor" })).findByText("Off the words");
 }
 
 /** The Box put in, the lesson drawn at it, to the end of the lesson. */
 async function signsBoxed() {
   await signsShown();
+  await signsTap("A", "B", "D", "E");
+  await signsCheck("Correct");
   await signsPress("Next");
   await userEvent.click(
     await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
@@ -415,12 +489,68 @@ const SIGNS_REGIONS: readonly Region[] = [
   {
     name: "the sheet",
     mockup: { css: '[data-sheet="1"]' },
-    app: { css: ".nt-walk-sheet" },
+    app: { css: ".nt-task-work" },
   },
+  {
+    name: "the widget",
+    mockup: { css: '[data-widget="cards"]' },
+    app: { css: ".widget-panel" },
+  },
+  {
+    name: "the tutor's plaque",
+    mockup: { css: '[role="region"][aria-label="Tutor"]' },
+    app: { css: ".nt-tutor-panel" },
+  },
+  {
+    name: "the tutor's words",
+    mockup: { css: '[role="region"][aria-label="Tutor"] p >> nth=0' },
+    app: { css: ".nt-tutor-panel .nt-bubble >> nth=0" },
+    followsText: "start",
+  },
+  {
+    name: "the primary button",
+    mockup: { css: '[role="region"][aria-label="Tutor"] button >> nth=-1' },
+    app: { css: "button.nt-walk-primary" },
+  },
+];
+
+/** The step's Hint, before it was taken. */
+const SIGNS_HINT: Region = {
+  name: "Hint",
+  mockup: { role: "button", name: "Hint" },
+  app: { css: "button.nt-walk-hint" },
+};
+
+/** The verdict of a step, or what is kept of a guess. */
+const SIGNS_VERDICT: readonly Region[] = [
   {
     name: "the verdict",
     mockup: { css: '[role="status"]' },
     app: { css: ".nt-walk-verdict" },
+  },
+  {
+    name: "the verdict's title",
+    mockup: { css: '[role="status"] > span:first-child' },
+    app: { css: ".nt-walk-verdict-title" },
+    followsText: "start",
+  },
+];
+
+/** The step's place in Key, and the chip of its role. */
+const SIGNS_STEP: readonly Region[] = [
+  {
+    name: "the step's place in Key",
+    mockup: { css: '[role="region"][aria-label="Tutor"] span:text-matches("^Step \\\\d of 4$")' },
+    app: { css: ".nt-walk-step > span:first-child" },
+    followsText: "start",
+  },
+  {
+    name: "the step's role",
+    mockup: {
+      css: '[role="region"][aria-label="Tutor"] span:text-matches("^(Notice|Try|Conclude|Record|Trap)$")',
+    },
+    app: { css: ".nt-walk-role" },
+    followsText: "start",
   },
 ];
 
@@ -10534,7 +10664,6 @@ const SCREENS: readonly Compared[] = [
   { state: "lesson-end", draw: lessonEnd, regions: LESSON_END },
   {
     state: "home-course-signs",
-    until: SIGNS_UNTIL,
     draw: homeCourseSigns,
     settle: () => userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" })),
     regions: [
@@ -10547,14 +10676,22 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-riddle",
-    until: SIGNS_UNTIL,
     draw: signs(),
-    settle: signsShown,
-    regions: SIGNS_REGIONS,
+    settle: () => signsShown(),
+    regions: [...SIGNS_REGIONS, SIGNS_HINT],
+  },
+  {
+    state: "signs-riddle-picked",
+    draw: signs(),
+    settle: async () => {
+      await signsShown();
+      await commands.widgetTap("E");
+      await screen.findByText(/^You chose E\./);
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT],
   },
   {
     state: "signs-stages",
-    until: SIGNS_UNTIL,
     draw: signs(),
     settle: async () => {
       await signsShown();
@@ -10564,7 +10701,6 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-adult",
-    until: SIGNS_UNTIL,
     draw: signs(),
     settle: async () => {
       await signsShown();
@@ -10574,35 +10710,178 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-empty",
-    until: SIGNS_UNTIL,
     draw: signs({ kept: 1 }),
-    settle: () => signsKey({ verdict: "empty" }),
-    regions: SIGNS_REGIONS,
+    settle: async () => {
+      await signsShown();
+      await signsCheck("The sheet is empty");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
   },
   {
-    state: "signs-key-1-right",
-    until: SIGNS_UNTIL,
+    state: "signs-key-1-lit",
     draw: signs({ kept: 1 }),
-    settle: () => signsKey({ verdict: "right" }),
-    regions: SIGNS_REGIONS,
+    settle: async () => {
+      await signsShown();
+      await signsMark("horns");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_STEP, SIGNS_HINT],
   },
   {
     state: "signs-key-1-miss",
-    until: SIGNS_UNTIL,
     draw: signs({ kept: 1 }),
     settle: signsMissed,
-    regions: SIGNS_REGIONS,
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
+  },
+  {
+    state: "signs-key-1-right",
+    draw: signs({ kept: 1 }),
+    settle: signsNoticed,
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP],
+  },
+  {
+    state: "signs-key-2-not-yet",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(2);
+      await signsTap("A", "C");
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
+  },
+  {
+    state: "signs-key-2-hint",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(2);
+      await signsPress("Hint");
+      await screen.findByText("Point at each card and ask: horns?");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_STEP],
+  },
+  {
+    state: "signs-key-3-trap",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(3);
+      await signsTap("E");
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
+  },
+  {
+    state: "signs-key-3-right",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(3);
+      await signsTap("A", "E");
+      await signsCheck("Correct");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP],
+  },
+  {
+    state: "signs-key-4-not-yet",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable(["A no hat", 1]);
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
+  },
+  {
+    state: "signs-key-4-empty",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable(["D no hat", 0]);
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT],
+  },
+  {
+    state: "signs-key-4-right",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable();
+      await signsCheck("Correct");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, ...SIGNS_STEP],
+  },
+  {
+    state: "signs-fork-trap",
+    draw: signs({ kept: 5 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B", "C");
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, SIGNS_HINT],
+  },
+  {
+    state: "signs-fork-right",
+    draw: signs({ kept: 5 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B");
+      await signsCheck("Correct");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT],
+  },
+  {
+    state: "signs-recognize-wrong",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 10 }),
+    settle: async () => {
+      await signsShown("apples");
+      await commands.widgetTap("tree");
+      await screen.findByText("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, SIGNS_HINT],
+  },
+  {
+    state: "signs-recognize-right",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 10 }),
+    settle: async () => {
+      await signsShown("apples");
+      await commands.widgetTap("basket");
+      await screen.findByText("Correct");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT],
+  },
+  {
+    state: "signs-box",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: () => signsShown(),
+    regions: [...SIGNS_REGIONS, SIGNS_HINT],
+  },
+  {
+    state: "signs-box-not-yet",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B", "C");
+      await signsCheck("Not yet");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT, SIGNS_HINT],
+  },
+  {
+    state: "signs-box-right",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B", "D", "E");
+      await signsCheck("Correct");
+    },
+    regions: [...SIGNS_REGIONS, ...SIGNS_VERDICT],
   },
   {
     state: "signs-end",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: signsBoxed,
     regions: SIGNS_END,
   },
   {
     state: "signs-end-stages",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: async () => {
       await signsBoxed();
@@ -10612,7 +10891,6 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-end-adult",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: async () => {
       await signsBoxed();

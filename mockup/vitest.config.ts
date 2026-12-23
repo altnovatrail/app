@@ -10,6 +10,7 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { FONTS } from "../scripts/mockup.ts";
 import { mockupCompare } from "./compare.ts";
+import { mouseStroke, widgetShown, widgetsDomain, widgetTap } from "./widgets.ts";
 
 /** The browsers' environment: the system's, with the fonts of the comparison, as engines.node.test.ts launches its own. */
 const env = { ...process.env, FONTCONFIG_FILE: FONTS } as Record<string, string>;
@@ -46,7 +47,7 @@ export default defineConfig({
               browser,
               name: `mockup (${browser})`,
             })),
-            commands: { mockupCompare },
+            commands: { mockupCompare, mouseStroke, widgetShown, widgetsDomain, widgetTap },
           },
         },
       },

@@ -1,0 +1,255 @@
+{
+  "handles": [
+    {
+      "name": "highlight",
+      "description": "Highlight parts of the widget, by the IDs its parts carry, so that the learner looks there. A highlight stays until clear, until your next reply, or until its part changes.",
+      "inputSchema": {
+        "description": "The parts to highlight.",
+        "type": "object",
+        "properties": {
+          "parts": {
+            "description": "The IDs of the parts, as the widget's parts give them.",
+            "type": "array",
+            "items": {
+              "description": "A part's ID.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["parts"],
+        "unevaluatedProperties": false
+      },
+      "class": "show"
+    },
+    {
+      "name": "camera",
+      "description": "Turn the widget's camera to frame the parts named, by their IDs, or the whole widget where none are named. The state does not change.",
+      "inputSchema": {
+        "description": "The parts to frame; none for the whole widget.",
+        "type": "object",
+        "properties": {
+          "parts": {
+            "description": "The IDs of the parts, as the widget's parts give them.",
+            "type": "array",
+            "items": {
+              "description": "A part's ID.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "class": "show"
+    },
+    {
+      "name": "clear",
+      "description": "Take away every highlight and showing your calls laid on the widget. The state does not change.",
+      "inputSchema": {
+        "description": "No arguments.",
+        "type": "object",
+        "unevaluatedProperties": false
+      },
+      "class": "show"
+    },
+    {
+      "name": "undo",
+      "description": "Bring back the widget's state from before its last change: the learner's last move, an earlier call of this reply, or the whole of an earlier reply of yours. Refused where there is no change to undo.",
+      "inputSchema": {
+        "description": "No arguments.",
+        "type": "object",
+        "unevaluatedProperties": false
+      },
+      "class": "rewind"
+    },
+    {
+      "name": "reset",
+      "description": "Lay again the state the widget started from: the scene's own, or in a lesson the view of the step shown. The learner can undo it.",
+      "inputSchema": {
+        "description": "No arguments.",
+        "type": "object",
+        "unevaluatedProperties": false
+      },
+      "class": "rewind"
+    },
+    {
+      "name": "choose",
+      "description": "Choose a card, an option or a part of two circles by its ID, as the learner would by a tap: where a tap chooses one, the choice moves to it; where taps choose many, it is added to them; one chosen already is let go. Refused where the scene has no such card, option or part, or where no tap of the scene chooses it. The learner can undo it.",
+      "inputSchema": {
+        "description": "The card or the option to choose.",
+        "type": "object",
+        "properties": {
+          "part": {
+            "description": "The ID of the card or the option, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          }
+        },
+        "required": ["part"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "count",
+      "description": "Lay the count an option names, by the option's ID, as the learner's tap on it does: number the cards it counts in the scene's order, group by group, or, by kinds, the first card of each kind, the others of that kind faded. A count of the option whose count is laid takes it back; another option's count takes its place. Refused where the scene has no such option, or where the option names no count. The learner can undo it.",
+      "inputSchema": {
+        "description": "The option whose count to lay.",
+        "type": "object",
+        "properties": {
+          "part": {
+            "description": "The ID of the option, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          }
+        },
+        "required": ["part"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "place",
+      "description": "Lay one of the box's tiles in a gap of the chain or the ring as it lies, by their IDs, as the learner's taps on the gap and the tile do: it takes the place of the tile laid there before, and leaves another gap it lay in; the tile stays in the box too, faded. Refused where the scene lays no tile, where the card is no gap, or where the tile is not the box's. The learner can undo it.",
+      "inputSchema": {
+        "description": "The gap and the tile to lay in it.",
+        "type": "object",
+        "properties": {
+          "at": {
+            "description": "The ID of the gap, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          },
+          "card": {
+            "description": "The ID of the box's tile, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          }
+        },
+        "required": ["at", "card"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "turn",
+      "description": "Turn round the tile laid in a gap, by the gap's ID, as the learner's tap on the gap chosen does: its halves swap within the gap's box. Refused where the scene lays no tile, where the card is no gap, or where no tile lies in it. The learner can undo it.",
+      "inputSchema": {
+        "description": "The gap whose tile to turn.",
+        "type": "object",
+        "properties": {
+          "at": {
+            "description": "The ID of the gap, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          }
+        },
+        "required": ["at"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "try",
+      "description": "Try in the gap a tile an option of the scene names, by the tile's ID, as the learner's tap on that option does: the tile lies faded over the gap, the way round its first half meets the half on the gap's left where one way does, and each joint whose halves then differ is ringed — a supposition, never an answer. A try of the tile tried takes it back; another tile's takes its place. Refused where no option of the scene tries the tile. The learner can undo it.",
+      "inputSchema": {
+        "description": "The tile to try.",
+        "type": "object",
+        "properties": {
+          "card": {
+            "description": "The ID of the tile, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          }
+        },
+        "required": ["card"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "fill",
+      "description": "Write a number of the box of two circles in a part or a circle's total the scene leaves to fill, by the part's ID, as the learner's taps on the part and the number do: it takes the place of the number written there before; the number written there already is taken back. Refused where the scene fills no such part, or where the number is not the box's. The learner can undo it.",
+      "inputSchema": {
+        "description": "The part and the number to write in it.",
+        "type": "object",
+        "properties": {
+          "at": {
+            "description": "The ID of the part, or of the circle whose total to fill, as the widget's parts give it.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,23}$"
+          },
+          "number": {
+            "description": "The number of the box to write.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": ["at", "number"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "suppose",
+      "description": "Suppose the counts of the parts of two circles by one of the ways the scene names, as a lesson's fork does by its option: each count is laid in its part, and each circle, and the box round them, whose parts then do not add up to its total is ringed, with what they hold on a tag — a supposition, never an answer. The way supposed already is taken back; another way takes its place. Refused where the counts are none of the scene's ways. The learner can undo it.",
+      "inputSchema": {
+        "description": "The way to suppose, by the counts it lays.",
+        "type": "object",
+        "properties": {
+          "counts": {
+            "description": "The counts of a way, all of them and no other.",
+            "type": "object",
+            "properties": {
+              "in-1": {
+                "description": "The count only in the first circle.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "in-1-2": {
+                "description": "The count in both circles.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "in-2": {
+                "description": "The count only in the second circle.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "out": {
+                "description": "The count outside both circles.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "minProperties": 1,
+            "unevaluatedProperties": false
+          }
+        },
+        "required": ["counts"],
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    },
+    {
+      "name": "show_answer",
+      "description": "Show the answer the solver reads off the scene: ring the cards that meet the goal; on a goal of counts, write in green on each card it counts its number, in order, afresh in each group or kind the goal compares, and ring the option that names the answer in place of the cards; on a goal of tiles, lay in green the tile that fills the gap the right way round, or write in green the dots of a hidden half or under each cloud, and ring the answer's tiles or the option of its number; on a goal of parts of two circles, write in green the count of each part and each circle's total the scene does not tell, where the givens tell it, and ring the option of the answer; and put a tick in each cell of the table of signs whose card meets its column's condition and a cross in the others. It chooses and lays nothing, and stays until clear or your next reply. Refused where the scene has no goal.",
+      "inputSchema": {
+        "description": "No arguments.",
+        "type": "object",
+        "unevaluatedProperties": false
+      },
+      "class": "solve"
+    }
+  ]
+}

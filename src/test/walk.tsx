@@ -121,11 +121,13 @@ export interface WalkSetup {
   readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
   readonly files?: Readonly<Record<string, string>>;
+  /** The widgets' domain that serves the bundles of `files`: none answers without it. */
+  readonly widgets?: string;
   /** The lesson in place of the one on signs, under its id. */
   readonly lesson?: open.Lesson;
 }
 
-/** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers. */
+/** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers, unless a test names one. */
 const DEPLOYMENT = {
   format: 2,
   api: "https://api.example.org",
@@ -368,7 +370,9 @@ export function walkFixture(setup: WalkSetup = {}) {
   })();
   const element = (
     <Ready ready={ready}>
-      <DeploymentProvider value={DEPLOYMENT}>
+      <DeploymentProvider
+        value={setup.widgets === undefined ? DEPLOYMENT : { ...DEPLOYMENT, widgets: setup.widgets }}
+      >
         <ApiProvider value={api}>
           <KeyHolderProvider holder={holder}>
             <PackagesProvider value={packages}>
