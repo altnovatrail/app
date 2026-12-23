@@ -6046,21 +6046,17 @@ main.nt-task-screen > .nt-top {
   min-block-size: 0;
 }
 /*
- * Beside the open panel: the panel opens over the canvas, as the debug panel, and moves no
- * part of it; the lines above it and the foot end where the panel begins, 400 + 16 from the
+ * Beside the open panel: the panel opens over the canvas, as the debug panel, and takes
+ * none of its size; the lines above it and the foot end where the panel begins, 400 + 16 from the
  * window's right edge, so that they stay in view; the foot's middle is the middle between the
  * canvas's bar of tools, 16 + 52, and the panel, as the mockup's `task-rung`.
  */
-@media (width >= 600px) {
-  .nt-task-foot[data-beside="panel"] {
-    padding-inline: 3.25rem 25rem;
-  }
+.nt-task-foot[data-tutor="beside"] {
+  padding-inline: 3.25rem 25rem;
 }
-/* On a phone the open sheet hides the row. */
-@media (width < 600px) {
-  .nt-task-foot[data-beside="panel"] > .nt-task-row {
-    display: none;
-  }
+/* The open sheet from below hides the row. */
+.nt-task-foot[data-tutor="below"] > .nt-task-row {
+  display: none;
 }
 .nt-task-foot {
   display: flex;
@@ -6489,7 +6485,9 @@ button.nt-card-button[data-main] {
  * radius 28; on a phone a sheet from
  * the bottom of the whole width, glass of 0.96, radius 28 at its top, at half the window's height,
  * or by its grabber, tapped or dragged, to the window's top. A column: the head, the conversation,
- * which scrolls, and the buttons at its foot.
+ * which scrolls, and the buttons at its foot. Which of the two it is, beside the task or from below,
+ * its `data-place` says: by the room the task leaves, and on a screen with no task by the window's
+ * width. From below, its words keep to a column of 40rem in the middle of a wide window.
  */
 .nt-tutor-panel {
   position: fixed;
@@ -6503,18 +6501,22 @@ button.nt-card-button[data-main] {
   overflow: hidden;
   border-radius: var(--nt-radius-panel);
 }
-@media (width < 600px) {
-  .nt-tutor-panel {
-    inset: auto 0 0;
-    inline-size: auto;
-    block-size: 51dvh;
-    border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
-  }
-  .nt-tutor-panel[data-size="full"] {
-    block-size: 100dvh;
-  }
+.nt-tutor-panel[data-place="below"] {
+  inset: auto 0 0;
+  inline-size: auto;
+  block-size: 51dvh;
+  border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
+}
+.nt-tutor-panel[data-place="below"][data-size="full"] {
+  block-size: 100dvh;
+}
+.nt-tutor-panel[data-place="below"] .nt-talk-end {
+  margin-inline: max(0rem, (100% - 40rem) / 2);
+}
+.nt-tutor-panel[data-place="below"] form.nt-ask {
+  margin-inline: max(0.625rem, (100% - 40rem) / 2);
 }
 @media (prefers-reduced-motion: no-preference) {
   .nt-tutor-panel {
@@ -6527,8 +6529,8 @@ button.nt-card-button[data-main] {
     transform: translateX(1.5rem) scale(0.96);
   }
 }
-@media (width < 600px) and (prefers-reduced-motion: no-preference) {
-  .nt-tutor-panel {
+@media (prefers-reduced-motion: no-preference) {
+  .nt-tutor-panel[data-place="below"] {
     animation-name: nt-sheet-in;
   }
 }
@@ -6555,8 +6557,8 @@ button.nt-card-button[data-main] {
   color: rgba(60, 60, 67, 0.3);
 }
 /*
- * The head: the tutor's sign of 38 in its gradient, its name at 15 semibold, the share at 12; on a
- * phone 20 below the sheet's top, under the grabber. A line of 0.5 under it, 14 in from each side.
+ * The head: the tutor's sign of 38 in its gradient, its name at 15 semibold, the share at 12; on
+ * a sheet from below 20 below its top, under the grabber. A line of 0.5 under it, 14 in from each side.
  */
 .nt-tutor-head {
   display: flex;
@@ -6574,10 +6576,8 @@ button.nt-card-button[data-main] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-@media (width < 600px) {
-  .nt-tutor-head {
-    padding-block-start: 1.25rem;
-  }
+.nt-tutor-panel[data-place="below"] > .nt-tutor-head {
+  padding-block-start: 1.25rem;
 }
 .nt-tutor-sign {
   display: flex;
@@ -7036,17 +7036,15 @@ button.nt-marker-more {
   background: var(--nt-grey-08);
 }
 /*
- * Hint stands at the panel's foot on a phone alone: from 600 px the row's Hint beside Check stays in
- * sight beside the open panel, and a second would only repeat it; on a phone the open sheet hides
- * the row. A foot left with nothing else takes no room.
+ * Hint stands at the foot of the panel from below alone: beside the panel the row's Hint, by Check,
+ * stays in sight, and a second would only repeat it; from below the panel hides the row. A foot left
+ * with nothing else takes no room.
  */
-@media (width >= 600px) {
-  .nt-tutor-acts button.nt-act-hint {
-    display: none;
-  }
-  .nt-tutor-acts:not(:has(> :not(.nt-act-hint))) {
-    display: none;
-  }
+.nt-tutor-panel[data-place="beside"] .nt-tutor-acts button.nt-act-hint {
+  display: none;
+}
+.nt-tutor-panel[data-place="beside"] .nt-tutor-acts:not(:has(> :not(.nt-act-hint))) {
+  display: none;
 }
 /*
  * The learner's line in the tutor's panel, the mockup's: a bubble at the right on the accent, its
@@ -14058,8 +14056,9 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   main .nt-tutor-panel.nt-tutor-plaque {
     inset: auto 0.5rem 0.5rem;
     inline-size: auto;
-    border-radius: 1.5rem;
+    background: rgba(255, 255, 255, 0.96);
     box-shadow: var(--nt-panel-shadow);
+    animation-name: nt-sheet-in;
   }
 }
 /* The room inside its edge, taken back outside, keeps a choice's edge and its ring of focus whole:

@@ -30,9 +30,11 @@ import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
 import { ExplainButton, TutorWords } from "../solving/TutorWords.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
+import type { Place } from "./aside.ts";
 import { MAX_QUESTION, type PaperVerdict, paperCard, questionOf, type Turn } from "./solve.ts";
 
 export function SolveTutor({
+  place,
   quota,
   checking,
   closer = false,
@@ -49,6 +51,8 @@ export function SolveTutor({
   onExplain,
   onMore,
   failure,
+  nextNote,
+  readNote,
   pending,
   onHint,
   onNext,
@@ -66,6 +70,8 @@ export function SolveTutor({
   writing = false,
   module,
 }: {
+  /** Where the panel stands over the sheet. */
+  readonly place: Place;
   /** The line of its head: the learner's share of the quota. */
   readonly quota: string | undefined;
   /** A Check is being read. */
@@ -95,6 +101,10 @@ export function SolveTutor({
   readonly onMore?: (() => void) | undefined;
   /** What the last Check or Hint failed with. */
   readonly failure: Failure | undefined;
+  /** What Next task came to, when it gave no task. */
+  readonly nextNote?: string | undefined;
+  /** Why Recognise read nothing. */
+  readonly readNote?: string | undefined;
   readonly pending: boolean;
   readonly onHint: () => void;
   /** The next task; none, and its button is not drawn. */
@@ -150,6 +160,7 @@ export function SolveTutor({
       : {};
   return (
     <TutorPanel
+      place={place}
       headingRef={headingRef}
       status={writing ? words.text("grown.writing") : quota}
       acting={writing}
@@ -230,6 +241,16 @@ export function SolveTutor({
           {failure === undefined ? null : (
             <p role="alert" className="nt-error">
               {failureText(failure, words)}
+            </p>
+          )}
+          {nextNote === undefined ? null : (
+            <p role="status" className="nt-talk-note">
+              {nextNote}
+            </p>
+          )}
+          {readNote === undefined ? null : (
+            <p role="alert" className="nt-error">
+              {readNote}
             </p>
           )}
         </>

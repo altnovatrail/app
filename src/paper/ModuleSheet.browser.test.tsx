@@ -50,7 +50,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
@@ -69,6 +69,7 @@ import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
+import type { Device } from "../storage/device.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
@@ -128,6 +129,11 @@ const COUNT: open.Task = {
   items: [{ answer_slots: [{ binding: "anywhere" }] }],
 };
 
+/** A statement as tall as the room over a panel from below. */
+const LONG: open.Task["statement"] = Array.from({ length: 9 }, (_, i) => ({
+  text: `Row ${i + 1} has ${i + 3} matches.`,
+}));
+
 /** A task whose answer is written, with a question of its own. */
 const WRITTEN: open.Task = {
   id: "sum",
@@ -182,6 +188,8 @@ interface Setup {
   readonly goes?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
   /** The same of the attempt begun anew on the sheet. */
   readonly goesAnew?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
+  /** The open view of every attempt begun on the sheet: the same, or another instance of a template. */
+  readonly taskAnew?: open.Task;
   /** An adult turned on "Answer by a tap" of the profile. */
   readonly answersByTap?: true;
   /** The provider of the key the tab holds. */
@@ -197,6 +205,32 @@ function Pressed() {
     begin();
   }, [begin]);
   return null;
+}
+
+/** The task of the attempt open, as the screen has it: one begun anew in place stays on its sheet. */
+function Shown({
+  device,
+  adult,
+  attempts,
+}: {
+  readonly device: Device;
+  readonly adult: boolean;
+  readonly attempts: (string | undefined)[];
+}) {
+  const [shown, setShown] = useState("a1");
+  return (
+    <Task
+      key={shown}
+      profileId="p1"
+      attemptId={shown}
+      device={device}
+      adult={adult}
+      onAttempt={(id, inPlace) => {
+        attempts.push(id);
+        if (id !== undefined && inPlace !== true) setShown(id);
+      }}
+    />
+  );
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -259,7 +293,7 @@ async function renderSheet(setup: Setup = {}) {
             ...(opened.push(request) > 0 ? setup.goes : {}),
             attemptId: request.attemptId,
             task: {
-              json: encode(task),
+              json: encode((request.attemptId === "a1" ? undefined : setup.taskAnew) ?? task),
               moduleFormatVersion: "0.11",
               ...(setup.textLanguage === undefined ? {} : { textLanguage: setup.textLanguage }),
             },
@@ -275,7 +309,14 @@ async function renderSheet(setup: Setup = {}) {
         begun.push(request);
         if (refused("begin")) throw new ConnectError("a refusal", Code.InvalidArgument);
         return {
-          attempt: { attemptId: `a${begun.length + 1}`, packageDigest: D1, ...setup.goesAnew },
+          attempt: {
+            attemptId: `a${begun.length + 1}`,
+            packageDigest: D1,
+            ...(setup.taskAnew === undefined
+              ? {}
+              : { task: { json: encode(setup.taskAnew), moduleFormatVersion: "0.11" } }),
+            ...setup.goesAnew,
+          },
         };
       },
       chooseNext(request) {
@@ -424,15 +465,6 @@ async function renderSheet(setup: Setup = {}) {
   };
   const attempts: (string | undefined)[] = [];
   const language = setup.language ?? "en";
-  const taskOf = () => (
-    <Task
-      profileId="p1"
-      attemptId="a1"
-      device={device}
-      adult={setup.adult ?? false}
-      onAttempt={(id) => attempts.push(id)}
-    />
-  );
   const learner = {
     learner: {
       profileId: "p1",
@@ -447,7 +479,7 @@ async function renderSheet(setup: Setup = {}) {
   const opening = () => (
     <TaskOpeningProvider>
       {setup.undrawn ? <Pressed /> : null}
-      {taskOf()}
+      <Shown device={device} adult={setup.adult ?? false} attempts={attempts} />
     </TaskOpeningProvider>
   );
   const screenOf = () =>
@@ -505,8 +537,8 @@ function refusalOf(cause: Cause): ConnectError {
 }
 
 /** The sheet shown. */
-function sheet(): CanvasElement {
-  const element = document.querySelector<CanvasElement>("novatrail-canvas");
+function sheet(): CanvasElement & { zoom: number } {
+  const element = document.querySelector<CanvasElement & { zoom: number }>("novatrail-canvas");
   if (element === null) throw new Error("no sheet");
   return element;
 }
@@ -1486,6 +1518,42 @@ it("begins the task anew on the same sheet on a Check after Correct", async () =
   expect(sheet().chosen).toBe(1);
 });
 
+it("goes on on the same sheet with the same task, and opens another instance of a template as its own", async () => {
+  // The same view, its members in another order.
+  const { canvas, ...rest } = COUNT;
+  const same = await renderSheet({ task: COUNT, options: MONTHS, taskAnew: { canvas, ...rest } });
+  const again = async () => {
+    tap(1);
+    expect(await screen.findByText("Correct")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    writeOn(sheet());
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+  };
+  const first = sheet();
+  await again();
+  await expect.poll(() => same.submitted.map((each) => each.attemptId)).toEqual(["a1", "a2"]);
+  expect(sheet()).toBe(first);
+  cleanup();
+
+  const statement = [{ text: "How many matches are left?" }];
+  const other = await renderSheet({
+    task: COUNT,
+    options: MONTHS,
+    taskAnew: { ...COUNT, statement },
+  });
+  const before = sheet();
+  await again();
+  await waitFor(() => expect(other.opened.map((each) => each.attemptId)).toContain("a2"));
+  await expect.poll(() => document.querySelector("novatrail-canvas")).not.toBe(before);
+  await expect.poll(() => sheet()?.paper).toBeDefined();
+  // No answer of the instance before is on it, none was sent on it, and its own is judged on it.
+  expect(sheet().history).toEqual([]);
+  expect(sheet().chosen).toBeUndefined();
+  expect(other.submitted.map((each) => each.attemptId)).toEqual(["a1"]);
+  tap(1);
+  await expect.poll(() => other.submitted.map((each) => each.attemptId)).toEqual(["a1", "a2"]);
+});
+
 it("names the task skill in a pill that opens the choice of it", async () => {
   const { skills } = await renderSheet();
   const pill = await screen.findByRole(
@@ -1554,42 +1622,105 @@ it("asks for a task of the skill just chosen once api has kept it, not for the o
   expect(begun[0]?.start.value).toBe("choice-3");
 });
 
-/** The panel at the window's right, as the theme lays it, till the test ends. */
-function panelAtRight() {
-  const theme = document.createElement("style");
-  theme.textContent = ".nt-tutor-panel { position: fixed; right: 16px; width: 400px }";
-  document.head.append(theme);
-  onTestFinished(() => theme.remove());
+/** The boxes of the sheet's parts, and where its zoom and its scroll stand. */
+function laidOut() {
+  const root = sheet().shadowRoot as ShadowRoot;
+  const viewport = root.querySelector(".viewport") as HTMLElement;
+  return {
+    box: (part: string) => (root.querySelector(part) as Element).getBoundingClientRect(),
+    at: () => [sheet().zoom, Math.round(viewport.scrollLeft), Math.round(viewport.scrollTop)],
+  };
 }
+const place = () => screen.getByRole("complementary", { name: "Tutor" }).getAttribute("data-place");
 
-it("moves the paper out from under the tutor's panel as it opens, and back as it closes", async () => {
-  panelAtRight();
+it("draws the sheet back and moves it out from under the tutor's panel beside it, and gives it back as it closes", async () => {
   await page.viewport(1194, 834);
   await renderSheet({ task: COUNT });
   await paperLaid();
-  const root = sheet().shadowRoot as ShadowRoot;
-  const boxOf = (part: string) => (root.querySelector(part) as Element).getBoundingClientRect();
-  const viewport = root.querySelector(".viewport") as HTMLElement;
-  const at = Math.round(boxOf(".tracing-cover").left);
+  const { box, at } = laidOut();
+  expect(at()).toEqual([1, 0, 0]);
+  expect(Math.round(box(".tracing-cover").width)).toBe(800);
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
-  // As far as the bar of tools, a paper of 800 being wider than the room beside the panel.
-  await expect
-    .poll(() => Math.round(boxOf(".tracing-cover").left - boxOf(".tools").right))
-    .toBe(12);
-  expect(viewport.scrollLeft).toBeGreaterThan(200);
+  // Between the bar of tools and the panel, 12 from either: a card of 800 in a room of 686.
+  await expect.poll(() => Math.round(box(".tracing-cover").right)).toBe(766);
+  await expect.poll(() => sheet().zoom).toBe(0.857);
+  expect(Math.abs(box(".tracing-cover").left - box(".tools").right - 12)).toBeLessThanOrEqual(1);
+  expect(place()).toBe("beside");
   await userEvent.click(panel().getByRole("button", { name: "Close" }));
-  await expect.poll(() => Math.round(boxOf(".tracing-cover").left)).toBe(at);
+  await expect.poll(at).toEqual([1, 0, 0]);
 });
 
-it("leaves the paper where the window has no room for it beside the panel", async () => {
-  panelAtRight();
-  await page.viewport(834, 1194);
-  await renderSheet();
+it("keeps the learner's own zoom, given to the sheet while the panel is open", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
   await paperLaid();
-  const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
-  await new Promise((done) => setTimeout(done, 500));
-  expect(viewport.scrollLeft).toBe(0);
+  await expect.poll(() => sheet().zoom).toBe(0.857);
+  await expect.poll(() => laidOut().at()[1]).toBeGreaterThan(200);
+  // As by Zoom in of the bar of tools.
+  sheet().zoom = 1.25;
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await new Promise((done) => setTimeout(done, 400));
+  expect(sheet().zoom).toBe(1.25);
+  // The zoom is the page's: the next test starts at the fit.
+  sheet().zoom = 1;
+});
+
+it("gives the page's zoom back at once as the task goes on the sheet's way back", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  const element = sheet();
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await expect.poll(() => element.zoom).toBe(0.857);
+  panel().getByRole("button", { name: "Close" }).click();
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull());
+  cleanup();
+  expect(element.zoom).toBe(1);
+});
+
+it("opens the panel from below where the card has no room beside it, the options raised over it as they open", async () => {
+  await page.viewport(834, 1194);
+  await renderSheet({ task: { ...COUNT, statement: LONG }, options: ["12", "9", "10"] });
+  await paperLaid();
+  const { box, at } = laidOut();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("below"));
+  expect(sheet().hasAttribute("tools-hidden")).toBe(true);
+  // Its first words are in sight while no options stand open.
+  await expect.poll(() => box(".tracing-cover").top).toBeGreaterThanOrEqual(0);
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await expect
+    .poll(() => 1194 * 0.49 - box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  expect(box(".tracing-choices .options").top).toBeGreaterThan(60);
+  expect(at()[2]).toBeGreaterThan(0);
+  expect(sheet().zoom).toBe(1);
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  expect(sheet().hasAttribute("tools-hidden")).toBe(false);
+  await expect.poll(() => at()[0]).toBe(1);
+});
+
+it("goes on in the same panel as the window is turned, its question half written kept", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("beside"));
+  const aside = screen.getByRole("complementary", { name: "Tutor" });
+  await userEvent.type(panel().getByRole("textbox"), "Where do I");
+  await page.viewport(834, 1194);
+  await waitFor(() => expect(place()).toBe("below"));
+  expect(screen.getByRole("complementary", { name: "Tutor" })).toBe(aside);
+  expect(panel().getByRole("textbox")).toHaveValue("Where do I");
+  // The sheet stands by the learner's own zoom, the card whole in the window.
+  const { box, at } = laidOut();
+  await expect.poll(at).toEqual([1, 0, 0]);
+  expect(box(".tracing-cover").right).toBeLessThanOrEqual(834);
+  await page.viewport(1194, 834);
+  await waitFor(() => expect(place()).toBe("beside"));
+  await expect.poll(() => Math.round(box(".tracing-cover").right)).toBeLessThanOrEqual(766);
+  expect(panel().getByRole("textbox")).toHaveValue("Where do I");
 });
 
 it("gives the module's own hint, and no Show the solution", async () => {
@@ -1669,6 +1800,11 @@ it("says why Next task failed to begin the engine's task, and why the skill was 
   const note = await screen.findByText(REFUSED);
   expect(document.querySelector(".nt-opening")).toBeNull();
   expect(note).toBeVisible();
+  // The panel open says it itself: one from below would hide the screen's foot.
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().getByText(REFUSED)).toBeVisible();
+  expect(screen.getAllByText(REFUSED)).toHaveLength(1);
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
   const pill = await screen.findByRole(
     "button",
     { description: "Choose which tasks to solve" },

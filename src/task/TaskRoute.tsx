@@ -248,7 +248,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
     attemptId,
     onAttempt,
     read.status === "closed" ? read.origin : undefined,
-    lesson?.begin,
+    lesson?.ahead === true ? undefined : lesson?.begin,
   );
   // A task that cannot be drawn ends the wait from Solve; one read, its sheet ends it as drawn.
   const { end } = useTaskOpening();

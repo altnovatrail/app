@@ -143,6 +143,58 @@ describe("the tutor's panel on a tablet", () => {
   });
 });
 
+/** A long conversation in the panel, at the side or from below. */
+function Turned({ place }: { readonly place: "beside" | "below" }) {
+  return (
+    <ApiProvider value={{} as Api}>
+      <TutorPanel
+        place={place}
+        talk={Array.from({ length: 12 }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the lines stand as they are.
+          <p key={i} className="nt-bubble">
+            {`${i + 1}. `}
+            {"Count the dots of each row and see what one row adds to the row before it. ".repeat(
+              3,
+            )}
+          </p>
+        ))}
+      />
+    </ApiProvider>
+  );
+}
+
+describe("the panel that goes from the side to the foot", () => {
+  it("keeps the words at the top of a conversation scrolled up, and the newest of one that is not", async () => {
+    await page.viewport(1194, 834);
+    const { rerender } = render(inLanguage(<Turned place="beside" />));
+    await settled();
+    const talk = document.querySelector(".nt-talk") as HTMLElement;
+    const top = () => {
+      const from = talk.getBoundingClientRect().top;
+      const lines = [...talk.querySelectorAll(".nt-talk-lines > *")];
+      const line = lines.findIndex((each) => each.getBoundingClientRect().bottom > from + 1);
+      return line + 1;
+    };
+    const turned = async (place: "beside" | "below") => {
+      rerender(inLanguage(<Turned place={place} />));
+      await settled();
+    };
+    await turned("below");
+    expect(talk.scrollTop).toBe(0);
+    await turned("beside");
+    talk.scrollTop = -700;
+    await new Promise((done) => setTimeout(done, 100));
+    const line = top();
+    expect(line).toBeLessThan(10);
+    await turned("below");
+    expect(talk.scrollTop).toBeLessThan(0);
+    expect(top()).toBe(line);
+    await new Promise((done) => setTimeout(done, 100));
+    await turned("beside");
+    expect(top()).toBe(line);
+  });
+});
+
 describe("the tutor's sheet on a phone", () => {
   it("hides the canvas's bar of tools while it is open, at half the height", async () => {
     await page.viewport(390, 844);

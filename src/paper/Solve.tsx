@@ -103,7 +103,6 @@ import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { LearnerMenu } from "../app/LearnerMenu.tsx";
-import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { Screen } from "../app/Screen.tsx";
 import { usePens } from "../canvas/pens.ts";
@@ -127,7 +126,7 @@ import { usePanelFocus, useQuotaLine } from "../solving/TutorPanel.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
-import { type Aside, moveAside, moveBack } from "./aside.ts";
+import { useTutorPlace } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
 import {
@@ -333,6 +332,8 @@ export interface ModuleSide {
   readonly onSolved: (next: Next | undefined) => void;
   /** Next task, the engine's in the task skill, once the task is solved or its answers used up. */
   readonly onNext: () => void;
+  /** Next task stands from the first: the lesson's task was solved before, by another attempt. */
+  readonly ahead?: boolean;
   /** Next task is on its way. */
   readonly nexting: boolean;
   /** What Next task came to, when it gave no task. */
@@ -421,7 +422,6 @@ export function Solve({
   const learner = useLearner()?.learner;
   const showWhere =
     hintModeOf({ hintMode: learner?.hintMode ?? HintMode.UNSPECIFIED }) === HintMode.SHOW_WHERE;
-  const narrow = useNarrow();
   const writeId = useId();
   const pens = usePens();
   const element = useRef<CanvasElement>(null);
@@ -542,27 +542,8 @@ export function Solve({
   // The task, as the screen knows it: its attempt begun anew is the same task.
   const taskId = task?.taskId;
 
-  // The task's paper moves out from under the open panel, once for each task it is open on, as soon
-  // as the canvas has laid it; on a phone the panel is a sheet at the foot, and nothing moves. Closed,
-  // the panel gives the sheet its place back.
-  const openOn = open && !narrow ? taskId : undefined;
-  useEffect(() => {
-    const sheet = element.current;
-    const paper = sheet?.shadowRoot?.querySelector(".tracing-cover");
-    if (openOn === undefined || sheet === null || !(paper instanceof Element)) return;
-    let aside: Aside | undefined;
-    const observer = new ResizeObserver(() => {
-      const panel = document.querySelector(".nt-tutor-panel");
-      if (!(panel instanceof HTMLElement) || paper.getBoundingClientRect().height === 0) return;
-      observer.disconnect();
-      aside = moveAside(sheet, panel);
-    });
-    observer.observe(paper);
-    return () => {
-      observer.disconnect();
-      if (aside !== undefined) moveBack(aside);
-    };
-  }, [openOn]);
+  // Where the open window stands over the sheet, which makes room for it.
+  const tutorAt = useTutorPlace(element, taskId, open);
 
   // Another task: what the one before came to is none of its.
   // biome-ignore lint/correctness/useExhaustiveDependencies: it runs on the task's change alone.
@@ -1761,7 +1742,7 @@ export function Solve({
       ? ahead === undefined
         ? undefined
         : () => go(ahead)
-      : taskState(task) === "solved" || task.usedUp === true
+      : taskState(task) === "solved" || task.usedUp === true || module.ahead === true
         ? module.onNext
         : undefined;
   // The card of the answers used up has Next task itself: the row's stands while that card does not.
@@ -1800,8 +1781,8 @@ export function Solve({
     hush();
     setOpen(false);
   };
-  // Beside the open panel the sheet and the foot end where it begins.
-  const beside = open ? { "data-beside": "panel" } : {};
+  // Beside the open window the foot ends where it begins; from below the window covers the row.
+  const beside = open ? { "data-tutor": tutorAt } : {};
   return (
     <Screen
       title={
@@ -1861,7 +1842,7 @@ export function Solve({
             key={taskId}
             ref={element}
             lang={language}
-            {...(narrow && open ? { "tools-hidden": "" } : {})}
+            {...(open && tutorAt === "below" ? { "tools-hidden": "" } : {})}
             paper={paperOf(
               task.crop,
               from,
@@ -1898,7 +1879,7 @@ export function Solve({
         </div>
       </div>
       <div className="nt-task-foot" {...beside}>
-        {/* While the panel is open it says the failure, where the phone's sheet does not hide it. */}
+        {/* While the panel is open it says the failure and the notes, which one from below would hide. */}
         {failure === undefined || open ? null : (
           <p role="alert" className="nt-error">
             {failureText(failure, words)}
@@ -1909,7 +1890,7 @@ export function Solve({
             {words.text("paper.write-first")}
           </span>
         )}
-        {module?.nextNote === undefined ? null : (
+        {module?.nextNote === undefined || open ? null : (
           <p role="status" className="nt-note">
             {module.nextNote}
           </p>
@@ -1917,7 +1898,7 @@ export function Solve({
         <p role="status" className="nt-hidden-label">
           {told}
         </p>
-        {readNote === undefined ? null : (
+        {readNote === undefined || open ? null : (
           <p role="alert" className="nt-error">
             {readNote}
           </p>
@@ -2046,11 +2027,12 @@ export function Solve({
       </div>
       {open ? (
         <SolveTutor
+          place={tutorAt}
           quota={quota}
           checking={checking}
           closer={closer !== undefined}
           verdict={missing === undefined ? task.verdict : undefined}
-          acts={acts}
+          acts={module?.ahead === true ? { ...acts, next: true } : acts}
           profileId={profileId}
           attemptId={attemptId}
           // The rung's words at a line marker stand in its pop-over alone.
@@ -2065,6 +2047,8 @@ export function Solve({
             : { onExplain })}
           {...(marker !== undefined || onMore === undefined ? {} : { onMore })}
           failure={failure}
+          nextNote={module?.nextNote}
+          readNote={readNote}
           pending={busy}
           onHint={hint}
           onNext={

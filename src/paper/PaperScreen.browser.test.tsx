@@ -517,7 +517,9 @@ function tap(x: number, y: number) {
   stroke(drawing(), [[x, y]]);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Room for a task's card and the tutor's panel beside it, the row in sight.
+  await page.viewport(1194, 834);
   vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
     new DOMException("no camera", "NotFoundError"),
   );
@@ -528,7 +530,6 @@ afterEach(async () => {
   resetDebug();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  await page.viewport(1024, 768);
 });
 
 /** The tutor's panel, open. */
@@ -1510,6 +1511,10 @@ it("gives the paper Recognise again when api refuses the reading, and says why",
   sheet().dispatchEvent(new CustomEvent("tracingread", { detail: null, bubbles: true }));
   await waitFor(() => expect(reads).toHaveLength(2));
   expect(new Set(key()).size).toBe(1);
+  // The panel open says it itself: one from below would hide the screen's foot.
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await tutorPanel().findByRole("alert")).toBeVisible();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
 });
 
 it("asks for a solution again when the sheet gives no work at the press", async () => {
@@ -2855,7 +2860,7 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
       erase: [1],
     }),
   });
-  // A stroke in sight, under the task, where the drawing's crop takes it.
+  // A stroke in sight, under the task and clear of the panel, where the drawing's crop takes it.
   const write: HistoryEvent = {
     kind: "write",
     t: 30,
@@ -2863,8 +2868,8 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
       id: 1,
       kind: "pen",
       points: [
-        { x: 200, y: 300, t: 10, p: 0.5 },
-        { x: 260, y: 320, t: 30, p: 0.5 },
+        { x: 600, y: 300, t: 10, p: 0.5 },
+        { x: 660, y: 320, t: 30, p: 0.5 },
       ],
     },
   };

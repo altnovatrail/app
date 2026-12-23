@@ -612,6 +612,11 @@ describe("what the screen's controls cover of the sheet, for grown-up mode", () 
     });
   });
 
+  it("takes a panel from below, as wide as the sheet, as the band at its foot, however tall", () => {
+    const below = { left: 0, top: 392, right: 1000, bottom: 800 };
+    expect(coverOf(sheet, [below])).toEqual({ top: 0, right: 0, bottom: 408, left: 0 });
+  });
+
   it("counts nothing of a control beside the sheet, only the part of one that meets it", () => {
     const beside = { left: 1000, top: 0, right: 1400, bottom: 800 };
     const over = { left: 900, top: -50, right: 1300, bottom: 900 };

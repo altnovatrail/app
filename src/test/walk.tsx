@@ -109,6 +109,8 @@ export interface WalkSetup {
   readonly endedElsewhere?: { readonly segments: readonly number[]; readonly unsaid?: true };
   /** The attempt another device has begun for the segment: a begin finds it there, and the run names it. */
   readonly begunElsewhere?: string;
+  /** The open view of the task of every attempt begun here: another instance of its template. */
+  readonly viewAnew?: open.Task;
   /** The attempts closed elsewhere, by which a Check is refused. */
   readonly closed?: readonly string[];
   /** The attempts api says are closed when read. */
@@ -268,7 +270,13 @@ export function walkFixture(setup: WalkSetup = {}) {
         if (setup.beginTwice === true || setup.begunElsewhere !== undefined) {
           throw refused(Code.AlreadyExists, create(RefusalSchema, { cause: Cause.ALREADY_EXISTS }));
         }
-        return { attempt: { attemptId: `a${begun.length}` } };
+        return {
+          attempt: {
+            attemptId: `a${begun.length}`,
+            packageDigest: DIGEST,
+            ...(setup.viewAnew === undefined ? {} : { task: view(setup.viewAnew) }),
+          },
+        };
       },
       getOpenAttempt(request) {
         asked.push(`attempt ${request.attemptId}`);
@@ -278,7 +286,11 @@ export function walkFixture(setup: WalkSetup = {}) {
             attempt: {
               wrongAnswers: 0,
               start: {
-                task: view(setup.taskView ?? SIGNS_TASK),
+                task: view(
+                  (request.attemptId === setup.open?.attemptId ? undefined : setup.viewAnew) ??
+                    setup.taskView ??
+                    SIGNS_TASK,
+                ),
                 packageDigest: DIGEST,
                 widgetSeed: setup.task,
                 ...(setup.taskView === undefined

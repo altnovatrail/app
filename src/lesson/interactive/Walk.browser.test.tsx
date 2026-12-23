@@ -230,6 +230,49 @@ describe("a lesson that goes by stages", () => {
     expect(await screen.findByRole("button", { name: "Next" })).toBeVisible();
   });
 
+  it("opens the segment begun again as its own task where it is another instance, with no answer sent on it", async () => {
+    const statement = [{ text: "Which of these is a Bop?" }];
+    const { submitted, asked } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+      viewAnew: { ...SIGNS_TASK, statement },
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    const before = canvas();
+    tapOption(3);
+    await waitFor(() => expect(asked).toContain("attempt a1"));
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(submitted.map((each) => each.attemptId)).toEqual(["a7"]);
+    expect(canvas()?.chosen).toBeUndefined();
+  });
+
+  it("keeps the way on over another instance, which an answer to the task solved already opens", async () => {
+    const { begun } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      viewAnew: { ...SIGNS_TASK, statement: [{ text: "Which of these is a Bop?" }] },
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    tapOption(3);
+    expect(await screen.findByRole("button", { name: "Next" })).toBeVisible();
+    const before = canvas();
+    tapOption(2);
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(begun.map((each) => each.start.case)).toEqual(["previousAttemptId"]);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(begun).toHaveLength(2));
+    expect(begun[1]?.start.value).toEqual(expect.objectContaining({ segment: 5 }));
+  });
+
   it("says a task that ended on another device is over, with the way on, at Check and at its begin", async () => {
     for (const unsaid of [{}, { unsaid: true } as const]) {
       const { begun } = await renderWalk({

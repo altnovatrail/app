@@ -4,7 +4,8 @@
 // options of its answer api gave, behind "Answer options" or open at once where a tap is the answer,
 // with the one tapped and what each came to. Its history and each Check's context go to the
 // profile's database as the attempt's, and to the server by `PutWork` while the storage of works is
-// on; a Check after Correct begins the same task anew on the same sheet. Once
+// on; a Check after Correct begins the same task anew on the same sheet, and another instance of a
+// template on a sheet of its own. Once
 // it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
@@ -32,6 +33,7 @@ import { COGNITIVE_MAP, HOME, navigate } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { sameJson } from "../lesson/interactive/walk.ts";
 import { givenOf } from "../next/choice.ts";
 import { type AttemptOrigin, attemptGoalOf, goalSign, noteOrigin } from "../next/origin.ts";
 import { useEngine } from "../next/useEngine.ts";
@@ -90,8 +92,8 @@ export interface Opened {
 /** An attempt of a lesson's task segment: begun just now, or found open there. */
 export interface SegmentAttempt {
   readonly attemptId: string;
-  /** How its answer goes, where api began it now. */
-  readonly begun?: Pick<AttemptStart, "byTap" | "wordsNotAdmitted">;
+  /** Its task and how its answer goes, where api began it now. */
+  readonly begun?: Pick<AttemptStart, "task" | "packageDigest" | "byTap" | "wordsNotAdmitted">;
 }
 
 /**
@@ -107,6 +109,8 @@ export interface LessonSide {
    * when the lesson has gone on elsewhere, and then the lesson leaves the task by itself.
    */
   readonly begin: () => Promise<SegmentAttempt>;
+  /** The segment has ended, solved, and this attempt is another past it: Next stands from the first. */
+  readonly ahead?: boolean;
   readonly pill: ReactNode;
   /** The lesson's title, and its heading in the top bar. */
   readonly title: string;
@@ -140,7 +144,7 @@ export function ModuleSheet({
 }) {
   const api = useApi();
   const holder = useKeyHolder();
-  const { files } = usePackages();
+  const { files, views } = usePackages();
   const { language, words } = useLanguage();
   const works = useWorks(profileId);
   const engine = useEngine(profileId, device);
@@ -265,8 +269,12 @@ export function ModuleSheet({
     [profile, seed],
   );
 
-  const beginSegment = lesson?.begin;
-  /** Begun anew after its attempt closed: the same task, on the same sheet, with its work. */
+  const beginSegment = lesson?.ahead === true ? undefined : lesson?.begin;
+  /**
+   * Begun anew after its attempt closed: the same task, on the same sheet, with its work. A template
+   * begun anew may be another instance, judged by its own key: it opens as a task of its own, with
+   * nothing of this one's on it, and what was to be sent on it is not.
+   */
   const renew = useCallback(
     async (was: BegunTask): Promise<string> => {
       // In a lesson the segment is begun again while it has not ended; solved here, it has.
@@ -274,6 +282,18 @@ export function ModuleSheet({
         beginSegment === undefined || was.solved === true
           ? await beginAgain(was.attemptId)
           : await beginSegment();
+      const view = goesNow?.task;
+      if (
+        view !== undefined &&
+        !(
+          goesNow?.packageDigest === opened.digest &&
+          sameJson(views.parseView(view.json, view.moduleFormatVersion), task)
+        )
+      ) {
+        if (began.current !== undefined) noteOrigin(now, began.current);
+        onAttempt(now);
+        throw new Error("the task begun anew is another instance");
+      }
       // One gone on with elsewhere has its own answers left, and maybe its own work here, as in
       // another tab: it is opened as it stands, never taken for one begun now.
       const joined = goesNow === undefined;
@@ -329,6 +349,7 @@ export function ModuleSheet({
       profileId,
       language,
       profile,
+      views,
       opened.digest,
       opened.statementWidth,
       task,
@@ -493,6 +514,7 @@ export function ModuleSheet({
           : { lessonHead: { title: lesson.title, heading: lesson.heading } }),
         onSolved: solved,
         onNext: lesson?.onNext ?? onNext,
+        ...(lesson?.ahead === true ? { ahead: true } : {}),
         nexting: lesson === undefined && nexting,
         nextNote: lesson === undefined ? nextNote : undefined,
       }}

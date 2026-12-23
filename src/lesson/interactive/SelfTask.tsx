@@ -75,6 +75,9 @@ export function SelfTask(props: SelfTaskProps) {
   );
   const [retry, setRetry] = useState(0);
   const key = useRef<string | undefined>(undefined);
+  // The attempts of the segment itself: one the sheet goes on to past them is begun by a Check of the
+  // task solved already, and the segment has ended.
+  const own = useRef(new Set(held === undefined ? [] : [held]));
   const opening = useTaskOpening();
   // The latest one, so that a new one begins nothing again.
   const unavailable = useRef(onUnavailable);
@@ -106,6 +109,7 @@ export function SelfTask(props: SelfTaskProps) {
       key.current = undefined;
       const begun = answer.attempt;
       if (begun === undefined || begun.attemptId === "") throw new Error("api began no attempt");
+      own.current.add(begun.attemptId);
       return { attemptId: begun.attemptId, begun };
     } catch (reason) {
       const failure = parseFailure(reason);
@@ -124,6 +128,7 @@ export function SelfTask(props: SelfTaskProps) {
       ).run;
       const open = run?.openAttempt;
       if (open === undefined || open.segment?.segment !== segment) throw reason;
+      own.current.add(open.attemptId);
       return { attemptId: open.attemptId };
     }
   }, [api, holder, profileId, lessonRunId, segment, language]);
@@ -169,7 +174,15 @@ export function SelfTask(props: SelfTaskProps) {
           setBegun({ status: "open", attemptId });
         }
       }}
-      lesson={{ onBack: onLeave, onNext: onDone, begin, pill, title, heading }}
+      lesson={{
+        onBack: onLeave,
+        onNext: onDone,
+        begin,
+        ahead: !own.current.has(begun.attemptId),
+        pill,
+        title,
+        heading,
+      }}
     />
   );
 }

@@ -554,9 +554,9 @@ export interface ScreenBox {
 /**
  * How far in from each side of the sheet's element the screen's own controls cover it, for the
  * drawing's crop of grown-up mode, so that the tutor writes nowhere they hide: a control as tall as
- * half the sheet or more, as the tutor's panel, covers the side it is nearer, left or right, up to
- * its far edge; any other, as the bar of the top or the row of the foot, the band it is nearer,
- * top or bottom. A control that does not meet the sheet covers nothing.
+ * half the sheet or more, as the tutor's panel beside the task, covers the side it is nearer, left or
+ * right, up to its far edge; any other, as the bar of the top, the row of the foot or a panel from
+ * below as wide as the sheet, the band it is nearer, top or bottom. A control that does not meet the sheet covers nothing.
  */
 export function coverOf(sheet: ScreenBox, controls: readonly ScreenBox[]): DrawingCover {
   const cover = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -567,7 +567,7 @@ export function coverOf(sheet: ScreenBox, controls: readonly ScreenBox[]): Drawi
     const top = Math.max(box.top, sheet.top);
     const bottom = Math.min(box.bottom, sheet.bottom);
     if (!(left < right && top < bottom)) continue;
-    if (bottom - top >= height / 2) {
+    if (bottom - top >= height / 2 && right - left < sheet.right - sheet.left) {
       if (left + right >= sheet.left + sheet.right) {
         cover.right = Math.max(cover.right, sheet.right - left);
       } else cover.left = Math.max(cover.left, right - sheet.left);
