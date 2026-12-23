@@ -3,8 +3,8 @@
 // orange above its deletion, with what it does; its question, then the grown-ups' PIN, then
 // `DeactivateProfile` under the cover. A deactivated child's page has no form and no Save: the day
 // it was deactivated and the day api deletes it unless it is returned, "Reactivate profile" behind
-// the PIN, `ReactivateProfile` under the cover, and its deletion. No export is offered, since this
-// build makes none. The profile api gave goes to the session, which the other tabs hear of; what
+// the PIN, `ReactivateProfile` under the cover, its export and its deletion. The question of a
+// deactivation offers the export first too: the profile is deleted once its days are over. The profile api gave goes to the session, which the other tabs hear of; what
 // failed the page says under the row, and the session hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { useEffect, useRef, useState } from "react";
@@ -21,6 +21,7 @@ import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { OpeningWindow } from "../app/TaskOpening.tsx";
+import { ExportFirst, ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { AskDialog } from "./AskDialog.tsx";
 import { DeleteProfile } from "./DeleteProfile.tsx";
@@ -105,18 +106,23 @@ export function DeactivateProfile({
       </Group>
       <Said failure={failure} />
       {step === "ask" ? (
-        <AskDialog
-          title={words.text("adults.deactivate-title", { pseudonym })}
-          line={words.text("adults.deactivate-line", { pseudonym })}
-          actions={[
-            {
-              label: words.text("adults.deactivate-yes"),
-              tone: "pause",
-              onPress: () => setStep("pin"),
-            },
-          ]}
-          onCancel={() => setStep(undefined)}
-        />
+        <ExportFirst of={{ what: "profile", profile }} onFailed={onFailed}>
+          {(first) => (
+            <AskDialog
+              title={words.text("adults.deactivate-title", { pseudonym })}
+              line={first.line(words.text("adults.deactivate-line", { pseudonym }))}
+              actions={[
+                {
+                  label: words.text("adults.deactivate-yes"),
+                  tone: "pause",
+                  onPress: () => setStep("pin"),
+                },
+                first.button,
+              ]}
+              onCancel={() => setStep(undefined)}
+            />
+          )}
+        </ExportFirst>
       ) : null}
       {step === "pin" ? (
         <PinSheet
@@ -178,6 +184,7 @@ export function ProfileOffPage({
         <ActionRow label={words.text("adults.reactivate")} onPress={() => setPin(true)} />
       </Group>
       <Said failure={failure} />
+      <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
       {onDeleted === undefined ? null : (
         <DeleteProfile profile={profile} onDeleted={onDeleted} onFailed={onFailed} />
       )}

@@ -1,10 +1,10 @@
 // The windows of a deactivated child's card on "Who is learning?", as the mockup's `who-off-card`
 // and `who-off-own`: over the sky dimmed, the profile's avatar greyed, that it is deactivated, since
 // when and until when. Past the grown-ups' PIN, "Reactivate" sends `ReactivateProfile` under the
-// cover in the window, and "Delete the profile" asks a fresh sign-in, then `DeleteProfile`. A teen
-// who agreed themselves opens theirs with no PIN: "Withdraw my consent", its question as from their
-// profile's menu, and "A grown-up: reactivate or delete", which the gate opens past the PIN. No
-// export is offered, since this build makes none. Cancel in a question past the window goes back to
+// cover in the window, "Export the profile" opens the export, which comes back to the window, and
+// "Delete the profile" asks a fresh sign-in, then `DeleteProfile`. A teen who agreed themselves
+// opens theirs with no PIN: "Export my profile", "Withdraw my consent", its question as from their
+// profile's menu, and "A grown-up: reactivate or delete", which the gate opens past the PIN. Cancel in a question past the window goes back to
 // it. What failed the window says, and the session hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -13,6 +13,7 @@ import { AskDialog } from "../adults/AskDialog.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
+import { ExportFirst } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { Avatar } from "./Avatar.tsx";
@@ -92,18 +93,27 @@ export function OffCard({
     );
   }
   return (
-    <AskDialog
-      lead={<Greyed profile={profile} />}
-      title={words.text("off.title", { name })}
-      line={words.text("off.line", { name, since, due })}
-      actions={[
-        { label: words.text("off.reactivate"), tone: "main", onPress: () => void reactivate() },
-        { label: words.text("off.delete"), tone: "caution", onPress: () => setSignIn(true) },
-      ]}
-      onCancel={onClose}
-      waiting={waiting ? "off.reactivating" : undefined}
-      said={said}
-    />
+    <ExportFirst
+      of={{ what: "profile", profile }}
+      label={words.text("export.row")}
+      onFailed={onFailed}
+    >
+      {(first) => (
+        <AskDialog
+          lead={<Greyed profile={profile} />}
+          title={words.text("off.title", { name })}
+          line={first.line(words.text("off.line", { name, since, due }))}
+          actions={[
+            { label: words.text("off.reactivate"), tone: "main", onPress: () => void reactivate() },
+            first.button,
+            { label: words.text("off.delete"), tone: "caution", onPress: () => setSignIn(true) },
+          ]}
+          onCancel={onClose}
+          waiting={waiting ? "off.reactivating" : undefined}
+          said={said}
+        />
+      )}
+    </ExportFirst>
   );
 }
 
@@ -124,29 +134,45 @@ export function OwnOff({
   readonly onClose: () => void;
 }) {
   const { language, words } = useLanguage();
-  const [withdrawing, setWithdrawing] = useState(false);
+  // The question of the withdrawal, with the copy the window has given.
+  const [withdrawing, setWithdrawing] = useState<{ readonly copy: string | undefined }>();
   const name = profile.pseudonym;
   const { since } = offDays(profile.deactivation, language);
-  if (withdrawing) {
+  if (withdrawing !== undefined) {
     return (
       <WithdrawOwn
         learner={profile}
         onWithdrawn={onWithdrawn}
         onFailed={onFailed}
-        onClose={() => setWithdrawing(false)}
+        onClose={() => setWithdrawing(undefined)}
+        copy={withdrawing.copy}
       />
     );
   }
   return (
-    <AskDialog
-      lead={<Greyed profile={profile} />}
-      title={words.text("off.title", { name })}
-      line={words.text("off.own-line", { since })}
-      actions={[
-        { label: words.text("own.withdraw"), tone: "caution", onPress: () => setWithdrawing(true) },
-        { label: words.text("off.grown-up"), tone: "link", onPress: onGrownUp },
-      ]}
-      onCancel={onClose}
-    />
+    <ExportFirst
+      of={{ what: "profile", profile, own: true }}
+      label={words.text("export.row-mine")}
+      tone="main"
+      onFailed={onFailed}
+    >
+      {(first) => (
+        <AskDialog
+          lead={<Greyed profile={profile} />}
+          title={words.text("off.title", { name })}
+          line={first.line(words.text("off.own-line", { since }))}
+          actions={[
+            first.button,
+            {
+              label: words.text("own.withdraw"),
+              tone: "caution",
+              onPress: () => setWithdrawing({ copy: first.copy }),
+            },
+            { label: words.text("off.grown-up"), tone: "link", onPress: onGrownUp },
+          ]}
+          onCancel={onClose}
+        />
+      )}
+    </ExportFirst>
   );
 }

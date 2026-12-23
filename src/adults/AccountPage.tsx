@@ -2,12 +2,13 @@
 // "Deactivate account" in orange and "Delete account" in red, each with what it does, and each
 // asking its question, then a fresh sign-in. The account deactivated goes to the session, which
 // opens its own screen; the account deleted, to the session, which signs out and erases it here.
-// No export is offered, since this build makes none.
+// Above them, "Export the account", which asks nothing: the file stays on this device.
 import type { Account } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { useState } from "react";
 import { AccountAsk, type AccountAsking } from "../account/AccountAsk.tsx";
 import type { Failure } from "../api/failure.ts";
 import { ADULTS, type Route } from "../app/router.ts";
+import { ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { ActionRow, Group } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
@@ -31,6 +32,7 @@ export function AccountPage({
   const [asking, setAsking] = useState<AccountAsking | undefined>(undefined);
   return (
     <SectionScreen title={words.text("adults.account")}>
+      <ExportRow of={{ what: "account" }} onFailed={onFailed} />
       <Group note={<p>{words.text("adults.account-deactivate-note")}</p>}>
         <ActionRow
           label={words.text("adults.account-deactivate")}

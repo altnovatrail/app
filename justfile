@@ -37,7 +37,7 @@ ci-lint: _install
 # folder of its own: the same bytes, in the layout infra's rollout reads.
 ci-test: build
     {{ bin }}/vitest run --coverage --project node --project '*(chromium)'
-    again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
+    again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; VITE_APP_VERSION= {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
 
 # The screens in WebKit and Firefox, without the coverage: Vitest's v8 coverage works in Chromium
 # alone. typescript.yml runs this as the check "TypeScript / engines", beside ci-test, so that the
@@ -54,12 +54,14 @@ ci-vuln:
 # and the signatures of the packages of @altnovatrail in it; and a
 # NOTICE that names every package the build ships, with their own NOTICE files, read from
 # node_modules; and the file of spec's release the build and the tests take the part deployment/
-# from, which the code reads instead of spec/.
+# from, which the code reads instead of spec/; and what the export is read by, against spec's part
+# export/, which this job's submodule holds.
 ci-licenses: _install
     {{ quote(just_executable()) }} -f spec/justfile licenses-check-repo package-lock.json licenses.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify-npm package-lock.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-2.tar.gz
     node scripts/notice.ts
+    node scripts/export-part.ts --check
 
 # The pin of a release of spec, canvas or skill-map, which spec's xrepo ship runs by
 # .github/pins.json once npm has moved the packages: NOTICE's lines and notices of the packages of
@@ -69,16 +71,17 @@ ci-licenses: _install
 pin-notice tag folder: _install
     node scripts/notice.ts write
 
-# The build of the app into build/.
-build: _install
-    {{ bin }}/vite build
+# The build of the app into build/; with the version of a release, as v0.1.0, an export of a
+# learner's data names it, and without one it says "dev".
+build version="": _install
+    VITE_APP_VERSION={{ quote(version) }} {{ bin }}/vite build
 
 # The files of a release, for .github's release.yml, which runs this in the stage toolchain-core,
 # without the browsers, on the tree of the commit alone — no git, no spec submodule, no token —
 # with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, with NOTICE and
 # LICENSE at its root, checked before it is written, and SHA256SUMS, its sum, by which infra's pins
 # take it. The build reads spec's part from parts/, which git holds.
-release-files version: (_release-version version) build
+release-files version: (_release-version version) (build version)
     rm -rf dist
     node scripts/release.ts {{ quote(version) }}
 

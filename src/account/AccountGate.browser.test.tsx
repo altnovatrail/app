@@ -1627,19 +1627,26 @@ describe("the children's profiles", () => {
     await screen.findByText("You decide about your data, version 2.");
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     // Given: Pebble's screens open, and the other tabs hear of the profile.
-    const withdraw = await inMenu("Withdraw my consent");
+    await inMenu("Withdraw my consent");
     expect(given).toEqual([
       { profileId: "c3", version: 1 },
       { profileId: "c3", version: 2 },
     ]);
     await vi.waitFor(() => expect(heard.map((each) => profileOf(each)?.profileId)).toContain("c3"));
+    // Their own export stands above it, with no PIN: this api makes none, which its window says.
+    await userEvent.click(screen.getByRole("button", { name: "Export my profile" }));
+    await screen.findByRole("dialog", { name: "NovaTrail has been updated" });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "NovaTrail has been updated" })).toBeNull();
     // The withdrawal: its question, Cancel keeps everything, Withdraw deletes the profile.
-    await userEvent.click(withdraw);
+    await userEvent.click(await inMenu("Withdraw my consent"));
     let question = within(
       await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
     );
     expect(
-      question.getByText("Your profile and everything of it are deleted on every device."),
+      question.getByText(
+        "Your profile and everything of it are deleted on every device. Export it first to keep your work.",
+      ),
     ).toBeTruthy();
     await userEvent.click(question.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -1994,8 +2001,7 @@ describe("the children's profiles", () => {
         "Since December 17, 2026, Comet doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on December 17, 2027",
       ),
     ).toBeTruthy();
-    // No export is offered: this build makes none.
-    expect(card.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(card.getByRole("button", { name: "Export the profile" })).toBeTruthy();
     await userEvent.click(card.getByRole("button", { name: "Reactivate" }));
     await vi.waitFor(() =>
       expect(screen.getByRole("button", { name: "Comet" })).toHaveAccessibleDescription("Learner"),

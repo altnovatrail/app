@@ -38,11 +38,12 @@ import {
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import { WorkKind, WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -69,7 +70,11 @@ import { COGNITIVE_MAP, HOME as HOME_ROUTE, type Route, useRoute } from "../src/
 import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { TaskOpeningProvider } from "../src/app/TaskOpening.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
+import { StorageProvider } from "../src/boot/Boot.tsx";
 import { CognitiveMapScreen } from "../src/cognitive/CognitiveMapScreen.tsx";
+import { type Exported, ExportWindow } from "../src/export/ExportWindow.tsx";
+import readings from "../src/export/vectors.json" with { type: "json" };
+import { pack, writeZip } from "../src/export/zip.ts";
 import type { Language } from "../src/i18n/language.ts";
 import { LegalPages } from "../src/legal/LegalPages.tsx";
 import { Example } from "../src/lesson/Example.tsx";
@@ -2868,11 +2873,12 @@ function childMenu(name: string, rows: readonly string[]): Region[] {
   ];
 }
 
-/** A teen's menu, once they agreed: Withdraw my consent before Sign out. */
+/** A teen's menu, once they agreed: Export my profile and Withdraw my consent before Sign out. */
 const TEEN_MENU = childMenu("Pebble", [
   "Switch learner",
   "Settings, behind the PIN",
   "Help",
+  "Export my profile",
   "Withdraw my consent",
   "Sign out",
 ]);
@@ -6188,10 +6194,177 @@ function SettingsDrawn({ kids = [] }: { readonly kids?: readonly Profile[] }) {
   );
 }
 
-/** api of a child's deletion: `DeleteProfile` answers "deleted". */
-const DELETING = routedApi((router) =>
-  router.service(AccountService, { deleteProfile: () => ({}) }),
+/** The steps of the export's window, as the mockup's states name them. */
+type ExportStep = "build" | "again" | "stopped" | "changing" | "old" | "failed" | "ready" | "saved";
+
+/** The time the mockup's file is named by, and the time its works were stored at. */
+const EXPORTED_AT = new Date(2026, 11, 17, 12);
+const STORED_AT = "2026-11-10T10:45:00Z";
+/** A picture of one point, and a history of nothing: what a stored work holds. */
+const POINT = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  ),
+  (each) => each.charCodeAt(0),
 );
+
+/** api's part of a vector of the format, its profile with so many works stored, by the ID asked for. */
+async function exportPart(account: boolean, works: number, profileId = "p-1") {
+  const files = readings.accepted[account ? 0 : 1]?.files as unknown as Record<string, unknown>;
+  const packed = [];
+  for (const [file, value] of Object.entries(files)) {
+    if (!file.startsWith("api/")) continue;
+    const named = Array.from({ length: works }, (_, n) => ({
+      attempt_id: `attempt-${n + 1}`,
+      kind: "handwriting",
+      stored_at: STORED_AT,
+      size_bytes: 168,
+    }));
+    const whole = file.includes("/profiles/")
+      ? { ...(value as object), profile_id: profileId, works: named }
+      : value;
+    const text = typeof whole === "string" ? whole : JSON.stringify(whole);
+    const name = file.slice(4).replace("p-1", profileId);
+    packed.push(await pack({ name, bytes: new TextEncoder().encode(text) }));
+  }
+  return new Uint8Array(await writeZip(packed, EXPORTED_AT).arrayBuffer());
+}
+
+/**
+ * api of an export that comes to a step and stays there: the works given until it, as many as the
+ * mockup counts, and then a work that never comes, one changed, or no connection.
+ */
+function exportApi(
+  step: ExportStep,
+  more: () => Partial<ServiceImpl<typeof AccountService>> = () => ({}),
+) {
+  let given = 0;
+  const answer = async (account: boolean, works: number, profileId?: string) => ({
+    part: await exportPart(account, works, profileId),
+    exportFormatVersion: step === "old" ? "15" : "14",
+  });
+  let stopsAt = 3;
+  return routedApi((router) => {
+    router.service(AccountService, {
+      ...more(),
+      exportProfile: ({ profileId }) => answer(false, 12, profileId),
+      exportAccount: () => {
+        stopsAt = 9;
+        return answer(true, 16);
+      },
+    });
+    router.service(WorkService, {
+      getWork: async ({ attemptId }) => {
+        given += 1;
+        const goes = step === "ready" || step === "saved" || step === "failed";
+        if (step === "again" && given > 1) await new Promise(() => {});
+        if (step === "build" && given > stopsAt) await new Promise(() => {});
+        if (step === "stopped" && given > stopsAt) throw new ConnectError("down", Code.Unavailable);
+        const changed = step === "again" || step === "changing";
+        return {
+          work: {
+            attemptId,
+            kind: WorkKind.HANDWRITING,
+            history: new TextEncoder().encode("[]"),
+            picture: goes && step === "failed" ? new Uint8Array() : POINT,
+            storedAt: timestampFromDate(changed ? EXPORTED_AT : new Date(STORED_AT)),
+          },
+        };
+      },
+    });
+  });
+}
+
+/** A device in memory at the mockup's day, under Boot's own name. */
+function OnDevice({ children }: { readonly children: ReactNode }) {
+  const [storage] = useState(() => {
+    const { device, state } = memoryDevice();
+    state.time = EXPORTED_AT.getTime();
+    return { device, signIn: "failed" as const };
+  });
+  return <StorageProvider value={storage}>{children}</StorageProvider>;
+}
+
+/** The export's window at a step, over what it is opened on. */
+function exporting(step: ExportStep, of: Exported, under?: () => ReactNode) {
+  return () => (
+    <>
+      {under?.()}
+      {inLanguage(
+        <OnDevice>
+          <ApiProvider value={exportApi(step)}>
+            <ExportWindow of={of} onSaved={() => {}} onFailed={() => {}} onClose={() => {}} />
+          </ApiProvider>
+        </OnDevice>,
+      )}
+    </>
+  );
+}
+
+/** The file handed over: the browser's own download of it is stood in for. */
+async function saveFile(): Promise<void> {
+  const save = await screen.findByRole("button", { name: "Save the file" });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  await userEvent.click(save);
+  click.mockRestore();
+}
+
+/** The export's window by its title: its frame, its first button and its last. */
+const exportRegions = (name: string, more: readonly Region[] = []): readonly Region[] => [
+  {
+    name: "the window",
+    mockup: { role: "dialog", name },
+    app: { role: "dialog", name },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its last button",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] button:last-of-type" },
+    app: { css: "dialog[open] .nt-ask-actions > button:last-of-type" },
+  },
+  ...more,
+];
+/** Its main button, above the last. */
+const EXPORT_MAIN: Region = {
+  name: "its main button",
+  mockup: { css: "[role=dialog][aria-labelledby=ex-title] button:first-of-type" },
+  app: { css: "dialog[open] .nt-ask-act[data-tone=main]" },
+};
+/** The bar of the works copied, and their count. */
+const EXPORT_COUNT: readonly Region[] = [
+  {
+    name: "the bar",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] .st-meter" },
+    app: { css: ".nt-export-meter" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "the count",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] .st-meter + p" },
+    app: { css: ".nt-export-count" },
+  },
+];
+/** The file's card and its tile. */
+const EXPORT_FILE: readonly Region[] = [
+  {
+    name: "the file's card",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] > span" },
+    app: { css: ".nt-export-file" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "the file's tile",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] > span > span:first-child" },
+    app: { css: ".nt-export-tile" },
+    differs: {
+      what: ["font-size"],
+      by: "app's icons are as tall as the letters of what they stand in",
+    },
+  },
+];
+
+/** api of a child's deletion: `DeleteProfile` answers "deleted". */
+const DELETING = exportApi("ready", () => ({ deleteProfile: () => ({}) }));
 
 /** Settings from its page given: its list, or a page of it; with the mockup's first children given, or those named. */
 function settings(route: readonly string[] = [], kids: number | readonly Profile[] = 0) {
@@ -6200,9 +6373,11 @@ function settings(route: readonly string[] = [], kids: number | readonly Profile
     const shown = typeof kids === "number" ? KIDS.slice(0, kids) : kids;
     return inLanguage(
       <SignInProvider value={fakeSignIn("uid-1")}>
-        <ApiProvider value={shown.length === 0 ? QUIET : DELETING}>
-          <SettingsDrawn kids={shown} />
-        </ApiProvider>
+        <OnDevice>
+          <ApiProvider value={shown.length === 0 ? QUIET : DELETING}>
+            <SettingsDrawn kids={shown} />
+          </ApiProvider>
+        </OnDevice>
       </SignInProvider>,
     );
   };
@@ -6330,19 +6505,12 @@ const AGE_LOWER =
 const DELETE_LOWER =
   "app's page holds the notes of its pseudonym and voicing and its tutor time above it";
 
-/** Why the question of a deletion is lower: no export is offered first, since this build makes none. */
-const NO_EXPORT =
-  "no Export first, and no line to export first: this build makes no export yet (Д72)";
-
 /** The question of a deletion and the fresh sign-in, the mockup's window and app's dialog. */
-const askWindow = (name: string, what: readonly ("y" | "height")[] = []): Region => ({
+const askWindow = (name: string): Region => ({
   name: "the window",
   mockup: { role: "alertdialog", name },
   app: { role: "alertdialog", name },
-  differs: {
-    what: ["font-size", ...what],
-    by: what.length === 0 ? NO_TEXT : `${NO_TEXT}; ${NO_EXPORT}`,
-  },
+  differs: { what: ["font-size"], by: NO_TEXT },
 });
 
 /**
@@ -6423,6 +6591,10 @@ const AGE_KIDS = [
   }),
   KIDS[2] ?? create(ProfileSchema),
 ];
+
+/** Why a learner whose parent agreed is offered no export before their withdrawal. */
+const PARENTS_EXPORT =
+  "no Export first: api exports a profile for an adult, or for a learner who agreed themselves";
 
 /** Why the parts under the line stand lower: app's line names "United States", the mockup's "the United States". */
 const CONFIRM_LEDE = "the line above in app's words, its own line height";
@@ -6514,6 +6686,13 @@ const SETTINGS: readonly Compared[] = [
         app: { css: ".nt-set-hero .nt-avatar" },
       },
       {
+        name: "Export the profile",
+        mockup: { role: "button", name: "Export the profile" },
+        app: { role: "button", name: "Export the profile" },
+        contrast: ACCENT_TEXT,
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+      {
         name: "Deactivate profile",
         mockup: { role: "button", name: "Deactivate profile" },
         app: { role: "button", name: "Deactivate profile" },
@@ -6532,18 +6711,13 @@ const SETTINGS: readonly Compared[] = [
     draw: settings([], 3),
     settle: () => toDelete(false),
     regions: [
-      askWindow("Delete Comet’s profile?", ["y", "height"]),
-      {
-        name: "its Delete",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-act" },
-        differs: { what: ["y"], by: NO_EXPORT },
-      },
+      askWindow("Delete Comet’s profile?"),
+      askButton("its Delete", 1, "danger"),
+      askButton("its Export first", 2, "link"),
       {
         name: "its Cancel",
         mockup: { css: "[role=alertdialog] button:last-of-type" },
         app: { css: "[role=alertdialog] button.nt-ask-plain" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
     ],
   },
@@ -6851,7 +7025,14 @@ const AGE_AGAIN: readonly Compared[] = [
       await screen.findByText(TEEN_GIST);
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
     },
-    regions: [askWindow("Withdraw your consent, Pebble?", ["y", "height"])],
+    regions: [
+      {
+        name: "the window",
+        mockup: { role: "alertdialog", name: "Withdraw your consent, Pebble?" },
+        app: { role: "alertdialog", name: "Withdraw your consent, Pebble?" },
+        differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${PARENTS_EXPORT}` },
+      },
+    ],
   },
 ];
 
@@ -6914,18 +7095,13 @@ const OWN_CONSENT: readonly Compared[] = [
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
     },
     regions: [
-      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
-      {
-        name: "its Withdraw",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-act" },
-        differs: { what: ["y"], by: NO_EXPORT },
-      },
+      askWindow("Withdraw your consent, Pebble?"),
+      askButton("its Withdraw", 1, "danger"),
+      askButton("its Export first", 2, "link"),
       {
         name: "its Cancel",
         mockup: { css: "[role=alertdialog] button:last-of-type" },
         app: { css: "[role=alertdialog] button.nt-ask-plain" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
     ],
   },
@@ -7752,7 +7928,7 @@ const MODULE_TASKS: readonly Compared[] = [
   },
 ];
 
-/** Why a deactivated child's page has its rows higher: no avatar to change, no export. */
+/** Why a deactivated child's page has its rows higher: no avatar to change. */
 const OFF_PAGE = "a deactivated child's page offers no avatar to change: nothing of it changes";
 
 /** The mockup's day of a deactivation, at noon, and the day api deletes it a year after. */
@@ -7918,7 +8094,6 @@ const OFF_CARD: readonly Region[] = [
     name: "the card",
     mockup: { css: ".ph-offcol" },
     app: { css: ".nt-profiles-top ~ .nt-column" },
-    differs: { what: ["height"], by: NO_EXPORT },
   },
   {
     name: "the pause sign",
@@ -7932,11 +8107,16 @@ const OFF_CARD: readonly Region[] = [
     app: { role: "button", name: "Reactivate" },
   },
   {
+    name: "Export the account",
+    mockup: { role: "button", name: "Export the account" },
+    app: { role: "button", name: "Export the account" },
+  },
+  {
     name: "Delete the account",
     mockup: { role: "button", name: "Delete the account" },
     app: { role: "button", name: "Delete the account" },
     followsText: "centre",
-    differs: { what: ["y", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
+    differs: { what: ["colour"], by: SKY_RED },
   },
   {
     name: "Sign out",
@@ -7953,16 +8133,121 @@ function offWindow(name: string): Region[] {
       name: "the window",
       mockup: { role: "alertdialog", name },
       app: { role: "alertdialog", name },
-      differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${NO_EXPORT}` },
+      differs: { what: ["font-size"], by: NO_TEXT },
     },
     {
       name: "the greyed avatar",
       mockup: { css: "[role=alertdialog] > span" },
       app: { css: "[role=alertdialog] .nt-ask-avatar > .nt-avatar" },
-      differs: { what: ["y"], by: NO_EXPORT },
     },
   ];
 }
+
+const COMET_EXPORTED: Exported = { what: "profile", profile: KIDS[0] ?? create(ProfileSchema) };
+
+/** The export of a profile and of the account: its window at each step, and the question it goes back to. */
+const EXPORT: readonly Compared[] = [
+  {
+    state: "settings-export",
+    draw: exporting("build", COMET_EXPORTED),
+    settle: () => screen.findByText("Works copied: 3 of 12"),
+    regions: exportRegions("Exporting Comet’s profile…", EXPORT_COUNT),
+  },
+  {
+    state: "settings-export-again",
+    draw: exporting("again", COMET_EXPORTED),
+    settle: async () => {
+      await screen.findByText(/^A work changed on another device/);
+      await screen.findByText("Works copied: 0 of 12");
+    },
+    regions: exportRegions("Exporting Comet’s profile…", EXPORT_COUNT),
+  },
+  {
+    state: "settings-export-stopped",
+    draw: exporting("stopped", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The export has stopped" }),
+    regions: exportRegions("The export has stopped", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-changing",
+    draw: exporting("changing", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The works are still changing" }),
+    regions: exportRegions("The works are still changing", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-reload",
+    draw: exporting("old", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "NovaTrail has been updated" }),
+    regions: exportRegions("NovaTrail has been updated", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-failed",
+    draw: exporting("failed", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The file could not be made" }),
+    regions: exportRegions("The file could not be made", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-ready",
+    draw: exporting("ready", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The file is ready" }),
+    regions: exportRegions("The file is ready", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-export-saved",
+    draw: exporting("saved", COMET_EXPORTED),
+    settle: saveFile,
+    regions: exportRegions("Check your downloads", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-delete-export",
+    draw: settings([], 3),
+    settle: async () => {
+      await toDelete(false);
+      await userEvent.click(screen.getByRole("button", { name: "Export first" }));
+      await saveFile();
+      await screen.findByRole("button", { name: "Back to the question" });
+    },
+    regions: exportRegions("Check your downloads", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-delete-exported",
+    draw: settings([], 3),
+    settle: async () => {
+      await toDelete(false);
+      await userEvent.click(screen.getByRole("button", { name: "Export first" }));
+      await saveFile();
+      await userEvent.click(await screen.findByRole("button", { name: "Back to the question" }));
+    },
+    regions: [
+      askWindow("Delete Comet’s profile?"),
+      askButton("its Delete", 1, "danger"),
+      askButton("its Export again", 2, "link"),
+      askCancel(),
+    ],
+  },
+  {
+    state: "settings-account-export",
+    draw: exporting("build", { what: "account" }),
+    settle: () => screen.findByText("Works copied: 9 of 16"),
+    regions: exportRegions("Exporting the account…", EXPORT_COUNT),
+  },
+  {
+    state: "account-off-export",
+    draw: exporting("build", { what: "account" }, accountOff(KIDS)),
+    settle: () => screen.findByText("Works copied: 9 of 16"),
+    regions: exportRegions("Exporting the account…", EXPORT_COUNT),
+  },
+  {
+    state: "teen-export",
+    draw: exporting(
+      "ready",
+      { what: "profile", profile: pebble(ConsentNeed.NONE), own: true },
+      teenHome,
+    ),
+    settle: () => screen.findByRole("dialog", { name: "The file is ready" }),
+    regions: exportRegions("The file is ready", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+];
 
 /** The deactivation of a child's profile and of the account, in Settings, on "Who's learning?" and on its own screen. */
 const DEACTIVATION: readonly Compared[] = [
@@ -8019,10 +8304,17 @@ const DEACTIVATION: readonly Compared[] = [
         differs: { what: ["y"], by: OFF_PAGE },
       },
       {
+        name: "Export the profile",
+        mockup: { role: "button", name: "Export the profile" },
+        app: { role: "button", name: "Export the profile" },
+        contrast: ACCENT_TEXT,
+        differs: { what: ["y"], by: OFF_PAGE },
+      },
+      {
         name: "Delete profile",
         mockup: { role: "button", name: "Delete profile" },
         app: { role: "button", name: "Delete profile" },
-        differs: { what: ["y"], by: `${OFF_PAGE}; ${NO_EXPORT}` },
+        differs: { what: ["y"], by: OFF_PAGE },
       },
     ],
   },
@@ -8046,16 +8338,20 @@ const DEACTIVATION: readonly Compared[] = [
         followsText: "centre",
       },
       {
+        name: "Export the account",
+        mockup: { role: "button", name: "Export the account" },
+        app: { role: "button", name: "Export the account" },
+        contrast: ACCENT_TEXT,
+      },
+      {
         name: "Deactivate account",
         mockup: { role: "button", name: "Deactivate account" },
         app: { role: "button", name: "Deactivate account" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
       {
         name: "Delete account",
         mockup: { role: "button", name: "Delete account" },
         app: { role: "button", name: "Delete account" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
     ],
   },
@@ -8070,11 +8366,11 @@ const DEACTIVATION: readonly Compared[] = [
         app: { role: "alertdialog", name: "Deactivate the account?" },
         differs: {
           what: ["font-size", "y", "height"],
-          by: `${NO_TEXT}; ${NO_EXPORT}; ${NO_DAY_YET}`,
+          by: `${NO_TEXT}; ${NO_DAY_YET}`,
         },
       },
-      askButton("its Deactivate", 1, "pause", `${NO_EXPORT}; ${NO_DAY_YET}`),
-      askCancel(`${NO_EXPORT}; ${NO_DAY_YET}`),
+      askButton("its Deactivate", 1, "pause", NO_DAY_YET),
+      askCancel(NO_DAY_YET),
     ],
   },
   {
@@ -8097,11 +8393,7 @@ const DEACTIVATION: readonly Compared[] = [
     state: "account-off-delete",
     draw: accountOff(KIDS),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Delete the account" })),
-    regions: [
-      askWindow("Delete the account?", ["y", "height"]),
-      askButton("its Delete", 1, "danger", NO_EXPORT),
-      askCancel(NO_EXPORT),
-    ],
+    regions: [askWindow("Delete the account?"), askButton("its Delete", 1, "danger"), askCancel()],
   },
   {
     state: "account-off-own",
@@ -8112,7 +8404,12 @@ const DEACTIVATION: readonly Compared[] = [
         name: "Pebble's Withdraw consent",
         mockup: { role: "button", name: "Withdraw Pebble’s consent" },
         app: { role: "button", name: "Withdraw Pebble’s consent" },
-        differs: { what: ["x", "y", "width", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
+        differs: { what: ["colour"], by: SKY_RED },
+      },
+      {
+        name: "Pebble's Export",
+        mockup: { role: "button", name: "Export Pebble’s profile" },
+        app: { role: "button", name: "Export Pebble’s profile" },
       },
     ],
   },
@@ -8122,9 +8419,9 @@ const DEACTIVATION: readonly Compared[] = [
     settle: () =>
       userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" })),
     regions: [
-      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
-      askButton("its Withdraw", 1, "danger", NO_EXPORT),
-      askCancel(NO_EXPORT),
+      askWindow("Withdraw your consent, Pebble?"),
+      askButton("its Withdraw", 1, "danger"),
+      askCancel(),
     ],
   },
   ...DEVICES.map(
@@ -8173,9 +8470,10 @@ const DEACTIVATION: readonly Compared[] = [
     )),
     regions: [
       ...offWindow("Comet’s profile is deactivated"),
-      askButton("its Reactivate", 1, "main", NO_EXPORT),
-      askButton("its Delete the profile", 3, "caution", NO_EXPORT),
-      askCancel(NO_EXPORT),
+      askButton("its Reactivate", 1, "main"),
+      askButton("its Export the profile", 2, "link"),
+      askButton("its Delete the profile", 3, "caution"),
+      askCancel(),
     ],
   },
   {
@@ -8191,9 +8489,10 @@ const DEACTIVATION: readonly Compared[] = [
     )),
     regions: [
       ...offWindow("Pebble’s profile is deactivated"),
-      askButton("its Withdraw my consent", 2, "caution", NO_EXPORT),
-      askButton("its A grown-up", 3, "link", NO_EXPORT),
-      askCancel(NO_EXPORT),
+      askButton("its Export my profile", 1, "main"),
+      askButton("its Withdraw my consent", 2, "caution"),
+      askButton("its A grown-up", 3, "link"),
+      askCancel(),
     ],
   },
 ];
@@ -8231,6 +8530,7 @@ const SCREENS: readonly Compared[] = [
   ...LEGAL_TEXTS,
   ...SETTINGS,
   ...DEACTIVATION,
+  ...EXPORT,
   ...OWN_CONSENT,
   ...AGE_AGAIN,
   ...OWN_KEY,

@@ -29,6 +29,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
+import { ExportRow } from "../export/ExportFirst.tsx";
 import { NAMES } from "../i18n/LanguageButtons.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LANGUAGES } from "../i18n/language.ts";
@@ -330,6 +331,7 @@ export function ProfilePage({
       </form>
       <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
       <QuotaSection profile={profile} />
+      <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
       {profile.owner ? null : (
         <DeactivateProfile profile={profile} onSaved={onSaved} onFailed={onFailed} />
       )}

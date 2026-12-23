@@ -1,16 +1,16 @@
 // A deactivated account's screen, as the mockup's `account-off` and `account-off-own`: at every
 // sign-in to the account, in place of "Who is learning?", on its sky with the name and "Sign out" at
 // the top, one dark card — the pause sign, that the account is deactivated, since when, what it
-// means and until when; "Reactivate", by a fresh sign-in; "Delete the account", by its question and
-// a fresh sign-in. Under a line, each teen who agreed in their own profile withdraws that consent
-// here, with no PIN, by its question as from their profile's menu. No export is offered, since this
-// build makes none.
+// means and until when; "Reactivate", by a fresh sign-in; "Export the account"; "Delete the
+// account", by its question and a fresh sign-in. Under a line, each teen who agreed in their own
+// profile exports it or withdraws that consent here, with no PIN, as from their profile's menu.
 import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { useId, useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { Brand } from "../app/Brand.tsx";
 import { Icon } from "../app/Icon.tsx";
 import { Screen } from "../app/Screen.tsx";
+import { type Exported, ExportWindow } from "../export/ExportWindow.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { AccountAsk, type AccountAsking } from "./AccountAsk.tsx";
 import { Avatar } from "./Avatar.tsx";
@@ -43,6 +43,7 @@ export function AccountOff({
   const id = useId();
   const [asking, setAsking] = useState<AccountAsking | undefined>(undefined);
   const [withdrawing, setWithdrawing] = useState<Profile | undefined>(undefined);
+  const [exporting, setExporting] = useState<Exported | undefined>(undefined);
   const { since, due } = offDays(account.deactivation, language);
   const teens = account.profiles.filter(agreedSelf);
   return (
@@ -78,6 +79,13 @@ export function AccountOff({
         </button>
         <button
           type="button"
+          className="nt-off-export"
+          onClick={() => setExporting({ what: "account" })}
+        >
+          {words.text("export.row-account")}
+        </button>
+        <button
+          type="button"
           className="nt-link nt-off-delete"
           onClick={() => setAsking({ what: "delete", step: "ask" })}
         >
@@ -92,6 +100,14 @@ export function AccountOff({
               <li key={teen.profileId}>
                 <Avatar code={teen.avatar} size="choice" />
                 <span className="nt-off-own-name">{teen.pseudonym}</span>
+                <button
+                  type="button"
+                  className="nt-off-own-export"
+                  aria-label={words.text("export.teen-name", { name: teen.pseudonym })}
+                  onClick={() => setExporting({ what: "profile", profile: teen, own: true })}
+                >
+                  {words.text("export.teen")}
+                </button>
                 <button
                   type="button"
                   aria-label={words.text("account.own-withdraw-name", { name: teen.pseudonym })}
@@ -111,6 +127,14 @@ export function AccountOff({
           onChanged={onReactivated}
           onDeleted={onDeleted}
           onFailed={onFailed}
+        />
+      )}
+      {exporting === undefined ? null : (
+        <ExportWindow
+          of={exporting}
+          onSaved={() => setExporting(undefined)}
+          onFailed={onFailed}
+          onClose={() => setExporting(undefined)}
         />
       )}
       {withdrawing === undefined ? null : (

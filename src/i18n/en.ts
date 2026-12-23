@@ -374,7 +374,7 @@ export const en = {
   "off.delete": "Delete the profile",
   /** The same window of a teen who agreed themselves, opened with no PIN. */
   "off.own-line":
-    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may withdraw your consent, which deletes it",
+    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may export your profile, or withdraw your consent, which deletes it",
   "off.grown-up": "A grown-up: reactivate or delete",
   "off.reactivating": "Reactivating the profile…",
   /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
@@ -1670,7 +1670,7 @@ export const en = {
   "adults.delete": "Delete profile",
   "adults.delete-note":
     "Deletes {pseudonym}’s profile and its data on every device, and frees its place: an account has three children at most",
-  /** The question before the deletion: the export is not offered, since this build makes none. */
+  /** The question before the deletion. */
   "adults.delete-title": "Delete {pseudonym}’s profile?",
   "adults.delete-line":
     "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
@@ -1730,9 +1730,67 @@ export const en = {
   "account.deleting": "Deleting the account…",
   /** A teen who agreed in their own profile withdraws it there, with no PIN. */
   "account.own-note":
-    "A teen who agreed in their own profile withdraws the consent here, with no PIN",
+    "A teen who agreed in their own profile exports it or withdraws the consent here, with no PIN",
   "account.own-withdraw": "Withdraw consent",
   "account.own-withdraw-name": "Withdraw {name}’s consent",
+  /** The export: its window while the file is put together, by whose data it holds. */
+  "export.account": "Exporting the account…",
+  "export.own": "Exporting your profile…",
+  "export.of": "Exporting {name}’s profile…",
+  "export.count": "Works copied: {done} of {total}",
+  "export.line":
+    "Keep this page open. The file is put together on this device and is sent nowhere.",
+  "export.again-line":
+    "A work changed on another device meanwhile: starting again, so that the file is whole.",
+  /** What stopped it, and the way on. */
+  "export.stopped": "The export has stopped",
+  "export.stopped-line":
+    "There is no connection. What is already copied is kept while this window is open.",
+  "export.go-on": "Continue",
+  "export.changing": "The works are still changing",
+  "export.changing-line":
+    "Someone is solving on another device, so the file would not be whole. Try again once they have finished.",
+  "export.retry": "Try again",
+  "export.old": "NovaTrail has been updated",
+  "export.old-line":
+    "This page is of an earlier version, which can’t make the file any more. Reload it, then export again.",
+  "export.reload": "Reload",
+  "export.failed": "The file could not be made",
+  "export.failed-line":
+    "Something kept on this device could not be read, so the file would not be whole. Nothing is lost or deleted.",
+  /** The file, and what it holds: whoever opens it sees everything. */
+  "export.ready": "The file is ready",
+  "export.size": "ZIP · {size}",
+  "export.holds":
+    "It holds {name}’s work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.holds-own":
+    "It holds your work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.holds-account":
+    "It holds every profile’s work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.save": "Save the file",
+  /** Handed to the browser, which does not tell the app whether the file got there. */
+  "export.saved": "Check your downloads",
+  "export.saved-line":
+    "The app can’t see whether the file got there: make sure that it is there and opens. Once this window is closed, the file is made anew.",
+  "export.done": "Done",
+  "export.back": "Back to the question",
+  "export.save-again": "Save again",
+  /** The rows of Settings that open it, and their notes. */
+  "export.row": "Export the profile",
+  "export.row-account": "Export the account",
+  "export.row-mine": "Export my profile",
+  "export.note": "Its data and works in one file, to keep",
+  "export.note-own": "Your data and works in one file, to keep",
+  "export.note-account": "Every profile’s data and works in one file, to keep",
+  /** In a question that deletes or deactivates: the button, and the line before a copy and after it. */
+  "export.first": "Export first",
+  "export.again": "Export again",
+  "export.first-work": "Export it first to keep the work.",
+  "export.first-own": "Export it first to keep your work.",
+  "export.copy": "You saved a copy: {file}. Check that it is there and opens.",
+  /** A teen's own, on a deactivated account's screen. */
+  "export.teen": "Export",
+  "export.teen-name": "Export {name}’s profile",
   /** The storage of a profile's works on the server, on the profile's page. */
   "storage.title": "Keeping works on the server",
   "storage.on": "Keeping this profile's works on the server is on",

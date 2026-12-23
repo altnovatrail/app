@@ -91,6 +91,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "switch-learner": { base: "swap-horiz", filled: false, mirrored: false },
   "sign-out": { base: "logout", filled: false, mirrored: true },
   withdraw: { base: "do-not-disturb-on", filled: false, mirrored: false },
+  // The export of a profile from its menu, an arrow into a tray; and its file, a page with an arrow.
+  export: { base: "file-save", filled: false, mirrored: false },
   // The end of a lesson: a star, filled, before "Lesson complete". The chevron of the
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },

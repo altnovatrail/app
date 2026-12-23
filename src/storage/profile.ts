@@ -617,6 +617,37 @@ export class Profile {
     );
   }
 
+  /**
+   * What the profile's file of the device holds in an export: the work of every attempt and the
+   * state of every lesson kept, and how many pages from paper there are, those this build cannot
+   * read among them. A read that fails is thrown: an export is whole, or there is none.
+   */
+  async exported(): Promise<{
+    readonly works: readonly DeviceWork[];
+    readonly lessons: readonly LessonState[];
+    readonly pages: number;
+  }> {
+    return this.connection.read([...ATTEMPT_STORES, "lessons", PAGES], async (tx) => {
+      const works: DeviceWork[] = [];
+      for (const key of await tx.keys("attempts")) {
+        const attemptId = key as string;
+        const range = within(attemptId);
+        const history = await tx.entries("history", { range });
+        const submissions = await tx.entries("submissions", { range });
+        works.push({
+          attemptId,
+          history: history.map(({ value }) => value as HistoryEvent),
+          submissions: submissions.map(({ value }) => {
+            const { context, historyLength } = value as SubmissionRecord;
+            return { context, historyLength };
+          }),
+        });
+      }
+      const lessons = (await tx.entries("lessons")).map(({ value }) => value as LessonState);
+      return { works, lessons, pages: (await tx.keys(PAGES)).length };
+    });
+  }
+
   /** The server keeps the work of the attempt as far as the mark says. */
   async markStored(attemptId: string, stored: Stored): Promise<void> {
     await this.connection.write(["attempts"], async (tx) => {

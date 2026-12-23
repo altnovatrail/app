@@ -708,10 +708,9 @@ describe("the children in the section", () => {
     // The focus opens on Cancel: a press again by habit deletes nothing.
     expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(question).toHaveAccessibleDescription(
-      "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
+      "Everything of it is deleted on every device, and the consent given for it is withdrawn. Export it first to keep the work.",
     );
-    // No export is offered: this build makes none.
-    expect(within(question).queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(within(question).getByRole("button", { name: "Export first" })).toBeTruthy();
     await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(document.activeElement).toBe(del);
@@ -985,8 +984,7 @@ describe("the deactivation in the section", () => {
     expect(window.location.hash).toBe("#/adults/account");
     await userEvent.click(await screen.findByRole("button", { name: "Deactivate account" }));
     const question = within(screen.getByRole("alertdialog", { name: "Deactivate the account?" }));
-    // No export is offered: this build makes none.
-    expect(question.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(question.getByRole("button", { name: "Export first" })).toBeTruthy();
     await userEvent.click(question.getByRole("button", { name: "Deactivate" }));
     let signIn = within(screen.getByRole("alertdialog", { name: "Sign in again" }));
     await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));

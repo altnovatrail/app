@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md). An entry that still has dated amendments, or one marked "Superseded", stays as it is until a task touches it, and that task rewrites it whole, its amendments folded in.
 >
-> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R97.
+> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R98.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -2241,3 +2241,18 @@
 — *Rejected:* a longer limit on `main` alone — the release would still wait for the slowest run of all; a longer limit for one job — each new state brings the next one nearer, and a pull request waits for the whole of it; shards by the count of the tests — a check named by a number says nothing of what failed, and a state would change its shard as others come; a rerun of a failure on `main` by hand — what E51's and E52's ships did, a round of CI each.
 
 — *Consequence:* `.github/workflows/ci.yml`; [architecture.md](architecture.md).
+
+## The export of a profile and of the account
+
+**R97. `app` puts the export together in the tab, holds it to the format `export/` whole before it gives the file, and hands it to the browser's downloads by a press of its own. The ZIP and the reader of the format's schemas are `app`'s own code, with no package: `src/export/`.**
+- **No validator of a package.** The page's Content-Security-Policy lets nothing compile code, and the common validators of JSON Schema do; `schema.ts` reads the keywords the export's schemas use and refuses any other at the start, so that a new version is never read by half. The format's own vectors, taken from the submodule by `scripts/export-part.ts`, hold it to the reading `spec` gives.
+- **Whole, or none.** A work, a page or a lesson that cannot be read, a part of another version, a rule broken: no file, and the window says why and that nothing is lost. A copy with a hole, before a deletion, would be found out when there is nothing to copy from.
+- **What it says.** The app cannot see whether the browser kept the file, so no text says it did: the window says to check the downloads, and the question it came from names the copy and says to check it. The file's button is a press of its own, since a browser takes a download from a press alone, and the export may take minutes.
+- **Whose.** An adult's in Settings, behind the PIN of a child's profile; a teen's own, who agreed themselves, from their profile's menu with no PIN; on a deactivated account, where `api` checks no PIN, with none. Nothing of the file goes anywhere but the device.
+- **The version of the build** goes into the bundle, `VITE_APP_VERSION`, since the manifest names it: a release's is its tag, any other build's is `dev`.
+
+— *Why:* the works stay the learner's to take, and the last moment to take them is before the deletion; the file is read by programs `app` does not know, so it is checked where it is made.
+
+— *Rejected:* a validator compiled ahead by a tool — a second language of schemas in the build for six files; a package for the ZIP — the browsers deflate by themselves, and the container is a few hundred bytes of headers; the file shared through the system's sheet — another way out for a child's photos, which the downloads do not open; the export given with what could be read — see "Whole, or none"; a fresh sign-in or a second PIN for it — the export deletes nothing.
+
+— *Consequence:* `src/export/`; `src/storage/profile.ts`; `src/paper/export.ts`; `src/adults/` — `DeleteProfile.tsx`, `ProfileOff.tsx`, `ProfilePage.tsx`, `AccountPage.tsx` —; `src/account/` — `AccountAsk.tsx`, `AccountOff.tsx`, `OffWindows.tsx`, `WithdrawOwn.tsx` —; `src/app/LearnerMenu.tsx`; `scripts/export-part.ts`; the justfile; `src/i18n/en.ts`, `ru.ts`; `src/theme/theme.css`; `mockup/screens.browser.test.tsx`; [architecture.md](architecture.md).

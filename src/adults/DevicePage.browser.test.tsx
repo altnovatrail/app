@@ -208,7 +208,7 @@ describe("the erasures of the page", () => {
     const button = owner.getByRole("button", { name: "Erase the profile's data on this device" });
     await userEvent.click(button);
     const question = owner.getByRole("group", {
-      name: "Profile: Ёжик. Its unfinished work on this device is lost, and nothing changes on the server",
+      name: "Profile: Ёжик. Its unfinished work on this device is lost. So are its pages from paper, with their photos: they are kept only here and can’t be brought back. Nothing changes on the server",
     });
     expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Erase" }));
     await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -278,7 +278,7 @@ describe("the erasures of the page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Erase everything on this device" }));
     expect(
       screen.getByRole("group", {
-        name: "Everything the app keeps on this device is lost: the work of every profile and the language of the device. The app signs out, and nothing changes on the server",
+        name: "Everything the app keeps on this device is lost: the work of every profile and the language of the device. Pages from paper, with their photos, are kept only here and can’t be brought back. The app signs out, and nothing changes on the server",
       }),
     ).toBeTruthy();
     expect(onEraseAll).not.toHaveBeenCalled();

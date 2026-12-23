@@ -7,7 +7,7 @@
 // `later-switch` and `later-grownups`, and on an account with none yet is set past a fresh sign-in,
 // where Settings opens —; "Help", open to every learner outside the PIN, a child's
 // own under 18, in the menu's place too, each with a way back; for a learner who gave the profile's
-// consent themselves, "Withdraw my consent" in red, with no PIN, whose question stands over the
+// consent themselves, "Export my profile", and "Withdraw my consent" in red, with no PIN, whose question stands over the
 // screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
 // the switch on it.
 import { type Ref, useEffect, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { ownGiven } from "../account/children.ts";
 import { keyOfPad, PinPad } from "../account/PinPad.tsx";
 import { usePinCheck } from "../account/PinSheet.tsx";
 import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
+import { ExportWindow } from "../export/ExportWindow.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
 import { ReadLegalSheet } from "../legal/LegalSheet.tsx";
@@ -130,10 +131,12 @@ function MenuPin({
 function MenuBody({
   close,
   onSheet,
+  onExport,
   onWithdraw,
 }: {
   readonly close: () => void;
   readonly onSheet: (page: PageText) => void;
+  readonly onExport: () => void;
   readonly onWithdraw: () => void;
 }) {
   const chosen = useLearner();
@@ -234,15 +237,25 @@ function MenuBody({
         onPress={() => show("help")}
       />
       {ownGiven(learner) ? (
-        <MenuRow
-          icon="withdraw"
-          text={words.text("own.withdraw")}
-          tone="delete"
-          onPress={() => {
-            close();
-            onWithdraw();
-          }}
-        />
+        <>
+          <MenuRow
+            icon="export"
+            text={words.text("export.row-mine")}
+            onPress={() => {
+              close();
+              onExport();
+            }}
+          />
+          <MenuRow
+            icon="withdraw"
+            text={words.text("own.withdraw")}
+            tone="delete"
+            onPress={() => {
+              close();
+              onWithdraw();
+            }}
+          />
+        </>
       ) : null}
       <hr />
       <MenuRow
@@ -263,6 +276,7 @@ export function LearnerMenu() {
   const { words } = useLanguage();
   // The text of Help whose sheet stands over the screen, once the menu has closed.
   const [sheet, setSheet] = useState<PageText | undefined>(undefined);
+  const [exporting, setExporting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   if (chosen === undefined) return null;
   const { pseudonym, avatar } = chosen.learner;
@@ -285,12 +299,25 @@ export function LearnerMenu() {
         }
       >
         {(close) => (
-          <MenuBody close={close} onSheet={setSheet} onWithdraw={() => setWithdrawing(true)} />
+          <MenuBody
+            close={close}
+            onSheet={setSheet}
+            onExport={() => setExporting(true)}
+            onWithdraw={() => setWithdrawing(true)}
+          />
         )}
       </PopOver>
       {sheet === undefined ? null : (
         <ReadLegalSheet id={sheet} onClose={() => setSheet(undefined)} onPage={chosen.openLegal} />
       )}
+      {exporting ? (
+        <ExportWindow
+          of={{ what: "profile", profile: chosen.learner, own: true }}
+          onSaved={() => setExporting(false)}
+          onFailed={chosen.onFailed}
+          onClose={() => setExporting(false)}
+        />
+      ) : null}
       {withdrawing ? (
         <WithdrawOwn
           learner={chosen.learner}

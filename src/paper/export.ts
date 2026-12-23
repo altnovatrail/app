@@ -1,8 +1,8 @@
 // The file of a page from paper in the profile's export, `paper/<profile>/<page>.json`: the page of
 // the history as the device keeps it — its photo, its frames in the order of the page, and each
 // task begun on it with its crop, its history, where its tracing paper lay and the context of each
-// Check answered —, by `@altnovatrail/spec/exportv14`. Of the export, only this file is written
-// here: not its manifest, the device's other files or the part of api. No DOM.
+// Check answered —, by `@altnovatrail/spec/exportv14`. The rest of the
+// export is src/export/'s. No DOM.
 import type { Image, Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv14";
 import {
   type KeptFrame,
