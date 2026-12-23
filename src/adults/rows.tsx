@@ -68,7 +68,8 @@ export function LinkRow({
   onPress,
 }: {
   readonly label: string;
-  readonly value?: string;
+  /** Its value, or the shape of one being read. */
+  readonly value?: ReactNode;
   /** What stands before the words: a tile, or an avatar. */
   readonly lead?: ReactNode;
   /** A line under the words. */

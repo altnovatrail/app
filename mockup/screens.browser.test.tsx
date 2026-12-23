@@ -11,7 +11,11 @@ import {
   type Profile,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import {
+  Action,
+  AttemptService,
+  MarkKind,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   CloseReason,
@@ -43,14 +47,23 @@ import {
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import { WorkKind, WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
-import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
+import {
+  type StoredWork,
+  WorkKind,
+  WorkService,
+} from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
+import type {
+  CanvasElement,
+  HistoryEvent,
+  MarksVerdict,
+  SheetSubmission,
+} from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
@@ -101,7 +114,9 @@ import { SignInProvider } from "../src/signin/SignInContext.tsx";
 import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
-import type { KeptKey } from "../src/storage/profile.ts";
+import type { Device as Storage } from "../src/storage/device.ts";
+import { addProfile, type KeptKey } from "../src/storage/profile.ts";
+import { setAccount } from "../src/storage/registry.ts";
 import { CoursePage } from "../src/subjects/CoursePage.tsx";
 import { type CourseInfo, grouped } from "../src/subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
@@ -125,7 +140,9 @@ import { inLanguage } from "../src/test/language.tsx";
 import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
+import { WorksServer } from "../src/test/works.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
+import { WorksWindow } from "../src/works/WorksWindow.tsx";
 import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
 import {
   BRIEF_GOAL,
@@ -6339,14 +6356,18 @@ const EXPORT_FILE: readonly Region[] = [
 const DELETING = exportApi("ready", () => ({ deleteProfile: () => ({}) }));
 
 /** Settings from its page given: its list, or a page of it; with the mockup's first children given, or those named. */
-function settings(route: readonly string[] = [], kids: number | readonly Profile[] = 0) {
+function settings(
+  route: readonly string[] = [],
+  kids: number | readonly Profile[] = 0,
+  api: Api | undefined = undefined,
+) {
   return () => {
     window.location.hash = `#/adults${route.map((part) => `/${part}`).join("")}`;
     const shown = typeof kids === "number" ? KIDS.slice(0, kids) : kids;
     return inLanguage(
       <SignInProvider value={fakeSignIn("uid-1")}>
         <OnDevice>
-          <ApiProvider value={shown.length === 0 ? QUIET : DELETING}>
+          <ApiProvider value={api ?? (shown.length === 0 ? QUIET : DELETING)}>
             <SettingsDrawn kids={shown} />
           </ApiProvider>
         </OnDevice>
@@ -7757,6 +7778,9 @@ interface ModuleDrawn {
   readonly fourth?: boolean;
   /** No model is admitted to word a hint or to answer a question for the profile. */
   readonly wordless?: boolean;
+  /** The work of another device the server keeps, with the storage on; and the learner's language. */
+  readonly works?: WorksServer;
+  readonly language?: Language;
 }
 
 /**
@@ -7815,6 +7839,9 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
+const workStoredAt = (work: StoredWork | undefined) =>
+  work?.storedAt === undefined ? {} : { workStoredAt: work.storedAt };
+
 function moduleApi({
   task = DOTS,
   own,
@@ -7824,6 +7851,7 @@ function moduleApi({
   writing = false,
   fourth = false,
   wordless = false,
+  works,
 }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -7841,6 +7869,7 @@ function moduleApi({
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
+    works?.routes(router);
     router.service(AccountService, {
       getQuota: () => ({ share: { profilePercent: 30 } }),
       verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
@@ -7855,6 +7884,7 @@ function moduleApi({
             answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
             wordsNotAdmitted: wordless,
           },
+          ...workStoredAt(works?.works.get(request.attemptId)),
         },
       }),
     });
@@ -7948,7 +7978,13 @@ function aModule(drawn: ModuleDrawn = {}) {
     return inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <LearnerProvider value={SAM}>
+          <LearnerProvider
+            value={
+              drawn.works === undefined
+                ? SAM
+                : { ...SAM, learner: { ...SAM.learner, workStorage: true } }
+            }
+          >
             <Task
               profileId="p1"
               attemptId="a1"
@@ -7959,6 +7995,7 @@ function aModule(drawn: ModuleDrawn = {}) {
           </LearnerProvider>
         </PackagesProvider>
       </ApiProvider>,
+      drawn.language,
     );
   };
 }
@@ -8244,6 +8281,101 @@ const SIGN: Region = {
   app: { css: ".tracing-sign" },
   differs: { what: ["x"], by: PAPER_AT },
 };
+
+/** The note above the row of a task begun on another device, and the row under it. */
+function carryRegions(language: Language, failed: boolean): Region[] {
+  const row = SHEET_ROW.filter(({ name }) => name === "the row");
+  const words = WORDS[language];
+  const button = (name: string): Region => ({
+    name,
+    mockup: { css: `.ph-carry button:text-is("${name}")` },
+    app: { css: `.nt-carry button:text-is("${name}")` },
+    followsText: "centre",
+    differs: { what: ["y"], by: FOOT_GAP },
+  });
+  return [
+    ...(language === "en" ? row : []),
+    {
+      name: "the note",
+      mockup: { css: ".ph-carry" },
+      app: { css: ".nt-carry" },
+      differs: { what: ["y"], by: FOOT_GAP },
+    },
+    ...(failed ? [button(words.text("common.retry")), button(words.text("carry.clean"))] : []),
+  ];
+}
+/** Why the note stands two higher: the foot of app keeps 14 between its cards and the row. */
+const FOOT_GAP = "app keeps 14 between the row and what stands over it, the mockup 12";
+
+function elsewhereServer(change: (server: WorksServer) => void = () => {}): WorksServer {
+  const server = new WorksServer();
+  const points = [500, 700, 900].map((x, i) => ({ x, y: 700 + 30 * i, t: 16 * i, p: 0.5 }));
+  server.keep("a1", {
+    history: [{ kind: "write", t: 48, stroke: { id: 1, kind: "pen", points } }],
+  });
+  change(server);
+  return server;
+}
+const failing = (server: WorksServer) => {
+  server.before = (call) => {
+    server.failing =
+      call === "get" ? new ConnectError("the network failed", Code.Unavailable) : undefined;
+  };
+};
+const noteDrawn = () =>
+  waitFor(() => expect(document.querySelector(".nt-carry")).toBeTruthy(), { timeout: 10_000 });
+
+/** A task begun on another device: its work on its way, here, and not come. */
+const CARRY: readonly Compared[] = [
+  {
+    state: "carry-loading",
+    draw: aModule({
+      works: elsewhereServer((server) => {
+        server.before = (call) => (call === "get" ? new Promise<void>(() => {}) : undefined);
+      }),
+    }),
+    settle: noteDrawn,
+    regions: [
+      ...carryRegions("en", false),
+      {
+        name: "the shape of the first line",
+        mockup: { css: "i.nt-sk[style*='border-radius: 8px'] >> nth=0" },
+        app: { css: ".nt-carry-lines > .nt-sk >> nth=0" },
+        differs: {
+          what: ["background", "font-size", "radius"],
+          by: "app's one shape of what loads",
+        },
+      },
+    ],
+  },
+  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
+    const tail = language === "en" ? "" : "-ru";
+    return [
+      {
+        state: `carry${tail}`,
+        draw: aModule({ works: elsewhereServer(), language }),
+        settle: () =>
+          waitFor(
+            () =>
+              expect(document.querySelector(".nt-carry")).toHaveTextContent(
+                WORDS[language].text("carry.here"),
+              ),
+            { timeout: 10_000 },
+          ),
+        regions: carryRegions(language, false),
+      },
+      {
+        state: `carry-failed${tail}`,
+        draw: aModule({ works: elsewhereServer(failing), language }),
+        settle: () =>
+          waitFor(() => expect(document.querySelector(".nt-carry-main")).toBeTruthy(), {
+            timeout: 10_000,
+          }),
+        regions: carryRegions(language, true),
+      },
+    ];
+  }),
+];
 
 /** The states of the mockup's task of a module, on the sheet of a task from paper. */
 const MODULE_TASKS: readonly Compared[] = [
@@ -8797,6 +8929,313 @@ function offWindow(name: string): Region[] {
 const COMET_EXPORTED: Exported = { what: "profile", profile: KIDS[0] ?? create(ProfileSchema) };
 
 /** The export of a profile and of the account: its window at each step, and the question it goes back to. */
+/** The rows of the mockup's list: the module of each work and where it lies. */
+const WORK_ROWS = {
+  en: ["Olympiad maths 1–6", "Olympiad maths 1–6", "Fractions step by step", "Number patterns"],
+  ru: [
+    "Олимпиадная математика 1–6",
+    "Олимпиадная математика 1–6",
+    "Дроби шаг за шагом",
+    "Числовые закономерности",
+  ],
+} as const;
+
+/** The server's works as the mockup lists them: the newest first, the first and the third here too. */
+function worksServer(language: Language = "en"): WorksServer {
+  const server = new WorksServer();
+  [3, 2, 1, 0].forEach((i) => {
+    const title = WORK_ROWS[language][i] ?? "";
+    const attemptId = `w${i}`;
+    server.keep(attemptId, { history: ["x".repeat(280_000)] });
+    server.titles.set(attemptId, title);
+  });
+  return server;
+}
+
+/** A device with the works of the mockup's list it holds, and the two that are on it alone. */
+async function worksDevice(server: WorksServer): Promise<Storage> {
+  const { device } = memoryDevice();
+  await setAccount(device, "a1");
+  const profile = await addProfile(device, "c1");
+  const context = {} as SheetSubmission;
+  for (const attemptId of ["w0", "w2", "l0", "l1"]) {
+    await profile?.beginAttempt({ attemptId, digest: MODULE_DIGEST });
+    await profile?.addSubmission(attemptId, context, 0);
+    const at = server.at(attemptId);
+    if (at !== undefined) await profile?.markStored(attemptId, { history: 0, submissions: 1, at });
+  }
+  await profile?.markUnsent("l0", "offline");
+  await profile?.markUnsent("l1", "too-large");
+  return device;
+}
+
+/** The window of the works over its device, once that is filled. */
+function WorksDrawn({ server }: { readonly server: WorksServer }) {
+  const [device, setDevice] = useState<Storage | undefined>(undefined);
+  useEffect(() => {
+    void worksDevice(server).then(setDevice);
+  }, [server]);
+  return device === undefined ? null : (
+    <WorksWindow
+      profileId="c1"
+      name="Comet"
+      action={Action.ADULT}
+      device={device}
+      onClose={() => {}}
+    />
+  );
+}
+
+function worksOver(language: Language = "en", change: (server: WorksServer) => void = () => {}) {
+  return () => {
+    const server = worksServer(language);
+    change(server);
+    return inLanguage(
+      <ApiProvider value={routedApi(server.routes)}>
+        <WorksDrawn server={server} />
+      </ApiProvider>,
+      language,
+    );
+  };
+}
+
+/** The red of the words that erase, dark enough on the grey of their button. */
+const ERASE_RED = [{ property: "colour", mockup: "#d70015", app: "#c4000f" }] as const;
+
+const WORKS_WINDOW: readonly Region[] = [
+  {
+    name: "the window",
+    mockup: { css: "[role=dialog][aria-labelledby=wk-title]" },
+    app: { css: "dialog.nt-works" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its heading",
+    mockup: { css: "#wk-title" },
+    app: { css: "dialog.nt-works h2" },
+    followsText: "start",
+  },
+  {
+    name: "whose they are",
+    mockup: { css: "#wk-title + span" },
+    app: { css: ".nt-works-head p" },
+    followsText: "start",
+  },
+  {
+    name: "the close",
+    mockup: { css: "[aria-labelledby=wk-title] button >> nth=0" },
+    app: { css: ".nt-works-head button" },
+    differs: { what: ["font-size", "font-weight"], by: ICON_ALONE },
+  },
+];
+
+const WORKS_LIST: readonly Region[] = [
+  ...WORKS_WINDOW,
+  {
+    name: "the server's caption",
+    mockup: { css: "[aria-labelledby=wk-title] section:first-of-type h3" },
+    app: { css: ".nt-works-list > section:first-of-type h3" },
+    followsText: "start",
+    contrast: [{ property: "colour", mockup: "#6e6e73", app: "#636366" }],
+  },
+  {
+    name: "the first row",
+    mockup: { css: "[aria-labelledby=wk-title] section:first-of-type button >> nth=0" },
+    app: { css: "button.nt-works-row >> nth=0" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its tile",
+    mockup: {
+      css: "[aria-labelledby=wk-title] section:first-of-type button > span:first-child >> nth=0",
+    },
+    app: { css: "button.nt-works-row .nt-set-tile >> nth=0" },
+    differs: {
+      what: ["font-size", "font-weight", "background"],
+      by: "app's one tile and its blue",
+    },
+  },
+  {
+    name: "its module",
+    mockup: {
+      css: "[aria-labelledby=wk-title] section:first-of-type button > span:nth-child(2) > span:first-child >> nth=0",
+    },
+    app: { css: "button.nt-works-row .nt-works-name >> nth=0" },
+  },
+  {
+    name: "where it lies",
+    mockup: {
+      css: "[aria-labelledby=wk-title] section:first-of-type button > span:nth-child(2) > span:last-child >> nth=0",
+    },
+    app: { css: "button.nt-works-row .nt-works-where >> nth=0" },
+  },
+];
+
+const WORKS_OPEN: readonly Region[] = [
+  ...WORKS_WINDOW,
+  {
+    name: "the picture",
+    mockup: { css: "[aria-labelledby=wk-title] svg[role=img]" },
+    app: { css: ".nt-works-picture" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "Erase from the server",
+    mockup: { css: "[aria-labelledby=wk-title] svg[role=img] + button" },
+    app: { css: "button.nt-works-erase" },
+    contrast: ERASE_RED,
+  },
+];
+
+const WORKS_ASK: readonly Region[] = [
+  {
+    name: "the question's window",
+    mockup: { css: "[role=alertdialog][aria-labelledby=wk-ask]" },
+    app: { css: "[role=alertdialog]" },
+    differs: {
+      what: ["font-size", "y", "height"],
+      by: "app asks every question by its one window, whose line is of 13",
+    },
+  },
+  {
+    name: "Erase",
+    mockup: { css: "[aria-labelledby=wk-ask] button:nth-of-type(1)" },
+    app: { css: "[role=alertdialog] button.nt-ask-act" },
+    differs: { what: ["y"], by: "app asks every question by its one window, whose line is of 13" },
+  },
+];
+
+const listDrawn = () =>
+  waitFor(() => expect(document.querySelectorAll(".nt-works-list > section")).toHaveLength(2));
+/** The second work of the list, which this device does not hold, opened. */
+async function workOpen() {
+  await listDrawn();
+  await userEvent.click(document.querySelectorAll("button.nt-works-row")[1] as HTMLElement);
+  await waitFor(() => expect(document.querySelector("button.nt-works-erase")).toBeTruthy());
+}
+async function workAsked() {
+  await workOpen();
+  await userEvent.click(document.querySelector("button.nt-works-erase") as HTMLElement);
+}
+
+/** Comet with the storage on, among the mockup's children. */
+const KEPT_KIDS = KIDS.map((kid) => (kid.profileId === "c1" ? { ...kid, workStorage: true } : kid));
+
+/** The works on the server: the ways to their list, the list, one work and its erasure. */
+const WORKS: readonly Compared[] = [
+  {
+    state: "works-row",
+    draw: settings([], KEPT_KIDS, routedApi(worksServer().routes)),
+    settle: async () => {
+      await openProfileRow("Comet");
+      await screen.findByRole("button", { name: "Works on the server 4" });
+    },
+    regions: [
+      {
+        name: "the row",
+        mockup: { css: '.st-row:has-text("Works on the server") >> nth=0' },
+        app: { css: 'button.nt-set-row:has-text("Works on the server")' },
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+    ],
+  },
+  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
+    const tail = language === "en" ? "" : "-ru";
+    return [
+      { state: `works${tail}`, draw: worksOver(language), settle: listDrawn, regions: WORKS_LIST },
+      {
+        state: `works-open${tail}`,
+        draw: worksOver(language),
+        settle: workOpen,
+        regions: WORKS_OPEN,
+      },
+      {
+        state: `works-erase${tail}`,
+        draw: worksOver(language),
+        settle: workAsked,
+        regions: WORKS_ASK,
+      },
+    ];
+  }),
+  {
+    state: "works-loading",
+    draw: worksOver("en", (server) => {
+      server.before = () => new Promise(() => {});
+    }),
+    settle: () => screen.findByText("Loading"),
+    regions: [
+      ...WORKS_WINDOW,
+      {
+        name: "the shapes of the rows",
+        mockup: {
+          css: "[aria-labelledby=wk-title] [aria-hidden=true][style*='border-radius: 16px']",
+        },
+        app: { css: ".nt-works-loading" },
+        differs: { what: ["font-size"], by: NO_TEXT },
+      },
+    ],
+  },
+  {
+    state: "works-failed",
+    draw: worksOver("en", (server) => {
+      server.failing = new ConnectError("the network failed", Code.Unavailable);
+    }),
+    settle: () => screen.findByRole("button", { name: "Try again" }),
+    regions: [
+      ...WORKS_WINDOW,
+      {
+        name: "what failed",
+        mockup: { css: "[aria-labelledby=wk-title] [role=alert]" },
+        app: { css: ".nt-works-failed > p" },
+        followsText: "centre",
+      },
+      {
+        name: "Try again",
+        mockup: { css: "[aria-labelledby=wk-title] [role=alert] + button" },
+        app: { css: "button.nt-works-main" },
+      },
+    ],
+  },
+  {
+    state: "works-empty",
+    draw: () =>
+      inLanguage(
+        <ApiProvider value={routedApi(new WorksServer().routes)}>
+          <WorksWindow
+            profileId="c1"
+            name="Comet"
+            action={Action.ADULT}
+            device={memoryDevice().device}
+            onClose={() => {}}
+          />
+        </ApiProvider>,
+      ),
+    settle: () => screen.findByText("No works on the server yet"),
+    regions: [
+      ...WORKS_WINDOW,
+      {
+        name: "that there is none",
+        mockup: { text: "No works on the server yet" },
+        app: { css: ".nt-works-none > p:first-child" },
+        followsText: "centre",
+      },
+    ],
+  },
+  {
+    state: "works-teen-menu",
+    draw: () => teenHome(true),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
+    regions: [
+      {
+        name: "My works on the server",
+        mockup: { css: '.nt-menu-row:has-text("My works on the server") >> nth=0' },
+        app: { css: '.nt-menu-row:has-text("My works on the server") >> nth=0' },
+        differs: { what: ["background"], by: SHEET_SEES_THROUGH },
+      },
+    ],
+  },
+];
+
 const EXPORT: readonly Compared[] = [
   {
     state: "settings-export",
@@ -9182,6 +9621,7 @@ const SCREENS: readonly Compared[] = [
   ...SETTINGS,
   ...DEACTIVATION,
   ...EXPORT,
+  ...WORKS,
   ...OWN_CONSENT,
   ...LEARNERS_WORD,
   ...AGE_AGAIN,
@@ -9557,6 +9997,7 @@ const SCREENS: readonly Compared[] = [
   { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
+  ...CARRY,
   {
     state: "lesson",
     draw: explanation,

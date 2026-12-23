@@ -9,9 +9,11 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import type { SheetSubmission } from "@altnovatrail/spec/canvas";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { ApiProvider } from "../api/ApiContext.tsx";
 import { KeyHolder } from "../ownkey/holder.ts";
 import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
 import type { SiteStorage } from "../storage/browser.ts";
@@ -19,8 +21,10 @@ import { deviceKeyStore, keptKey } from "../storage/ownkey.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { readRegistry, setAccount } from "../storage/registry.ts";
 import { profileDatabase } from "../storage/schema.ts";
+import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { WorksServer } from "../test/works.ts";
 import { DevicePage } from "./DevicePage.tsx";
 
 const OWNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
@@ -53,15 +57,19 @@ function renderPage(
     profiles = [OTHER, OWNER],
     storage = site(),
     onEraseAll = async () => "erased" as const,
+    server = new WorksServer(),
   }: {
     profiles?: readonly Profile[];
     storage?: SiteStorage;
     onEraseAll?: () => Promise<"erased" | "left" | "failed">;
+    server?: WorksServer;
   } = {},
 ) {
   return render(
     inLanguage(
-      <DevicePage device={device} profiles={profiles} onEraseAll={onEraseAll} site={storage} />,
+      <ApiProvider value={routedApi(server.routes)}>
+        <DevicePage device={device} profiles={profiles} onEraseAll={onEraseAll} site={storage} />
+      </ApiProvider>,
     ),
   );
 }
@@ -102,7 +110,10 @@ describe("the page This device", () => {
   it("warns of no loss once the server keeps each work as far as this device holds it", async () => {
     const { device } = await deviceWithWork();
     const profile = await openProfile(device, "p1");
-    await profile?.markStored("a1", { history: 0, submissions: 1 });
+    const server = new WorksServer();
+    server.keep("a1");
+    const at = server.at("a1") as string;
+    await profile?.markStored("a1", { history: 0, submissions: 1, at });
     const warning =
       "Its work is on this device alone: if the site's data is erased, the work is lost";
     const shown = renderPage(device, {
@@ -110,6 +121,7 @@ describe("the page This device", () => {
         { ...OTHER, workStorage: true },
         { ...OWNER, workStorage: true },
       ],
+      server,
     });
     expect(await screen.findByText("1 unfinished task")).toBeTruthy();
     // The owner's one work is on the server; the other keeps nothing here to lose.
@@ -117,6 +129,17 @@ describe("the page This device", () => {
       expect(within(section(name)).queryByText(warning)).toBeNull();
     }
     shown.unmount();
+    // Put anew by another device, or erased: the mark is of a copy the server no longer keeps.
+    server.keep("a1");
+    const other = renderPage(device, { profiles: [{ ...OWNER, workStorage: true }], server });
+    expect(await screen.findByText(warning)).toBeTruthy();
+    other.unmount();
+    // While api does not answer the device's own mark is all there is to say.
+    server.failing = new ConnectError("the network failed", Code.Unavailable);
+    const alone = renderPage(device, { profiles: [{ ...OWNER, workStorage: true }], server });
+    expect(await screen.findByText("1 unfinished task")).toBeTruthy();
+    expect(screen.queryByText(warning)).toBeNull();
+    alone.unmount();
     // A stroke written since is on this device alone, and so is all of a profile whose storage is off.
     const points = [{ x: 10, y: 10, t: 0, p: 0.5 }];
     await profile?.replaceHistory("a1", [
@@ -305,14 +328,16 @@ describe("the own key on the page This device", () => {
     await holder.connect("p1", KEY, keep);
     render(
       inLanguage(
-        <KeyHolderProvider holder={holder}>
-          <DevicePage
-            device={device}
-            profiles={[OTHER, ADULT]}
-            onEraseAll={async () => "erased"}
-            site={site()}
-          />
-        </KeyHolderProvider>,
+        <ApiProvider value={routedApi(new WorksServer().routes)}>
+          <KeyHolderProvider holder={holder}>
+            <DevicePage
+              device={device}
+              profiles={[OTHER, ADULT]}
+              onEraseAll={async () => "erased"}
+              site={site()}
+            />
+          </KeyHolderProvider>
+        </ApiProvider>,
       ),
     );
     return { device, holder };

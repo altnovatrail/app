@@ -23,10 +23,12 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LegalText, NextLegalText } from "../legal/LegalText.tsx";
 import { readLegal, STORAGE_TEXT, type Versions, versionsOf } from "../legal/texts.ts";
 import type { Device } from "../storage/device.ts";
+import { keptAt } from "../works/list.ts";
 import { drawPicture } from "../works/picture.ts";
 import type { Draw } from "../works/stored.ts";
 import { createFollower } from "../works/switched.ts";
-import { Group, InfoRow } from "./rows.tsx";
+import { WorksWindow } from "../works/WorksWindow.tsx";
+import { Group, InfoRow, LinkRow } from "./rows.tsx";
 
 /** No text: before the first read, and after a failure. */
 const NO_TEXT: Versions = { current: undefined, next: undefined };
@@ -178,6 +180,40 @@ function Consent({
   );
 }
 
+/** The way to the list of the works on the server, with how many there are. */
+function WorksRow({ profile, device }: { readonly profile: Profile; readonly device: Device }) {
+  const { words } = useLanguage();
+  const { profileId } = profile;
+  const read = useCallback((api: Api) => keptAt(api, profileId, Action.ADULT), [profileId]);
+  const kept = useRequest(read);
+  const [count, setCount] = useState<number | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const known = count ?? (kept.status === "done" ? kept.value.size : undefined);
+  return (
+    <>
+      <LinkRow
+        label={words.text("works.title")}
+        {...(known !== undefined
+          ? { value: String(known) }
+          : kept.status === "loading"
+            ? { value: <Sk width="1.25rem" height="1rem" radius="0.3125rem" /> }
+            : {})}
+        onPress={() => setOpen(true)}
+      />
+      {open ? (
+        <WorksWindow
+          profileId={profileId}
+          name={profile.pseudonym}
+          action={Action.ADULT}
+          device={device}
+          onClose={() => setOpen(false)}
+          onCount={setCount}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function WorkStorage({
   profile,
   device,
@@ -287,6 +323,7 @@ export function WorkStorage({
         />
         <span className="nt-set-switch" />
       </label>
+      {on ? <WorksRow profile={profile} device={device} /> : null}
       {consenting && !on ? (
         <div className="nt-set-inset">
           <Consent

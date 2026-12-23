@@ -220,6 +220,18 @@ export const ICONS = {
       "m11 12.85l-.9.875Q9.825 14 9.413 14t-.713-.3q-.275-.275-.275-.7t.275-.7l2.6-2.6q.3-.3.7-.3t.7.3l2.6 2.6q.275.275.287.688t-.287.712q-.275.275-.687.288t-.713-.263l-.9-.875V18h5.5q1.05 0 1.775-.725T21 15.5t-.725-1.775T18.5 13H17v-2q0-2.075-1.463-3.538T12 6T8.463 7.463T7 11h-.5q-1.45 0-2.475 1.025T3 14.5t1.025 2.475T6.5 18H8q.425 0 .713.288T9 19t-.288.713T8 20H6.5q-2.275 0-3.887-1.575T1 14.575q0-1.95 1.175-3.475T5.25 9.15q.625-2.3 2.5-3.725T12 4q2.925 0 4.963 2.038T19 11q1.725.2 2.863 1.488T23 15.5q0 1.875-1.312 3.188T18.5 20H13q-.825 0-1.412-.587T11 18zm1 .15",
     ],
   },
+  "cloud-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M6.5 20q-2.275 0-3.887-1.575T1 14.575q0-1.95 1.175-3.475T5.25 9.15q.625-2.3 2.5-3.725T12 4q2.925 0 4.963 2.038T19 11q1.725.2 2.863 1.488T23 15.5q0 1.875-1.312 3.188T18.5 20zm0-2h12q1.05 0 1.775-.725T21 15.5t-.725-1.775T18.5 13H17v-2q0-2.075-1.463-3.538T12 6T8.463 7.463T7 11h-.5q-1.45 0-2.475 1.025T3 14.5t1.025 2.475T6.5 18m5.5-6",
+    ],
+  },
+  "image-outline-rounded": {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h14q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm0-2h14V5H5zm0 0V5zm2-2h10q.3 0 .45-.275t-.05-.525l-2.75-3.675q-.15-.2-.4-.2t-.4.2L11.25 16L9.4 13.525q-.15-.2-.4-.2t-.4.2l-2 2.675q-.2.25-.05.525T7 17",
+    ],
+  },
   "star-rounded": {
     viewBox: "0 0 24 24",
     paths: [
@@ -779,6 +791,12 @@ export const VALUES = {
     filled: "cloud-upload-outline-rounded",
     mirrored: false,
   },
+  "kept-works": {
+    outline: "cloud-outline-rounded",
+    filled: "cloud-outline-rounded",
+    mirrored: false,
+  },
+  drawing: { outline: "image-outline-rounded", filled: "image-outline-rounded", mirrored: false },
   "lesson-complete": { outline: "star-outline-rounded", filled: "star-rounded", mirrored: false },
   hint: {
     outline: "lightbulb-outline-rounded",

@@ -377,6 +377,20 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     if (learner !== undefined) follower?.heard(learner);
   }, [follower, learner]);
+  // What did not go to the server before goes as the learner's screens open, and as the connection
+  // comes back; what an adult switched on goes no further before the learner, who decides now, answers.
+  const latest = useRef(learner);
+  latest.current = learner;
+  const keeps = learner?.workStorage === true && !asksStorage(learner) && !waitsForOwn(learner);
+  useEffect(() => {
+    if (!keeps || follower === undefined) return;
+    const resume = () => {
+      if (latest.current !== undefined) void follower.resume(latest.current);
+    };
+    resume();
+    window.addEventListener("online", resume);
+    return () => window.removeEventListener("online", resume);
+  }, [keeps, follower]);
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
   // A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: gone from
   // this tab at once, and from the others.

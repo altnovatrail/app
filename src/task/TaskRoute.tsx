@@ -38,6 +38,7 @@ import { answersOnWidget, widgetTakesPointers } from "../paper/widgetProps.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { type Attempt, addProfile, attemptOver, openProfile } from "../storage/profile.ts";
+import { elsewhere } from "../works/bring.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { useAttempt } from "./AttemptContext.tsx";
 
@@ -182,6 +183,14 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         (await addProfile(device, profileId).catch(() => undefined));
       const stored = await profile?.readAttempt(attemptId).catch(() => undefined);
       const kept = stored?.attempt.digest === digest ? stored : undefined;
+      // What another device left on the server, and this one has not: brought on the sheet.
+      const from = works.on()
+        ? elsewhere(
+            answer.workStoredAt,
+            kept?.attempt,
+            kept === undefined ? undefined : await profile?.work(attemptId),
+          )
+        : undefined;
       // The statement's width the attempt began with: its strokes lie on the words drawn so.
       const width = kept === undefined ? statementWidth() : (kept.attempt.statementWidth ?? WIDEST);
       // How it began: as the device kept it, else as this tab began it a moment ago.
@@ -206,6 +215,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         catalog: catalog?.view,
         profile,
         history: kept?.history ?? [],
+        ...(from === undefined ? {} : { elsewhere: from }),
         statementWidth: width,
         ...(origin === undefined ? {} : { origin }),
         options: start.answerOptions,
@@ -241,7 +251,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         active: widgetTakesPointers(task),
       };
     }
-  }, [api, views, files, device, profileId, attemptId, attempt, widgets, holder]);
+  }, [api, views, files, device, profileId, attemptId, attempt, widgets, holder, works]);
 
   const again = useAgain(
     profileId,

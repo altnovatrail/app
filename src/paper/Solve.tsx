@@ -129,8 +129,10 @@ import { usePanelFocus, useQuotaLine } from "../solving/TutorPanel.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
+import type { Carry } from "../works/useCarry.ts";
 import { useTutorPlace } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
+import { CarryLines, CarryNote } from "./CarryNote.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
 import {
   type AnswerOptions,
@@ -348,6 +350,8 @@ export interface ModuleSide {
   readonly nexting: boolean;
   /** What Next task came to, when it gave no task. */
   readonly nextNote?: string | undefined;
+  /** Its work from another device: while it is on its way or did not come, the task takes nothing. */
+  readonly carry?: Carry | undefined;
 }
 
 /** What Check found missing, and the words of the card that says so. */
@@ -598,6 +602,14 @@ export function Solve({
     setGrown(undefined);
     setWritten(element.current?.filled?.[0]?.[0] === true);
   }, [taskId]);
+
+  // The work from another device on the sheet: the canvas tells no change of a history it is given.
+  const carried = module?.carry?.status;
+  // While it is on its way, and until the learner says how to go on without it, nothing is written.
+  const shut = carried === "loading" || carried === "failed";
+  useEffect(() => {
+    if (carried === "here") setWritten(element.current?.filled?.[0]?.[0] === true);
+  }, [carried]);
 
   // Where nobody answers any more, grown-up mode is off, not out of sight: the way back is the PIN.
   useEffect(() => {
@@ -949,6 +961,7 @@ export function Solve({
   };
 
   const hint = () => {
+    if (shut) return;
     // With no Ask, Hint opens the closed panel anew on what it holds or waits for, asking nothing.
     if (unanswered && !open && (busy || said !== undefined || hinted !== undefined)) {
       prime();
@@ -1456,7 +1469,7 @@ export function Solve({
    */
   const check = (tap?: number) => {
     // Once the answers are used up, Check reads nothing more.
-    if (pending || task.usedUp === true) return;
+    if (pending || shut || task.usedUp === true) return;
     if (tap === undefined && lacking !== undefined) {
       setMissing(lacking);
       return;
@@ -1912,7 +1925,7 @@ export function Solve({
       }}
     >
       <div className="nt-task nt-task-paper" {...beside}>
-        <div className="nt-task-work">
+        <div className="nt-task-work" inert={shut}>
           {/* The order of the properties is the order React gives them: the paper first. */}
           <novatrail-canvas
             key={taskId}
@@ -1952,9 +1965,11 @@ export function Solve({
             onmarkpress={onMarkPress}
             {...pens}
           />
+          {carried === "loading" ? <CarryLines /> : null}
         </div>
       </div>
       <div className="nt-task-foot" {...beside}>
+        {module?.carry === undefined ? null : <CarryNote carry={module.carry} />}
         {/* While the panel is open it says the failure and the notes, which one from below would hide. */}
         {failure === undefined || open ? null : (
           <p role="alert" className="nt-error">
@@ -2055,7 +2070,9 @@ export function Solve({
                   className="nt-icon-button nt-ask"
                   expanded={false}
                   buttonRef={call}
+                  {...(shut ? { disabled: true } : {})}
                   onClick={() => {
+                    if (shut) return;
                     setOpen(true);
                     const ask = unasked.current;
                     if (ask?.attemptId !== attemptId) return;
@@ -2069,7 +2086,7 @@ export function Solve({
           )}
           {acts.hint ? (
             <HintButton
-              parts={{ pending: busy && (open || !unanswered), onHint: hint }}
+              parts={{ pending: shut || (busy && (open || !unanswered)), onHint: hint }}
               {...(unanswered ? { buttonRef: call } : {})}
             />
           ) : null}
@@ -2079,7 +2096,10 @@ export function Solve({
             type="button"
             className={onward === undefined ? "nt-check-button" : "nt-row-button"}
             aria-disabled={
-              (module === undefined && lacking !== undefined) || pending || task.usedUp === true
+              (module === undefined && lacking !== undefined) ||
+              pending ||
+              shut ||
+              task.usedUp === true
             }
             {...(lacking === undefined || module !== undefined
               ? {}

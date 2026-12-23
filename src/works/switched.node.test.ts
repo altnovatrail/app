@@ -13,6 +13,7 @@ import { addProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
+import { WorksServer } from "../test/works.ts";
 import { createFollower } from "./switched.ts";
 
 const draw = async () =>
@@ -23,6 +24,32 @@ const CONTEXT = { crop: { sheetBox: [1, 2, 3, 4] }, digest: "abc" } as unknown a
 const switched = (workStorage: boolean) => create(ProfileSchema, { profileId: "p1", workStorage });
 
 describe("the storage of a profile's works, switched", () => {
+  it("sends again what did not go before, while the profile's storage is on", async () => {
+    const { device } = memoryDevice();
+    await setAccount(device, "account-1");
+    const profile = await addProfile(device, "p1");
+    await profile?.beginAttempt({ attemptId: "a1", digest: "d1" });
+    await profile?.addSubmission("a1", CONTEXT, 0);
+    await profile?.markUnsent("a1", "offline");
+    const server = new WorksServer();
+    const api = routedApi(server.routes);
+    const { resume } = createFollower({
+      api,
+      device,
+      profileId: "p1",
+      draw,
+      onProfile: () => {},
+    });
+    await resume(switched(false));
+    expect(server.asked).toEqual([]);
+    await resume(switched(true));
+    expect(server.asked).toEqual(["list", "put"]);
+    expect((await profile?.mark("a1"))?.unsent).toBeUndefined();
+    // Nothing waits: api is asked nothing.
+    await resume(switched(true));
+    expect(server.asked).toEqual(["list", "put"]);
+  });
+
   it("sends every work once on, each again after an off, and nothing where the device keeps none", async () => {
     const { device } = memoryDevice();
     await setAccount(device, "account-1");

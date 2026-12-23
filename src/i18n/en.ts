@@ -584,6 +584,7 @@ export const en = {
   "common.cancel": "Cancel",
   /** A button that shows its icon alone, ×, and its tooltip: closes a pop-over or a panel. */
   "common.close": "Close",
+  "common.retry": "Try again",
   /** Puts a card away once it is read. */
   "common.ok": "OK",
   /**
@@ -1859,6 +1860,49 @@ export const en = {
   "storage.text-changed": "The text of the consent has changed. Read it again and tick the consent",
   /** The button of the consent: switches the storage on. */
   "storage.switch-on": "Switch it on",
+  /**
+   * The list of the works on the server: a row of the profile's page for the adult who decides, and
+   * of their own menu for a learner who does. Where each work lies is said of this device, whatever it
+   * is; "works.newer-here" and the two after it are of a task written on two devices.
+   */
+  "works.title": "Works on the server",
+  "works.mine": "My works on the server",
+  "works.sub": plural({
+    one: "{name} · {count} work, {size}",
+    other: "{name} · {count} works, {size}",
+  }),
+  "works.server": "On the server",
+  "works.server-note": "Nobody reads them, and they never go to an AI from there.",
+  "works.here": "Only on this device",
+  "works.here-note": "Tasks from paper are never sent to the server.",
+  "works.both": "On the server and on this device",
+  "works.far": "On the server, not on this device",
+  "works.newer-here": "On the server; the latest writing is only on this device so far",
+  "works.older-here": "On the server; this device has an older part",
+  "works.own-here": "On the server from another device; this one keeps its own",
+  /** Why a work is on this device alone. */
+  "works.why-offline": "Not sent yet: no connection",
+  "works.why-large": "Too large for the server",
+  "works.why-waits": "Not sent yet",
+  "works.why-erased": "Erased from the server",
+  "works.why-check": "Goes to the server with the next check",
+  "works.none": "No works on the server yet",
+  "works.none-line": "A copy of each work comes here once it is checked.",
+  "works.no-connection": "No connection.",
+  "works.picture": "The work as it was written",
+  "works.erase": "Erase from the server",
+  "works.ask": "Erase this work from the server?",
+  "works.ask-here": "The copy on this device stays.",
+  "works.ask-far": "It is not on this device. If no other device has it, nobody can bring it back.",
+  "works.erase-yes": "Erase",
+  "works.erasing": "Erasing…",
+  /** A task begun on another device: its work on its way to this one, here, or not come. */
+  "carry.loading": "Bringing what you wrote on your other device…",
+  "carry.here": "Here is what you wrote on your other device. Go on!",
+  "carry.failed": "What you wrote on your other device has not come. It is safe on the server.",
+  "carry.clean": "Start on a clean sheet",
+  /** In place of a clean sheet, where this device holds an older part of the work. */
+  "carry.go-on": "Go on with what is here",
   /**
    * In the head of the tutor's panel: the share of today's quota of platform AI the learner's
    * profile has used, as a percentage — never a sum of money.

@@ -15,6 +15,7 @@
 import "@altnovatrail/canvas";
 import {
   AccountService,
+  ConsentGiver,
   HintMode,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -52,11 +53,11 @@ import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useEffect, useState } from "react";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
@@ -79,10 +80,12 @@ import type { Device } from "../storage/device.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
+import { settledViolations, smallTargets } from "../test/a11y.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { fakeSpeech, voice } from "../test/speech.ts";
+import { WorksServer } from "../test/works.ts";
 import type { Speech } from "../voice/speech.ts";
 import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
 import { PROGRESS_FIRST_MS } from "./progress.ts";
@@ -189,6 +192,13 @@ interface Setup {
   readonly textLanguage?: string;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
+  /** What the device already holds of its writing, and the server's works, with the storage on. */
+  readonly works?: {
+    readonly server: WorksServer;
+    readonly held?: readonly HistoryEvent[];
+    /** When the server had all of it, by the device's mark. */
+    readonly at?: string;
+  };
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
@@ -286,6 +296,8 @@ function Voiced({
   );
 }
 
+const storedAtOf = (at: Timestamp | undefined) => (at === undefined ? {} : { workStoredAt: at });
+
 async function renderSheet(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
@@ -294,6 +306,11 @@ async function renderSheet(setup: Setup = {}) {
     const profile = await addProfile(device, "p1");
     if (profile === undefined) throw new Error("no profile");
     await profile.beginAttempt({ attemptId: "a1", digest: D1, task, ...setup.kept });
+    const { held, at } = setup.works ?? {};
+    if (held !== undefined) await profile.replaceHistory("a1", held);
+    if (held !== undefined && at !== undefined) {
+      await profile.markStored("a1", { history: held.length, submissions: 0, at });
+    }
   }
   const submitted: SubmitWorkRequest[] = [];
   const begun: BeginAttemptRequest[] = [];
@@ -324,9 +341,12 @@ async function renderSheet(setup: Setup = {}) {
     ];
   };
   const api = routedApi((router) => {
-    router.service(WorkService, {
-      putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
-    });
+    if (setup.works !== undefined) setup.works.server.routes(router);
+    else {
+      router.service(WorkService, {
+        putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
+      });
+    }
     router.service(AccountService, {
       verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
     });
@@ -347,6 +367,7 @@ async function renderSheet(setup: Setup = {}) {
           items: setup.answers ?? [],
           wrongAnswers: setup.lastAnswer === undefined ? 0 : 1,
           ...(setup.lastAnswer === undefined ? {} : { lastAnswer: setup.lastAnswer }),
+          ...storedAtOf(setup.works?.server.works.get(request.attemptId)?.storedAt),
         },
       }),
       beginAttempt(request) {
@@ -521,6 +542,8 @@ async function renderSheet(setup: Setup = {}) {
       profileId: "p1",
       hintMode: setup.questionsOnly ? HintMode.QUESTIONS_ONLY : HintMode.SHOW_WHERE,
       answerByTap: setup.answersByTap === true,
+      workStorage: setup.works !== undefined,
+      workStorageGiver: ConsentGiver.PARENT,
     },
   } as unknown as Learner;
   const holder = noKeyHolder();
@@ -540,7 +563,7 @@ async function renderSheet(setup: Setup = {}) {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <KeyHolderProvider holder={holder}>
-            {setup.questionsOnly || setup.answersByTap ? (
+            {setup.questionsOnly || setup.answersByTap || setup.works ? (
               <LearnerProvider value={learner}>{opening()}</LearnerProvider>
             ) : (
               opening()
@@ -2150,4 +2173,127 @@ it("begins the next task as begun from where this one was, toward the area its c
       across: true,
       goal: { kind: "area", value: "logic" },
     });
+});
+
+/** A line of ink at a height of the sheet, as another device kept it. */
+function inkAt(id: number, y: number): HistoryEvent {
+  const points = [300, 360, 420, 480].map((x, i) => ({ x, y, t: i, p: 0.5 }));
+  return { kind: "write", t: id * 5, stroke: { id, kind: "pen", points } };
+}
+
+describe("a task begun on another device", () => {
+  const down = () => new ConnectError("the network failed", Code.Unavailable);
+  const CONTEXT = { digest: "x", tracing: { at: [120, 40], scale: 1, hidden: false } };
+  const taken = (server: WorksServer, statementWidth = 864) =>
+    server.keep("a1", {
+      history: [inkAt(1, 900), inkAt(2, 1000)],
+      submissions: [{ context: CONTEXT, historyLength: 2 }],
+      statementWidth,
+    });
+
+  it("brings its work, taking no writing meanwhile, and goes on from it", async () => {
+    const server = new WorksServer();
+    taken(server);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.before = (call) => (call === "get" ? held : undefined);
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const loading = await screen.findByText("Bringing what you wrote on your other device…");
+    expect(loading.getAttribute("role")).toBe("status");
+    expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
+    // The sheet takes nothing, and neither do Check, Hint and Ask.
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    for (const name of ["Check", "Hint", "Ask"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.click();
+    }
+    expect(submitted).toEqual([]);
+    expect(screen.queryByText("Write your answer first")).toBeNull();
+    const row = document.querySelector(".nt-task-row") as HTMLElement;
+    const before = row.getBoundingClientRect();
+    expect(await settledViolations()).toEqual([]);
+    release();
+    await screen.findByText("Here is what you wrote on your other device. Go on!");
+    expect(sheet().history).toHaveLength(2);
+    expect(sheet().tracing).toEqual(CONTEXT.tracing);
+    expect(sheet().closest("[inert]")).toBeNull();
+    expect(document.querySelector(".nt-carry-lines")).toBeNull();
+    // The words are drawn as wide as they were there: the strokes lie on them.
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(864);
+    // Nothing of the row moved.
+    expect(row.getBoundingClientRect().top).toBe(before.top);
+    // The device holds it now, and the next Check sends all of it, over the one it came from.
+    const profile = await openProfile(device, "p1");
+    expect((await profile?.work("a1"))?.history).toHaveLength(2);
+    writeOn(sheet());
+    await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3));
+    expect(server.works.get("a1")?.submissions).toHaveLength(2);
+  });
+
+  it("not come, tries again, or begins a clean sheet, whose work takes the place of that one", async () => {
+    const server = new WorksServer();
+    taken(server);
+    server.before = (call) => {
+      server.failing = call === "get" ? down() : undefined;
+    };
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toBe(
+      "No connection. What you wrote on your other device has not come. It is safe on the server.",
+    );
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    expect(await settledViolations()).toEqual([]);
+    expect(smallTargets()).toEqual([]);
+    // The client repeats a read by itself a few times before it is a failure.
+    const asked = server.asked.length;
+    screen.getByRole("button", { name: "Try again" }).click();
+    await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
+    (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
+    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+    expect(screen.queryByText(/your other device/)).toBeNull();
+    expect(sheet().history).toEqual([]);
+    const profile = await openProfile(device, "p1");
+    await vi.waitFor(async () =>
+      expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
+    );
+    writeOn(sheet());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+  });
+
+  it("goes on with the older part here when the rest does not come, and never on a clean sheet then", async () => {
+    const server = new WorksServer();
+    server.keep("a1", { history: [inkAt(1, 900)] });
+    const held = [inkAt(1, 900)];
+    const at = server.at("a1") as string;
+    taken(server);
+    server.before = (call) => {
+      server.failing = call === "get" ? down() : undefined;
+    };
+    await renderSheet({ task: COUNT, kept: {}, works: { server, held, at } });
+    await screen.findByRole("alert");
+    expect(sheet().history).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Start on a clean sheet" })).toBeNull();
+    screen.getByRole("button", { name: "Go on with what is here" }).click();
+    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+    expect(sheet().history).toHaveLength(1);
+  });
+
+  it("leaves a newer record of this device as it is, asking for nothing", async () => {
+    const server = new WorksServer();
+    server.keep("a1", { history: [inkAt(1, 900)] });
+    const held = [inkAt(1, 900), inkAt(2, 1000), inkAt(3, 1100)];
+    await renderSheet({ task: COUNT, kept: {}, works: { server, held } });
+    expect(sheet().history).toHaveLength(3);
+    expect(server.asked).toEqual([]);
+    expect(document.querySelector(".nt-carry")).toBeNull();
+  });
 });

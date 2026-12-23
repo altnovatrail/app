@@ -6414,6 +6414,76 @@ button.nt-card-button[data-main] {
   white-space: nowrap;
 }
 /*
+ * A work begun on another device (the mockup's `carry`): a pill over the row, white, as wide as its
+ * words, which wrap with its two buttons; on the sheet the shapes of three lines, where the first
+ * lines of a task are written, between the phone's place and the tablet's by the window's width.
+ */
+.nt-carry {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.875rem;
+  max-inline-size: 100%;
+  min-block-size: 3rem;
+  margin: 0;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--nt-radius-top-bar);
+  background: rgba(255, 255, 255, 0.96);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.nt-carry[data-status="failed"] {
+  padding: 0.75rem 0.875rem;
+}
+.nt-carry > p {
+  margin: 0;
+}
+.nt-carry strong {
+  color: var(--nt-error);
+  font-weight: 700;
+}
+.nt-carry-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.nt-carry-ways > button {
+  min-block-size: var(--nt-target);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--nt-radius-round);
+  background: var(--nt-grey-12);
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-carry-ways > button.nt-carry-main {
+  padding: 0 1.25rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-carry-lines {
+  --nt-carry-width: clamp(11.875rem, 6.25rem + 24.8vw - 0.4rem, 18.75rem);
+  position: absolute;
+  inset-block-start: clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem);
+  inset-inline-start: clamp(6rem, 61.7vw - 9.05rem, 23.125rem);
+  display: grid;
+  gap: clamp(1.5rem, 0.85rem + 2.7vw, 2.25rem);
+  grid-auto-rows: clamp(1.5rem, 0.95rem + 2.25vw, 2.125rem);
+  inline-size: var(--nt-carry-width);
+  pointer-events: none;
+}
+.nt-carry-lines > :nth-child(2) {
+  inline-size: 60%;
+}
+.nt-carry-lines > :nth-child(3) {
+  inline-size: 77%;
+}
+/*
  * The room of the cards above the row, which the sheet keeps its tracing paper out of: the cards
  * laid out unseen as the foot lays one with the tutor's panel shut, in one cell at the foot's
  * bottom. Its own padding at the bottom is the sheet's bars', which it resolves as the sheet does.
@@ -6444,6 +6514,10 @@ button.nt-card-button[data-main] {
   :is(.nt-task-foot, .nt-card-room) > .nt-card-verdict {
     inline-size: auto;
     margin-inline: 0.25rem;
+  }
+  /* Beside the canvas's bar of tools, which stands as low. */
+  .nt-task-foot > .nt-carry {
+    margin-inline: 4.25rem 0.25rem;
   }
   .nt-task-foot[data-tutor-side] > .nt-card-verdict {
     margin-inline-end: 4.5rem;
@@ -9563,6 +9637,264 @@ dialog.nt-legal-sheet .nt-legal-body .nt-legal-foot > button.nt-link {
 @media (prefers-reduced-motion: no-preference) and (width < 600px) {
   dialog.nt-legal-sheet {
     animation: nt-sheet 0.3s var(--nt-ease);
+  }
+}
+/*
+ * The works on the server (the mockup's `works`): a window of 480 by 640, as large while it loads,
+ * fails or is empty; its heading and the close, and under them the list, which scrolls: a caption, a
+ * white card of rows of 72 — a tile of 36, the module, the day and the size, and where the work lies in
+ * the colour of the place —, a line of 13 under it. A row open holds the picture, as high before it comes
+ * as after, and the way to erase. While the question stands, the window under it is out of sight.
+ */
+dialog.nt-works {
+  box-sizing: border-box;
+  flex-direction: column;
+  inline-size: min(30rem, calc(100vw - 2rem));
+  max-inline-size: none;
+  block-size: min(40rem, calc(100dvh - 2rem));
+  max-block-size: none;
+  margin: auto;
+  padding: 0.875rem 1rem 0;
+  border: 0;
+  border-radius: var(--nt-radius-panel);
+  background: var(--nt-pin);
+  box-shadow:
+    0 0 0 0.03125rem rgba(0, 0, 0, 0.08),
+    0 20px 60px rgba(0, 0, 0, 0.22);
+  color: var(--nt-text);
+  overflow: hidden;
+}
+dialog.nt-works[open] {
+  display: flex;
+}
+dialog.nt-works::backdrop {
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+dialog.nt-works[data-asking] {
+  visibility: hidden;
+}
+.nt-works-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-inline-start: 0.25rem;
+}
+.nt-works-head > div {
+  min-inline-size: 0;
+}
+.nt-works-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--nt-weight-heading);
+  line-height: 1.3;
+}
+.nt-works-head p {
+  margin: 0;
+  color: var(--nt-text-muted);
+  font-size: var(--nt-size-caption);
+  line-height: 1.4;
+}
+.nt-works-head button.nt-icon-only {
+  flex: none;
+  border-radius: 50%;
+  background: var(--nt-grey-12);
+  color: var(--nt-text);
+}
+.nt-works-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  margin-block-start: 0.75rem;
+  padding-block-end: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nt-works-list > section {
+  flex: none;
+  margin-block-end: 1rem;
+}
+.nt-works-list h3 {
+  margin: 0 0 0.375rem 0.875rem;
+  color: var(--nt-text-muted-on-grey);
+  font-size: var(--nt-size-caption);
+  font-weight: var(--nt-weight-bold);
+  line-height: 0.875rem;
+}
+.nt-works-list ul,
+.nt-works-loading {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--nt-radius-card);
+  background: var(--nt-card);
+  list-style: none;
+  overflow: hidden;
+}
+.nt-works-list section > p {
+  margin: 0.375rem 0.875rem 0;
+  color: var(--nt-text-muted-on-grey);
+  font-size: var(--nt-size-caption);
+  line-height: 1.4;
+}
+.nt-works-item + .nt-works-item {
+  border-block-start: 0.0625rem solid rgba(60, 60, 67, 0.13);
+}
+.nt-works-row,
+button.nt-works-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  inline-size: 100%;
+  min-block-size: 4.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nt-text);
+  font-weight: 400;
+  text-align: start;
+}
+.nt-works-row > .nt-set-tile {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 0.5625rem;
+}
+.nt-works-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.35;
+}
+.nt-loading.nt-works-loading {
+  gap: 0;
+}
+.nt-works-loading > .nt-works-row {
+  block-size: 4.5rem;
+  padding-block: 0;
+}
+.nt-works-loading .nt-works-words {
+  gap: 0.5rem;
+}
+.nt-works-name {
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-works-when,
+.nt-works-where {
+  color: var(--nt-text-muted);
+  font-size: var(--nt-size-caption);
+}
+.nt-works-where[data-tone="both"] {
+  color: var(--nt-correct);
+}
+.nt-works-where[data-tone="server"] {
+  color: var(--nt-accent-text);
+}
+.nt-works-where[data-tone="here"] {
+  color: #b33000;
+}
+.nt-works-chevron {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  inline-size: 1rem;
+  color: var(--nt-disabled);
+}
+button.nt-works-row[aria-expanded="true"] > .nt-works-chevron {
+  transform: rotate(90deg);
+}
+.nt-works-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0 0.875rem 0.875rem;
+}
+.nt-works-picture {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 420 / 150;
+  min-block-size: 6.5rem;
+  border-radius: var(--nt-radius-field);
+  background: var(--nt-card);
+  box-shadow: inset 0 0 0 0.0625rem rgba(60, 60, 67, 0.18);
+  overflow: hidden;
+}
+.nt-works-picture > .nt-loading {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.nt-works-picture > img {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+}
+button.nt-works-erase {
+  min-block-size: var(--nt-target);
+  border-color: transparent;
+  border-radius: var(--nt-radius-round);
+  background: var(--nt-grey-12);
+  color: #c4000f;
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-works-failed,
+.nt-works-none {
+  margin: auto;
+  max-inline-size: 20rem;
+  text-align: center;
+}
+.nt-works-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+}
+.nt-works-list > .nt-works-failed {
+  flex-direction: column;
+}
+.nt-works-failed > p {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.0625rem;
+}
+button.nt-works-main {
+  min-block-size: var(--nt-target);
+  padding: 0 1.375rem;
+  border-color: transparent;
+  border-radius: var(--nt-radius-round);
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-works-none > p {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.1875rem;
+}
+.nt-works-none > p + p {
+  margin-block-start: 0.375rem;
+  color: var(--nt-text-muted-on-grey);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.nt-works {
+    animation: nt-pop 0.2s var(--nt-ease);
   }
 }
 /*

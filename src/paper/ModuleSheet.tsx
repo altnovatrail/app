@@ -44,6 +44,8 @@ import type { Device } from "../storage/device.ts";
 import { attemptOver, type Profile, type WidgetLeft } from "../storage/profile.ts";
 import { SkillPill } from "../subjects/SkillPick.tsx";
 import { useModules } from "../subjects/useModules.ts";
+import { type Brought, bring, type Elsewhere } from "../works/bring.ts";
+import { useCarry } from "../works/useCarry.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { rowFrame } from "./module.ts";
 import { answerOptionsOf, judgedOf, shownOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
@@ -51,7 +53,7 @@ import { SheetLoading } from "./PaperScreen.tsx";
 import type { PageTask } from "./page.ts";
 import { Solve } from "./Solve.tsx";
 import type { BegunTask, LastTry } from "./solve.ts";
-import { statementPictureOf } from "./statement.ts";
+import { statementPictureOf, WIDEST } from "./statement.ts";
 
 /** What the screen read of the attempt the sheet opens. */
 export interface Opened {
@@ -87,6 +89,8 @@ export interface Opened {
   readonly widget?: { readonly widget: Widget; readonly active: boolean };
   /** What the learner left on that widget, which `widget` goes on from. */
   readonly left?: WidgetLeft;
+  /** Its work the server keeps from another device, which this one has yet to bring. */
+  readonly elsewhere?: Elsewhere;
 }
 
 /** An attempt of a lesson's task segment: begun just now, or found open there. */
@@ -175,6 +179,52 @@ export function ModuleSheet({
   // The wait from Solve or Next task ends as the sheet is drawn, or as it cannot be.
   const { begin, end } = useTaskOpening();
   const drawn = begun !== undefined || unread !== undefined;
+  // The width the statement is drawn at: a work brought from another device lies on that one's.
+  const [width, setWidth] = useState(opened.statementWidth);
+  const read = () =>
+    bring(api, profileId, profile, {
+      attemptId,
+      digest: opened.digest,
+      task,
+      // A build from before the width was sent drew every statement at the widest.
+      statementWidth: WIDEST,
+      ...(origin === undefined ? {} : { origin }),
+    });
+  /** The work brought, on the sheet as it stands: the same screen, its picture by the work's width. */
+  const onBrought = async ({ history, statementWidth, tracing }: Brought) => {
+    const crop =
+      statementWidth === width
+        ? undefined
+        : await statementPictureOf(
+            await statementPiecesOf(task, files.media(opened.digest)),
+            statementWidth,
+          );
+    setWidth(statementWidth);
+    setBegun((before) =>
+      before?.map((was) => ({
+        ...was,
+        history,
+        ...(crop === undefined ? {} : { crop }),
+        ...(tracing === undefined ? {} : { tracing }),
+      })),
+    );
+  };
+  const carrying = useCarry({
+    from: opened.elsewhere,
+    ready: begun !== undefined,
+    read,
+    onBrought,
+    // On a clean sheet the next work sent takes the place of the very one that did not come. With an
+    // older part of it here nothing is let go of: the server's stands until the two are compared.
+    onWithout: async ({ at, held }) => {
+      if (!held) await profile?.cleanSheet(attemptId, at).catch(() => {});
+    },
+  });
+  // The line that it is here goes once the learner goes on with it.
+  const gone =
+    carrying?.status === "here" &&
+    (begun?.[0]?.history !== carrying.history || begun[0].sent !== undefined);
+  const carry = gone ? undefined : carrying;
   useEffect(() => {
     if (drawn) end();
   }, [drawn, end]);
@@ -304,9 +354,7 @@ export function ModuleSheet({
             attemptId: now,
             digest: opened.digest,
             task,
-            ...(opened.statementWidth === undefined
-              ? {}
-              : { statementWidth: opened.statementWidth }),
+            ...(width === undefined ? {} : { statementWidth: width }),
             ...(began.current === undefined ? {} : { origin: began.current }),
             ...(left.current === undefined ? {} : { widget: left.current }),
           })
@@ -351,7 +399,7 @@ export function ModuleSheet({
       profile,
       views,
       opened.digest,
-      opened.statementWidth,
+      width,
       task,
       onAttempt,
       beginSegment,
@@ -494,7 +542,8 @@ export function ModuleSheet({
         ...(sheetManifest === undefined ? {} : { manifest: sheetManifest }),
         catalog: opened.catalog,
         media,
-        statementWidth: opened.statementWidth,
+        statementWidth: width,
+        ...(carry === undefined ? {} : { carry }),
         ...(lesson !== undefined
           ? { pill: lesson.pill }
           : unskilled

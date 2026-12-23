@@ -14,6 +14,8 @@ export interface Follower {
   readonly follow: (changed: Profile) => Promise<void>;
   /** The profile as the tab knows it now: switched off elsewhere, no more of its works goes. */
   readonly heard: (profile: Profile) => void;
+  /** The works that did not go before sent again: the profile opened, or the connection came back. */
+  readonly resume: (profile: Profile) => Promise<void>;
 }
 
 /** The follower of one profile: one alone for as long as a switch of it can be pressed. */
@@ -40,6 +42,12 @@ export function createFollower(options: {
   };
   return {
     follow,
+    async resume(now) {
+      on = now.workStorage;
+      if (!on) return;
+      const kept = await openProfile(device, profileId).catch(() => undefined);
+      if (kept !== undefined) await sender.resume(kept);
+    },
     heard: (profile) => {
       if (profile.profileId === profileId && !profile.workStorage) on = false;
     },

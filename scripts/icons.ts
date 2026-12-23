@@ -96,6 +96,9 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // The learner's own text in the menu, a page; keeping the works on the server, a cloud with an arrow up.
   "own-text": { base: "description", filled: false, mirrored: false },
   "keep-works": { base: "cloud-upload", filled: false, mirrored: false },
+  // The list of the works kept there, a cloud; and a drawing in it, a picture.
+  "kept-works": { base: "cloud", filled: false, mirrored: false },
+  drawing: { base: "image", filled: false, mirrored: false },
   // The end of a lesson: a star, filled, before "Lesson complete". The chevron of the
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },

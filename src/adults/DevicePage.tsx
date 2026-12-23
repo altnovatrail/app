@@ -9,8 +9,12 @@
 // here, by its provider and last four, and "Remove key" — the action of the page Own AI key.
 // Erasing a profile's data takes its key from memory too.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar } from "../account/Avatar.tsx";
+import { learnerDecides } from "../account/children.ts";
+import { useApi } from "../api/ApiContext.tsx";
+import type { Api } from "../api/client.ts";
 import { sizeText } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { keyed, useHeldKey, useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
@@ -20,6 +24,7 @@ import { eraseProfile } from "../storage/erase.ts";
 import { keptKey } from "../storage/ownkey.ts";
 import { profileUsage, type Usage } from "../storage/profile.ts";
 import { DeviceVoices } from "../voice/DeviceVoices.tsx";
+import { keptAt } from "../works/list.ts";
 import { inOrder } from "./order.ts";
 import { SectionScreen } from "./SectionScreen.tsx";
 
@@ -44,9 +49,16 @@ function copiedOnServer(profile: Profile, kept: OnDevice | undefined): boolean {
   return kept?.kind === "none" || (kept?.kind === "kept" && kept.usage.stored);
 }
 
-async function onDevice(device: Device, profileId: string): Promise<OnDevice> {
+async function onDevice(device: Device, profile: Profile, api: Api): Promise<OnDevice> {
+  const { profileId } = profile;
   try {
-    const usage = await profileUsage(device, profileId);
+    // A mark holds only of the work api names, which another device may have erased or put anew; a
+    // teen who decides about their works is not asked about here, nor is api while it does not answer.
+    const kept =
+      profile.workStorage && !learnerDecides(profile)
+        ? await keptAt(api, profileId, Action.ADULT).catch(() => undefined)
+        : undefined;
+    const usage = await profileUsage(device, profileId, kept);
     if (usage === undefined) return { kind: "none" };
     return usage === "erasing" ? { kind: "erasing" } : { kind: "kept", usage };
   } catch {
@@ -319,6 +331,7 @@ export function DevicePage({
   readonly site?: SiteStorage;
 }) {
   const { language, words } = useLanguage();
+  const api = useApi();
   const sorted = useMemo(() => inOrder(profiles, language), [profiles, language]);
   const id = useId();
   const [read, setRead] = useState<Read | undefined>(undefined);
@@ -332,13 +345,13 @@ export function DevicePage({
     void (async () => {
       const found = await Promise.all(
         profiles.map(
-          async ({ profileId }) => [profileId, await onDevice(device, profileId)] as const,
+          async (profile) => [profile.profileId, await onDevice(device, profile, api)] as const,
         ),
       );
       const estimate = await site.estimate();
       if (reads.current === asked) setRead({ kept: new Map(found), estimate });
     })();
-  }, [device, profiles, site]);
+  }, [api, device, profiles, site]);
   useEffect(() => {
     reload();
     return () => {

@@ -12,6 +12,7 @@
 // "Export my profile", and "Withdraw my consent" in red, with no PIN, whose question stands over the
 // screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so
 // that an adult who hands the tablet over finds the switch on it.
+import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
@@ -27,6 +28,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
 import { ReadLegalSheet } from "../legal/LegalSheet.tsx";
 import { isPageText, type PageText } from "../legal/texts.ts";
+import { WorksWindow } from "../works/WorksWindow.tsx";
 import { HelpView } from "./Help.tsx";
 import { BELOW_BAR } from "./hang.ts";
 import { Icon } from "./Icon.tsx";
@@ -196,11 +198,13 @@ function MenuBody({
   onSheet,
   onExport,
   onWithdraw,
+  onWorks,
 }: {
   readonly close: () => void;
   readonly onSheet: (page: PageText) => void;
   readonly onExport: () => void;
   readonly onWithdraw: () => void;
+  readonly onWorks: () => void;
 }) {
   const chosen = useLearner();
   const { words } = useLanguage();
@@ -322,6 +326,17 @@ function MenuBody({
               }}
             />
           )}
+          {chosen.learner.workStorage ? (
+            <MenuRow
+              icon="kept-works"
+              text={words.text("works.mine")}
+              opens
+              onPress={() => {
+                close();
+                onWorks();
+              }}
+            />
+          ) : null}
           <MenuRow
             icon="export"
             text={words.text("export.row-mine")}
@@ -362,6 +377,7 @@ export function LearnerMenu() {
   const [sheet, setSheet] = useState<PageText | undefined>(undefined);
   const [exporting, setExporting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [listing, setListing] = useState(false);
   if (chosen === undefined) return null;
   const { pseudonym, avatar } = chosen.learner;
   return (
@@ -388,12 +404,22 @@ export function LearnerMenu() {
             onSheet={setSheet}
             onExport={() => setExporting(true)}
             onWithdraw={() => setWithdrawing(true)}
+            onWorks={() => setListing(true)}
           />
         )}
       </PopOver>
       {sheet === undefined ? null : (
         <ReadLegalSheet id={sheet} onClose={() => setSheet(undefined)} onPage={chosen.openLegal} />
       )}
+      {listing && chosen.device !== undefined ? (
+        <WorksWindow
+          profileId={chosen.learner.profileId}
+          name={pseudonym}
+          action={Action.LEARNING}
+          device={chosen.device}
+          onClose={() => setListing(false)}
+        />
+      ) : null}
       {exporting ? (
         <ExportWindow
           of={{ what: "profile", profile: chosen.learner, own: true }}
