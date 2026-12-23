@@ -393,6 +393,22 @@ describe("a profile's page", () => {
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
   });
 
+  it("sends the answer by a tap turned on, alone", async () => {
+    const { asked } = renderPage(profile(), (request) =>
+      profile({ answerByTap: request.settings?.answerByTap ?? false }),
+    );
+    expect(screen.getByRole("heading", { name: "Answers" })).toBeVisible();
+    const byTap = screen.getByRole("switch", { name: "Answer by a tap" });
+    expect(byTap).toHaveAccessibleDescription(/^In tasks with answer options you tap an answer/);
+    expect(byTap).not.toBeChecked();
+    await userEvent.click(byTap);
+    expect(byTap).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(asked.map((each) => each.settings?.answerByTap)).toEqual([true]);
+    expect(asked[0]?.settings?.pseudonym).toBeUndefined();
+  });
+
   it("sends the language of the screens chosen, the device's at first for a profile with none", async () => {
     const { asked } = renderPage(profile(), (request) =>
       profile({ interfaceLanguage: request.settings?.interfaceLanguage ?? "" }),

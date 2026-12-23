@@ -254,11 +254,11 @@ export const en = {
   "accessibility.handwriting-criteria":
     "2.1.1 Keyboard, level A; 2.5.1 Pointer Gestures, level A; 2.5.7 Dragging Movements, level AA",
   "accessibility.handwriting-why":
-    "An answer on the sheet is written by hand: with a finger, a stylus or a mouse. It cannot be typed on a keyboard or given with a single tap",
+    "A solution on the sheet is written by hand: with a finger, a stylus or a mouse. It cannot be typed on a keyboard, and a task without answer options cannot be answered with a tap",
   "accessibility.handwriting-instead":
-    "Choosing among options, and everything else in the app, works with a tap and from the keyboard",
+    "A task with answer options is answered with a tap or from the keyboard, and with “Answer by a tap” on the profile’s page they stand open at once. Everything else in the app works so too",
   "accessibility.handwriting-when":
-    "Once there is a second way to answer, such as a keyboard or buttons with digits. The platform has not chosen it yet",
+    "Once a task without options has a second way to answer, such as a keyboard or buttons with digits. The platform has not chosen it yet",
   /** The sheet's own scrolling, which canvas declares. */
   "accessibility.moving": "Moving the sheet",
   "accessibility.moving-criteria": "2.5.7 Dragging Movements, level AA",
@@ -502,6 +502,13 @@ export const en = {
   "learner.grown-ups": "For grown-ups",
   "learner.pin": "Enter the PIN",
   /** The hint mode on the profile's page: its group, and each mode's title, "Show where" with its line. */
+  /** The profile's page: the options of a task open at once, with no writing asked. */
+  "answers.title": "Answers",
+  "answers.tap": "Answer by a tap",
+  "answers.tap-line":
+    "In tasks with answer options {pseudonym} taps an answer and need not write it. Tasks from paper are solved in writing, as before",
+  "answers.tap-own":
+    "In tasks with answer options you tap an answer and need not write it. Tasks from paper are solved in writing, as before",
   "hints.title": "Hints",
   "hints.questions-line": "The tutor asks about a step of the work",
   "hints.questions": "Questions only",
@@ -675,7 +682,8 @@ export const en = {
   "home.dots-in-progress": "The tutor gives tasks on this skill now",
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
-  "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
+  "home.dots-needs-tutor": "Its tasks need the tutor, not open for this profile yet",
+  "home.dots-no-tasks": "No tasks here for this age yet",
   "home.dots-done": "Tasks done",
   "home.dots-done-count": "{done} of {all}",
   /** The legend of the squares of a card on the sheet, opened from them: its tasks. */
@@ -770,7 +778,8 @@ export const en = {
   "home.pick-suggested": "Suggested",
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
-  "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
+  "home.pick-needs-tutor": "{skill}, its tasks need the tutor, not open for this profile yet",
+  "home.pick-no-tasks": "{skill}, no tasks here for this age yet",
   /** The button of "Tasks from my paper", its icon alone, that takes a photo or a scan of the device. */
   "home.file": "From a file",
   /** The heading of a module's lessons, from the row of its lesson on Home. */
@@ -939,7 +948,8 @@ export const en = {
   "skill-state.in-progress": "In progress",
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
-  "skill-state.no-tasks": "Needs the tutor",
+  "skill-state.needs-tutor": "Needs the tutor",
+  "skill-state.no-tasks": "No tasks yet",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */
   "skillmap.title": "Skill map",
@@ -2140,6 +2150,7 @@ export const en = {
   /** A task of a module with options on its tracing paper: Check with none chosen, and the one chosen. */
   "paper.choose-first": "Choose an answer first",
   "paper.choose-first-line": "Tap the list button on the task and choose one.",
+  "paper.choose-first-open": "Tap one of the answers on the task.",
   "paper.chose": "You chose {text}",
   /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",

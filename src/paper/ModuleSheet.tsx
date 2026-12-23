@@ -1,9 +1,10 @@
 // A task of a module the engine gave, solved on the sheet of a task from paper — the screen of
 // solving itself, with one task and no counter: its statement the module's text and its items'
-// drawn as a picture, its pictures from the module's media under it, and on the tracing paper the options of
-// its answer api gave, behind "Answer options", with the one tapped and what each came to. Its history and each Check's
-// context go to the profile's database as the attempt's, and to the server by `PutWork` while the
-// storage of works is on; a Check after Correct begins the same task anew on the same sheet. Once
+// drawn as a picture, its pictures from the module's media under it, and on the tracing paper the
+// options of its answer api gave, behind "Answer options" or open at once where a tap is the answer,
+// with the one tapped and what each came to. Its history and each Check's context go to the
+// profile's database as the attempt's, and to the server by `PutWork` while the storage of works is
+// on; a Check after Correct begins the same task anew on the same sheet. Once
 // it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
@@ -14,6 +15,7 @@ import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/caus
 import type { HistoryChangeEvent, HistoryEvent, Widget } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLearner } from "../account/AccountGate.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
@@ -61,6 +63,10 @@ export interface Opened {
   readonly statementWidth?: number;
   /** The options of its answer api gave with it, `AttemptStart.answer_options`. */
   readonly options: readonly string[];
+  /** Its answer goes by a tap of an option alone, `AttemptStart.by_tap`: no writing is asked. */
+  readonly byTap?: boolean;
+  /** No model may word a hint on it for the profile, `AttemptStart.words_not_admitted`. */
+  readonly wordless?: boolean;
   /** The verdicts of its last submission, as api keeps them. */
   readonly answers: readonly ItemVerdict[];
   /** Its wrong answers, as api counts them. */
@@ -123,7 +129,20 @@ export function ModuleSheet({
   const sign = useMemo(() => goalSign(origin?.goal, words, language), [origin, words, language]);
   // How the task began as it goes on now: across all the modules until a task skill is chosen.
   const began = useRef(origin);
-  const options = useMemo(() => answerOptionsOf(task, opened.options), [task, opened.options]);
+  // How its answer goes, as api said when the attempt began: one begun anew on the sheet says anew.
+  const [goes, setGoes] = useState({
+    byTap: opened.byTap === true,
+    wordless: opened.wordless === true,
+  });
+  /** The same for a Check that began the attempt anew, before the sheet is drawn again. */
+  const tapAlone = useRef(goes.byTap);
+  const options = useMemo(
+    () => answerOptionsOf(task, opened.options, goes.byTap),
+    [task, opened.options, goes.byTap],
+  );
+  // The options stand open where a tap is the answer, or the profile answers so: on a slot bound
+  // `choice` api says nothing of it, since an option alone is its answer for everyone.
+  const optionsOpen = useLearner()?.learner.answerByTap === true || goes.byTap;
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
   // A statement whose picture could not be drawn, as its media did not come, and each try again.
   const [unread, setUnread] = useState<Failure | undefined>(undefined);
@@ -227,6 +246,9 @@ export function ModuleSheet({
       const now = answer.attempt?.attemptId;
       if (now === undefined || now === "") throw new Error("api began no attempt");
       current.current = now;
+      const byTap = answer.attempt?.byTap === true;
+      tapAlone.current = byTap;
+      setGoes({ byTap, wordless: answer.attempt?.wordsNotAdmitted === true });
       if (profile !== undefined) {
         await profile
           .beginAttempt({
@@ -381,8 +403,10 @@ export function ModuleSheet({
             : {}),
         ...(opened.widget === undefined ? {} : { widget: opened.widget }),
         ...(sign === undefined ? {} : { goalSign: sign }),
-        ...(options === undefined ? {} : { options }),
-        writes: writesOn(task),
+        ...(options === undefined ? {} : { options, optionsOpen }),
+        tapAlone: () => tapAlone.current,
+        wordless: goes.wordless,
+        writes: !goes.byTap && writesOn(task),
         language: opened.textLanguage,
         ...(sheetManifest === undefined ? {} : { manifest: sheetManifest }),
         catalog: opened.catalog,

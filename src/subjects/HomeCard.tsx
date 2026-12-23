@@ -57,7 +57,7 @@ import {
   SkillCells,
   TaskCells,
 } from "./SkillCells.tsx";
-import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
+import { ownNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
 import {
   type DotTier,
   judged,
@@ -1066,21 +1066,22 @@ function TasksMode({
   const solved = card.sheet === true ? card.sheetSolved : undefined;
   const next = solved?.indexOf(false) ?? -1;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Solve.
-  const shut = ownHasNoTasks(card, own);
-  const counted = shut ? undefined : tileTasksOf(card);
-  const note = shut
-    ? words.text("home.dots-no-tasks")
-    : card.sheet === true
-      ? solved === undefined || solved.length === 0
-        ? undefined
-        : [
-            words.text("home.sheet-solved", {
-              solved: solved.filter(Boolean).length,
-              count: solved.length,
-            }),
-            ...(next < 0 ? [] : [words.text("home.sheet-next", { next: next + 1 })]),
-          ].join(" · ")
-      : words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own");
+  const shut = ownNoTasks(card, own);
+  const counted = shut !== undefined ? undefined : tileTasksOf(card);
+  const note =
+    shut !== undefined
+      ? words.text(`home.dots-${shut}`)
+      : card.sheet === true
+        ? solved === undefined || solved.length === 0
+          ? undefined
+          : [
+              words.text("home.sheet-solved", {
+                solved: solved.filter(Boolean).length,
+                count: solved.length,
+              }),
+              ...(next < 0 ? [] : [words.text("home.sheet-next", { next: next + 1 })]),
+            ].join(" · ")
+        : words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own");
   const row = (
     <>
       <span className="nt-way-sign" aria-hidden="true">
@@ -1145,7 +1146,7 @@ function TasksMode({
           type="button"
           className="nt-way-go"
           aria-describedby={titleId}
-          disabled={shut}
+          disabled={shut !== undefined}
           onClick={onSolve}
         >
           <span className="nt-go-sign" aria-hidden="true">

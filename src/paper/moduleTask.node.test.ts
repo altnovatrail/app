@@ -60,6 +60,9 @@ describe("a task of a module on the sheet", () => {
       options: ["October", "December"],
       bound: true,
     });
+    // Where api says a tap is the answer, an option alone is, whatever the slot is bound to.
+    expect(answerOptionsOf(one, FIVE, true)?.bound).toBe(true);
+    expect(answerOptionsOf(one, ["10"], true)).toBeUndefined();
     expect(answerOptionsOf(one, ["10"])).toBeUndefined();
     expect(answerOptionsOf(one, [])).toBeUndefined();
     expect(answerOptionsOf(MONTHS, FIVE)).toBeUndefined();

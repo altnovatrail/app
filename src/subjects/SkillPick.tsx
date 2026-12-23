@@ -10,7 +10,13 @@ import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { ModuleCard, SkillPick, SkillPicks } from "./modules.ts";
+import {
+  type ModuleCard,
+  NO_TASKS,
+  type NoTasks,
+  type SkillPick,
+  type SkillPicks,
+} from "./modules.ts";
 
 /** The `lang` of a module's text, where its text language is known. */
 function langOf(language: string | undefined): { lang?: string } {
@@ -45,8 +51,7 @@ export function Picker({
     if (skill !== (own ?? "")) onTaskSkill(skill);
   };
   const chip = (pick: SkillPick) => {
-    const shut =
-      pick.noTasks === true ? "no-tasks" : pick.status === "locked" ? "locked" : undefined;
+    const shut = pick.noTasks ?? (pick.status === "locked" ? "locked" : undefined);
     return (
       <button
         key={pick.skill}
@@ -60,7 +65,9 @@ export function Picker({
         onClick={() => choose(pick.skill)}
       >
         <span {...langOf(card.language)}>{pick.title}</span>
-        {shut === undefined ? null : <Icon value={`state-${shut}`} />}
+        {shut === undefined ? null : (
+          <Icon value={shut === "locked" ? "state-locked" : "state-no-tasks"} />
+        )}
       </button>
     );
   };
@@ -98,12 +105,12 @@ export function Picker({
             {tier.name ?? words.text("subjects.tier", { tier: n + 1 })}
           </legend>
           <div className="nt-pick-chips">{tier.skills.map(chip)}</div>
-          {tier.skills.some((pick) => pick.noTasks === true) ? (
-            <span className="nt-pick-or nt-pick-why">
+          {NO_TASKS.filter((why) => tier.skills.some((pick) => pick.noTasks === why)).map((why) => (
+            <span key={why} className="nt-pick-or nt-pick-why">
               <Icon value="state-no-tasks" />
-              {words.text("home.dots-no-tasks")}
+              {words.text(`home.dots-${why}`)}
             </span>
-          ) : null}
+          ))}
         </fieldset>
       ))}
     </>
@@ -111,11 +118,11 @@ export function Picker({
 }
 
 /**
- * Whether the skill `own` of a card, chosen before, has no tasks for the profile now: Solve has
- * nothing to ask for on it until another is chosen.
+ * Why the skill `own` of a card, chosen before, has no tasks for the profile now, none while it has:
+ * Solve has nothing to ask for on it until another is chosen.
  */
-export function ownHasNoTasks(card: ModuleCard, own: string | undefined): boolean {
-  return own !== undefined && pickOf(card.picks, own)?.noTasks === true;
+export function ownNoTasks(card: ModuleCard, own: string | undefined): NoTasks | undefined {
+  return own === undefined ? undefined : pickOf(card.picks, own)?.noTasks;
 }
 
 /** The title of the skill `own` of a card, its local ID while its title is not known; none for none. */

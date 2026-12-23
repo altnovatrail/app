@@ -18,6 +18,7 @@
 // have no legend on the card.
 import {
   GetSkillMapResponseSchema,
+  NoTasksReason,
   type SkillStateSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -48,6 +49,7 @@ const NONE: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "needs-tutor": 0,
   "no-tasks": 0,
   "not-assessed": 0,
 };
@@ -1337,7 +1339,7 @@ describe("the choice on a module's tile, by its map", () => {
       expect(squares).toHaveAccessibleName(
         "All the skills: Mastered: 1, Ready to start: 1, Needs the tutor: 1",
       );
-      const square = squares.querySelector('i[data-state="no-tasks"]') as HTMLElement;
+      const square = squares.querySelector('i[data-state="needs-tutor"]') as HTMLElement;
       const style = getComputedStyle(square);
       expect(style.backgroundColor).toBe("rgb(229, 229, 234)");
       expect(style.borderTopColor).toBe("rgb(174, 174, 178)");
@@ -1345,14 +1347,44 @@ describe("the choice on a module's tile, by its map", () => {
       // By tier: Count objects, Posts and gaps, Taking turns, as the map stands them.
       expect(
         [...squares.querySelectorAll(".nt-cell")].map((i) => i.getAttribute("data-state")),
-      ).toEqual(["mastered", "no-tasks", "ready-to-start"]);
+      ).toEqual(["mastered", "needs-tutor", "ready-to-start"]);
       await userEvent.click(square);
       const hint = await screen.findByRole("dialog", { name: "Posts and gaps, Needs the tutor" });
       expect(told(hint)).toEqual(["Posts and gaps", "Needs the tutor", WHY, null, null, null]);
       expect(hint.querySelector(".nt-hint-head .nt-cell")).toHaveAttribute(
         "data-state",
-        "no-tasks",
+        "needs-tutor",
       );
+    });
+
+    it("says there are none yet where no tutor would help, each reason under its own skills", async () => {
+      card(
+        await countedFrom([
+          { skill: "count-objects", noTasks: true, noTasksReason: NoTasksReason.NEEDS_AI },
+          { skill: "posts-and-gaps", noTasks: true, noTasksReason: NoTasksReason.NONE_FITS },
+        ]),
+      );
+      expect(skillCells()).toHaveAccessibleName(/Needs the tutor: 1, No tasks yet: 1$/);
+      const square = skillCells().querySelector('i[data-state="no-tasks"]') as HTMLElement;
+      await userEvent.click(square);
+      const hint = await screen.findByRole("dialog", { name: "Posts and gaps, No tasks yet" });
+      expect(told(hint).slice(0, 3)).toEqual([
+        "Posts and gaps",
+        "No tasks yet",
+        "No tasks here for this age yet",
+      ]);
+      await userEvent.keyboard("{Escape}");
+      const pick = await openPick();
+      const chip = pick.getByRole("button", {
+        name: "Posts and gaps, no tasks here for this age yet",
+      });
+      expect(chip).toBeDisabled();
+      const tierOf = (text: string) =>
+        pick.getAllByText(text).map((line) => line.closest("fieldset")?.textContent);
+      expect(tierOf(WHY)).toEqual([expect.stringContaining("Count objects")]);
+      expect(tierOf("No tasks here for this age yet")).toEqual([
+        expect.stringContaining("Posts and gaps"),
+      ]);
     });
 
     it("says why under the tile and shuts Solve while it is the learner's own, until another is chosen", async () => {

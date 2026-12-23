@@ -1851,6 +1851,7 @@ function counts(states: readonly number[]): SkillCounts {
     "in-progress": progress,
     "ready-to-start": ready,
     locked,
+    "needs-tutor": 0,
     "no-tasks": 0,
     "not-assessed": 0,
   };
@@ -1860,7 +1861,7 @@ const OLYMPIAD = "example/number-puzzles";
 
 /**
  * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
- * and no tasks for the profile.
+ * and no tasks for the profile while its tasks need the tutor.
  */
 const STATUS: Record<string, SkillStatus> = {
   m: "mastered",
@@ -1868,7 +1869,7 @@ const STATUS: Record<string, SkillStatus> = {
   p: "in-progress",
   s: "ready-to-start",
   l: "locked",
-  n: "no-tasks",
+  n: "needs-tutor",
 };
 
 /** The mockup's skills of olympiad maths, tier by tier, each `title:state`. */
@@ -1902,7 +1903,7 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
         skill: `${moduleId}/skill/${id}`,
         title,
         status: STATUS[state] ?? "ready-to-start",
-        ...(state === "n" ? { noTasks: true } : {}),
+        ...(state === "n" ? { noTasks: "needs-tutor" as const } : {}),
       };
     }),
   }));
@@ -1920,7 +1921,7 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
  * tasks for the profile has no pool.
  */
 function tasksOf(title: string, status: SkillStatus): TasksDone | undefined {
-  if (status === "no-tasks") return undefined;
+  if (status === "needs-tutor") return undefined;
   const n = [...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
   const all = 5 + (n % 5);
   if (status === "mastered" || status === "time-to-review") return { done: all, all };
@@ -2314,7 +2315,7 @@ function homeNoTasks() {
         i === 0
           ? {
               ...card,
-              skills: { ...counts([14, 3, 5, 12, 10]), "no-tasks": 1 },
+              skills: { ...counts([14, 3, 5, 12, 10]), "needs-tutor": 1 },
               picks: picksOf(OLYMPIAD, NO_TASKS_TIERS),
               skillDots: dotsFrom(NO_TASKS_TIERS),
               ...poolFrom(NO_TASKS_TIERS),
@@ -6302,6 +6303,12 @@ const profilePage = (lit: boolean): readonly Region[] => [
     name: "the group Hints",
     mockup: { css: ".st-col > .st-sec:nth-child(4) > .st-group" },
     app: { css: "form > section:nth-of-type(3) > .nt-set-group" },
+    differs: { what: ["y"], by: APP_WORDS },
+  },
+  {
+    name: "the group Answers",
+    mockup: { css: ".st-col > .st-sec:nth-child(5) > .st-group" },
+    app: { css: "form > section:nth-of-type(4) > .nt-set-group" },
     differs: { what: ["y"], by: APP_WORDS },
   },
 ];

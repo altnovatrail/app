@@ -23,7 +23,8 @@ export type StatementPiece =
 
 /**
  * The one answer slot of a task and the options of its answer, which stand behind "Answer options"
- * on the tracing paper; `bound` when the slot is bound `choice`, whose answer is an option alone.
+ * on the tracing paper or stand open; `bound` when an option alone is its answer: the slot is bound
+ * `choice`, or the attempt goes by a tap.
  */
 export interface AnswerOptions {
   readonly item: number;
@@ -33,18 +34,19 @@ export interface AnswerOptions {
 }
 
 /**
- * The options api gave with the attempt, on the task's one answer slot: none with fewer than two,
- * or on a task of another number of slots.
+ * The options api gave with the attempt, on the task's one answer slot, the answer by one alone when
+ * api says so, `byTap`: none with fewer than two, or on a task of another number of slots.
  */
 export function answerOptionsOf(
   task: open.Task,
   options: readonly string[],
+  byTap = false,
 ): AnswerOptions | undefined {
   const slots = task.items.flatMap((item, i) =>
     (item.answer_slots ?? []).map((slot, s) => ({
       item: i + 1,
       slot: s + 1,
-      bound: slot.binding === "choice",
+      bound: byTap || slot.binding === "choice",
     })),
   );
   const [one] = slots;

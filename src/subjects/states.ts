@@ -1,13 +1,17 @@
 // The states of a module's skills on its card: the state or mark of each skill is
 // what the function ./states of skill-map gives — the very rule its map draws by —,
-// so that the card and the map never part, and the card counts them: the six states of a skill
+// so that the card and the map never part, and the card counts them: the seven states of a skill
 // with a verdict on its bar, in the order of the mockup's legend, and the mark of the rest
 // beside it; the skills the choice of a module's task skill offers; and the tasks its tile of
 // tasks counts. No DOM.
-import type { GetSkillMapResponse } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import {
+  type GetSkillMapResponse,
+  NoTasksReason,
+  type SkillState,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { type SkillStatus, skillStates } from "@altnovatrail/skill-map/states";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import type { ModuleCard, SkillPick, SkillPicks } from "./modules.ts";
+import type { ModuleCard, NoTasks, SkillPick, SkillPicks } from "./modules.ts";
 
 export type { SkillStatus };
 
@@ -18,11 +22,17 @@ export const STATES = [
   "in-progress",
   "ready-to-start",
   "locked",
+  "needs-tutor",
   "no-tasks",
 ] as const satisfies readonly SkillStatus[];
 
 /** The mark of a skill not assessed, after the states in the legend. */
 export const MARKS = ["not-assessed"] as const satisfies readonly SkillStatus[];
+
+/** Whether a skill of the state has no task for the profile. */
+export function isNoTasks(status: SkillStatus): status is NoTasks {
+  return status === "needs-tutor" || status === "no-tasks";
+}
 
 /** How many of a module's skills have each state or mark. */
 export type SkillCounts = Readonly<Record<SkillStatus, number>>;
@@ -199,45 +209,60 @@ export function judged(counts: SkillCounts): number {
 const SUGGESTED: readonly SkillStatus[] = ["time-to-review", "in-progress", "ready-to-start"];
 
 /**
- * The skills of the graph with a verdict the deployment can give the profile no task of, by the first
- * record of each in the answer of GetSkillMap, as skill-map reads it. One mastered keeps its state,
- * so the statuses alone do not tell it, yet it is not to be chosen either.
+ * Why the deployment can give the profile no task of a skill, the reason api names read as skill-map
+ * reads it: an answer without one is of an api that knew the tutor's alone, and one this build does
+ * not know promises no tutor.
+ */
+export function whyNoTasks(reason: NoTasksReason): NoTasks {
+  return reason === NoTasksReason.UNSPECIFIED || reason === NoTasksReason.NEEDS_AI
+    ? "needs-tutor"
+    : "no-tasks";
+}
+
+/**
+ * The skills of the graph with a verdict the deployment can give the profile no task of, and why, by
+ * the first record of each in the answer of GetSkillMap, as skill-map reads it. One mastered keeps
+ * its state, so the statuses alone do not tell it, yet it is not to be chosen either.
  */
 export function noTasksOf(
   graph: open.SkillGraph,
   skillMap: GetSkillMapResponse,
-): ReadonlySet<string> {
-  const first = new Map<string, boolean>();
+): ReadonlyMap<string, NoTasks> {
+  const first = new Map<string, SkillState>();
   for (const record of skillMap.skills) {
-    if (!first.has(record.skill)) first.set(record.skill, record.noTasks);
+    if (!first.has(record.skill)) first.set(record.skill, record);
   }
-  return new Set(
+  return new Map(
     [...first]
-      .filter(([id, noTasks]) => noTasks && graph.skills[id]?.assessability === "verdict")
-      .map(([id]) => id),
+      .filter(([id, record]) => record.noTasks && graph.skills[id]?.assessability === "verdict")
+      .map(([id, record]) => [id, whyNoTasks(record.noTasksReason)]),
   );
 }
 
 /**
  * The skills of a module for the choice of its task skill, by its skill graph, the skills'
- * statuses, the tiers of the graph and the skills with no tasks for the profile: three suggested,
- * none of them without tasks, and every skill by its tier, a skill with no tier after them.
+ * statuses, the tiers of the graph and the skills with no tasks for the profile, each with why:
+ * three suggested, none of them without tasks, and every skill by its tier, a skill with no tier
+ * after them.
  */
 export function picksOf(
   moduleId: string,
   graph: open.SkillGraph,
   statuses: ReadonlyMap<string, SkillStatus>,
   tiers: Readonly<Record<string, number>>,
-  noTasks: ReadonlySet<string> = new Set(),
+  noTasks: ReadonlyMap<string, NoTasks> = new Map(),
 ): SkillPicks {
   const ids = [...statuses.keys()];
   // The full ID, as skill-map's fullSkillId joins it.
-  const pick = (id: string): SkillPick => ({
-    skill: `${moduleId}/skill/${id}`,
-    title: graph.skills[id]?.title ?? id,
-    status: statuses.get(id) as SkillStatus,
-    ...(noTasks.has(id) ? { noTasks: true } : {}),
-  });
+  const pick = (id: string): SkillPick => {
+    const why = noTasks.get(id);
+    return {
+      skill: `${moduleId}/skill/${id}`,
+      title: graph.skills[id]?.title ?? id,
+      status: statuses.get(id) as SkillStatus,
+      ...(why === undefined ? {} : { noTasks: why }),
+    };
+  };
   const suggested = SUGGESTED.flatMap((state) =>
     ids.filter((id) => statuses.get(id) === state && !noTasks.has(id)),
   )

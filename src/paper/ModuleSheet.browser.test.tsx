@@ -2,7 +2,8 @@
 // canvas element itself: its text and picture drawn as the statement, the options api gave on the
 // tracing paper, a tap of one sent at once as the answer with no work and what it came to drawn on
 // it, the options as the attempt left them, the line of an own key's limit on a Check not checked,
-// Check on a slot bound choice, "You chose" and Try again, Correct and Next task by the engine,
+// Check on a slot bound choice, "You chose" and Try again, the options open at once where a tap is
+// the answer or the profile answers so, and the hints there with no AI, Correct and Next task by the engine,
 // Check after Correct on a written answer, the pill of the task skill, the
 // module's own hint, the panel's question field, and grown-up mode on its attempt; under "Show
 // where" the rung's words asked at once with the strokes, an option tapped's too, the line marker
@@ -35,6 +36,7 @@ import {
 import {
   type BeginAttemptRequest,
   type ChooseNextRequest,
+  type GetOpenAttemptRequest,
   LearningService,
   type OpenAttemptSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
@@ -60,6 +62,8 @@ import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
 import { type AttemptOrigin, originOf } from "../next/origin.ts";
+import { noKeyHolder } from "../ownkey/holder.ts";
+import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
@@ -170,6 +174,14 @@ interface Setup {
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
   readonly questionsOnly?: true;
+  /** How the task's answer goes, as api says with the attempt. */
+  readonly goes?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
+  /** The same of the attempt begun anew on the sheet. */
+  readonly goesAnew?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
+  /** An adult turned on "Answer by a tap" of the profile. */
+  readonly answersByTap?: true;
+  /** The provider of the key the tab holds. */
+  readonly ownKey?: string;
   /** The words of a rung come with the line marker at this box of the crop of the strokes sent. */
   readonly marker?: readonly [number, number, number, number];
 }
@@ -204,6 +216,7 @@ async function renderSheet(setup: Setup = {}) {
   }
   const submitted: SubmitWorkRequest[] = [];
   const begun: BeginAttemptRequest[] = [];
+  const opened: GetOpenAttemptRequest[] = [];
   const chosen: ChooseNextRequest[] = [];
   const rungs: GetRungWordsRequest[] = [];
   const corrects: GetCorrectAnswerWordsRequest[] = [];
@@ -239,6 +252,7 @@ async function renderSheet(setup: Setup = {}) {
       getOpenAttempt: (request) => ({
         attempt: {
           start: {
+            ...(opened.push(request) > 0 ? setup.goes : {}),
             attemptId: request.attemptId,
             task: {
               json: encode(task),
@@ -256,7 +270,9 @@ async function renderSheet(setup: Setup = {}) {
       beginAttempt(request) {
         begun.push(request);
         if (refused("begin")) throw new ConnectError("a refusal", Code.InvalidArgument);
-        return { attempt: { attemptId: `a${begun.length + 1}`, packageDigest: D1 } };
+        return {
+          attempt: { attemptId: `a${begun.length + 1}`, packageDigest: D1, ...setup.goesAnew },
+        };
       },
       chooseNext(request) {
         chosen.push(request);
@@ -316,6 +332,14 @@ async function renderSheet(setup: Setup = {}) {
       raiseRung(request) {
         raises.push(request);
         if (request.rung >= 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        // With no words of a model: the simpler case at once, the last rung.
+        if (setup.goes?.wordsNotAdmitted) {
+          return {
+            rung: 3,
+            words: "Try a simpler one first: which month comes after January?",
+            outcome: { cause: Cause.NOT_ADMITTED },
+          };
+        }
         return {
           rung: request.rung + 1,
           words: `Hint ${request.rung + 1}: count on from November.`,
@@ -398,8 +422,16 @@ async function renderSheet(setup: Setup = {}) {
     />
   );
   const learner = {
-    learner: { profileId: "p1", hintMode: HintMode.QUESTIONS_ONLY },
+    learner: {
+      profileId: "p1",
+      hintMode: setup.questionsOnly ? HintMode.QUESTIONS_ONLY : HintMode.SHOW_WHERE,
+      answerByTap: setup.answersByTap === true,
+    },
   } as unknown as Learner;
+  const holder = noKeyHolder();
+  if (setup.ownKey !== undefined) {
+    vi.spyOn(holder, "routeFields").mockReturnValue({ ownKeyProvider: setup.ownKey });
+  }
   const opening = () => (
     <TaskOpeningProvider>
       {setup.undrawn ? <Pressed /> : null}
@@ -410,11 +442,13 @@ async function renderSheet(setup: Setup = {}) {
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          {setup.questionsOnly ? (
-            <LearnerProvider value={learner}>{opening()}</LearnerProvider>
-          ) : (
-            opening()
-          )}
+          <KeyHolderProvider holder={holder}>
+            {setup.questionsOnly || setup.answersByTap ? (
+              <LearnerProvider value={learner}>{opening()}</LearnerProvider>
+            ) : (
+              opening()
+            )}
+          </KeyHolderProvider>
         </PackagesProvider>
       </ApiProvider>,
       language,
@@ -436,6 +470,7 @@ async function renderSheet(setup: Setup = {}) {
   return {
     device,
     submitted,
+    opened,
     begun,
     chosen,
     rungs,
@@ -958,6 +993,118 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(screen.queryByText("Not yet")).toBeNull();
   expect(sheet().chosen).toBe(0);
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
+});
+
+const COUNTS = ["12", "9", "10", "13", "11"];
+
+it("opens the options at once on a task answered by a tap, and Check asks for one of them", async () => {
+  const { submitted, opened } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { byTap: true },
+    ownKey: "anthropic",
+  });
+  // api says how the answer goes by the way the profile's work would go: the key held here.
+  expect(opened[0]?.ownKeyProvider).toBe("anthropic");
+  expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true });
+  // A draft on the sheet is no answer.
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  const line = await screen.findByText("Tap one of the answers on the task.");
+  expect(
+    within(line.parentElement as HTMLElement).getByText("Choose an answer first"),
+  ).toBeVisible();
+  expect(submitted).toHaveLength(0);
+  tap(1);
+  await expect.poll(() => submitted.length).toBe(1);
+  expect(submitted[0]?.work).toBeUndefined();
+  expect(submitted[0]?.tappedChoices[0]?.value).toBe("9");
+});
+
+it("opens the options of a choice at once for a profile that answers by a tap, api saying nothing of it", async () => {
+  const { opened } = await renderSheet({ answersByTap: true });
+  expect(opened[0]?.ownKeyProvider).toBe("");
+  expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true });
+});
+
+it("keeps the options behind their button for anyone else, and a task without them has none to open", async () => {
+  await renderSheet({ task: COUNT, options: COUNTS });
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+  cleanup();
+  await renderSheet({ task: COUNT, options: [], answersByTap: true });
+  expect(sheet().paper?.options).toBeUndefined();
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+});
+
+it("gives the simpler case on More hint where no model may word a hint, sends no strokes and offers no other words", async () => {
+  const { rungs, raises } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { byTap: true, wordsNotAdmitted: true },
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  // The strokes are for a model to read: none goes, and nobody looks for the place of the mistake.
+  expect(rungs[0]?.work).toBeUndefined();
+  expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(panel().queryByRole("button", { name: "Explain differently" })).toBeNull();
+  await userEvent.click(panel().getByRole("button", { name: "More hint" }));
+  expect(
+    await panel().findByText("Try a simpler one first: which month comes after January?"),
+  ).toBeVisible();
+  expect(raises.map((each) => [each.rung, each.work])).toEqual([[1, undefined]]);
+  // It is the last rung, and it is no failure: nothing says the tutor is not available.
+  expect(panel().queryByRole("button", { name: "More hint" })).toBeNull();
+  expect(panel().queryByText(/not available|isn't available|unavailable/i)).toBeNull();
+});
+
+it("sends no strokes with the words of a hint where a model may read the work but word none", async () => {
+  const { submitted, rungs, raises } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { wordsNotAdmitted: true },
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(submitted[0]?.work?.surface.case).toBe("sheet");
+  expect(rungs[0]?.work).toBeUndefined();
+  expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await userEvent.click(await panel().findByRole("button", { name: "More hint" }));
+  await expect.poll(() => raises.length).toBe(1);
+  expect(raises[0]?.work).toBeUndefined();
+});
+
+it("takes how the answer goes anew from the attempt a Check begins anew, which keeps its strokes then", async () => {
+  const { begun, submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12", "December", "10"],
+    goesAnew: { byTap: true, wordsNotAdmitted: true },
+  });
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("Tap one of the answers on the task.")).toBeVisible();
+  expect(begun).toHaveLength(1);
+  expect(sheet().paper?.optionsOpen).toBe(true);
+  // The option tapped before, and nothing of the Check.
+  expect(submitted).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(2);
+  expect(submitted[1]?.attemptId).toBe("a2");
+  expect(submitted[1]?.work).toBeUndefined();
 });
 
 /** Where the sheet's tracing paper may reach down to, client pixels: above the card's room. */

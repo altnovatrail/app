@@ -78,11 +78,20 @@ export interface SkillPick {
   /** Its state by the rule of skill-map's map: a locked one is not to be chosen. */
   readonly status: SkillStatus;
   /**
-   * The deployment can give the profile none of its tasks: it is not to be chosen, mastered or
-   * not; its status is "no-tasks" unless it is mastered.
+   * Why the deployment can give the profile none of its tasks: it is not to be chosen, mastered or
+   * not, and unless it is mastered this is its status too.
    */
-  readonly noTasks?: true;
+  readonly noTasks?: NoTasks;
 }
+
+/**
+ * Why a skill has no task for the profile: its tasks need the tutor, not open for the profile, or
+ * it has none for this age, tutor or not.
+ */
+export type NoTasks = Extract<SkillStatus, "needs-tutor" | "no-tasks">;
+
+/** The two in the order a legend and the choice of a skill name them. */
+export const NO_TASKS: readonly NoTasks[] = ["needs-tutor", "no-tasks"];
 
 /**
  * The skills of a module for the choice of its task skill: those the tutor suggests, the first

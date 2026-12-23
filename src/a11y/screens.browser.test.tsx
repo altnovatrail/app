@@ -176,6 +176,7 @@ const COURSE_CARDS: ModuleCard[] = [
       "in-progress": 2,
       "ready-to-start": 1,
       locked: 4,
+      "needs-tutor": 0,
       "no-tasks": 0,
       "not-assessed": 0,
     },
@@ -264,7 +265,7 @@ function report() {
 }
 
 /** Presses the button with the words of a key, in whichever language of the test the screen is. */
-async function press(key: "report.button" | "report.send"): Promise<void> {
+async function press(key: "report.button" | "report.send" | "task.check"): Promise<void> {
   // None found is a failure, not a skip.
   const names = [WORDS.en, WORDS.ru, wordsOf(PSEUDO, "en")].map((each) => each.text(key));
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
@@ -594,6 +595,7 @@ const NO_SKILLS: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "needs-tutor": 0,
   "no-tasks": 0,
   "not-assessed": 0,
 };
@@ -644,6 +646,12 @@ const PICKS = {
           title: "Towers",
           status: "locked" as const,
         },
+        ...(["needs-tutor", "no-tasks"] as const).map((why) => ({
+          skill: `example/number-puzzles/skill/${why}`,
+          title: `A skill with none: ${why}`,
+          status: why,
+          noTasks: why,
+        })),
       ],
     },
   ],
@@ -1168,6 +1176,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "in-progress": 6,
                     "ready-to-start": 9,
                     locked: 13,
+                    "needs-tutor": 0,
                     "no-tasks": 0,
                     "not-assessed": 1,
                   },
@@ -1194,6 +1203,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "in-progress": 1,
                     "ready-to-start": 1,
                     locked: 4,
+                    "needs-tutor": 0,
                     "no-tasks": 0,
                     "not-assessed": 0,
                   },
@@ -1394,6 +1404,27 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         wrongAnswers: 1,
         verdict: { kind: "not-yet", read: "4", parts: [{ verdict: "not-yet" }], chose: true },
       }),
+  ],
+  [
+    "the sheet of a task of a module answered by a tap, Check pressed with none",
+    () =>
+      moduleSheet(
+        {},
+        {
+          options: { item: 1, slot: 1, options: ["4", "5"], bound: true },
+          optionsOpen: true,
+          wordless: true,
+        },
+      ),
+    async () => {
+      await press("task.check");
+      const lines = [WORDS.en, WORDS.ru, wordsOf(PSEUDO, "en")].map((each) =>
+        each.text("paper.choose-first-open"),
+      );
+      await vi.waitFor(() =>
+        expect(lines).toContain(document.querySelector(".nt-card-line")?.textContent),
+      );
+    },
   ],
   [
     "the sheet of a task of a module solved, with Next task",

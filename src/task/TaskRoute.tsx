@@ -112,6 +112,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
   const { words } = useLanguage();
   const works = useWorks(profileId);
   const widgets = useWidgets();
+  const holder = useKeyHolder();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -157,7 +158,12 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
 
     async function load(): Promise<Opened> {
       const answer: OpenAttempt | undefined = (
-        await api.learning.getOpenAttempt({ profileId, attemptId, screenLanguage: views.language })
+        await api.learning.getOpenAttempt({
+          profileId,
+          attemptId,
+          screenLanguage: views.language,
+          ...holder.routeFields(profileId),
+        })
       ).attempt;
       const start = answer?.start;
       if (answer === undefined || start?.task === undefined) {
@@ -203,6 +209,8 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         statementWidth: width,
         ...(origin === undefined ? {} : { origin }),
         options: start.answerOptions,
+        byTap: start.byTap,
+        wordless: start.wordsNotAdmitted,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
         ...(last === undefined ? {} : { lastAnswer: last }),
@@ -233,7 +241,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         active: widgetTakesPointers(task),
       };
     }
-  }, [api, views, files, device, profileId, attemptId, attempt, widgets]);
+  }, [api, views, files, device, profileId, attemptId, attempt, widgets, holder]);
 
   const again = useAgain(
     profileId,

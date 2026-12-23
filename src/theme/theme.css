@@ -3509,7 +3509,7 @@ span.nt-lessons-row {
   background: transparent;
 }
 /* A skill with no tasks for the profile: grey as a locked one, told from it by a ring. */
-.nt-dots i[data-state="no-tasks"] {
+.nt-dots i:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
   background: #e5e5ea;
   box-shadow: inset 0 0 0 1.5px #aeaeb2;
 }
@@ -3518,7 +3518,7 @@ span.nt-lessons-row {
     border: 1px solid CanvasText;
   }
   /* The ring is a shadow, which forced colours drop. */
-  .nt-dots i[data-state="no-tasks"] {
+  .nt-dots i:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
     outline: 1px solid CanvasText;
     outline-offset: 1px;
   }
@@ -3563,7 +3563,7 @@ span.nt-lessons-row {
   background: #b9d7ff;
   color: #0a4fa8;
 }
-.nt-cell[data-state="no-tasks"] {
+.nt-cell:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
   border: 1.5px solid #aeaeb2;
 }
 .nt-cell[data-state="not-assessed"] {

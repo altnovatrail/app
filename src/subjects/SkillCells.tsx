@@ -15,6 +15,11 @@ const LOCK = "M4 5.6h4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6.6a1 1 0
 
 /** Each state's icon in a 12 × 12 box, the cognitive map's: its stroke, its part filled, its width. */
 const TICK = { d: "M3 6.3l2 2 4-4.6", width: 1.6 };
+/** The hourglass of a skill with no tasks for the profile, whatever the reason. */
+const WAITING = {
+  d: "M3.25 1.75h5.5M3.25 10.25h5.5M4 1.75v1.5a2 2 0 0 0 4 0v-1.5M4 10.25v-1.5a2 2 0 0 1 4 0v1.5",
+  width: 1.3,
+};
 const ICONS: Partial<Record<SkillStatus | "solved", { d: string; fill?: string; width: number }>> =
   {
     mastered: TICK,
@@ -27,10 +32,8 @@ const ICONS: Partial<Record<SkillStatus | "solved", { d: string; fill?: string; 
     },
     "ready-to-start": { d: `${LOCK}M4.5 5.6V4.1a1.5 1.5 0 0 1 2.9-.6`, width: 1.3 },
     locked: { d: `${LOCK}M4.5 5.6V4.1a1.5 1.5 0 0 1 3 0v1.5`, width: 1.3 },
-    "no-tasks": {
-      d: "M3.25 1.75h5.5M3.25 10.25h5.5M4 1.75v1.5a2 2 0 0 0 4 0v-1.5M4 10.25v-1.5a2 2 0 0 1 4 0v1.5",
-      width: 1.3,
-    },
+    "needs-tutor": WAITING,
+    "no-tasks": WAITING,
   };
 
 /** The icons of a lesson's square, by its state: passed, begun and not begun. */

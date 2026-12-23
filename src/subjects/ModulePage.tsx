@@ -26,7 +26,7 @@ import { ModuleTile } from "./ModuleTile.tsx";
 import { type ModulePageView, pageOf, TECHNIQUES_SHOWN } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
 import { PageFrame } from "./PageFrame.tsx";
-import { ownHasNoTasks } from "./SkillPick.tsx";
+import { ownNoTasks } from "./SkillPick.tsx";
 import type { PageRead } from "./useModulePage.ts";
 
 export interface ModulePageProps {
@@ -281,7 +281,7 @@ function PageBody({
   const shutId = useId();
   const { card, own, grade, pending = false } = props;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Continue.
-  const shut = own && ownHasNoTasks(card, card.sheet === true ? undefined : card.taskSkill);
+  const shut = own ? ownNoTasks(card, card.sheet === true ? undefined : card.taskSkill) : undefined;
   // Connect on the page gives way to Continue, which takes the focus Connect had.
   const go = useRef<HTMLButtonElement>(null);
   const was = useRef(own);
@@ -326,8 +326,8 @@ function PageBody({
                   ref={go}
                   type="button"
                   className="nt-mp-go"
-                  disabled={shut}
-                  {...(shut ? { "aria-describedby": shutId } : {})}
+                  disabled={shut !== undefined}
+                  {...(shut === undefined ? {} : { "aria-describedby": shutId })}
                   onClick={props.onContinue}
                 >
                   {words.text("module.continue")}
@@ -353,11 +353,11 @@ function PageBody({
             )}
             {view.progress === undefined ? null : <p className="nt-mp-progress">{view.progress}</p>}
           </div>
-          {shut ? (
+          {shut === undefined ? null : (
             <p id={shutId} className="nt-hint">
-              {words.text("home.dots-no-tasks")}
+              {words.text(`home.dots-${shut}`)}
             </p>
-          ) : null}
+          )}
           {props.failure === undefined ? null : (
             <p role="alert" className="nt-error">
               {failureText(props.failure, words)}

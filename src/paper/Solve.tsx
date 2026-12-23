@@ -47,14 +47,14 @@
 // picture the module's text drawn, which needs no Recognise, and with no "Add": its page is the
 // module's tasks. A task the engine gave, `module`, is one task with no counter: the pill of its
 // task skill in the counter's place, the options of its answer behind "Answer options" on the
-// tracing paper, a tap of one its answer at once, judged by the key with no work and no AI — so no
-// card of reading while it goes, the option shown chosen — and what it came to drawn on the option;
-// a Check of its strokes alone — "Choose an answer first" on a slot bound `choice`, whose answer is
-// an option alone —; the first wrong option tapped leaves the options api left for the last answer,
-// blue, and a wrong last answer uses the answers up, with Next task on its calm card; no ticks, the line marker laid from the crop of the strokes on the sheet, and
-// Next task, once it is solved, the engine's; its
-// unseen heading has the goal it leads to after "Task of the module", and its Back leads
-// to the cognitive map where the map began it.
+// tracing paper, or open at once where a tap is the answer, a tap of one its answer at once, judged
+// by the key with no work and no AI — so no card of reading while it goes, the option shown chosen
+// — and what it came to drawn on the option; a Check of its strokes alone — "Choose an answer
+// first" where an option alone is the answer —; the first wrong option tapped leaves the options
+// api left for the last answer, blue, and a wrong last answer uses the answers up, with Next task
+// on its calm card; no ticks, the line marker laid from the crop of the strokes on the sheet, and
+// Next task, once it is solved, the engine's; its unseen heading has the goal it leads to after
+// "Task of the module", and its Back leads to the cognitive map where the map began it.
 import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type Next,
@@ -192,6 +192,7 @@ function paperOf(
   source: PaperSource,
   options?: readonly string[],
   goal?: string,
+  open = false,
 ): PaperTask {
   // The sign over the task and the options are part of the key: the same crop under other words,
   // or with the options a last answer left, is another paper.
@@ -200,7 +201,7 @@ function paperOf(
     byGoal = new Map();
     papers.set(crop, byGoal);
   }
-  const key = source === "module" ? JSON.stringify([goal ?? "", options ?? []]) : "";
+  const key = source === "module" ? JSON.stringify([goal ?? "", options ?? [], open]) : "";
   let paper = byGoal.get(key);
   if (paper === undefined) {
     paper = Object.freeze(
@@ -208,7 +209,7 @@ function paperOf(
         ? {
             statement: crop,
             source,
-            ...(options === undefined ? {} : { options }),
+            ...(options === undefined ? {} : { options, ...(open ? { optionsOpen: true } : {}) }),
             ...(goal === undefined || goal.trim() === "" ? {} : { goal }),
           }
         : { statement: crop },
@@ -278,6 +279,15 @@ export interface ModuleSide {
   readonly task: open.Task;
   /** The options of its answer, behind "Answer options" on the tracing paper: a tap answers. */
   readonly options?: AnswerOptions;
+  /** The options stand open as the task comes, with no button before them. */
+  readonly optionsOpen?: boolean;
+  /** Whether the attempt as it is now takes no work: one a Check began anew may, alone. */
+  readonly tapAlone?: () => boolean;
+  /**
+   * No model may word a hint on it for the profile: no "Explain differently", no work sent for the
+   * words of a rung, and "More hint" gives the simpler case with no AI.
+   */
+  readonly wordless?: boolean;
   /** Its answer is written: a slot not bound `choice`, which Check reads from its strokes. */
   readonly writes: boolean;
   /**
@@ -329,6 +339,8 @@ export interface ModuleSide {
 const MISSING = {
   write: { title: "paper.write-first", line: "paper.write-first-line" },
   choose: { title: "paper.choose-first", line: "paper.choose-first-line" },
+  // The options stand open: there is no button of a list to name.
+  pick: { title: "paper.choose-first", line: "paper.choose-first-open" },
 } as const satisfies Record<string, { readonly title: Key; readonly line: Key }>;
 
 /** Causes of a refusal of "Explain differently" that say its right on this rung is spent or none. */
@@ -1358,11 +1370,11 @@ export function Solve({
       }));
   };
 
-  // What Check finds missing: a stroke, or on a slot bound `choice` an option tapped, which is
-  // its answer alone. A module's Check stays open all the same, as the mockup draws it, and says so
-  // on its press.
-  const lacking: "write" | "choose" | undefined =
-    shown?.bound === true ? "choose" : written ? undefined : "write";
+  // What Check finds missing: a stroke, or an option tapped where an option alone is the answer.
+  // A module's Check stays open all the same, as the mockup draws it, and says so on its press.
+  const choosing = module?.optionsOpen === true ? "pick" : "choose";
+  const lacking: keyof typeof MISSING | undefined =
+    shown?.bound === true ? choosing : written ? undefined : "write";
 
   // An option tapped is the answer at once: a submission of it alone, as Check's.
   const onOptionTap = (event: OptionTapEvent) => {
@@ -1436,9 +1448,10 @@ export function Solve({
     void (async () => {
       try {
         // An option tapped goes alone; a module's Check sends its strokes alone. Under "Show where"
-        // the strokes beside an option tapped are taken as the tap is, for the words of its rung.
+        // the strokes beside an option tapped are taken as the tap is, for the words of its rung,
+        // while a model may word them.
         const beside =
-          tap !== undefined && module !== undefined && showWhere
+          tap !== undefined && module !== undefined && showWhere && module.wordless !== true
             ? sheet.exportWork().catch(() => null)
             : undefined;
         const work = tap === undefined ? await sheet.exportWork() : null;
@@ -1462,7 +1475,9 @@ export function Solve({
             : sheetWork === undefined
               ? holder.routeFields(profileId)
               : { work: sheetWork, ...ai };
-        const { answer, key, now } = await inAttempt(async (now) => {
+        const got = await inAttempt(async (now) => {
+          // Begun anew by this Check, the attempt may take a tap alone: the strokes stay here.
+          if (sheetWork !== undefined && module?.tapAlone?.() === true) return undefined;
           // The option by its words: on the last answer another option stands at the same place.
           const of = JSON.stringify([now, length, tracing, tap, option]);
           if (sent.current?.of !== of) sent.current = { of, key: idempotencyKey() };
@@ -1496,6 +1511,11 @@ export function Solve({
           );
           return { answer, key, now };
         });
+        if (got === undefined) {
+          setMissing("pick");
+          return;
+        }
+        const { answer, key, now } = got;
         const read = outcomeOf(answer.outcome);
         if (module === undefined || sheetWork !== undefined)
           holder.noteOutcome(profileId, read, ai);
@@ -1555,9 +1575,13 @@ export function Solve({
           (module === undefined || answer.wrongAnswers > wrongBefore);
         // The work the words of a rung read again, and the work their line marker stands on.
         const strokes = beside === undefined ? null : await beside;
-        const wordsWork = sheetWork ?? (await sheetWorkOf(strokes));
+        // Where no model may word a hint, none reads the strokes: they stay here.
+        const wordless = module?.wordless === true;
+        const wordsWork = wordless ? undefined : (sheetWork ?? (await sheetWorkOf(strokes)));
         const asked = wordsWork === undefined ? {} : { work: wordsWork };
-        const markerWork = markerWorkOf(strokes ?? work, module !== undefined);
+        const markerWork = wordless
+          ? undefined
+          : markerWorkOf(strokes ?? work, module !== undefined);
         lastWork.current = {
           attemptId: now,
           length,
@@ -1597,7 +1621,7 @@ export function Solve({
             key: idempotencyKey(),
             correct: true as const,
             // An option tapped sends no work for the words after it.
-            ...(sheetWork === undefined ? {} : { work: sheetWork }),
+            ...(sheetWork === undefined || wordless ? {} : { work: sheetWork }),
           };
           if (isOpen.current) correctWords(ask);
           else unasked.current = ask;
@@ -1738,7 +1762,8 @@ export function Solve({
       : undefined;
   const ladder = Math.max(lastRung ?? LAST_RUNG, rungShown ?? 0);
   const onMore = rungShown !== undefined && rungShown < ladder ? more : undefined;
-  const onExplain = rungShown !== undefined && !explained ? explain : undefined;
+  const onExplain =
+    rungShown !== undefined && !explained && module?.wordless !== true ? explain : undefined;
   // The canvas's style: the letters of a module's options, and the marker darker while its
   // pop-over is open.
   const style =
@@ -1811,7 +1836,13 @@ export function Solve({
             ref={element}
             lang={language}
             {...(narrow && open ? { "tools-hidden": "" } : {})}
-            paper={paperOf(task.crop, from, shown?.options, module?.goalSign)}
+            paper={paperOf(
+              task.crop,
+              from,
+              shown?.options,
+              module?.goalSign,
+              module?.optionsOpen === true && shown !== undefined,
+            )}
             {...(style === undefined ? {} : { style })}
             {...(shown === undefined
               ? {}
@@ -1980,7 +2011,7 @@ export function Solve({
             key={taskId}
             sheet={element}
             row={row}
-            cards={optionCards(module.options, words, module.nextCaption ?? "next.task")}
+            cards={optionCards(module.options, words, module.nextCaption ?? "next.task", choosing)}
           />
         )}
       </div>
@@ -2111,16 +2142,17 @@ function withoutVerdict(task: BegunTask): BegunTask {
 /**
  * The cards that may stand above the row of a task with options, whose room the tracing paper
  * keeps clear of: "You chose" each option, with Hint and Try again; "Answer removed" with each
- * option struck out, the first wrong tap's; the answers used up, with Next task; and on a slot
- * bound `choice`,
- * whose Check asks for an option, "Choose an answer first"; on another, whose Check reads the
- * strokes, a reading gone on to later models with its track, "Read:" each option, no answer or
- * several, and "Write your solution first". A card of an outcome's words is not among them.
+ * option struck out, the first wrong tap's; the answers used up, with Next task; and where an
+ * option alone is the answer, whose Check asks for one, "Choose an answer first" with the line of `choosing`;
+ * on another task, whose Check reads the strokes, a reading gone on to later models with its track,
+ * "Read:" each option, no answer or several, and "Write your solution first". A card of an outcome's
+ * words is not among them.
  */
 function optionCards(
   options: { readonly options: readonly string[]; readonly bound: boolean },
   words: Words,
   next: "next.task" | "lesson.next",
+  choosing: "pick" | "choose",
 ): RoomCard[] {
   const hint = { word: words.text("task.hint"), link: true };
   const again = [hint, { word: words.text("task.try-again") }];
@@ -2155,7 +2187,7 @@ function optionCards(
     line: words.text(MISSING[kind].line),
     buttons: ok,
   });
-  if (options.bound) return [...said("paper.chose"), ...lastTry, missing("choose")];
+  if (options.bound) return [...said("paper.chose"), ...lastTry, missing(choosing)];
   return [
     ...said("paper.chose"),
     ...lastTry,

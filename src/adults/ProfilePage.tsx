@@ -1,6 +1,6 @@
 // A profile's page in Settings, the section for adults: what an adult sets of the profile — its
-// avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode
-// and its voicing — in one form of grouped lists, saved by
+// avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode,
+// whether it answers by a tap, and its voicing — in one form of grouped lists, saved by
 // Save in the page's bar with `UpdateProfile` and only the fields that changed. A choice — a
 // tick, a switch, a segment, a value in its pop-over, the avatar in its own — changes nothing
 // until Save (WCAG 3.2.2), which waits for a change and says Saved once it has gone. What
@@ -93,6 +93,7 @@ export function ProfilePage({
     voicing: edits.voicing ?? saved.voicing,
     speed: edits.speed ?? saved.speed,
     hintMode: edits.hintMode ?? saved.hintMode,
+    answerByTap: edits.answerByTap ?? saved.answerByTap,
     language: edits.language ?? saved.language,
   };
 
@@ -275,6 +276,23 @@ export function ProfilePage({
               onChange={() => edit({ hintMode: HintMode.SHOW_WHERE })}
             />
           </fieldset>
+        </Group>
+        <Group
+          title={words.text("answers.title")}
+          note={
+            <p id={`${id}-answers-hint`}>
+              {words.text(profile.owner ? "answers.tap-own" : "answers.tap-line", {
+                pseudonym: profile.pseudonym,
+              })}
+            </p>
+          }
+        >
+          <SwitchRow
+            label={words.text("answers.tap")}
+            checked={form.answerByTap}
+            describedBy={`${id}-answers-hint`}
+            onChange={(answerByTap) => edit({ answerByTap })}
+          />
         </Group>
         <Group
           title={words.text("adults.voicing")}

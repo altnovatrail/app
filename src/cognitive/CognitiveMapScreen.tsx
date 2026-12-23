@@ -73,7 +73,7 @@ import { useEngine } from "../next/useEngine.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { Cell } from "../subjects/SkillCells.tsx";
-import { MARKS, STATES } from "../subjects/states.ts";
+import { isNoTasks, MARKS, type SkillStatus, STATES, whyNoTasks } from "../subjects/states.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
 import {
   AbilityProfile,
@@ -289,9 +289,9 @@ function ProfileLegend({ many }: { readonly many: boolean }) {
 }
 
 /**
- * "?" and the legend it opens. On Skills, the profile's. Elsewhere the skills' states, a skill that
- * needs the tutor and one not assessed only where the map has one, then the mark of an area in the
- * goal.
+ * "?" and the legend it opens. On Skills, the profile's. Elsewhere the skills' states, a skill with
+ * no tasks, by each reason, and one not assessed only where the map has one, then the mark of an
+ * area in the goal.
  */
 function Legend({
   skills,
@@ -301,14 +301,14 @@ function Legend({
 }: {
   readonly skills: boolean;
   readonly many: boolean;
-  readonly noTasks: boolean;
+  readonly noTasks: ReadonlySet<SkillStatus>;
   readonly notAssessed: boolean;
 }) {
   const { words } = useLanguage();
   const name = words.text("cognitive.legend");
   const open = words.text("cognitive.legend-open");
   const states = [
-    ...STATES.filter((status) => status !== "no-tasks" || noTasks),
+    ...STATES.filter((status) => !isNoTasks(status) || noTasks.has(status)),
     ...MARKS.filter((status) => status !== "not-assessed" || notAssessed),
   ];
   return (
@@ -333,8 +333,8 @@ function Legend({
                 </span>
                 <span>
                   {words.text(`skill-state.${status}`)}
-                  {status === "no-tasks" ? (
-                    <span className="nt-cog-legend-sub">{words.text("home.dots-no-tasks")}</span>
+                  {isNoTasks(status) ? (
+                    <span className="nt-cog-legend-sub">{words.text(`home.dots-${status}`)}</span>
                   ) : null}
                 </span>
               </li>
@@ -414,9 +414,15 @@ function nextRow(
   };
 }
 
-/** Whether the map has a skill whose tasks the profile is given none of. */
-function anyNoTasks(read: CognitiveMap): boolean {
-  return read.map.modules.some((module) => module.skills.some((skill) => skill.noTasks));
+/** Why skills of the map have no task for the profile: each reason some skill has. */
+function noTasksIn(read: CognitiveMap): ReadonlySet<SkillStatus> {
+  return new Set(
+    read.map.modules.flatMap((module) =>
+      module.skills
+        .filter((skill) => skill.noTasks)
+        .map((skill) => whyNoTasks(skill.noTasksReason)),
+    ),
+  );
 }
 
 export interface CognitiveMapScreenProps {
@@ -726,7 +732,10 @@ export function CognitiveMapScreen({
   const some = shown === undefined || shown.modules.length > 0;
   // The tabs control the panel, and stand only beside it: not over an empty map nor a failure.
   const panelShown = some && read.status !== "failed";
-  const noTasks = shown !== undefined && anyNoTasks(shown);
+  const noTasks = useMemo(
+    () => (shown === undefined ? new Set<SkillStatus>() : noTasksIn(shown)),
+    [shown],
+  );
   const outcome = nothing === undefined ? undefined : outcomeOf(nothing.outcome);
   const status = [
     nothing === undefined ? "" : words.text("next.nothing"),

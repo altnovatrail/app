@@ -157,8 +157,9 @@ function captionMatch(pattern: string): RegExp {
 /**
  * The buttons that show no text but are not of the closed list, by their names: a button of
  * the list is an IconButton, named by its caption in the screen's words, and every other button
- * shows its caption, but for a frame over the photo of a page, which shows the task it frames, and
- * the squares of a module's card, which show what they count.
+ * shows its caption, but for a frame over the photo of a page, which shows the task it frames,
+ * the squares of a module's card, which show what they count, and the unseen, inert cards whose room
+ * the sheet is told, their words drawn by the style sheet.
  */
 export function captionlessOffList(words: Words, root: ParentNode = document): string[] {
   const listed = Object.values(CAPTIONLESS).map(({ word }) => captionMatch(words.pattern(word)));
@@ -174,7 +175,7 @@ export function captionlessOffList(words: Words, root: ParentNode = document): s
     return instead.some(([caption, icon]) => caption.test(label) && path === icon);
   };
   return [...root.querySelectorAll("button")]
-    .filter(ours)
+    .filter((button) => ours(button) && button.closest(".nt-card-room") === null)
     .filter(
       (button) => (button.textContent ?? "").trim() === "" && !aFrame(button) && !squares(button),
     )
