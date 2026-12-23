@@ -1562,7 +1562,10 @@ export function Solve({
         setTold(line === undefined ? card.title : `${card.title}. ${line}`);
         if (answer.tutorWords !== "") {
           remember(taskId, { learner: false, text: answer.tutorWords, line: false });
-          setCheckSaid({ text: answer.tutorWords, ...checkReply(verdict, answer.wrongAnswers) });
+          setCheckSaid({
+            text: answer.tutorWords,
+            ...checkReply(verdict, answer.wrongAnswers, module !== undefined),
+          });
           if (isOpen.current) auto([{ text: answer.tutorWords, language }]);
         }
         // On a task of a module a rung is new with a wrong answer more, and its words read the work.

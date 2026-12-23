@@ -502,11 +502,14 @@ describe("a task with no answer yet and no mistake", () => {
     const correct = { kind: "correct", read: undefined, parts: [] } as const;
     const notYet = { kind: "not-yet", read: undefined, parts: [] } as const;
     const soFar = { kind: "so-far", read: undefined, parts: [] } as const;
-    expect(checkReply(correct, 2)).toEqual({ reply: TutorReply.CORRECT_ANSWER, rung: 0 });
-    expect(checkReply(notYet, 1)).toEqual({ reply: TutorReply.RUNG, rung: 1 });
-    expect(checkReply(notYet, 5)).toEqual({ reply: TutorReply.RUNG, rung: 3 });
-    expect(checkReply(soFar, 0)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
-    expect(checkReply({ kind: "nokey" }, 0)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
+    for (const verdict of [correct, notYet, soFar, { kind: "nokey" } as const])
+      expect(checkReply(verdict, 2, false)).toEqual({ reply: TutorReply.CHECK, rung: 0 });
+    // Of a module, whose attempt api takes no report of a Check's words by that name for.
+    expect(checkReply(correct, 2, true)).toEqual({ reply: TutorReply.CORRECT_ANSWER, rung: 0 });
+    expect(checkReply(notYet, 1, true)).toEqual({ reply: TutorReply.RUNG, rung: 1 });
+    expect(checkReply(notYet, 5, true)).toEqual({ reply: TutorReply.RUNG, rung: 3 });
+    expect(checkReply(soFar, 0, true)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
+    expect(checkReply({ kind: "nokey" }, 0, true)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
   });
 });
 

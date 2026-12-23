@@ -15,13 +15,13 @@ export interface Said {
   readonly text: string;
   /**
    * The answer the words came by: a rung — GetRungWords, or the hint again after a wrong answer —,
-   * "explain differently", the correct answer, the opening question of a task from paper or the
-   * tutor's answer to a question on it, or the portrait's letter.
+   * "explain differently", the correct answer, the opening question of a task from paper, the words
+   * its Check brought or the tutor's answer to a question on it, or the portrait's letter.
    */
   readonly reply: TutorReply;
   /**
    * Beside a rung and "explain differently", the rung, from 1 to 3; 0 beside a correct answer, the
-   * opening question, an answer and the letter.
+   * opening question, a Check's words, an answer and the letter.
    */
   readonly rung: number;
 }

@@ -1170,8 +1170,8 @@ it("brings the Check's words as a bubble of the open panel, which an adult may r
   const report = within(screen.getByRole("form", { name: "Report a problem with these words" }));
   await userEvent.click(report.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(reports).toHaveLength(1));
-  expect(reports[0]?.reply).toBe(TutorReply.RUNG);
-  expect(reports[0]?.rung).toBe(2);
+  expect(reports[0]?.reply).toBe(TutorReply.CHECK);
+  expect(reports[0]?.rung).toBe(0);
   expect(reports[0]?.words).toBe("Count the tens once more.");
   // Another task is another conversation: its words go.
   await userEvent.click(screen.getByRole("button", { name: "Next task" }));

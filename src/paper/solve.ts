@@ -306,13 +306,17 @@ export function tutorActs(task: Pick<BegunTask, "verdict" | "solved" | "usedUp">
 }
 
 /**
- * Which reply of the tutor the words of a Check are, as a report of a problem names it: after a
- * correct answer the words after it; after a wrong one the rung it gave; before any, the opening.
+ * Which reply of the tutor the words of a Check are, as a report of a problem names it: the Check's
+ * own, of no rung. On a task of a module, where api takes no such name, after a correct answer the
+ * words after it; after a wrong one the rung it gave; before any, the opening. What the screen
+ * shows does not hang on it: the Check's words are a bubble of their own, of no hint.
  */
 export function checkReply(
   verdict: PaperVerdict,
   wrongAnswers: number,
+  ofModule: boolean,
 ): Pick<Said, "reply" | "rung"> {
+  if (!ofModule) return { reply: TutorReply.CHECK, rung: 0 };
   if (verdict.kind === "correct") return { reply: TutorReply.CORRECT_ANSWER, rung: 0 };
   if (wrongAnswers > 0) return { reply: TutorReply.RUNG, rung: Math.min(wrongAnswers, 3) };
   return { reply: TutorReply.OPENING, rung: 0 };
