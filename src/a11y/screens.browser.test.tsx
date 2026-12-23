@@ -482,16 +482,18 @@ const SEEDED = await seeded();
 
 function devicePage() {
   return (
-    <DevicePage
-      device={SEEDED}
-      profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
-      onEraseAll={async () => "failed"}
-      site={{
-        estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
-        persisted: async () => false,
-        persist: async () => false,
-      }}
-    />
+    <ApiProvider value={{} as Api}>
+      <DevicePage
+        device={SEEDED}
+        profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
+        onEraseAll={async () => "failed"}
+        site={{
+          estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
+          persisted: async () => false,
+          persist: async () => false,
+        }}
+      />
+    </ApiProvider>
   );
 }
 
