@@ -31,6 +31,7 @@ import {
   paperVerdictOf,
   pixelsPerMm,
   renewed,
+  replacedBy,
   shownTask,
   type Turn,
   taskState,
@@ -85,6 +86,18 @@ describe("Start once more", () => {
       "a9",
       "a2",
     ]);
+  });
+
+  it("takes the place of a task begun anew and of one whose frame is gone, and of no other", () => {
+    const tasks = page(true, false);
+    const resized = { ...begun(1), frame: { ...frame(100), xmax: 300 } };
+    const before = [resized, begun(2), begun(3), { ...begun(4), over: true }];
+    // The second is only left out, and the attempt of the fourth is over.
+    expect(replacedBy(notBegun(tasks, before), tasks, before)).toEqual(["a1", "a3"]);
+    // One over, begun anew by its new frame, has no attempt to close.
+    const over = [{ ...resized, over: true }];
+    expect(replacedBy(notBegun(tasks, over), tasks, over)).toEqual([]);
+    expect(replacedBy(tasks, tasks, undefined)).toEqual([]);
   });
 
   it("puts the tasks begun now beside those before, in the order of the page", () => {
@@ -415,6 +428,26 @@ describe("what a Check of a task from paper came to", () => {
       kind: "write",
       title: "Can't read this",
       line: "It can't be made out",
+    });
+    expect(card("ambiguous")).toEqual({
+      kind: "write",
+      title: "Can't read this",
+      line: "It can be read two ways",
+    });
+    // In a frame of several tasks each unread one is named by its number, whatever the reason.
+    const parts = paperVerdictOf(
+      [
+        ...slot("not_yet", { value: "4" }),
+        ...slot("unreadable", { reason: "ambiguous" }),
+        ...slot("unreadable", { reason: "several_final_answers" }),
+      ],
+      undefined,
+      false,
+    );
+    expect(paperCard(parts, en)).toEqual({
+      kind: "not-yet",
+      title: "Not yet · 0 of 3 correct",
+      line: "No answer was read in tasks 2, 3",
     });
   });
 

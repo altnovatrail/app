@@ -44,7 +44,7 @@ import { type BegunTask, type Finding, type PaperPage, usePaper } from "./PaperC
 import { type PageSay, Pick } from "./Pick.tsx";
 import { asked, foundTasks, framesOf, type PageTask, picked, unturned } from "./page.ts";
 import { Solve } from "./Solve.tsx";
-import { notBegun } from "./solve.ts";
+import { notBegun, replacedBy } from "./solve.ts";
 
 /** The refusals that shut AI to the learner beyond the call, as the outcomes of `closesAI`. */
 const SHUTTING: ReadonlySet<Cause> = new Set([
@@ -53,6 +53,7 @@ const SHUTTING: ReadonlySet<Cause> = new Set([
   Cause.NOT_ADMITTED,
   Cause.LIMIT_REACHED,
   Cause.KEY_REFUSED,
+  Cause.KEY_CHECKS_EXHAUSTED,
 ]);
 
 function shuts(failure: Failure | undefined): boolean {
@@ -385,7 +386,8 @@ export function PaperScreen({
       paper.begin(page.photo, []);
       return;
     }
-    const of = JSON.stringify([page.pageId, ...chosen.map((task) => task.frame)]);
+    const replaces = replacedBy(chosen, page.tasks, paper.begun);
+    const of = JSON.stringify([page.pageId, replaces, ...chosen.map((task) => task.frame)]);
     if (startKey.current?.of !== of) startKey.current = { of, key: idempotencyKey() };
     const key = startKey.current.key;
     setStarting(true);
@@ -405,9 +407,10 @@ export function PaperScreen({
         const answer = await api.paper.beginPaperAttempts({
           profileId,
           idempotencyKey: key,
-          // The same page after "Add": api closes none of its tasks begun before.
+          // The same page after "Add": of its tasks begun before api closes those named alone.
           pageId: page.pageId,
           tasks: chosen.length,
+          replaces,
           ...holder.routeFields(profileId),
         });
         const begun: BegunTask[] = chosen.flatMap((task, i) => {

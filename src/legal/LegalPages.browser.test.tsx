@@ -438,7 +438,7 @@ describe("the legal pages", () => {
 describe("the day a version came into force", () => {
   it("is written as the language writes a date, and as it came when it is not a day", () => {
     expect(dayText("en", "2026-11-10")).toBe("November 10, 2026");
-    expect(dayText("ru", "2026-11-10")).toBe("10 ноября 2026 г.");
+    expect(dayText("ru", "2026-11-10")).toBe("10 ноября 2026\u00a0г.");
     expect(dayText("en", "")).toBe("");
     expect(dayText("en", "2026-13-40")).toBe("2026-13-40");
     // A day the calendar does not have, which the engine would roll over to March 2.

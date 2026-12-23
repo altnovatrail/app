@@ -322,7 +322,7 @@ describe("the page Own AI key", () => {
     });
     await enter(KEY);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      `You've checked keys too many times. You can check again on ${date} at ${time}`,
+      `Too many tries with AI keys. You can try again on ${date} at ${time}`,
     );
     expect(keyField()).toHaveValue(KEY);
     expect(checked).toHaveLength(1);

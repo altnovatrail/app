@@ -9,8 +9,15 @@ export function numberFormat(language: Language, options?: Intl.NumberFormatOpti
   return new Intl.NumberFormat(locales(language), options);
 }
 
+/**
+ * A day or a time in the screen's language. Russian ends a date with its year by «г.», which Intl
+ * puts after a plain space: here the space does not break, so that «г.» never stands alone on a line.
+ */
 export function dateTimeFormat(language: Language, options?: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(locales(language), options);
+  const format = new Intl.DateTimeFormat(locales(language), options);
+  return {
+    format: (moment: Date | number): string => format.format(moment).replace(/ (?=г\.)/g, "\u00a0"),
+  };
 }
 
 /**

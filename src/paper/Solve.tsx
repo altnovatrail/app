@@ -99,7 +99,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { expecting, GROWN_UP_TIMEOUT_MS, PAPER_TIMEOUT_MS } from "../api/interceptors.ts";
 import { idempotencyKey } from "../api/keys.ts";
-import { closesAI, outcomeOf } from "../api/outcome.ts";
+import { closesAI, keyClosed, outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
@@ -1281,10 +1281,12 @@ export function Solve({
           const read = outcomeOf(answer.outcome);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
+          if (read !== undefined) setWordsNote(outcomeText(read, words));
+          // An own key that gave none leaves the words read before, and the right to ask again.
+          if (keyClosed(read)) return;
           // The right to it on this rung is spent, whatever the words.
           setExplained(true);
           explainedOn.current = rungKey(attemptId, said?.rung);
-          if (read !== undefined) setWordsNote(outcomeText(read, words));
           if (answer.words !== "" && read?.cause !== Cause.NO_OTHER_WORDS) {
             const rung = said?.rung ?? Math.min(Math.max(wrongAnswers, 1), 3);
             show({ text: answer.words, reply: TutorReply.EXPLAINED_DIFFERENTLY, rung });

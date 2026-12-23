@@ -64,16 +64,14 @@ export const en = {
   "api.access-returns-today": "Access comes back today at {time}",
   /** The same, when access comes back tomorrow on the device's clock, at {time}. */
   "api.access-returns-tomorrow": "Access comes back tomorrow at {time}",
-  /** The owner checked own keys as many times as api lets an account in its window. */
-  "api.key-checks": "You've checked keys too many times. Try again later",
+  /** Own AI keys were checked, or refused by the provider, as many times as api lets an account in its window. */
+  "api.key-checks": "Too many tries with AI keys. Try again later",
   /** The same, when the next check opens on {date} at {time}, later than tomorrow. */
-  "api.key-checks-later":
-    "You've checked keys too many times. You can check again on {date} at {time}",
+  "api.key-checks-later": "Too many tries with AI keys. You can try again on {date} at {time}",
   /** The same, when the next check opens today on the device's clock, at {time}. */
-  "api.key-checks-today": "You've checked keys too many times. You can check again today at {time}",
+  "api.key-checks-today": "Too many tries with AI keys. You can try again today at {time}",
   /** The same, when the next check opens tomorrow on the device's clock, at {time}. */
-  "api.key-checks-tomorrow":
-    "You've checked keys too many times. You can check again tomorrow at {time}",
+  "api.key-checks-tomorrow": "Too many tries with AI keys. You can try again tomorrow at {time}",
   "api.no-consent": "A grown-up's consent is needed first",
   /** The version of the module was withdrawn, or the learner has no current version of it. */
   "api.version-gone": "This version of the module is no longer given",

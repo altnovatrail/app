@@ -752,6 +752,63 @@ it("goes back to the page by Add, and Start begins only the tasks not begun", as
   expect(sheet().history).toHaveLength(1);
 });
 
+it("names at Start the attempts whose frames are gone or changed since, and leaves the others open", async () => {
+  const { begins } = await solving();
+  expect(begins[0]?.replaces).toEqual([]);
+  const add = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^Tasks, / }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await screen.findByRole("heading", { name: "Your page" });
+  };
+  await add();
+  // The first task's frame is dragged larger, the second left as it is.
+  const corner = screen.getAllByRole("button", { name: "Resize the frame" })[0] as HTMLElement;
+  stroke(corner, [
+    [950, 225],
+    [950, 300],
+  ]);
+  await userEvent.click(screen.getByRole("button", { name: "Start" }));
+  await screen.findByRole("heading", { name: "Task 1" });
+  expect(begins[1]).toMatchObject({ tasks: 1, replaces: ["a1"], pageId: begins[0]?.pageId });
+  await add();
+  // The second task is removed, and one is drawn in its place.
+  const crosses = screen.getAllByRole("button", { name: "Remove the frame" });
+  await userEvent.click(crosses[1] as HTMLElement);
+  stroke(drawing(), [
+    [100, 700],
+    [800, 900],
+  ]);
+  await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+  await waitFor(() => expect(begins).toHaveLength(3));
+  expect(begins[2]).toMatchObject({ tasks: 1, replaces: ["a2"] });
+});
+
+it("says why an answer on paper was not read, in the language of the screen", async () => {
+  await solving({
+    checked: (n) => ({
+      items: [
+        {
+          verdict: "unreadable",
+          answerSlots: [
+            {
+              answerSlot: { item: 1, slot: 1 },
+              verdict: "unreadable",
+              reason: n === 0 ? "ambiguous" : "several_final_answers",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("Can't read this")).toBeVisible();
+  expect(screen.getByText("It can be read two ways")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("More than one answer")).toBeVisible();
+  expect(screen.getByText("Leave one answer or one circled option, then Check.")).toBeVisible();
+});
+
 it("asks for a solution before Check, then sends the task's crop, the instruction's and the work's", async () => {
   const { submits } = await solving();
   // Only marked disabled while nothing is written, and Playwright would wait for it to be enabled.
@@ -1559,6 +1616,42 @@ it("asks Explain differently again after a failure, and spends it on a refusal t
     expect(tutorPanel().queryByRole("button", { name: "Explain differently" })).toBeNull(),
   );
   expect(tutorPanel().getByText("Look at the tens.")).toBeVisible();
+});
+
+it("keeps Explain differently and the words read when the own key gave none, and says why", async () => {
+  const next = new Date(Date.now() + 60_000);
+  await solving({
+    checked: () => notYet(),
+    rung: () => ({ rung: 1, words: "Look at the tens." }),
+    explained: (n) => {
+      if (n === 0) return { words: "Look at the tens.", outcome: { cause: Cause.LIMIT_REACHED } };
+      if (n === 1)
+        throw new ConnectError("a refusal", Code.ResourceExhausted, undefined, [
+          {
+            desc: RefusalSchema,
+            value: create(RefusalSchema, {
+              cause: Cause.KEY_CHECKS_EXHAUSTED,
+              data: { case: "nextKeyCheck", value: timestampFromDate(next) },
+            }),
+          },
+        ]);
+      return { words: "Count the tens again." };
+    },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await tutorPanel().findByText("Look at the tens.");
+  const explain = () => tutorPanel().getByRole("button", { name: "Explain differently" });
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText("The limit of your AI key is used up")).toBeVisible();
+  // The words read before are no other words.
+  expect(tutorPanel().getByText("Look at the tens.")).toBeVisible();
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText(/^Too many tries with AI keys\. You can try/)).toBeVisible();
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText("Count the tens again.")).toBeVisible();
+  expect(tutorPanel().queryByRole("button", { name: "Explain differently" })).toBeNull();
 });
 
 it("asks the rung's words the closed panel left by Hint, and says nothing of a rung with none", async () => {

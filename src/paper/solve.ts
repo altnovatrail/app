@@ -117,6 +117,23 @@ export function notBegun(
 }
 
 /**
+ * The attempts the next Start of the page takes the place of, which api closes with it: of a task
+ * begun anew by a frame that changed, and of one whose frame is gone from the page. A task left out
+ * stays begun, and one over has no attempt open.
+ */
+export function replacedBy(
+  chosen: readonly PageTask[],
+  tasks: readonly PageTask[],
+  begun: readonly BegunTask[] | undefined,
+): string[] {
+  const anew = new Set(chosen.map((task) => task.id));
+  const onPage = new Set(tasks.map((task) => task.id));
+  return (begun ?? []).flatMap(({ taskId, attemptId, over }) =>
+    over !== true && (anew.has(taskId) || !onPage.has(taskId)) ? [attemptId] : [],
+  );
+}
+
+/**
  * The tasks begun before and those begun now, in the order of the page: one begun anew takes the
  * place of its task's before.
  */
