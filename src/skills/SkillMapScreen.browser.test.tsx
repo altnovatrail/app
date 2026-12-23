@@ -977,7 +977,17 @@ describe("a module's map", () => {
     expect(screen.getByRole("region", { name: "Skill map: Fair shares" })).toBeTruthy();
     const element = await drawn();
     expect(element.skillMap).toBeNull();
-    // Connect connects it at once, as on the grade's tile.
+    // Connect connects it at once, as on the grade's tile; the module stays at the heading while its
+    // map is read again, so that the map's frame keeps its place.
+    const module = screen.getByRole("button", { name: /Fair shares/ });
+    const frame = screen.getByRole("region", { name: "Skill map: Fair shares" });
+    const top = frame.getBoundingClientRect().top;
+    const tops = new Set<number>();
+    const seen = new MutationObserver(() => {
+      if (module.isConnected) tops.add(frame.getBoundingClientRect().top);
+      else tops.add(-1);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
     await userEvent.click(screen.getByRole("button", { name: "Connect grade 2" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await vi.waitFor(() => expect(asked).toContain(`connect ${SHARES}`));
@@ -986,6 +996,8 @@ describe("a module's map", () => {
     await vi.waitFor(() =>
       expect(document.querySelector("novatrail-skill-map")?.skillMap).not.toBeNull(),
     );
+    seen.disconnect();
+    expect([...tops]).toEqual([top]);
     expect(screen.queryByText(off)).toBeNull();
   });
 

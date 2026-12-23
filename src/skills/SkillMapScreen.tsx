@@ -79,13 +79,15 @@ export interface MapScreenProps {
   readonly title: string;
   /** The profile, whose modules connected the module beside the heading opens. */
   readonly profileId?: string;
-  /** The module of the map, at the heading; none while its manifest has not come. */
-  readonly module?: {
-    readonly moduleId: string;
-    readonly title: string;
-    readonly language: string;
-    readonly icon?: open.Icon | undefined;
-  };
+  /** The module of the map, at the heading; a shape while its manifest is on its way, else none. */
+  readonly module?:
+    | "loading"
+    | {
+        readonly moduleId: string;
+        readonly title: string;
+        readonly language: string;
+        readonly icon?: open.Icon | undefined;
+      };
   readonly children?: ReactNode;
 }
 
@@ -98,7 +100,7 @@ function ModulePicker({
   module,
 }: {
   readonly profileId: string;
-  readonly module: NonNullable<MapScreenProps["module"]>;
+  readonly module: Exclude<NonNullable<MapScreenProps["module"]>, "loading">;
 }) {
   const { language, words } = useLanguage();
   const title = words.text("skillmap.modules");
@@ -225,7 +227,14 @@ export function MapScreen({ title, module, profileId, children }: MapScreenProps
       }
       {...(module === undefined || profileId === undefined
         ? {}
-        : { beside: <ModulePicker profileId={profileId} module={module} /> })}
+        : {
+            beside:
+              module === "loading" ? (
+                <Sk width="11rem" height={44} radius={22} />
+              ) : (
+                <ModulePicker profileId={profileId} module={module} />
+              ),
+          })}
     >
       <section className="nt-map-frame" aria-label={title}>
         {children}
@@ -435,6 +444,8 @@ function MapOfModule({
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
   const [read, setRead] = useState<Read>({ status: "loading" });
+  // The manifest of the module shown last: its name stays at the heading while the map is read again.
+  const [named, setNamed] = useState<ModuleMap["manifest"]>(undefined);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -453,6 +464,7 @@ function MapOfModule({
       (map) => {
         if (!current) return;
         setRead({ status: "done", map, offered: offeredModules(map.skillMap) });
+        setNamed(map.manifest);
         addExamples(map, map.skillMap.packageDigest);
       },
       (reason: unknown) => {
@@ -465,6 +477,7 @@ function MapOfModule({
           if (off === undefined) failed();
           else if (current) {
             setRead({ status: "off", off });
+            setNamed(off.map.manifest);
             addExamples(off.map, off.digest);
           }
         }, failed);
@@ -553,13 +566,15 @@ function MapOfModule({
 
   const map = read.status === "done" ? read.map : read.status === "off" ? read.off.map : undefined;
   const outcome = nothing === undefined ? undefined : outcomeOf(nothing.outcome);
-  const manifest = map?.manifest;
+  const manifest = map === undefined ? named : map.manifest;
   return (
     <MapScreen
       title={mapTitle(map, words)}
       profileId={profileId}
       {...(manifest === undefined
-        ? {}
+        ? read.status === "loading"
+          ? { module: "loading" as const }
+          : {}
         : {
             module: {
               moduleId,
