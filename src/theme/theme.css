@@ -9398,12 +9398,22 @@ dialog.nt-legal-sheet {
 dialog.nt-legal-sheet::backdrop {
   background: rgba(0, 0, 0, 0.28);
 }
-/* A learner's own text is read aloud from the head, by a round button beside the close. */
+/*
+ * A learner's own text is read aloud from the head, by a round button beside the close; the line of
+ * why it cannot read stands under the head, over its whole width.
+ */
+dialog.nt-legal-sheet .nt-sheet-head:has(> .nt-read-aloud) {
+  flex-wrap: wrap;
+}
+dialog.nt-legal-sheet .nt-sheet-head:has(> .nt-read-aloud) > .nt-sheet-title {
+  flex: 1;
+}
 dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud {
-  flex: 0 1 auto;
-  justify-content: flex-end;
-  max-inline-size: 11rem;
-  margin: 0;
+  display: contents;
+}
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud > .nt-hint {
+  flex-basis: 100%;
+  order: 1;
 }
 dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud button.nt-icon-only {
   border-radius: 50%;
