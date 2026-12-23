@@ -20,9 +20,11 @@ import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.
 import {
   Cause,
   ChoiceKind,
+  CloseReason,
   EngineChoiceSchema,
   GoalEndReason,
   GoalSchema,
+  ReasonCode,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -33,11 +35,13 @@ import {
   LegalService,
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
+import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import {
   AnchorSkillHolding,
   GetPortraitLetterResponseSchema,
   GetSkillMapResponseSchema,
   ModuleAbilitySchema,
+  ProgressService,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -930,6 +934,48 @@ const KIDS = [
   }),
 ];
 
+/** An api of a child's progress: a mistake that repeats, and an attempt of each make. */
+const CHILD_WORK_API = routedApi((router) => {
+  router.service(ModuleService, { listConnectedModules: () => ({ modules: [] }) });
+  router.service(ProgressService, {
+    getProgress: () => ({
+      repeatingTraps: [
+        {
+          trap: "example/fair-shares/trap/one-more",
+          description: "Counts one part too many.",
+          attemptCount: 2,
+          lastClosedAt: { seconds: 1_796_200_000n },
+        },
+      ],
+      attempts: [
+        {
+          task: "example/fair-shares/task/a",
+          begunAt: { seconds: 1_796_200_000n },
+          reasonCode: ReasonCode.CONSOLIDATION,
+        },
+        {
+          task: "example/fair-shares/task/b",
+          begunAt: { seconds: 1_796_199_000n },
+          closeReason: CloseReason.CORRECT,
+          skillTitles: ["Halves and quarters"],
+          wrongAnswers: 2,
+          reasonCode: ReasonCode.PROBE,
+          grownUp: true,
+        },
+        {
+          task: "example/fair-shares/task/c",
+          begunAt: { seconds: 1_796_198_000n },
+          closeReason: CloseReason.NOT_SUITABLE,
+          lesson: "example/fair-shares/lesson/halves",
+          lessonTitle: "Halves",
+          reasonCode: ReasonCode.LESSON_CHOSEN,
+        },
+      ],
+      nextPageToken: "more",
+    }),
+  });
+});
+
 /** The steps of adding a learner at one of them, Comet's, with parent-consent 2 in force. */
 function adding(step: "pin" | "name" | "consent") {
   const flow = newFlow(step !== "pin", "US", "en");
@@ -1720,6 +1766,28 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       await vi.waitFor(() =>
         expect(document.querySelector("[role=status] .nt-set-tile")).not.toBeNull(),
       );
+    },
+  ],
+  [
+    "a child's tasks and the mistakes that repeat, beside the section's list",
+    () => (
+      <ApiProvider value={CHILD_WORK_API}>
+        <PackagesProvider value={MAPPED}>
+          <AdultSection
+            route={{ screen: "adults", parts: ["profile", "work"] }}
+            device={memoryDevice().device}
+            profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
+            opened="p2"
+            onSaved={() => {}}
+            onFailed={() => {}}
+            onEraseAll={async () => "failed"}
+            onLegal={() => {}}
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelectorAll(".nt-work-row")).toHaveLength(4));
     },
   ],
   [
