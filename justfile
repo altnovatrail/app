@@ -120,16 +120,19 @@ site-check origin version: _install (_release-version version)
     {{ quote(just_executable()) }} -f spec/justfile release-verify app {{ quote(version) }} "$work/$name"
     node scripts/site.ts {{ quote(origin) }} "$work/$name"
 
-# The path of the first slice in a browser, without the author: walk/path.test.ts on the
-# development server, against the api of api's just dev-app at http://api:8080, signed in by its
-# development token, in each engine named — all three unless given, e.g. just walk webkit. Not in
-# CI: it needs api's container. Its AI calls go to api's stub and spend the quota of the day of
-# dev-app's profile.
+# The path a learner walks in a browser, without the author: walk/path.test.ts on the development
+# server, against the api of api's just dev-app at http://api:8080, signed in by its development
+# token, in each engine named — all three unless given, e.g. just walk webkit. Beside another
+# server of the container, NOVATRAIL_PORT names a port of its own, which deployment.local.json then
+# names too, and its next one the widgets'; NOVATRAIL_API and NOVATRAIL_TOKEN_FILE name another api
+# and its token. Not in CI: it needs api's container. Its AI calls go to api's stub and spend the
+# quota of the day of dev-app's profile.
 walk *engines="chromium webkit firefox": _install
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -s /home/vscode/.novatrail-token/custom-token ]]; then
-        echo "walk: no development token in /home/vscode/.novatrail-token: run just dev-app in api's container" >&2
+    token="${NOVATRAIL_TOKEN_FILE:-/home/vscode/.novatrail-token/custom-token}"
+    if [[ ! -s "$token" ]]; then
+        echo "walk: no development token in $token: run just dev-app in api's container" >&2
         exit 1
     fi
     NOVATRAIL_WALK_ENGINES={{ quote(engines) }} {{ bin }}/vitest run --config walk/vitest.config.ts
