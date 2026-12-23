@@ -4,7 +4,8 @@
 // deployment gives the profile no task of, mastered or not, shut by an hourglass, with why under
 // its tier. The pill stands at the top right of the sheet where a page from paper has its counter:
 // the skill named, or the tutor's choice, its sign green while the skill is the learner's own; it
-// opens the same choice, under it from 600 CSS px and a sheet from the bottom below.
+// opens the same choice, under it from 600 CSS px and a sheet from the bottom below. Skills that did
+// not come say so in the pill, which asks for them again.
 import { useId } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
@@ -132,20 +133,39 @@ export function skillTitle(card: ModuleCard, own: string | undefined): string | 
 
 /**
  * The pill of a module's task skill at the top right of the sheet of its task, which opens the
- * choice of it; while the module's skills are on their way, its own shape.
+ * choice of it; while the module's skills are on their way, its own shape; once they failed to come,
+ * the pill that asks for them again.
  */
 export function SkillPill({
   card,
+  failed,
+  onRetry,
   onTaskSkill,
 }: {
   /** The module's card; none while it comes. */
   readonly card: ModuleCard | undefined;
+  /** The module's card, or its skills, could not be read. */
+  readonly failed: boolean;
+  /** Reads them again. */
+  readonly onRetry: () => void;
   /** Sets the task skill, "" giving the choice back to the tutor. */
   readonly onTaskSkill: (skill: string) => void;
 }) {
   const { words } = useLanguage();
   const describedBy = useId();
   const picks = card?.picks;
+  if (failed)
+    return (
+      <button
+        type="button"
+        className="nt-skill-pill nt-skill-failed"
+        aria-label={words.text("paper.skill-retry")}
+        onClick={onRetry}
+      >
+        <span className="nt-skill-name">{words.text("paper.skill-failed")}</span>
+        <Icon value="try-again" />
+      </button>
+    );
   if (card === undefined || picks === undefined)
     return (
       <Loading className="nt-skill-loading">

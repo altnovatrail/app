@@ -2,6 +2,11 @@
 // connect-es's router — its run, its tasks begun by segment, "lesson done", the module's classes,
 // techniques and memo —, the storage on the device's memory, the widgets' domain of a deployment
 // on a port nothing answers, and the lesson drawn once the account and the key holder are open.
+
+import {
+  AttemptService,
+  type SubmitWorkRequest,
+} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   EndedSegmentsSchema,
@@ -30,6 +35,7 @@ import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import type { Device } from "../storage/device.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { memoryDevice } from "./device.ts";
@@ -94,6 +100,21 @@ export interface WalkSetup {
   readonly reread?: "gone" | "down";
   /** The open attempt is read as the lesson's task on the cards, with this seed of api's; "" for none. */
   readonly task?: string;
+  /** The open view of the task, in place of the lesson's own on the cards. */
+  readonly taskView?: open.Task;
+  /**
+   * The segments whose task ended on another device since the run was read: a begin of each is refused
+   * as not to be begun, with the segments that ended, or with none named.
+   */
+  readonly endedElsewhere?: { readonly segments: readonly number[]; readonly unsaid?: true };
+  /** The attempt another device has begun for the segment: a begin finds it there, and the run names it. */
+  readonly begunElsewhere?: string;
+  /** The attempts closed elsewhere, by which a Check is refused. */
+  readonly closed?: readonly string[];
+  /** The attempts api says are closed when read. */
+  readonly closedAtRead?: readonly string[];
+  /** The device the lesson opens on, as another walk left it: a fresh one. */
+  readonly device?: Device;
   /** The package's classes, techniques and memo cannot be read. */
   readonly noCatalogs?: boolean;
   /** The files of the package's device part api serves, by the end of their path; 404 for any other. */
@@ -139,8 +160,11 @@ function Ready({
 
 /** The lesson on signs on profile p1, and what api was asked and began for it. */
 export function walkFixture(setup: WalkSetup = {}) {
-  const { device } = memoryDevice();
+  const device = setup.device ?? memoryDevice().device;
   const ended = [...(setup.ended ?? [])];
+  const submitted: SubmitWorkRequest[] = [];
+  const attemptClosed = () =>
+    refused(Code.FailedPrecondition, create(RefusalSchema, { cause: Cause.ATTEMPT_CLOSED }));
   const asked: string[] = [];
   const begun: BeginAttemptRequest[] = [];
   const endedRuns: string[] = [];
@@ -155,7 +179,7 @@ export function walkFixture(setup: WalkSetup = {}) {
       ? {}
       : {
           openAttempt: {
-            attemptId: setup.open.attemptId,
+            attemptId: (begun.length > 0 && setup.begunElsewhere) || setup.open.attemptId,
             segment: { lessonRunId: "r1", segment: setup.open.segment },
           },
         }),
@@ -220,22 +244,62 @@ export function walkFixture(setup: WalkSetup = {}) {
       async beginAttempt(request) {
         begun.push(request);
         await setup.beginAfter;
-        if (setup.beginTwice === true) {
+        const elsewhere = setup.endedElsewhere;
+        const segment = request.start.case === "segment" ? request.start.value.segment : undefined;
+        if (elsewhere !== undefined && segment !== undefined) {
+          if (elsewhere.segments.some((each) => each === segment || each > segment)) {
+            for (const each of elsewhere.segments) if (!ended.includes(each)) ended.push(each);
+            throw refused(
+              Code.FailedPrecondition,
+              create(RefusalSchema, {
+                cause: Cause.SEGMENT_UNAVAILABLE,
+                ...(elsewhere.unsaid === true
+                  ? {}
+                  : {
+                      data: {
+                        case: "endedSegments" as const,
+                        value: create(EndedSegmentsSchema, { places: [...ended] }),
+                      },
+                    }),
+              }),
+            );
+          }
+        }
+        if (setup.beginTwice === true || setup.begunElsewhere !== undefined) {
           throw refused(Code.AlreadyExists, create(RefusalSchema, { cause: Cause.ALREADY_EXISTS }));
         }
-        return { attempt: { attemptId: "a1" } };
+        return { attempt: { attemptId: `a${begun.length}` } };
       },
       getOpenAttempt(request) {
         asked.push(`attempt ${request.attemptId}`);
+        if (setup.closedAtRead?.includes(request.attemptId) === true) throw attemptClosed();
         if (setup.task !== undefined) {
           return {
             attempt: {
               wrongAnswers: 0,
-              start: { task: view(SIGNS_TASK), packageDigest: DIGEST, widgetSeed: setup.task },
+              start: {
+                task: view(setup.taskView ?? SIGNS_TASK),
+                packageDigest: DIGEST,
+                widgetSeed: setup.task,
+                ...(setup.taskView === undefined
+                  ? { answerOptions: ["A", "B", "C", "D", "E"] }
+                  : {}),
+              },
             },
           };
         }
         throw new ConnectError("down", Code.Unavailable);
+      },
+    });
+    router.service(AttemptService, {
+      submitWork(request) {
+        submitted.push(request);
+        if (setup.closed?.includes(request.attemptId) === true) throw attemptClosed();
+        return {
+          items: [{ verdict: "correct", answerSlots: [] }],
+          wrongAnswers: 0,
+          solved: {},
+        };
       },
     });
     const catalog = <T,>(value: T) => {
@@ -315,5 +379,5 @@ export function walkFixture(setup: WalkSetup = {}) {
     </Ready>
   );
   const kept = async () => (await openProfile(device, "p1"))?.readLesson(SIGNS_ID, DIGEST, "r1");
-  return { element, ready, asked, begun, endedRuns, kept };
+  return { element, ready, asked, begun, submitted, endedRuns, kept, device };
 }

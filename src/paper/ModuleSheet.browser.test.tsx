@@ -154,6 +154,10 @@ interface Setup {
   readonly adult?: boolean;
   /** The calls api refuses, as unavailable. */
   readonly refuse?: readonly ("begin" | "skill")[];
+  /** What of the module's skills does not come till the test says so; "gone", it is connected no more. */
+  readonly skillsOf?: { down?: "lists" | "map" | "gone" | undefined };
+  /** What the choice of the task skill waits on before api keeps it. */
+  readonly skillHeld?: Promise<void>;
   /** ChooseNext gives a task of the module, not nothing. */
   readonly chooses?: boolean;
   /** The answer to a Check. */
@@ -364,21 +368,30 @@ async function renderSheet(setup: Setup = {}) {
       },
     });
     router.service(ModuleService, {
-      listConnectedModules: () => ({
-        modules: [{ moduleId: MODULE, packageDigest: D1, ...(taskSkill ? { taskSkill } : {}) }],
-      }),
-      setTaskSkill(request) {
+      listConnectedModules: () => {
+        if (setup.skillsOf?.down === "lists") {
+          throw new ConnectError("a refusal", Code.InvalidArgument);
+        }
+        if (setup.skillsOf?.down === "gone") return { modules: [] };
+        return {
+          modules: [{ moduleId: MODULE, packageDigest: D1, ...(taskSkill ? { taskSkill } : {}) }],
+        };
+      },
+      async setTaskSkill(request) {
         skills.push(request.skill);
+        await setup.skillHeld;
         if (refused("skill")) throw new ConnectError("a refusal", Code.InvalidArgument);
         taskSkill = request.skill;
         return { modules: [{ moduleId: MODULE, packageDigest: D1, taskSkill }] };
       },
     });
     router.service(ProgressService, {
-      getSkillMap: () => ({
-        packageDigest: D1,
-        skills: [{ skill: "counting" }, { skill: "months" }],
-      }),
+      getSkillMap: () => {
+        if (setup.skillsOf?.down === "map") {
+          throw new ConnectError("a refusal", Code.InvalidArgument);
+        }
+        return { packageDigest: D1, skills: [{ skill: "counting" }, { skill: "months" }] };
+      },
     });
     router.service(PackageService, {
       getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.11" } }),
@@ -1488,6 +1501,95 @@ it("names the task skill in a pill that opens the choice of it", async () => {
   await waitFor(() => expect(skills).toEqual([`${MODULE}/skill/months`]));
   await waitFor(() => expect(pill).toHaveTextContent("Months"));
   expect(pill.querySelector(".nt-skill-sign")).toHaveAttribute("data-own", "true");
+});
+
+it("says in the pill that the skill did not load, and reads it again", async () => {
+  for (const down of ["lists", "map"] as const) {
+    const skillsOf: Setup["skillsOf"] = { down };
+    await renderSheet({ skillsOf });
+    const failed = await screen.findByRole(
+      "button",
+      { name: "Skill didn't load. Try again" },
+      SLOW,
+    );
+    expect(document.querySelector(".nt-skill-loading")).toBeNull();
+    skillsOf.down = undefined;
+    await userEvent.click(failed);
+    expect(
+      await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW),
+    ).toHaveTextContent("The tutor picks");
+    cleanup();
+  }
+});
+
+it("has no pill, and waits for none, on a task of a module no longer connected", async () => {
+  await renderSheet({ skillsOf: { down: "gone" } });
+  await waitFor(() => expect(document.querySelector(".nt-skill-loading")).toBeNull());
+  expect(document.querySelector(".nt-solve-nav")).toBeNull();
+});
+
+it("asks for a task of the skill just chosen once api has kept it, not for the one the answer named", async () => {
+  let kept = () => {};
+  const { chosen, begun, skills } = await renderSheet({
+    skillHeld: new Promise((settle) => {
+      kept = settle;
+    }),
+    chooses: true,
+  });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(
+    await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW),
+  );
+  const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+  await userEvent.click(pick.getAllByRole("button", { name: "Months" })[0] as HTMLElement);
+  await waitFor(() => expect(skills).toHaveLength(1));
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+  expect(chosen).toHaveLength(0);
+  expect(begun).toHaveLength(0);
+  kept();
+  await expect.poll(() => begun.length).toBe(1);
+  expect(chosen).toHaveLength(1);
+  expect(begun[0]?.start.value).toBe("choice-3");
+});
+
+/** The panel at the window's right, as the theme lays it, till the test ends. */
+function panelAtRight() {
+  const theme = document.createElement("style");
+  theme.textContent = ".nt-tutor-panel { position: fixed; right: 16px; width: 400px }";
+  document.head.append(theme);
+  onTestFinished(() => theme.remove());
+}
+
+it("moves the paper out from under the tutor's panel as it opens, and back as it closes", async () => {
+  panelAtRight();
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  const root = sheet().shadowRoot as ShadowRoot;
+  const boxOf = (part: string) => (root.querySelector(part) as Element).getBoundingClientRect();
+  const viewport = root.querySelector(".viewport") as HTMLElement;
+  const at = Math.round(boxOf(".tracing-cover").left);
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  // As far as the bar of tools, a paper of 800 being wider than the room beside the panel.
+  await expect
+    .poll(() => Math.round(boxOf(".tracing-cover").left - boxOf(".tools").right))
+    .toBe(12);
+  expect(viewport.scrollLeft).toBeGreaterThan(200);
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await expect.poll(() => Math.round(boxOf(".tracing-cover").left)).toBe(at);
+});
+
+it("leaves the paper where the window has no room for it beside the panel", async () => {
+  panelAtRight();
+  await page.viewport(834, 1194);
+  await renderSheet();
+  await paperLaid();
+  const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await new Promise((done) => setTimeout(done, 500));
+  expect(viewport.scrollLeft).toBe(0);
 });
 
 it("gives the module's own hint, and no Show the solution", async () => {

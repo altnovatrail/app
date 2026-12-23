@@ -174,6 +174,18 @@ describe("the profile's database", () => {
     });
   });
 
+  it("keeps what the learner left on the attempt's widget, the last in place of the one before", async () => {
+    const { profile } = await setUp();
+    const first = { state: { chosen: ["A"] }, version: 1, seed: "42" };
+    const last = { state: { chosen: ["B"] }, version: 2, seed: "42" };
+    expect(await profile.keepWidget("a1", first)).toBe("saved");
+    expect(await profile.keepWidget("a1", last)).toBe("saved");
+    expect((await profile.readAttempt("a1"))?.attempt.widget).toEqual(last);
+    // An attempt over is not begun by it.
+    expect(await profile.keepWidget("a2", last)).toBe("unsaved");
+    expect(await profile.readAttempt("a2")).toBeUndefined();
+  });
+
   it("keeps each stroke's style and a cut's pieces as the canvas gave them, beside a stroke with none", async () => {
     const { profile } = await setUp();
     const [first, second, cut] = styledHistory() as [HistoryEvent, HistoryEvent, HistoryEvent];

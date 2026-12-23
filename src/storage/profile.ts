@@ -14,6 +14,7 @@ import type {
   PaperSubmission,
   Submission,
   TracingState,
+  WidgetResume,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { AttemptOrigin } from "../next/origin.ts";
@@ -35,6 +36,11 @@ export interface Stored {
   readonly submissions: number;
 }
 
+/** What the learner left on a widget, and the seed its scene was laid by. */
+export interface WidgetLeft extends WidgetResume {
+  readonly seed: string;
+}
+
 /** An attempt: its package and the open view of its task. */
 export interface Attempt {
   readonly attemptId: string;
@@ -52,6 +58,11 @@ export interface Attempt {
   readonly statementWidth?: number;
   /** How it began, where this tab began it: Back, Next task and the goal's item on its sign. */
   readonly origin?: AttemptOrigin;
+  /**
+   * What the learner left on the widget that takes the pointers of its task, as the widget told it
+   * last, to go on from as the task opens again; none on any other task.
+   */
+  readonly widget?: WidgetLeft;
   readonly changedAt: number;
 }
 
@@ -415,6 +426,13 @@ export class Profile {
       await this.touch(tx, attemptId, { origin });
       return "saved";
     });
+  }
+
+  /** What the learner left on the attempt's widget now. */
+  keepWidget(attemptId: string, widget: WidgetLeft): Promise<Saved> {
+    return this.save(["attempts"], async (tx) =>
+      (await this.touch(tx, attemptId, { widget })) ? "saved" : "unsaved",
+    );
   }
 
   async readAttempt(attemptId: string): Promise<StoredAttempt | undefined> {

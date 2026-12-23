@@ -12,7 +12,13 @@
 // "To the goal · Logic and reasoning".
 import type { ItemVerdict, Next } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { HistoryChangeEvent, HistoryEvent, Widget } from "@altnovatrail/spec/canvas";
+import type { AttemptStart } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import type {
+  HistoryChangeEvent,
+  HistoryEvent,
+  Widget,
+  WidgetStateEvent,
+} from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
@@ -33,7 +39,7 @@ import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
 import { canvasManifest } from "../packages/views.ts";
 import type { Device } from "../storage/device.ts";
-import { attemptOver, type Profile } from "../storage/profile.ts";
+import { attemptOver, type Profile, type WidgetLeft } from "../storage/profile.ts";
 import { SkillPill } from "../subjects/SkillPick.tsx";
 import { useModules } from "../subjects/useModules.ts";
 import { useWorks } from "../works/useWorks.ts";
@@ -77,6 +83,15 @@ export interface Opened {
   readonly origin?: AttemptOrigin;
   /** The widget of a task on a widget, served from the widgets' domain, and whether it takes the pointers. */
   readonly widget?: { readonly widget: Widget; readonly active: boolean };
+  /** What the learner left on that widget, which `widget` goes on from. */
+  readonly left?: WidgetLeft;
+}
+
+/** An attempt of a lesson's task segment: begun just now, or found open there. */
+export interface SegmentAttempt {
+  readonly attemptId: string;
+  /** How its answer goes, where api began it now. */
+  readonly begun?: Pick<AttemptStart, "byTap" | "wordsNotAdmitted">;
 }
 
 /**
@@ -86,6 +101,12 @@ export interface Opened {
 export interface LessonSide {
   readonly onBack: () => void;
   readonly onNext: () => void;
+  /**
+   * Begins an attempt of the task for its segment, in place of one closed before the segment ended:
+   * one begun by the attempt before is outside the lesson, and would not end the segment. Refused
+   * when the lesson has gone on elsewhere, and then the lesson leaves the task by itself.
+   */
+  readonly begin: () => Promise<SegmentAttempt>;
   readonly pill: ReactNode;
   /** The lesson's title, and its heading in the top bar. */
   readonly title: string;
@@ -153,12 +174,15 @@ export function ModuleSheet({
   useEffect(() => {
     if (drawn) end();
   }, [drawn, end]);
+  const { skillAsked } = modules;
   const [next, setNext] = useState<EngineChoice | undefined>(undefined);
   const [nexting, setNexting] = useState(false);
   const [nextNote, setNextNote] = useState<string | undefined>(undefined);
   // The attempt the history goes to: the latest, also while React has not drawn it yet.
   const current = useRef(attemptId);
   const renewKey = useRef<string | undefined>(undefined);
+  // What the learner left on a widget that takes the pointers, kept with the attempt.
+  const left = useRef(opened.left);
   // The package's files, for the pictures of the techniques a hint shows: one function for the
   // package, so that a picture is not read again on every drawing.
   const media = useMemo(() => files.media(opened.digest), [files, opened.digest]);
@@ -231,25 +255,30 @@ export function ModuleSheet({
     [profile],
   );
 
+  const seed = opened.widget?.widget.seed;
+  const onWidgetState = useCallback(
+    ({ detail: { state, version } }: WidgetStateEvent) => {
+      if (seed === undefined) return;
+      left.current = { state, version, seed };
+      void profile?.keepWidget(current.current, left.current);
+    },
+    [profile, seed],
+  );
+
+  const beginSegment = lesson?.begin;
   /** Begun anew after its attempt closed: the same task, on the same sheet, with its work. */
   const renew = useCallback(
     async (was: BegunTask): Promise<string> => {
-      renewKey.current ??= idempotencyKey();
-      const answer = await api.learning.beginAttempt({
-        profileId,
-        idempotencyKey: renewKey.current,
-        start: { case: "previousAttemptId", value: was.attemptId },
-        screenLanguage: language,
-        ...holder.routeFields(profileId),
-      });
-      renewKey.current = undefined;
-      const now = answer.attempt?.attemptId;
-      if (now === undefined || now === "") throw new Error("api began no attempt");
-      current.current = now;
-      const byTap = answer.attempt?.byTap === true;
-      tapAlone.current = byTap;
-      setGoes({ byTap, wordless: answer.attempt?.wordsNotAdmitted === true });
-      if (profile !== undefined) {
+      // In a lesson the segment is begun again while it has not ended; solved here, it has.
+      const { attemptId: now, begun: goesNow } =
+        beginSegment === undefined || was.solved === true
+          ? await beginAgain(was.attemptId)
+          : await beginSegment();
+      // One gone on with elsewhere has its own answers left, and maybe its own work here, as in
+      // another tab: it is opened as it stands, never taken for one begun now.
+      const joined = goesNow === undefined;
+      const held = joined && (await profile?.readAttempt(now).catch(() => undefined)) !== undefined;
+      if (profile !== undefined && !held) {
         await profile
           .beginAttempt({
             attemptId: now,
@@ -259,10 +288,18 @@ export function ModuleSheet({
               ? {}
               : { statementWidth: opened.statementWidth }),
             ...(began.current === undefined ? {} : { origin: began.current }),
+            ...(left.current === undefined ? {} : { widget: left.current }),
           })
           .catch(() => {});
         await profile.replaceHistory(now, was.history).catch(() => {});
       }
+      if (joined) {
+        onAttempt(now);
+        throw new Error("the attempt goes on as it was left elsewhere");
+      }
+      current.current = now;
+      tapAlone.current = goesNow.byTap;
+      setGoes({ byTap: goesNow.byTap, wordless: goesNow.wordsNotAdmitted });
       setBegun((before) =>
         before?.map(({ over: _, sent: __, ...rest }) => ({ ...rest, attemptId: now })),
       );
@@ -270,6 +307,21 @@ export function ModuleSheet({
       setNextNote(undefined);
       onAttempt(now, true);
       return now;
+
+      async function beginAgain(previous: string): Promise<SegmentAttempt> {
+        renewKey.current ??= idempotencyKey();
+        const answer = await api.learning.beginAttempt({
+          profileId,
+          idempotencyKey: renewKey.current,
+          start: { case: "previousAttemptId", value: previous },
+          screenLanguage: language,
+          ...holder.routeFields(profileId),
+        });
+        renewKey.current = undefined;
+        const begun = answer.attempt;
+        if (begun === undefined || begun.attemptId === "") throw new Error("api began no attempt");
+        return { attemptId: begun.attemptId, begun };
+      }
     },
     [
       api,
@@ -281,6 +333,7 @@ export function ModuleSheet({
       opened.statementWidth,
       task,
       onAttempt,
+      beginSegment,
     ],
   );
 
@@ -314,7 +367,8 @@ export function ModuleSheet({
 
   /**
    * Next task: the one the answer named, or the engine's again — in the task skill, or across the
-   * modules after a task chosen so.
+   * modules after a task chosen so, or once a skill just chosen in the pill is kept, which the task
+   * the answer named is not of.
    */
   const onNext = useCallback(() => {
     if (nexting || moduleId === undefined) return;
@@ -324,7 +378,9 @@ export function ModuleSheet({
     begin();
     void (async () => {
       try {
-        if (next !== undefined && givenOf(next) !== "nothing")
+        const asked = skillAsked(moduleId);
+        await asked;
+        if (asked === undefined && next !== undefined && givenOf(next) !== "nothing")
           return await engine.act(next, undefined, onward(next));
         const given = await engine.choose(
           began.current?.across === true ? "" : moduleId,
@@ -349,9 +405,14 @@ export function ModuleSheet({
         setNexting(false);
       }
     })();
-  }, [nexting, moduleId, next, engine, words, begin, end, onward]);
+  }, [nexting, moduleId, next, engine, words, begin, end, onward, skillAsked]);
 
   const card = modules.connected?.find((each) => each.moduleId === moduleId);
+  // A module no longer connected, or one with no skills, has no choice of them: no pill waits for it.
+  const unskilled =
+    modules.connected !== undefined &&
+    (card === undefined ||
+      (card.picks === undefined && card.counting !== true && card.uncounted !== true));
   const { setTaskSkill } = modules;
   const onTaskSkill = useCallback(
     (skill: string) => {
@@ -402,6 +463,7 @@ export function ModuleSheet({
             ? { back: "map" as const }
             : {}),
         ...(opened.widget === undefined ? {} : { widget: opened.widget }),
+        ...(opened.widget?.active === true ? { onWidgetState } : {}),
         ...(sign === undefined ? {} : { goalSign: sign }),
         ...(options === undefined ? {} : { options, optionsOpen }),
         tapAlone: () => tapAlone.current,
@@ -412,7 +474,20 @@ export function ModuleSheet({
         catalog: opened.catalog,
         media,
         statementWidth: opened.statementWidth,
-        pill: lesson?.pill ?? <SkillPill card={card} onTaskSkill={onTaskSkill} />,
+        ...(lesson !== undefined
+          ? { pill: lesson.pill }
+          : unskilled
+            ? {}
+            : {
+                pill: (
+                  <SkillPill
+                    card={card}
+                    failed={modules.failed !== undefined || card?.uncounted === true}
+                    onRetry={modules.retry}
+                    onTaskSkill={onTaskSkill}
+                  />
+                ),
+              }),
         ...(lesson === undefined
           ? {}
           : { lessonHead: { title: lesson.title, heading: lesson.heading } }),

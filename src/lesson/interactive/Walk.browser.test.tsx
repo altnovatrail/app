@@ -10,11 +10,11 @@ import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
-import { SIGNS } from "../../test/lesson.ts";
+import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
 
 beforeEach(async () => {
@@ -70,6 +70,13 @@ async function stage(name: string) {
   await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
   const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
   await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d · ${name}`) }));
+}
+
+/** A tap on an option of the tracing paper, as the element tells one. */
+function tapOption(option: number) {
+  canvas()?.dispatchEvent(
+    new CustomEvent("optiontap", { detail: { option }, bubbles: true, composed: true }),
+  );
 }
 
 /** The canvas of a step whose picture is laid, its marks judged as `verdict` says. */
@@ -203,6 +210,81 @@ describe("a lesson that goes by stages", () => {
     expect(asked.filter((each) => each === "run r1").length).toBeGreaterThanOrEqual(2);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(begun).toHaveLength(2));
+  });
+
+  it("begins the segment again where its attempt was closed elsewhere, not the attempt outside the lesson", async () => {
+    const { begun, submitted } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    tapOption(3);
+    await waitFor(() => expect(begun).toHaveLength(1));
+    expect(begun[0]?.start).toEqual({
+      case: "segment",
+      value: expect.objectContaining({ lessonRunId: "r1", segment: 4 }),
+    });
+    await waitFor(() => expect(submitted.map((each) => each.attemptId)).toEqual(["a7", "a1"]));
+    expect(await screen.findByRole("button", { name: "Next" })).toBeVisible();
+  });
+
+  it("says a task that ended on another device is over, with the way on, at Check and at its begin", async () => {
+    for (const unsaid of [{}, { unsaid: true } as const]) {
+      const { begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        task: "",
+        closed: ["a7"],
+        endedElsewhere: { segments: [4], ...unsaid },
+      });
+      await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+      tapOption(3);
+      expect(await screen.findByText("This task is over")).toBeVisible();
+      expect(begun).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(begun).toHaveLength(2));
+      expect(begun[1]?.start.value).toEqual(expect.objectContaining({ segment: 5 }));
+      cleanup();
+    }
+    await renderWalk({ kept: 7, endedElsewhere: { segments: [2, 3] } });
+    expect(await screen.findByText("This task is over")).toBeVisible();
+  });
+
+  it("opens the attempt another device has begun for the segment as it stands, with no answer sent on it", async () => {
+    const { asked, submitted } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+      begunElsewhere: "a8",
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    const before = canvas();
+    tapOption(3);
+    await waitFor(() => expect(asked).toContain("attempt a8"));
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(canvas()?.chosen).toBeUndefined();
+    expect(submitted.map((each) => each.attemptId)).toEqual(["a7"]);
+    tapOption(3);
+    await waitFor(() => expect(submitted.map((each) => each.attemptId)).toEqual(["a7", "a8"]));
+  });
+
+  it("begins the segment by Try it again where api says its attempt is closed", async () => {
+    const { begun } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closedAtRead: ["a7"],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
+    await waitFor(() => expect(begun).toHaveLength(1));
+    expect(begun[0]?.start.case).toBe("segment");
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
   });
 
   it("opens at the task the run has open, which it takes without a begin", async () => {
@@ -1055,6 +1137,58 @@ describe("a lesson that goes by stages, with its widget's files", () => {
   it("seeds the cards of a task of the stage of practice by api's seed", async () => {
     await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42", files: CARDS });
     await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+  });
+
+  it("opens a task of practice on a widget that takes the pointers as the learner left it", async () => {
+    const taskView: open.Task = {
+      ...SIGNS_TASK,
+      items: [{ answer_slots: [{ binding: "widget" }] }],
+    };
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", taskView, files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    expect(canvas()?.widgetActive).toBe(true);
+    expect(canvas()?.widget?.resume).toBeUndefined();
+    told(["B"], "learner", { version: 3 });
+    cleanup();
+    await renderWalk({ open, task: "42", taskView, files: CARDS, device });
+    await waitFor(() =>
+      expect(canvas()?.widget?.resume).toEqual({ state: { chosen: ["B"] }, version: 3 }),
+    );
+  });
+
+  it("gives what was left on a widget to no other instance of the task, and lays the same by its seed", async () => {
+    const taskView: open.Task = {
+      ...SIGNS_TASK,
+      items: [{ answer_slots: [{ binding: "widget" }] }],
+    };
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", taskView, files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    told(["B"]);
+    cleanup();
+    await renderWalk({ open, task: "43", taskView, files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.resume).toBeDefined());
+    expect(canvas()?.widget?.seed).toBe("42");
+    cleanup();
+    const other = structuredClone(taskView);
+    (
+      other.widget as unknown as { scene: { groups: { cards: unknown[] }[] } }
+    ).scene.groups[0]?.cards.pop();
+    await renderWalk({ open, task: "43", taskView: other, files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("43"));
+    expect(canvas()?.widget?.resume).toBeUndefined();
+  });
+
+  it("gives a widget the sheet takes the pointers of nothing to go on from", async () => {
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    told(["B"]);
+    cleanup();
+    await renderWalk({ open, task: "42", files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    expect(canvas()?.widget?.resume).toBeUndefined();
   });
 
   it("lays a task of the stage of practice without its cards where their files do not load", async () => {

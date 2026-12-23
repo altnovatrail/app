@@ -785,6 +785,11 @@ export const VALUES = {
     filled: "replay-outline-rounded",
     mirrored: false,
   },
+  "try-again": {
+    outline: "replay-outline-rounded",
+    filled: "replay-outline-rounded",
+    mirrored: false,
+  },
   photos: {
     outline: "photo-library-outline-rounded",
     filled: "photo-library-outline-rounded",

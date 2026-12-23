@@ -106,6 +106,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   write: { base: "edit", filled: false, mirrored: false },
   shown: { base: "description", filled: false, mirrored: false },
   "used-up": { base: "replay", filled: false, mirrored: false },
+  // What did not come, asked for again by the pill that says so.
+  "try-again": { base: "replay", filled: false, mirrored: false },
   // A task from paper: the camera's way to the device's photos, a stack of pictures; the
   // corner that resizes a frame drawn by hand, two arrows apart. The shutter is the camera of the
   // home screen's card, a frame's cross the close.

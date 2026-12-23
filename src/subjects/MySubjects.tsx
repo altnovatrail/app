@@ -288,7 +288,7 @@ export function MySubjects({
   const modules = useModules(profileId, false, true);
   const connected = useLessonTiles(api, profileId, modules.connected, language);
   const [grades, onGrade] = useCourseGrades(profileId, device);
-  const { onSolve, noteOf, fail, clear } = useSolve(profileId, device);
+  const { onSolve, noteOf, fail, clear } = useSolve(profileId, device, modules.skillAsked);
   const [unreadable, setUnreadable] = useState(false);
 
   const setTaskSkill = modules.setTaskSkill;

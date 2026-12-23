@@ -181,7 +181,7 @@ interface Setup {
   /** What ListLessons gives for a module, by its ID; without it, the module has no lessons. */
   lessons?: Record<string, MessageInitShape<typeof ListLessonsResponseSchema>>;
   /** Called on SetTaskSkill; throwing makes it fail. */
-  setSkill?: (skill: string) => void;
+  setSkill?: (skill: string) => void | Promise<void>;
 }
 
 /** Subjects, and over it the module page its route names. */
@@ -231,9 +231,9 @@ async function renderSubjects(setup: Setup, language: "en" | "ru" = "en") {
         connected = connected.filter((m) => m.moduleId !== request.moduleId);
         return { modules: connected };
       },
-      setTaskSkill(request) {
+      async setTaskSkill(request) {
         asked.push(`skill ${request.moduleId} ${request.skill}`);
-        setup.setSkill?.(request.skill);
+        await setup.setSkill?.(request.skill);
         connected = connected.map((m) =>
           m.moduleId === request.moduleId ? { ...m, taskSkill: request.skill } : m,
         );
@@ -1305,6 +1305,38 @@ describe("the tile of a module's tasks", () => {
       window.location.hash = "";
     }
     expect(again).not.toHaveBeenCalled();
+  });
+
+  it("waits on Solve for a skill just chosen, so that the task in progress of another is not gone on with", async () => {
+    let kept = () => {};
+    const choose = vi.fn();
+    const { asked } = await renderSubjects({
+      ...setup,
+      attempt: "a1",
+      openIn: D1,
+      openSkills: ["counting"],
+      choose,
+      setSkill: () =>
+        new Promise<void>((settle) => {
+          kept = settle;
+        }),
+    });
+    const { tasks } = await tasksOf();
+    await userEvent.click(
+      tasks.getByRole("button", { description: "Choose which tasks to solve" }),
+    );
+    const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+    await userEvent.click(pick.getAllByRole("button", { name: "Patterns" })[0] as HTMLElement);
+    await waitFor(() => expect(asked).toContain(`skill ${MATH} ${MATH}/skill/patterns`));
+    await userEvent.click(
+      tasks.getByRole("button", { name: "Solve", description: "Number puzzles" }),
+    );
+    for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+    expect(choose).not.toHaveBeenCalled();
+    expect(window.location.hash).not.toBe("#/task");
+    kept();
+    await waitFor(() => expect(choose).toHaveBeenCalledWith(MATH));
+    expect(window.location.hash).not.toBe("#/task");
   });
 
   it("says on its card a choice that failed", async () => {

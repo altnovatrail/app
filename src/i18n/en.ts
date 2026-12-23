@@ -2224,6 +2224,9 @@ export const en = {
   /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",
   "paper.skill-tutor": "The tutor picks",
+  /** The pill of the task skill whose module's skills did not come, and its name to a screen reader. */
+  "paper.skill-failed": "Skill didn't load",
+  "paper.skill-retry": "Skill didn't load. Try again",
   /** The card of a Check of a task from paper that read nothing of a solution in any task. */
   "paper.no-key": "Couldn't check this one",
   "paper.no-key-line":

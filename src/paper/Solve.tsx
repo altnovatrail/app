@@ -77,6 +77,7 @@ import type {
   TracingChangeEvent,
   TracingReading,
   Widget,
+  WidgetStateEvent,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -126,6 +127,7 @@ import { usePanelFocus, useQuotaLine } from "../solving/TutorPanel.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
+import { type Aside, moveAside, moveBack } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
 import {
@@ -314,12 +316,14 @@ export interface ModuleSide {
    * otherwise the pen marks the sheet over it.
    */
   readonly widget?: { readonly widget: Widget; readonly active: boolean } | undefined;
+  /** Each change of the state of a widget that takes the pointers. */
+  readonly onWidgetState?: ((event: WidgetStateEvent) => void) | undefined;
   /** The words of its button after it is solved: "Next" in a lesson; "Next task" otherwise. */
   readonly nextCaption?: "next.task" | "lesson.next";
   /** The goal for the tutor it leads to, "To the goal · Logic and reasoning" (origin.ts). */
   readonly goalSign?: string;
-  /** The pill of its task skill, at the top right in place of the counter. */
-  readonly pill: ReactNode;
+  /** The pill of its task skill, at the top right in place of the counter; none with no choice of it. */
+  readonly pill?: ReactNode;
   /**
    * The lesson whose task it is: its title, and its heading in the top bar's pill, with `pill` under
    * it and the profile's menu at the bar's end, as on the lesson's other steps.
@@ -537,6 +541,28 @@ export function Solve({
   const attemptId = task?.attemptId;
   // The task, as the screen knows it: its attempt begun anew is the same task.
   const taskId = task?.taskId;
+
+  // The task's paper moves out from under the open panel, once for each task it is open on, as soon
+  // as the canvas has laid it; on a phone the panel is a sheet at the foot, and nothing moves. Closed,
+  // the panel gives the sheet its place back.
+  const openOn = open && !narrow ? taskId : undefined;
+  useEffect(() => {
+    const sheet = element.current;
+    const paper = sheet?.shadowRoot?.querySelector(".tracing-cover");
+    if (openOn === undefined || sheet === null || !(paper instanceof Element)) return;
+    let aside: Aside | undefined;
+    const observer = new ResizeObserver(() => {
+      const panel = document.querySelector(".nt-tutor-panel");
+      if (!(panel instanceof HTMLElement) || paper.getBoundingClientRect().height === 0) return;
+      observer.disconnect();
+      aside = moveAside(sheet, panel);
+    });
+    observer.observe(paper);
+    return () => {
+      observer.disconnect();
+      if (aside !== undefined) moveBack(aside);
+    };
+  }, [openOn]);
 
   // Another task: what the one before came to is none of its.
   // biome-ignore lint/correctness/useExhaustiveDependencies: it runs on the task's change alone.
@@ -1821,7 +1847,7 @@ export function Solve({
               </div>
             ) : module.lessonHead !== undefined ? (
               <LearnerMenu />
-            ) : (
+            ) : module.pill === undefined ? null : (
               <div className="nt-solve-nav nt-glass">{module.pill}</div>
             )}
           </div>
@@ -1859,6 +1885,9 @@ export function Solve({
             {...(grid === undefined ? {} : { grid })}
             {...(module?.manifest === undefined ? {} : { manifest: module.manifest })}
             {...(module?.widget === undefined ? {} : widgetProps(module.widget))}
+            {...(module?.onWidgetState === undefined
+              ? {}
+              : { onwidgetstate: module.onWidgetState })}
             onhistorychange={onHistoryChange}
             ontracingchange={onTracingChange}
             ontracingread={recognise}

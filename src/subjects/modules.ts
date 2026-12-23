@@ -39,6 +39,8 @@ export interface ModuleCard {
   readonly skills?: SkillCounts;
   /** Its map is on its way: the card shows the shapes of its counts meanwhile. */
   readonly counting?: true;
+  /** Its map did not come: a read of the lists again asks for it again. */
+  readonly uncounted?: true;
   /** The full ID of its task skill, the learner's own for its tasks; none while the tutor chooses. */
   readonly taskSkill?: string;
   /** Its skills as the choice of the task skill offers them, once its map has come. */
