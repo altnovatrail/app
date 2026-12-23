@@ -774,10 +774,16 @@
                   }
                 }
               ],
-              "submissions": []
+              "submissions": [],
+              "widget": {
+                "seed": "18446744073709551615",
+                "version": 3,
+                "state": { "cells": [1, 0, 2] }
+              }
             }
           ],
-          "lessons": []
+          "lessons": [],
+          "course_grades": [{ "course": "olympiad-maths", "grade": 2 }]
         },
         "paper/p-1/page-1.json": {
           "format": 14,
@@ -813,7 +819,9 @@
                 }
               ],
               "tracing": { "at": [60, 40], "hidden": false },
-              "submissions": []
+              "submissions": [],
+              "over": true,
+              "solved": true
             },
             {
               "attempt_id": "attempt-4",
@@ -1852,6 +1860,459 @@
       },
       "refused_by": "export.files",
       "names": ["api/notes.txt"]
+    }
+  ],
+  "images": [
+    {
+      "files": {
+        "manifest.json": {
+          "format": 14,
+          "scope": "profile",
+          "built_at": "2026-11-10T09:30:00Z",
+          "app_version": "0.1.0",
+          "api_format": "14"
+        },
+        "api/profiles/p-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "owner": false,
+          "pseudonym": "Comet",
+          "avatar": "fox",
+          "age_category": "under_13",
+          "country": "US",
+          "presentation_style": { "voicing": { "enabled": false, "speed": "normal" } },
+          "hint_mode": "show_where",
+          "answer_by_tap": false,
+          "active_on": "2026-11-10",
+          "consent": {
+            "consent_id": "consent-1",
+            "giver": "parent",
+            "state": "confirmed",
+            "age_category": "under_13",
+            "country": "US",
+            "requested_at": "2026-11-10T09:30:00Z",
+            "texts": [{ "id": "parent-consent", "version": 1 }],
+            "method": "owner_statement",
+            "confirmed_at": "2026-11-10T10:00:00Z"
+          },
+          "goal_ends": [],
+          "connected_modules": [],
+          "lesson_runs": [],
+          "attempts": [
+            {
+              "attempt_id": "attempt-1",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "module_id": "example/number-puzzles",
+              "module_version": "0.2.0",
+              "module_format_version": "0.4",
+              "module_kit_version": "0.3.0",
+              "task": "example/number-puzzles/sum-of-two",
+              "begun_at": "2026-11-10T09:30:00Z",
+              "last_action_at": "2026-11-10T09:30:00Z",
+              "wrong_answers": 0,
+              "rungs_raised": 0,
+              "requested_technique_ids": [],
+              "traps": [],
+              "rungs": [],
+              "correct_answer_words_given": false,
+              "submissions": [
+                {
+                  "number": 1,
+                  "submitted_at": "2026-11-10T09:30:00Z",
+                  "items": [
+                    {
+                      "verdict": "correct",
+                      "answer_slots": [
+                        {
+                          "answer_slot": { "item": 1, "slot": 1 },
+                          "verdict": "correct",
+                          "value": "12"
+                        }
+                      ]
+                    }
+                  ],
+                  "tapped_choices": [],
+                  "wrong_answers": 0,
+                  "observation": {
+                    "answer_slots": [{ "answer_slot": { "item": 1, "slot": 1 }, "value": "12" }]
+                  }
+                }
+              ],
+              "close_reason": "correct",
+              "closed_at": "2026-11-10T09:40:00Z"
+            }
+          ],
+          "paper_attempts": [],
+          "sheet_attempts": [],
+          "choices": [],
+          "evidence": [
+            {
+              "seq": 1,
+              "attempt_id": "attempt-1",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "module_id": "example/number-puzzles",
+              "recorded_at": "2026-11-10T09:30:00Z",
+              "evidence": {
+                "kind": 1,
+                "task_id": "sum-of-two",
+                "difficulty": 2,
+                "primary_skills": ["addition"],
+                "outcome": "OUTCOME_CORRECT",
+                "practice_time": "1762767000"
+              }
+            }
+          ],
+          "state": {
+            "state": {
+              "kind": 1,
+              "modules": [
+                {
+                  "module_id": "example/number-puzzles",
+                  "level": 0.4,
+                  "skills": [{ "skill_id": "addition", "evidence_count": "1" }]
+                }
+              ]
+            },
+            "learner_model_version": "0.1.4",
+            "modules_release": "0.2.0",
+            "format_window": "0.4",
+            "last_seq": 1,
+            "modules": [{ "module_id": "example/number-puzzles", "module_version": "0.2.0" }]
+          },
+          "works": [
+            {
+              "attempt_id": "attempt-1",
+              "kind": "handwriting",
+              "stored_at": "2026-11-10T10:45:00Z",
+              "size_bytes": 168
+            }
+          ],
+          "work_storage": true,
+          "storage_consents": [
+            {
+              "giver": "parent",
+              "given_at": "2026-11-10T10:20:00Z",
+              "texts": [{ "id": "storage-consent", "version": 1 }]
+            }
+          ],
+          "problem_reports": [],
+          "quota_counters": [],
+          "age_stated_on": "2026-11-10",
+          "consent_age": 13
+        },
+        "api/proto/novatrail/learnermodel/v1/common.proto": "// A stand-in for novatrail/learnermodel/v1/common.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/learnermodel/v1/evidence.proto": "// A stand-in for novatrail/learnermodel/v1/evidence.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/learnermodel/v1/state.proto": "// A stand-in for novatrail/learnermodel/v1/state.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/observation/v1/observation.proto": "// A stand-in for novatrail/observation/v1/observation.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "device/p-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "attempts": [
+            {
+              "attempt_id": "attempt-2",
+              "history": [
+                {
+                  "kind": "write",
+                  "t": 120,
+                  "stroke": {
+                    "id": 1,
+                    "kind": "pen",
+                    "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+                  }
+                }
+              ],
+              "submissions": []
+            }
+          ],
+          "lessons": [
+            {
+              "lesson": "example/number-puzzles/gaps",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "lesson_run_id": "run-1",
+              "place": 2,
+              "stop": 4,
+              "demo_states": []
+            }
+          ]
+        },
+        "works/p-1/attempt-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "attempt_id": "attempt-1",
+          "kind": "handwriting",
+          "stored_at": "2026-11-10T10:45:00.000Z",
+          "history": [
+            {
+              "kind": "write",
+              "t": 120,
+              "stroke": {
+                "id": 1,
+                "kind": "pen",
+                "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+              }
+            }
+          ],
+          "submissions": [],
+          "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg="
+        }
+      },
+      "refused_by": "export.images",
+      "names": ["works/p-1/attempt-1.json#picture"]
+    },
+    {
+      "files": {
+        "manifest.json": {
+          "format": 14,
+          "scope": "profile",
+          "built_at": "2026-11-10T09:30:00Z",
+          "app_version": "0.1.0",
+          "api_format": "14"
+        },
+        "api/profiles/p-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "owner": false,
+          "pseudonym": "Comet",
+          "avatar": "fox",
+          "age_category": "under_13",
+          "country": "US",
+          "presentation_style": { "voicing": { "enabled": false, "speed": "normal" } },
+          "hint_mode": "show_where",
+          "answer_by_tap": false,
+          "active_on": "2026-11-10",
+          "consent": {
+            "consent_id": "consent-1",
+            "giver": "parent",
+            "state": "confirmed",
+            "age_category": "under_13",
+            "country": "US",
+            "requested_at": "2026-11-10T09:30:00Z",
+            "texts": [{ "id": "parent-consent", "version": 1 }],
+            "method": "owner_statement",
+            "confirmed_at": "2026-11-10T10:00:00Z"
+          },
+          "goal_ends": [],
+          "connected_modules": [],
+          "lesson_runs": [],
+          "attempts": [
+            {
+              "attempt_id": "attempt-1",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "module_id": "example/number-puzzles",
+              "module_version": "0.2.0",
+              "module_format_version": "0.4",
+              "module_kit_version": "0.3.0",
+              "task": "example/number-puzzles/sum-of-two",
+              "begun_at": "2026-11-10T09:30:00Z",
+              "last_action_at": "2026-11-10T09:30:00Z",
+              "wrong_answers": 0,
+              "rungs_raised": 0,
+              "requested_technique_ids": [],
+              "traps": [],
+              "rungs": [],
+              "correct_answer_words_given": false,
+              "submissions": [
+                {
+                  "number": 1,
+                  "submitted_at": "2026-11-10T09:30:00Z",
+                  "items": [
+                    {
+                      "verdict": "correct",
+                      "answer_slots": [
+                        {
+                          "answer_slot": { "item": 1, "slot": 1 },
+                          "verdict": "correct",
+                          "value": "12"
+                        }
+                      ]
+                    }
+                  ],
+                  "tapped_choices": [],
+                  "wrong_answers": 0,
+                  "observation": {
+                    "answer_slots": [{ "answer_slot": { "item": 1, "slot": 1 }, "value": "12" }]
+                  }
+                }
+              ],
+              "close_reason": "correct",
+              "closed_at": "2026-11-10T09:40:00Z"
+            }
+          ],
+          "paper_attempts": [],
+          "sheet_attempts": [],
+          "choices": [],
+          "evidence": [
+            {
+              "seq": 1,
+              "attempt_id": "attempt-1",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "module_id": "example/number-puzzles",
+              "recorded_at": "2026-11-10T09:30:00Z",
+              "evidence": {
+                "kind": 1,
+                "task_id": "sum-of-two",
+                "difficulty": 2,
+                "primary_skills": ["addition"],
+                "outcome": "OUTCOME_CORRECT",
+                "practice_time": "1762767000"
+              }
+            }
+          ],
+          "state": {
+            "state": {
+              "kind": 1,
+              "modules": [
+                {
+                  "module_id": "example/number-puzzles",
+                  "level": 0.4,
+                  "skills": [{ "skill_id": "addition", "evidence_count": "1" }]
+                }
+              ]
+            },
+            "learner_model_version": "0.1.4",
+            "modules_release": "0.2.0",
+            "format_window": "0.4",
+            "last_seq": 1,
+            "modules": [{ "module_id": "example/number-puzzles", "module_version": "0.2.0" }]
+          },
+          "works": [],
+          "work_storage": true,
+          "storage_consents": [
+            {
+              "giver": "parent",
+              "given_at": "2026-11-10T10:20:00Z",
+              "texts": [{ "id": "storage-consent", "version": 1 }]
+            }
+          ],
+          "problem_reports": [],
+          "quota_counters": [],
+          "age_stated_on": "2026-11-10",
+          "consent_age": 13
+        },
+        "api/proto/novatrail/learnermodel/v1/common.proto": "// A stand-in for novatrail/learnermodel/v1/common.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/learnermodel/v1/evidence.proto": "// A stand-in for novatrail/learnermodel/v1/evidence.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/learnermodel/v1/state.proto": "// A stand-in for novatrail/learnermodel/v1/state.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "api/proto/novatrail/observation/v1/observation.proto": "// A stand-in for novatrail/observation/v1/observation.proto, as the export carries it.\nsyntax = \"proto3\";\n",
+        "device/p-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "attempts": [
+            {
+              "attempt_id": "attempt-2",
+              "history": [
+                {
+                  "kind": "write",
+                  "t": 120,
+                  "stroke": {
+                    "id": 1,
+                    "kind": "pen",
+                    "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+                  }
+                }
+              ],
+              "submissions": []
+            }
+          ],
+          "lessons": []
+        },
+        "paper/p-1/page-1.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "page_id": "page-1",
+          "taken_at": "2026-11-10T09:20:00Z",
+          "photo": {
+            "media_type": "image/jpeg",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg"
+          },
+          "frames": [
+            { "box": [100, 50, 300, 950], "instruction": [40, 50, 90, 950], "by": "ai" },
+            { "box": [400, 50, 520, 600], "by": "learner" }
+          ],
+          "tasks": [
+            {
+              "attempt_id": "attempt-3",
+              "frame": 1,
+              "statement": {
+                "media_type": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+              },
+              "history": [
+                {
+                  "kind": "write",
+                  "t": 120,
+                  "on": "tracing",
+                  "stroke": {
+                    "id": 1,
+                    "kind": "pen",
+                    "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+                  }
+                }
+              ],
+              "tracing": { "at": [60, 40], "hidden": false },
+              "submissions": []
+            },
+            {
+              "attempt_id": "attempt-4",
+              "frame": 2,
+              "statement": {
+                "media_type": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJgg"
+              },
+              "history": [
+                {
+                  "kind": "write",
+                  "t": 120,
+                  "on": "tracing",
+                  "stroke": {
+                    "id": 1,
+                    "kind": "pen",
+                    "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+                  }
+                }
+              ],
+              "tracing": { "at": [60, 40], "hidden": false },
+              "submissions": []
+            }
+          ]
+        },
+        "paper/p-1/page-2.json": {
+          "format": 14,
+          "profile_id": "p-1",
+          "page_id": "page-2",
+          "taken_at": "2026-11-10T09:20:00Z",
+          "photo": {
+            "media_type": "image/jpeg",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          },
+          "frames": [{ "box": [100, 50, 300, 950], "by": "ai" }],
+          "tasks": [
+            {
+              "attempt_id": "attempt-5",
+              "frame": 1,
+              "statement": {
+                "media_type": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+              },
+              "history": [
+                {
+                  "kind": "write",
+                  "t": 120,
+                  "on": "tracing",
+                  "stroke": {
+                    "id": 1,
+                    "kind": "pen",
+                    "points": [{ "x": 10, "y": 20, "t": 0, "p": 0.5 }]
+                  }
+                }
+              ],
+              "tracing": { "at": [60, 40], "hidden": false },
+              "submissions": []
+            }
+          ]
+        }
+      },
+      "refused_by": "export.images",
+      "names": ["paper/p-1/page-1.json#photo.data", "paper/p-1/page-1.json#tasks.1.statement.data"]
     }
   ],
   "paper": [

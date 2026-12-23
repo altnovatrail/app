@@ -69,11 +69,20 @@ export interface ProfileFile {
   readonly attempts: readonly Submitted[];
   readonly paper_attempts: readonly Submitted[];
 }
+interface ImageFile {
+  readonly data: string;
+}
 interface PageFile {
   readonly profile_id: string;
   readonly page_id: string;
+  readonly photo?: ImageFile;
   readonly frames: readonly unknown[];
-  readonly tasks: readonly { readonly frame: number; readonly attempt_id: string }[];
+  readonly tasks: readonly {
+    readonly frame: number;
+    readonly attempt_id: string;
+    readonly statement?: ImageFile;
+    readonly instruction?: ImageFile;
+  }[];
 }
 
 /** The files a path matches, each with its value and the parts the path names. */
@@ -204,6 +213,28 @@ function protoRule(files: Files): string[] {
   return needed.filter((file) => !Object.hasOwn(files, file));
 }
 
+/**
+ * The pictures whose base64 is not whole: a length that is no multiple of 4, which the schema's
+ * pattern does not hold. A picture that a file no longer has is not read.
+ */
+export function imagesRule(files: Files): string[] {
+  const names: string[] = [];
+  const read = (name: string, data: string | undefined) => {
+    if (data !== undefined && data.length % 4 !== 0) names.push(name);
+  };
+  for (const { file, value } of matching<{ readonly picture?: string }>(files, WORK)) {
+    read(`${file}#picture`, value.picture);
+  }
+  for (const { file, value } of matching<PageFile>(files, PAGE)) {
+    read(`${file}#photo.data`, value.photo?.data);
+    value.tasks.forEach((task, index) => {
+      read(`${file}#tasks.${index}.statement.data`, task.statement?.data);
+      read(`${file}#tasks.${index}.instruction.data`, task.instruction?.data);
+    });
+  }
+  return names;
+}
+
 const RULES: readonly (readonly [string, (files: Files) => string[]])[] = [
   ["export.files", filesRule],
   ["export.scope", scopeRule],
@@ -212,6 +243,7 @@ const RULES: readonly (readonly [string, (files: Files) => string[]])[] = [
   ["export.paper", paperRule],
   ["export.case", caseRule],
   ["export.proto", protoRule],
+  ["export.images", imagesRule],
 ];
 
 const named = (step: string, names: readonly string[]): Reading => ({

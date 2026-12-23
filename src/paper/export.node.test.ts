@@ -12,7 +12,7 @@ import { styledHistory } from "../test/ink.ts";
 import { base64, PAPER_FORMAT, paperFile } from "./export.ts";
 
 /** The patterns of common.schema.json: an image's base64, and a time in UTC. */
-const BASE64 = /^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const TIME =
   /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,9})?Z$/;
 

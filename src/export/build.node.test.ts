@@ -150,6 +150,14 @@ async function keeping() {
   const task = { task: "example/number-puzzles/sum-of-two" } as never;
   await profile.beginAttempt({ attemptId: "attempt-9", digest: "d1", task });
   await profile.replaceHistory("attempt-9", [write, ...styledHistory()]);
+  await profile.keepWidget("attempt-9", {
+    seed: "18446744073709551615",
+    version: 3,
+    state: { on: [2] },
+  });
+  await profile.beginAttempt({ attemptId: "attempt-8", digest: "d1", task });
+  await profile.chooseGrade("novatrail/olympiad-tasks", 2);
+  await profile.chooseGrade("example/course", 1);
   await profile.addSubmission("attempt-9", { groups: [] } as unknown as SheetSubmission, 1);
   await profile.saveLesson({
     lessonId: "example/number-puzzles/gaps",
@@ -190,6 +198,17 @@ async function keeping() {
         sent: [],
         over: false,
       },
+      {
+        attemptId: "attempt-11",
+        taskId: "found-1",
+        frame,
+        drawn: false,
+        crop: png(),
+        history: [write],
+        sent: [],
+        over: true,
+        solved: true,
+      },
     ],
   );
   return { ...kept, profile };
@@ -219,7 +238,18 @@ describe("the file of an export", () => {
       api_format: "14",
     });
     expect(files["device/p-1.json"]).toMatchObject({
-      attempts: [{ attempt_id: "attempt-9", submissions: [{ history_length: 1 }] }],
+      attempts: [
+        { attempt_id: "attempt-8", submissions: [] },
+        {
+          attempt_id: "attempt-9",
+          submissions: [{ history_length: 1 }],
+          widget: { seed: "18446744073709551615", version: 3, state: { on: [2] } },
+        },
+      ],
+      course_grades: [
+        { course: "example/course", grade: 1 },
+        { course: "novatrail/olympiad-tasks", grade: 2 },
+      ],
       lessons: [
         {
           lesson: "example/number-puzzles/gaps",
@@ -230,12 +260,19 @@ describe("the file of an export", () => {
         { lesson: "example/number-puzzles/pairs", place: 2, stop: 4, demo_states: [] },
       ],
     });
+    // An attempt with nothing left on a widget says nothing of one.
+    expect(files["device/p-1.json"]).not.toHaveProperty("attempts.0.widget");
     // The stop is a lesson's by stages alone.
     expect(files["device/p-1.json"]).not.toHaveProperty("lessons.0.stop");
     expect(files["paper/p-1/page-1.json"]).toMatchObject({
       frames: [{ instruction: [10, 50, 90, 950] }],
-      tasks: [{ attempt_id: "attempt-10", frame: 1 }],
+      tasks: [
+        { attempt_id: "attempt-10", frame: 1 },
+        { attempt_id: "attempt-11", frame: 1, over: true, solved: true },
+      ],
     });
+    expect(files["paper/p-1/page-1.json"]).not.toHaveProperty("tasks.0.over");
+    expect(files["paper/p-1/page-1.json"]).not.toHaveProperty("tasks.0.solved");
     expect(files["works/p-1/attempt-1.json"]).toMatchObject({
       history: KEPT.history,
       submissions: [{ context: { groups: [] }, history_length: 1 }],
@@ -282,7 +319,7 @@ describe("the file of an export", () => {
       return (await opened(made.file)).files;
     };
     expect((await files(OWN, PLAIN.files))["device/p-1.json"]).toMatchObject({
-      attempts: [{ attempt_id: "attempt-9" }],
+      attempts: [{ attempt_id: "attempt-8" }, { attempt_id: "attempt-9" }],
     });
     // Of the account, the profiles api names: one deleted on another device is in no file.
     await addProfile(device, "p-gone");

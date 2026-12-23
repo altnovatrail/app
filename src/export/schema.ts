@@ -83,19 +83,6 @@ function target(schemas: Schemas, file: string, ref: string): readonly [string, 
   return [home, at];
 }
 
-/** The format's pattern of base64, by which every picture of an export goes. */
-const BASE64 = "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$";
-
-/**
- * What that pattern accepts, read with no group repeated: an engine keeps a place to go back to for
- * each time round one, and V8 overflows its stack on a picture past some 3 MB.
- */
-function isBase64(text: string): boolean {
-  if (text.length % 4 !== 0) return false;
-  const padding = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-  return !/[^A-Za-z0-9+/]/.test(text.slice(0, text.length - padding));
-}
-
 /** What a schema makes of a value: the places it refuses, and the fields it has read. */
 interface Read {
   readonly refused: readonly string[];
@@ -107,7 +94,6 @@ export function reader(schemas: Schemas): (file: string, value: Json) => string[
   for (const [file, schema] of Object.entries(schemas)) check(schemas, file, schema);
   const patterns = new Map<string, RegExp>();
   const matches = (pattern: string, text: string): boolean => {
-    if (pattern === BASE64) return isBase64(text);
     const known = patterns.get(pattern) ?? new RegExp(pattern, "u");
     patterns.set(pattern, known);
     return known.test(text);

@@ -22,6 +22,7 @@ import { openProfile } from "../storage/profile.ts";
 import { readRegistry } from "../storage/registry.ts";
 import {
   type Files,
+  imagesRule,
   instantOf,
   isJson,
   MANIFEST,
@@ -29,6 +30,7 @@ import {
   refusedPlaces,
   ruling,
 } from "./reading.ts";
+import { byCodeUnits } from "./schema.ts";
 import { type Packed, pack, readZip, writeZip } from "./zip.ts";
 
 /** The version of the export's format this build writes and reads. */
@@ -98,12 +100,14 @@ export function timeOf({ seconds, nanos }: Timestamp): string {
 /**
  * A file of the app's own, held to its schema as it will be read: by the text written, not by the
  * value it was written from. `slim` leaves of it what the rules of the whole read, so that the
- * bytes of every work and photo do not stay in memory twice.
+ * bytes of every work and photo do not stay in memory twice: the rule of the pictures is read here,
+ * before they go.
  */
 async function partOf<T>(file: string, value: T, slim: (value: T) => unknown): Promise<Part> {
   const text = JSON.stringify(value);
   const read = JSON.parse(text) as T;
   const refused = refusedPlaces(file, read);
+  if (refused.length === 0) refused.push(...imagesRule({ [file]: read }));
   if (refused.length > 0) throw new Unreadable(refused.slice(0, 5).join(", "));
   return { packed: await pack({ name: file, bytes: encoder.encode(text) }), read: slim(read) };
 }
@@ -151,17 +155,20 @@ async function deviceParts(device: Device, profileId: string): Promise<Record<st
   const profile = await openProfile(device, profileId);
   if (profile === undefined) return {};
   const parts: Record<string, Part> = {};
-  const { works, lessons, pages } = await profile.exported();
+  const { works, lessons, pages, grades } = await profile.exported();
   const file: DeviceFile = {
     format: FORMAT,
     profile_id: profileId,
-    attempts: works.map(({ attemptId, history, submissions }) => ({
+    attempts: works.map(({ attemptId, history, submissions, widget }) => ({
       attempt_id: attemptId,
       history,
       submissions: submissions.map(({ context, historyLength }) => ({
         context,
         history_length: historyLength,
       })),
+      ...(widget === undefined
+        ? {}
+        : { widget: { seed: widget.seed, version: widget.version, state: widget.state } }),
     })),
     lessons: lessons.map(({ lessonId, digest, passageId, place, demo, walk }) => ({
       lesson: lessonId,
@@ -174,6 +181,13 @@ async function deviceParts(device: Device, profileId: string): Promise<Record<st
         demo_state: state,
       })),
     })),
+    ...(grades.size === 0
+      ? {}
+      : {
+          course_grades: [...grades]
+            .map(([course, grade]) => ({ course, grade }))
+            .sort((a, b) => byCodeUnits(a.course, b.course)),
+        }),
   };
   const path = `device/${profileId}.json`;
   parts[path] = await partOf(path, file, ({ profile_id }) => ({ profile_id }));

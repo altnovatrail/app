@@ -62,7 +62,10 @@ describe("what is deactivated", () => {
   it("writes its two days in the screen's language, and none it was not given", () => {
     const off = create(AccountSchema, { deactivation: OFF }).deactivation;
     expect(offDays(off, "en")).toEqual({ since: "December 17, 2026", due: "December 17, 2027" });
-    expect(offDays(off, "ru")).toEqual({ since: "17 декабря 2026 г.", due: "17 декабря 2027 г." });
+    expect(offDays(off, "ru")).toEqual({
+      since: "17 декабря 2026\u00a0г.",
+      due: "17 декабря 2027\u00a0г.",
+    });
     expect(offDays(undefined, "en")).toEqual({ since: "", due: "" });
   });
 });

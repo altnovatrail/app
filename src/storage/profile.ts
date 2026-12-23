@@ -36,6 +36,16 @@ export interface Stored {
   readonly submissions: number;
 }
 
+/** The records of the courses' grades, by course ID; one this build does not read is none. */
+const gradesOf = (
+  entries: readonly { readonly key: unknown; readonly value: unknown }[],
+): Map<string, number> =>
+  new Map(
+    entries.flatMap(({ key, value }) =>
+      typeof key === "string" && Number.isInteger(value) ? [[key, value as number]] : [],
+    ),
+  );
+
 /** What the learner left on a widget, and the seed its scene was laid by. */
 export interface WidgetLeft extends WidgetResume {
   readonly seed: string;
@@ -638,19 +648,23 @@ export class Profile {
   }
 
   /**
-   * What the profile's file of the device holds in an export: the work of every attempt and the
-   * state of every lesson kept, and how many pages from paper there are, those this build cannot
-   * read among them. A read that fails is thrown: an export is whole, or there is none.
+   * What the profile's file of the device holds in an export: the work of every attempt, with what
+   * the learner left on its widget, the state of every lesson kept, the grade of each course chosen
+   * for Home, and how many pages from paper there are, those this build cannot read among them. A
+   * read that fails is thrown: an export is whole, or there is none.
    */
   async exported(): Promise<{
-    readonly works: readonly DeviceWork[];
+    readonly works: readonly (DeviceWork & { readonly widget?: WidgetLeft })[];
     readonly lessons: readonly LessonState[];
+    readonly grades: ReadonlyMap<string, number>;
     readonly pages: number;
   }> {
-    return this.connection.read([...ATTEMPT_STORES, "lessons", PAGES], async (tx) => {
-      const works: DeviceWork[] = [];
-      for (const key of await tx.keys("attempts")) {
+    const stores = [...ATTEMPT_STORES, "lessons", PAGES, COURSE_GRADES];
+    return this.connection.read(stores, async (tx) => {
+      const works: (DeviceWork & { readonly widget?: WidgetLeft })[] = [];
+      for (const { key, value } of await tx.entries("attempts")) {
         const attemptId = key as string;
+        const { widget } = value as Attempt;
         const range = within(attemptId);
         const history = await tx.entries("history", { range });
         const submissions = await tx.entries("submissions", { range });
@@ -661,10 +675,12 @@ export class Profile {
             const { context, historyLength } = value as SubmissionRecord;
             return { context, historyLength };
           }),
+          ...(widget === undefined ? {} : { widget }),
         });
       }
       const lessons = (await tx.entries("lessons")).map(({ value }) => value as LessonState);
-      return { works, lessons, pages: (await tx.keys(PAGES)).length };
+      const grades = gradesOf(await tx.entries(COURSE_GRADES));
+      return { works, lessons, grades, pages: (await tx.keys(PAGES)).length };
     });
   }
 
@@ -731,12 +747,7 @@ export class Profile {
    * record this build does not read is none.
    */
   async courseGrades(): Promise<ReadonlyMap<string, number>> {
-    const entries = await this.connection.read([COURSE_GRADES], (tx) => tx.entries(COURSE_GRADES));
-    return new Map(
-      entries.flatMap(({ key, value }) =>
-        typeof key === "string" && Number.isInteger(value) ? [[key, value as number]] : [],
-      ),
-    );
+    return gradesOf(await this.connection.read([COURSE_GRADES], (tx) => tx.entries(COURSE_GRADES)));
   }
 
   /** Keeps the grade of a course the learner chose for Home, in place of the one before. */

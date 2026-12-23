@@ -78,6 +78,8 @@ export async function paperFile(
         context,
         history_length: historyLength,
       })),
+      ...(task.over ? { over: true } : {}),
+      ...(task.solved === true ? { solved: true } : {}),
     });
   }
   return {
