@@ -9,7 +9,8 @@
 // the profile chosen — the learner's, else the owner's — beside it, below 600 the list alone. The
 // profile chosen in the section lives in memory, as the hash names no profile: a profile's page with
 // none chosen — after a reload — and a page this build does not know go to the first page in place
-// of themselves; a child's page whose profile is deleted gives way to the first page, and a
+// of themselves, and so does a child's Tasks and mistakes, `#/adults/profile/work`, whose way back
+// is the child's page; a child's page whose profile is deleted gives way to the first page, and a
 // deactivated child's page is its page of a deactivated profile. A page of the account or the
 // device — This device, `#/adults/device`, its language, `#/adults/language`, Own AI key,
 // `#/adults/own-key`, and Account, `#/adults/account` — takes a part of the hash and a row of the
@@ -35,8 +36,10 @@ import { OWN_KEY_PAGE, OwnKeyPage } from "./OwnKeyPage.tsx";
 import { inOrder } from "./order.ts";
 import { ProfileOffPage } from "./ProfileOff.tsx";
 import { ProfilePage } from "./ProfilePage.tsx";
+import { WORK_PAGE } from "./progress.ts";
 import { Group, LinkRow, TileIcon } from "./rows.tsx";
 import { type SectionPlace, SectionPlaceProvider, SectionScreen } from "./SectionScreen.tsx";
+import { WorkPage } from "./WorkPage.tsx";
 
 /** A profile's page: the one chosen in the section. */
 export const PROFILE_PAGE: Route = { screen: ADULTS.screen, parts: ["profile"] };
@@ -272,6 +275,7 @@ export function AdultSection({
   const profile =
     profiles.find((each) => each.profileId === chosen) ?? (besideList ? fallback : undefined);
   const profilePage = page === "profile" || besideList;
+  const workPage = page === WORK_PAGE.parts.join("/");
   const deleted =
     onDeleted === undefined
       ? undefined
@@ -308,6 +312,9 @@ export function AdultSection({
         onFailed={onFailed}
       />
     );
+  } else if (workPage && profile !== undefined && !profile.owner && !profileOff(profile)) {
+    up = { route: PROFILE_PAGE, name: profile.pseudonym };
+    shown = <WorkPage key={profile.profileId} profile={profile} />;
   } else if (profilePage && profile !== undefined && profileOff(profile)) {
     shown = (
       <ProfileOffPage
@@ -339,7 +346,7 @@ export function AdultSection({
   const list = (
     <SectionList
       profiles={profiles}
-      shown={profilePage ? profile?.profileId : page}
+      shown={profilePage || workPage ? profile?.profileId : page}
       onLegal={onLegal}
       account={onAccountChanged !== undefined && onAccountDeleted !== undefined}
       {...(onAdd === undefined ? {} : { onAdd })}

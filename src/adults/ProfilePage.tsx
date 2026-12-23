@@ -9,7 +9,8 @@
 // is the session's own goes to it as well
 // (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
 // own, and the share of today's tutor time the profile and the account have used (the contract's
-// quota); at a child's page, under its pseudonym, the row of its age and country, which opens the
+// quota); at a child's page, under its pseudonym, the group Learning with the row of its tasks and
+// mistakes, a page of its own, then the row of its age and country, which opens the
 // steps of the age given again — with a year past since it was given, its note says so —, its
 // deactivation behind the PIN, and its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
 // Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
@@ -29,6 +30,7 @@ import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
+import { navigate } from "../app/router.ts";
 import { ExportRow } from "../export/ExportFirst.tsx";
 import { NAMES } from "../i18n/LanguageButtons.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -37,6 +39,7 @@ import type { Device } from "../storage/device.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold, useLeave } from "./leave.tsx";
 import { DeactivateProfile } from "./ProfileOff.tsx";
+import { WORK_PAGE } from "./progress.ts";
 import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
@@ -208,6 +211,17 @@ export function ProfilePage({
             />
           </div>
         </Group>
+        {profile.owner ? null : (
+          <Group
+            title={words.text("adults.learning")}
+            note={<p>{words.text("adults.learning-note", { pseudonym: profile.pseudonym })}</p>}
+          >
+            <LinkRow
+              label={words.text("progress.title")}
+              onPress={() => leave(() => navigate(WORK_PAGE))}
+            />
+          </Group>
+        )}
         {profile.owner || onRestate === undefined ? null : (
           <Group
             note={

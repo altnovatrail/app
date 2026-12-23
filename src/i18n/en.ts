@@ -2107,6 +2107,65 @@ export const en = {
     "The report keeps the tutor's words and what is written in it as they are, so write no names in it",
   /** The button to the section Who we are of the privacy policy in force. */
   "tutor.operator": "Who runs the app",
+  /** On a child's page in Settings: what the grown-up reads of the child's learning. */
+  "adults.learning": "Learning",
+  "adults.learning-note":
+    "Too easy or too hard? Each grade is a subject of its own: connect another one on the page Subjects of {pseudonym}'s profile.",
+  /** The page of a child's attempts and of the mistakes that repeat in them, for the grown-up alone. */
+  "progress.title": "Tasks and mistakes",
+  "progress.none": "Nothing solved yet",
+  "progress.none-line": "What {pseudonym} solves will be here, with why each task was given.",
+  "progress.traps": "Repeating mistakes",
+  "progress.traps-none": "No mistake has repeated yet",
+  /** Under a mistake that repeats: in how many tasks, and the day of the last. */
+  "progress.trap-line": plural({
+    one: "{count} task · last on {date}",
+    other: "{count} tasks · last on {date}",
+  }),
+  "progress.trap-title": "A mistake that repeats",
+  /** Over the module's advice on the mistake. */
+  "progress.trap-helps": "What helps",
+  "progress.done": "Done",
+  "progress.today": "Today",
+  "progress.earlier": "Show earlier",
+  "progress.topic-note":
+    "The topic of a task is named once it is solved: before that, it could give the solution away.",
+  /** A solved task whose version of the module is no longer read, so that nothing names it. */
+  "progress.task": "A task",
+  "progress.task-unsolved": "A task, not solved",
+  /** Before the title of a lesson. */
+  "progress.lesson": "Lesson:",
+  "progress.lesson-untitled": "A lesson",
+  /** How an attempt came out, after its time; {how} is one of the words below. */
+  "progress.how-mistakes": plural({
+    one: "{how}, {count} mistake",
+    other: "{how}, {count} mistakes",
+  }),
+  "progress.how-first": "solved at once",
+  "progress.how-solved": "solved",
+  "progress.how-shown": "the solution was shown",
+  "progress.how-open": "being solved now",
+  "progress.how-left": "left",
+  "progress.how-abandoned": "left: nothing was done for 7 days",
+  "progress.how-unchecked": "closed: this version of the subject is no longer given",
+  "progress.how-not-suitable": "stopped: its lesson no longer fits the profile",
+  "progress.how-used-up": "the answers ran out",
+  "progress.how-over": "over",
+  "progress.grown-up": "With grown-up mode: does not count",
+  /** Why the program gave the task; {reason} is one of the words below. */
+  "progress.why": "Why: {reason}",
+  "progress.why-mistake": "practice after a mistake",
+  "progress.why-new": "a new topic",
+  "progress.why-queue": "to go on with a topic begun",
+  "progress.why-review": "time to review",
+  "progress.why-probe": "to check a topic put off before",
+  "progress.why-skill": "the topic was chosen by hand",
+  "progress.why-order": "next in the author's order",
+  "progress.why-run": "the lesson goes on",
+  "progress.why-rotation": "this topic has not come for a while",
+  "progress.why-lesson": "the lesson was chosen",
+  "progress.why-goal": "towards the goal",
+  "progress.why-again": "begun again",
   /** Beside each reply of the tutor, for the adult of the account. */
   "report.button": "Report a problem",
   /** Its name in a child's profile, where it bears a lock and asks the grown-ups' PIN first. */

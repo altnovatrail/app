@@ -1013,21 +1013,29 @@
 
 ## Progress in the section for adults
 
-**R35. Settings has no page of a profile's progress: the attempts, the repeating traps, the words of the reason codes and a module's map in the adult's view are not shown, and `app` calls no `GetProgress`. A test in Node holds that no source of `src/` reads `GetProgress` or the field `reason_code`.** The adult's view of progress returns as a place of its own, by its mockup, Д56.
-- **What went with it.** The pages `#/adults/progress` and `#/adults/progress/<module ID>`, the profile's modules page `#/adults/modules` with its licenses, and their rows on the profile page; the words of the nine codes; the adult's correction of a module's level on its map.
+**R35. A child's page in Settings, behind the PIN, leads to "Tasks and mistakes": the mistakes that repeat, in the words of the module's author, and the attempts by day, each with how it closed, why the engine gave it and the mark of grown-up mode. No other screen names why a task was given: a test in Node holds that `src/adults/progress.ts` alone reads the field `reason_code`.** What it shows and by which calls is in [architecture.md](architecture.md).
+- **Whose.** Every child's profile of the account, a teen's who decides about their data too: the consent they gave says that the adult who owns the account sees their attempts and the mistakes they make again and again. The owner's own page has no such row: the learner's screens hold their own.
+- **A topic** is named once the task is solved; until then the row says "A task, not solved", and a note under the list says why.
+- **The skill chosen by hand** reads "the topic was chosen by hand": it is chosen on Home's tile as well as on a map.
+- **Mistakes** are counted on a task not solved too, not on a solved one alone.
 
 — *Why:*
-- Settings holds what an adult sets, as its mockup has it: a page of reading is no setting;
-- the reason code stays the adult's alone: a learner's screen never named it, and with no screen of the adult's no screen does;
-- the code went with the pages: kept with no screen, nothing a user reaches would test it.
+- an adult who answers for a child sees what the child did, why the program gave it and what goes wrong again: a choice by a program about a child is explained to somebody;
+- why a task was given stands on its row: an adult reads the list down, and a reason behind a tap would be read for one row of fifty;
+- a mistake opens a window, since the author's words with the advice are longer than a row.
 
 — *Rejected:*
-- the rows "Progress" and "Modules" kept on the profile page — the reason above;
-- the pages kept by their addresses alone, with no row — a page no screen leads to.
+- the reasons behind a tap on an attempt — the reason above;
+- "Easier" and "Harder" at a module — a module is one grade with one band, so there is no band to move to: another grade is another module, and the note of the group says where it is connected;
+- a child's goal on this page or beside it — a goal is an ability of the child's map, and is chosen there;
+- the module's map in the adult's view — the attempts and the mistakes answer what the adult asks;
+- the page shown to the learner — reasons such as "practice after a mistake" are no words for a child in the middle of learning;
+- the module's name on every row of a profile with one — the same words on each row;
+- the page empty when the list of modules is refused — the attempts are what it is for, and the names are kept on the device.
 
-— *Does not decide:* where the adult's progress returns, and the line telling the child that the adult sees it — Д56, E4.
+— *Does not decide:* the line telling the child that the adult sees it — E4.
 
-— *Consequence:* `src/adults/progress.node.test.ts`; [architecture.md](architecture.md); `run/DEBT.md`.
+— *Consequence:* `src/adults/progress.ts`, `WorkPage.tsx`, `ProfilePage.tsx`, `AdultSection.tsx` and their tests; `.nt-work-*` and `.nt-trap-*` in `src/theme/theme.css`; the keys `adults.learning*` and `progress.*`; `mockup/screens.browser.test.tsx`; [architecture.md](architecture.md).
 
 **R36. Voicing in code is the module `src/voice/`: one synthesis for the app, the voice by the rules of voicing, and the platform by `navigator.userAgentData.platform`, without it by the user agent string. The "Slow" speed is `rate` 0.75 until a check on devices finds the number (Д5). The permission of voicing on Android and Linux and the voice chosen for a language are the record `voicing` of the device registry. The learner turns voicing on and off with the button "Voicing" in the head of the tutor's panel — `SetVoicing` — and the session takes the profile from the response. While the panel is open, the tutor's words, the rung's and the correct answer's among them, "Explain differently" and the hint sound by themselves, and "Read aloud" stands at the tutor's words, the hint, the explanation and the worked example. Signs sound as words by the table for `en` and `ru`. Where a text will not sound, the button is inactive, and a line beside it describes it and does not serve as a status.** The author proofreads the words `voice.*` in `en` and `ru` and the table of signs. The design is in [architecture.md](architecture.md); the speed's number rests on the Web Speech API (sources 5.1).
 - **Speed.** "Normal" is `rate` 1: the specification calls it the voice's default rate, "which should correspond to a normal speaking rate". "Slow" is 0.75, a quarter slower. `VOICING_SPEED_UNSPECIFIED` and a value the build does not know are "normal". The number is not checked: each engine reads `rate` its own way, and the specification speaks of it only relatively (sources 5.1). A check on devices finds it — Д5.
@@ -1564,20 +1572,18 @@
 
 — *Consequence:* RUN.md; CLAUDE.md; README.md; [docs/README.md](README.md); `.bestpractices.json`; `justfile`; `parts/`; `NOTICE`; `package.json`; the comments of `src/canvas/jsx.ts` and `src/skills/jsx.ts`; [architecture.md](architecture.md); [sources.md](sources.md); `run/QUESTIONS.md`; `run/DEBT.md`.
 
-## The adult's correction of a module's level
+## A module's level an adult set
 
-**R56. The learner's map says "The level was set by an adult" with the day of the last correction, by `level_set_at` of `GetSkillMap`. `app` sets no level now: the adult's correction — "Easier" and "Harder" by `ProgressService.SetModuleLevel` — stood above a module's map on the progress page and went with it, Д56.**
+**R56. The learner's map says "The level was set by an adult" with the day of the last correction, by `level_set_at` of `GetSkillMap`. `app` sets no level and calls no `ProgressService.SetModuleLevel`.**
 - **The line** is `LevelSetBy` in `src/skills/Level.tsx`: the date in the screen's language, `dateStyle: "long"`, `<time>`, the key `level.set-by-adult`, `app`'s own, neutral, with no gender and no first person.
 
 — *Why:*
-- the correction is the adult's, beside the map whose skills it moves; with no adult's map, it has no place.
+- a module is one grade with one band, so a correction has no band to move to; the line stays for a level set before.
 
 — *Rejected:*
-- the correction on the learner's map — a child would set it.
+- "Easier" and "Harder" in the section for adults — buttons with nothing to move; a module of another grade is connected instead.
 
-— *Does not decide:* where the correction returns — with the adult's progress, Д56; the family texts that name the correction before it reaches a child — Д259 `spec`.
-
-— *Consequence:* `src/skills/Level.tsx`; `MapOfModule` in `src/skills/SkillMapScreen.tsx`; the key `level.set-by-adult`; [architecture.md](architecture.md); `run/DEBT.md`.
+— *Consequence:* `src/skills/Level.tsx`; `MapOfModule` in `src/skills/SkillMapScreen.tsx`; the key `level.set-by-adult`; [architecture.md](architecture.md).
 
 ## The way back to Home
 
