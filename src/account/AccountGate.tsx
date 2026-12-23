@@ -146,6 +146,11 @@ export interface Learner {
   readonly takeAccount?: () => boolean;
   /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
   readonly storing?: boolean;
+  /**
+   * The children of the account, but those deactivated, on its owner's profile alone: the bell tells
+   * how their goals ended.
+   */
+  readonly children?: readonly Profile[];
   /** Settings is behind the grown-ups' PIN on this profile: a child's. */
   readonly settingsLocked?: boolean;
   /** The account's PIN, for what asks it on a learner's screen. None in a screen's own test. */
@@ -920,6 +925,13 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                   (each) => each.workStorage && !learnerDecides(each),
                 ),
                 followStorage: (changed) => void follower?.follow(changed),
+                ...(state.learner.owner
+                  ? {
+                      children: state.account.profiles.filter(
+                        (each) => !each.owner && !profileOff(each),
+                      ),
+                    }
+                  : {}),
                 device,
                 settingsLocked: !state.learner.owner,
                 grownUpsPin: {

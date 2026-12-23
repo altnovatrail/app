@@ -158,6 +158,15 @@ const ENDED = create(ProfileSchema, {
   ],
 });
 
+/** A child of the owner's whose goal ended, with none in force. */
+const COMET_ENDED = create(ProfileSchema, {
+  profileId: "c1",
+  pseudonym: "Comet",
+  avatar: "rocket",
+  ageCategory: "under_13",
+  goalEnds: ENDED.goalEnds.slice(0, 1),
+});
+
 /** A course of two grades, the first connected, and the card of its module. */
 const A11Y_COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
@@ -1364,7 +1373,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "Home with the bell open on the goal's ends, a goal's earlier ones unfolded and the bar of a removal",
     () => (
       <ApiProvider value={{} as Api}>
-        <LearnerProvider value={{ ...CHOSEN, learner: ENDED }}>
+        <LearnerProvider value={{ ...CHOSEN, learner: ENDED, children: [COMET_ENDED] }}>
           <div className="nt-shell">
             <ShellBar place="home" />
             <HomeScreen connected={[]} />
@@ -2003,7 +2012,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       (await profileRow("logic")).click();
       const skills = await vi.waitFor(() => {
         const found = document.querySelector<HTMLButtonElement>(
-          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn",
+          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn:last-child",
         );
         if (found === null) throw new Error("no window yet");
         return found;
@@ -2036,18 +2045,57 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" owner letter />
+          <CognitiveMapScreen profileId="p1" owner />
         </PackagesProvider>
       </ApiProvider>
     ),
     letterShown,
   ],
   [
+    "a child's cognitive map, its goal set by a grown-up, its Portrait with the tutor's letter",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={create(GoalSchema, { items: [areaItem("numbers")] })}
+            child
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    letterShown,
+  ],
+  [
+    "a child's cognitive map, the PIN asked in the profile's menu to remove the goal",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <LearnerProvider value={{ ...CHOSEN, learner: COMET_ENDED, settingsLocked: true }}>
+          <div className="nt-shell">
+            <ShellBar place="cognitive" />
+            <PackagesProvider value={AREAS_MAPPED}>
+              <CognitiveMapScreen
+                profileId="p1"
+                goal={create(GoalSchema, { items: [areaItem("numbers")] })}
+                child
+              />
+            </PackagesProvider>
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await profileRow("logic");
+      document.querySelector<HTMLButtonElement>("button.nt-goal-change")?.click();
+      await vi.waitFor(() => expect(document.querySelector(".nt-menu-pin-why")).not.toBeNull());
+    },
+  ],
+  [
     "the cognitive map, the report of the tutor's letter",
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" owner letter />
+          <CognitiveMapScreen profileId="p1" owner />
         </PackagesProvider>
       </ApiProvider>
     ),

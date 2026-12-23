@@ -4,6 +4,7 @@
 // them, a line for each area. The states are skill-map's own.
 // No DOM.
 
+import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type Goal,
   type GoalEnd,
@@ -315,6 +316,36 @@ export function goalEndGroups(
     earlier,
     keys: [latest as GoalEnd, ...earlier].map(goalEndKey),
   }));
+}
+
+/** The line of a child's goal in the bell of the account's owner: whose, and the area's ends. */
+export interface ChildGoalEnd {
+  readonly profile: Profile;
+  readonly group: GoalEndGroup;
+  /** Whether the child has a goal in force: then none is to be set. */
+  readonly has: boolean;
+}
+
+/**
+ * The owner's lines of the children's goals: a line for each child and area by its latest end, but
+ * those whose keys the owner removed, the newest first.
+ */
+export function childGoalEnds(
+  children: readonly Profile[],
+  gone: readonly string[],
+  now: Date,
+): ChildGoalEnd[] {
+  const at = ({ group }: ChildGoalEnd) =>
+    goalEndedAt(group.latest)?.getTime() ?? Number.NEGATIVE_INFINITY;
+  return children
+    .flatMap((profile) =>
+      goalEndGroups(profile.goalEnds, gone).map((group) => ({
+        profile,
+        group,
+        has: goalOf(profile.goal, now) !== null,
+      })),
+    )
+    .sort((a, b) => at(b) - at(a));
 }
 
 /**

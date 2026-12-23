@@ -1,5 +1,5 @@
 // The tutor's letter under Portrait's indicators, as the mockup's `cog-portrait-letter` states draw
-// it, for its adult reader alone (letter.ts). Read with the indicators, the first time the tab
+// it, for every learner: a child reads their own, and refreshes it, with no PIN. Read with the indicators, the first time the tab
 // opens, its shapes meanwhile; the month's letter, due, is written at once, once per reading, its
 // shapes in the letter's place and "The tutor is writing December's letter…" at the card's bottom.
 // The letter: its title with the month it was written in, "Refresh", three paragraphs whose names
@@ -10,13 +10,15 @@
 // map's due, asks a task of the skill due the longest; the goal is set in an ability's window alone. "something is wrong here" opens
 // the form "Report a problem" of the tutor's words with the letter's paragraphs and books as the
 // card shows them; sent, the line says so in its place, and keeps saying it for that letter while
-// the tab is open. Under that line, at the card's bottom, the one line of what "Refresh" cannot do
+// the tab is open. In a profile of a learner under 18 the line asks to tell a grown-up, and the
+// link bears a lock: the grown-ups' PIN stands before the form, in the profile's menu. Under that line, at the card's bottom, the one line of what "Refresh" cannot do
 // now — why it is shut, that the tutor writes, or the writing's failure with Try again —, so that
 // the letter and the books never move for it; the shapes of a writing stand where the letter
 // stands, as high. "Refresh" writes with no cover over the screen: the tutor's words on their way
 // have their own sign, the writing state, and the button shuts at once. With no letter yet, one
 // card in its place: "No portrait yet", that the letter needs the tutor's AI, or the writing's
-// failure with Try again.
+// failure with Try again; while the AI is admitted for no learner of a child's age, "No letter for
+// now", which says so and promises none.
 import { Action, TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type {
@@ -28,6 +30,7 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { failureText } from "../api/words.ts";
+import { GrownUpsAsked, Locked } from "../app/grownUps.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -73,6 +76,8 @@ const BOOK_SHAPES = [
 
 export interface PortraitLetterProps {
   readonly profileId: string;
+  /** Whether the learner is under 18: a grown-up reports, and the words are said to a child. */
+  readonly child?: boolean;
   /** The map's state of a skill by its full ID; none for a skill not on it. */
   readonly statusOf: (skill: string) => SkillStatus | undefined;
   /** The skills due for review, as the map's line counts them. */
@@ -176,10 +181,21 @@ function ReadLetter(props: PortraitLetterProps & { readonly read: LetterRead }) 
         </Unwritten>
       );
     }
-    if (state.closed === Cause.NO_PORTRAIT) return <NoPortrait onSkills={props.onSkills} />;
+    if (state.closed === Cause.NO_PORTRAIT) {
+      return <NoPortrait child={props.child === true} onSkills={props.onSkills} />;
+    }
     // AI closed, or any other cause that shuts it: none comes now, and why.
     if (state.closed !== Cause.UNSPECIFIED) {
-      return <NoAi text={noAiText(state, words)} onSkills={props.onSkills} />;
+      const notForAge = props.child === true && state.closed === Cause.NOT_ADMITTED;
+      return (
+        <NoAi
+          title={words.text(notForAge ? "cognitive.letter-no-ai-child" : "cognitive.letter-no-ai")}
+          text={
+            notForAge ? words.text("cognitive.letter-no-ai-child-text") : noAiText(state, words)
+          }
+          onSkills={props.onSkills}
+        />
+      );
     }
   }
   return (
@@ -312,7 +328,7 @@ function LetterCard(
         // Not a paragraph: the form of the report, a dialog, stands in it while open.
         <div className="nt-letter-foot">
           {byLine(letter, zone, words)}
-          <LetterReport profileId={props.profileId} letter={letter} />
+          <LetterReport profileId={props.profileId} child={props.child === true} letter={letter} />
         </div>
       )}
       {line === undefined ? null : line.failure ? (
@@ -370,13 +386,15 @@ function LetterText({
 /**
  * "something is wrong here" and the form behind it, the tutor's words' own, with the letter's words
  * as the card shows them; once sent, in its place the words that say so, a status, which takes the
- * focus the form held.
+ * focus the form held. For a child, "tell a grown-up" before it, and the PIN before the form.
  */
 function LetterReport({
   profileId,
+  child,
   letter,
 }: {
   readonly profileId: string;
+  readonly child: boolean;
   readonly letter: Letter;
 }) {
   const { words } = useLanguage();
@@ -392,6 +410,7 @@ function LetterReport({
   }, [sent]);
   return (
     <>
+      {sent || !child ? null : words.text("cognitive.letter-tell")}
       {sent ? null : (
         <ReportProblem
           profileId={profileId}
@@ -403,7 +422,25 @@ function LetterReport({
           }}
           language={letter.language === "" ? undefined : letter.language}
           lines
-          opener={{ caption: words.text("cognitive.letter-wrong"), className: "nt-letter-wrong" }}
+          opener={{
+            caption: child ? (
+              <Locked>{words.text("cognitive.letter-wrong")}</Locked>
+            ) : (
+              words.text("cognitive.letter-wrong")
+            ),
+            className: "nt-letter-wrong",
+          }}
+          pin={
+            child
+              ? (ask) => (
+                  <GrownUpsAsked
+                    why={words.text("cognitive.letter-pin")}
+                    back={() => document.querySelector<HTMLElement>("button.nt-letter-wrong")}
+                    {...ask}
+                  />
+                )
+              : undefined
+          }
           onSent={() => {
             noteReported(profileId, letter);
             justSent.current = true;
@@ -570,7 +607,13 @@ function LetterFailure({
 }
 
 /** No letter yet, the profile too young or with too few tasks: what it is, when it comes, Skills. */
-function NoPortrait({ onSkills }: { readonly onSkills: () => void }) {
+function NoPortrait({
+  child,
+  onSkills,
+}: {
+  readonly child: boolean;
+  readonly onSkills: () => void;
+}) {
   const { words } = useLanguage();
   const title = useId();
   return (
@@ -581,7 +624,11 @@ function NoPortrait({ onSkills }: { readonly onSkills: () => void }) {
       <h2 id={title} className="nt-prog-title">
         {words.text("cognitive.letter-none")}
       </h2>
-      <p className="nt-cog-empty-text">{words.text("cognitive.letter-none-text")}</p>
+      <p className="nt-cog-empty-text">
+        {/* A child's AI may be admitted for no one of their age, which api says only once a portrait is
+            there: the words promise no letter. */}
+        {words.text(child ? "cognitive.letter-none-child" : "cognitive.letter-none-text")}
+      </p>
       <button type="button" className="nt-cog-open" onClick={onSkills}>
         {words.text("cognitive.history-open")}
       </button>
@@ -590,16 +637,24 @@ function NoPortrait({ onSkills }: { readonly onSkills: () => void }) {
 }
 
 /** No letter yet and the tutor's AI closed to the profile: why none comes, and Skills. */
-function NoAi({ text, onSkills }: { readonly text: string; readonly onSkills: () => void }) {
+function NoAi({
+  title,
+  text,
+  onSkills,
+}: {
+  readonly title: string;
+  readonly text: string;
+  readonly onSkills: () => void;
+}) {
   const { words } = useLanguage();
-  const title = useId();
+  const id = useId();
   return (
-    <Unwritten labelledBy={title} failed={false}>
+    <Unwritten labelledBy={id} failed={false}>
       <span className="nt-cog-empty-icon" aria-hidden="true">
         <AiMark />
       </span>
-      <h2 id={title} className="nt-prog-title">
-        {words.text("cognitive.letter-no-ai")}
+      <h2 id={id} className="nt-prog-title">
+        {title}
       </h2>
       <p className="nt-cog-empty-text">{text}</p>
       <button type="button" className="nt-cog-open" onClick={onSkills}>

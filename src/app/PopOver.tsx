@@ -105,6 +105,11 @@ export interface PopOverProps {
    */
   readonly gate?: ((open: () => void) => void) | undefined;
   /**
+   * Opens it, modal, with no press of its button, each time this becomes another value but none: the
+   * profile's menu asked for the grown-ups' PIN by a screen.
+   */
+  readonly asked?: unknown;
+  /**
    * It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. "wide" opens
    * it so only from 600 CSS px, where it hangs: below, it is a sheet, which a tap alone opens.
    */
@@ -138,6 +143,7 @@ export function PopOver({
   holds = false,
   onClosed,
   gate,
+  asked,
   hover = false,
   takes,
   buttonData,
@@ -190,6 +196,12 @@ export function PopOver({
     setOpen(false);
     closed.current?.();
   }, []);
+
+  useLayoutEffect(() => {
+    if (asked === undefined) return;
+    setHovered(false);
+    setOpen(true);
+  }, [asked]);
 
   // Opened on hover, in the top layer and not modal: nothing else of the page changes.
   useLayoutEffect(() => {

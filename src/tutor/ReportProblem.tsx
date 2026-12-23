@@ -41,7 +41,7 @@ export interface ReportProblemProps {
   /** The words stand in lines of their own, as paragraphs: the letter's. */
   readonly lines?: boolean;
   /** The button's own words and class, in place of "Report a problem": the letter's link. */
-  readonly opener?: { readonly caption: string; readonly className: string } | undefined;
+  readonly opener?: { readonly caption: ReactNode; readonly className: string } | undefined;
   /** The button is the flag of the closed list, its icon alone: in the head of the line marker's pop-over. */
   readonly flag?: boolean;
   /**

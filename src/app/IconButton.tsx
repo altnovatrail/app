@@ -78,6 +78,7 @@ export const INSTEAD = {
   "adults.close": "close",
   "legal.back": "back",
   "bell.remove-goal": "remove-notification",
+  "bell.remove-child-goal": "remove-notification",
 } as const satisfies Partial<Record<Key, Captionless>>;
 
 /** A caption of INSTEAD. */

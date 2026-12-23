@@ -1,12 +1,17 @@
-// The tutor's letter on Portrait in the browser, for its adult reader: read with the indicators the
+// The tutor's letter on Portrait in the browser: read with the indicators the
 // first time the tab opens, by the learner's action in the device's zone; the month's letter, due,
 // written once by that opening, its shapes meanwhile and its line at the card's bottom; the letter
 // with its chips, books and the line of who wrote it; Refresh, shut at once while it writes and by
 // every cause, with why; no letter yet — too few tasks, AI closed —; a failed writing with Try
 // again, by the same key where api may have had it and a new one where it answered; another
-// profile read anew; nothing for a profile whose learner is not the reader; no goal among its
+// profile read anew; a child's — the same letter, the PIN of the
+// profile's menu before its report, and no promise where their age has no AI —; no goal among its
 // actions; its chips opening the window of their ability; and the report of its words — with api
 // on connect-es's router. Review's task is the screen's own test.
+import {
+  AccountService,
+  ProfileSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   Action,
   AttemptService,
@@ -27,15 +32,17 @@ import {
   type WritePortraitLetterRequest,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { type Api, createApi } from "../api/client.ts";
+import { LearnerMenu } from "../app/LearnerMenu.tsx";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
@@ -125,10 +132,8 @@ interface Setup {
   readonly writes?: (() => Written)[];
   /** WritePortraitLetter answers only once this is given. */
   readonly hold?: Promise<void>;
-  /** The screen's learner reads the letter. */
-  readonly reader?: boolean;
-  /** The profile is the owner's: so unless false. */
-  readonly owner?: boolean;
+  /** The learner is under 18: their profile's menu stands over the map. */
+  readonly child?: boolean;
   /** ReportProblem answers only once this is given. */
   readonly reportHold?: Promise<void>;
   /** The map, in place of MAP. */
@@ -163,6 +168,11 @@ function apiOf(setup: Setup, asked: Asked): Api {
     });
     router.service(ModuleService, {
       listConnectedModules: () => ({ modules: [{ moduleId: SHARES, packageDigest: D1 }] }),
+    });
+    router.service(AccountService, {
+      verifyPin: ({ pin }) => ({
+        check: pin === "2580" ? { matches: true } : { matches: false, attemptsLeft: 2 },
+      }),
     });
     router.service(AttemptService, {
       async reportProblem(request) {
@@ -206,18 +216,30 @@ function renderMap(setup: Setup = {}) {
     checks: new PackageChecks(api, device),
     files: new DeviceFiles({ api: "https://api.example.org", withdrawn: () => {} }),
   };
+  const session = (profileId: string): Learner => ({
+    learner: create(ProfileSchema, { profileId, pseudonym: "Comet", ageCategory: "under_13" }),
+    switchLearner: () => {},
+    signOut: () => {},
+    openLegal: () => {},
+    onSaved: () => {},
+    onFailed: () => {},
+    settingsLocked: true,
+  });
   const screenOf = (profileId = setup.profileId ?? "p1"): ReactNode =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
-            <div className="nt-shell">
-              <CognitiveMapScreen
-                profileId={profileId}
-                owner={setup.owner ?? true}
-                letter={setup.reader ?? true}
-              />
-            </div>
+            <LearnerProvider value={setup.child === true ? session(profileId) : undefined}>
+              <div className="nt-shell">
+                <LearnerMenu />
+                <CognitiveMapScreen
+                  profileId={profileId}
+                  owner={setup.child !== true}
+                  child={setup.child === true}
+                />
+              </div>
+            </LearnerProvider>
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>,
@@ -376,7 +398,7 @@ describe("the tutor's letter", () => {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <TaskOpeningProvider>
-            <CognitiveMapScreen profileId="p1" letter />
+            <CognitiveMapScreen profileId="p1" />
           </TaskOpeningProvider>
         </PackagesProvider>
       </ApiProvider>
@@ -635,16 +657,96 @@ describe("the tutor's letter", () => {
     const card = await letterDrawn();
     expect(within(card).queryByRole("heading", { name: "What to read" })).toBeNull();
   });
+});
 
-  it("is neither read nor drawn where the learner is not its reader", async () => {
-    const { asked } = renderMap({ reader: false });
+describe("a child's letter", () => {
+  /** What the card in the letter's place says. */
+  async function unwritten() {
     await openPortrait();
-    await screen.findByRole("list", { name: "Indicators" });
-    await waitFor(() =>
-      expect(document.querySelector(".nt-port-tile .nt-hidden-label")).toBeTruthy(),
+    await waitFor(() => expect(document.querySelector(".nt-letter-empty h2")).toBeTruthy());
+    return [...document.querySelectorAll(".nt-letter-empty h2, .nt-letter-empty p")].map(
+      (part) => part.textContent ?? "",
     );
-    expect(document.querySelector(".nt-letter, .nt-letter-empty")).toBeNull();
-    expect(asked.reads).toHaveLength(0);
+  }
+
+  it("is the child's own to read and to refresh, with its books and no PIN", async () => {
+    const { asked } = renderMap({ child: true });
+    await openPortrait();
+    const card = await letterDrawn();
+    expect(asked.reads[0]?.action).toBe(Action.LEARNING);
+    expect(card.querySelectorAll(".nt-letter-book")).toHaveLength(2);
+    fireEvent.click(refresh(card));
+    await waitFor(() => expect(asked.writes).toHaveLength(1));
+    expect(asked.writes[0]?.action).toBe(Action.LEARNING);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks to tell a grown-up, whose PIN stands before the report, asked in the profile's menu", async () => {
+    const { asked } = renderMap({
+      child: true,
+      profileId: "p7",
+      reads: [() => ({ letter: letterOf("2026-12-19T12:00:00Z") })],
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
+      /may be wrong — if it seems wrong, tell a grown-up: something is wrong here, behind the PIN$/,
+    );
+    const link = within(card).getByRole("button", {
+      name: /^something is wrong here\s*, behind the PIN$/,
+    });
+    await userEvent.click(link);
+    const menu = await screen.findByRole("dialog", { name: "Profile menu" });
+    expect(menu.querySelector(".nt-menu-pin-why")).toHaveTextContent(
+      "To report the tutor's letter",
+    );
+    expect(screen.queryByRole("dialog", { name: "Report a problem" })).toBeNull();
+    // Closed with no PIN: no form, the focus on the link again.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(link).toHaveFocus());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(link);
+    await screen.findByRole("dialog", { name: "Profile menu" });
+    await userEvent.keyboard("2580");
+    const form = await screen.findByRole("dialog", { name: "Report a problem" });
+    expect(screen.queryByRole("dialog", { name: "Profile menu" })).toBeNull();
+    fireEvent.click(within(form).getByRole("radio", { name: "Wrong" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(asked.reports).toHaveLength(1));
+    // Sent, the line asks to tell no one any more.
+    await waitFor(() =>
+      expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(
+        /may be wrong — thank you: the report is sent$/,
+      ),
+    );
+  });
+
+  it("says AI is not on for their age, and promises no letter, where none is written", async () => {
+    const { asked } = renderMap({ child: true, reads: [() => ({ closed: Cause.NOT_ADMITTED })] });
+    const [title, text] = await unwritten();
+    expect(title).toBe("No letter for now");
+    expect(text).toContain("For your age, AI is not switched on here yet, so there is no letter");
+    expect(asked.writes).toHaveLength(0);
+  });
+
+  it("keeps the letter written, Refresh shut, once AI is not on for their age", async () => {
+    renderMap({
+      child: true,
+      reads: [() => ({ letter: DECEMBER, closed: Cause.NOT_ADMITTED })],
+    });
+    await openPortrait();
+    const card = await letterDrawn();
+    expect(refresh(card)).toHaveAttribute("aria-disabled", "true");
+    expect(card.querySelector(".nt-letter-why")).toHaveTextContent(
+      "The tutor's AI is not open for this profile: the letter stays as it is",
+    );
+  });
+
+  it("with too few tasks, says what a letter takes, AI for their age among it", async () => {
+    renderMap({ child: true, reads: [() => ({ closed: Cause.NO_PORTRAIT })] });
+    const [title, text] = await unwritten();
+    expect(title).toBe("No portrait yet");
+    expect(text).toContain("AI has to be switched on here for your age");
   });
 });
 

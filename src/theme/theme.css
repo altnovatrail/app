@@ -5369,6 +5369,20 @@ button.nt-menu-back {
 .nt-menu-pin > p.nt-menu-pin-line[data-wrong="true"] {
   color: var(--nt-error);
 }
+/* What a screen asked the PIN for, and what to know of it before: closer to the line over them. */
+.nt-menu-pin > p.nt-menu-pin-why {
+  margin: -0.625rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.nt-menu-pin > p.nt-menu-pin-note {
+  margin: -0.5rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  text-align: center;
+}
 .nt-menu-pin .nt-pin-dots {
   margin: 0;
 }
@@ -12691,6 +12705,13 @@ button.nt-cog-skr {
   font-size: clamp(0.875rem, -0.1244vw + 15.49px, 0.9375rem);
   font-weight: var(--nt-weight-bold);
 }
+/* Who set a child's goal, under its name. */
+.nt-goal-by {
+  display: block;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
 .nt-goal-chips {
   display: flex;
   grid-area: chips;
@@ -12753,6 +12774,19 @@ button.nt-cog-skr {
   margin: 0;
   color: var(--nt-text-muted);
   font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+}
+/* A child's goal is changed behind the grown-ups' PIN: a lock before the button's words. */
+button.nt-goal-change:has(> svg),
+button.nt-cog-ap-btn:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+button.nt-goal-change > svg,
+button.nt-cog-ap-btn > svg {
+  flex: none;
+  font-size: 0.9375rem;
 }
 button.nt-goal-change {
   grid-area: change;
@@ -14141,6 +14175,11 @@ button.nt-letter-wrong {
   background: none;
   color: #0066cc;
   font-size: 0.75rem;
+}
+button.nt-letter-wrong > svg {
+  margin-inline-end: 0.25rem;
+  font-size: 0.75rem;
+  vertical-align: -0.0625rem;
 }
 /* The form of the report opens from the link, inside the line: it takes the body's words, not the line's. */
 .nt-letter-foot > dialog.nt-pop {

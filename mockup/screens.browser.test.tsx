@@ -2838,13 +2838,12 @@ const COMET_CHILD = create(ProfileSchema, {
   consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
 });
 
-/** Comet's Home, Settings behind the PIN. */
+/** Comet chosen, Settings behind the PIN. */
+const COMET_LEARNER: Learner = { ...SAM, learner: COMET_CHILD, settingsLocked: true };
+
+/** Comet's Home. */
 function childHome() {
-  return framed("home", <OwnHome />, LEGAL_API, {
-    ...SAM,
-    learner: COMET_CHILD,
-    settingsLocked: true,
-  });
+  return framed("home", <OwnHome />, LEGAL_API, COMET_LEARNER);
 }
 
 /** A device with a voice for each language of the screens, as the mockup's: no line on its lack. */
@@ -3154,6 +3153,68 @@ function bellGoal(n: number, what: string, more = false): Region[] {
         ]
       : []),
   ];
+}
+
+/** The line of a child's goal that ended, the n-th from 0: its tile, whose and which, how, the next one's place and ×. */
+function bellChild(n: number, what: string): Region[] {
+  const line = `.nt-bell-list > .nt-bell-item >> nth=${n}`;
+  return [
+    {
+      name: `${what}, its tile`,
+      mockup: { css: `${line} >> .nt-bell-tile` },
+      app: { css: `${line} >> .nt-bell-tile` },
+      differs: { what: ["font-size"], by: ICON_TILE },
+    },
+    {
+      name: `${what}, whose and which`,
+      mockup: { css: `${line} >> .nt-bell-text > b` },
+      app: { css: `${line} >> .nt-bell-text > b` },
+      followsText: "start",
+      differs: { what: ["font-weight", "background"], by: `${BOLD_600}; ${GLASS_SEES_THROUGH}` },
+    },
+    {
+      name: `${what}, how it ended and the day`,
+      mockup: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      app: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+    {
+      name: `${what}, where the next one is set`,
+      mockup: { css: `${line} >> .nt-bell-text > span:last-child` },
+      app: { css: `${line} >> .nt-bell-text > span:last-child` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+    {
+      name: `${what}, its ×`,
+      mockup: { css: `${line} >> .nt-bell-remove` },
+      app: { css: `${line} >> .nt-bell-remove` },
+      differs: {
+        what: ["font-size", "font-weight", "background"],
+        by: `${ICON_BUTTON}; ${GLASS_SEES_THROUGH}`,
+      },
+    },
+  ];
+}
+
+/** Home of the owner, in the language given: the goals of Comet and of Juniper ended, no text's next version. */
+function childrenEnded(language: Language) {
+  const child = (profileId: string, pseudonym: string, ends: readonly GoalEnd[]) =>
+    create(ProfileSchema, { profileId, pseudonym, ageCategory: "under_13", goalEnds: [...ends] });
+  return framed(
+    "home",
+    <OwnHome />,
+    NO_NEXT_API,
+    {
+      ...SAM,
+      children: [
+        child("c1", "Comet", GOAL_ENDS.slice(0, 1)),
+        child("c2", "Juniper", GOAL_ENDS.slice(-1)),
+      ],
+    },
+    language,
+  );
 }
 
 /** The goals of the board's ends, newest first, as `cog-bell` shows them: one line each. */
@@ -4152,8 +4213,18 @@ function cognitiveMap(
   learner: Learner = SAM,
   preview: "brief" | "empty" | "held" | "failed" = "brief",
 ) {
-  const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving, preview);
-  return () => framed("cognitive", map, api, learner);
+  const child = learner.learner.ageCategory !== "adult";
+  const { api, map } = cognitiveParts(
+    answer,
+    goal,
+    history,
+    indicators,
+    letter,
+    saving,
+    preview,
+    child,
+  );
+  return (language?: Language) => framed("cognitive", map, api, learner, language);
 }
 
 /** The api of the cognitive map, as `cognitiveMap` has it, and its screen. */
@@ -4165,6 +4236,7 @@ function cognitiveParts(
   letter: LetterAnswers | undefined,
   saving: "answered" | "held",
   preview: "brief" | "empty" | "held" | "failed" = "brief",
+  child = false,
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -4236,6 +4308,7 @@ function cognitiveParts(
     });
     router.service(AccountService, {
       getQuota: () => quotaAnswer(),
+      verifyPin: () => ({ check: { matches: true } }),
       setGoal: (request) => {
         if (saving === "held") return new Promise<never>(() => {});
         const items = request.goal?.items ?? [];
@@ -4254,9 +4327,9 @@ function cognitiveParts(
       <TaskOpeningProvider>
         <CognitiveMapScreen
           profileId="p1"
-          owner
+          owner={!child}
+          child={child}
           goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
-          letter={letter !== undefined}
         />
       </TaskOpeningProvider>
     </PackagesProvider>
@@ -5528,6 +5601,120 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     },
   ],
 );
+
+/** A child's cognitive map, its letter as given: Comet's, the goal a grown-up's. */
+const childMap = (letter?: LetterAnswers) =>
+  cognitiveMap(4, BRIEF_GOAL, "brief", "brief", letter, "answered", COMET_LEARNER);
+
+/** The PIN of the profile's menu, with what a screen asked it for, and with what to know of it. */
+function pinFor(why: string, note = false): Region[] {
+  const line = (name: string, mockup: string, css: string): Region => ({
+    name,
+    mockup: { text: mockup },
+    app: { css },
+    followsText: "centre",
+    differs: { what: ["background"], by: OVER_INERT },
+  });
+  return [
+    ...MENU_PIN,
+    line("what the PIN is for", why, ".nt-menu-pin-why"),
+    ...(note
+      ? [
+          line(
+            "what to expect of a goal's month",
+            "Few master an area in a month. When the month ends, the goal can be set again",
+            ".nt-menu-pin-note",
+          ),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * A child's cognitive map: the goal set by a grown-up and its changes behind the PIN of the
+ * profile's menu, and Portrait's letter, whose report asks it too, and its words where the child's
+ * age has no AI.
+ */
+const COGNITIVE_CHILD: readonly Compared[] = DEVICES.flatMap((device): Compared[] => {
+  const letter = { read: { letter: briefLetter("dec") } };
+  const wrong = { name: /^something is wrong here\s*, behind the PIN$/ };
+  return [
+    {
+      state: "later-cog",
+      devices: [device],
+      draw: childMap(),
+      settle: goalDrawn,
+      regions: [
+        ...cogGoal(device, true),
+        {
+          name: "who set the goal",
+          mockup: { css: ".cm-goal-by" },
+          app: { css: ".nt-goal-by" },
+          followsText: "start",
+        },
+      ],
+    },
+    {
+      state: "later-cog-ability",
+      devices: [device],
+      draw: childMap(),
+      settle: () => abilityOpen("Space and shapes"),
+      regions: abilityWindow("remove", false),
+    },
+    {
+      state: "later-cog-pin",
+      devices: [device],
+      draw: childMap(),
+      settle: async () => {
+        await abilityOpen("Space and shapes");
+        await userEvent.click(
+          screen.getByRole("button", { name: /^★ Make it the goal instead\s*, behind the PIN$/ }),
+        );
+        await screen.findByRole("heading", { name: "For grown-ups" });
+      },
+      regions: pinFor("To set the goal for the tutor", true),
+    },
+    {
+      state: "later-cog-portrait",
+      devices: [device],
+      draw: childMap(letter),
+      settle: letterOpen(".nt-letter-chip"),
+      regions: [
+        ...portraitLetter(false),
+        {
+          name: "something is wrong here",
+          mockup: { css: ".cm-wrong" },
+          app: { css: ".nt-letter-wrong" },
+        },
+      ],
+    },
+    {
+      state: "later-cog-portrait-shut",
+      devices: [device],
+      draw: childMap({ read: { ...letter.read, closed: Cause.NOT_ADMITTED } }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "later-cog-portrait-no-ai",
+      devices: [device],
+      draw: childMap({ read: { closed: Cause.NOT_ADMITTED } }),
+      settle: letterOpen(".nt-letter-empty"),
+      regions: letterCardInPlace(false),
+    },
+    {
+      state: "later-cog-report-pin",
+      devices: [device],
+      draw: childMap(letter),
+      settle: async () => {
+        await letterOpen(".nt-letter-chip")();
+        fireEvent.click(screen.getByRole("button", wrong));
+        await screen.findByRole("heading", { name: "For grown-ups" });
+      },
+      regions: pinFor("To report the tutor’s letter"),
+    },
+  ];
+});
 
 const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
@@ -9803,6 +9990,25 @@ const SCREENS: readonly Compared[] = [
     },
     regions: bellEnded("ipad", 1),
   },
+  ...(["en", "ru"] as const).map(
+    (language): Compared => ({
+      state: language === "en" ? "home-bell-child" : "home-bell-child-ru",
+      draw: () => childrenEnded(language),
+      settle: async () => {
+        const [bell, goals] =
+          language === "en" ? ["Notifications", "Children's goals"] : ["Уведомления", "Цели детей"];
+        await userEvent.click(screen.getByRole("button", { name: bell }));
+        await screen.findByText(goals);
+      },
+      regions: [
+        ...(language === "en" ? BELL : []),
+        BELL_CLEAR,
+        bellCaption(0, "Children's goals"),
+        ...bellChild(0, "Comet's goal"),
+        ...bellChild(1, "Juniper's goal"),
+      ],
+    }),
+  ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "cog-bell-open",
@@ -9984,6 +10190,7 @@ const SCREENS: readonly Compared[] = [
     regions: pageHead(false, true),
   },
   ...COGNITIVE,
+  ...COGNITIVE_CHILD,
   ...LETTER,
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   // A skill of an ability's sheet tapped: its module's skill map.

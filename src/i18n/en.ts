@@ -543,6 +543,8 @@ export const en = {
   /** Settings on a child's profile, behind the grown-ups' PIN inside the menu. */
   "learner.settings-locked": "Settings, behind the PIN",
   "learner.grown-ups": "For grown-ups",
+  /** After the words of a button that asks the PIN, to a screen reader, where the eye sees a lock. */
+  "learner.behind-pin": ", behind the PIN",
   "learner.pin": "Enter the PIN",
   /** The hint mode on the profile's page: its group, and each mode's title, "Show where" with its line. */
   /** The profile's page: the options of a task open at once, with no writing asked. */
@@ -653,6 +655,11 @@ export const en = {
   /** The captions of the bell's sections, its scrolling list, and "N more" of a goal's earlier ends. */
   "bell.documents": "Documents",
   "bell.goals": "Goals",
+  /** The ends of the children's goals, in the bell of the account's owner alone. */
+  "bell.children-goals": "Children's goals",
+  "bell.child-goal": "{name} · {area}",
+  "bell.child-goal-next": "The next one is set in {name}'s profile, on the cognitive map",
+  "bell.remove-child-goal": "Remove the notification of {name}'s goal “{area}”",
   "bell.list": "List of notifications",
   "bell.more": "{count} more",
   /** The trash of the heading, and the × of a line, named with what it removes. */
@@ -1427,6 +1434,10 @@ export const en = {
   "cognitive.goal-instead": "★ Make it the goal instead",
   "cognitive.goal-expect":
     "Few master an area in a month. When the month ends, the goal can be set again",
+  /** On a child's map, where a grown-up sets the goal behind the PIN: who set it, and what the PIN is for. */
+  "cognitive.goal-by": "Set by a grown-up",
+  "cognitive.goal-pin": "To set the goal for the tutor",
+  "cognitive.goal-pin-off": "To remove the goal for the tutor",
   "cognitive.goal-mastery": "At “Mastery” already: a goal here would be reached at once",
   "cognitive.goal-none-left": "Nothing left to learn here: a goal here would be reached at once",
   "cognitive.next": "Next:",
@@ -1601,6 +1612,9 @@ export const en = {
   "cognitive.letter-by": "Written by AI on {date}, from {tasks} · may be wrong — ",
   "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
   "cognitive.letter-wrong": "something is wrong here",
+  /** To a child, before the words above, which a grown-up then opens with the PIN. */
+  "cognitive.letter-tell": "if it seems wrong, tell a grown-up: ",
+  "cognitive.letter-pin": "To report the tutor's letter",
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
   /** The books beside the letter, and where they come from. */
@@ -1644,10 +1658,16 @@ export const en = {
     "The tutor's AI is closed on the platform for now: the letter is written when the portrait is opened after it is back.",
   "cognitive.letter-no-ai-admit":
     "The tutor's AI is not open for this profile, so no letter is written.",
+  /** A child's card while AI is admitted for no learner of their age. */
+  "cognitive.letter-no-ai-child": "No letter for now",
+  "cognitive.letter-no-ai-child-text":
+    "Once a month the tutor, which is an AI, can write how things are going. For your age, AI is not switched on here yet, so there is no letter. The numbers above are counted without AI.",
   /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
   "cognitive.letter-none": "No portrait yet",
   "cognitive.letter-none-text":
     "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
+  "cognitive.letter-none-child":
+    "Once a month the tutor, which is an AI, can write how things are going: what goes well, where it is hard, a piece of advice and books to read. For that the profile has to be 28 days old, with 10 checked tasks in those days, and AI has to be switched on here for your age. The numbers above are counted without AI.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */

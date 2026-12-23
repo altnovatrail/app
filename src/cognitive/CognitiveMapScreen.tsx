@@ -11,17 +11,18 @@
 // legend names the skills' states. Progress (ProgressTab.tsx) and Portrait (PortraitTab.tsx) open
 // once the map is read, and the panel of each stands from its first opening, hidden while another
 // tab is shown, till the profile changes: a profile shown, a new one or one come back to, opens on
-// Skills. Under Portrait's indicators the tutor's letter stands for its adult reader alone, the
-// learner of a profile of the category `adult`: its chips open Skills on the window of their
+// Skills. Under Portrait's indicators the tutor's letter stands : its chips open Skills on the window of their
 // ability where the profile shows it, and its "Review N skills" makes the skill due the longest its module's task skill and asks the
 // next task of that module, as the module's skill map does, after a warning where an attempt is
 // open outside a lesson, which the choice closes; Next's Start asks the engine's choice across all
 // the modules after the same warning, its press taken at once, and a task either begins leads Back
 // to the map. The preview of the goal, Next's, is asked once the map is drawn and again only when
-// the goal changes. The goal for the tutor, one ability or none, stands over the tabs, its bar; in
-// the owner's profile an ability's window makes it the goal or removes it, and so does the bar's
-// Remove the goal — the window closed, the press taken at once, "Saving the goal…" —, but for an
-// ability whose goal would end at once, at Mastery already or with no skill left to learn. A change
+// the goal changes. The goal for the tutor, one ability or none, stands over the tabs, its bar;
+// an ability's window makes it the goal or removes it, and so does the bar's Remove the goal — the
+// window closed, the press taken at once, "Saving the goal…" —, but for an ability whose goal would
+// end at once, at Mastery already or with no skill left to learn. In a profile not the owner's a
+// grown-up does it: those buttons bear a lock, and the grown-ups' PIN is asked for each change, in
+// the profile's menu, where what to expect of a goal's month is said too. A change
 // that did not go through says so over the map, with Try again. While
 // the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
 // to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
@@ -51,6 +52,7 @@ import { type Failure, parseFailure } from "../api/failure.ts";
 import { outcomeOf } from "../api/outcome.ts";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { failureText, outcomeText } from "../api/words.ts";
+import { askGrownUps, Locked } from "../app/grownUps.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
@@ -432,7 +434,10 @@ export interface CognitiveMapScreenProps {
    * its area's row.
    */
   readonly goal?: Goal | undefined;
-  /** Whether the profile is the account owner's, whose goal its learner sets and removes. */
+  /**
+   * Whether the profile is the account owner's, whose goal its learner sets and removes; a grown-up
+   * does it on another, behind the PIN.
+   */
   readonly owner?: boolean;
   /** api set the goal: the profile it answered with, for the session. */
   readonly onSaved?: ((profile: Profile) => void) | undefined;
@@ -441,8 +446,8 @@ export interface CognitiveMapScreenProps {
    * none in a screen's own test.
    */
   readonly device?: Device | undefined;
-  /** Whether the profile's learner reads the tutor's letter on Portrait: an adult's own profile. */
-  readonly letter?: boolean;
+  /** Whether the learner is under 18: the letter's words and its report are then a child's. */
+  readonly child?: boolean;
 }
 
 /** The ability whose window, or whose sheet of skills, is open, with the read it was opened on. */
@@ -459,7 +464,7 @@ export function CognitiveMapScreen({
   owner = false,
   onSaved,
   device,
-  letter = false,
+  child = false,
 }: CognitiveMapScreenProps) {
   const api = useApi();
   const { words } = useLanguage();
@@ -746,8 +751,24 @@ export function CognitiveMapScreen({
   const openRow = rowOf(openNow?.area);
   const many = profile === undefined || profile.profile.modules.length > 1;
 
-  // The goal's button of an ability's window, for the owner: Remove the goal on the goal's own, else
-  // the star; or, where the goal would end at once, why there is none.
+  // A change of the goal pressed: a grown-up's on a child's map, behind the PIN, asked in the
+  // profile's menu, and then this change alone.
+  const changeGoal = (to: string | null, back: () => HTMLElement | null) => {
+    if (owner) {
+      setGoal(to);
+      return;
+    }
+    setOpened(null);
+    askGrownUps({
+      why: words.text(to === null ? "cognitive.goal-pin-off" : "cognitive.goal-pin"),
+      note: to === null ? undefined : words.text("cognitive.goal-expect"),
+      onRight: () => setGoal(to),
+      back,
+    });
+  };
+
+  // The goal's button of an ability's window: Remove the goal on the goal's own, else the star; or,
+  // where the goal would end at once, why there is none.
   const goalActions = (choice: GoalChoice, of: string) =>
     choice === "mastery" || choice === "none-left"
       ? { note: words.text(`cognitive.goal-${choice}`) }
@@ -756,12 +777,16 @@ export function CognitiveMapScreen({
             <button
               type="button"
               className={choice === "remove" ? "nt-cog-ap-btn" : "nt-cog-ap-btn nt-cog-ap-goal"}
-              onClick={() => setGoal(choice === "remove" ? null : of)}
+              onClick={() => changeGoal(choice === "remove" ? null : of, rowButton(of))}
             >
-              {words.text(`cognitive.goal-${choice}`)}
+              {owner ? (
+                words.text(`cognitive.goal-${choice}`)
+              ) : (
+                <Locked>{words.text(`cognitive.goal-${choice}`)}</Locked>
+              )}
             </button>
           ),
-          ...(choice === "remove" ? {} : { note: words.text("cognitive.goal-expect") }),
+          ...(choice === "remove" || !owner ? {} : { note: words.text("cognitive.goal-expect") }),
         };
 
   // Next: on the phone the goal card's row, else a button of the head.
@@ -827,9 +852,11 @@ export function CognitiveMapScreen({
       {panelShown ? (
         <GoalBar
           goal={bar}
-          editable={owner}
+          byGrownUp={!owner}
           busy={saving}
-          onRemove={() => setGoal(null)}
+          onRemove={() =>
+            changeGoal(null, () => document.querySelector<HTMLElement>("button.nt-goal-change"))
+          }
           next={narrow ? nextButton(next) : undefined}
         />
       ) : null}
@@ -935,7 +962,7 @@ export function CognitiveMapScreen({
                 titleId={windowTitle}
                 onClose={() => setOpened(null)}
                 onSkills={() => setOpened({ ...openNow, sheet: true })}
-                {...(owner && whole !== undefined && drawn !== undefined
+                {...(whole !== undefined && drawn !== undefined
                   ? goalActions(goalChoice(openRow.area, area, whole, drawn.skills), openRow.area)
                   : {})}
               />
@@ -1002,30 +1029,27 @@ export function CognitiveMapScreen({
           <PortraitTab
             profileId={profileId}
             graded={drawn.counts.graded}
-            letter={
-              letter
-                ? {
-                    profileId,
-                    statusOf: (skill) => drawn.skills.get(skill)?.status,
-                    due: drawn.counts.due,
-                    onChip: (chip) => openAbility(areaOf(chip)),
-                    opensWindow: (chip) => rowOf(areaOf(chip)) !== undefined,
-                    onSkills: () => {
-                      showTab("skills");
-                      document.getElementById(ids.skills.tab)?.focus();
-                    },
-                    // Next gives no review, which comes in its own time: Review asks a task of the
-                    // skill due the longest, as Practise did.
-                    onReview: () => {
-                      if (dueLongest !== undefined) chosen({ skill: dueLongest });
-                      else {
-                        showTab("skills");
-                        document.getElementById(ids.skills.tab)?.focus();
-                      }
-                    },
-                  }
-                : undefined
-            }
+            letter={{
+              profileId,
+              child,
+              statusOf: (skill) => drawn.skills.get(skill)?.status,
+              due: drawn.counts.due,
+              onChip: (chip) => openAbility(areaOf(chip)),
+              opensWindow: (chip) => rowOf(areaOf(chip)) !== undefined,
+              onSkills: () => {
+                showTab("skills");
+                document.getElementById(ids.skills.tab)?.focus();
+              },
+              // Next gives no review, which comes in its own time: Review asks a task of the skill
+              // due the longest, as Practise did.
+              onReview: () => {
+                if (dueLongest !== undefined) chosen({ skill: dueLongest });
+                else {
+                  showTab("skills");
+                  document.getElementById(ids.skills.tab)?.focus();
+                }
+              },
+            }}
           />
         </div>
       ) : null}
@@ -1065,7 +1089,7 @@ export function CognitiveMapRoute({
       owner={learner.owner}
       onSaved={session?.onSaved}
       device={device}
-      letter={learner.ageCategory === "adult"}
+      child={learner.ageCategory !== "adult"}
     />
   );
 }
