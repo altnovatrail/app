@@ -204,7 +204,7 @@ describe("a child's Help", () => {
       "Расскажи взрослому, которому доверяешь. Ещё можно позвонить — бесплатно, днём и ночью:",
       "988 988 Lifeline",
       "1-800-448-3000 Boys Town National Hotline",
-      "Отвечают по-английски. По номеру  988  можно попросить переводчика: скажи «Russian interpreter, please» — «рашен интерпретер, плиз»",
+      "Если говоришь только по-русски, звони  988 : там есть переводчик. Скажи «Russian interpreter, please» — «рашен интерпретер, плиз»",
       "Опасность прямо сейчас? Скажи взрослому рядом или звони  911",
     ]);
     expect(within(dialog).getByText("988 Lifeline")).toHaveAttribute("lang", "en");
@@ -263,10 +263,8 @@ describe("a child's Help", () => {
     const { dialog } = await openHelp(chosen("under_13"), "ru", speech);
     await userEvent.click(within(dialog).getByRole("button", { name: "Озвучить" }));
     const said = speech.texts().join(" ");
-    expect(said).toContain(
-      "Отвечают по-английски. По номеру девять, восемь, восемь можно попросить переводчика",
-    );
-    expect(said).toContain("скажи «рашен интерпретер, плиз»");
+    expect(said).toContain("звони девять, восемь, восемь: там есть переводчик");
+    expect(said).toContain("Скажи «рашен интерпретер, плиз»");
     expect(said).toContain("звони девять, один, один.");
     expect(said).not.toMatch(/[A-Za-z\d]/);
   });

@@ -23,8 +23,6 @@ describe("the helplines", () => {
         expect(name.trim(), country).not.toBe("");
         expect(number, country).toMatch(/^\d+(-\d+)*$/);
       }
-      if (lines.some(({ interpreter }) => interpreter))
-        expect(new Set(lines.map(({ language }) => language)), country).toEqual(new Set(["en"]));
       expect(emergency, country).toMatch(/^\d{3}$/);
       expect(checked, country).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(new Date(`${checked}T00:00:00Z`).toISOString().slice(0, 10)).toBe(checked);

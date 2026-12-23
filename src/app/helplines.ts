@@ -18,8 +18,8 @@ export interface Helpline {
   readonly free: true;
   readonly dayAndNight: true;
   /**
-   * It calls an interpreter for a caller who asks in English. Help then says "They answer in English" of
-   * all the lines of the country: one in another language beside it needs other words first.
+   * Its own site promises an interpreter, for the languages of `app` too, to a caller who asks in
+   * English and names the language.
    */
   readonly interpreter?: true;
 }

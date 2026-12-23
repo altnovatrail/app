@@ -529,12 +529,12 @@ export const en = {
   "help.child-turn": "Tell a grown-up you trust. You can also call. It’s free, day and night:",
   /** In a country with no record of a helpline: no number at all. */
   "help.child-turn-none": "Tell a grown-up you trust. They can help you find a helpline",
-  /** Under helplines that answer in English, on a screen in another language. */
+  /** On a screen in another language, the helpline whose own site promises an interpreter. */
   "help.child-interpreter":
-    "They answer in English. At {number} you can ask for an interpreter: say “interpreter, please” and your language",
+    "If you don’t speak English, call {number}: they have interpreters. Say “interpreter, please” and your language",
   /** The same as it is read aloud: a phrase in another language in the letters of this one. */
   "help.child-interpreter-said":
-    "They answer in English. At {number} you can ask for an interpreter: say “interpreter, please” and your language",
+    "If you don’t speak English, call {number}: they have interpreters. Say “interpreter, please” and your language",
   "help.child-danger": "In danger right now? Tell a grown-up near you, or call {number}",
   "help.child-danger-none":
     "In danger right now? Tell a grown-up near you, or call the emergency number",
