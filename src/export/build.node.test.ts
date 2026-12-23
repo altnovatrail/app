@@ -159,6 +159,15 @@ async function keeping() {
     place: 3,
     demo: { 2: { step: 1 } as never },
   });
+  await profile.saveLesson({
+    lessonId: "example/number-puzzles/pairs",
+    digest: "d1",
+    passageId: "run-2",
+    view: {} as never,
+    place: 2,
+    demo: {},
+    walk: { stop: 4 },
+  });
   const frame = { ymin: 100, xmin: 50, ymax: 200, xmax: 950 };
   const instruction = { ymin: 10, xmin: 50, ymax: 90, xmax: 950 };
   const png = () => new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" });
@@ -218,8 +227,11 @@ describe("the file of an export", () => {
           place: 3,
           demo_states: [{ segment: 2, demo_state: { step: 1 } }],
         },
+        { lesson: "example/number-puzzles/pairs", place: 2, stop: 4, demo_states: [] },
       ],
     });
+    // The stop is a lesson's by stages alone.
+    expect(files["device/p-1.json"]).not.toHaveProperty("lessons.0.stop");
     expect(files["paper/p-1/page-1.json"]).toMatchObject({
       frames: [{ instruction: [10, 50, 90, 950] }],
       tasks: [{ attempt_id: "attempt-10", frame: 1 }],
@@ -252,6 +264,45 @@ describe("the file of an export", () => {
     const adult = setUp({ files: () => PLAIN.files, ordered: { ...OWN, own: false } });
     expect(await adult.build()).toMatchObject({ kind: "ready" });
     expect(adult.asked).toEqual([{ method: "profile", action: Action.ADULT }]);
+  });
+
+  it("holds a work that ends in another tab while the export is made", async () => {
+    const { device, profile } = await keeping();
+    const files = async (ordered: Ordered, given: Files) => {
+      const made = await setUp({
+        // The attempt ends as api makes its part, whose list of works does not name it yet.
+        files: () => {
+          void profile.attemptEnded("attempt-9");
+          return given;
+        },
+        device,
+        ordered,
+      }).build();
+      if (made.kind !== "ready") throw new Error(JSON.stringify(made));
+      return (await opened(made.file)).files;
+    };
+    expect((await files(OWN, PLAIN.files))["device/p-1.json"]).toMatchObject({
+      attempts: [{ attempt_id: "attempt-9" }],
+    });
+    // Of the account, the profiles api names: one deleted on another device is in no file.
+    await addProfile(device, "p-gone");
+    const account = await files({ what: "account" }, ACCOUNT.files);
+    expect(Object.keys(account).filter((name) => name.startsWith("device/"))).toEqual([
+      "device/p-1.json",
+    ]);
+  });
+
+  it("holds a picture of the largest size the format takes", async () => {
+    const picture = new Uint8Array(4 * 1024 * 1024).fill(0x89);
+    const { build } = setUp({
+      files: () => STORED.files,
+      work: (id) => ({ ...storedWork(id), picture }),
+    });
+    const made = await build();
+    if (made.kind !== "ready") throw new Error(JSON.stringify(made));
+    const { files } = await opened(made.file);
+    const kept = (files["works/p-1/attempt-1.json"] as WorkFile).picture;
+    expect(kept.length).toBe(4 * Math.ceil(picture.length / 3));
   });
 
   it("begins again when a work changed or went, keeps the others copied, and gives up after three", async () => {

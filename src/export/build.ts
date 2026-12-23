@@ -19,6 +19,7 @@ import { ApiError, type Failure, parseFailure, refusedWith } from "../api/failur
 import { base64, PAPER_FORMAT, paperFile } from "../paper/export.ts";
 import type { Device } from "../storage/device.ts";
 import { openProfile } from "../storage/profile.ts";
+import { readRegistry } from "../storage/registry.ts";
 import {
   type Files,
   instantOf,
@@ -162,11 +163,12 @@ async function deviceParts(device: Device, profileId: string): Promise<Record<st
         history_length: historyLength,
       })),
     })),
-    lessons: lessons.map(({ lessonId, digest, passageId, place, demo }) => ({
+    lessons: lessons.map(({ lessonId, digest, passageId, place, demo, walk }) => ({
       lesson: lessonId,
       package_digest: digest,
       lesson_run_id: passageId,
       place,
+      ...(walk === undefined ? {} : { stop: walk.stop }),
       demo_states: Object.entries(demo).map(([segment, state]) => ({
         segment: Number(segment),
         demo_state: state,
@@ -190,11 +192,25 @@ async function deviceParts(device: Device, profileId: string): Promise<Record<st
   return parts;
 }
 
+/** The profiles this device holds a database of. */
+async function profilesHere(device: Device): Promise<string[]> {
+  const registry = await readRegistry(device);
+  return [...(registry?.databases.values() ?? [])].flatMap(({ kind, profileId, erase }) =>
+    kind === "profile" && profileId !== undefined && !erase ? [profileId] : [],
+  );
+}
+
 /** One beginning of an export: what it came to, or "changed" for a work that is no longer the one named. */
 async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "changed"> {
   const { api, device, ordered, appVersion, copied, onProgress, signal } = options;
   const account = ordered.what === "account";
   const action = ordered.what === "profile" && ordered.own ? Action.LEARNING : Action.ADULT;
+  // The device before api: a work that ends in another tab meanwhile leaves the device for api's
+  // list, so that read in this order it is in both at the worst, and never in neither.
+  const kept = new Map<string, Record<string, Part>>();
+  for (const profileId of account ? await profilesHere(device) : [ordered.profileId]) {
+    kept.set(profileId, await deviceParts(device, profileId));
+  }
   const { part, exportFormatVersion } = account
     ? await api.account.exportAccount({}, { signal })
     : await api.account.exportProfile({ profileId: ordered.profileId, action }, { signal });
@@ -254,7 +270,8 @@ async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "
   const own: Record<string, Part> = {
     [MANIFEST]: await partOf(MANIFEST, manifest, (value) => value),
   };
-  for (const [profileId] of profiles) Object.assign(own, await deviceParts(device, profileId));
+  // A profile here that api no longer names is deleted, and the device erases it by itself.
+  for (const [profileId] of profiles) Object.assign(own, kept.get(profileId));
   for (const { path } of works) own[path] = copied.get(path)?.part as Part;
   signal.throwIfAborted();
   const whole: Files = {

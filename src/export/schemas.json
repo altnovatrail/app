@@ -181,6 +181,7 @@
           "package_digest": { "type": "string", "maxLength": 10000 },
           "lesson_run_id": { "$ref": "common.schema.json#/$defs/id" },
           "place": { "type": "integer" },
+          "stop": { "type": "integer", "minimum": 0 },
           "demo_states": {
             "type": "array",
             "items": { "$ref": "#/$defs/device_lesson_demo_state", "unevaluatedProperties": false }

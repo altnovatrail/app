@@ -589,7 +589,16 @@
               "submissions": []
             }
           ],
-          "lessons": []
+          "lessons": [
+            {
+              "lesson": "example/number-puzzles/gaps",
+              "package_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+              "lesson_run_id": "run-1",
+              "place": 2,
+              "stop": 4,
+              "demo_states": []
+            }
+          ]
         },
         "works/p-1/attempt-1.json": {
           "format": 14,

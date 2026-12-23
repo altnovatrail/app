@@ -6592,10 +6592,6 @@ const AGE_KIDS = [
   KIDS[2] ?? create(ProfileSchema),
 ];
 
-/** Why a learner whose parent agreed is offered no export before their withdrawal. */
-const PARENTS_EXPORT =
-  "no Export first: api exports a profile for an adult, or for a learner who agreed themselves";
-
 /** Why the parts under the line stand lower: app's line names "United States", the mockup's "the United States". */
 const CONFIRM_LEDE = "the line above in app's words, its own line height";
 /** Why the withdrawal's red is not the mockup's: app's red on the sky, which its contrast test holds. */
@@ -7025,14 +7021,7 @@ const AGE_AGAIN: readonly Compared[] = [
       await screen.findByText(TEEN_GIST);
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
     },
-    regions: [
-      {
-        name: "the window",
-        mockup: { role: "alertdialog", name: "Withdraw your consent, Pebble?" },
-        app: { role: "alertdialog", name: "Withdraw your consent, Pebble?" },
-        differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${PARENTS_EXPORT}` },
-      },
-    ],
+    regions: [askWindow("Withdraw your consent, Pebble?")],
   },
 ];
 
