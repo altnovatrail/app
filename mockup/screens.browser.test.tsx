@@ -70,6 +70,7 @@ import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { TaskOpeningProvider } from "../src/app/TaskOpening.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
 import { CognitiveMapScreen } from "../src/cognitive/CognitiveMapScreen.tsx";
+import type { Language } from "../src/i18n/language.ts";
 import { LegalPages } from "../src/legal/LegalPages.tsx";
 import { Example } from "../src/lesson/Example.tsx";
 import { Explanation } from "../src/lesson/Explanation.tsx";
@@ -2285,7 +2286,13 @@ const CARD_TITLE: Region = {
 };
 
 /** A screen in the frame of the row of places, as App lays it, for the learner Sam; its bell tells of the policy's next version. */
-function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: Learner = SAM) {
+function framed(
+  place: Place,
+  child: ReactNode,
+  api: Api = LEGAL_API,
+  learner: Learner = SAM,
+  language: Language = "en",
+) {
   return inLanguage(
     <ApiProvider value={api}>
       <LearnerProvider value={learner}>
@@ -2295,6 +2302,7 @@ function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: L
         </div>
       </LearnerProvider>
     </ApiProvider>,
+    language,
   );
 }
 
@@ -2718,6 +2726,10 @@ const LESSONS_BOX: readonly Region[] = [
  */
 const AI_CHECKS = "the line that the AI checks a task from paper, which the mockup has not";
 
+/** Why the text under a child's "If something makes you sad or scared" stands lower than the mockup's. */
+const TWO_LINES =
+  "its heading of two lines keeps their height, where the mockup's row of the button does not grow";
+
 /** Help's way to the page on the tutor, for every learner. */
 const SAFELY: Region = {
   name: "How to use the AI tutor safely",
@@ -2797,6 +2809,7 @@ const COMET_CHILD = create(ProfileSchema, {
   pseudonym: "Comet",
   avatar: "rocket",
   ageCategory: "under_13",
+  country: "US",
   consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
 });
 
@@ -2807,6 +2820,28 @@ function childHome() {
     learner: COMET_CHILD,
     settingsLocked: true,
   });
+}
+
+/** A device with a voice for each language of the screens, as the mockup's: no line on its lack. */
+const VOICED = fakeSpeech([voice("English", "en-GB"), voice("Milena", "ru-RU")]).speech;
+
+/** Comet's Home, their screens in this language and their profile of this country. */
+function helpHome(language: Language, country: string) {
+  const learner = create(ProfileSchema, { ...COMET_CHILD, country });
+  return (
+    <SpeechProvider value={VOICED}>
+      {framed("home", <OwnHome />, LEGAL_API, { ...SAM, learner, settingsLocked: true }, language)}
+    </SpeechProvider>
+  );
+}
+
+/** Comet's menu, opened, and Help in its rows' place. */
+async function childHelpOpen(language: Language) {
+  const ru = language === "ru";
+  await userEvent.click(
+    screen.getByRole("button", { name: ru ? "Comet, меню профиля" : "Comet, profile menu" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: ru ? "Помощь" : "Help" }));
 }
 
 /** Comet's menu, opened. */
@@ -2842,38 +2877,82 @@ const TEEN_MENU = childMenu("Pebble", [
   "Sign out",
 ]);
 
+/** The words of a child's Help a region is found by, in each language of the mockup's states. */
+const HELP_WORDS = {
+  en: {
+    title: "Help",
+    menu: "Profile menu",
+    back: "Profile",
+    who: "Who is the tutor?",
+    sad: "If something makes you sad or scared",
+    read: "Read aloud",
+    danger: "In danger right now?",
+    name: "Your name stays yours",
+    safely: "How to use the AI tutor safely",
+  },
+  ru: {
+    title: "Помощь",
+    menu: "Меню профиля",
+    back: "Профиль",
+    who: "Кто такой наставник?",
+    sad: "Если тебе грустно или страшно",
+    read: "Озвучить",
+    danger: "Опасность прямо сейчас?",
+    name: "Твоё имя — только твоё",
+    safely: "Как безопасно пользоваться ИИ-наставником",
+  },
+} as const;
+
 /** A child's Help in the menu's place: who the tutor is, where to turn, the made-up name. */
-const CHILD_HELP: readonly Region[] = [
-  {
-    ...popOver("the profile's menu on Help", "Help", "Profile menu"),
-    differs: {
-      what: ["background", "border", "font-size", "height"],
-      by: `${OVER_INERT}; ${NO_TEXT}; ${AI_CHECKS}`,
+function childHelp(language: Language, numbers: readonly string[]): Region[] {
+  const words = HELP_WORDS[language];
+  const moved = `${OVER_INERT}; ${AI_CHECKS}; ${TWO_LINES}`;
+  const text = (name: string, mockup: string, app: string): Region => ({
+    name,
+    mockup: { css: `.nt-menu-help ${mockup}` },
+    app: { css: `.nt-help ${app}` },
+    followsText: "start",
+    differs: { what: ["background", "y"], by: moved },
+  });
+  return [
+    {
+      ...popOver("the profile's menu on Help", words.title, words.menu),
+      differs: {
+        what: ["background", "border", "font-size", "height", "y"],
+        by: `${OVER_INERT}; ${NO_TEXT}; ${AI_CHECKS}; ${TWO_LINES}`,
+      },
     },
-  },
-  {
-    name: "back to the menu",
-    mockup: { role: "button", name: "Profile" },
-    app: { role: "button", name: "Profile" },
-    followsText: "start",
-    differs: { what: ["background"], by: OVER_INERT },
-  },
-  {
-    name: "Who is the tutor?",
-    mockup: { css: 'div.nt-pop span:text-is("Who is the tutor?")' },
-    app: { css: ".nt-help-item:first-of-type > b" },
-    followsText: "start",
-    differs: { what: ["background"], by: OVER_INERT },
-  },
-  {
-    name: "where to turn",
-    mockup: { css: 'div.nt-pop span:text-is("If something makes you sad or scared")' },
-    app: { css: ".nt-help-item:nth-of-type(2) > b" },
-    followsText: "start",
-    differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
-  },
-  SAFELY,
-];
+    {
+      name: "back to the menu",
+      mockup: { role: "button", name: words.back },
+      app: { role: "button", name: words.back },
+      followsText: "start",
+      differs: { what: ["background", "y"], by: moved },
+    },
+    text(words.who, `span:text-is("${words.who}")`, ".nt-help-item:first-of-type > b"),
+    text("where to turn", `span:text-is("${words.sad}")`, ".nt-help-turn-head > b"),
+    {
+      name: words.read,
+      mockup: { css: `.nt-menu-help button[aria-label="${words.read}"]` },
+      app: { role: "button", name: words.read },
+      differs: {
+        what: ["background", "y", "font-size", "font-weight"],
+        by: `${moved}; ${ICON_BUTTON}`,
+      },
+    },
+    ...numbers.map((number) =>
+      text(number, `span:text-is("${number}")`, `.nt-help-number:text-is("${number}")`),
+    ),
+    text("the line on danger", `span:text("${words.danger}")`, ".nt-help-danger"),
+    text(words.name, `span:text-is("${words.name}")`, `b:text-is("${words.name}")`),
+    {
+      ...SAFELY,
+      name: words.safely,
+      mockup: { role: "button", name: words.safely },
+      app: { role: "button", name: words.safely },
+    },
+  ];
+}
 
 /** The grown-ups' PIN in the menu's place: its heading, its line and the key 1. */
 const MENU_PIN: readonly Region[] = [
@@ -8269,12 +8348,21 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "later-help",
-    draw: childHome,
-    settle: async () => {
-      await childMenuOpen();
-      await userEvent.click(screen.getByRole("button", { name: "Help" }));
-    },
-    regions: CHILD_HELP,
+    draw: () => helpHome("en", "US"),
+    settle: () => childHelpOpen("en"),
+    regions: childHelp("en", ["988", "1-800-448-3000"]),
+  },
+  {
+    state: "later-help-ru",
+    draw: () => helpHome("ru", "US"),
+    settle: () => childHelpOpen("ru"),
+    regions: childHelp("ru", ["988", "1-800-448-3000"]),
+  },
+  {
+    state: "later-help-none",
+    draw: () => helpHome("en", "FR"),
+    settle: () => childHelpOpen("en"),
+    regions: childHelp("en", []),
   },
   {
     state: "later-grownups",

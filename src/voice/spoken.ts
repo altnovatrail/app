@@ -19,6 +19,8 @@ interface Table {
   readonly box: string;
   /** A fraction a/b. */
   readonly fraction: (numerator: number, denominator: number) => string;
+  /** The digits, 0 to 9. */
+  readonly digits: readonly string[];
 }
 
 type Sign = "×" | "÷" | "−" | "=" | "<" | ">";
@@ -81,6 +83,7 @@ const TABLES: Readonly<Record<string, Table>> = {
       if (parts === undefined) return `${numerator} over ${denominator}`;
       return `${numerator} ${numerator === 1 ? parts[0] : parts[1]}`;
     },
+    digits: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
   },
   ru: {
     between: {
@@ -108,6 +111,7 @@ const TABLES: Readonly<Record<string, Table>> = {
       const one = numerator % 10 === 1 && numerator % 100 !== 11;
       return `${count} ${one ? parts[0] : parts[1]}`;
     },
+    digits: ["ноль", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"],
   },
 };
 
@@ -154,6 +158,19 @@ export function spokenText(text: string, language: string): string {
     .replace(/\s+/gu, " ")
     .replace(/ ([,;:!?]|\.(?!\.))/gu, "$1")
     .trim();
+}
+
+/**
+ * A telephone number as a child dials it, digit by digit, its groups apart: a synthesis given
+ * "1-800-448-3000" reads thousands or a sum. A language with no table has the digits themselves.
+ */
+export function spokenNumber(number: string, language: string): string {
+  const digits = tableOf(language)?.digits;
+  return number
+    .split(/\D+/u)
+    .filter((group) => group !== "")
+    .map((group) => [...group].map((digit) => digits?.[Number(digit)] ?? digit).join(", "))
+    .join("; ");
 }
 
 /**

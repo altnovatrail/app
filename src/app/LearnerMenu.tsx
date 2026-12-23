@@ -175,7 +175,7 @@ function MenuBody({
         ) : (
           <HelpView
             heading={heading}
-            child={learner.ageCategory !== "adult"}
+            child={learner.ageCategory === "adult" ? undefined : { country: learner.country }}
             onPage={(page) => {
               close();
               if (isPageText(page)) onSheet(page);
