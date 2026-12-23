@@ -1180,7 +1180,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // Check waits for the step's paper on marks, and for the widget laid on a state.
   const primaryOff =
     pending || (checking ? (step?.marks !== undefined ? paper?.stop !== at : !laid) : !stepDone);
-  const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
+  // None once a guess is made: it has no score, and nothing is left to look for.
+  const mayHint =
+    waiting &&
+    !state.right &&
+    !state.hinted &&
+    state.pick === undefined &&
+    step?.leading_question !== undefined;
   // "Not sure yet" on every guess once its widget is laid, so that a riddle is never passed unseen,
   // but where the scene offers it as an option of its own.
   const mayBeUnsure =

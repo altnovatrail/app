@@ -58,7 +58,7 @@ export const widgetShown: BrowserCommand<[card: string]> = async (ctx, card) => 
 
 /**
  * Taps the widget's part by the mouse: its card with these words, or a cell of its table by the
- * card's letter and its column's heading.
+ * card's letter and its column's heading. Whether the lesson took it is the test's to see.
  */
 export const widgetTap: BrowserCommand<[card: string, column?: string]> = async (
   ctx,
@@ -67,6 +67,7 @@ export const widgetTap: BrowserCommand<[card: string, column?: string]> = async 
 ) => {
   const frame = await widgetFrame(ctx);
   const middle = async (place: Locator) => {
+    await place.waitFor();
     const box = await place.boundingBox();
     if (box === null) throw new Error(`no part ${card} ${column ?? ""}`);
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

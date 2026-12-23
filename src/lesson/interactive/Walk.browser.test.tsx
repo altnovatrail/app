@@ -870,8 +870,11 @@ describe("a lesson that goes by stages", () => {
     expect(panel().getByRole("group", { name: "Or" })).toContainElement(unsure);
     expect(unsure).toHaveAttribute("aria-pressed", "false");
     expect(await primary("Next")).toBeDisabled();
+    // Hint leads to a guess, and goes once one is made.
+    expect(await primary("Hint")).toBeVisible();
     told(["C"]);
     expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Hint" })).toBeNull();
     await userEvent.click(unsure);
     expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
     expect(unsure).toHaveAttribute("aria-pressed", "true");

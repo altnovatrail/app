@@ -54,12 +54,14 @@ ci-vuln:
 # and the signatures of the packages of @altnovatrail in it; and a
 # NOTICE that names every package the build ships, with their own NOTICE files, read from
 # node_modules; and the file of spec's release the build and the tests take the part deployment/
-# from, which the code reads instead of spec/; and what the export is read by, against spec's part
+# from, which the code reads instead of spec/; the files of widgets' release the comparison with the
+# mockup draws a lesson's widget from; and what the export is read by, against spec's part
 # export/, which this job's submodule holds.
 ci-licenses: _install
     {{ quote(just_executable()) }} -f spec/justfile licenses-check-repo package-lock.json licenses.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify-npm package-lock.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-2.tar.gz
+    for file in html bundle.json handles.json; do {{ quote(just_executable()) }} -f spec/justfile release-verify widgets v0.6.4 "parts/widgets/cards.$file" || exit 1; done
     node scripts/notice.ts
     node scripts/export-part.ts --check
 
