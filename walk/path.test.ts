@@ -512,7 +512,8 @@ async function tapCards(page: Page, letters: string) {
   const frame = widget(page);
   for (const letter of letters) {
     const name = frame.locator("text.id").getByText(letter, { exact: true });
-    await tap(page, frame.locator("g.card").filter({ has: name }).last());
+    // By its face: Firefox counts into a group's box what its picture holds before it is scaled.
+    await tap(page, frame.locator("g.card").filter({ has: name }).last().locator("rect.face"));
   }
 }
 
@@ -637,7 +638,7 @@ const STAGES: Readonly<
       .toBe(true);
   },
   Recognize: async ({ page }) => {
-    const tasks = widget(page).locator("g.card.task");
+    const tasks = widget(page).locator("g.card.task rect.face");
     await tap(page, tasks.nth(0));
     await panel(page)
       .getByRole("status")
