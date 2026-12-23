@@ -8,7 +8,7 @@ Table 4 of [RUN.md](../RUN.md): what was put off on purpose, its risk, when to r
 
 ## Table 4. Technical debt
 
-Numbers are not reused: next — Д88.
+Numbers are not reused: next — Д89.
 
 | ID | Debt | From | Risk while open | When to return |
 |---|---|---|---|---|
@@ -36,3 +36,4 @@ Numbers are not reused: next — Д88.
 | Д83 | A step's strokes stay on the paper when the learner goes on before the step's picture is read: `next` of `src/lesson/interactive/Walk.tsx` does not call `keepStep` while `paper?.stop !== at`, the condition an older `canvas` needed. The `canvas` that follows puts the removal off by itself until the picture is read | T939 spec | On a quick «Дальше» the strokes of the step left lie over the next one | With the move to the next release of `canvas`: drop the condition, and add a test of a quick «Дальше» |
 | Д85 | "Erase the data on this device" and "Erase everything on this device" of the page This device offer no copy first: their questions say that the pages from paper, with their photos, are kept only here and can't be brought back, and give no way to keep them; the export stands on the profile's page and on Account alone | T917 spec | An adult who erases a device loses a child's pages from paper, though an export a page away would have held them | With the next change of the page This device: Export first in both questions, by the window of the export, or a question marked «For spec's registers» if the mockup is to draw it first |
 | Д87 | What the learner left on a task's widget does not come to another device: `StoredWork` carries the history, the contexts and the picture, and the task opens there with the widget as it begins | T930 of spec | The learner lays the scene again; the strokes come | With the next change of `StoredWork`: the widget's state and its scene's seed in it, by `bring.ts` and `takeWork` |
+| Д88 | Home names the step of a lesson begun by `ModuleLesson.stage`, the first step not passed whole, while the lesson itself counts the step open: left inside the second of six before it is passed, Home says "step 1 of 6" | T928 of spec, seen on the stand 2026-12-23 | A child sees two numbers for one place; the lesson opens where it was left all the same | With the next change of the lesson's card on Home: one count for both, named by `api` or by the lesson |
