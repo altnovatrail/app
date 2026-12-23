@@ -713,6 +713,7 @@ describe("a child's letter", () => {
     fireEvent.click(within(form).getByRole("radio", { name: "Wrong" }));
     fireEvent.click(within(form).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(asked.reports).toHaveLength(1));
+    expect(asked.reports[0]?.action).toBe(Action.ADULT);
     // Sent, the line asks to tell no one any more.
     await waitFor(() =>
       expect(card.querySelector(".nt-letter-foot")?.textContent).toMatch(

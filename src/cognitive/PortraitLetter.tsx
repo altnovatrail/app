@@ -414,7 +414,8 @@ function LetterReport({
       {sent ? null : (
         <ReportProblem
           profileId={profileId}
-          action={Action.LEARNING}
+          // api takes the report of a child's letter from an adult alone, whose PIN has just let them in.
+          action={child ? Action.ADULT : Action.LEARNING}
           said={{
             text: letterWords(letter),
             reply: TutorReply.PORTRAIT_LETTER,
