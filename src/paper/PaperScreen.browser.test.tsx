@@ -2660,6 +2660,67 @@ it("lets an adult report a problem with the tutor's answer to a question", async
   expect(reports[0]?.words).toBe("Look at the tens.");
 });
 
+it("asks the grown-ups' PIN before a report in a child's profile, each time its form opens", async () => {
+  withRecognition(false);
+  const { reports } = await solving({
+    adult: false,
+    checked: () => ({ ...notYet(2), tutorWords: "Count the tens once more." }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await tutorPanel().findByText("Count the tens once more.")).toBeVisible();
+  const open = tutorPanel().getByRole("button", { name: "Report a problem, behind the PIN" });
+  expect(open.querySelector("svg")).toBeTruthy();
+  // The label the button shows is in its name (2.5.3).
+  expect(open.textContent).toBe("Report a problem");
+  const form = () => screen.queryByRole("form", { name: "Report a problem with these words" });
+  const digits = async (pin: string) => {
+    for (const digit of pin) await userEvent.keyboard(digit);
+  };
+
+  // Cancelled, the PIN opens nothing, and the focus is back on the button.
+  await userEvent.click(open);
+  const pad = within(await screen.findByRole("dialog", { name: "For grown-ups" }));
+  expect(pad.getByText("Enter the PIN to report the tutor's words")).toBeVisible();
+  expect(form()).toBeNull();
+  await userEvent.click(pad.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "For grown-ups" })).toBeNull();
+  expect(form()).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(open));
+
+  // A wrong one opens nothing either; the right one opens the form, the focus in it.
+  await userEvent.click(open);
+  await digits("1234");
+  expect(await screen.findByText(/2 more tries/)).toBeVisible();
+  expect(form()).toBeNull();
+  await digits("5555");
+  await waitFor(() => expect(form()).toBeVisible());
+  expect(screen.queryByRole("dialog", { name: "For grown-ups" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole("dialog", { name: "Report a problem" })).toContainElement(
+      document.activeElement as HTMLElement,
+    ),
+  );
+  expect(form()?.textContent).not.toMatch(/danger now|emergency/);
+
+  // Shut again, it asks the PIN again.
+  await userEvent.click(within(form() as HTMLElement).getByRole("button", { name: "Cancel" }));
+  await userEvent.click(open);
+  expect(await screen.findByRole("dialog", { name: "For grown-ups" })).toBeVisible();
+  expect(form()).toBeNull();
+  await digits("5555");
+  await waitFor(() => expect(form()).toBeVisible());
+  await userEvent.click(screen.getByRole("radio", { name: /Harmful/ }));
+  await userEvent.click(within(form() as HTMLElement).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(reports).toHaveLength(1));
+  expect(reports[0]).toMatchObject({
+    profileId: "p1",
+    reply: TutorReply.CHECK,
+    words: "Count the tens once more.",
+  });
+});
+
 it("puts a question that brought no answer back in the field, and sends it again with its key", async () => {
   withRecognition(false);
   const { asks } = await solving({

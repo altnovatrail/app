@@ -34,7 +34,7 @@
 // of a module with the work of the last Check while the sheet has not changed since. With
 // "Questions only", or where no marker came, the words of the rung stand in the panel, asked while
 // it is open — or once it opens —, with "Explain differently" and "More hint" at its foot; and an
-// adult may report a problem with any words. The words stand till another task or Check, and what is said of them
+// adult may report a problem with any words, behind the grown-ups' PIN in a child's profile. The words stand till another task or Check, and what is said of them
 // stops with another task or the panel closed. In the panel's field the learner asks about the task
 // by text, or an adult by voice too: the question goes with the last turns of the conversation and
 // the work as it stands, and the tutor's answer, by AI, stands under it and is said as a hint is;
@@ -123,6 +123,7 @@ import {
   RowLine,
   VerdictCard,
 } from "../solving/parts.tsx";
+import { useReportPin } from "../solving/reportPin.tsx";
 import { closedBy, useOwnVoicing } from "../solving/shared.ts";
 import { usePanelFocus, useQuotaLine } from "../solving/TutorPanel.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
@@ -380,7 +381,10 @@ export function Solve({
   onHistory,
 }: {
   readonly profileId: string;
-  /** The learner is of the category adult: "Report a problem" stands below the tutor's words. */
+  /**
+   * The learner is of the category adult: "Report a problem" below the tutor's words asks no PIN of
+   * the grown-ups.
+   */
   readonly adult: boolean;
   /** The page's tasks, by which the tasks begun are named and listed. */
   readonly tasks: readonly PageTask[];
@@ -558,6 +562,7 @@ export function Solve({
   // The task, as the screen knows it: its attempt begun anew is the same task.
   const taskId = task?.taskId;
 
+  const reportPin = useReportPin(adult);
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
 
@@ -2188,16 +2193,15 @@ export function Solve({
           onExplain={onExplain}
           onMore={onMore}
           report={
-            adult ? (
-              <ReportProblem
-                key={`${said.reply} ${said.rung} ${said.text}`}
-                flag
-                profileId={profileId}
-                attemptId={attemptId}
-                said={said}
-                language={wordsLanguage}
-              />
-            ) : undefined
+            <ReportProblem
+              key={`${said.reply} ${said.rung} ${said.text}`}
+              flag
+              profileId={profileId}
+              attemptId={attemptId}
+              said={said}
+              language={wordsLanguage}
+              pin={reportPin}
+            />
           }
           onClose={() => setPressed(undefined)}
         />

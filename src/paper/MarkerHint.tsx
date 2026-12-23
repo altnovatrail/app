@@ -1,6 +1,6 @@
 // The pop-over of the line marker of "Show where", as the mockup's `module-task-marker`: the rung's
 // words at the marker the learner pressed. In its head "Tutor", the ladder's dots and "Hint 1 of 3",
-// the flag of "Report a problem" for a learner of the category adult, off the head while words come,
+// the flag of "Report a problem", off the head while words come,
 // and the close; what a report sent came to stands under the head; then the words — "In other words
 // ·" before those "Explain differently" gave —, or while words come the tutor's sign of writing,
 // with no skeleton and no cover; under them "Explain differently", off once it was asked on the
@@ -38,7 +38,7 @@ export interface MarkerHintProps {
   readonly onExplain?: (() => void) | undefined;
   /** "More hint"; none on the last rung, and its button is not drawn. */
   readonly onMore?: (() => void) | undefined;
-  /** The flag of "Report a problem" with the words, for a learner of the category adult. */
+  /** The flag of "Report a problem" with the words. */
   readonly report?: ReactNode;
   readonly onClose: () => void;
 }

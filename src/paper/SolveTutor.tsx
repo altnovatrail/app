@@ -4,14 +4,14 @@
 // the reading while it runs —, the tutor's words of that Check, and the tutor's words marked a
 // hint — the opening question, the rung's, or the rung's put another way, under them, from a
 // child's fourth wrong answer, the offer to call a grown-up —, each with "Report a
-// problem" below them for a learner of the category adult, and what a Check or a Hint failed with,
+// problem" below them, behind the grown-ups' PIN for a learner under 18, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
 // differently" once on a rung, "More hint" below the last rung, and the next task once it is
 // solved. The rung's words at a line marker of "Show where" stand in the marker's pop-over, not
 // here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
-// for a learner of the category adult, and under the conversation the panel's field
+// as well, and under the conversation the panel's field
 // of a question, with its microphone for a learner of the category adult; where nobody answers one,
 // `unanswered`, no field, no grown-up mode, which lives in it, and a first line that offers the hints
 // alone. In the head, before the
@@ -29,6 +29,7 @@ import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { HintButton, VerdictLine } from "../solving/parts.tsx";
+import { useReportPin } from "../solving/reportPin.tsx";
 import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
 import { ExplainButton, TutorWords } from "../solving/TutorWords.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
@@ -93,7 +94,10 @@ export function SolveTutor({
   readonly said: Said | undefined;
   /** The tutor's words of the last Check, while they stand. */
   readonly checkSaid?: Said | undefined;
-  /** The learner is of the category adult: "Report a problem" stands below the words. */
+  /**
+   * The learner is of the category adult: "Report a problem" below the words opens its form at once;
+   * for another it asks the grown-ups' PIN first.
+   */
   readonly adult: boolean;
   /** The offer to call a grown-up stands under the words: a child's, from the fourth wrong answer. */
   readonly callGrownUp?: boolean;
@@ -152,9 +156,10 @@ export function SolveTutor({
 }) {
   const { language: screen, words } = useLanguage();
   const language = module?.language ?? screen;
+  const pin = useReportPin(adult);
   // Other words are another report: the form begins anew with them.
   const report = (shown: Said | undefined) =>
-    adult && shown !== undefined && shown.text !== ""
+    shown !== undefined && shown.text !== ""
       ? {
           report: (
             <ReportProblem
@@ -163,6 +168,7 @@ export function SolveTutor({
               attemptId={attemptId}
               said={shown}
               language={language}
+              pin={pin}
             />
           ),
         }

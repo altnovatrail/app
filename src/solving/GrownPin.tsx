@@ -122,20 +122,28 @@ function Pad({
   );
 }
 
+/** What the PIN opens, over its line: grown-up mode, unless another part of the screen asks it. */
+export interface PinWords {
+  readonly title: string;
+  readonly line: string;
+}
+
 interface PinProps {
+  /** What the PIN is asked for, where it is not grown-up mode. */
+  readonly of?: PinWords | undefined;
   /** The PIN entered, or set: the mode is on. */
   readonly onRight: () => void;
   readonly onCancel: () => void;
 }
 
 /** The account's PIN asked. */
-function AskPin({ onRight, onCancel }: PinProps) {
+function AskPin({ of, onRight, onCancel }: PinProps) {
   const { words } = useLanguage();
   const { pin, said, checking, digit, back } = usePinCheck(onRight);
   return (
     <Pad
-      title={words.text("grown.mode")}
-      line={words.text("grown.pin-line")}
+      title={of?.title ?? words.text("grown.mode")}
+      line={of?.line ?? words.text("grown.pin-line")}
       said={said}
       entered={pin.length}
       waiting={checking ? "pin.checking" : undefined}
@@ -226,7 +234,7 @@ function SetPin({
  * What stands between grown-up mode's key and the mode: `onRight` once the account's PIN is entered,
  * or set where it had none. With no learner, as in a screen's own test, the PIN is asked.
  */
-export function GrownPin({ onRight, onCancel }: PinProps) {
+export function GrownPin({ of, onRight, onCancel }: PinProps) {
   const { words } = useLanguage();
   const held = useLearner()?.grownUpsPin;
   const [step, setStep] = useState(held?.state ?? "set");
@@ -239,7 +247,7 @@ export function GrownPin({ onRight, onCancel }: PinProps) {
     },
     [opener],
   );
-  if (step === "set") return <AskPin onRight={onRight} onCancel={onCancel} />;
+  if (step === "set") return <AskPin of={of} onRight={onRight} onCancel={onCancel} />;
   if (step === "sign-in") {
     return (
       <FreshSignIn

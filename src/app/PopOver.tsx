@@ -100,6 +100,11 @@ export interface PopOverProps {
   /** Told when it closes, by whatever closed it. */
   readonly onClosed?: () => void;
   /**
+   * Stands before it: a press opens nothing itself and gives the opening to this, which calls it
+   * once it may — the grown-ups' PIN entered.
+   */
+  readonly gate?: ((open: () => void) => void) | undefined;
+  /**
    * It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. "wide" opens
    * it so only from 600 CSS px, where it hangs: below, it is a sheet, which a tap alone opens.
    */
@@ -132,6 +137,7 @@ export function PopOver({
   popClassName,
   holds = false,
   onClosed,
+  gate,
   hover = false,
   takes,
   buttonData,
@@ -292,7 +298,12 @@ export function PopOver({
       pointer.stay?.();
       // A click on a pop-over opened on hover keeps it, modal now.
       if (open && hovered) setHovered(false);
-      else {
+      else if (gate !== undefined && !open) {
+        gate(() => {
+          setHovered(false);
+          setOpen(true);
+        });
+      } else {
         setHovered(false);
         setOpen((was) => !was);
       }

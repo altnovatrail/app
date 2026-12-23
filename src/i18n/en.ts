@@ -2102,13 +2102,17 @@ export const en = {
   "tutor.problem": "If something is wrong",
   /** Report a problem is the button beside each reply of the tutor. */
   "tutor.problem-1":
-    "Beside each reply of the tutor, the adult of the account can press Report a problem. The report goes to the operator of the app, who reviews it within 3 days",
+    "Beside each reply of the tutor, the adult of the account can press Report a problem, in a child's profile behind the PIN. The report goes to the operator of the app, who reviews it within 3 days",
   "tutor.problem-2":
     "The report keeps the tutor's words and what is written in it as they are, so write no names in it",
   /** The button to the section Who we are of the privacy policy in force. */
   "tutor.operator": "Who runs the app",
   /** Beside each reply of the tutor, for the adult of the account. */
   "report.button": "Report a problem",
+  /** Its name in a child's profile, where it bears a lock and asks the grown-ups' PIN first. */
+  "report.button-pin": "Report a problem, behind the PIN",
+  /** Under "For grown-ups" on the PIN before the form. */
+  "report.pin-line": "Enter the PIN to report the tutor's words",
   /** The heading of the form of a report, below the words it is about. */
   "report.title": "Report a problem with these words",
   /** The group of the six kinds of a problem, one of which the adult picks. */
@@ -2125,9 +2129,6 @@ export const en = {
   "report.text-hint":
     "Up to 1000 characters. Please write no names in it, yours or anyone else's: the report keeps it as it is written",
   "report.words": "The tutor's words above go with the report, as the app showed them",
-  /** Also on the page on the tutor: the texts tell to call at once. */
-  "report.danger":
-    "If anyone is in danger now, call your country's emergency number: don't wait for the review",
   "report.send": "Send",
   "report.no-kind": "Choose what is wrong",
   /** The kind Something else, sent with no text. */
