@@ -14671,7 +14671,8 @@ button.nt-stage-adult .nt-stage-name {
   padding: 0 0.625rem 0.5rem;
   color: var(--nt-segmented);
   font-size: 0.78125rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.0625rem;
 }
 .nt-walk-step-bars {
   display: flex;
@@ -14691,11 +14692,11 @@ button.nt-stage-adult .nt-stage-name {
 }
 .nt-walk-role {
   padding: 0.1875rem 0.5625rem;
-  border-radius: var(--nt-radius-round);
+  border-radius: 62.4375rem;
   background: #e5f0ff;
   color: #0058b8;
   font-size: 0.75rem;
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
   line-height: 1rem;
 }
 .nt-walk-role[data-trap="true"] {
@@ -14722,7 +14723,7 @@ button.nt-stage-adult .nt-stage-name {
   gap: 0.4375rem;
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
 }
 .nt-walk-verdict-title::before {
   inline-size: 0.4375rem;
@@ -14840,7 +14841,7 @@ button.nt-walk-hint {
   background: var(--nt-hint);
   color: var(--nt-hint-text);
   font-size: 0.9375rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
 }
 button.nt-walk-primary {
   flex: 1 1 auto;
@@ -14849,7 +14850,7 @@ button.nt-walk-primary {
   background: var(--nt-accent);
   color: var(--nt-on-fill);
   font-size: 1rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
 }
 button.nt-walk-primary[aria-disabled="true"] {
   background: rgba(118, 118, 128, 0.12);
@@ -14890,7 +14891,9 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
     inset: auto 0.5rem 0.5rem;
     inline-size: auto;
     background: rgba(255, 255, 255, 0.96);
-    box-shadow: var(--nt-panel-shadow);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.08),
+      var(--nt-panel-shadow);
     animation-name: nt-sheet-in;
   }
 }
@@ -14945,7 +14948,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   padding: 0;
   border-radius: 0;
   background: none;
-  font-size: 1rem;
+  font-size: clamp(0.9375rem, 14.27px + 0.1866vw, 1.03125rem);
   line-height: 1.4;
 }
 .nt-tutor-plaque .nt-walk-step {
@@ -15213,7 +15216,7 @@ main.nt-task-screen:has(> .nt-walk-end)
 .nt-walk-end-front-title {
   margin: 0;
   font-size: clamp(1.125rem, 17.03px + 0.2488vw, 1.25rem);
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
   line-height: 1.5rem;
 }
 button.nt-walk-end-home {
@@ -15224,6 +15227,7 @@ button.nt-walk-end-home {
   margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
   border-radius: 1.625rem;
   box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
+  font-size: 1.0625rem;
 }
 /*
  * The head of the box of techniques, of the stages and of the grown-up's card: the name at 17 bold
