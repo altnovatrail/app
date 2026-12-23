@@ -14,11 +14,13 @@ import {
 import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
+  CloseReason,
   type Goal,
   type GoalEnd,
   GoalEndReason,
   GoalEndSchema,
   GoalSchema,
+  ReasonCode,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { DebugService } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
@@ -35,7 +37,9 @@ import {
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
+  type AttemptRecordSchema,
   type GetPortraitLetterResponseSchema,
+  type GetProgressResponseSchema,
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
@@ -79,6 +83,7 @@ import { type Exported, ExportWindow } from "../src/export/ExportWindow.tsx";
 import readings from "../src/export/vectors.json" with { type: "json" };
 import { pack, writeZip } from "../src/export/zip.ts";
 import type { Language } from "../src/i18n/language.ts";
+import { WORDS } from "../src/i18n/words.ts";
 import { LegalPages } from "../src/legal/LegalPages.tsx";
 import { Example } from "../src/lesson/Example.tsx";
 import { Explanation } from "../src/lesson/Explanation.tsx";
@@ -6350,6 +6355,207 @@ function settings(route: readonly string[] = [], kids: number | readonly Profile
   };
 }
 
+/** An attempt of a child's page Tasks and mistakes: its day back from today, and its time. */
+const childAttempt = (
+  daysAgo: number,
+  hour: number,
+  minute: number,
+  init: MessageInitShape<typeof AttemptRecordSchema>,
+): MessageInitShape<typeof AttemptRecordSchema> => {
+  const now = new Date();
+  const at = timestampFromDate(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour, minute),
+  );
+  return { task: `${OLYMPIAD}/task/t1`, begunAt: at, chosenAt: at, ...init };
+};
+/** The words of the mockup's module on its page Tasks and mistakes, in a language of its own. */
+const CHILD_WORK = {
+  en: {
+    figures: "How many triangles or squares",
+    numbers: "Pyramids, magic figures, targets",
+    heavier: "Which is heavier",
+    gaps: "Posts and gaps",
+    signs: "Find it by its signs",
+    traps: [
+      [
+        "Counts only the small pieces that the lines cut, and none of the figures made of several pieces, the whole figure among them.",
+        "Big figures count too. Look for the ones made of small pieces.",
+      ],
+      [
+        "Lands one place, step or thing too far or too short. Counts the starting day, hour or square as a step, gives every post of a line a gap, or misses or adds one when counting on.",
+        "Count again slowly, one step at a time. Does the start count?",
+      ],
+    ],
+  },
+  ru: {
+    figures: "Сколько треугольников или квадратов",
+    numbers: "Пирамиды, магические фигуры, мишени",
+    heavier: "Что тяжелее",
+    gaps: "Столбы и промежутки",
+    signs: "Найди по признакам",
+    traps: [
+      [
+        "Считает только маленькие части, на которые режут линии, и не считает фигуры из нескольких частей, в том числе всю фигуру.",
+        "Большие фигуры тоже считаются. Найди фигуры из маленьких частей.",
+      ],
+      [
+        "Попадает на одно место, шаг или предмет дальше или ближе, чем нужно. Считает шагом начальный день, час или клетку, даёт каждому столбу линии по промежутку или при счёте дальше теряет либо добавляет один.",
+        "Посчитай ещё раз медленно, шаг за шагом. Считается ли начало?",
+      ],
+    ],
+  },
+} as const;
+
+/** What GetProgress answers of Comet: the mockup's two mistakes and the attempts of two days, more behind them. */
+function childProgress(language: Language): MessageInitShape<typeof GetProgressResponseSchema> {
+  const said = CHILD_WORK[language];
+  const solved = (skill: string, wrongAnswers = 0) => ({
+    closeReason: CloseReason.CORRECT,
+    skillTitles: [skill],
+    wrongAnswers,
+  });
+  return {
+    repeatingTraps: said.traps.map(([description, trapAdvice], i) => ({
+      trap: `${OLYMPIAD}/trap/t${i + 1}`,
+      description,
+      trapAdvice,
+      attemptCount: 3 - i,
+      lastClosedAt: childAttempt(21 + 3 * i, 17, 0, {}).begunAt,
+    })),
+    attempts: [
+      childAttempt(0, 16, 20, { reasonCode: ReasonCode.CONSOLIDATION }),
+      childAttempt(0, 16, 5, { ...solved(said.figures, 2), reasonCode: ReasonCode.TO_GOAL }),
+      childAttempt(0, 15, 52, { ...solved(said.numbers), reasonCode: ReasonCode.NEW_SKILL }),
+      childAttempt(21, 17, 31, {
+        ...solved(said.heavier),
+        reasonCode: ReasonCode.REPETITION,
+        grownUp: true,
+      }),
+      childAttempt(21, 17, 20, {
+        closeReason: CloseReason.LEFT,
+        reasonCode: ReasonCode.SKILL_CHOSEN,
+      }),
+      childAttempt(21, 17, 8, { ...solved(said.gaps, 1), reasonCode: ReasonCode.TO_GOAL }),
+      childAttempt(21, 16, 45, {
+        ...solved(said.signs),
+        lesson: `${OLYMPIAD}/lesson/signs`,
+        lessonTitle: said.signs,
+        reasonCode: ReasonCode.LESSON_CHOSEN,
+      }),
+    ],
+    nextPageToken: "more",
+  };
+}
+
+/** A child's page Tasks and mistakes: read, being read, not read, or with nothing solved. */
+function childWork(
+  step: "read" | "loading" | "failed" | "none" = "read",
+  language: Language = "en",
+) {
+  return () => {
+    window.location.hash = "#/adults";
+    const api = routedApi((router) => {
+      router.service(AccountService, {});
+      router.service(ModuleService, {
+        listConnectedModules: () => ({
+          modules: [{ moduleId: OLYMPIAD, packageDigest: "sha256:0" }],
+        }),
+      });
+      router.service(ProgressService, {
+        getProgress: async () => {
+          if (step === "loading") await new Promise(() => {});
+          if (step === "failed") throw new ConnectError("down", Code.Unavailable);
+          return step === "none" ? {} : childProgress(language);
+        },
+      });
+    });
+    return inLanguage(
+      <SignInProvider value={fakeSignIn("uid-1")}>
+        <OnDevice>
+          <ApiProvider value={api}>
+            <PackagesProvider value={OLYMPIAD_PACKAGE}>
+              <SettingsDrawn kids={KIDS} />
+            </PackagesProvider>
+          </ApiProvider>
+        </OnDevice>
+      </SignInProvider>,
+      language,
+    );
+  };
+}
+
+/** Comet's page Tasks and mistakes, opened from the list by its rows, no row under the pointer. */
+async function openWork(language: Language = "en"): Promise<void> {
+  const words = WORDS[language];
+  await userEvent.click(await screen.findByRole("button", { name: /^Comet / }));
+  await userEvent.click(await screen.findByRole("button", { name: words.text("progress.title") }));
+  await screen.findByRole("heading", { level: 1, name: words.text("progress.title") });
+  await away();
+}
+/** The page read, its rows drawn. */
+async function workRead(language: Language = "en"): Promise<void> {
+  await openWork(language);
+  await screen.findByText(CHILD_WORK[language].heavier);
+}
+
+/** The page's nth group in app, not of the list beside it. */
+const WORK_SEC = (group: number) =>
+  `main section.nt-set-sec:nth-of-type(${group}):not(.nt-set-side *)`;
+/** A row of the page: its nth group's nth row. */
+const workRow = (name: string, group: number, nth: number, more: Partial<Region> = {}): Region => ({
+  name,
+  mockup: { css: `.st-kid > .st-sec:nth-of-type(${group}) .st-row:nth-of-type(${nth})` },
+  app: {
+    css: `${WORK_SEC(group)} > .nt-set-group > .nt-set-row:nth-of-type(${nth})`,
+  },
+  ...more,
+});
+/** The page's regions, by language: the mistakes, a day, a row of each make. */
+const WORK_REGIONS: readonly Region[] = [
+  {
+    name: "the group of the mistakes",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(1) .st-group" },
+    app: { css: `${WORK_SEC(1)} > .nt-set-group` },
+  },
+  {
+    name: "the caption of the first day",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-head" },
+    app: { css: `${WORK_SEC(2)} > .nt-set-head` },
+    followsText: "start",
+  },
+  {
+    name: "the first day's group",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-group" },
+    app: { css: `${WORK_SEC(2)} > .nt-set-group` },
+  },
+  workRow("a task solved with mistakes", 2, 2),
+  {
+    name: "an attempt of grown-up mode",
+    mockup: { css: ".st-kid .st-row:has(.st-mark)" },
+    app: { css: ".nt-work-row:has(.nt-work-grown)" },
+  },
+  {
+    name: "the words of grown-up mode",
+    mockup: { css: ".st-kid .st-mark" },
+    app: { css: ".nt-work-grown" },
+    followsText: "start",
+  },
+];
+/** The window of a mistake. */
+const trapWindow = (name: string, done: string): readonly Region[] => [
+  {
+    name: "the window",
+    mockup: { role: "dialog", name },
+    app: { role: "dialog", name },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its button",
+    mockup: { role: "button", name: done },
+    app: { role: "button", name: done },
+  },
+];
+
 /** The api of the own key's page: Anthropic alone takes one, as the mockup draws it. */
 const KEY_API = routedApi((router) =>
   router.service(AccountService, {
@@ -6649,6 +6855,12 @@ const SETTINGS: readonly Compared[] = [
         app: { css: ".nt-set-hero .nt-avatar" },
       },
       {
+        name: "Tasks and mistakes",
+        mockup: { role: "button", name: "Tasks and mistakes" },
+        app: { role: "button", name: "Tasks and mistakes" },
+        differs: { what: ["y"], by: AGE_LOWER },
+      },
+      {
         name: "Export the profile",
         mockup: { role: "button", name: "Export the profile" },
         app: { role: "button", name: "Export the profile" },
@@ -6666,6 +6878,102 @@ const SETTINGS: readonly Compared[] = [
         mockup: { role: "button", name: "Delete profile" },
         app: { role: "button", name: "Delete profile" },
         differs: { what: ["y"], by: DELETE_LOWER },
+      },
+    ],
+  },
+  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
+    const ending = language === "en" ? "" : "-ru";
+    const words = WORDS[language];
+    return [
+      {
+        state: `settings-work${ending}`,
+        draw: childWork("read", language),
+        settle: () => workRead(language),
+        regions: WORK_REGIONS,
+      },
+      {
+        state: `settings-work-mistake${ending}`,
+        draw: childWork("read", language),
+        settle: async () => {
+          await workRead(language);
+          const [first] = CHILD_WORK[language].traps;
+          await userEvent.click(screen.getByText(first[0]));
+          await screen.findByRole("dialog", { name: words.text("progress.trap-title") });
+        },
+        regions: trapWindow(words.text("progress.trap-title"), words.text("progress.done")),
+      },
+      {
+        state: `settings-work-none${ending}`,
+        draw: childWork("none", language),
+        settle: async () => {
+          await openWork(language);
+          await screen.findByText(words.text("progress.none"));
+        },
+        regions: [
+          {
+            name: "the card of nothing solved",
+            mockup: { css: ".st-none" },
+            app: { css: ".nt-work-none" },
+            differs: {
+              what: ["font-size", "colour"],
+              by: "no text of its own: its lines have theirs",
+            },
+          },
+          {
+            name: "its first line",
+            mockup: { css: ".st-none b" },
+            app: { css: ".nt-work-none-title" },
+            followsText: "centre",
+          },
+          {
+            name: "its second line",
+            mockup: { css: ".st-none span" },
+            app: { css: ".nt-work-none-title + p" },
+            followsText: "centre",
+          },
+        ],
+      },
+    ];
+  }),
+  {
+    state: "settings-work-loading",
+    draw: childWork("loading"),
+    settle: () => openWork(),
+    regions: [
+      {
+        name: "the shapes of the mistakes",
+        mockup: { css: ".st-kid > .st-sec:nth-of-type(1) .st-group" },
+        app: { css: `${WORK_SEC(1)} > .nt-set-group` },
+      },
+      {
+        name: "the shapes of the attempts",
+        mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-group" },
+        app: { css: `${WORK_SEC(2)} > .nt-set-group` },
+      },
+    ],
+  },
+  {
+    state: "settings-work-failed",
+    draw: childWork("failed"),
+    settle: async () => {
+      await openWork();
+      await screen.findByRole("button", { name: "Try again" }, { timeout: 30_000 });
+    },
+    regions: [
+      {
+        name: "the card of the failure",
+        mockup: { css: ".st-fail" },
+        app: { css: ".nt-work-failed" },
+      },
+      {
+        name: "Try again",
+        mockup: { role: "button", name: "Try again" },
+        app: { role: "button", name: "Try again" },
+        followsText: "centre",
+        differs: {
+          what: ["y", "font-size"],
+          by: "app's one look of a part not read, on every screen",
+        },
       },
     ],
   },
@@ -7533,7 +7841,10 @@ function moduleApi({
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
-    router.service(AccountService, { getQuota: () => ({ share: { profilePercent: 30 } }) });
+    router.service(AccountService, {
+      getQuota: () => ({ share: { profilePercent: 30 } }),
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
+    });
     router.service(LearningService, {
       getOpenAttempt: (request) => ({
         attempt: {
@@ -7650,6 +7961,15 @@ function aModule(drawn: ModuleDrawn = {}) {
       </ApiProvider>,
     );
   };
+}
+
+/** A child's fourth wrong answer, and "Report a problem" at the tutor's words pressed: the PIN asked. */
+async function childReport() {
+  await checkPressed();
+  await screen.findByText(DOTS_RUNG, {}, { timeout: 10_000 });
+  const reports = screen.getAllByRole("button", { name: "Report a problem, behind the PIN" });
+  await userEvent.click(reports.at(-1) as HTMLElement);
+  await screen.findByRole("dialog", { name: "For grown-ups" });
 }
 
 /** The sheet drawn, with its bar, and the pill named. */
@@ -8017,6 +8337,45 @@ const MODULE_TASKS: readonly Compared[] = [
       ),
     }),
   ),
+  {
+    state: "later-task-report-pin",
+    draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+    settle: () => childReport(),
+    regions: [
+      {
+        name: "the pad of the PIN",
+        mockup: { css: "[role=dialog]:has(button:text-is('5'))" },
+        app: { css: "dialog.nt-pin[open]" },
+        differs: { what: ["font-size"], by: NO_TEXT },
+      },
+      {
+        name: "what it is for",
+        mockup: { text: "Enter the PIN to report the tutor’s words" },
+        app: { css: "dialog.nt-pin[open] .nt-pin-line" },
+        followsText: "centre",
+      },
+    ],
+  },
+  {
+    state: "later-task-report-form",
+    draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+    settle: async () => {
+      await childReport();
+      await userEvent.keyboard("5555");
+      await screen.findByRole("form", { name: "Report a problem with these words" });
+    },
+    regions: [
+      {
+        name: "the form of the report",
+        mockup: { css: ".ph-report" },
+        app: { css: ".nt-pop-report" },
+        differs: {
+          what: ["y", "height", "font-size"],
+          by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20, and its field is of more lines: the form is taller, and on a phone its sheet rises higher; ${NO_TEXT}`,
+        },
+      },
+    ],
+  },
   {
     state: "later-task-no-ai",
     draw: aModule({ child: true, wordless: true }),

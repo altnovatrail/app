@@ -7783,6 +7783,7 @@ div.nt-set-row.nt-work-shape {
   margin: 0;
 }
 .nt-work-none {
+  box-sizing: border-box;
   padding: 2.25rem 1.5rem;
   color: var(--nt-text-muted);
   font-size: 0.9375rem;
@@ -10378,6 +10379,10 @@ dialog.nt-pin.nt-ask {
   align-items: stretch;
   padding: 1.375rem 1.25rem 1rem;
   text-align: center;
+}
+/* A mistake's window reads as a page does, so it is wider than a question. */
+dialog.nt-pin.nt-ask.nt-trap {
+  inline-size: min(22.5rem, calc(100vw - 2rem));
 }
 dialog.nt-pin.nt-ask > h2.nt-pin-title {
   margin: 0;
