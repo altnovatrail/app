@@ -109,6 +109,8 @@ export interface Usage {
 export interface KeptFrame {
   readonly id: string;
   readonly frame: Frame;
+  /** The frame of the instruction printed above it; none on a frame drawn, or kept by an older build. */
+  readonly instruction?: Frame;
   /** The learner drew it round a task the AI missed. */
   readonly drawn: boolean;
 }
@@ -167,6 +169,8 @@ export interface KeptPaperTask extends PaperWork {
   readonly frame: Frame;
   readonly drawn: boolean;
   readonly crop: Blob;
+  /** The crop of the instruction printed above it, which its Check sends; none as its frame has none. */
+  readonly instruction?: Blob;
   /** Its place among the page's attempts, in the order Start began them. */
   readonly n: number;
 }
@@ -199,9 +203,13 @@ function pageOf(kept: unknown): KeptPage | undefined {
   const page = kept as Partial<KeptPage> | null | undefined;
   if (typeof page?.pageId !== "string" || typeof page.takenAt !== "number") return undefined;
   if (!Array.isArray(page.frames)) return undefined;
-  const frames = page.frames.filter(
-    (each: Partial<KeptFrame> | null | undefined): each is KeptFrame =>
-      typeof each?.id === "string" && isFrame(each.frame) && typeof each.drawn === "boolean",
+  const frames = page.frames.flatMap(
+    (each: Partial<KeptFrame> | null | undefined): readonly KeptFrame[] => {
+      if (typeof each?.id !== "string" || !isFrame(each.frame)) return [];
+      if (typeof each.drawn !== "boolean") return [];
+      const { id, frame, drawn, instruction } = each;
+      return [{ id, frame, ...(isFrame(instruction) ? { instruction } : {}), drawn }];
+    },
   );
   return { pageId: page.pageId, takenAt: page.takenAt, frames };
 }
@@ -219,10 +227,11 @@ function photoOf(kept: unknown): KeptPhoto | undefined {
 
 /** A task's record with its crop again as a Blob; one this build cannot read is none. */
 function paperTaskOf(kept: unknown): KeptPaperTask | undefined {
-  const { crop, ...task } = (kept ?? {}) as Partial<Omit<KeptPaperTask, "crop">> & {
-    readonly crop?: unknown;
-  };
+  const { crop, instruction, ...task } = (kept ?? {}) as Partial<
+    Omit<KeptPaperTask, "crop" | "instruction">
+  > & { readonly crop?: unknown; readonly instruction?: unknown };
   const picture = pictureOf(crop);
+  const above = pictureOf(instruction);
   if (picture === undefined || typeof task.attemptId !== "string") return undefined;
   if (typeof task.pageId !== "string" || typeof task.taskId !== "string") return undefined;
   if (!isFrame(task.frame) || !Array.isArray(task.history) || !Array.isArray(task.sent))
@@ -234,6 +243,7 @@ function paperTaskOf(kept: unknown): KeptPaperTask | undefined {
     frame: task.frame,
     drawn: task.drawn === true,
     crop: picture,
+    ...(above === undefined ? {} : { instruction: above }),
     n: typeof task.n === "number" ? task.n : 0,
     history: task.history,
     ...(task.tracing === undefined ? {} : { tracing: task.tracing }),
@@ -795,6 +805,11 @@ export class Profile {
     try {
       // Read before the transaction, which awaits nothing else.
       const crops = await Promise.all(begun.map((task) => bytesOf(task.crop)));
+      const above = await Promise.all(
+        begun.map(({ instruction }) =>
+          instruction === undefined ? undefined : bytesOf(instruction),
+        ),
+      );
       const bytes = photo.bytes.slice().buffer;
       return await this.connection.write(
         [PAGES, PHOTOS, PAPER_TASKS],
@@ -822,6 +837,7 @@ export class Profile {
               pageId,
               n: n + i,
               crop: crops[i],
+              ...(above[i] === undefined ? {} : { instruction: above[i] }),
             });
           }
           // The oldest first: each past the MAX_PAGES - 1 newest beside this one goes.

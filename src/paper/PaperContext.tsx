@@ -304,7 +304,12 @@ export function PaperProvider({
       if (page?.photo !== photo || begun.length === 0) return;
       // Written with the page, as they are: the work's own writes come after.
       for (const task of begun) written.current.set(task.taskId, task);
-      const frames = page.tasks.map(({ id, frame, drawn }) => ({ id, frame, drawn }));
+      const frames = page.tasks.map(({ id, frame, instruction, drawn }) => ({
+        id,
+        frame,
+        ...(instruction === undefined ? {} : { instruction }),
+        drawn,
+      }));
       const { pageId, takenAt } = page;
       const { bytes, width, height } = photo;
       run((profile) =>
@@ -317,6 +322,7 @@ export function PaperProvider({
             frame: task.frame,
             drawn: task.drawn,
             crop: task.crop,
+            ...(task.instruction === undefined ? {} : { instruction: task.instruction }),
             ...workOf(task),
           })),
         ),
@@ -386,6 +392,7 @@ export function PaperProvider({
         frame: task.frame,
         drawn: task.drawn,
         crop: task.crop,
+        ...(task.instruction === undefined ? {} : { instruction: task.instruction }),
         history: task.history,
         ...(task.tracing === undefined ? {} : { tracing: task.tracing }),
         sent: task.sent,

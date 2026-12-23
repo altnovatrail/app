@@ -3,7 +3,7 @@
 // task begun on it with its crop, its history, where its tracing paper lay and the context of each
 // Check answered —, by `@altnovatrail/spec/exportv14`. Of the export, only this file is written
 // here: not its manifest, the device's other files or the part of api. No DOM.
-import type { Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv14";
+import type { Image, Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv14";
 import {
   type KeptFrame,
   type KeptPage,
@@ -11,7 +11,7 @@ import {
   type KeptPhoto,
   TRACING_BEFORE,
 } from "../storage/profile.ts";
-import { pageOrder, sameFrame } from "./frame.ts";
+import { type Frame, pageOrder, sameFrame } from "./frame.ts";
 
 /** The version of the part export/ this file is of: that of the types it is written by. */
 export const PAPER_FORMAT = 14;
@@ -25,8 +25,18 @@ export function base64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
-function frameOf({ frame, drawn }: Pick<KeptFrame, "frame" | "drawn">): TaskFrame {
-  return { box: [frame.ymin, frame.xmin, frame.ymax, frame.xmax], by: drawn ? "learner" : "ai" };
+const boxOf = ({ ymin, xmin, ymax, xmax }: Frame): TaskFrame["box"] => [ymin, xmin, ymax, xmax];
+
+function frameOf({ frame, instruction, drawn }: KeptFrame): TaskFrame {
+  return {
+    box: boxOf(frame),
+    ...(instruction === undefined ? {} : { instruction: boxOf(instruction) }),
+    by: drawn ? "learner" : "ai",
+  };
+}
+
+async function pngOf(picture: Blob): Promise<Image> {
+  return { media_type: "image/png", data: base64(new Uint8Array(await picture.arrayBuffer())) };
 }
 
 /**
@@ -49,16 +59,19 @@ export async function paperFile(
       (each) => each.id === task.taskId && sameFrame(each.frame, task.frame),
     );
     if (at >= 0) return at + 1;
-    frames.push({ id: task.taskId, frame: task.frame, drawn: task.drawn });
+    // The instruction is the page's, whatever the learner did with the frame under it.
+    const above = page.frames.find((each) => each.id === task.taskId)?.instruction;
+    const { taskId: id, frame, drawn } = task;
+    frames.push({ id, frame, ...(above === undefined ? {} : { instruction: above }), drawn });
     return frames.length;
   };
   const written: Task[] = [];
   for (const task of tasks) {
-    const crop = new Uint8Array(await task.crop.arrayBuffer());
     written.push({
       attempt_id: task.attemptId,
       frame: placeOf(task),
-      statement: { media_type: "image/png", data: base64(crop) },
+      statement: await pngOf(task.crop),
+      ...(task.instruction === undefined ? {} : { instruction: await pngOf(task.instruction) }),
       history: task.history,
       tracing: task.tracing ?? TRACING_BEFORE,
       submissions: task.sent.map(({ context, historyLength }) => ({

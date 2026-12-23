@@ -2289,13 +2289,19 @@ it("keeps the page and its work in the profile's history, and opens it again fro
   });
   cleanup();
 
-  await renderCamera({ device });
+  const again = await renderCamera({ device, checked: () => notYet() });
   await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   await waitFor(() => expect(sheet().history).toHaveLength(1));
   expect(sheet().tracing).toEqual({ at: [200, 90], hidden: true, scale: 1 });
   expect(screen.queryByRole("dialog")).toBeNull();
+  // The rule printed above the task goes with its Check, as before the reload.
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(again.submits).toHaveLength(1), SLOW);
+  const work = again.submits[0]?.work?.surface;
+  if (work?.case !== "paper") throw new Error("no work of a task from paper");
+  expect(work.value.instruction?.[1]).toBe(0x50);
   history.replaceState(null, "", location.pathname);
 });
 

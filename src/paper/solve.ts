@@ -50,7 +50,7 @@ export interface BegunTask {
   readonly crop: Blob;
   /**
    * The crop of the instruction printed above it, cut by the frame the finding gave; none for a
-   * frame drawn, one the finding gave none, and a task of a page of the history, which keeps none.
+   * frame drawn, one the finding gave none, and a page of the history an older build kept.
    */
   readonly instruction?: Blob;
   /** The history of writing on its sheet and on its tracing paper. */

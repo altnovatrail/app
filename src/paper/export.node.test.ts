@@ -77,8 +77,8 @@ describe("the file of a page from paper", () => {
         // Kept as the screen had them; the file has them in the order of the page.
         frames: [
           { id: "drawn-1", frame: frame(300), drawn: true },
-          { id: "found-1", frame: frame(100), drawn: false },
-          { id: "found-2", frame: frame(200), drawn: false },
+          { id: "found-1", frame: frame(100), instruction: frame(20), drawn: false },
+          { id: "found-2", frame: frame(200), instruction: frame(120), drawn: false },
         ],
       },
       photo: { bytes: new Uint8Array([0xff, 0xd8, 0xff]), width: 300, height: 400 },
@@ -87,6 +87,7 @@ describe("the file of a page from paper", () => {
           history: [write],
           tracing: { at: [200, 90], hidden: false },
           sent: [{ context, historyLength: 1 }],
+          instruction: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])]),
         }),
         task(3, "drawn-1", { drawn: true, history: styledHistory() }),
         // Begun before its frame was resized: its own frame comes after the page's.
@@ -103,10 +104,10 @@ describe("the file of a page from paper", () => {
     expect(file.taken_at).toBe("2026-11-18T16:05:00.000Z");
     expect(file.photo).toEqual({ media_type: "image/jpeg", data: "/9j/" });
     expect(file.frames).toEqual([
-      { box: [100, 50, 200, 950], by: "ai" },
-      { box: [200, 50, 300, 950], by: "ai" },
+      { box: [100, 50, 200, 950], instruction: [20, 50, 120, 950], by: "ai" },
+      { box: [200, 50, 300, 950], instruction: [120, 50, 220, 950], by: "ai" },
       { box: [300, 50, 400, 950], by: "learner" },
-      { box: [400, 50, 500, 950], by: "ai" },
+      { box: [400, 50, 500, 950], instruction: [120, 50, 220, 950], by: "ai" },
     ]);
     expect(file.tasks.map((each) => [each.attempt_id, each.frame])).toEqual([
       ["attempt-1", 1],
@@ -115,8 +116,18 @@ describe("the file of a page from paper", () => {
     ]);
     const [first, second] = file.tasks;
     expect(Object.keys(first ?? {}).sort()).toEqual(
-      ["attempt_id", "frame", "history", "statement", "submissions", "tracing"].sort(),
+      [
+        "attempt_id",
+        "frame",
+        "history",
+        "instruction",
+        "statement",
+        "submissions",
+        "tracing",
+      ].sort(),
     );
+    expect(first?.instruction).toEqual({ media_type: "image/png", data: "iVBORw==" });
+    expect(second).not.toHaveProperty("instruction");
     expect(first?.statement.media_type).toBe("image/png");
     expect(first?.statement.data).toMatch(BASE64);
     expect(first?.history).toEqual([write]);

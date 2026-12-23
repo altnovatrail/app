@@ -216,7 +216,7 @@ describe("a page of the history", () => {
 
   it("picks the frames whose tasks were begun, and lists a task whose frame was removed", () => {
     const frames = [
-      { id: "found-1", frame: frame(100), drawn: false },
+      { id: "found-1", frame: frame(100), instruction: frame(40), drawn: false },
       { id: "found-2", frame: frame(200), drawn: false },
     ];
     const begun = [
@@ -224,7 +224,7 @@ describe("a page of the history", () => {
       { taskId: "drawn-1", frame: frame(300), drawn: true },
     ];
     expect(keptTasks(frames, begun)).toEqual([
-      { id: "found-1", frame: frame(100), drawn: false, picked: true },
+      { id: "found-1", frame: frame(100), instruction: frame(40), drawn: false, picked: true },
       { id: "found-2", frame: frame(200), drawn: false, picked: false },
       { id: "drawn-1", frame: frame(300), drawn: true, picked: true },
     ]);

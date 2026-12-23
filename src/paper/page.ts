@@ -182,13 +182,19 @@ export function asked(
  * that every task the history keeps is on the list again.
  */
 export function keptTasks(
-  frames: readonly Pick<PageTask, "id" | "frame" | "drawn">[],
+  frames: readonly Pick<PageTask, "id" | "frame" | "instruction" | "drawn">[],
   begun: readonly { readonly taskId: string; readonly frame: Frame; readonly drawn: boolean }[],
 ): readonly PageTask[] {
   const ids = new Set(begun.map((task) => task.taskId));
   const onPage = new Set(frames.map((each) => each.id));
   return [
-    ...frames.map(({ id, frame, drawn }) => ({ id, frame, drawn, picked: ids.has(id) })),
+    ...frames.map(({ id, frame, instruction, drawn }) => ({
+      id,
+      frame,
+      ...(instruction === undefined ? {} : { instruction }),
+      drawn,
+      picked: ids.has(id),
+    })),
     ...begun
       .filter((task) => !onPage.has(task.taskId))
       .map(({ taskId, frame, drawn }) => ({ id: taskId, frame, drawn, picked: true })),
