@@ -13,17 +13,15 @@
 // a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a change or a
 // deletion they tell of comes here; a child's profile deleted leaves the account at once. A learner's
 // profile that waits for their own consent opens on the step where they give it, in place of the
-// learner's screens — one whose parent's consent stands may withdraw it there instead, and one at
-// whose profile an adult had switched the storage of the works on is then asked whether to keep it,
-// before anything of theirs goes to the server —, and one who gave it withdraws it from the profile's
-// menu, which deletes the profile as Settings does. A child's profile shut till its age is given
+// learner's screens; one whose parent's consent stands may withdraw it there instead, which deletes the
+// profile as Settings does. The works of the profile chosen that the server lacks go as its screens
+// open, once its consent names them. A child's profile shut till its age is given
 // again opens with the PIN on the steps of the age, in the choice's place, and a child's page in the
 // section opens the same steps in the section's, which end back on the page. A deactivated account
 // opens on its own screen in place of the choice, at every sign-in, and goes back to the choice once
 // returned; a legal text asked anew stands in place of the owner's screens, the terms first and then
 // each child's consent, and in place of a teen's who agreed themselves, until it is answered or put
-// off, and the card of the owner's profile says so; a deactivated child's card opens its own window, past the PIN but for a teen who agreed
-// themselves, and Settings deactivates, returns and deletes a child's profile and the account, which
+// off, and the card of the owner's profile says so; a deactivated child's card opens its own window past the PIN, and Settings deactivates, returns and deletes a child's profile and the account, which
 // the other tabs hear of. The legal pages show at any step, before signing in too, from the sign-in
 // screen, from the section's first page and from the steps of adding a learner, and their bar goes
 // back to where they were opened from; the section's first page tells of a text's next version and
@@ -73,7 +71,6 @@ import {
   PARENT_TEXT,
   type PageText,
   readLegal,
-  STORAGE_TEXT,
   TEEN_TEXT,
 } from "../legal/texts.ts";
 import { KeyHolderProvider, keyed, useTabHolder } from "../ownkey/OwnKeyContext.tsx";
@@ -83,21 +80,21 @@ import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
+import { openProfile } from "../storage/profile.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { drawPicture } from "../works/picture.ts";
-import { createFollower } from "../works/switched.ts";
+import { createSender } from "../works/stored.ts";
 import { AccountOff } from "./AccountOff.tsx";
 import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { AgeAgain, type AgeFlow } from "./AgeAgain.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
-import { ageShut, asksStorage, learnerDecides, waitsForOwn } from "./children.ts";
-import { agreedSelf, profileOff } from "./deactivation.ts";
+import { ageShut, keepsWorks, learnerDecides, waitsForOwn } from "./children.ts";
+import { profileOff } from "./deactivation.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
-import { KeepWorks, optsOut } from "./KeepWorks.tsx";
 import { LearnerLanguage } from "./LearnerLanguage.tsx";
 import { LearnerTextFirst } from "./LearnerText.tsx";
 import { NewPin } from "./NewPin.tsx";
-import { OffCard, OwnOff } from "./OffWindows.tsx";
+import { OffCard } from "./OffWindows.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
@@ -143,18 +140,11 @@ export interface Learner {
   /** A request of a learner's screen about the profile did not go through. */
   readonly onFailed: (failure: Failure) => void;
   /**
-   * The learner withdrew their own consent, and api deleted the profile: it leaves the account and
-   * the device. None in a screen's own test.
-   */
-  readonly onWithdrawn?: (profileId: string) => void;
-  /**
    * Whether the profile is as `GetAccount` just named it to the session, true once a reading: the
    * bell of the frame that opens first on it reads no account again, and a screen where api may end
    * a goal takes it before the frame does. None in a screen's own test, whose bell reads.
    */
   readonly takeAccount?: () => boolean;
-  /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
-  readonly storing?: boolean;
   /**
    * The children of the account, but those deactivated, on its owner's profile alone: the bell tells
    * how their goals ended.
@@ -164,13 +154,6 @@ export interface Learner {
   readonly settingsLocked?: boolean;
   /** The account's PIN, for what asks it on a learner's screen. None in a screen's own test. */
   readonly grownUpsPin?: GrownUpsPin;
-  /**
-   * Asks a learner who decides on the storage of their works, on a screen of its own in place of this
-   * one, whether to switch it on. None in a screen's own test.
-   */
-  readonly askKeeping?: () => void;
-  /** Sends the works of this device after the learner switched their storage, or takes their marks off. */
-  readonly followStorage?: (changed: Profile) => void;
   /** Opens Settings, its PIN passed where it has one. None in a screen's own test. */
   readonly openSettings?: () => void;
   /**
@@ -273,22 +256,15 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // steps, from the choice or from the child's page in the section, held while the whole text of a
   // parent's consent stands in theirs.
   const [agePin, setAgePin] = useState<string | undefined>(undefined);
-  // A deactivated child's card on the choice: the PIN asked for it, its window past the PIN, or the
-  // window of a teen who agreed themselves, opened with none.
+  // A deactivated child's card on the choice: the PIN asked for it, then its window.
   const [offFor, setOffFor] = useState<
-    { readonly profileId: string; readonly step: "pin" | "card" | "own" } | undefined
+    { readonly profileId: string; readonly step: "pin" | "card" } | undefined
   >(undefined);
   const [restating, setRestating] = useState<
     { readonly profileId: string; readonly from: "who" | "settings" } | undefined
   >(undefined);
   const ageHeld = useRef<AgeFlow | undefined>(undefined);
-  // The learner asked to switch the storage of their works on from their menu: the question stands in
-  // the screens' place, held while the whole text of the consent stands in its own.
-  const [keepingFor, setKeepingFor] = useState<string | undefined>(undefined);
   const learning = state.step === "learning" ? state.learner.profileId : undefined;
-  useEffect(() => {
-    if (keepingFor !== undefined && keepingFor !== learning) setKeepingFor(undefined);
-  }, [keepingFor, learning]);
   // The texts asked anew. Which of the questions in a row stands is what api still asks; how many were
   // answered in this row is for its count alone. "Not now" at a child's puts the rest off till the
   // owner's profile or the section is opened again, and a learner's own till theirs is, unless they
@@ -421,38 +397,30 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     },
     [session],
   );
-  // The device follows the switches of the storage of the learner chosen, one follower for all of them.
-  const follower = useMemo(
-    () =>
-      learning === undefined
-        ? undefined
-        : createFollower({
-            api,
-            device,
-            profileId: learning,
-            draw: drawPicture,
-            onProfile: onSaved,
-          }),
-    [api, device, learning, onSaved],
-  );
+  // What the server lacks of the works of the learner chosen goes as their screens open, as the
+  // connection comes back and once a consent that names them is given; before it nothing goes.
   const learner = state.step === "learning" ? state.learner : undefined;
-  useEffect(() => {
-    if (learner !== undefined) follower?.heard(learner);
-  }, [follower, learner]);
-  // What did not go to the server before goes as the learner's screens open, and as the connection
-  // comes back; what an adult switched on goes no further before the learner, who decides now, answers.
   const latest = useRef(learner);
   latest.current = learner;
-  const keeps = learner?.workStorage === true && !asksStorage(learner) && !waitsForOwn(learner);
+  const keeps = learner !== undefined && keepsWorks(learner);
   useEffect(() => {
-    if (!keeps || follower === undefined) return;
-    const resume = () => {
-      if (latest.current !== undefined) void follower.resume(latest.current);
+    if (!keeps || learning === undefined) return;
+    const sender = createSender({
+      api,
+      profileId: learning,
+      draw: drawPicture,
+      keeps: () => latest.current?.profileId === learning && keepsWorks(latest.current),
+      onProfile: onSaved,
+    });
+    const resume = async () => {
+      const kept = await openProfile(device, learning).catch(() => undefined);
+      if (kept !== undefined) await sender.resume(kept);
     };
-    resume();
-    window.addEventListener("online", resume);
-    return () => window.removeEventListener("online", resume);
-  }, [keeps, follower]);
+    void resume();
+    const online = () => void resume();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [api, device, keeps, learning, onSaved]);
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
   // A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: gone from
   // this tab at once, and from the others.
@@ -785,7 +753,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           onSignOut={() => void session.signOut()}
           onReactivated={onAccountChanged}
           onDeleted={onAccountDeleted}
-          onWithdrawn={onDeleted}
           onFailed={onFailed}
         />
       );
@@ -889,8 +856,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             onChoose={(profile) => {
               if (profileOff(profile)) {
                 const { profileId } = profile;
-                if (agreedSelf(profile)) setOffFor({ profileId, step: "own" });
-                else if (unset) setForgot({ step: "sign-in", for: "off", profileId });
+                if (unset) setForgot({ step: "sign-in", for: "off", profileId });
                 else setOffFor({ profileId, step: "pin" });
               } else if (profile.owner && locked) {
                 if (unset) setForgot({ step: "sign-in", for: "owner" });
@@ -948,7 +914,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 setForgot({ step: "sign-in", for: "off", profileId: offOne.profileId });
               }}
             />
-          ) : offFor.step === "card" ? (
+          ) : (
             <OffCard
               profile={offOne}
               onRenew={() => {
@@ -966,23 +932,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
               onFailed={onFailed}
               onClose={() => setOffFor(undefined)}
             />
-          ) : (
-            <OwnOff
-              profile={offOne}
-              onWithdrawn={(profileId) => {
-                setOffFor(undefined);
-                onDeleted(profileId);
-              }}
-              onFailed={onFailed}
-              onGrownUp={() => {
-                const { profileId } = offOne;
-                if (unset) {
-                  setOffFor(undefined);
-                  setForgot({ step: "sign-in", for: "off", profileId });
-                } else setOffFor({ profileId, step: "pin" });
-              }}
-              onClose={() => setOffFor(undefined)}
-            />
           )}
           {forgot?.step === "sign-in" ? (
             <FreshSignIn
@@ -997,7 +946,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       );
     }
     case "learning": {
-      const asked = asksStorage(state.learner);
       // The learner's screens open once the key the owner profile keeps here is in memory: their
       // first request already names its provider.
       if (owner !== "" && !opened) return <Waiting ground="page" />;
@@ -1040,29 +988,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           </LearnerLanguage>
         );
       }
-      if (asked || keepingFor === state.learner.profileId) {
-        const { learner } = state;
-        const confirm = optsOut() ? "signal" : "confirm";
-        return (
-          <LearnerLanguage key={learner.profileId} profile={learner} route={route}>
-            <KeepWorks
-              key={learner.profileId}
-              learner={learner}
-              from={asked ? confirm : "menu"}
-              onSwitched={(changed) => {
-                setKeepingFor(undefined);
-                onSaved(changed);
-                // After a yes every work goes, though an adult had it on: switched off elsewhere since,
-                // the server has none, and a work it does have it takes again as the same.
-                void follower?.follow(changed);
-              }}
-              onFailed={onFailed}
-              onLeave={() => (asked ? session.switchLearner() : setKeepingFor(undefined))}
-              onWhole={() => openLegal(HOME, legalPage(STORAGE_TEXT), true)}
-            />
-          </LearnerLanguage>
-        );
-      }
       return (
         <LearnerLanguage key={state.learner.profileId} profile={state.learner} route={route}>
           <KeyHolderProvider holder={holder}>
@@ -1074,12 +999,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 openLegal: (page) => openLegal(HOME, page, true),
                 onSaved,
                 onFailed,
-                onWithdrawn: onDeleted,
                 takeAccount,
-                storing: state.account.profiles.some(
-                  (each) => each.workStorage && !learnerDecides(each),
-                ),
-                followStorage: (changed) => void follower?.follow(changed),
                 ...(state.learner.owner
                   ? {
                       children: state.account.profiles.filter(
@@ -1092,10 +1012,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 grownUpsPin: {
                   state: pinState(state.account),
                   onSet: () => session.pinWasSet(),
-                },
-                askKeeping: () => {
-                  setKeepingFor(state.learner.profileId);
-                  navigate(HOME);
                 },
                 answerRenewal: () => {
                   if (learnerDecides(state.learner)) {

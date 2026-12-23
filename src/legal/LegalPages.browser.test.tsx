@@ -256,7 +256,6 @@ describe("the legal pages", () => {
     ).toBeTruthy();
     expect(await screen.findByText("Версия 3, применяется с 27 ноября 2026 г.")).toBeTruthy();
     expect(screen.getByText("До этого дня в силе версия 2")).toBeTruthy();
-    expect(screen.getByText(/можно отозвать согласие, данное в приложении/)).toBeTruthy();
     expect(screen.getByText("We keep little, and tell more.")).toHaveAttribute("lang", "en");
     const original = screen.getByRole("region", { name: "Текст в силе, на английском" });
     expect(

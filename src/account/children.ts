@@ -11,9 +11,9 @@ import {
   type Account,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type Profile,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -77,27 +77,20 @@ export function ownGiven(profile: Profile): boolean {
   );
 }
 
-/** Whether the learner decides on the storage of the profile's works, not an adult: api refuses an adult there. */
+/** Whether the learner's own consent stands on the profile: an adult answers nothing in their place. */
 export function learnerDecides(profile: Profile): boolean {
   return profile.consent?.giver === ConsentGiver.LEARNER;
 }
 
-/** Whether the works are kept on the server by the learner's own word. */
-export function keepsOwn(profile: Profile): boolean {
-  return learnerDecides(profile) && profile.workStorage;
-}
-
 /**
- * Whether the storage of the works is on by an adult's word at the profile of a learner who gave their
- * own consent since: they are asked whether to keep it, and no work goes until they answer. An older
- * api names nobody, and then nothing asks.
+ * Whether the server keeps the works of the profile's modules: the text its consent stands on names
+ * them. Until a consent that does is given, each work stays on the device.
  */
-export function asksStorage(profile: Profile): boolean {
-  const giver = profile.workStorageGiver;
+export function keepsWorks(profile: Profile): boolean {
   return (
-    ownGiven(profile) &&
-    profile.workStorage &&
-    (giver === ConsentGiver.OWNER || giver === ConsentGiver.PARENT)
+    profile.consent !== undefined &&
+    !waitsForOwn(profile) &&
+    !profile.consent.closed.includes(ConsentScope.STORED_WORKS)
   );
 }
 
@@ -306,7 +299,7 @@ export async function restateAge(
   }
 }
 
-/** What came of the learner's own consent, or of their switch of the storage of their works. */
+/** What came of the learner's own consent. */
 export type OwnResult =
   /** Given: the profile as api gives it now, its consent the learner's. */
   | { readonly kind: "given"; readonly profile: Profile }
@@ -348,30 +341,5 @@ export async function withdrawOwn(api: Api, profileId: string): Promise<Failure 
   } catch (reason) {
     const failure = parseFailure(reason);
     return refusedWith(failure, Cause.NO_PROFILE) ? undefined : failure;
-  }
-}
-
-/**
- * `SetWorkStorage` by the learner themselves: on under the version of `storage-consent` they read, and
- * with no text, off. Repeats by the profile's state, as `giveOwn` does.
- */
-export async function switchOwnStorage(
-  api: Api,
-  profileId: string,
-  text: Pick<LegalText, "id" | "version"> | undefined,
-): Promise<OwnResult> {
-  try {
-    const { profile } = await api.account.setWorkStorage({
-      profileId,
-      action: Action.LEARNING,
-      enabled: text !== undefined,
-      ...(text === undefined ? {} : { text: { id: text.id, version: text.version } }),
-    });
-    if (profile === undefined) return { kind: "failed", failure: { kind: "invalid" } };
-    return { kind: "given", profile };
-  } catch (reason) {
-    const failure = parseFailure(reason);
-    if (refusedWith(failure, Cause.TEXT_NOT_CURRENT)) return { kind: "text-not-current" };
-    return { kind: "failed", failure };
   }
 }

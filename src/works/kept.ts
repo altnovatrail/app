@@ -1,10 +1,12 @@
-// A stored work as this device compares it with its own, with no DOM. A history of writing only grows, and
+// A stored work as this device compares it with its own, and when api kept each, with no DOM. A history of writing only grows, and
 // so do the submissions: of two works of one attempt either one goes on from the other — it begins
 // with everything the other holds — or the two parted, each written on a device of its own, and then
 // neither may take the other's place.
+import type { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import type { StoredWork } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { HistoryEvent } from "@altnovatrail/spec/canvas";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import type { Api } from "../api/client.ts";
 import { sameJson } from "../lesson/interactive/walk.ts";
 import type { DeviceWork } from "../storage/profile.ts";
 
@@ -21,6 +23,16 @@ export function instantOf(time: Timestamp | undefined): string | undefined {
 export function timeOf(at: string): { readonly seconds: bigint; readonly nanos: number } {
   const [seconds = "0", nanos = "0"] = at.split(".");
   return { seconds: BigInt(seconds), nanos: Number(nanos) };
+}
+
+/** When api kept each work of a profile, by its attempt. */
+export async function keptAt(
+  api: Api,
+  profileId: string,
+  action: Action,
+): Promise<ReadonlyMap<string, string>> {
+  const { works } = await api.work.listWorks({ profileId, action });
+  return new Map(works.map((each) => [each.attemptId, instantOf(each.storedAt) ?? ""]));
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });

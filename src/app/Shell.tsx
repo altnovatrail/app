@@ -10,7 +10,6 @@ import { type GoalEnd, GoalEndReason } from "@altnovatrail/contracts/novatrail/a
 import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
-import { keepsOwn } from "../account/children.ts";
 import { useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { GoalMark } from "../cognitive/GoalBar.tsx";
@@ -196,8 +195,6 @@ function BellWindow({
   texts,
   goals,
   childGoals,
-  storing,
-  ownStoring,
   close,
   onSeen,
   remove,
@@ -208,10 +205,6 @@ function BellWindow({
   readonly goals: readonly GoalEndGroup[];
   /** How the children's goals ended, to the account's owner alone. */
   readonly childGoals: readonly ChildGoalEnd[];
-  /** A profile whose storage an adult decides on keeps its works on the server. */
-  readonly storing: boolean;
-  /** The learner chosen keeps theirs, by their own word. */
-  readonly ownStoring: boolean;
   readonly close: () => void;
   readonly onSeen: () => void;
   readonly remove: (keys: readonly string[]) => void;
@@ -289,8 +282,6 @@ function BellWindow({
                       ? null
                       : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
                   </span>
-                  {ownStoring ? <span>{words.text("bell.next-storage-own")}</span> : null}
-                  {storing && !ownStoring ? <span>{words.text("bell.next-storage")}</span> : null}
                   <button
                     type="button"
                     className="nt-bell-read"
@@ -520,8 +511,6 @@ export function Bell() {
             texts={texts}
             goals={goals}
             childGoals={children}
-            storing={chosen?.storing === true}
-            ownStoring={chosen !== undefined && keepsOwn(chosen.learner)}
             close={close}
             onSeen={see}
             remove={kept.remove}

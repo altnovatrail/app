@@ -170,9 +170,9 @@ export function Renew({
       }
     >
       <p className="nt-lead">{words.text(asked.lede, { name })}</p>
-      <form className="nt-keep nt-renew" noValidate onSubmit={go}>
+      <form className="nt-renew" noValidate onSubmit={go}>
         {news}
-        <div className="nt-keep-links">
+        <div className="nt-renew-links">
           {textsAsked(kind).map((text) => (
             <button key={text} type="button" className="nt-link" onClick={() => onWhole(text)}>
               {words.text(
@@ -216,9 +216,9 @@ export function Renew({
         >
           {words.text("renew.go")}
         </button>
-        <div className="nt-keep-links">
+        <div className="nt-renew-links">
           <button type="button" className="nt-link" onClick={() => setOpen("export")}>
-            {words.text(kind === "own" ? "keep.export-first" : "export.first")}
+            {words.text(kind === "own" ? "renew.export-own" : "export.first")}
           </button>
           <button type="button" className="nt-link" onClick={onNotNow}>
             {words.text("own.not-now")}

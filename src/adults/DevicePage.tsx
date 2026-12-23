@@ -12,7 +12,7 @@ import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_p
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar } from "../account/Avatar.tsx";
-import { learnerDecides } from "../account/children.ts";
+import { keepsWorks } from "../account/children.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { sizeText } from "../i18n/intl.ts";
@@ -24,7 +24,7 @@ import { eraseProfile } from "../storage/erase.ts";
 import { keptKey } from "../storage/ownkey.ts";
 import { profileUsage, type Usage } from "../storage/profile.ts";
 import { DeviceVoices } from "../voice/DeviceVoices.tsx";
-import { keptAt } from "../works/list.ts";
+import { keptAt } from "../works/kept.ts";
 import { inOrder } from "./order.ts";
 import { SectionScreen } from "./SectionScreen.tsx";
 
@@ -39,25 +39,23 @@ type OnDevice =
   | { readonly kind: "unreadable" };
 
 /**
- * Whether api keeps a copy of every work this device keeps of the profile: its storage is on, and
+ * Whether api keeps a copy of every work this device keeps of the profile: the consent names them, and
  * the last `PutWork` of each work went through, or the device keeps none. A work over 4 MiB, a
  * refusal and a network that failed leave its mark behind, and the warning of its loss stands, as
  * it does while the device is not read yet.
  */
 function copiedOnServer(profile: Profile, kept: OnDevice | undefined): boolean {
-  if (!profile.workStorage) return false;
+  if (!keepsWorks(profile)) return false;
   return kept?.kind === "none" || (kept?.kind === "kept" && kept.usage.stored);
 }
 
 async function onDevice(device: Device, profile: Profile, api: Api): Promise<OnDevice> {
   const { profileId } = profile;
   try {
-    // A mark holds only of the work api names, which another device may have erased or put anew; a
-    // teen who decides about their works is not asked about here, nor is api while it does not answer.
-    const kept =
-      profile.workStorage && !learnerDecides(profile)
-        ? await keptAt(api, profileId, Action.ADULT).catch(() => undefined)
-        : undefined;
+    // A mark holds only of the work api names, which another device may have put anew.
+    const kept = keepsWorks(profile)
+      ? await keptAt(api, profileId, Action.ADULT).catch(() => undefined)
+      : undefined;
     const usage = await profileUsage(device, profileId, kept);
     if (usage === undefined) return { kind: "none" };
     return usage === "erasing" ? { kind: "erasing" } : { kind: "kept", usage };

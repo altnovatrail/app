@@ -7,14 +7,13 @@ import {
   AccountService,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type CreateChildProfileRequest,
   type GiveOwnConsentRequest,
   ProfileSchema,
   type RequestChildConsentRequest,
   type RestateAgeRequest,
-  type SetWorkStorageRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { LegalTextSchema } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
@@ -24,13 +23,12 @@ import { describe, expect, it, vi } from "vitest";
 import { createApi } from "../api/client.ts";
 import {
   ageShut,
-  asksStorage,
   type ChildDraft,
   childrenFull,
   childrenOf,
   confirmsParent,
   giveOwn,
-  keepsOwn,
+  keepsWorks,
   learnerDecides,
   makeChild,
   markOffered,
@@ -38,7 +36,6 @@ import {
   resetPin,
   restateAge,
   setPin,
-  switchOwnStorage,
   takeBack,
   verifyPin,
   waitsForOwn,
@@ -473,71 +470,26 @@ describe("the age given again", () => {
   });
 });
 
-describe("the storage of the works of a learner who decides themselves", () => {
+describe("the works kept on the server", () => {
   const teen = (over: object = {}) =>
     create(ProfileSchema, {
       profileId: "c3",
       ageCategory: "from_consent_to_18",
       consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
-      workStorage: true,
       ...over,
     });
 
-  it("is asked where an adult switched it on, and nowhere else", () => {
+  it("are those of a consent that names them, whoever gave it, and none before the learner's own", () => {
     expect(learnerDecides(teen())).toBe(true);
     expect(learnerDecides(teen({ consent: { giver: ConsentGiver.PARENT } }))).toBe(false);
-    expect(asksStorage(teen({ workStorageGiver: ConsentGiver.PARENT }))).toBe(true);
-    expect(asksStorage(teen({ workStorageGiver: ConsentGiver.OWNER }))).toBe(true);
-    expect(asksStorage(teen({ workStorageGiver: ConsentGiver.LEARNER }))).toBe(false);
-    // An api that names nobody: nothing is asked.
-    expect(asksStorage(teen())).toBe(false);
-    expect(keepsOwn(teen())).toBe(true);
-    expect(keepsOwn(teen({ workStorage: false }))).toBe(false);
-    expect(asksStorage(teen({ workStorage: false, workStorageGiver: ConsentGiver.PARENT }))).toBe(
-      false,
-    );
+    expect(keepsWorks(teen())).toBe(true);
+    expect(keepsWorks(teen({ consent: { giver: ConsentGiver.PARENT } }))).toBe(true);
+    // Another scope closed takes nothing from the works.
+    expect(keepsWorks(teen({ consent: { closed: [ConsentScope.PAGE_PHOTOS] } }))).toBe(true);
+    expect(keepsWorks(teen({ consent: { closed: [ConsentScope.STORED_WORKS] } }))).toBe(false);
     expect(
-      asksStorage(
-        teen({
-          consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN },
-          workStorageGiver: ConsentGiver.PARENT,
-        }),
-      ),
+      keepsWorks(teen({ consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN } })),
     ).toBe(false);
-  });
-
-  it("switches by the learner's own request, on under the version read, off with none", async () => {
-    const sent: SetWorkStorageRequest[] = [];
-    const api = apiOf({
-      setWorkStorage: (request: SetWorkStorageRequest) => {
-        sent.push(request);
-        return { profile: { profileId: "c3", workStorage: request.enabled } };
-      },
-    });
-    const on = await switchOwnStorage(api, "c3", { id: "storage-consent", version: 3 });
-    expect(on.kind === "given" && on.profile.workStorage).toBe(true);
-    const off = await switchOwnStorage(api, "c3", undefined);
-    expect(off.kind === "given" && off.profile.workStorage).toBe(false);
-    expect(sent.map((each) => [each.action, each.enabled, each.text?.version])).toEqual([
-      [Action.LEARNING, true, 3],
-      [Action.LEARNING, false, undefined],
-    ]);
-  });
-
-  it("tells a version no longer current, an answer with no profile and a failure", async () => {
-    const of = (cause: Cause) =>
-      apiOf({
-        setWorkStorage: () => {
-          throw refused(Code.FailedPrecondition, cause);
-        },
-      });
-    expect(await switchOwnStorage(of(Cause.TEXT_NOT_CURRENT), "c3", undefined)).toEqual({
-      kind: "text-not-current",
-    });
-    expect(await switchOwnStorage(apiOf({ setWorkStorage: () => ({}) }), "c3", undefined)).toEqual({
-      kind: "failed",
-      failure: { kind: "invalid" },
-    });
-    expect((await switchOwnStorage(of(Cause.STILL_GOING), "c3", undefined)).kind).toBe("failed");
+    expect(keepsWorks(teen({ consent: undefined }))).toBe(false);
   });
 });

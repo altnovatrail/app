@@ -3,8 +3,6 @@
 import {
   AccountSchema,
   AccountService,
-  ConsentGiver,
-  ConsentNeed,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -15,7 +13,6 @@ import { describe, expect, it } from "vitest";
 import { routedApi } from "../test/api.ts";
 import {
   accountOff,
-  agreedSelf,
   deactivateAccount,
   deactivateProfile,
   deleteAccount,
@@ -44,19 +41,6 @@ describe("what is deactivated", () => {
     expect(profileOff(create(ProfileSchema, { deactivation: OFF }))).toBe(true);
     expect(profileOff(create(ProfileSchema, {}))).toBe(false);
     expect(profileOff(create(ProfileSchema, { owner: true, deactivation: OFF }))).toBe(false);
-  });
-
-  it("knows a teen who agreed themselves, deactivated or not, and no one whose consent waits or is a parent's", () => {
-    const self = { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE };
-    expect(agreedSelf(create(ProfileSchema, { consent: self }))).toBe(true);
-    expect(agreedSelf(create(ProfileSchema, { consent: self, deactivation: OFF }))).toBe(true);
-    expect(agreedSelf(create(ProfileSchema, { consent: { ...self, need: ConsentNeed.OWN } }))).toBe(
-      false,
-    );
-    expect(
-      agreedSelf(create(ProfileSchema, { consent: { ...self, giver: ConsentGiver.PARENT } })),
-    ).toBe(false);
-    expect(agreedSelf(create(ProfileSchema, { owner: true, consent: self }))).toBe(false);
   });
 
   it("writes its two days in the screen's language, and none it was not given", () => {

@@ -6,9 +6,7 @@
 
 import {
   AccountService,
-  ConsentGiver,
   type Profile,
-  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
@@ -238,7 +236,6 @@ describe("the frame of Home", () => {
     });
     const learner = {
       ...learnerWith(),
-      storing: true,
       openLegal: (page: unknown) => opened.push(page),
     };
     renderBar(learner, legalApi([next]));
@@ -251,31 +248,17 @@ describe("the frame of Home", () => {
     expect(
       bell.getByText("Applies from November 27, 2026. Until then, version 2 is in force."),
     ).toBeVisible();
-    expect(bell.getByText(/turn that off in Settings before that day/)).toBeVisible();
     await vi.waitFor(() => expect(button).not.toHaveClass("nt-bell-new"));
     expect(button).not.toHaveAccessibleDescription("1 new");
     await userEvent.click(bell.getByRole("button", { name: "Read Privacy Policy, version 3" }));
     expect(opened).toEqual([{ screen: "legal", parts: ["privacy-policy", "next"] }]);
     cleanup();
-    // Shown once on this device, it has no dot again; no profile keeping works, no line of it.
-    renderBar({ ...learnerWith(), storing: false }, legalApi([next]));
+    // Shown once on this device, it has no dot again.
+    renderBar(learnerWith(), legalApi([next]));
     const again = screen.getByRole("button", { name: "Notifications" });
     await userEvent.click(again);
     expect(await screen.findByText("Privacy Policy: version 3")).toBeVisible();
     expect(again).not.toHaveClass("nt-bell-new");
-    expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
-    cleanup();
-    // A learner who decides themselves has the switch in their own menu.
-    const plain = learnerWith();
-    const own = create(ProfileSchema, {
-      ...plain.learner,
-      consent: create(ProfileConsentSchema, { giver: ConsentGiver.LEARNER }),
-      workStorage: true,
-    });
-    renderBar({ ...plain, learner: own, storing: true }, legalApi([next]));
-    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-    expect(await screen.findByText(/switch that off in your menu before that day/)).toBeVisible();
-    expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
     window.localStorage.removeItem("novatrail.bell.seen");
   });
 

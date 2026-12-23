@@ -118,10 +118,18 @@ function inSentence(target: HTMLElement): boolean {
   );
 }
 
+const isSmall = (box: DOMRect) => box.width < TARGET_PX || box.height < TARGET_PX;
+
+/** The label that holds a radio or a checkbox, which a press anywhere on it answers. */
+function pressedWhole(target: HTMLElement): HTMLElement | null {
+  return target.matches("input[type=radio], input[type=checkbox]") ? target.closest("label") : null;
+}
+
 /**
  * The targets smaller than 44 × 44 CSS px, by their text and size. A target not drawn, as a pop-over's
  * × above the phone, is none; nor is one inline in a sentence, as a text's name in a checkbox's line
- * (2.5.5's exception Inline), nor a frame over the photo of a page.
+ * (2.5.5's exception Inline), nor a frame over the photo of a page. A radio or a checkbox in its label
+ * is pressed anywhere on it too: one of the two at the size is enough.
  */
 export function smallTargets(root: ParentNode = document): string[] {
   return [...root.querySelectorAll<HTMLElement>(TARGETS)]
@@ -129,7 +137,11 @@ export function smallTargets(root: ParentNode = document): string[] {
     .filter((target) => target.getClientRects().length > 0)
     .filter((target) => !inSentence(target) && !aFrame(target))
     .map((target) => ({ target, box: target.getBoundingClientRect() }))
-    .filter(({ box }) => box.width < TARGET_PX || box.height < TARGET_PX)
+    .filter(({ box }) => isSmall(box))
+    .filter(({ target }) => {
+      const whole = pressedWhole(target);
+      return whole === null || isSmall(whole.getBoundingClientRect());
+    })
     .map(({ target, box }) => `${target.textContent ?? ""} ${box.width}×${box.height}`);
 }
 

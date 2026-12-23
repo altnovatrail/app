@@ -31,6 +31,7 @@ export const en = {
   "task.not-saved": "Your work isn't saved on this device",
   /** A call of AI that gave nothing, and platform AI out of its limit: a neutral phrase. */
   "api.ai-failure": "The tutor can't answer right now",
+  /** The kind of a module solved on the sheet of a task from paper. */
   /**
    * The quota of platform AI for the family day is spent; the next day begins on {date} at {time},
    * later than tomorrow on the device's clock.
@@ -209,13 +210,9 @@ export const en = {
   "legal.next-version": "Version {version}, applies from {date}",
   /** Below it: the version that is in force until that day. */
   "legal.next-until": "Until then, version {version} is in force",
-  /** What a learner's adult can withdraw before a next version applies: the keeping of works. */
-  "legal.next-withdraw":
-    "Before it applies, you can withdraw a consent you gave in the app: keeping works on the server is switched off on a profile's page in the section for adults",
   "legal.next-none": "This text has no next version now",
   "legal.current-read": "Read the version in force",
   /** In the title of a next version shown in place, after the text's own title. */
-  "legal.next-summary": "version {version}, applies from {date}",
   /** Its button, which names the text too: two texts may have next versions of one number. */
   "legal.next-open": "Read {text}, version {version}",
   /** On the page Who runs this copy: which version of the policy the section is from. */
@@ -381,9 +378,6 @@ export const en = {
   "off.reactivate": "Reactivate",
   "off.delete": "Delete the profile",
   /** The same window of a teen who agreed themselves, opened with no PIN. */
-  "off.own-line":
-    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may export your profile, or withdraw your consent, which deletes it",
-  "off.grown-up": "A grown-up: reactivate or delete",
   "off.reactivating": "Reactivating the profile…",
   /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
   "pin.enter": "Enter your PIN",
@@ -483,7 +477,7 @@ export const en = {
   "own.lede": "{name}, read what NovaTrail keeps, and why, before you agree",
   "own.gist": "The gist of your consent",
   "own.withdraw-hint":
-    "You can withdraw it any time, in one step, from your profile’s menu: that deletes your profile and its data",
+    "You can withdraw it any time: write to the address in the text and name the email your account signs in with. That deletes your profile and its data",
   "own.agree": "I agree",
   "own.not-now": "Not now",
   "own.giving": "Giving the consent…",
@@ -528,6 +522,7 @@ export const en = {
   "renew.own-lede":
     "{name}, photos of pages and questions in your own words need your yes. Until then they are off",
   "renew.own-no": "No: delete my profile",
+  "renew.export-own": "Export my profile first",
   "renew.own-foot":
     "A no withdraws your whole consent, and your profile is deleted with everything in it. We ask once more first",
   "renew.out-title": "You don’t accept the new terms",
@@ -546,38 +541,6 @@ export const en = {
   "closed.line":
     "Photos of pages and your own questions open after that. Everything else works as always.",
   "closed.grown-up": "I’m the grown-up: answer",
-  /**
-   * Keeping their works on the server, asked of a learner who decides about their own data: from the
-   * switch of their menu, or, once they confirmed a parent's consent, of what a grown-up had switched
-   * on. Learning is the same either way, which the screen says; no comes first.
-   */
-  "keep.switch": "Keep my works on the server",
-  "keep.title": "Keep your works on our server?",
-  "keep.menu-lede": "{name}, this is up to you. Learning is the same either way.",
-  "keep.confirm-lede":
-    "{name}, a grown-up switched this on before. Now you decide. Learning is the same either way.",
-  "keep.menu-no":
-    "No: your works stay on your device alone, as now. The browser may erase them by itself.",
-  "keep.confirm-no":
-    "No: the copies on our server are erased. Finished works are only there: if you want them, export your profile first.",
-  "keep.yes-line":
-    "Yes: a copy of each work is on our server too, so that it isn’t lost with the device.",
-  "keep.gist": "The gist of the consent to keeping works",
-  "keep.no": "No, don’t keep them",
-  "keep.yes": "Yes, keep them",
-  "keep.export-first": "Export my profile first",
-  "keep.after":
-    "After a no we don’t ask again for a year. You can switch it on or off in your menu any time.",
-  "keep.on": "Switching on…",
-  "keep.off": "Switching off…",
-  /** The browser says its user declines what is not needed: it is the no, and nothing is asked. */
-  "keep.signal-title": "We stop keeping your works",
-  "keep.signal-lede":
-    "{name}, a grown-up had switched on keeping your works on our server. This browser tells sites to leave out what isn’t needed, so we take that as your no.",
-  "keep.signal-no":
-    "Press OK, and the copies on our server are erased. Finished works are only there: if you want them, export your profile first. Learning is the same.",
-  "keep.signal-ok": "OK",
-  "keep.signal-after": "You can switch it on yourself in your menu any time.",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */
@@ -689,11 +652,6 @@ export const en = {
   "bell.next-title": "{text}: version {version}",
   "bell.next-when": "Applies from {date}.",
   "bell.next-until": "Until then, version {version} is in force.",
-  "bell.next-storage":
-    "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
-  /** The same to a learner who decides on their works themselves: the switch is in their own menu. */
-  "bell.next-storage-own":
-    "Your works are kept on the server: if you don't agree, switch that off in your menu before that day.",
   /** How a goal of the profile ended, under its area's title, and an earlier end of it. */
   "bell.goal-reached": "Reached",
   "bell.goal-nothing-left": "Removed: nothing is left to do",
@@ -954,7 +912,6 @@ export const en = {
   "subjects.age-teen": "13–17",
   "subjects.age-adult": "Grown-ups",
   "subjects.age-any": "Any age",
-  /** The kind of a module solved on the sheet of a task from paper. */
   /**
    * Under the line of a module's card and of its page: the module has no translation into the
    * screen's language, so its texts are in its explanation language.
@@ -1844,11 +1801,6 @@ export const en = {
   "account.delete-why":
     "To delete the account, sign in with Google once more: it shows that the account’s grown-up is here",
   "account.deleting": "Deleting the account…",
-  /** A teen who agreed in their own profile withdraws it there, with no PIN. */
-  "account.own-note":
-    "A teen who agreed in their own profile exports it or withdraws the consent here, with no PIN",
-  "account.own-withdraw": "Withdraw consent",
-  "account.own-withdraw-name": "Withdraw {name}’s consent",
   /** The export: its window while the file is put together, by whose data it holds. */
   "export.account": "Exporting the account…",
   "export.own": "Exporting your profile…",
@@ -1894,7 +1846,6 @@ export const en = {
   /** The rows of Settings that open it, and their notes. */
   "export.row": "Export the profile",
   "export.row-account": "Export the account",
-  "export.row-mine": "Export my profile",
   "export.note": "Its data and works in one file, to keep",
   "export.note-own": "Your data and works in one file, to keep",
   "export.note-account": "Every profile’s data and works in one file, to keep",
@@ -1904,77 +1855,11 @@ export const en = {
   "export.first-work": "Export it first to keep the work.",
   "export.first-own": "Export it first to keep your work.",
   "export.copy": "You saved a copy: {file}. Check that it is there and opens.",
-  /** A teen's own, on a deactivated account's screen. */
-  "export.teen": "Export",
-  "export.teen-name": "Export {name}’s profile",
-  /** The storage of a profile's works on the server, on the profile's page. */
-  "storage.title": "Keeping works on the server",
-  "storage.on": "Keeping this profile's works on the server is on",
-  "storage.off": "Keeping this profile's works on the server is off",
-  /** The storage's switch: off, it opens the consent in place; on, it switches off at once, with no question. */
-  "storage.keep": "Keep works on the server",
-  "storage.off-hint":
-    "It stops at once, and the copies of this profile's works on the server are erased. Finished works are only there: if you want them, export the profile first",
-  /** In place of the switch, at the profile of a learner who decides about their own data. */
-  "storage.learner-decides": "{name} decides about keeping works",
-  "storage.learner-on": "Kept on the server as well, by {name}’s own consent.",
-  "storage.learner-off": "Off: {name}’s works are only on the device.",
-  "storage.learner-asked": "On since a grown-up switched it on, until {name} decides.",
-  "storage.learner-note":
-    "From the age of digital consent in their country, a learner decides this in their own menu, with no PIN.",
-  /** The heading of the consent, above the text storage-consent. */
-  "storage.consent": "Consent to keeping works on the server",
-  /** What spec has the switch say: a work may tell of health and family; nobody reads it. */
-  "storage.what":
-    "A work may tell something personal, about health and family too. Nobody reads it",
-  /** The checkbox of the consent: explicit, to what the works tell about health too. */
-  "storage.agree":
-    "I give my explicit consent to keeping this profile's works on the server, with what they tell about health",
-  "storage.agree-needed": "To switch it on, tick the consent",
-  /** api has a newer version of the text than the one shown: it is shown, and agreed to again. */
-  "storage.text-changed": "The text of the consent has changed. Read it again and tick the consent",
-  /** The button of the consent: switches the storage on. */
-  "storage.switch-on": "Switch it on",
-  /**
-   * The list of the works on the server: a row of the profile's page for the adult who decides, and
-   * of their own menu for a learner who does. Where each work lies is said of this device, whatever it
-   * is; "works.newer-here" and the two after it are of a task written on two devices.
-   */
-  "works.title": "Works on the server",
-  "works.mine": "My works on the server",
-  "works.sub": plural({
-    one: "{name} · {count} work, {size}",
-    other: "{name} · {count} works, {size}",
-  }),
-  "works.server": "On the server",
-  "works.server-note": "Nobody reads them, and they never go to an AI from there.",
-  "works.here": "Only on this device",
-  "works.here-note": "Tasks from paper are never sent to the server.",
-  "works.both": "On the server and on this device",
-  "works.far": "On the server, not on this device",
-  "works.newer-here": "On the server; the latest writing is only on this device so far",
-  "works.older-here": "On the server; this device has an earlier one",
-  "works.own-here": "On the server from another device; this one keeps its own",
-  /** Why a work is on this device alone. */
-  "works.why-offline": "Not sent yet: no connection",
-  "works.why-large": "Too large for the server",
-  "works.why-waits": "Not sent yet",
-  "works.why-erased": "Erased from the server",
-  "works.why-check": "Goes to the server with the next check",
-  "works.none": "No works on the server yet",
-  "works.none-line": "A copy of each work comes here once it is checked.",
-  "works.no-connection": "No connection.",
-  "works.picture": "The work as it was written",
-  "works.erase": "Erase from the server",
-  "works.ask": "Erase this work from the server?",
-  "works.ask-here": "The copy on this device stays.",
-  "works.ask-far": "It is not on this device. If no other device has it, nobody can bring it back.",
-  "works.erase-yes": "Erase",
-  "works.erasing": "Erasing…",
   /** A task begun on another device: its work on its way to this one, here, or not come. */
   "carry.loading": "Bringing what you wrote on your other device…",
   "carry.here": "Here is what you wrote on your other device. Go on!",
   "carry.failed": "What you wrote on your other device has not come. It is safe on the server.",
+  "carry.no-connection": "No connection.",
   "carry.clean": "Start on a clean sheet",
   /** In place of a clean sheet, where this device holds an older part of the work. */
   "carry.go-on": "Go on with what is here",
@@ -2115,11 +2000,11 @@ export const en = {
   "device.none": "Nothing of this profile is kept on this device",
   "device.unreadable": "The data of this profile on this device can't be read",
   /**
-   * While a work of the profile is on this device alone — its storage off, or the last PutWork of a
-   * work not gone through: the warning of its loss.
+   * While a work of the profile is on this device alone — the consent names no works kept yet, or the
+   * last PutWork of a work has not gone through: the warning of its loss.
    */
   "device.only-here":
-    "Its work is on this device alone: if the site's data is erased, the work is lost",
+    "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost",
   /** The owner's own key kept on this device: {provider} is the provider's name. */
   "device.own-key": "Its own AI key is kept on this device: a key of {provider} ending in {last4}",
   "device.erase-profile": "Erase the profile's data on this device",

@@ -21,7 +21,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { AccountOff } from "../account/AccountOff.tsx";
-import { OwnOff } from "../account/OffWindows.tsx";
 import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { DeleteProfile } from "../adults/DeleteProfile.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
@@ -330,19 +329,12 @@ describe("the ways into it", () => {
 
   it("a teen's own, by their own request, before the withdrawal, one whose parent agreed too", async () => {
     const withdrawing = { onWithdrawn: () => {}, onFailed: () => {}, onClose: () => {} };
-    shown(
-      <OwnOff
-        profile={create(ProfileSchema, { ...PEBBLE, deactivation: OFF })}
-        onGrownUp={() => {}}
-        {...withdrawing}
-      />,
-    );
-    await press("Export my profile");
+    shown(<WithdrawOwn learner={PEBBLE} {...withdrawing} />);
+    await press("Export first");
     await screen.findByText(/^It holds your work/);
     expect(at.asked).toEqual([Action.LEARNING]);
     await press("Save the file");
     await press("Back to the question");
-    await press("Withdraw my consent");
     const asked = await screen.findByRole("alertdialog", {
       name: "Withdraw your consent, Pebble?",
     });
@@ -355,24 +347,20 @@ describe("the ways into it", () => {
     expect(await button("Export first")).toBeTruthy();
   });
 
-  it("a deactivated account's screen: the account's, and each teen's own", async () => {
+  it("a deactivated account's screen: the account's alone", async () => {
     shown(
       <AccountOff
         account={DEACTIVATED}
         onSignOut={() => {}}
         onReactivated={() => {}}
         onDeleted={() => {}}
-        onWithdrawn={() => {}}
         onFailed={() => {}}
       />,
     );
     await press("Export the account");
     await screen.findByText(/^It holds every profile’s/);
     await press("Cancel");
-    await press("Export Pebble’s profile");
-    await press("Save the file");
-    await press("Done");
-    expect(saved.map(({ name }) => name)).toEqual(["novatrail-Pebble-2026-12-07.zip"]);
-    expect(at.asked).toEqual(["account", Action.LEARNING]);
+    expect(screen.queryByText(/Pebble/)).toBeNull();
+    expect(at.asked).toEqual(["account"]);
   });
 });

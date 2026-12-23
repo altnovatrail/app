@@ -10,9 +10,10 @@
 // tutor reads by the shape of the ink, a row right and a column wrong, with its hint said in other
 // words; a task of the skill map with its strokes kept over a reload; Settings with the tutor's
 // time and what this device keeps, the key removed there; a key the stub refuses at a call and one
-// at the ceiling of its tier, each said at the task and beside the key; the storage of works on the
-// server switched on, its PutWork kept and This device with no warning of loss, and off again; the
-// sign-out that keeps the account's data; and the erasure of everything. The key goes with no
+// at the ceiling of its tier, each said at the task and beside the key; the unfinished
+// task's work kept on the server with nothing to switch, and This device with no warning of loss —
+// or, while the text the profile stands on does not name the works, none sent and the warning there
+// —; the sign-out that keeps the account's data; and the erasure of everything. The key goes with no
 // request but those that call AI and its check, and the provider alone with those that may give a
 // choice. It asks no host but the origin, the widgets' domain and those of the sign-in, and nothing
 // on the way logs an error. A response of 4xx of the origin is an error in every engine unless it is
@@ -25,6 +26,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type Account,
+  ConsentScope,
   GetAccountResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -189,6 +191,8 @@ async function open(browser: Browser) {
     reads: [] as Promise<void>[],
     /** The account, as the last GetAccount gave it. */
     account: undefined as Account | undefined,
+    /** What api answered each work sent to it. */
+    put: [] as number[],
     /** The segment of the lesson whose task was begun or gone on with last. */
     segment: undefined as number | undefined,
     /** The methods of api whose requests carried the own key, and those that named its provider. */
@@ -239,6 +243,8 @@ async function open(browser: Browser) {
         })
         .catch(() => undefined);
       walk.reads.push(read);
+    } else if (url === PUT_WORK) {
+      walk.put.push(response.status());
     } else if (response.ok() && url === GET_ACCOUNT) {
       // The bodies may come out of order: a later answer's account stays. A body gone with its
       // page, or one that does not read, leaves the account of the answer before.
@@ -569,6 +575,12 @@ async function stage(page: Page): Promise<string> {
 }
 
 type Walk = Awaited<ReturnType<typeof open>>;
+
+/** Whether the server keeps the works of the grown-up's own profile: the text it stands on names them. */
+const kept = ({ account }: Walk) =>
+  account?.profiles
+    .find(({ pseudonym }) => pseudonym === "Dev")
+    ?.consent?.closed.includes(ConsentScope.STORED_WORKS) === false;
 
 /** The stages of the lesson on signs, each walked from its first step to the button that leaves it. */
 const STAGES: Readonly<
@@ -909,7 +921,9 @@ describe.each(NAMED)("the path in %s", (name) => {
     await page.getByRole("button", { name: "This device", exact: true }).click();
     const dev = page.getByRole("region", { name: "Profile: Dev", exact: true });
     await dev.getByText(/^[1-9]\d* unfinished tasks?/).waitFor();
-    await dev.getByText(/^Its work is on this device alone/).waitFor();
+    await dev
+      .getByText(/^Works that have not reached the server yet/)
+      .waitFor({ state: kept(walk) ? "hidden" : "visible" });
     // The own key kept here, by its last four alone, and its removal, asked first.
     await dev
       .getByText(
@@ -975,44 +989,20 @@ describe.each(NAMED)("the path in %s", (name) => {
     await home(page);
   });
 
-  it("keeps the works on the server once its storage is on, and This device warns of no loss", async () => {
+  it("keeps the works on the server with nothing to switch, and This device warns of no loss", async () => {
     shoot();
     const { page } = walk;
-    await settings(page, "Dev Your profile");
-    const storage = page.getByRole("region", { name: "Keeping works on the server" });
-    const keep = storage.getByRole("switch", { name: "Keep works on the server" });
-    const says = (state: "on" | "off") =>
-      storage
-        .getByRole("status")
-        .filter({ hasText: new RegExp(`is ${state}\\b`) })
-        .waitFor();
-    await keep.waitFor();
-    // An earlier walk that stopped on the way may have left it on: off first, to send anew.
-    if (await keep.isChecked()) {
-      await keep.click();
-      await says("off");
-    }
-    // Switched on, it sends the unfinished task's work, as every work this device keeps.
-    const kept = page.waitForResponse((response) => response.url() === PUT_WORK, {
-      timeout: 60_000,
-    });
-    await keep.click();
-    await storage.getByRole("checkbox", { name: /^I give my explicit consent/ }).check();
-    await storage.getByRole("button", { name: "Switch it on" }).click();
-    await says("on");
-    expect((await kept).status()).toBe(200);
-    note("PutWork kept the unfinished task's work");
-    await page.getByRole("button", { name: "This device", exact: true }).click();
+    note(`the works are ${kept(walk) ? "kept on the server" : "on this device alone"}`);
+    expect(walk.put.length > 0).toBe(kept(walk));
+    expect(walk.put.every((status) => status === 200)).toBe(true);
+    await settings(page, "This device");
     const dev = page.getByRole("region", { name: "Profile: Dev", exact: true });
     await dev.getByText(/^[1-9]\d* unfinished tasks?/).waitFor();
-    const alone = dev.getByText(/^Its work is on this device alone/);
-    await alone.waitFor({ state: "hidden" });
-    // Off again, as the walk found it: the server erases its copies.
+    const alone = dev.getByText(/^Works that have not reached the server yet/);
+    await alone.waitFor({ state: kept(walk) ? "hidden" : "visible" });
     await page.getByRole("button", { name: "Dev Your profile" }).click();
-    await keep.click();
-    await says("off");
-    await page.getByRole("button", { name: "This device", exact: true }).click();
-    await alone.waitFor();
+    await page.getByRole("region", { name: "Tutor time" }).waitFor();
+    expect(await page.getByText(/Keep works on the server/).count()).toBe(0);
     await page.getByRole("button", { name: "Close the settings" }).click();
     await home(page);
   });

@@ -10,13 +10,10 @@ import {
   ConsentNeed,
   ConsentScope,
   type Profile,
+  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import {
-  Action,
-  AttemptService,
-  MarkKind,
-} from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
   CloseReason,
@@ -54,13 +51,13 @@ import {
   WorkKind,
   WorkService,
 } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
-import type { CanvasElement, HistoryEvent, SheetSubmission } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
@@ -73,10 +70,9 @@ import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx
 import { AgeAgain, ageFlow } from "../src/account/AgeAgain.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
-import { type KeepFrom, KeepWorks } from "../src/account/KeepWorks.tsx";
 import { LearnerText } from "../src/account/LearnerText.tsx";
 import { NewPin } from "../src/account/NewPin.tsx";
-import { OffCard, OwnOff } from "../src/account/OffWindows.tsx";
+import { OffCard } from "../src/account/OffWindows.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
@@ -115,9 +111,7 @@ import { SignInProvider } from "../src/signin/SignInContext.tsx";
 import { SignInScreen } from "../src/signin/SignInScreen.tsx";
 import { MapScreen } from "../src/skills/SkillMapScreen.tsx";
 import type { HintGiven } from "../src/solving/Hint.tsx";
-import type { Device as Storage } from "../src/storage/device.ts";
-import { addProfile, type KeptKey } from "../src/storage/profile.ts";
-import { setAccount } from "../src/storage/registry.ts";
+import type { KeptKey } from "../src/storage/profile.ts";
 import { CoursePage } from "../src/subjects/CoursePage.tsx";
 import { type CourseInfo, grouped } from "../src/subjects/courses.ts";
 import { LessonsRoute, lessonsRoute } from "../src/subjects/LessonsScreen.tsx";
@@ -143,7 +137,6 @@ import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { WorksServer } from "../src/test/works.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
-import { WorksWindow } from "../src/works/WorksWindow.tsx";
 import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
 import {
   BRIEF_GOAL,
@@ -1049,9 +1042,9 @@ const OWNER: readonly Region[] = [
 /** Why the avatars stand lower: 12 below their button, and the phone's sheet with its ×. */
 const AVATARS_HUNG = "the pop-over 12 below its button, the phone's sheet with its ×";
 
-/** The summary of version 2 of parent-consent, as the mockup's gist has it word for word. */
+/** The summary of version 3 of parent-consent, as the mockup's gist has it word for word. */
 const PARENT_GIST =
-  "You ask NovaTrail to let your child learn. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, the age category and country, the profile's settings, the tutor's goal you may set and what your child has done — never a name, birth date or photo — in the US. The work stays on the device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. An AI letter from counts, not work, may err; you both read it. Data goes to our providers alone, but by law or to save a life. Your child is told the tutor is an AI, that you see their progress, and where to find help. You consent by your mark below; we keep it and the text version. It verifies nobody, so only the operator's family's children learn. You may deactivate the profile: data kept, no learning, deleted 12 months on unless returned. Name no child in email. Withdrawing, in one step, deletes the profile; the consent record stays 5 years, a problem report a year.";
+  "You ask to let your child learn. Controller: ALT EdTech LLC, Texas. We keep a pseudonym, an avatar, the age category and country, the settings, the tutor's goal you may set and what your child did — never a name, birth date or their photo — in the US. Works in modules are always kept there, health in them too; paper tasks stay on the device. A work's picture, page photos and your child's questions go, with no name or ID, to OpenAI or Anthropic. AI itself checks paper tasks and can be wrong. Only you, behind the PIN, may ask for the whole solution. An AI letter from counts may err; you both read it. Data goes to our providers alone, save by law. Your child is told the tutor is an AI, and whom to tell if something is wrong. Your mark below is the consent; it verifies nobody, so only the operator's family's children learn. A deactivated profile is deleted in 12 months unless returned. Withdrawing, in one step, deletes the profile; the consent record stays 5 years, a problem report a year.";
 
 /** api for the steps of adding a learner: version 2 of parent-consent in force, and nothing else. */
 const CHILDREN_API = routedApi((router) =>
@@ -1114,9 +1107,9 @@ function whoPin(why: string) {
   );
 }
 
-/** The summary of version 2 of teen-consent, as the mockup's gist has it word for word. */
+/** The summary of version 3 of teen-consent, as the mockup's gist has it word for word. */
 const TEEN_GIST =
-  "You have reached the age at which you decide about your data, so NovaTrail asks you; if a parent consented before, you confirm or withdraw it here. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, your age category and country, your settings, the tutor's goal the adult may set, and what you have done — never your name, date of birth or school — in the US. Your work stays on your device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. The tutor is an AI; the adult sees your progress, and both of you your map. From counts of what you did, never your work, an AI writes a letter; it may err; you and the adult read it; your export holds it. Keeping your works on our server is your own choice, asked separately; say no, and you are not asked again for a year. Withdrawing, in one step in your profile, deletes it and its data; the adult can delete it too, or deactivate it: kept, no learning, deleted 12 months on unless returned.";
+  "You have reached the age at which you decide about your data, so NovaTrail asks you; you confirm or withdraw a parent's consent here. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, your age category and country, your settings, the tutor's goal the adult may set, and what you have done — never your name, date of birth or school — in the US. Your works in modules are always kept there, what they tell of your health too; paper tasks stay on your device. A work's picture, photos of pages and your questions go, with no name or ID, to OpenAI or Anthropic. The tutor is an AI: it checks a task from paper itself and can err; a program checks the rest. Behind their PIN the adult may ask it for the whole solution. The adult sees your progress and your map. An AI letter, from counts of what you did, may err; you both read it. To withdraw, write to us: that deletes your profile. The adult can export, deactivate or delete it.";
 
 /** api for a learner's own consent: version 2 of teen-consent in force, or a read that never ends. */
 const TEEN_API = routedApi((router) =>
@@ -3043,13 +3036,12 @@ const MENU: readonly Region[] = [
   ),
 ];
 
-/** Pebble's Home, once they gave their own consent, Settings behind the PIN; their works kept or not. */
-function teenHome(workStorage = false) {
+/** Pebble's Home, once they gave their own consent, Settings behind the PIN. */
+function teenHome() {
   return framed("home", <OwnHome />, LEGAL_API, {
     ...SAM,
-    learner: { ...pebble(ConsentNeed.NONE), workStorage },
+    learner: pebble(ConsentNeed.NONE),
     settingsLocked: true,
-    askKeeping: () => {},
   });
 }
 
@@ -3126,21 +3118,14 @@ const CHILD_MENU = childMenu("Comet", [
   "Sign out",
 ]);
 
-/** A teen's menu, once they agreed: Export my profile and Withdraw my consent before Sign out. */
+/** A teen's menu, once they agreed: the same rows as a child's. */
 const TEEN_MENU = childMenu("Pebble", [
   "Switch learner",
   "Settings, behind the PIN",
   "Help",
   "What we keep about you",
-  "Export my profile",
-  "Withdraw my consent",
   "Sign out",
-]).concat({
-  name: "the switch of keeping the works",
-  mockup: { role: "switch", name: "Keep my works on the server" },
-  app: { role: "switch", name: "Keep my works on the server" },
-  differs: { what: ["background"], by: SHEET_SEES_THROUGH },
-});
+]);
 
 /** The words of a child's Help a region is found by, in each language of the mockup's states. */
 const HELP_WORDS = {
@@ -7737,7 +7722,7 @@ const AGE_AGAIN: readonly Compared[] = [
   },
 ];
 
-/** A teen's own consent, and its withdrawal from their menu. */
+/** A teen's own consent, and their menu once it is given. */
 const OWN_CONSENT: readonly Compared[] = [
   {
     state: "teen-consent",
@@ -7788,24 +7773,6 @@ const OWN_CONSENT: readonly Compared[] = [
     settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
     regions: TEEN_MENU,
   },
-  {
-    state: "teen-consent-withdraw",
-    draw: () => teenHome(),
-    settle: async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
-      await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
-    },
-    regions: [
-      askWindow("Withdraw your consent, Pebble?"),
-      askButton("its Withdraw", 1, "danger"),
-      askButton("its Export first", 2, "link"),
-      {
-        name: "its Cancel",
-        mockup: { css: "[role=alertdialog] button:last-of-type" },
-        app: { css: "[role=alertdialog] button.nt-ask-plain" },
-      },
-    ],
-  },
   ...DEVICES.map(
     (device): Compared => ({
       state: "teen-consent-withdrawn",
@@ -7823,7 +7790,7 @@ const OWN_CONSENT: readonly Compared[] = [
   ),
 ];
 
-/** The version in force of a text written for a learner, or of the consent to keeping works. */
+/** The version in force of a text written for a learner. */
 function learnersText(id: keyof typeof LEARNER_GISTS, language: Language): LegalText {
   return create(LegalTextSchema, {
     id,
@@ -7835,14 +7802,12 @@ function learnersText(id: keyof typeof LEARNER_GISTS, language: Language): Legal
   });
 }
 
-/** api with the texts written for a learner and the consent to keeping works, in one language. */
+/** api with the texts written for a learner, in one language. */
 function learnersTexts(language: Language) {
   return routedApi((router) =>
     router.service(LegalService, {
       getLegalTexts: () => ({
-        texts: (["child-notice", "teen-notice", "storage-consent"] as const).map((id) =>
-          learnersText(id, language),
-        ),
+        texts: (["child-notice", "teen-notice"] as const).map((id) => learnersText(id, language)),
       }),
     }),
   );
@@ -7860,24 +7825,6 @@ function ownText(learner: Profile, id: "child-notice" | "teen-notice", language:
           onRead={() => {}}
         />
       </SpeechProvider>,
-      language,
-    );
-}
-
-/** The question of keeping Pebble's works, from their menu, after their consent or by the signal. */
-function keeping(from: KeepFrom, language: Language = "en") {
-  return () =>
-    inLanguage(
-      <ApiProvider value={learnersTexts(language)}>
-        <KeepWorks
-          learner={pebble(ConsentNeed.NONE)}
-          from={from}
-          onSwitched={() => {}}
-          onFailed={() => {}}
-          onLeave={() => {}}
-          onWhole={() => {}}
-        />
-      </ApiProvider>,
       language,
     );
 }
@@ -7900,7 +7847,7 @@ const wholeText = (language: Language): Region =>
         followsText: "centre",
       };
 
-/** The card of a learner's own text or of a question to them: its avatar, heading and first line. */
+/** The card of a learner's own text: its avatar, heading and first line. */
 function learnerCard(title: string): Region[] {
   return [
     {
@@ -7923,7 +7870,7 @@ function learnerCard(title: string): Region[] {
     {
       name: "the last line",
       mockup: { css: ".ph-owncol > p:last-child" },
-      app: { css: ":is(.nt-own-text, .nt-keep) > p.nt-hint:last-of-type" },
+      app: { css: ".nt-own-text > p.nt-hint:last-of-type" },
       followsText: "centre",
     },
   ];
@@ -7947,44 +7894,7 @@ const ownTextRegions = (title: string, read: string, whole: Language, ok: string
   cardButton(ok),
 ];
 
-/** The question of keeping the works on its card; with the export first where an adult had it on. */
-function keepRegions(language: Language, first: boolean): Region[] {
-  const ru = language === "ru";
-  return [
-    ...learnerCard(ru ? "Хранить твои работы на нашем сервере?" : "Keep your works on our server?"),
-    {
-      name: "what a no does",
-      mockup: { css: ".ph-keepcol > p:nth-of-type(2)" },
-      app: { css: ".nt-keep > p.nt-keep-line:nth-of-type(1)" },
-    },
-    {
-      name: "what a yes does",
-      mockup: { css: ".ph-keepcol > p:nth-of-type(3)" },
-      app: { css: ".nt-keep > p.nt-keep-line:nth-of-type(2)" },
-    },
-    {
-      name: "the gist",
-      mockup: { css: ".ph-keepgist" },
-      app: { css: ".nt-keep > .nt-gist" },
-    },
-    wholeText(language),
-    cardButton(ru ? "Нет, не хранить" : "No, don’t keep them"),
-    cardButton(ru ? "Да, хранить" : "Yes, keep them"),
-    ...(first
-      ? [
-          cardButton(ru ? "Сначала выгрузить мой профиль" : "Export my profile first"),
-          cardButton(ru ? "Не сейчас" : "Not now"),
-        ]
-      : []),
-  ];
-}
-
-/** Why the card of the longest question is taller in app on a phone. */
-const CARD_SCROLLS = "the mockup's card ends at the screen's foot and scrolls, app's page scrolls";
-
-const keepShown = () => waitFor(() => expect(document.querySelector(".nt-gist > p")).toBeTruthy());
-
-/** A learner's own text, and the question of keeping their works that they answer themselves. */
+/** A learner's own text. */
 const LEARNERS_WORD: readonly Compared[] = [
   {
     state: "notice-child",
@@ -8039,71 +7949,6 @@ const LEARNERS_WORD: readonly Compared[] = [
       "teen-notice",
     ),
     regions: ownTextRegions("For you", "Read aloud", "en", "Got it"),
-  },
-  {
-    state: "teen-keep",
-    draw: keeping("menu"),
-    settle: keepShown,
-    regions: keepRegions("en", false),
-  },
-  {
-    state: "teen-keep-ru",
-    draw: keeping("menu", "ru"),
-    settle: keepShown,
-    regions: keepRegions("ru", false),
-  },
-  {
-    state: "teen-keep-on",
-    draw: () => teenHome(true),
-    settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
-    regions: TEEN_MENU,
-  },
-  {
-    state: "teen-confirm-keep",
-    draw: keeping("confirm"),
-    settle: keepShown,
-    regions: keepRegions("en", true),
-  },
-  {
-    state: "teen-confirm-keep-ru",
-    draw: keeping("confirm", "ru"),
-    settle: keepShown,
-    regions: keepRegions("ru", true).map((region) =>
-      region.name === "the card"
-        ? { ...region, differs: { what: ["height"], by: CARD_SCROLLS } }
-        : region,
-    ),
-  },
-  {
-    state: "teen-keep-signal",
-    draw: keeping("signal"),
-    regions: [
-      ...learnerCard("We stop keeping your works"),
-      cardButton("OK"),
-      cardButton("Export my profile first"),
-      cardButton("Not now"),
-    ],
-  },
-  {
-    state: "settings-teen-works",
-    draw: settings([], [...KIDS.slice(0, 2), pebble(ConsentNeed.NONE)]),
-    settle: () => openProfileRow("Pebble"),
-    regions: [
-      {
-        name: "who decides about the works",
-        mockup: { text: "Pebble decides about keeping works" },
-        app: { text: "Pebble decides about keeping works" },
-        followsText: "start",
-        differs: { what: ["y"], by: DELETE_LOWER },
-      },
-      {
-        name: "how they stand",
-        mockup: { text: "Off: Pebble’s works are only on the device." },
-        app: { text: "Off: Pebble’s works are only on the device." },
-        followsText: "start",
-        differs: { what: ["y"], by: DELETE_LOWER },
-      },
-    ],
   },
 ];
 
@@ -8190,7 +8035,7 @@ interface ModuleDrawn {
   readonly fourth?: boolean;
   /** No model is admitted to word a hint or to answer a question for the profile. */
   readonly wordless?: boolean;
-  /** The work of another device the server keeps, with the storage on; and the learner's language. */
+  /** The work of another device the server keeps, where the consent names the works; and the learner's language. */
   readonly works?: WorksServer;
   readonly language?: Language;
   /**
@@ -8420,7 +8265,13 @@ function aModule(drawn: ModuleDrawn = {}) {
             value={
               drawn.works === undefined
                 ? SAM
-                : { ...SAM, learner: { ...SAM.learner, workStorage: true } }
+                : {
+                    ...SAM,
+                    learner: {
+                      ...SAM.learner,
+                      consent: create(ProfileConsentSchema, { need: ConsentNeed.NONE }),
+                    },
+                  }
             }
           >
             <Task
@@ -9264,20 +9115,9 @@ const COMET_OFF = create(ProfileSchema, {
   deactivation: OFF_DAYS,
 });
 
-/** Pebble, who agreed in their own profile: deactivated with Comet, or with the account alone. */
-function pebbleSelf(off: boolean): Profile {
-  return create(ProfileSchema, {
-    profileId: "c3",
-    pseudonym: "Pebble",
-    avatar: "star",
-    consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
-    ...(off ? { deactivation: OFF_DAYS } : {}),
-  });
-}
-
-/** The mockup's three children with Comet deactivated, and Pebble as the state has them. */
-function offKids(pebble: Profile = KIDS[2] ?? create(ProfileSchema)): Profile[] {
-  return [COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebble];
+/** The mockup's three children with Comet deactivated. */
+function offKids(): Profile[] {
+  return [COMET_OFF, ...KIDS.slice(1)];
 }
 
 /** "Who's learning?" with the children given, and what stands over it. */
@@ -9319,7 +9159,6 @@ function accountOff(kids: readonly Profile[]) {
             onSignOut={() => {}}
             onReactivated={() => {}}
             onDeleted={() => {}}
-            onWithdrawn={() => {}}
             onFailed={() => {}}
           />
         </ApiProvider>
@@ -9465,313 +9304,6 @@ function offWindow(name: string): Region[] {
 const COMET_EXPORTED: Exported = { what: "profile", profile: KIDS[0] ?? create(ProfileSchema) };
 
 /** The export of a profile and of the account: its window at each step, and the question it goes back to. */
-/** The rows of the mockup's list: the module of each work and where it lies. */
-const WORK_ROWS = {
-  en: ["Olympiad maths 1–6", "Olympiad maths 1–6", "Fractions step by step", "Number patterns"],
-  ru: [
-    "Олимпиадная математика 1–6",
-    "Олимпиадная математика 1–6",
-    "Дроби шаг за шагом",
-    "Числовые закономерности",
-  ],
-} as const;
-
-/** The server's works as the mockup lists them: the newest first, the first and the third here too. */
-function worksServer(language: Language = "en"): WorksServer {
-  const server = new WorksServer();
-  [3, 2, 1, 0].forEach((i) => {
-    const title = WORK_ROWS[language][i] ?? "";
-    const attemptId = `w${i}`;
-    server.keep(attemptId, { history: ["x".repeat(280_000)] });
-    server.titles.set(attemptId, title);
-  });
-  return server;
-}
-
-/** A device with the works of the mockup's list it holds, and the two that are on it alone. */
-async function worksDevice(server: WorksServer): Promise<Storage> {
-  const { device } = memoryDevice();
-  await setAccount(device, "a1");
-  const profile = await addProfile(device, "c1");
-  const context = {} as SheetSubmission;
-  for (const attemptId of ["w0", "w2", "l0", "l1"]) {
-    await profile?.beginAttempt({ attemptId, digest: MODULE_DIGEST });
-    await profile?.addSubmission(attemptId, context, 0);
-    const at = server.at(attemptId);
-    if (at !== undefined) await profile?.markStored(attemptId, { history: 0, submissions: 1, at });
-  }
-  await profile?.markUnsent("l0", "offline");
-  await profile?.markUnsent("l1", "too-large");
-  return device;
-}
-
-/** The window of the works over its device, once that is filled. */
-function WorksDrawn({ server }: { readonly server: WorksServer }) {
-  const [device, setDevice] = useState<Storage | undefined>(undefined);
-  useEffect(() => {
-    void worksDevice(server).then(setDevice);
-  }, [server]);
-  return device === undefined ? null : (
-    <WorksWindow
-      profileId="c1"
-      name="Comet"
-      action={Action.ADULT}
-      device={device}
-      onClose={() => {}}
-    />
-  );
-}
-
-function worksOver(language: Language = "en", change: (server: WorksServer) => void = () => {}) {
-  return () => {
-    const server = worksServer(language);
-    change(server);
-    return inLanguage(
-      <ApiProvider value={routedApi(server.routes)}>
-        <WorksDrawn server={server} />
-      </ApiProvider>,
-      language,
-    );
-  };
-}
-
-/** The red of the words that erase, dark enough on the grey of their button. */
-const ERASE_RED = [{ property: "colour", mockup: "#d70015", app: "#c4000f" }] as const;
-
-const WORKS_WINDOW: readonly Region[] = [
-  {
-    name: "the window",
-    mockup: { css: "[role=dialog][aria-labelledby=wk-title]" },
-    app: { css: "dialog.nt-works" },
-    differs: { what: ["font-size"], by: NO_TEXT },
-  },
-  {
-    name: "its heading",
-    mockup: { css: "#wk-title" },
-    app: { css: "dialog.nt-works h2" },
-    followsText: "start",
-  },
-  {
-    name: "whose they are",
-    mockup: { css: "#wk-title + span" },
-    app: { css: ".nt-works-head p" },
-    followsText: "start",
-  },
-  {
-    name: "the close",
-    mockup: { css: "[aria-labelledby=wk-title] button >> nth=0" },
-    app: { css: ".nt-works-head button" },
-    differs: { what: ["font-size", "font-weight"], by: ICON_ALONE },
-  },
-];
-
-const WORKS_LIST: readonly Region[] = [
-  ...WORKS_WINDOW,
-  {
-    name: "the server's caption",
-    mockup: { css: "[aria-labelledby=wk-title] section:first-of-type h3" },
-    app: { css: ".nt-works-list > section:first-of-type h3" },
-    followsText: "start",
-    contrast: [{ property: "colour", mockup: "#6e6e73", app: "#636366" }],
-  },
-  {
-    name: "the first row",
-    mockup: { css: "[aria-labelledby=wk-title] section:first-of-type button >> nth=0" },
-    app: { css: "button.nt-works-row >> nth=0" },
-    differs: { what: ["font-size"], by: NO_TEXT },
-  },
-  {
-    name: "its tile",
-    mockup: {
-      css: "[aria-labelledby=wk-title] section:first-of-type button > span:first-child >> nth=0",
-    },
-    app: { css: "button.nt-works-row .nt-set-tile >> nth=0" },
-    differs: {
-      what: ["font-size", "font-weight", "background"],
-      by: "app's one tile and its blue",
-    },
-  },
-  {
-    name: "its module",
-    mockup: {
-      css: "[aria-labelledby=wk-title] section:first-of-type button > span:nth-child(2) > span:first-child >> nth=0",
-    },
-    app: { css: "button.nt-works-row .nt-works-name >> nth=0" },
-  },
-  {
-    name: "where it lies",
-    mockup: {
-      css: "[aria-labelledby=wk-title] section:first-of-type button > span:nth-child(2) > span:last-child >> nth=0",
-    },
-    app: { css: "button.nt-works-row .nt-works-where >> nth=0" },
-  },
-];
-
-const WORKS_OPEN: readonly Region[] = [
-  ...WORKS_WINDOW,
-  {
-    name: "the picture",
-    mockup: { css: "[aria-labelledby=wk-title] svg[role=img]" },
-    app: { css: ".nt-works-picture" },
-    differs: { what: ["font-size"], by: NO_TEXT },
-  },
-  {
-    name: "Erase from the server",
-    mockup: { css: "[aria-labelledby=wk-title] svg[role=img] + button" },
-    app: { css: "button.nt-works-erase" },
-    contrast: ERASE_RED,
-  },
-];
-
-const WORKS_ASK: readonly Region[] = [
-  {
-    name: "the question's window",
-    mockup: { css: "[role=alertdialog][aria-labelledby=wk-ask]" },
-    app: { css: "[role=alertdialog]" },
-    differs: {
-      what: ["font-size", "y", "height"],
-      by: "app asks every question by its one window, whose line is of 13",
-    },
-  },
-  {
-    name: "Erase",
-    mockup: { css: "[aria-labelledby=wk-ask] button:nth-of-type(1)" },
-    app: { css: "[role=alertdialog] button.nt-ask-act" },
-    differs: { what: ["y"], by: "app asks every question by its one window, whose line is of 13" },
-  },
-];
-
-const listDrawn = () =>
-  waitFor(() => expect(document.querySelectorAll(".nt-works-list > section")).toHaveLength(2));
-/** The second work of the list, which this device does not hold, opened. */
-async function workOpen() {
-  await listDrawn();
-  await userEvent.click(document.querySelectorAll("button.nt-works-row")[1] as HTMLElement);
-  await waitFor(() => expect(document.querySelector("button.nt-works-erase")).toBeTruthy());
-}
-async function workAsked() {
-  await workOpen();
-  await userEvent.click(document.querySelector("button.nt-works-erase") as HTMLElement);
-}
-
-/** Comet with the storage on, among the mockup's children. */
-const KEPT_KIDS = KIDS.map((kid) => (kid.profileId === "c1" ? { ...kid, workStorage: true } : kid));
-
-/** The works on the server: the ways to their list, the list, one work and its erasure. */
-const WORKS: readonly Compared[] = [
-  {
-    state: "works-row",
-    draw: settings([], KEPT_KIDS, routedApi(worksServer().routes)),
-    settle: async () => {
-      await openProfileRow("Comet");
-      await screen.findByRole("button", { name: "Works on the server 4" });
-    },
-    regions: [
-      {
-        name: "the row",
-        mockup: { css: '.st-row:has-text("Works on the server") >> nth=0' },
-        app: { css: 'button.nt-set-row:has-text("Works on the server")' },
-        differs: { what: ["y"], by: DELETE_LOWER },
-      },
-    ],
-  },
-  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
-    const tail = language === "en" ? "" : "-ru";
-    return [
-      { state: `works${tail}`, draw: worksOver(language), settle: listDrawn, regions: WORKS_LIST },
-      {
-        state: `works-open${tail}`,
-        draw: worksOver(language),
-        settle: workOpen,
-        regions: WORKS_OPEN,
-      },
-      {
-        state: `works-erase${tail}`,
-        draw: worksOver(language),
-        settle: workAsked,
-        regions: WORKS_ASK,
-      },
-    ];
-  }),
-  {
-    state: "works-loading",
-    draw: worksOver("en", (server) => {
-      server.before = () => new Promise(() => {});
-    }),
-    settle: () => screen.findByText("Loading"),
-    regions: [
-      ...WORKS_WINDOW,
-      {
-        name: "the shapes of the rows",
-        mockup: {
-          css: "[aria-labelledby=wk-title] [aria-hidden=true][style*='border-radius: 16px']",
-        },
-        app: { css: ".nt-works-loading" },
-        differs: { what: ["font-size"], by: NO_TEXT },
-      },
-    ],
-  },
-  {
-    state: "works-failed",
-    draw: worksOver("en", (server) => {
-      server.failing = new ConnectError("the network failed", Code.Unavailable);
-    }),
-    settle: () => screen.findByRole("button", { name: "Try again" }),
-    regions: [
-      ...WORKS_WINDOW,
-      {
-        name: "what failed",
-        mockup: { css: "[aria-labelledby=wk-title] [role=alert]" },
-        app: { css: ".nt-works-failed > p" },
-        followsText: "centre",
-      },
-      {
-        name: "Try again",
-        mockup: { css: "[aria-labelledby=wk-title] [role=alert] + button" },
-        app: { css: "button.nt-works-main" },
-      },
-    ],
-  },
-  {
-    state: "works-empty",
-    draw: () =>
-      inLanguage(
-        <ApiProvider value={routedApi(new WorksServer().routes)}>
-          <WorksWindow
-            profileId="c1"
-            name="Comet"
-            action={Action.ADULT}
-            device={memoryDevice().device}
-            onClose={() => {}}
-          />
-        </ApiProvider>,
-      ),
-    settle: () => screen.findByText("No works on the server yet"),
-    regions: [
-      ...WORKS_WINDOW,
-      {
-        name: "that there is none",
-        mockup: { text: "No works on the server yet" },
-        app: { css: ".nt-works-none > p:first-child" },
-        followsText: "centre",
-      },
-    ],
-  },
-  {
-    state: "works-teen-menu",
-    draw: () => teenHome(true),
-    settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
-    regions: [
-      {
-        name: "My works on the server",
-        mockup: { css: '.nt-menu-row:has-text("My works on the server") >> nth=0' },
-        app: { css: '.nt-menu-row:has-text("My works on the server") >> nth=0' },
-        differs: { what: ["background"], by: SHEET_SEES_THROUGH },
-      },
-    ],
-  },
-];
-
 const EXPORT: readonly Compared[] = [
   {
     state: "settings-export",
@@ -9862,16 +9394,6 @@ const EXPORT: readonly Compared[] = [
     draw: exporting("build", { what: "account" }, accountOff(KIDS)),
     settle: () => screen.findByText("Works copied: 9 of 16"),
     regions: exportRegions("Exporting the account…", EXPORT_COUNT),
-  },
-  {
-    state: "teen-export",
-    draw: exporting(
-      "ready",
-      { what: "profile", profile: pebble(ConsentNeed.NONE), own: true },
-      teenHome,
-    ),
-    settle: () => screen.findByRole("dialog", { name: "The file is ready" }),
-    regions: exportRegions("The file is ready", [EXPORT_MAIN, ...EXPORT_FILE]),
   },
 ];
 
@@ -10021,35 +9543,6 @@ const DEACTIVATION: readonly Compared[] = [
     settle: () => userEvent.click(screen.getByRole("button", { name: "Delete the account" })),
     regions: [askWindow("Delete the account?"), askButton("its Delete", 1, "danger"), askCancel()],
   },
-  {
-    state: "account-off-own",
-    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
-    regions: [
-      ...OFF_CARD.filter((region) => region.name !== "the card"),
-      {
-        name: "Pebble's Withdraw consent",
-        mockup: { role: "button", name: "Withdraw Pebble’s consent" },
-        app: { role: "button", name: "Withdraw Pebble’s consent" },
-        differs: { what: ["colour"], by: SKY_RED },
-      },
-      {
-        name: "Pebble's Export",
-        mockup: { role: "button", name: "Export Pebble’s profile" },
-        app: { role: "button", name: "Export Pebble’s profile" },
-      },
-    ],
-  },
-  {
-    state: "account-off-withdraw",
-    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
-    settle: () =>
-      userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" })),
-    regions: [
-      askWindow("Withdraw your consent, Pebble?"),
-      askButton("its Withdraw", 1, "danger"),
-      askCancel(),
-    ],
-  },
   ...DEVICES.map(
     (device): Compared => ({
       state: "who-off",
@@ -10099,25 +9592,6 @@ const DEACTIVATION: readonly Compared[] = [
       askButton("its Reactivate", 1, "main"),
       askButton("its Export the profile", 2, "link"),
       askButton("its Delete the profile", 3, "caution"),
-      askCancel(),
-    ],
-  },
-  {
-    state: "who-off-own",
-    draw: whoOver([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(true)], () => (
-      <OwnOff
-        profile={pebbleSelf(true)}
-        onWithdrawn={() => {}}
-        onFailed={() => {}}
-        onGrownUp={() => {}}
-        onClose={() => {}}
-      />
-    )),
-    regions: [
-      ...offWindow("Pebble’s profile is deactivated"),
-      askButton("its Export my profile", 1, "main"),
-      askButton("its Withdraw my consent", 2, "caution"),
-      askButton("its A grown-up", 3, "link"),
       askCancel(),
     ],
   },
@@ -10315,7 +9789,6 @@ const SCREENS: readonly Compared[] = [
   ...SETTINGS,
   ...DEACTIVATION,
   ...EXPORT,
-  ...WORKS,
   ...OWN_CONSENT,
   ...ASKED_ANEW,
   ...LEARNERS_WORD,
@@ -10467,15 +9940,6 @@ const SCREENS: readonly Compared[] = [
     state: "home-bell",
     draw: home,
     settle: () => userEvent.click(screen.getByRole("button", { name: "Notifications" })),
-    regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
-  },
-  {
-    state: "home-bell-keep",
-    draw: () => framed("home", <OwnHome />, LEGAL_API, { ...SAM, storing: true }),
-    settle: async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-      await screen.findByText(/turn that off in Settings/);
-    },
     regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
   },
   {

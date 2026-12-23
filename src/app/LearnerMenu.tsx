@@ -8,29 +8,20 @@
 // opens, and which a screen asks for a grown-up's act on a child's profile, the goal set or the
 // tutor's letter reported, the menu then opening on the PIN with what it is for —; "Help", open to every learner outside the PIN, a child's own under 18, in the menu's place
 // too, each with a way back; "What we keep about you", the learner's own text of a profile under 18,
-// in a sheet that reads it aloud; for a learner who gave the profile's consent themselves, the switch
-// of keeping their works on the server — on, it asks on a screen of its own, off, it goes at once —,
-// "Export my profile", and "Withdraw my consent" in red, with no PIN, whose question stands over the
-// screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so
+// in a sheet that reads it aloud; and "Sign out" last. A learner who gave the profile's consent
+// themselves has the same rows: their text says whom to write to for their data or to withdraw. The pill stands on each of those screens, so
 // that an adult who hands the tablet over finds the switch on it.
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
-import { ownGiven, switchOwnStorage } from "../account/children.ts";
 import { noticeOf } from "../account/ownText.ts";
 import { keyOfPad, PinPad } from "../account/PinPad.tsx";
 import { usePinCheck } from "../account/PinSheet.tsx";
-import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
-import { useApi } from "../api/ApiContext.tsx";
-import { failureText } from "../api/words.ts";
-import { ExportWindow } from "../export/ExportWindow.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
 import { ReadLegalSheet } from "../legal/LegalSheet.tsx";
 import { isPageText, type PageText } from "../legal/texts.ts";
 import { GrownPin } from "../solving/GrownPin.tsx";
-import { WorksWindow } from "../works/WorksWindow.tsx";
 import { GROWN_UPS_ASKED, type GrownUpsAct } from "./grownUps.tsx";
 import { HelpView } from "./Help.tsx";
 import { BELOW_BAR } from "./hang.ts";
@@ -85,64 +76,6 @@ export function MenuRow({
         </span>
       ) : null}
     </button>
-  );
-}
-
-/**
- * The learner's own switch of keeping their works on the server: on, it closes the menu and asks, on a
- * screen of its own; off, it goes at once under the cover, the menu open, and says what failed.
- */
-function KeepRow({
-  chosen,
-  onAsk,
-}: {
-  readonly chosen: NonNullable<ReturnType<typeof useLearner>>;
-  readonly onAsk: () => void;
-}) {
-  const api = useApi();
-  const { words } = useLanguage();
-  const [waiting, setWaiting] = useState(false);
-  const [said, setSaid] = useState<string | undefined>(undefined);
-  const { learner, onSaved, onFailed, followStorage } = chosen;
-  const on = learner.workStorage;
-  const press = async () => {
-    if (waiting) return;
-    if (!on) return onAsk();
-    setSaid(undefined);
-    setWaiting(true);
-    const result = await switchOwnStorage(api, learner.profileId, undefined);
-    setWaiting(false);
-    if (result.kind === "given") {
-      onSaved(result.profile);
-      followStorage?.(result.profile);
-    } else if (result.kind === "failed") {
-      setSaid(failureText(result.failure, words));
-      onFailed(result.failure);
-    }
-  };
-  return (
-    <>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-disabled={waiting || undefined}
-        className="nt-menu-row"
-        onClick={() => void press()}
-      >
-        <span className="nt-menu-icon">
-          <Icon value="keep-works" />
-        </span>
-        <span className="nt-menu-label">{words.text("keep.switch")}</span>
-        <span className="nt-menu-switch" />
-      </button>
-      {said === undefined ? null : (
-        <p role="alert" className="nt-error nt-menu-said">
-          {said}
-        </p>
-      )}
-      {waiting ? <OpeningWindow words="keep.off" /> : null}
-    </>
   );
 }
 
@@ -207,9 +140,6 @@ function MenuBody({
   onAct,
   onLeaveAct,
   onSheet,
-  onExport,
-  onWithdraw,
-  onWorks,
 }: {
   readonly close: () => void;
   /** The act a screen asked the PIN for: the menu opens on the PIN. */
@@ -219,9 +149,6 @@ function MenuBody({
   /** Back to the menu's rows with no PIN: the act is let go. */
   readonly onLeaveAct: () => void;
   readonly onSheet: (page: PageText) => void;
-  readonly onExport: () => void;
-  readonly onWithdraw: () => void;
-  readonly onWorks: () => void;
 }) {
   const chosen = useLearner();
   const { words } = useLanguage();
@@ -348,48 +275,6 @@ function MenuBody({
           }}
         />
       )}
-      {ownGiven(learner) ? (
-        <>
-          <hr />
-          {chosen.askKeeping === undefined ? null : (
-            <KeepRow
-              chosen={chosen}
-              onAsk={() => {
-                close();
-                chosen.askKeeping?.();
-              }}
-            />
-          )}
-          {chosen.learner.workStorage ? (
-            <MenuRow
-              icon="kept-works"
-              text={words.text("works.mine")}
-              opens
-              onPress={() => {
-                close();
-                onWorks();
-              }}
-            />
-          ) : null}
-          <MenuRow
-            icon="export"
-            text={words.text("export.row-mine")}
-            onPress={() => {
-              close();
-              onExport();
-            }}
-          />
-          <MenuRow
-            icon="withdraw"
-            text={words.text("own.withdraw")}
-            tone="delete"
-            onPress={() => {
-              close();
-              onWithdraw();
-            }}
-          />
-        </>
-      ) : null}
       <hr />
       <MenuRow
         icon="sign-out"
@@ -409,9 +294,6 @@ export function LearnerMenu() {
   const { words } = useLanguage();
   // The text of Help whose sheet stands over the screen, once the menu has closed.
   const [sheet, setSheet] = useState<PageText | undefined>(undefined);
-  const [exporting, setExporting] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [listing, setListing] = useState(false);
   // The act a screen asked the PIN for, till the PIN is entered or the menu lets it go; the menu
   // closed, the focus goes back to what the screen names.
   const [act, setAct] = useState<GrownUpsAct | undefined>(undefined);
@@ -481,9 +363,6 @@ export function LearnerMenu() {
             onAct={entered}
             onLeaveAct={letGo}
             onSheet={setSheet}
-            onExport={() => setExporting(true)}
-            onWithdraw={() => setWithdrawing(true)}
-            onWorks={() => setListing(true)}
           />
         )}
       </PopOver>
@@ -497,34 +376,6 @@ export function LearnerMenu() {
       {sheet === undefined ? null : (
         <ReadLegalSheet id={sheet} onClose={() => setSheet(undefined)} onPage={chosen.openLegal} />
       )}
-      {listing && chosen.device !== undefined ? (
-        <WorksWindow
-          profileId={chosen.learner.profileId}
-          name={pseudonym}
-          action={Action.LEARNING}
-          device={chosen.device}
-          onClose={() => setListing(false)}
-        />
-      ) : null}
-      {exporting ? (
-        <ExportWindow
-          of={{ what: "profile", profile: chosen.learner, own: true }}
-          onSaved={() => setExporting(false)}
-          onFailed={chosen.onFailed}
-          onClose={() => setExporting(false)}
-        />
-      ) : null}
-      {withdrawing ? (
-        <WithdrawOwn
-          learner={chosen.learner}
-          onWithdrawn={(profileId) => {
-            setWithdrawing(false);
-            chosen.onWithdrawn?.(profileId);
-          }}
-          onFailed={chosen.onFailed}
-          onClose={() => setWithdrawing(false)}
-        />
-      ) : null}
     </>
   );
 }

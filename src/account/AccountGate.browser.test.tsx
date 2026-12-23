@@ -45,8 +45,6 @@ import {
   RestateAgeResponseSchema,
   SetPinRequestSchema,
   SetPinResponseSchema,
-  SetWorkStorageRequestSchema,
-  SetWorkStorageResponseSchema,
   UpdateProfileRequestSchema,
   UpdateProfileResponseSchema,
   VerifyPinRequestSchema,
@@ -77,6 +75,11 @@ import {
   GetManifestResponseSchema,
   GetTechniquesResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
+import {
+  ListWorksResponseSchema,
+  PutWorkRequestSchema,
+  PutWorkResponseSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import {
   create,
   type DescMessage,
@@ -1539,7 +1542,7 @@ describe("the children's profiles", () => {
     });
   }
 
-  it("opens a teen's waiting profile on their own consent: Not now, a text changed, I agree, then Withdraw from the menu", async () => {
+  it("opens a teen's waiting profile on their own consent: Not now, a text changed, I agree, then the menu of any learner", async () => {
     const service = fakeSignIn("uid-1");
     type Profiles = MessageInitShape<typeof ProfileSchema>[];
     const waiting = {
@@ -1558,7 +1561,6 @@ describe("the children's profiles", () => {
     let version = 1;
     let reads = 0;
     const given: unknown[] = [];
-    const withdrawn: string[] = [];
     let release: () => void = () => {};
     const heard: unknown[] = [];
     const other = new BroadcastChannel(PROFILES_CHANNEL);
@@ -1589,12 +1591,6 @@ describe("the children's profiles", () => {
           };
           profiles = profiles.map((each) => (each.profileId === "c3" ? agreed : each));
           return message(GiveOwnConsentResponseSchema, { profile: agreed });
-        },
-        withdrawOwnConsent: (body) => {
-          const { profileId } = fromBinary(WithdrawOwnConsentRequestSchema, body);
-          withdrawn.push(profileId);
-          profiles = profiles.filter((each) => each.profileId !== profileId);
-          return message(WithdrawOwnConsentResponseSchema, {});
         },
       },
       service,
@@ -1634,125 +1630,21 @@ describe("the children's profiles", () => {
     await screen.findByText("You decide about your data, version 2.");
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     // Given: Pebble's screens open, and the other tabs hear of the profile.
-    await inMenu("Withdraw my consent");
+    await inMenu("Switch learner");
     expect(given).toEqual([
       { profileId: "c3", version: 1 },
       { profileId: "c3", version: 2 },
     ]);
     await vi.waitFor(() => expect(heard.map((each) => profileOf(each)?.profileId)).toContain("c3"));
-    // Their own export stands above it, with no PIN: this api makes none, which its window says.
-    await userEvent.click(screen.getByRole("button", { name: "Export my profile" }));
-    await screen.findByRole("dialog", { name: "NovaTrail has been updated" });
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "NovaTrail has been updated" })).toBeNull();
-    // The withdrawal: its question, Cancel keeps everything, Withdraw deletes the profile.
-    await userEvent.click(await inMenu("Withdraw my consent"));
-    let question = within(
-      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-    );
-    expect(
-      question.getByText(
-        "Your profile and everything of it are deleted on every device. Export it first to keep your work.",
-      ),
-    ).toBeTruthy();
-    await userEvent.click(question.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    await userEvent.click(await inMenu("Withdraw my consent"));
-    question = within(
-      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-    );
-    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    await vi.waitFor(() => expect(withdrawn).toEqual(["c3"]));
-    // Back on the choice, without Pebble, and a place free again; the other tabs are told.
-    await screen.findByRole("button", { name: "Add a learner" });
-    expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull();
-    await vi.waitFor(() => expect(heard).toContainEqual(deletedMessage("c3")));
-  });
-
-  it("asks a teen who has just agreed whether to keep what a parent had switched on, then opens the home, and asks again from the menu", async () => {
-    const service = fakeSignIn("uid-1");
-    type Teen = Exclude<MessageInitShape<typeof ProfileSchema>, Profile>;
-    let pebble: Teen = {
-      profileId: "c3",
-      pseudonym: "Pebble",
-      avatar: "star",
-      ageCategory: "from_consent_to_18",
-      country: "US",
-      consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN },
-      workStorage: true,
-      workStorageGiver: ConsentGiver.PARENT,
-    };
-    const sent: { enabled: boolean; version: number | undefined }[] = [];
-    renderApp(
-      {
-        getAccount: () =>
-          message(GetAccountResponseSchema, {
-            account: {
-              accountId: "account-1",
-              pinSet: true,
-              profiles: [{ ...OWNER, country: "US" }, pebble],
-            },
-          }),
-        getLegalTexts: () =>
-          message(GetLegalTextsResponseSchema, {
-            texts: ["teen-consent", "storage-consent", "teen-notice"].map((id) => ({
-              id,
-              version: 1,
-              inForceSince: "2026-12-01",
-              body: `# ${id}\n\nThe whole of ${id}.\n`,
-              summary: `The gist of ${id}.`,
-              summaryLanguage: "en",
-            })),
-          }),
-        giveOwnConsent: () => {
-          pebble = { ...pebble, consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE } };
-          return message(GiveOwnConsentResponseSchema, { profile: pebble });
-        },
-        setWorkStorage: (body) => {
-          const request = fromBinary(SetWorkStorageRequestSchema, body);
-          sent.push({ enabled: request.enabled, version: request.text?.version });
-          pebble = {
-            ...pebble,
-            workStorage: request.enabled,
-            workStorageGiver: request.enabled ? ConsentGiver.LEARNER : ConsentGiver.UNSPECIFIED,
-          };
-          return message(SetWorkStorageResponseSchema, { profile: pebble });
-        },
-      },
-      service,
-    );
-    await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
-    await screen.findByText("The gist of teen-consent.");
-    await userEvent.click(screen.getByRole("button", { name: "I agree" }));
-    // In place of the home: the storage, which now waits for Pebble's own word.
-    await screen.findByRole("heading", { level: 1, name: "Keep your works on our server?" });
-    await screen.findByText("The gist of storage-consent.");
-    await userEvent.click(screen.getByRole("button", { name: "Read the whole text" }));
-    expect(await screen.findByText("The whole of storage-consent.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    await screen.findByText("The gist of storage-consent.");
-    await userEvent.click(screen.getByRole("button", { name: "Yes, keep them" }));
-    // The home, with no text of theirs before it: the consent they have just read says the same.
-    const keep = "Keep my works on the server";
-    await screen.findByRole("button", { name: "Pebble, profile menu" });
-    expect(screen.queryByRole("heading", { name: "For you" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
-    expect(screen.getByRole("switch", { name: keep })).toBeChecked();
-    await userEvent.click(screen.getByRole("switch", { name: keep }));
-    await vi.waitFor(() => expect(screen.getByRole("switch", { name: keep })).not.toBeChecked());
-    await userEvent.click(screen.getByRole("switch", { name: keep }));
-    // A no from the menu leaves it off, a yes switches it on.
-    await userEvent.click(await screen.findByRole("button", { name: "No, don’t keep them" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Pebble, profile menu" }));
-    await userEvent.click(screen.getByRole("switch", { name: keep }));
-    await screen.findByText("The gist of storage-consent.");
-    await userEvent.click(screen.getByRole("button", { name: "Yes, keep them" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Pebble, profile menu" }));
-    expect(screen.getByRole("switch", { name: keep })).toBeChecked();
-    expect(sent).toEqual([
-      { enabled: true, version: 1 },
-      { enabled: false, version: undefined },
-      { enabled: true, version: 1 },
+    // Their menu is any learner's: no switch of the works, no export and no withdrawal in it.
+    const menu = screen.getByRole("dialog");
+    expect(within(menu).queryByRole("switch")).toBeNull();
+    expect([...menu.querySelectorAll(".nt-menu-row")].map((row) => row.textContent)).toEqual([
+      "Switch learner",
+      "Settings",
+      "Help",
+      "What we keep about you",
+      "Sign out",
     ]);
   });
 
@@ -2089,7 +1981,7 @@ describe("the children's profiles", () => {
     consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
   };
 
-  it("opens a deactivated child's card past the PIN, a teen's of their own with none, and returns or deletes it", async () => {
+  it("opens a deactivated child's card past the PIN, a teen's who agreed themselves too, and returns or deletes it", async () => {
     const service = fakeSignIn("uid-1");
     type Profiles = MessageInitShape<typeof ProfileSchema>[];
     let profiles: Profiles = [
@@ -2141,24 +2033,10 @@ describe("the children's profiles", () => {
       expect(screen.getByRole("button", { name: "Comet" })).toHaveAccessibleDescription("Learner"),
     );
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    // Pebble agreed themselves: their window opens with no PIN, and a grown-up's way past it.
+    // Pebble agreed themselves: their card opens past the PIN too, on the same window.
     const pebble = screen.getByRole("button", { name: "Pebble" });
-    expect(pebble).toHaveAccessibleDescription("Deactivated");
+    expect(pebble).toHaveAccessibleDescription("Deactivated · Opens with the PIN");
     await userEvent.click(pebble);
-    const own = within(
-      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
-    );
-    // Its withdrawal asks first; Cancel goes back to the window.
-    await userEvent.click(own.getByRole("button", { name: "Withdraw my consent" }));
-    await userEvent.click(
-      within(
-        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-      ).getByRole("button", { name: "Cancel" }),
-    );
-    const back = within(
-      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
-    );
-    await userEvent.click(back.getByRole("button", { name: "A grown-up: reactivate or delete" }));
     await digits("2580", within(await screen.findByRole("dialog", { name: "Enter your PIN" })));
     const grown = within(
       await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
@@ -2286,11 +2164,11 @@ describe("the children's profiles", () => {
     );
   });
 
-  it("opens a deactivated account on its own screen: a teen withdraws, a grown-up reactivates, and deletes it", async () => {
+  it("opens a deactivated account on its own screen: a grown-up reactivates it, and deletes it", async () => {
     const service = fakeSignIn("uid-1");
     const device = memoryDevice().device;
     type Profiles = MessageInitShape<typeof ProfileSchema>[];
-    let profiles: Profiles = [{ ...OWNER, country: "US" }, COMET, PEBBLE];
+    const profiles: Profiles = [{ ...OWNER, country: "US" }, COMET, PEBBLE];
     let deactivated = true;
     const asked: string[] = [];
     const heard: unknown[] = [];
@@ -2308,12 +2186,6 @@ describe("the children's profiles", () => {
               ...(deactivated ? { deactivation: OFF } : {}),
             },
           }),
-        withdrawOwnConsent: (body) => {
-          const { profileId } = fromBinary(WithdrawOwnConsentRequestSchema, body);
-          asked.push(`withdraw ${profileId}`);
-          profiles = profiles.filter((each) => each.profileId !== profileId);
-          return message(WithdrawOwnConsentResponseSchema, {});
-        },
         reactivateAccount: () => {
           asked.push("on");
           deactivated = false;
@@ -2345,16 +2217,8 @@ describe("the children's profiles", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "The account is deactivated" }),
     ).toBeTruthy();
-    // Pebble agreed themselves: they withdraw here, with no PIN.
-    await userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" }));
-    await userEvent.click(
-      within(
-        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-      ).getByRole("button", { name: "Withdraw" }),
-    );
-    await vi.waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Withdraw Pebble’s consent" })).toBeNull(),
-    );
+    // Nothing of a teen's own stands on it.
+    expect(screen.queryByText("Pebble")).toBeNull();
     // Reactivate: a fresh sign-in, then the choice; the other tabs are told.
     await userEvent.click(screen.getByRole("button", { name: "Reactivate" }));
     const signIn = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
@@ -2383,7 +2247,7 @@ describe("the children's profiles", () => {
       ),
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
-    expect(asked).toEqual(["withdraw c3", "on", "delete"]);
+    expect(asked).toEqual(["on", "delete"]);
     expect(service.calls.signOut).toBe(1);
     expect(heard).toContainEqual(accountMessage("deleted"));
     // The sign-in gave no token to end the link with Google by: the screen says that it may remain.
@@ -2673,14 +2537,13 @@ describe("the children's profiles", () => {
     await screen.findByRole("heading", { level: 1, name: "Who is learning?" });
   }, 30_000);
 
-  it("closes a deactivated teen's windows, opens their card past a PIN forgotten, and takes their withdrawal", async () => {
+  it("closes the PIN of a deactivated teen's card, and opens it past a PIN forgotten", async () => {
     const service = fakeSignIn("uid-1");
     type Profiles = MessageInitShape<typeof ProfileSchema>[];
-    let profiles: Profiles = [
+    const profiles: Profiles = [
       { ...OWNER, country: "US" },
       { ...PEBBLE, deactivation: OFF },
     ];
-    let withdrawals = 0;
     renderApp(
       {
         getAccount: () =>
@@ -2688,30 +2551,13 @@ describe("the children's profiles", () => {
             account: { accountId: "account-1", pinSet: true, profiles },
           }),
         resetPin: () => message(ResetPinResponseSchema, {}),
-        withdrawOwnConsent: () => {
-          withdrawals += 1;
-          if (withdrawals === 1) return plain("internal", 500);
-          profiles = profiles.filter((each) => each.profileId !== "c3");
-          return message(WithdrawOwnConsentResponseSchema, {});
-        },
       },
       service,
     );
-    const own = async () => {
-      await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
-      return within(
-        await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
-      );
-    };
     const grownUp = async () => {
-      await userEvent.click(
-        (await own()).getByRole("button", { name: "A grown-up: reactivate or delete" }),
-      );
+      await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
       return pinSheet("To open Pebble’s deactivated profile");
     };
-    // Its own window and the grown-up's PIN, each closed.
-    await userEvent.click((await own()).getByRole("button", { name: "Cancel" }));
-    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await grownUp();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -2726,16 +2572,6 @@ describe("the children's profiles", () => {
     expect(card.getByRole("button", { name: "Reactivate" })).toBeTruthy();
     await userEvent.click(card.getByRole("button", { name: "Cancel" }));
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    // The withdrawal: a failure said in the question, then the profile gone.
-    await userEvent.click((await own()).getByRole("button", { name: "Withdraw my consent" }));
-    const question = within(
-      await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-    );
-    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    expect(await question.findByRole("alert")).toBeTruthy();
-    await userEvent.click(question.getByRole("button", { name: "Withdraw" }));
-    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull());
-    expect(withdrawals).toBe(2);
   }, 30_000);
 
   it("adds a learner past a PIN forgotten, and asks the PIN when one was set meanwhile elsewhere", async () => {
@@ -2927,13 +2763,6 @@ describe("the children's profiles", () => {
       service,
     );
     await screen.findByRole("heading", { level: 1, name: "The account is deactivated" });
-    await userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" }));
-    await userEvent.click(
-      within(
-        await screen.findByRole("alertdialog", { name: "Withdraw your consent, Pebble?" }),
-      ).getByRole("button", { name: "Cancel" }),
-    );
-    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Delete the account" }));
     await userEvent.click(
       within(await screen.findByRole("alertdialog", { name: "Delete the account?" })).getByRole(
@@ -3181,7 +3010,7 @@ describe("the legal pages", () => {
 
   it("tell of a next version neither on the choice of the learner nor in the section", async () => {
     const service = fakeSignIn("uid-1");
-    const account = { accountId: "account-1", profiles: [{ ...OWNER, workStorage: true }] };
+    const account = { accountId: "account-1", profiles: [OWNER] };
     renderApp(
       { getAccount: () => message(GetAccountResponseSchema, { account }), getLegalTexts: withNext },
       service,
@@ -3259,68 +3088,17 @@ describe("the page This device in the section", () => {
     window.location.hash = "";
   });
 
-  it("lifts its warning of loss once the storage on the server is on and nothing here is unsent", async () => {
+  it("warns of no loss where the consent names the works kept and nothing here is unsent", async () => {
     const service = fakeSignIn("uid-1");
-    const account = { accountId: "account-1", profiles: [OWNER] };
-    const switched: ReturnType<typeof fromBinary<typeof SetWorkStorageRequestSchema>>[] = [];
-    const heard: unknown[] = [];
-    const other = new BroadcastChannel(PROFILES_CHANNEL);
-    other.onmessage = (event) => heard.push(event.data);
-    renderApp(
-      {
-        getAccount: () => message(GetAccountResponseSchema, { account }),
-        getLegalTexts: () =>
-          message(GetLegalTextsResponseSchema, {
-            texts: [
-              {
-                id: "storage-consent",
-                version: 1,
-                body: "# Keeping works on our server\n\nText.\n",
-                summary: "Works kept.",
-                summaryLanguage: "en",
-              },
-            ],
-          }),
-        setWorkStorage: (body) => {
-          switched.push(fromBinary(SetWorkStorageRequestSchema, body));
-          return message(SetWorkStorageResponseSchema, {
-            profile: { ...OWNER, workStorage: true },
-          });
-        },
-      },
-      service,
-    );
+    const consent = { giver: ConsentGiver.OWNER, need: ConsentNeed.NONE };
+    const account = { accountId: "account-1", profiles: [{ ...OWNER, consent }] };
+    renderApp({ getAccount: () => message(GetAccountResponseSchema, { account }) }, service);
     await toAdults();
-    await userEvent.click(await screen.findByRole("button", { name: /^Ёжик / }));
-    await userEvent.click(await screen.findByRole("switch", { name: "Keep works on the server" }));
-    await userEvent.click(
-      await screen.findByRole("checkbox", { name: /^I give my explicit consent/ }),
-    );
-    const on = screen.getByRole("button", { name: "Switch it on" });
-    await vi.waitFor(() => expect(on).toBeEnabled());
-    await userEvent.click(on);
-    expect(
-      await screen.findByRole("switch", { name: "Keep works on the server", checked: true }),
-    ).toBeTruthy();
-    expect(switched).toHaveLength(1);
-    expect(switched[0]).toMatchObject({
-      profileId: "p1",
-      enabled: true,
-      text: { id: "storage-consent", version: 1 },
-    });
-    // The other tabs hear of it, as of any profile api changed.
-    await vi.waitFor(() => expect(heard).toHaveLength(1));
-    expect(profileOf(heard[0])).toMatchObject({ profileId: "p1", workStorage: true });
     await userEvent.click(await screen.findByRole("button", { name: "This device" }));
     expect(await screen.findByRole("heading", { level: 1, name: "This device" })).toBeTruthy();
     // The device keeps no work of the profile that the server lacks: once read, no warning.
     expect(await screen.findByText("Nothing of this profile is kept on this device")).toBeTruthy();
-    expect(
-      screen.queryByText(
-        "Its work is on this device alone: if the site's data is erased, the work is lost",
-      ),
-    ).toBeNull();
-    other.close();
+    expect(screen.queryByText(/only on this device/)).toBeNull();
   });
 
   it("erases everything on this device: the account's data, the device's language, the session", async () => {
@@ -3535,6 +3313,7 @@ describe("the legal texts asked anew", () => {
   });
   type Shape = Exclude<MessageInitShape<typeof ProfileSchema>, Profile>;
   const BOTH = [ConsentScope.PAGE_PHOTOS, ConsentScope.OWN_QUESTIONS];
+  const ALL = [...BOTH, ConsentScope.STORED_WORKS];
   const asked = (giver: ConsentGiver, id: string) => ({
     giver,
     need: ConsentNeed.NONE,
@@ -3829,6 +3608,47 @@ describe("the legal texts asked anew", () => {
     await answer("I agree");
     expect(await screen.findByRole("button", { name: "Open camera" })).toBeTruthy();
     expect(sent).toEqual([["c3", "own", 3]]);
+  });
+
+  it("sends the works of a teen whose storage was off only once they said yes to the text that names them", async () => {
+    const { routes, sent, state } = world({ terms: false });
+    state.profiles = state.profiles.map((each) =>
+      each.profileId === "c3"
+        ? { ...each, consent: { ...asked(ConsentGiver.LEARNER, "teen-consent"), closed: ALL } }
+        : each,
+    );
+    const device = memoryDevice().device;
+    const put: string[] = [];
+    const works: Record<string, Route> = {
+      listWorks: () => message(ListWorksResponseSchema, {}),
+      putWork: (body) => {
+        const { profileId, work } = fromBinary(PutWorkRequestSchema, body);
+        put.push(`${profileId} ${work?.attemptId}`);
+        const storedAt = timestampFromDate(new Date("2026-12-24T10:00:00Z"));
+        return message(PutWorkResponseSchema, {
+          work: { attemptId: work?.attemptId ?? "", storedAt },
+        });
+      },
+    };
+    renderApp({ ...moduleRoutes(), ...routes, ...works }, fakeSignIn("uid-1"), device);
+    // Pebble's work of before, on this device alone.
+    await screen.findByRole("button", { name: "Pebble" });
+    const kept = await addProfile(device, "c3");
+    await kept?.beginAttempt({ attemptId: "a1", digest: `sha256:${"1".repeat(64)}` });
+    const points = [{ x: 1, y: 1, t: 0, p: 0.5 }];
+    await kept?.appendHistory("a1", {
+      from: 0,
+      events: [{ kind: "write", t: 1, stroke: { id: 1, kind: "pen", points } }],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Pebble" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read and answer" }));
+    window.dispatchEvent(new Event("online"));
+    expect(put).toEqual([]);
+    await answer("I agree");
+    await vi.waitFor(() => expect(put).toEqual(["c3 a1"]));
+    expect(sent).toEqual([["c3", "own", 3]]);
+    await vi.waitFor(async () => expect((await kept?.usage())?.stored).toBe(true));
   });
 
   it("deletes a teen's profile when their no is confirmed", async () => {

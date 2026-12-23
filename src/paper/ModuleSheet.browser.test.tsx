@@ -16,6 +16,7 @@ import "@altnovatrail/canvas";
 import {
   AccountService,
   ConsentGiver,
+  ConsentNeed,
   ConsentScope,
   HintMode,
   ProfileSchema,
@@ -196,7 +197,7 @@ interface Setup {
   readonly textLanguage?: string;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
-  /** What the device already holds of its writing, and the server's works, with the storage on. */
+  /** What the device already holds of its writing, and the server's works, where the consent names them. */
   readonly works?: {
     readonly server: WorksServer;
     readonly held?: readonly HistoryEvent[];
@@ -556,17 +557,15 @@ async function renderSheet(setup: Setup = {}) {
       profileId: "p1",
       hintMode: setup.questionsOnly ? HintMode.QUESTIONS_ONLY : HintMode.SHOW_WHERE,
       answerByTap: setup.answersByTap === true,
-      workStorage: setup.works !== undefined,
-      workStorageGiver: ConsentGiver.PARENT,
-      ...(setup.questionsClosed === undefined
-        ? {}
-        : {
-            consent: {
-              giver: ConsentGiver.PARENT,
-              renewalDue: true,
-              closed: [ConsentScope.OWN_QUESTIONS],
-            },
-          }),
+      consent: {
+        giver: ConsentGiver.PARENT,
+        need: ConsentNeed.NONE,
+        renewalDue: setup.questionsClosed !== undefined,
+        closed: [
+          ...(setup.questionsClosed === undefined ? [] : [ConsentScope.OWN_QUESTIONS]),
+          ...(setup.works === undefined ? [ConsentScope.STORED_WORKS] : []),
+        ],
+      },
     },
     ...(setup.questionsClosed === undefined ? {} : { answerRenewal: setup.questionsClosed }),
   } as unknown as Learner;

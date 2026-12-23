@@ -87,7 +87,6 @@ function renderPage(
     inLanguage(
       <ApiProvider value={api}>
         <ProfilePage
-          device={memoryDevice().device}
           profile={of}
           onSaved={(changed) => saved.push(changed)}
           onFailed={(failure) => failed.push(failure)}
@@ -336,33 +335,21 @@ describe("a profile's page", () => {
     expect(screen.getByText("Learner · waits for their own consent")).toBeTruthy();
   });
 
-  it("leaves the storage of the works to a learner who decides themselves, and says how it stands", () => {
-    const teen = (over: object) =>
-      profile({
+  it("has no choice of keeping the works, for a child and for a learner who decides themselves", () => {
+    for (const giver of [ConsentGiver.PARENT, ConsentGiver.LEARNER]) {
+      const shown = profile({
         profileId: "c3",
         owner: false,
         pseudonym: "Pebble",
         ageCategory: "from_consent_to_18",
-        consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
-        ...over,
+        consent: { giver, need: ConsentNeed.NONE },
       });
-    const says = (over: object, sub: string) => {
-      const shown = teen(over);
       renderPage(shown, () => shown);
-      expect(screen.getByText("Pebble decides about keeping works")).toBeVisible();
-      expect(screen.getByText(sub)).toBeVisible();
+      expect(screen.getByText("Pebble")).toBeVisible();
+      expect(screen.queryByText(/on (the|our) server/)).toBeNull();
       expect(screen.queryByRole("switch", { name: /server/ })).toBeNull();
       cleanup();
-    };
-    says({}, "Off: Pebble’s works are only on the device.");
-    says(
-      { workStorage: true, workStorageGiver: ConsentGiver.PARENT },
-      "On since a grown-up switched it on, until Pebble decides.",
-    );
-    says(
-      { workStorage: true, workStorageGiver: ConsentGiver.LEARNER },
-      "Kept on the server as well, by Pebble’s own consent.",
-    );
+    }
   });
 
   it("asks nothing when nothing changed, and says so", async () => {
@@ -818,7 +805,6 @@ describe("a child's row Age and country", () => {
       inLanguage(
         <ApiProvider value={api}>
           <ProfilePage
-            device={memoryDevice().device}
             profile={of}
             onSaved={() => {}}
             onFailed={() => {}}

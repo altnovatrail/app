@@ -1,6 +1,6 @@
 // The profile's menu: the pill shows the avatar and the pseudonym and is named by what it
 // opens; the menu names who is learning now, with no tick — there is nothing to choose there —, and
-// holds the switch, Settings — the section for adults, on a child's profile behind the PIN asked in
+// holds Switch learner, Settings — the section for adults, on a child's profile behind the PIN asked in
 // the menu's own place —, Help, a child's under 18, in the menu's place too, with a way back, and
 // Sign out, each that leaves closing it first; none with no learner. And the bar that holds it on
 // each learner's screen.
@@ -10,13 +10,10 @@ import {
   ConsentGiver,
   ConsentNeed,
   ProfileSchema,
-  type SetWorkStorageRequest,
   type VerifyPinRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { LegalService } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -196,59 +193,24 @@ describe("the profile's menu", () => {
     expect(await screen.findByText("NovaTrail keeps your work.")).toBeVisible();
   });
 
-  it("holds the switch of a learner who decides on their works: on, it asks; off, it goes at once", async () => {
-    const pebble = (over: object) =>
-      create(ProfileSchema, {
-        profileId: "p1",
-        pseudonym: "Sam",
-        ageCategory: "from_consent_to_18",
-        consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
-        ...over,
-      });
-    const sent: SetWorkStorageRequest[] = [];
-    let fails = 1;
-    const api = routedApi((router) =>
-      router.service(AccountService, {
-        setWorkStorage: (request) => {
-          sent.push(request);
-          if (fails-- > 0) throw new ConnectError("down", Code.Internal);
-          return { profile: pebble({ workStorage: request.enabled }) };
-        },
-      }),
-    );
-    const askKeeping = vi.fn();
-    const off = { ...chosen(), learner: pebble({}), askKeeping };
-    render(menuOf(off, undefined, api));
+  it("gives a learner who decides themselves the same rows as any, and no switch of the works", async () => {
+    const learner = create(ProfileSchema, {
+      profileId: "p1",
+      pseudonym: "Sam",
+      ageCategory: "from_consent_to_18",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+    });
+    render(menuOf({ ...chosen(), learner }));
     await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
-    const row = () => screen.getByRole("switch", { name: "Keep my works on the server" });
-    expect(row()).not.toBeChecked();
-    await userEvent.click(row());
-    expect(askKeeping).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(sent).toEqual([]);
-    cleanup();
-    const on = {
-      ...chosen(),
-      learner: pebble({ workStorage: true, workStorageGiver: ConsentGiver.LEARNER }),
-      askKeeping,
-      followStorage: vi.fn(),
-    };
-    render(menuOf(on, undefined, api));
-    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
-    expect(row()).toBeChecked();
-    // What failed stands under the switch, and it is pressed again.
-    await userEvent.click(row());
-    expect(await screen.findByRole("alert")).toBeVisible();
-    expect(on.onFailed).toHaveBeenCalledOnce();
-    await userEvent.click(row());
-    await vi.waitFor(() => expect(on.onSaved).toHaveBeenCalledOnce());
-    expect(on.followStorage).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(askKeeping).toHaveBeenCalledOnce();
-    expect(sent.map((each) => [each.action, each.enabled])).toEqual([
-      [Action.LEARNING, false],
-      [Action.LEARNING, false],
+    const dialog = screen.getByRole("dialog", { name: "Profile menu" });
+    expect([...dialog.querySelectorAll(".nt-menu-row")].map((row) => row.textContent)).toEqual([
+      "Switch learner",
+      "Settings",
+      "Help",
+      "What we keep about you",
+      "Sign out",
     ]);
+    expect(within(dialog).queryByRole("switch")).toBeNull();
   });
 
   it("is in Russian on a Russian screen, and not there with no learner", async () => {

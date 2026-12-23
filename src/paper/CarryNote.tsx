@@ -24,7 +24,7 @@ export function CarryNote({ carry }: { readonly carry: Carry }) {
       <p role="alert">
         <strong>
           {failure.kind === "offline"
-            ? words.text("works.no-connection")
+            ? words.text("carry.no-connection")
             : failureText(failure, words)}
         </strong>{" "}
         {words.text("carry.failed")}

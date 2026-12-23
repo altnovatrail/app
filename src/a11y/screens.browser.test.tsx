@@ -51,13 +51,13 @@ import { LearnerProvider } from "../account/AccountGate.tsx";
 import { AddLearner, newFlow } from "../account/AddLearner.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../account/InviteScreen.tsx";
-import { type KeepFrom, KeepWorks } from "../account/KeepWorks.tsx";
 import { LearnerText } from "../account/LearnerText.tsx";
 import { OwnConsent } from "../account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../account/PinSheet.tsx";
 import { Renew } from "../account/Renew.tsx";
 import type { RenewKind } from "../account/renewal.ts";
+import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { AdultSection } from "../adults/AdultSection.tsx";
 import { DevicePage } from "../adults/DevicePage.tsx";
 import { ProfilePage } from "../adults/ProfilePage.tsx";
@@ -568,24 +568,6 @@ function ownKeyPage(connected: boolean) {
   );
 }
 
-/** An api that gives the text storage-consent alone, for the consent of a profile's page. */
-const STORAGE_API = {
-  legal: {
-    getLegalTexts: async () => ({
-      nextTexts: [],
-      texts: [
-        create(LegalTextSchema, {
-          id: "storage-consent",
-          version: 1,
-          body: "# Keeping works on our server\n\n## What is kept\n\n- each work, as the device holds it.\n",
-          summary: "Вы включаете хранение работ этого ученика на нашем сервере.",
-          summaryLanguage: "ru",
-        }),
-      ],
-    }),
-  },
-} as unknown as Api;
-
 /** An api of a profile whose cap is reached, beside the account's share: its page's tutor time. */
 const QUOTA_API = {
   account: {
@@ -600,22 +582,6 @@ const QUOTA_API = {
       }),
   },
 } as unknown as Api;
-
-/** The consent to keeping works opened on a profile's page, and switched on with no tick. */
-async function consenting(): Promise<void> {
-  const keep =
-    [...document.querySelectorAll<HTMLInputElement>("input[role=switch]")].at(-1) ?? null;
-  if (keep === null) throw new Error("no Keep works on the server");
-  // By the keyboard: after a pointer's click on a switch of Settings, axe's target-size check
-  // crashes Firefox's page.
-  keep.focus();
-  await userEvent.keyboard(" ");
-  const on = document.querySelector<HTMLButtonElement>("section form button[type=submit]");
-  if (on === null) throw new Error("no Switch it on");
-  await vi.waitFor(() => expect(on.disabled).toBe(false));
-  await userEvent.click(on);
-  expect(document.querySelector("section form [aria-invalid=true]")).not.toBeNull();
-}
 
 async function submit(): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>("button[type=submit]");
@@ -1124,39 +1090,6 @@ function renew(kind: RenewKind) {
   );
 }
 
-/** What a learner is told and asked of their own data: api with the consent to keeping works. */
-function keeping(from: KeepFrom) {
-  return (
-    <ApiProvider
-      value={routedApi((router) =>
-        router.service(LegalService, {
-          getLegalTexts: () => ({
-            texts: [
-              {
-                id: "storage-consent",
-                version: 2,
-                inForceSince: "2026-12-17",
-                body: "# Keeping works\n",
-                summary: "You agree that NovaTrail keeps the works of this profile.",
-                summaryLanguage: "en",
-              },
-            ],
-          }),
-        }),
-      )}
-    >
-      <KeepWorks
-        learner={pebble(ConsentNeed.NONE)}
-        from={from}
-        onSwitched={() => {}}
-        onFailed={() => {}}
-        onLeave={() => {}}
-        onWhole={() => {}}
-      />
-    </ApiProvider>
-  );
-}
-
 /** The gist read, in place of its skeleton. */
 async function gistShown() {
   await vi.waitFor(() => {
@@ -1329,25 +1262,22 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       />
     ),
   ],
-  ["a teen's question of keeping their works", () => keeping("confirm"), () => gistShown()],
-  ["a teen's works no longer kept, by the browser's signal", () => keeping("signal")],
   [
     "a teen's question before withdrawing their own consent",
     () => (
       <ApiProvider value={{} as Api}>
         <LearnerProvider value={{ ...CHOSEN, learner: pebble(ConsentNeed.NONE) }}>
-          <div className="nt-shell">
-            <ShellBar place="home" />
-            <HomeScreen connected={[]} />
-          </div>
+          <HomeScreen connected={[]} />
+          <WithdrawOwn
+            learner={pebble(ConsentNeed.NONE)}
+            onWithdrawn={() => {}}
+            onFailed={() => {}}
+            onClose={() => {}}
+          />
         </LearnerProvider>
       </ApiProvider>
     ),
     async () => {
-      await userEvent.click(document.querySelector(".nt-learner-pill") as HTMLElement);
-      await userEvent.click(
-        document.querySelector('button.nt-menu-row[data-tone="delete"]') as HTMLElement,
-      );
       await expect.element(page.getByRole("alertdialog")).toBeVisible();
     },
   ],
@@ -1896,7 +1826,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={{} as Api}>
         <ProfilePage
-          device={memoryDevice().device}
           profile={{ ...OWNER, pseudonym: " " }}
           onSaved={() => {}}
           onFailed={() => {}}
@@ -1906,42 +1835,10 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     submit,
   ],
   [
-    "a profile's page asking the consent to keep works on the server, unticked",
-    () => (
-      <ApiProvider value={STORAGE_API}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={OWNER}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
-      </ApiProvider>
-    ),
-    consenting,
-  ],
-  [
-    "a profile's page with its works kept on the server",
-    () => (
-      <ApiProvider value={{} as Api}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={{ ...OWNER, workStorage: true }}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
-      </ApiProvider>
-    ),
-  ],
-  [
     "a profile's page with the tutor time of the profile and the account, its cap reached",
     () => (
       <ApiProvider value={QUOTA_API}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={OWNER}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
+        <ProfilePage profile={OWNER} onSaved={() => {}} onFailed={() => {}} />
       </ApiProvider>
     ),
     async () => {

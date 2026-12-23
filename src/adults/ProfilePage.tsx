@@ -7,8 +7,7 @@
 // another tab changed meanwhile shows in the fields not edited here; what is edited here stays
 // until it is saved — an edit made while the request was on its way among them. A failure that
 // is the session's own goes to it as well
-// (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
-// own, and the share of today's tutor time the profile and the account have used (the contract's
+// (`onFailed`). Below the form, the share of today's tutor time the profile and the account have used (the contract's
 // quota); at a child's page, under its pseudonym, the group Learning with the row of its tasks and
 // mistakes, a page of its own, then the row of its age and country, which opens the
 // steps of the age given again — with a year past since it was given, its note says so —, its
@@ -22,7 +21,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
-import { ageShut, learnerDecides, waitsForOwn } from "../account/children.ts";
+import { ageShut, waitsForOwn } from "../account/children.ts";
 import { countryNames } from "../account/countries.ts";
 import { awaitsParent } from "../account/renewal.ts";
 import { pseudonymOf } from "../account/session.ts";
@@ -35,7 +34,6 @@ import { navigate } from "../app/router.ts";
 import { ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LANGUAGES, NAMES } from "../i18n/language.ts";
-import type { Device } from "../storage/device.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold, useLeave } from "./leave.tsx";
 import { DeactivateProfile } from "./ProfileOff.tsx";
@@ -44,7 +42,6 @@ import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
 import { UnsavedDialog } from "./UnsavedDialog.tsx";
-import { LearnerStorage, WorkStorage } from "./WorkStorage.tsx";
 
 /** What the adult changed on the page and has not saved: the pseudonym as typed. */
 type Edits = Partial<Omit<ProfileForm, "pseudonym">> & { readonly pseudonym?: string };
@@ -58,7 +55,6 @@ function unsent(now: Edits, sent: Edits): Edits {
 
 export function ProfilePage({
   profile,
-  device,
   onSaved,
   onFailed,
   onDeleted,
@@ -66,8 +62,6 @@ export function ProfilePage({
   onRenew,
 }: {
   readonly profile: Profile;
-  /** The device whose works of the profile its storage on the server sends. */
-  readonly device: Device;
   /** api changed the profile: the profile as its answer gives it. */
   readonly onSaved: (profile: Profile) => void;
   /** The request did not go through: the page says why, and the session may move by it. */
@@ -355,11 +349,6 @@ export function ProfilePage({
           </p>
         )}
       </form>
-      {learnerDecides(profile) ? (
-        <LearnerStorage profile={profile} />
-      ) : (
-        <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
-      )}
       <QuotaSection profile={profile} />
       <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
       {profile.owner ? null : (

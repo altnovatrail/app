@@ -234,7 +234,6 @@ export function NextTextPage({ id }: { readonly id: PageText }) {
           {current === undefined ? null : (
             <p>{words.text("legal.next-until", { version: String(current.version) })}</p>
           )}
-          <p>{words.text("legal.next-withdraw")}</p>
           {current === undefined ? null : back}
           <LegalContent text={next} level={2} />
         </>

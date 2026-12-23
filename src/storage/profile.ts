@@ -3,9 +3,9 @@
 // the pictures of the work as bytes with their type, not Blobs, which WebKit does not write in an
 // ephemeral session, and a Blob that schema version 1 kept before is read as it is. Every
 // write says whether it was saved. Each attempt holds the mark of its work on the server: how long a history
-// and how many submissions of it the server keeps, and when api kept them. While the storage of works
-// is on, an attempt that ended stays, unseen, until the server has its work, and the 30 days take one
-// the server never took: of two devices with one attempt neither loses what was written on it. The pages from
+// and how many submissions of it the server keeps, and when api kept them. Where the
+// server is to keep the works, an attempt that ended stays, unseen, until the server has its work, and
+// the 30 days take one the server never took: of two devices with one attempt neither loses what was written on it. The pages from
 // paper are the profile's history, apart from its attempts: neither an attempt's end nor the 30
 // days take them; a page kept beyond the MAX_PAGES newest takes the oldest, and the profile's
 // erasure takes them all.
@@ -57,10 +57,11 @@ const gradesOf = (
 
 /**
  * Why the server does not have the work as the device holds it: no connection; api did not take it;
- * over 4 MiB; the server keeps the work another device did on the same attempt, which this one does
- * not go on from; or it was erased there, and the learner has written nothing since.
+ * over 4 MiB; or the server keeps the work another device did on the same attempt, which this one
+ * does not go on from.
  */
-export type Unsent = "offline" | "refused" | "too-large" | "other-work" | "erased";
+export type Unsent = (typeof UNSENT)[number];
+const UNSENT = ["offline", "refused", "too-large", "other-work"] as const;
 
 /** What the learner left on a widget, and the seed its scene was laid by. */
 export interface WidgetLeft extends WidgetResume {
@@ -138,12 +139,9 @@ export interface WorkMark {
   readonly unsent?: Unsent | undefined;
 }
 
-/** A work the device holds, as the list of works names it: without its strokes. */
+/** A work the device holds, without its strokes. */
 export interface HeldWork extends WorkMark {
   readonly attemptId: string;
-  /** The digest of its package, whose manifest names the module. */
-  readonly digest: string;
-  readonly changedAt: number;
   /** How many events of writing and how many submissions the device holds of it. */
   readonly history: number;
   readonly submissions: number;
@@ -447,6 +445,11 @@ function storedOf(kept: unknown): Stored | undefined {
   };
 }
 
+/** Why a work did not go, from a record; what an older build wrote and this one does not know is none. */
+function unsentOf(kept: unknown): Unsent | undefined {
+  return UNSENT.find((each) => each === kept);
+}
+
 /** Whether the mark says the server keeps this much of a work. */
 export function covers(
   mark: Stored | undefined,
@@ -553,19 +556,6 @@ export class Profile {
   }
 
   /**
-   * As `touch`, for writing: a work erased on the server goes there again once the learner has
-   * written more.
-   */
-  private async wrote(tx: Transaction, attemptId: string, change: Partial<Attempt> = {}) {
-    if (!(await this.touch(tx, attemptId, change))) return false;
-    const attempt = (await tx.get("attempts", attemptId)) as Attempt;
-    if (attempt.unsent === "erased") {
-      await tx.put("attempts", attemptId, { ...attempt, unsent: undefined });
-    }
-    return true;
-  }
-
-  /**
    * Adds what a `historychange` tells. A history whose length is not `from` has missed events:
    * `"missed"`, and the caller gives the element's whole `history` to `replaceHistory`.
    */
@@ -574,7 +564,7 @@ export class Profile {
       if ((await tx.count("history", { range: within(attemptId) })) !== change.from) {
         return "missed";
       }
-      if (!(await this.wrote(tx, attemptId))) return "unsaved";
+      if (!(await this.touch(tx, attemptId))) return "unsaved";
       for (const [i, event] of change.events.entries()) {
         await tx.put("history", [attemptId, change.from + i], event);
       }
@@ -594,7 +584,7 @@ export class Profile {
         mark?.at === undefined || mark.behind === true
           ? undefined
           : { history: 0, submissions: 0, at: mark.at };
-      if (!(await this.wrote(tx, attemptId, { stored }))) return "unsaved";
+      if (!(await this.touch(tx, attemptId, { stored }))) return "unsaved";
       await tx.delete("history", within(attemptId));
       for (const [i, event] of history.entries()) await tx.put("history", [attemptId, i], event);
       return "saved";
@@ -607,7 +597,7 @@ export class Profile {
    */
   addSubmission(attemptId: string, context: Submission, historyLength: number): Promise<Saved> {
     return this.save(["attempts", "submissions"], async (tx) => {
-      if (!(await this.wrote(tx, attemptId))) return "unsaved";
+      if (!(await this.touch(tx, attemptId))) return "unsaved";
       const n = await tx.count("submissions", { range: within(attemptId) });
       await tx.put("submissions", [attemptId, n], { context, historyLength });
       return "saved";
@@ -813,28 +803,27 @@ export class Profile {
       const kept = (await tx.get("attempts", attemptId)) as Attempt | undefined;
       return kept === undefined
         ? undefined
-        : { stored: storedOf(kept.stored), unsent: kept.unsent };
+        : { stored: storedOf(kept.stored), unsent: unsentOf(kept.unsent) };
     });
   }
 
-  /** Every work the device holds but an empty one, the newest first, for the list of works. */
+  /** Every work the device holds but an empty one, the newest first. */
   async heldWorks(): Promise<HeldWork[]> {
     return this.connection.read(ATTEMPT_STORES, async (tx) => {
-      const held: HeldWork[] = [];
+      const held: (HeldWork & { readonly changedAt: number })[] = [];
       for (const { key, value } of await tx.entries("attempts")) {
         const range = within(key);
-        const { digest, changedAt, stored, unsent, ended } = value as Attempt;
+        const { changedAt, stored, unsent, ended } = value as Attempt;
         const history = await tx.count("history", { range });
         const submissions = await tx.count("submissions", { range });
         if (history === 0 && submissions === 0) continue;
         held.push({
           attemptId: key as string,
-          digest,
           changedAt,
           history,
           submissions,
           stored: storedOf(stored),
-          unsent,
+          unsent: unsentOf(unsent),
           ended: ended === true,
         });
       }
@@ -890,7 +879,7 @@ export class Profile {
   }
 
   /** The work did not go to the server, and why; what the server kept of it before stands. */
-  markUnsent(attemptId: string, unsent: Exclude<Unsent, "erased" | "other-work">): Promise<void> {
+  markUnsent(attemptId: string, unsent: Exclude<Unsent, "other-work">): Promise<void> {
     return this.putMark(attemptId, { unsent });
   }
 
@@ -904,14 +893,9 @@ export class Profile {
     return this.putMark(attemptId, { stored: undefined, unsent: undefined });
   }
 
-  /** The server keeps no work of the attempt: erased there. */
-  markErased(attemptId: string): Promise<void> {
-    return this.putMark(attemptId, { stored: undefined, unsent: "erased" });
-  }
-
   /**
-   * The works the server keeps, when api kept each by attempt: a mark of a work it does not name is
-   * of one erased.
+   * The works the server keeps, when api kept each by attempt: a mark of a work it does not name
+   * holds no more, and the work goes again.
    */
   async markListed(server: ReadonlyMap<string, string>): Promise<void> {
     await this.connection.write(["attempts"], async (tx) => {
@@ -919,17 +903,7 @@ export class Profile {
         const kept = value as Attempt;
         const mark = storedOf(kept.stored);
         if (mark === undefined || server.has(key as string)) continue;
-        await tx.put("attempts", key, { ...kept, stored: undefined, unsent: "erased" });
-      }
-    });
-  }
-
-  /** The storage switched off: the server erased its copies, and no mark of them holds. */
-  async clearStored(): Promise<void> {
-    await this.connection.write(["attempts"], async (tx) => {
-      for (const { key, value } of await tx.entries("attempts")) {
-        const { stored, unsent, ...kept } = value as WorkMark;
-        if (stored !== undefined || unsent !== undefined) await tx.put("attempts", key, kept);
+        await tx.put("attempts", key, { ...kept, stored: undefined });
       }
     });
   }

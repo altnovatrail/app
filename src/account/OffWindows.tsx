@@ -1,12 +1,10 @@
-// The windows of a deactivated child's card on "Who is learning?", as the mockup's `who-off-card`
-// and `who-off-own`: over the sky dimmed, the profile's avatar greyed, that it is deactivated, since
-// when and until when. Past the grown-ups' PIN, "Reactivate" sends `ReactivateProfile` under the
-// cover in the window — or, where the parent's no to the consent asked anew paused the profile, "Read
-// and answer" opens that question again —, "Export the profile" opens the export, which comes back to the window, and
-// "Delete the profile" asks a fresh sign-in, then `DeleteProfile`. A teen who agreed themselves
-// opens theirs with no PIN: "Export my profile", "Withdraw my consent", its question as from their
-// profile's menu, and "A grown-up: reactivate or delete", which the gate opens past the PIN. Cancel in a question past the window goes back to
-// it. What failed the window says, and the session hears of it.
+// The window of a deactivated child's card on "Who is learning?", as the mockup's `who-off-card`: over
+// the sky dimmed, past the grown-ups' PIN, the profile's avatar greyed, that it is deactivated, since
+// when and until when. "Reactivate" sends `ReactivateProfile` under the cover in the window — or,
+// where the parent's no to the consent asked anew paused the profile, "Read and answer" opens that
+// question again —, "Export the profile" opens the export, which comes back to the window, and
+// "Delete the profile" asks a fresh sign-in, then `DeleteProfile`. A teen who agreed themselves has
+// the same card. What failed the window says, and the session hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { useEffect, useRef, useState } from "react";
@@ -20,7 +18,6 @@ import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { offDays, reactivateProfile } from "./deactivation.ts";
 import { pausedByNo } from "./renewal.ts";
-import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
 /** The profile's avatar greyed, above the window's question. */
 function Greyed({ profile }: { readonly profile: Profile }) {
@@ -123,66 +120,6 @@ export function OffCard({
           onCancel={onClose}
           waiting={waiting ? "off.reactivating" : undefined}
           said={said}
-        />
-      )}
-    </ExportFirst>
-  );
-}
-
-/** The window of a deactivated teen who agreed themselves, with no PIN: their withdrawal, or a grown-up's. */
-export function OwnOff({
-  profile,
-  onWithdrawn,
-  onFailed,
-  onGrownUp,
-  onClose,
-}: {
-  readonly profile: Profile;
-  /** api deleted the profile by the teen's withdrawal. */
-  readonly onWithdrawn: (profileId: string) => void;
-  readonly onFailed: (failure: Failure) => void;
-  /** "A grown-up: reactivate or delete": the PIN, then the window past it. */
-  readonly onGrownUp: () => void;
-  readonly onClose: () => void;
-}) {
-  const { language, words } = useLanguage();
-  // The question of the withdrawal, with the copy the window has given.
-  const [withdrawing, setWithdrawing] = useState<{ readonly copy: string | undefined }>();
-  const name = profile.pseudonym;
-  const { since } = offDays(profile.deactivation, language);
-  if (withdrawing !== undefined) {
-    return (
-      <WithdrawOwn
-        learner={profile}
-        onWithdrawn={onWithdrawn}
-        onFailed={onFailed}
-        onClose={() => setWithdrawing(undefined)}
-        copy={withdrawing.copy}
-      />
-    );
-  }
-  return (
-    <ExportFirst
-      of={{ what: "profile", profile, own: true }}
-      label={words.text("export.row-mine")}
-      tone="main"
-      onFailed={onFailed}
-    >
-      {(first) => (
-        <AskDialog
-          lead={<Greyed profile={profile} />}
-          title={words.text("off.title", { name })}
-          line={first.line(words.text("off.own-line", { since }))}
-          actions={[
-            first.button,
-            {
-              label: words.text("own.withdraw"),
-              tone: "caution",
-              onPress: () => setWithdrawing({ copy: first.copy }),
-            },
-            { label: words.text("off.grown-up"), tone: "link", onPress: onGrownUp },
-          ]}
-          onCancel={onClose}
         />
       )}
     </ExportFirst>

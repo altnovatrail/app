@@ -18,7 +18,6 @@ import { Offline } from "../boot/Screens.tsx";
 import { ProgressChart } from "../cognitive/ProgressChart.tsx";
 import { LanguagePill } from "../i18n/LanguagePill.tsx";
 import { settledViolations } from "../test/a11y.ts";
-import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 
@@ -41,12 +40,7 @@ describe("forced colours", () => {
     render(
       inLanguage(
         <ApiProvider value={{} as Api}>
-          <ProfilePage
-            device={memoryDevice().device}
-            profile={profile}
-            onSaved={() => {}}
-            onFailed={() => {}}
-          />
+          <ProfilePage profile={profile} onSaved={() => {}} onFailed={() => {}} />
         </ApiProvider>,
       ),
     );

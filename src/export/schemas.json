@@ -132,6 +132,20 @@
           "version": { "type": "integer", "minimum": 1 }
         },
         "required": ["id", "version"]
+      },
+      "consent_answer": {
+        "type": "object",
+        "properties": {
+          "giver": { "enum": ["parent", "learner"] },
+          "consented": { "type": "boolean" },
+          "answered_at": { "$ref": "#/$defs/time" },
+          "texts": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/text_ref", "unevaluatedProperties": false },
+            "maxItems": 1
+          }
+        },
+        "required": ["giver", "consented", "answered_at", "texts"]
       }
     }
   },
@@ -320,6 +334,14 @@
         "unevaluatedProperties": false
       },
       "consent": { "$ref": "common.schema.json#/$defs/consent", "unevaluatedProperties": false },
+      "consent_answers": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/consent_answer",
+          "unevaluatedProperties": false
+        },
+        "minItems": 1
+      },
       "connected_modules": {
         "type": "array",
         "items": { "$ref": "#/$defs/connected_module", "unevaluatedProperties": false }
@@ -353,7 +375,6 @@
         "type": "array",
         "items": { "$ref": "#/$defs/work_info", "unevaluatedProperties": false }
       },
-      "work_storage": { "type": "boolean" },
       "storage_consents": {
         "type": "array",
         "items": { "$ref": "#/$defs/storage_consent", "unevaluatedProperties": false }
@@ -394,7 +415,6 @@
       "evidence",
       "state",
       "works",
-      "work_storage",
       "storage_consents",
       "problem_reports",
       "quota_counters"

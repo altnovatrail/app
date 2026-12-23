@@ -1,9 +1,10 @@
 // The works on the server, in Node: the form of `StoredWork`, the limit of 4 MiB, each answer
-// of `PutWork` and what the device's marks say after it, the order of the sends, a work put once, a
-// put the switch-off overtook, the works the storage sends once on, and an attempt that ends. The picture is a stand-in:
-// the browser's test draws the canvas's own.
+// of `PutWork` and what the device's marks say after it, the order of the sends, a work put once, the
+// works that go once the consent names them, those an earlier build left with marks of its own, and an
+// attempt that ends. The picture is a stand-in: the browser's test draws the canvas's own.
 import {
   AccountService,
+  ConsentScope,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -84,7 +85,10 @@ function sender(put: (request: PutWorkRequest) => void, on = true, drawn: Draw =
           });
           router.service(AccountService, {
             getAccount() {
-              const profile = create(ProfileSchema, { profileId: "p1", workStorage: false });
+              const profile = create(ProfileSchema, {
+                profileId: "p1",
+                consent: { closed: [ConsentScope.STORED_WORKS] },
+              });
               return { account: { accountId: "account-1", profiles: [profile] } };
             },
           });
@@ -96,11 +100,9 @@ function sender(put: (request: PutWorkRequest) => void, on = true, drawn: Draw =
     api,
     profileId: "p1",
     draw: drawn,
-    storageOn: () => storage.on,
-    onProfile: (profile) => changed.push(`${profile.profileId} ${profile.workStorage}`),
+    keeps: () => storage.on,
+    onProfile: (profile) => changed.push(`${profile.profileId} ${profile.consent?.closed}`),
   });
-  // What an earlier test's sender put of p1 is no copy for this one.
-  works.forget();
   return { works, asked, stale, withdrawn, changed, storage };
 }
 
@@ -157,7 +159,7 @@ describe("PutWork", () => {
     expect((await profile.usage()).stored).toBe(false);
   });
 
-  it("sends nothing while the storage is off, nor of an attempt the device keeps nothing of", async () => {
+  it("sends nothing while the consent names no works kept, nor of an attempt the device keeps nothing of", async () => {
     const profile = await profileWithWork();
     const { works, asked, storage } = sender(() => {}, false);
     expect(await works.put(profile, "a1")).toBeUndefined();
@@ -188,17 +190,20 @@ describe("PutWork", () => {
     expect((await profile.usage()).stored).toBe(false);
   });
 
-  it("on the storage off reads the profile again, and lets go of the marks", async () => {
+  it("refused by a consent that names no works, stays here as it is, and the profile is read again", async () => {
     const profile = await profileWithWork();
     expect(await sender(() => {}).works.put(profile, "a1")).toBe("kept");
-    expect((await profile.usage()).stored).toBe(true);
     const { works, changed } = sender(() => {
-      throw refused(Cause.STORAGE_OFF);
+      throw refused(Cause.NOT_IN_CONSENT);
     });
     await profile.appendHistory("a1", { from: 2, events: [stroke(3)] });
-    expect(await works.put(profile, "a1")).toBe("storage-off");
-    expect(changed).toEqual(["p1 false"]);
+    expect(await works.put(profile, "a1")).toBe("not-in-consent");
+    expect(changed).toEqual([`p1 ${ConsentScope.STORED_WORKS}`]);
+    expect((await profile.work("a1"))?.history).toHaveLength(3);
+    expect((await profile.mark("a1"))?.unsent).toBe("refused");
     expect((await profile.usage()).stored).toBe(false);
+    // Once the consent names them, it goes.
+    expect(await sender(() => {}).works.put(profile, "a1")).toBe("kept");
   });
 
   it("goes on as before with an api that has no WorkService, offering no reload", async () => {
@@ -256,55 +261,6 @@ describe("PutWork", () => {
     expect((await profile.usage()).stored).toBe(true);
   });
 
-  it("marks nothing of a PutWork the switch-off overtook", async () => {
-    const profile = await profileWithWork();
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let drawing: () => void = () => {};
-    const drawn = new Promise<void>((resolve) => {
-      drawing = resolve;
-    });
-    const slow: Draw = async () => {
-      drawing();
-      await held;
-      return draw();
-    };
-    const { works, asked } = sender(() => {}, true, slow);
-    const sending = works.put(profile, "a1");
-    await drawn;
-    // The adult switched the storage off: the server erased its copies.
-    works.forget();
-    await profile.clearStored();
-    release();
-    expect(await sending).toBe("storage-off");
-    expect(asked).toHaveLength(1);
-    expect((await profile.usage()).stored).toBe(false);
-  });
-
-  it("sends no other work once api said the storage is off, until the profile says so too", async () => {
-    const profile = await profileWithWork();
-    await profile.beginAttempt({ attemptId: "a2", digest: "d1" });
-    await profile.replaceHistory("a2", [stroke(1)]);
-    let off = true;
-    const { works, asked, storage } = sender(() => {
-      if (off) throw refused(Cause.STORAGE_OFF);
-    });
-    const first = works.put(profile, "a1");
-    const second = works.put(profile, "a2");
-    expect(await first).toBe("storage-off");
-    expect(await second).toBe("storage-off");
-    expect(asked).toHaveLength(1);
-    // The profile read again says off, and later on: the works go again.
-    storage.on = false;
-    expect(await works.put(profile, "a2")).toBeUndefined();
-    storage.on = true;
-    off = false;
-    expect(await works.put(profile, "a2")).toBe("kept");
-    expect(asked).toHaveLength(2);
-  });
-
   it("sends each work as the device holds it once its turn comes", async () => {
     const profile = await profileWithWork();
     await profile.beginAttempt({ attemptId: "a2", digest: "d1" });
@@ -331,52 +287,110 @@ describe("PutWork", () => {
   });
 });
 
-describe("switching the storage on", () => {
-  it("sends every work the profile keeps, with the contexts of its submissions", async () => {
-    const profile = await profileWithWork();
+/** The profile p1 with a1 at three strokes, on api's works in memory. */
+async function served(on = true) {
+  const { device } = memoryDevice();
+  await setAccount(device, "account-1");
+  const profile = await addProfile(device, "p1");
+  if (profile === undefined) throw new Error("no profile database");
+  await profile.beginAttempt({ attemptId: "a1", digest: "d1" });
+  await profile.replaceHistory("a1", [stroke(1), stroke(2), stroke(3)]);
+  const server = new WorksServer();
+  const state = { on };
+  const works = createSender({
+    api: routedApi(server.routes),
+    profileId: "p1",
+    draw,
+    keeps: () => state.on,
+    onProfile: () => {},
+  });
+  return { device, profile, server, works, state };
+}
+
+describe("the works the server lacks", () => {
+  it("go once the consent names them, each with the contexts of its submissions, and none before", async () => {
+    const { profile, server, works, state } = await served(false);
     await profile.beginAttempt({ attemptId: "e1", digest: "d1" });
     await profile.replaceHistory("e1", [stroke(1), stroke(2)]);
     await profile.addSubmission("e1", CONTEXT, 1);
     await profile.addSubmission("e1", CONTEXT, 2);
-    // An attempt ended is off the device: nothing of it goes.
-    await profile.beginAttempt({ attemptId: "e2", digest: "d1" });
-    await profile.replaceHistory("e2", [stroke(1)]);
-    await profile.addSubmission("e2", CONTEXT, 1);
-    await profile.attemptEnded("e2");
     // An attempt just opened, with neither strokes nor submissions, needs no copy.
     await profile.beginAttempt({ attemptId: "x1", digest: "d1" });
-    const { works, asked } = sender(() => {});
-    await works.putAll(profile);
-    expect(asked.map((one) => one.work?.attemptId).sort()).toEqual(["a1", "e1"]);
-    const sentWork = asked.find((one) => one.work?.attemptId === "e1")?.work;
-    expect(sentWork?.submissions.map((one) => one.historyLength)).toEqual([1, 2]);
-    expect(JSON.parse(decoder.decode(sentWork?.submissions[1]?.context as Uint8Array))).toEqual(
-      CONTEXT,
-    );
+    // The storage was off, and the new text is not answered yet.
+    await works.resume(profile);
+    await works.put(profile, "e1");
+    expect(server.asked).toEqual([]);
+    expect(await profile.heldWorks()).toHaveLength(2);
+    // The answer is yes.
+    state.on = true;
+    await works.resume(profile);
+    expect([...server.works.keys()].sort()).toEqual(["a1", "e1"]);
+    expect(server.history("a1")).toHaveLength(3);
+    expect(server.works.get("e1")?.submissions.map((one) => one.historyLength)).toEqual([1, 2]);
     expect((await profile.usage()).stored).toBe(true);
-    // Switched off: the server erased its copies, and no mark holds.
-    await profile.clearStored();
-    expect((await profile.usage()).stored).toBe(false);
+    // All of it is there: nothing goes again.
+    server.asked.length = 0;
+    await works.resume(profile);
+    expect(server.asked).toEqual(["list"]);
+  });
+
+  it("go though the marks an earlier build left say otherwise", async () => {
+    const { profile, server, works } = await served();
+    // Kept there, and marked by a build from before the time of a work: compared, and marked anew.
+    expect(await works.put(profile, "a1")).toBe("kept");
+    await profile.markStored("a1", { history: 3, submissions: 0 });
+    // Marked as kept, though another device had switched the storage off since.
+    await profile.beginAttempt({ attemptId: "g1", digest: "d1" });
+    await profile.replaceHistory("g1", [stroke(1)]);
+    await profile.markStored("g1", { history: 1, submissions: 0, at: "1700000000.000000000" });
+    // Erased there by the learner's or the adult's word, as the build in production wrote it.
+    await profile.beginAttempt({ attemptId: "r1", digest: "d1" });
+    await profile.replaceHistory("r1", [stroke(1), stroke(2)]);
+    await profile.markUnsent("r1", "erased" as never);
+    expect((await profile.mark("r1"))?.unsent).toBeUndefined();
+    await works.resume(profile);
+    expect([...server.works.keys()].sort()).toEqual(["a1", "g1", "r1"]);
+    expect(
+      (
+        await profile.usage(
+          new Map([...server.works.keys()].map((id) => [id, server.at(id) ?? ""])),
+        )
+      ).stored,
+    ).toBe(true);
+  });
+
+  it("of a work over 4 MiB, and of one another device's stands in place of, stay here", async () => {
+    const { profile, server, works } = await served();
+    await profile.markUnsent("a1", "too-large");
+    await profile.beginAttempt({ attemptId: "o1", digest: "d1" });
+    await profile.replaceHistory("o1", [stroke(1)]);
+    server.keep("o1", { history: [stroke(9)] });
+    await profile.markParted("o1");
+    await works.resume(profile);
+    expect(server.asked).toEqual(["list"]);
+    expect(await profile.heldWorks()).toHaveLength(2);
+    // No other's stands there now.
+    server.works.clear();
+    await works.resume(profile);
+    expect([...server.works.keys()]).toEqual(["o1"]);
+  });
+
+  it("stop at the first a consent refuses, and all stay here", async () => {
+    const { profile, server, works } = await served();
+    await profile.beginAttempt({ attemptId: "b1", digest: "d1" });
+    await profile.replaceHistory("b1", [stroke(1)]);
+    server.before = (call) => {
+      if (call === "put") throw refused(Cause.NOT_IN_CONSENT);
+    };
+    await works.resume(profile);
+    expect(server.asked).toEqual(["list", "put"]);
+    expect(await profile.heldWorks()).toHaveLength(2);
   });
 });
 
 describe("an attempt that closes", () => {
   async function closing() {
-    const { device } = memoryDevice();
-    await setAccount(device, "account-1");
-    const profile = await addProfile(device, "p1");
-    if (profile === undefined) throw new Error("no profile database");
-    await profile.beginAttempt({ attemptId: "a1", digest: "d1" });
-    await profile.replaceHistory("a1", [stroke(1), stroke(2), stroke(3)]);
-    const server = new WorksServer();
-    const state = { on: true };
-    const works = createSender({
-      api: routedApi(server.routes),
-      profileId: "p1",
-      draw,
-      storageOn: () => state.on,
-      onProfile: () => {},
-    });
+    const { device, profile, server, works, state } = await served();
     let closed: Promise<unknown> = Promise.resolve();
     const watched = {
       on: works.on,
@@ -402,7 +416,7 @@ describe("an attempt that closes", () => {
     expect(await profile.heldWorks()).toEqual([]);
   });
 
-  it("leaves the device at once with nothing written on it, or with the storage off", async () => {
+  it("leaves the device at once with nothing written on it, or where the consent names no works kept", async () => {
     const { profile, server, over, state } = await closing();
     await profile.beginAttempt({ attemptId: "x1", digest: "d1" });
     expect(await profile.endAttempt("x1")).toBe(false);
@@ -429,7 +443,24 @@ describe("an attempt that closes", () => {
     expect(await profile.heldWorks()).toEqual([]);
   });
 
-  it("leaves the device with no second send where the server has it still, and where it was erased there", async () => {
+  it("stays here where the consent named the works no more by its turn, and goes once it does", async () => {
+    const { profile, server, works, over, state, closed } = await closing();
+    server.before = (call) => {
+      if (call === "put") throw refused(Cause.NOT_IN_CONSENT);
+    };
+    await over();
+    expect(await closed()).toBe("not-in-consent");
+    state.on = false;
+    expect(await works.close(profile, "a1")).toBe("not-in-consent");
+    expect(await profile.heldWorks()).toMatchObject([{ attemptId: "a1", ended: true, history: 3 }]);
+    state.on = true;
+    server.before = () => {};
+    await works.resume(profile);
+    expect(server.history("a1")).toHaveLength(3);
+    expect(await profile.heldWorks()).toEqual([]);
+  });
+
+  it("leaves the device with no second send where the server has it still, and goes again where it has none", async () => {
     const { profile, server, works, over, closed } = await closing();
     expect(await works.put(profile, "a1")).toBe("kept");
     server.asked.length = 0;
@@ -441,35 +472,8 @@ describe("an attempt that closes", () => {
     expect(await other.works.put(other.profile, "a1")).toBe("kept");
     other.server.works.clear();
     await other.over();
-    expect(await other.closed()).toBe("erased");
-    expect(other.server.works.size).toBe(0);
+    expect(await other.closed()).toBe("kept");
+    expect(other.server.history("a1")).toHaveLength(3);
     expect(await other.profile.heldWorks()).toEqual([]);
-  });
-});
-
-describe("a work erased on the server", () => {
-  it("goes there again only once the learner has written more", async () => {
-    const profile = await profileWithWork();
-    const server = new WorksServer();
-    const works = createSender({
-      api: routedApi(server.routes),
-      profileId: "p1",
-      draw,
-      storageOn: () => true,
-      onProfile: () => {},
-    });
-    expect(await works.put(profile, "a1")).toBe("kept");
-    server.works.clear();
-    await profile.markErased("a1");
-    expect(await works.put(profile, "a1")).toBe("erased");
-    await works.resume(profile);
-    expect(server.works.size).toBe(0);
-    await profile.appendHistory("a1", { from: 2, events: [stroke(3)] });
-    expect(await works.put(profile, "a1")).toBe("kept");
-    expect(server.history("a1")).toHaveLength(3);
-    // Erased from another device, this one learns it as the works are listed.
-    server.works.clear();
-    await profile.markListed(new Map());
-    expect(await profile.mark("a1")).toEqual({ stored: undefined, unsent: "erased" });
   });
 });

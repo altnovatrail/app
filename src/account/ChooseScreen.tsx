@@ -25,7 +25,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { siteStorage } from "../storage/browser.ts";
 import { Avatar } from "./Avatar.tsx";
 import { ageShut, childrenFull, waitsForOwn } from "./children.ts";
-import { agreedSelf, profileOff } from "./deactivation.ts";
+import { profileOff } from "./deactivation.ts";
 import { Stars } from "./Stars.tsx";
 
 export interface ChooseScreenProps {
@@ -98,7 +98,7 @@ export function ChooseScreen({
                   : profile.ageCheckDue
                     ? "choose.age-due"
                     : "choose.learner";
-          const pinned = (profile.owner && locked) || shut || (off && !agreedSelf(profile));
+          const pinned = (profile.owner && locked) || shut || off;
           return (
             <li
               key={profile.profileId}

@@ -17,9 +17,7 @@ import type { PackageChecks } from "../packages/checks.ts";
 import type { SignInResult, SignInService } from "../signin/service.ts";
 import type { Device } from "../storage/device.ts";
 import { accountSeen, eraseAccount, eraseDevice, profilesListed } from "../storage/erase.ts";
-import { openProfileDatabase } from "../storage/profile.ts";
 import { eraseDatabases, readRegistry, type SignIn, setSignIn } from "../storage/registry.ts";
-import { profileDatabase } from "../storage/schema.ts";
 import { ageShut } from "./children.ts";
 import { accountOff, profileOff } from "./deactivation.ts";
 import { withSettings } from "./settings.ts";
@@ -66,23 +64,6 @@ export function pseudonymOf(text: string): string | undefined {
   const trimmed = text.trim();
   const length = [...trimmed].length;
   return length >= 1 && length <= 30 ? trimmed : undefined;
-}
-
-/**
- * The marks of the works on the server go from each profile whose storage of works is off, as
- * `GetAccount` names it: switched off on another device or in a closed tab, it erased the copies.
- * A database that does not open keeps its marks until the next start.
- */
-export async function marksFollow(device: Device, profiles: readonly Profile[]): Promise<void> {
-  const registry = await readRegistry(device);
-  for (const profile of profiles) {
-    if (profile.workStorage) continue;
-    const name = profileDatabase(profile.profileId);
-    const entry = registry?.databases.get(name);
-    if (entry === undefined || entry.erase) continue;
-    const kept = await openProfileDatabase(device, name).catch(() => undefined);
-    await kept?.clearStored().catch(() => {});
-  }
 }
 
 /** Whether a learner's profile opens on no learner's screen: shut till its age, or deactivated. */
@@ -239,7 +220,6 @@ export class Session {
         account.accountId,
         account.profiles.map((profile) => profile.profileId),
       );
-      await marksFollow(device, account.profiles).catch(() => {});
     } catch {
       if (run === this.run) this.set({ step: "unreadable" });
       return;

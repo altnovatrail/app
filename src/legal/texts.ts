@@ -51,8 +51,11 @@ export function versionsOf(legal: Legal, id: string): Versions {
   return { current: legal.texts.find((text) => text.id === id), next: nextOf(legal.next, id) };
 }
 
-/** The text `SetWorkStorage` names when it switches the storage of works on. */
-export const STORAGE_TEXT = "storage-consent";
+/**
+ * The text of the consent to keeping the works that was asked on its own before: nothing asks it any
+ * more, and its page stays for those who gave it.
+ */
+const STORAGE_TEXT = "storage-consent";
 
 /** The text of a parent's consent, which the owner's mark is given under. */
 export const PARENT_TEXT = "parent-consent";
@@ -61,17 +64,11 @@ export const PARENT_TEXT = "parent-consent";
 export const TEEN_TEXT = "teen-consent";
 
 /**
- * The texts whose next version the bell tells of to everyone: the account's two and the consent to
- * the storage of works, which every account has. A consent is told to whoever gave it.
+ * The texts that are legal pages of their own: the account's two, the consent to keeping the works
+ * asked before, a parent's consent, which the way of adding a learner opens whole, and a learner's
+ * own, which the step where they agree opens whole.
  */
-const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
-
-/**
- * The texts that are legal pages of their own: those the bell tells of, a parent's consent, which
- * the way of adding a learner opens whole, and a learner's own, which the step where they agree
- * opens whole.
- */
-export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT, TEEN_TEXT] as const;
+export const PAGE_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT, PARENT_TEXT, TEEN_TEXT] as const;
 
 /**
  * The texts written for a learner, a child's and a teen's: a page each, which their own screens open,
@@ -90,14 +87,14 @@ export type PageLegalText = LegalText & { readonly id: PageText };
 
 /**
  * The next versions of the texts the bell tells of: those everyone hears of, in the order of
- * TOLD_TEXTS, and the consent the learner chosen gave, a parent's at the owner's profile or a
+ * ACCOUNT_TEXTS, and the consent the learner chosen gave, a parent's at the owner's profile or a
  * learner's own at theirs.
  */
 export function pageNext(
   next: readonly LegalText[],
   consent?: typeof PARENT_TEXT | typeof TEEN_TEXT,
 ): PageLegalText[] {
-  return [...TOLD_TEXTS, ...(consent === undefined ? [] : [consent])].flatMap((id) =>
+  return [...ACCOUNT_TEXTS, ...(consent === undefined ? [] : [consent])].flatMap((id) =>
     next.filter((text): text is PageLegalText => text.id === id),
   );
 }

@@ -3,10 +3,7 @@
 // failed, found the profile gone or asked the sign-in anew, and the window's ways out.
 import {
   AccountService,
-  ConsentGiver,
-  ConsentNeed,
   type Profile,
-  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -22,7 +19,7 @@ import { routedApi } from "../test/api.ts";
 import { inLanguage } from "../test/language.tsx";
 import { fakeSignIn } from "../test/signin.ts";
 import "../theme/theme.css";
-import { OffCard, OwnOff } from "./OffWindows.tsx";
+import { OffCard } from "./OffWindows.tsx";
 
 afterEach(cleanup);
 
@@ -147,34 +144,5 @@ describe("a deactivated child's card", () => {
     expect(on.onFailed).toHaveBeenCalledOnce();
     await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
     await vi.waitFor(() => expect(on.onDeleted).toHaveBeenCalledWith("c1"));
-  });
-});
-
-describe("a deactivated teen's own window", () => {
-  it("closes by Cancel, and goes back to itself from the question of the withdrawal", async () => {
-    const pebble = create(ProfileSchema, {
-      ...COMET,
-      profileId: "c3",
-      pseudonym: "Pebble",
-      consent: create(ProfileConsentSchema, {
-        giver: ConsentGiver.LEARNER,
-        need: ConsentNeed.NONE,
-      }),
-    });
-    const on = { onWithdrawn: vi.fn(), onFailed: vi.fn(), onGrownUp: vi.fn(), onClose: vi.fn() };
-    render(
-      inLanguage(
-        <ApiProvider value={routedApi(() => {})}>
-          <OwnOff profile={pebble} {...on} />
-        </ApiProvider>,
-      ),
-    );
-    const own = within(
-      await screen.findByRole("alertdialog", { name: "Pebble’s profile is deactivated" }),
-    );
-    await userEvent.click(own.getByRole("button", { name: "A grown-up: reactivate or delete" }));
-    expect(on.onGrownUp).toHaveBeenCalledOnce();
-    await userEvent.click(own.getByRole("button", { name: "Cancel" }));
-    expect(on.onClose).toHaveBeenCalledOnce();
   });
 });

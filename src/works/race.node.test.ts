@@ -69,7 +69,7 @@ class Device {
       api,
       profileId: "p1",
       draw,
-      storageOn: () => true,
+      keeps: () => true,
       onProfile: () => {},
     });
     const over = () => attemptOver(device, "p1", "a1", { held: profile, works });
@@ -188,7 +188,7 @@ describe("one attempt on two devices", () => {
     // The attempt ends on A: its work has no other place, and stays.
     await a.end();
     expect(await a.holds()).toEqual([1, 2]);
-    // The other's erased, A's goes.
+    // None there any more, A's goes.
     server.works.clear();
     await a.works.resume(a.profile);
     expect(idsOf(server.history("a1"))).toEqual([1, 2]);

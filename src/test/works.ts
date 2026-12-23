@@ -1,5 +1,5 @@
 // api's works of one profile, in memory: `PutWork` with the work it takes the place of, as api
-// judges it, each time later than the one before; `ListWorks`, `GetWork` and `DeleteWork`. A test
+// judges it, each time later than the one before; `ListWorks` and `GetWork`. A test
 // holds it as the one server of two devices.
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -29,8 +29,6 @@ export class WorksServer {
   failing: ConnectError | undefined;
   /** Runs before each call is judged: a wait, or what another device does meanwhile. */
   before: (call: string) => Promise<void> | void = () => {};
-  /** The titles of the modules by attempt; an api from before them gives none. */
-  readonly titles = new Map<string, string>();
   private time = 1_800_000_000n;
 
   private async called(call: string) {
@@ -87,7 +85,6 @@ export class WorksServer {
       attemptId: work.attemptId,
       storedAt: work.storedAt,
       sizeBytes: BigInt(size.reduce((sum, bytes) => sum + bytes.length, 0)),
-      moduleTitle: this.titles.get(work.attemptId) ?? "",
     });
   };
 
@@ -128,11 +125,6 @@ export class WorksServer {
         const work = this.works.get(attemptId);
         if (work === undefined) throw refusal(Cause.NOT_FOUND, Code.NotFound);
         return { work };
-      },
-      deleteWork: async ({ attemptId }) => {
-        await this.called("delete");
-        if (!this.works.delete(attemptId)) throw refusal(Cause.NOT_FOUND, Code.NotFound);
-        return {};
       },
     });
   };

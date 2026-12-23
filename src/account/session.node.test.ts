@@ -25,7 +25,7 @@ import { FIREBASE_HEARTBEAT, profileDatabase, SETTINGS } from "../storage/schema
 import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { fakeSignIn } from "../test/signin.ts";
-import { marksFollow, pseudonymOf, READING_MS, Session, type SessionState } from "./session.ts";
+import { pseudonymOf, READING_MS, Session, type SessionState } from "./session.ts";
 
 const PROJECT = { projectId: "example-project", apiKey: "synthetic-web-api-key" };
 
@@ -993,34 +993,5 @@ describe("pseudonymOf", () => {
     expect(thirty.length).toBe(60);
     expect(pseudonymOf(thirty)).toBe(thirty);
     expect(pseudonymOf("🦔".repeat(31))).toBeUndefined();
-  });
-});
-
-describe("marksFollow", () => {
-  it("takes the marks off a profile whose storage the account names off, and no other's", async () => {
-    const device = await deviceOf("account-1", "p1", "p2");
-    const digest = `sha256:${"1".repeat(64)}`;
-    const points = [{ x: 1, y: 1, t: 0, p: 0.5 }];
-    for (const profileId of ["p1", "p2"]) {
-      const kept = await addProfile(device, profileId);
-      await kept?.beginAttempt({ attemptId: "a1", digest });
-      await kept?.replaceHistory("a1", [
-        { kind: "write", t: 1, stroke: { id: 1, kind: "pen", points } },
-      ]);
-      await kept?.markStored("a1", { history: 1, submissions: 0 });
-    }
-    // Switched off on another device: p1's copies are gone; p2's storage is on.
-    await marksFollow(device, [
-      { ...owner("p1"), workStorage: false },
-      { ...owner("p2"), workStorage: true },
-      { ...owner("p3"), workStorage: false },
-    ] as never);
-    expect(
-      (await (await addProfile(device, "p1"))?.readAttempt("a1"))?.attempt.stored,
-    ).toBeUndefined();
-    expect((await (await addProfile(device, "p2"))?.readAttempt("a1"))?.attempt.stored).toEqual({
-      history: 1,
-      submissions: 0,
-    });
   });
 });
