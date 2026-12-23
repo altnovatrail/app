@@ -120,6 +120,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
 import { fakeSpeech } from "../test/speech.ts";
+import { WorksServer } from "../test/works.ts";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
@@ -483,17 +484,19 @@ const SEEDED = await seeded();
 
 function devicePage() {
   return (
-    <ApiProvider value={{} as Api}>
-      <DevicePage
-        device={SEEDED}
-        profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
-        onEraseAll={async () => "failed"}
-        site={{
-          estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
-          persisted: async () => false,
-          persist: async () => false,
-        }}
-      />
+    <ApiProvider value={routedApi(new WorksServer().routes)}>
+      <ApiProvider value={{} as Api}>
+        <DevicePage
+          device={SEEDED}
+          profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
+          onEraseAll={async () => "failed"}
+          site={{
+            estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
+            persisted: async () => false,
+            persist: async () => false,
+          }}
+        />
+      </ApiProvider>
     </ApiProvider>
   );
 }
