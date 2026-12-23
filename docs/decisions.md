@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md). An entry that still has dated amendments, or one marked "Superseded", stays as it is until a task touches it, and that task rewrites it whole, its amendments folded in.
 >
-> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R99.
+> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R100.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -2257,3 +2257,15 @@
 — *Rejected:* the text at each opening — it is passed unread by the third; the text in Help alone — nobody looks for what they do not know of; a tick or a "read to the end" before "Got it" — it proves nothing and holds a child at the door; the version read kept on the server — one more fact about a child; the storage an adult switched on kept in force in silence, or switched off in silence — either decides for the teen; the same consent form as the adult's, with its tick — a teen's press of "Yes" under the gist is as explicit, and one act the less.
 
 — *Consequence:* `src/account/` — `LearnerText.tsx`, `ownText.ts`, `KeepWorks.tsx`, `OwnCard.tsx`, `children.ts`, `WithdrawOwn.tsx`, `AccountGate.tsx` —; `src/app/LearnerMenu.tsx`; `src/works/switched.ts`, `useWorks.ts`; `src/adults/WorkStorage.tsx`, `ProfilePage.tsx`; `src/legal/texts.ts`, `LegalSheet.tsx`; `src/storage/profile.ts`; `src/voice/ReadAloud.tsx`; `src/i18n/en.ts`, `ru.ts`; `src/theme/theme.css`; `mockup/screens.browser.test.tsx`, `mockup/notices.ts`; [architecture.md](architecture.md).
+
+**R99. A legal text asked anew stands at whoever answers it, never at a child: the owner's questions open with their profile or Settings, a learner's own with theirs; until the answer what is new is closed where it stood, with the way to the answer in its place.**
+- **At the owner's profile and Settings**, not at the app's start: a child who opens the tablet first learns on, and the owner's card says "New terms to read". The terms block the owner's screens; a child's consent may wait, once an opening.
+- **No answer is chosen beforehand**, the two look alike, and what a no does stands under them before it is given.
+- **A closed thing stays in its place** and names who opens it: hidden, it would look like a fault, and a refusal of `api` after a photo is taken would cost the child their work. Grown-up mode's field stays open: it is the adult's own request, and `api` decides.
+- **What is closed comes from `api`**, by the scopes of `ProfileConsent.closed`: `app` holds no version's number and no list of its own.
+
+— *Why:* the texts promise to ask before a change applies to a child, and a child can neither answer nor be kept from their lessons for it.
+
+— *Rejected:* the question at the app's start — a child meets it; a page of all the children with one answer — a parent consents for each; a banner over the screens — it is dismissed unread; the new things shown and refused by `api` — the photo is taken for nothing.
+
+— *Consequence:* `src/account/` — `renewal.ts`, `Renew.tsx`, `News.tsx`, `Closed.tsx`, `AccountGate.tsx`, `ChooseScreen.tsx`, `OffWindows.tsx` —; `src/adults/ProfilePage.tsx`, `ProfileOff.tsx`; `src/subjects/MySubjects.tsx`; `src/paper/PaperScreen.tsx`, `SolveTutor.tsx`; `src/solving/TutorPanel.tsx`; `src/legal/texts.ts`; `src/i18n/en.ts`, `ru.ts`; `mockup/screens.browser.test.tsx`; [architecture.md](architecture.md).
