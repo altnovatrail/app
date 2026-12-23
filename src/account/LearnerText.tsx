@@ -18,6 +18,7 @@ import type { Device } from "../storage/device.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { useReadAloud } from "../voice/ReadAloud.tsx";
 import { useVoicing, VoicingProvider } from "../voice/VoicingContext.tsx";
+import { GistFrame } from "./Gist.tsx";
 import { GistLoading, OwnCard } from "./OwnCard.tsx";
 import { atOpening, gistPhrases, noticeOf, sentences } from "./ownText.ts";
 
@@ -69,14 +70,13 @@ export function LearnerText({
                 {aloud.line}
               </p>
             )}
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a frame that scrolls takes the keys that scroll it. */}
-            <section className="nt-gist" aria-label={title} tabIndex={0}>
+            <GistFrame label={title}>
               {sentences(text.summary).map((line) => (
                 <p key={line} lang={text.summaryLanguage === "" ? "en" : text.summaryLanguage}>
                   {line}
                 </p>
               ))}
-            </section>
+            </GistFrame>
             <button type="button" className="nt-link nt-gist-whole" onClick={onWhole}>
               {words.text("add.read-whole")}
             </button>

@@ -215,7 +215,7 @@ describe("the window of an export", () => {
     await screen.findByRole("dialog", { name: "The export has stopped" });
     at.work = undefined;
     await press("Continue");
-    await screen.findByRole("dialog", { name: "The file is ready" });
+    expect(await screen.findByRole("dialog", { name: "The file is ready" })).toBeVisible();
   });
 
   it("begins again while the works change, then gives up, and Try again begins anew", async () => {

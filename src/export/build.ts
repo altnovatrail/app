@@ -92,7 +92,8 @@ const encoder = new TextEncoder();
 /** A time of a contract as the export writes it: RFC 3339 in UTC, to the nanosecond api gave. */
 export function timeOf({ seconds, nanos }: Timestamp): string {
   const whole = new Date(Number(seconds) * 1000).toISOString().slice(0, 19);
-  const fraction = String(nanos).padStart(9, "0").replace(/0+$/, "");
+  let fraction = String(nanos).padStart(9, "0");
+  while (fraction.endsWith("0")) fraction = fraction.slice(0, -1);
   return fraction === "" ? `${whole}Z` : `${whole}.${fraction}Z`;
 }
 

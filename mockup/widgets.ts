@@ -23,7 +23,7 @@ let served: Promise<string> | undefined;
 
 export const widgetsDomain: BrowserCommand<[]> = () => {
   served ??= new Promise((resolve, reject) => {
-    const server = createServer(handler("http://parts.invalid", fromParts));
+    const server = createServer(handler("https://parts.invalid", fromParts));
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       // The run ends without waiting for it.
@@ -46,7 +46,7 @@ async function widgetFrame(ctx: Parameters<BrowserCommand<[]>>[0]) {
 
 /** Waits till the widget has drawn a card with these words: its letter, or its text. */
 export const widgetShown: BrowserCommand<[card: string]> = async (ctx, card) => {
-  const { origin } = new URL((await served) ?? "http://parts.invalid");
+  const { origin } = new URL((await served) ?? "https://parts.invalid");
   const deadline = Date.now() + 20_000;
   while (!ctx.page.frames().some((each) => each.url().startsWith(origin))) {
     if (Date.now() > deadline) throw new Error("no widget came");
