@@ -65,6 +65,20 @@ export async function settledViolations(within = 3000): Promise<string[]> {
   }
 }
 
+/**
+ * The animations of the page that end have ended, a skeleton's running on: a panel drawn as it comes
+ * in, scaled down, is smaller than it stands. WebKit may hold one at its first frame, pending, for
+ * as long as the page is busy.
+ */
+export async function atRest(): Promise<void> {
+  const ending = document
+    .getAnimations()
+    .filter((each) => Number.isFinite(Number(each.effect?.getComputedTiming().endTime)))
+    .filter((each) => each.playState !== "paused");
+  // One taken away on its way rejects: it is over too.
+  await Promise.all(ending.map((each) => each.finished.catch(() => undefined)));
+}
+
 const TARGETS = "button, a[href], input, select, textarea, [role='button'], [tabindex='0']";
 /** The least a target is across and down, CSS px (2.5.5 Target Size (Enhanced)). */
 export const TARGET_PX = 44;

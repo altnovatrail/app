@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { LanguageButtons } from "../i18n/LanguageButtons.tsx";
+import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { LANGUAGES, NAMES } from "../i18n/language.ts";
 import { addProfile } from "../storage/profile.ts";
 import { setAccount, setSignIn } from "../storage/registry.ts";
 import {
@@ -16,6 +17,21 @@ import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { fakeSignIn } from "../test/signin.ts";
 import { Boot, useDeployment, useStorage } from "./Boot.tsx";
+
+/** A button for each language of the device, as the pill and the page Language have. */
+function Choice() {
+  const { language, words, choose } = useLanguage();
+  return (
+    <fieldset>
+      <legend>{words.text("language.title")}</legend>
+      {LANGUAGES.map((tag) => (
+        <button key={tag} type="button" aria-pressed={tag === language} onClick={() => choose(tag)}>
+          {NAMES[tag]}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
 
 /** A sign-in service with nobody signed in, in place of Firebase Auth. */
 const signedOut = () => fakeSignIn();
@@ -365,7 +381,7 @@ describe("Boot and the storage", () => {
           fetcher={async () => json(FILE)}
           signIn={made}
         >
-          <LanguageButtons />
+          <Choice />
           <Stored />
         </Boot>
       </StrictMode>,
@@ -626,7 +642,7 @@ describe("Boot and the device's language", () => {
         device={tabDevice}
         fetcher={async () => json(FILE)}
       >
-        <LanguageButtons />
+        <Choice />
       </Boot>
     );
     render(tab());
@@ -669,7 +685,7 @@ describe("Boot and the device's language", () => {
         device={tabDevice}
         fetcher={async () => json(FILE)}
       >
-        <LanguageButtons />
+        <Choice />
       </Boot>
     );
     render(tab());

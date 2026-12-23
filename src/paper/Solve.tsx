@@ -1581,6 +1581,9 @@ export function Solve({
   const lacking: keyof typeof MISSING | undefined =
     shown?.bound === true ? choosing : written ? undefined : "write";
 
+  // The task solved where an option alone is the answer: Check has nothing to read, and Next leads on.
+  const tapDone = shown?.bound === true && task.solved === true;
+
   // An option tapped is the answer at once: a submission of it alone, as Check's.
   const onOptionTap = (event: OptionTapEvent) => {
     setMissing(undefined);
@@ -2230,23 +2233,26 @@ export function Solve({
             />
           ) : null}
           {acts.hint || !(open || unanswered) ? <RowLine /> : null}
-          {/* Not disabled while nothing is written: a disabled button would drop the focus. */}
-          <button
-            type="button"
-            className={onward === undefined ? "nt-check-button" : "nt-row-button"}
-            aria-disabled={
-              (module === undefined && lacking !== undefined) ||
-              pending ||
-              shut ||
-              task.usedUp === true
-            }
-            {...(lacking === undefined || module !== undefined
-              ? {}
-              : { "aria-describedby": writeId })}
-            onClick={() => check()}
-          >
-            {words.text("task.check")}
-          </button>
+          {/* Not disabled while nothing is written: a disabled button would drop the focus.
+              None once a tap has answered right, where a tap alone is the answer: nothing is left to check. */}
+          {tapDone ? null : (
+            <button
+              type="button"
+              className={onward === undefined ? "nt-check-button" : "nt-row-button"}
+              aria-disabled={
+                (module === undefined && lacking !== undefined) ||
+                pending ||
+                shut ||
+                task.usedUp === true
+              }
+              {...(lacking === undefined || module !== undefined
+                ? {}
+                : { "aria-describedby": writeId })}
+              onClick={() => check()}
+            >
+              {words.text("task.check")}
+            </button>
+          )}
           {/* Its arrow alone, as Ask's icon, where the row does not fit one line with their words. */}
           {rowOnward === undefined ? null : (
             <BarButton

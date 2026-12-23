@@ -107,6 +107,7 @@ import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts"
 import { CatalogScreen } from "../subjects/SubjectsPage.tsx";
 import type { SkillCounts } from "../subjects/states.ts";
 import {
+  atRest,
   axeViolations,
   captionlessOffList,
   overflows,
@@ -2363,6 +2364,8 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
         // takes its width from the element by a ResizeObserver.
         for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
         expect(await settledViolations(), `axe at ${width} px`).toEqual([]);
+        // A panel still coming in is drawn scaled down: its targets are measured where they stand.
+        await atRest();
         expect(smallTargets(), `targets at ${width} px`).toEqual([]);
         // The sheet comes to its place beside the tutor over several frames, more on a busy machine.
         await expect.poll(() => overflows(), { message: `layout at ${width} px` }).toEqual([]);

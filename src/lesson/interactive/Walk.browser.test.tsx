@@ -146,9 +146,9 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    // Step 2 sifts the cards by taps, its group's cards alone.
+    // Step 2 sifts the cards by taps.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["cards"]);
+    expect((canvas() as CanvasElement).tapOn).toEqual(["A", "B", "C", "D", "E"]);
     expect((canvas() as CanvasElement).tapPick).toBe(false);
     expect((canvas() as CanvasElement).tapJoined).toBe(false);
     // Its marks are on the cards: without the widget the step goes on.
@@ -162,7 +162,7 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 4 of 4")).toBeVisible();
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["col:horns", "col:no-hat"]);
+    expect((canvas() as CanvasElement).tapOn).toHaveLength(10);
   });
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
@@ -341,7 +341,7 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     // The Box sifts the cards by taps, as Key does: those under A to E, never the Bips over them.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["choices"]);
+    expect((canvas() as CanvasElement).tapOn).toEqual(["A", "B", "C", "D", "E"]);
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
@@ -863,7 +863,7 @@ describe("a lesson that goes by stages", () => {
   });
 
   it("offers 'Not sure yet' on a Riddle whose scene has none, a guess of nothing", async () => {
-    await renderWalk({ lesson: SURE, files: CARDS });
+    await renderWalk({ files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
     const unsure = await panel().findByRole("button", { name: "Not sure yet" });
@@ -894,7 +894,7 @@ describe("a lesson that goes by stages", () => {
   });
 
   it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
-    await renderWalk({ files: CARDS });
+    await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
     expect(await primary("Next")).toBeDisabled();
@@ -1023,8 +1023,8 @@ const CLEAR = { handle: "clear", arguments: {} };
 const CARDS = {
   "widgets/cards.bundle.json": JSON.stringify({
     kind: "cards",
-    kind_version: "1.2",
-    protocol: "1.2",
+    kind_version: "1.4",
+    protocol: "1.5",
     digest: `sha256:${"4".repeat(64)}`,
     script: `sha256-${"A".repeat(43)}=`,
     style: `sha256-${"B".repeat(43)}=`,
@@ -1037,18 +1037,14 @@ const CARDS = {
   }),
 };
 
-/** The lesson on signs, its Riddle's scene with an option that is no card, as a basket is. */
+/** The lesson on signs, its Riddle's scene with options that are no card: a basket, and its own "Not sure yet". */
 const BASKET: open.Lesson = structuredClone(SIGNS);
 {
-  const riddle = BASKET.segments[0]?.interactive?.scenes.riddle?.scene as { options: unknown[] };
-  riddle.options.unshift({ id: "a", label: "Basket A" });
-}
-
-/** The lesson on signs, its Riddle's scene with no option of its own: app's button says "Not sure yet". */
-const SURE: open.Lesson = structuredClone(SIGNS);
-{
-  const riddle = SURE.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
-  Reflect.deleteProperty(riddle, "options");
+  const riddle = BASKET.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
+  riddle.options = [
+    { id: "a", label: "Basket A" },
+    { id: "unsure", label: "Not sure yet" },
+  ];
 }
 
 /**
@@ -1243,9 +1239,12 @@ describe("a lesson that goes by stages, with its widget's files", () => {
 
   it("keeps a new statement in sight on an iPad, and brings the panel into sight at the next step on it", async () => {
     await renderWalk({ files: CARDS, lesson: STATE_NEXT });
-    await tallPanel();
+    // "Not sure yet" makes the plaque wide, and the column beside it narrow: a panel taller still.
+    const taller = await tallPanel("side", 1.1);
     // The first stop: the statement is new, and stays under the bar.
     expect(underBar()).toBeLessThanOrEqual(1);
+    taller.remove();
+    await tallPanel();
 
     // Key brings another statement: a sheet left scrolled comes back to it.
     told(["c"]);

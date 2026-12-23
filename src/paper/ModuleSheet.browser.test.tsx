@@ -1166,6 +1166,15 @@ it("opens the options at once on a task answered by a tap, and Check asks for on
   expect(submitted[0]?.tappedChoices[0]?.value).toBe("9");
 });
 
+it("has no Check once a tap has answered right, where a tap alone is the answer, and leads on", async () => {
+  await renderSheet({ answersByTap: true });
+  expect(row().getByRole("button", { name: "Check" })).toBeVisible();
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  expect(row().queryByRole("button", { name: "Check" })).toBeNull();
+  expect(row().getByRole("button", { name: "Next task" })).toBeVisible();
+});
+
 it("opens the options of a choice at once for a profile that answers by a tap, api saying nothing of it", async () => {
   const { opened } = await renderSheet({ answersByTap: true });
   expect(opened[0]?.ownKeyProvider).toBe("");

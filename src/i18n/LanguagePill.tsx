@@ -5,9 +5,8 @@
 // would change the screen by itself (WCAG 3.2.2).
 import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
-import { NAMES } from "./LanguageButtons.tsx";
 import { useLanguage } from "./LanguageContext.tsx";
-import { LANGUAGES } from "./language.ts";
+import { LANGUAGES, NAMES } from "./language.ts";
 
 export function LanguagePill() {
   const { language, words, choose } = useLanguage();

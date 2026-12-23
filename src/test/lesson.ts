@@ -138,7 +138,6 @@ export const SIGNS: open.Lesson = {
             scene: {
               signs: SIGN_LIST,
               groups: CARD_GROUPS,
-              options: [{ id: "unsure", label: "Not sure yet" }],
               choose: { from: ["choices"] },
               goal: { like: "bips", among: ["choices"] },
             },
@@ -230,7 +229,7 @@ export const SIGNS: open.Lesson = {
               ],
               leading_question: "What must the creature have? And what must it not have?",
               praise: "Yes: horns — yes, hat — no. Two signs to check on every card.",
-              view: { scene: "key", moves: [] },
+              view: { scene: "key", moves: [], hidden: ["col:horns", "col:no-hat"] },
               marks: {
                 places: [
                   { place: "horns", mark: "mark" },
@@ -238,14 +237,12 @@ export const SIGNS: open.Lesson = {
                 ],
                 wrong: [
                   {
-                    place: "no-hat",
-                    mark: "none",
-                    text: "Horns, yes. And what does the question say about the hat? Mark that too.",
+                    place: "horns",
+                    text: "What must the creature have? Mark that word in the question.",
                   },
                   {
-                    place: "horns",
-                    mark: "none",
-                    text: "What must the creature have? Mark that word in the question.",
+                    place: "no-hat",
+                    text: "Horns, yes. And what does the question say about the hat? Mark that too.",
                   },
                 ],
                 otherwise:
@@ -268,11 +265,11 @@ export const SIGNS: open.Lesson = {
               ],
               leading_question: "Point at each card and ask: horns?",
               praise: "Yes: C and D have no horns. Out they go.",
-              view: { scene: "key", moves: [] },
+              view: { scene: "key", moves: [], hidden: ["col:horns", "col:no-hat"] },
               hint: { handle: "highlight", arguments: { parts: ["A"] } },
               marks: {
                 tap: "cross_out",
-                tap_on: ["cards"],
+                tap_on: ["A", "B", "C", "D", "E"],
                 places: [
                   { place: "horns", mark: "mark" },
                   { place: "no-hat", mark: "mark" },
@@ -298,12 +295,12 @@ export const SIGNS: open.Lesson = {
                   {
                     place: "C",
                     mark: "none",
-                    text: "One more has no horns. Point at each card and ask: horns?",
+                    text: "A creature without horns is still there. Point at each card and ask: horns?",
                   },
                   {
                     place: "D",
                     mark: "none",
-                    text: "One more has no horns. Point at each card and ask: horns?",
+                    text: "A creature without horns is still there. Point at each card and ask: horns?",
                   },
                 ],
                 otherwise: "Look at the question again: horns, and no hat.",
@@ -323,11 +320,11 @@ export const SIGNS: open.Lesson = {
               lines: ["Second sign: no hat. Tap every creature with a hat. Who is left?"],
               leading_question: "Point at each card that is left and ask: a hat?",
               praise: "Only B: horns, and no hat.",
-              view: { scene: "key", moves: [] },
+              view: { scene: "key", moves: [], hidden: ["col:horns", "col:no-hat"] },
               hint: { handle: "highlight", arguments: { parts: ["A"] } },
               marks: {
                 tap: "cross_out",
-                tap_on: ["cards"],
+                tap_on: ["A", "B", "E"],
                 places: [
                   { place: "horns", mark: "mark" },
                   { place: "no-hat", mark: "mark" },
@@ -383,7 +380,18 @@ export const SIGNS: open.Lesson = {
               },
               marks: {
                 tap: "tick",
-                tap_on: ["col:horns", "col:no-hat"],
+                tap_on: [
+                  "cell:A:horns",
+                  "cell:A:no-hat",
+                  "cell:B:horns",
+                  "cell:B:no-hat",
+                  "cell:C:horns",
+                  "cell:C:no-hat",
+                  "cell:D:horns",
+                  "cell:D:no-hat",
+                  "cell:E:horns",
+                  "cell:E:no-hat",
+                ],
                 others: "ignored",
                 places: [
                   { place: "horns", mark: "mark" },
@@ -427,7 +435,7 @@ export const SIGNS: open.Lesson = {
               hint: { handle: "highlight", arguments: { parts: ["A"] } },
               marks: {
                 tap: "loop",
-                tap_on: ["cards"],
+                tap_on: ["A", "B", "C", "D", "E", "F"],
                 places: [
                   { place: "A", mark: "loop" },
                   { place: "B", mark: "loop" },
@@ -548,7 +556,7 @@ export const SIGNS: open.Lesson = {
               hint: { handle: "highlight", arguments: { parts: ["bips"] } },
               marks: {
                 tap: "cross_out",
-                tap_on: ["choices"],
+                tap_on: ["A", "B", "C", "D", "E"],
                 places: [
                   { place: "A", mark: "cross_out" },
                   { place: "B", mark: "cross_out" },
