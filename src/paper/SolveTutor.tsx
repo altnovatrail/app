@@ -2,7 +2,8 @@
 // its head the learner's share of the quota and the switch of voicing; in the conversation, first
 // its line on what comes here, then the verdict of the last Check as a line —
 // the reading while it runs —, the tutor's words of that Check, and the tutor's words marked a
-// hint — the opening question, the rung's, or the rung's put another way —, each with "Report a
+// hint — the opening question, the rung's, or the rung's put another way, under them, from a
+// child's fourth wrong answer, the offer to call a grown-up —, each with "Report a
 // problem" below them for a learner of the category adult, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
@@ -20,7 +21,7 @@
 // has its hint before the first wrong answer — the givens, the techniques, the leading question —,
 // and its words in the module's language.
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
@@ -45,6 +46,7 @@ export function SolveTutor({
   said,
   checkSaid,
   adult,
+  callGrownUp = false,
   wordsWaiting,
   wordsNote,
   explaining,
@@ -90,6 +92,8 @@ export function SolveTutor({
   readonly checkSaid?: Said | undefined;
   /** The learner is of the category adult: "Report a problem" stands below the words. */
   readonly adult: boolean;
+  /** The offer to call a grown-up stands under the words: a child's, from the fourth wrong answer. */
+  readonly callGrownUp?: boolean;
   /** The words of a rung are asked and have not come yet. */
   readonly wordsWaiting: boolean;
   /** What a request of words came to when it gave none, or why platform AI gave none of its own. */
@@ -158,6 +162,18 @@ export function SolveTutor({
           ),
         }
       : {};
+  // The conversation is held at its foot, and with the offer there a small phone would hide the
+  // first words of the hint above it: they are read first, so they are brought back into sight.
+  const offer = useRef<HTMLParagraphElement>(null);
+  const hint = said?.text;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the words that come move the lines.
+  useLayoutEffect(() => {
+    const talk = offer.current?.closest(".nt-talk");
+    const words = talk?.querySelector('.nt-bubble-words[data-rung="true"]');
+    if (!talk || !words) return;
+    const gone = talk.getBoundingClientRect().top - words.getBoundingClientRect().top;
+    if (gone > 0) talk.scrollTop -= gone;
+  }, [callGrownUp, hint]);
   return (
     <TutorPanel
       place={place}
@@ -211,6 +227,12 @@ export function SolveTutor({
             {...(wordsNote === undefined ? {} : { note: wordsNote })}
             {...report(said)}
           />
+          {callGrownUp ? (
+            <p ref={offer} className="nt-call-grown-up">
+              <Icon value="for-adult" />
+              {words.text("task.call-grown-up")}
+            </p>
+          ) : null}
           {turns.map((turn, i) =>
             !turn.line ? null : turn.mode !== undefined ? (
               <VerdictLine

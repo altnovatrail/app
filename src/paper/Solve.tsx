@@ -16,8 +16,9 @@
 // stands beside its Check in the row; it is solved again as any other. The first action that needs
 // api on a task whose attempt has closed — solved, closed by api, or of a page of the history opened
 // again — begins a new attempt of it, its work as it was, and goes on in that; so does one api
-// refuses as closed, once. Ask opens the tutor's panel, and so does Hint; a verdict does not; Ask and the
-// debug button leave the row while the panel is open. While the panel is open the verdict is a line
+// refuses as closed, once. Ask opens the tutor's panel, and so does Hint; a verdict does not, but a
+// child's fourth wrong answer, which opens it with the last rung's words and, from then on, the
+// offer to call a grown-up; Ask and the debug button leave the row while the panel is open. While the panel is open the verdict is a line
 // in it, the hint a bubble there, said by itself while the voicing is on, and on a phone its sheet
 // hides the row and the canvas's bar of tools; while it is closed the verdict is a card above the
 // row, with the panel's buttons. The tutor's words are of AI: the Check's own words on the work
@@ -39,7 +40,8 @@
 // the work as it stands, and the tutor's answer, by AI, stands under it and is said as a hint is;
 // the conversation of each task is the tab's alone, while the screen is open. Behind the grown-ups'
 // PIN, grown-up mode lifts the tutor's limits on the task shown till it is turned off or the task
-// changes: the field's request goes with the strokes the crop of the work shows, and the tutor's
+// changes: the field's request goes with the strokes the crop of the work shows, by numbers of the
+// request that tell neither the order nor the direction of writing (strokes.ts), and the tutor's
 // act — strokes written, strokes taken off — is drawn on the sheet, one action of its history,
 // before its words. "Recognise" on the tracing paper reads the task's
 // crop into its text by AI; the page keeps the reading while it is open, and the paper shows the
@@ -168,6 +170,7 @@ import {
   withTurn,
 } from "./solve.ts";
 import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
+import { numbered } from "./strokes.ts";
 import { widgetProps } from "./widgetProps.ts";
 
 /** The sign of each state in the list of the tasks, and the key of the line under the name. */
@@ -238,6 +241,8 @@ interface RungAsk {
   readonly on?: MarkerWork;
   /** The words after a correct answer of a task of a module, in place of a rung's. */
   readonly correct?: true;
+  /** The words of a child's fourth wrong answer, which opened the panel: the offer goes with them. */
+  readonly calls?: true;
 }
 
 /**
@@ -262,11 +267,14 @@ interface LastWork {
   readonly on?: MarkerWork;
 }
 
-/**
- * The last rung of a ladder: a task from paper's Check may give fewer, which a refusal of "More hint"
- * on its last tells.
- */
+/** The last rung of a ladder where api names none, as a build from before the field does. */
 const LAST_RUNG = 3;
+
+/** The wrong answer from which a child is offered to call a grown-up, and at which the panel opens. */
+const CALL_FROM = 4;
+
+/** A rung of an attempt, as one string to compare. */
+const rungKey = (attemptId: string, rung: number | undefined) => JSON.stringify([attemptId, rung]);
 
 /** The line marker's colour while its pop-over is open: the mockup's darker yellow. */
 const MARKER_OPEN = "#ffe066";
@@ -454,6 +462,9 @@ export function Solve({
   const [explaining, setExplaining] = useState(false);
   // "Explain differently" was asked on the current rung, whatever it gave.
   const [explained, setExplained] = useState(false);
+  // The rung it was asked on, by its attempt: the last rung's words read again after another wrong
+  // answer are the same rung's, and the right to other words on it is spent.
+  const explainedOn = useRef<string | undefined>(undefined);
   // The line marker under the line of the first mistake, of the words of the rung shown, and where
   // it was pressed while its pop-over is open.
   const [marker, setMarker] = useState<LineMarker | undefined>(undefined);
@@ -464,7 +475,8 @@ export function Solve({
   // failure repeats it.
   const [raising, setRaising] = useState(false);
   const raiseKey = useRef<{ readonly of: string; readonly key: string } | undefined>(undefined);
-  // The last rung of the ladder, once a refusal of "More hint" told it was reached.
+  // The last rung of the ladder, as api names it with a rung's words, or a refusal of "More hint"
+  // tells that it was reached.
   const [lastRung, setLastRung] = useState<number | undefined>(undefined);
   // The last submission of the attempt, whose work "More hint" sends again.
   const lastWork = useRef<LastWork | undefined>(undefined);
@@ -700,16 +712,20 @@ export function Solve({
   /**
    * The tutor's words shown: said by the voicing in the open panel, else told to a screen reader;
    * words at a line marker, `marked`, stand in its pop-over, and the screen reader is told to open
-   * it.
+   * it. With `calls` the offer to call a grown-up is said after them.
    */
-  const show = (next: Said, marked = false) => {
+  const show = (next: Said, marked = false, calls = false) => {
     remember(taskId, { learner: false, text: next.text, line: false });
     setSaid((before) =>
       // The words shown again stay the reply they came by, and a report begun on them stays open.
       before?.text === next.text && before.rung === next.rung ? before : next,
     );
     if (marked) setTold(words.text("task.marker-tap"));
-    else if (isOpen.current) auto([{ text: next.text, language: wordsLanguage }]);
+    else if (isOpen.current)
+      auto([
+        { text: next.text, language: wordsLanguage },
+        ...(calls ? [{ text: words.text("task.call-grown-up"), language }] : []),
+      ]);
     else setTold(next.text);
   };
 
@@ -753,12 +769,14 @@ export function Solve({
           const read = outcomeOf(answer.outcome);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
+          if (answer.lastRung > 0) setLastRung(answer.lastRung);
           if (answer.words !== "") {
             const line = answer.repeated ? undefined : markerOf(answer.marks, ask.on);
             if (line !== undefined) setMarker(line);
             show(
               { text: answer.words, reply: TutorReply.RUNG, rung: answer.rung },
               line !== undefined,
+              ask.calls,
             );
           }
           // The fallback text comes with an outcome: beside it stands why, when platform AI is
@@ -769,8 +787,12 @@ export function Solve({
         (reason: unknown) => {
           if (asked !== epoch.current) return;
           const found = parseFailure(reason);
-          // What may not have reached api goes again with its key, by Hint or the panel opened.
-          if (found.kind !== "refused") unasked.current = ask;
+          // The attempt gave its last rung's words before: they stay the learner's to read.
+          const given = found.kind === "refused" && found.cause === Cause.NO_MORE_WORDS;
+          if (given && isOpen.current) return resync(ask.calls);
+          // What may not have reached api goes again with its key, by Hint or the panel opened, and
+          // so do the words given before.
+          if (given || found.kind !== "refused") unasked.current = ask;
           if (found.kind !== "refused" || !QUIET.has(found.cause))
             setWordsNote(failureText(found, words));
         },
@@ -944,7 +966,8 @@ export function Solve({
           if (asked !== epoch.current) return;
           // Before the first wrong answer a task from paper has no techniques: the opening question.
           if (answer.hint.case === "rung") {
-            const { words: text, rung } = answer.hint.value;
+            const { words: text, rung, lastRung: last } = answer.hint.value;
+            if (last > 0) setLastRung(last);
             show({ text, reply: TutorReply.RUNG, rung });
           } else if (module !== undefined) {
             // A module's own hint: its techniques and its leading question, with no AI.
@@ -1118,10 +1141,8 @@ export function Solve({
         );
         const work = await sheet.exportForDrawing(coverOf(sheet.getBoundingClientRect(), controls));
         const context = work.submission;
-        const strokes = sheet
-          .cropStrokes(context)
-          .slice(-MAX_SHEET_STROKES)
-          .map(({ id, points }) => ({ id, points: [...points] }));
+        // Under numbers of the request, with neither the order nor the direction of writing.
+        const { strokes, idsOf } = numbered(sheet.cropStrokes(context).slice(-MAX_SHEET_STROKES));
         const paperWork = await workOf(work, task.instruction);
         stopping.signal.throwIfAborted();
         const answer = await inAttempt((now) => {
@@ -1160,7 +1181,7 @@ export function Solve({
             color,
             width,
           })),
-          erase: [...answer.erase],
+          erase: idsOf(answer.erase),
         };
         const acts = act.strokes.length > 0 || act.erase.length > 0;
         if (read !== undefined) return back(outcomeText(read, words));
@@ -1231,6 +1252,7 @@ export function Solve({
           if (asked !== epoch.current) return;
           // The right to it on this rung is spent, whatever the words.
           setExplained(true);
+          explainedOn.current = rungKey(attemptId, said?.rung);
           if (read !== undefined) setWordsNote(outcomeText(read, words));
           if (answer.words !== "" && read?.cause !== Cause.NO_OTHER_WORDS) {
             const rung = said?.rung ?? Math.min(Math.max(wrongAnswers, 1), 3);
@@ -1245,8 +1267,10 @@ export function Solve({
           if (found.kind !== "refused") return setWordsNote(failureText(found, words));
           explainKey.current = undefined;
           const spent = SPENT.has(found.cause);
-          if (spent) setExplained(true);
-          else setWordsNote(failureText(found, words));
+          if (spent) {
+            setExplained(true);
+            explainedOn.current = rungKey(attemptId, said?.rung);
+          } else setWordsNote(failureText(found, words));
         },
       )
       .finally(() => {
@@ -1312,6 +1336,7 @@ export function Solve({
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           setRaised(answer.rung);
+          if (answer.lastRung > 0) setLastRung(answer.lastRung);
           // A new rung: "Explain differently" is its own once more, with a key of its own.
           setExplained(false);
           explainKey.current = undefined;
@@ -1344,18 +1369,21 @@ export function Solve({
 
   /**
    * The words of the attempt's own rung, which another tab, a lost answer or another answer moved
-   * past the one shown: Hint's request gives them, with no AI.
+   * past the one shown, or which a wrong answer past the last rung left to read again: Hint's
+   * request gives them, with no AI.
    */
-  const resync = () => {
+  const resync = (calls = false) => {
     const asked = epoch.current;
     setExplained(false);
     explainKey.current = undefined;
     void api.attempt.getHint({ profileId, attemptId, ...spoken }).then(
       (answer) => {
         if (asked !== epoch.current || answer.hint.case !== "rung") return;
-        const { words: text, rung: now } = answer.hint.value;
+        const { words: text, rung: now, lastRung: last } = answer.hint.value;
         setRaised(now);
-        show({ text, reply: TutorReply.RUNG, rung: now }, marker !== undefined);
+        if (last > 0) setLastRung(last);
+        setExplained(explainedOn.current === rungKey(attemptId, now));
+        show({ text, reply: TutorReply.RUNG, rung: now }, !calls && marker !== undefined, calls);
       },
       (reason: unknown) => {
         if (asked === epoch.current) setWordsNote(failureText(parseFailure(reason), words));
@@ -1415,7 +1443,9 @@ export function Solve({
     setWordsWaiting(false);
     setExplaining(false);
     setRaising(false);
-    // A new Check brings a new ladder, whose length is learnt again.
+    // On a task from paper each Check gives its rungs anew, other words of each too.
+    if (module === undefined) explainedOn.current = undefined;
+    // A new Check brings a new ladder, whose length comes with its words.
     setRaised(undefined);
     setLastRung(undefined);
     raiseKey.current = undefined;
@@ -1425,6 +1455,8 @@ export function Solve({
     onKeep(taskId, (was) => withoutVerdict(tap === undefined ? was : { ...was, chosen: tap }));
     const option = tap === undefined ? undefined : shown?.options[tap];
     const wrongBefore = task.wrongAnswers ?? 0;
+    // Within the press: the words of the panel this Check may open may be said (WebKit).
+    if (!adult) prime();
     // Other work is another action, with a key of its own: the history, and where the paper lay,
     // as they are at the press, before the work is read.
     const length = sheet.history.length;
@@ -1604,14 +1636,22 @@ export function Solve({
           setRaised(undefined);
           // The words of the rung are asked at once while the panel is open, or under "Show where",
           // whose line marker comes with them; else once the panel opens.
+          // A child's fourth wrong answer opens the panel by itself, with the last rung's words and
+          // the offer to call a grown-up: the words stand there, not at a marker.
+          const calls = !adult && !usedUp && answer.wrongAnswers === CALL_FROM;
+          if (calls) {
+            setOpen(true);
+            setTold((before) => `${before}. ${words.text("task.call-grown-up")}`);
+          }
           const ask: RungAsk = {
             attemptId: now,
             wrongAnswers: answer.wrongAnswers,
             key: idempotencyKey(),
             ...asked,
-            ...(markerWork === undefined ? {} : { on: markerWork }),
+            ...(markerWork === undefined || calls ? {} : { on: markerWork }),
+            ...(calls ? { calls } : {}),
           };
-          if (isOpen.current || showWhere) rungWords(ask);
+          if (calls || isOpen.current || showWhere) rungWords(ask);
           else unasked.current = ask;
         }
         // The answers used up: Next task, which the engine gives, with no words of a rung.
@@ -1767,10 +1807,13 @@ export function Solve({
     (said.reply === TutorReply.RUNG || said.reply === TutorReply.EXPLAINED_DIFFERENTLY)
       ? said.rung
       : undefined;
-  const ladder = Math.max(lastRung ?? LAST_RUNG, rungShown ?? 0);
+  const ladder = lastRung ?? LAST_RUNG;
   const onMore = rungShown !== undefined && rungShown < ladder ? more : undefined;
   const onExplain =
     rungShown !== undefined && !explained && module?.wordless !== true ? explain : undefined;
+  // From the fourth wrong answer a child is offered to call a grown-up, while the task goes on.
+  const callGrownUp =
+    !adult && acts.hint && task.over !== true && (task.wrongAnswers ?? 0) >= CALL_FROM;
   // The canvas's style: the letters of a module's options, and the marker darker while its
   // pop-over is open.
   const style =
@@ -2039,6 +2082,7 @@ export function Solve({
           said={marker === undefined ? said : undefined}
           checkSaid={checkSaid}
           adult={adult}
+          callGrownUp={callGrownUp}
           wordsWaiting={wordsWaiting}
           wordsNote={marker === undefined ? wordsNote : undefined}
           explaining={explaining || raising}
@@ -2095,7 +2139,8 @@ export function Solve({
         <MarkerHint
           at={pressed}
           sheet={element}
-          rung={said.rung}
+          // A rung past a shorter ladder of a later Check has its last one's words.
+          rung={Math.min(said.rung, ladder)}
           of={ladder}
           words={said.text}
           other={said.reply === TutorReply.EXPLAINED_DIFFERENTLY}

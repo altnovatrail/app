@@ -1071,6 +1071,8 @@ export const en = {
   "task.other-words": "In other words ·",
   /** Raises the rung by one with no new wrong answer: the next hint of the ladder. */
   "task.more-hint": "More hint",
+  /** Under the tutor's words from a child's fourth wrong answer on a task: no one is told of it. */
+  "task.call-grown-up": "Call a grown-up — solve this task together.",
   /** "Explain differently" gave the words the learner reads already. */
   "task.no-other-words": "The tutor has no other words for this",
   /** api has no solution to show of the task. */

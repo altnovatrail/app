@@ -92,6 +92,8 @@ const GROUPS: readonly [number, string, string][] = [
   [TEXT, "evolving", "evolving-tint card"],
   [EDGE, "evo-from evo-to", "evolving-tint card"],
   [TEXT, "google-text", "on-fill"],
+  // The offer to call a grown-up under the tutor's words.
+  [TEXT, "call-text", "call"],
   [EDGE, "google-edge", "on-fill"],
 ];
 

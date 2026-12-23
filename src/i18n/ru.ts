@@ -798,6 +798,7 @@ export const ru = {
   "task.marker-hint": "Подсказка наставника, {n} из {of}",
   "task.other-words": "Другими словами ·",
   "task.more-hint": "Ещё подсказка",
+  "task.call-grown-up": "Позови взрослого — решите эту задачу вместе.",
   "task.no-other-words": "Других слов у наставника для этого нет",
   "task.no-showing": "У этой задачи нет решения для показа",
   "task.ladder-not-passed": "Решение можно показать после ещё нескольких ответов",

@@ -184,6 +184,8 @@ interface Setup {
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
   readonly questionsOnly?: true;
+  /** The ladder ends: past its third rung api gives no words, and Hint gives the third's. */
+  readonly ladder?: true;
   /** How the task's answer goes, as api says with the attempt. */
   readonly goes?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
   /** The same of the attempt begun anew on the sheet. */
@@ -368,6 +370,7 @@ async function renderSheet(setup: Setup = {}) {
       async getRungWords(request) {
         rungs.push(request);
         await setup.wordsHeld;
+        if (setup.ladder && (request.wrongAnswers ?? 0) > 3) throw refusalOf(Cause.NO_MORE_WORDS);
         return {
           rung: request.wrongAnswers ?? 1,
           words: "Count the months from January.",
@@ -395,10 +398,16 @@ async function renderSheet(setup: Setup = {}) {
         corrects.push(request);
         return { words: "Well done: December closes the year." };
       },
-      getHint: () => ({
-        hint: { case: "techniques", value: { techniqueIds: ["count-on"] } },
-        leadingQuestion: "Which month is the last one?",
-      }),
+      getHint: () =>
+        setup.ladder
+          ? {
+              hint: { case: "rung", value: { rung: 3, words: "Start from October.", lastRung: 3 } },
+            }
+          : {
+              hint: { case: "techniques", value: { techniqueIds: ["count-on"] } },
+              leadingQuestion: "Which month is the last one?",
+            },
+      explainDifferently: () => ({ words: "Start from October." }),
       askTutor(request) {
         asked.push(request);
         return { words: "Which month comes after November?" };
@@ -1302,6 +1311,42 @@ it("asks the rung's words once the panel opens under Questions only, and the wor
   expect(corrects).toHaveLength(1);
   expect(corrects[0]?.attemptId).toBe("a1");
   expect(corrects[0]?.work).toBeUndefined();
+});
+
+it("holds the first words of a child's last hint in sight on a small phone, the offer under them", async () => {
+  await page.viewport(390, 664);
+  const { rungs, submitted } = await renderSheet({ questionsOnly: true });
+  for (let wrong = 1; wrong <= 4; wrong++) {
+    expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  await expect.poll(() => rungs.length).toBe(1);
+  const said = await panel().findByText("Count the months from January.");
+  const talk = said.closest(".nt-talk")?.getBoundingClientRect() ?? new DOMRect();
+  expect(said.getBoundingClientRect().top).toBeGreaterThanOrEqual(talk.top);
+  expect(panel().getByText("Call a grown-up — solve this task together.")).toBeInTheDocument();
+});
+
+it("shows the last rung's words again at a wrong answer past it, their other words spent", async () => {
+  const { rungs } = await renderSheet({ questionsOnly: true, ladder: true, adult: true });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  for (let wrong = 1; wrong <= 3; wrong++) {
+    tap(0);
+    await expect.poll(() => rungs.length).toBe(wrong);
+    expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  }
+  await userEvent.click(panel().getByRole("button", { name: "Explain differently" }));
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(4);
+  // Refused as given, the words come by Hint's request, on the same rung.
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  await waitFor(() =>
+    expect(panel().queryByRole("button", { name: "Explain differently" })).toBeNull(),
+  );
+  expect(panel().queryByRole("button", { name: "More hint" })).toBeNull();
 });
 
 it("asks the rung's words at once under Show where, and lays the line marker from the strokes' crop on the work", async () => {
