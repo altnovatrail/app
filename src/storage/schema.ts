@@ -48,7 +48,8 @@ export const CACHE_SCHEMA: Schema = {
  * profile is erased: `"mapModules"`, the IDs of the modules the cognitive map's filter shows, and
  * `"bellGoalEnds"`, the keys of the goal's ends the bell has shown, none older than api keeps one,
  * and `"bellGone"`, the keys of the bell's lines the learner removed — a goal's end, none older
- * than api keeps one, and a legal text's next version, "<id>@<version>", its newest alone.
+ * than api keeps one, and a legal text's next version, "<id>@<version>", its newest alone, and
+ * `"noticeRead:<id>"`, the version read last of a text written for the learner.
  */
 export const PROFILE_SCHEMA: Schema = {
   version: 7,

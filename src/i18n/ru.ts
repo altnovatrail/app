@@ -1,7 +1,8 @@
 // The Russian dictionary: every key of the English one and no other, with the same places, and the
 // forms of a number Russian has — `one`, `few`, `many` and `other`. tsc checks all of it, so a pull
 // request without a Russian string fails ci-lint. On the learner's screens no address to the
-// learner, no past tense and no short adjective about them.
+// learner, no past tense and no short adjective about them; a child's Help, a learner's own text and
+// the question of keeping their works speak to a learner under 18 and say «ты».
 import type { en } from "./en.ts";
 import { type Holds, plural, type SamePlaces, type Translation } from "./types.ts";
 
@@ -106,10 +107,13 @@ export const ru = {
   "legal.storage-consent": "Согласие на хранение работ на сервере",
   "legal.parent-consent": "Согласие родителя",
   "legal.teen-consent": "Согласие подростка",
+  "legal.child-notice": "Для тебя",
+  "legal.teen-notice": "Для тебя",
   "legal.accessibility": "Доступность",
   "legal.notices": "Лицензии и уведомления о сторонних программах",
   "legal.operator": "Кто ведёт эту копию приложения",
   "legal.version": "Версия {version}, в силе с {date}",
+  "legal.version-own": "Версия {version}",
   "legal.none": "У этой копии приложения нет действующей версии этого текста",
   "legal.next-coming": "Версия {version} этого текста применяется с {date}",
   "legal.next-read": "Прочитать версию {version}",
@@ -346,6 +350,36 @@ export const ru = {
   "own.withdrawing": "Отзываем согласие…",
   "own.confirm-lede":
     "{name} · до сих пор согласие давал родитель. В этом возрасте в стране «{country}» решение за учеником: прочитать, что NovaTrail хранит и зачем, и согласиться или отозвать согласие",
+  "notice.title": "Для тебя",
+  "notice.lede": "{name}, вот что NovaTrail делает с твоей работой.",
+  "notice.ok": "Понятно",
+  "notice.again": "Найти это снова можно в твоём меню, в любое время.",
+  "notice.row": "Что мы о тебе храним",
+  "keep.switch": "Хранить работы на сервере",
+  "keep.title": "Хранить твои работы на нашем сервере?",
+  "keep.menu-lede": "{name}, решать тебе. Учёба от ответа не изменится.",
+  "keep.confirm-lede":
+    "{name}, раньше это включил взрослый. Теперь решаешь ты. Учёба от ответа не изменится.",
+  "keep.menu-no":
+    "Нет: работы остаются только на твоём устройстве, как сейчас. Браузер может стереть их сам.",
+  "keep.confirm-no": "Нет: копии на нашем сервере стираются. То, что на этом устройстве, остаётся.",
+  "keep.yes-line":
+    "Да: копия каждой работы есть и на нашем сервере, чтобы она не пропала вместе с устройством.",
+  "keep.gist": "Суть согласия на хранение работ",
+  "keep.no": "Нет, не хранить",
+  "keep.yes": "Да, хранить",
+  "keep.export-first": "Сначала выгрузить мой профиль",
+  "keep.after":
+    "Если ответишь «нет», мы не спросим снова год. Включить и выключить можно в твоём меню в любое время.",
+  "keep.on": "Включаем хранение…",
+  "keep.off": "Выключаем хранение…",
+  "keep.signal-title": "Мы больше не храним твои работы",
+  "keep.signal-lede":
+    "{name}, раньше взрослый включил хранение твоих работ на нашем сервере. Этот браузер просит сайты обходиться без лишнего, и мы считаем это твоим «нет».",
+  "keep.signal-no":
+    "После «Хорошо» копии на нашем сервере стираются. То, что на этом устройстве, остаётся, и учёба та же.",
+  "keep.signal-ok": "Хорошо",
+  "keep.signal-after": "Включить хранение можно в твоём меню в любое время.",
   "learner.switch": "Сменить ученика",
   "learner.menu": "Меню профиля",
   "learner.menu-button": "{pseudonym}, меню профиля",
@@ -428,6 +462,8 @@ export const ru = {
   "bell.next-until": "До тех пор действует версия {version}.",
   "bell.next-storage":
     "Профиль хранит работы на сервере: если вы не согласны, выключите это в настройках до этого дня.",
+  "bell.next-storage-own":
+    "Твои работы хранятся на сервере: если новая версия не подходит, выключи хранение в своём меню до этого дня.",
   "bell.goal-reached": "Достигнута",
   "bell.goal-nothing-left": "Снята: не осталось занятий",
   "bell.goal-month": "Снята: прошёл месяц",
@@ -1404,6 +1440,12 @@ export const ru = {
   "storage.keep": "Хранить работы на сервере",
   "storage.off-hint":
     "Хранение выключается сразу, а копии работ этого профиля на сервере стираются. Работы на этом устройстве остаются",
+  "storage.learner-decides": "Хранение работ решает {name}",
+  "storage.learner-on": "Копии работ есть и на сервере: согласие дал сам профиль {name}.",
+  "storage.learner-off": "Выключено: работы профиля {name} — только на устройстве.",
+  "storage.learner-asked": "Включено взрослым, пока не решит {name}.",
+  "storage.learner-note":
+    "С возраста цифрового согласия своей страны ученик решает это сам, в своём меню, без PIN-кода.",
   "storage.consent": "Согласие на хранение работ на сервере",
   "storage.what":
     "В работе может оказаться личное, в том числе о здоровье и о семье. Её никто не читает",

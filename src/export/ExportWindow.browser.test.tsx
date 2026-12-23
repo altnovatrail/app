@@ -328,7 +328,7 @@ describe("the ways into it", () => {
     expect(await button("Export first")).toBeTruthy();
   });
 
-  it("a teen's own, by their own request, before the withdrawal; none to one whose parent agreed", async () => {
+  it("a teen's own, by their own request, before the withdrawal, one whose parent agreed too", async () => {
     const withdrawing = { onWithdrawn: () => {}, onFailed: () => {}, onClose: () => {} };
     shown(
       <OwnOff
@@ -352,7 +352,7 @@ describe("the ways into it", () => {
     cleanup();
     shown(<WithdrawOwn learner={COMET} {...withdrawing} />);
     await screen.findByRole("alertdialog", { name: "Withdraw your consent, Comet?" });
-    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(await button("Export first")).toBeTruthy();
   });
 
   it("a deactivated account's screen: the account's, and each teen's own", async () => {

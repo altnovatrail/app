@@ -21,7 +21,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
-import { ageShut, waitsForOwn } from "../account/children.ts";
+import { ageShut, learnerDecides, waitsForOwn } from "../account/children.ts";
 import { countryNames } from "../account/countries.ts";
 import { pseudonymOf } from "../account/session.ts";
 import { changes, formOf, type ProfileForm } from "../account/settings.ts";
@@ -41,7 +41,7 @@ import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
 import { UnsavedDialog } from "./UnsavedDialog.tsx";
-import { WorkStorage } from "./WorkStorage.tsx";
+import { LearnerStorage, WorkStorage } from "./WorkStorage.tsx";
 
 /** What the adult changed on the page and has not saved: the pseudonym as typed. */
 type Edits = Partial<Omit<ProfileForm, "pseudonym">> & { readonly pseudonym?: string };
@@ -329,7 +329,11 @@ export function ProfilePage({
           </p>
         )}
       </form>
-      <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
+      {learnerDecides(profile) ? (
+        <LearnerStorage profile={profile} />
+      ) : (
+        <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
+      )}
       <QuotaSection profile={profile} />
       <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
       {profile.owner ? null : (

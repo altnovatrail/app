@@ -47,6 +47,8 @@ import { LearnerProvider } from "../account/AccountGate.tsx";
 import { AddLearner, newFlow } from "../account/AddLearner.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../account/InviteScreen.tsx";
+import { type KeepFrom, KeepWorks } from "../account/KeepWorks.tsx";
+import { LearnerText } from "../account/LearnerText.tsx";
 import { OwnConsent } from "../account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../account/PinSheet.tsx";
@@ -1014,6 +1016,39 @@ function ownConsent() {
   );
 }
 
+/** What a learner is told and asked of their own data: api with the consent to keeping works. */
+function keeping(from: KeepFrom) {
+  return (
+    <ApiProvider
+      value={routedApi((router) =>
+        router.service(LegalService, {
+          getLegalTexts: () => ({
+            texts: [
+              {
+                id: "storage-consent",
+                version: 2,
+                inForceSince: "2026-12-17",
+                body: "# Keeping works\n",
+                summary: "You agree that NovaTrail keeps the works of this profile.",
+                summaryLanguage: "en",
+              },
+            ],
+          }),
+        }),
+      )}
+    >
+      <KeepWorks
+        learner={pebble(ConsentNeed.NONE)}
+        from={from}
+        onSwitched={() => {}}
+        onFailed={() => {}}
+        onLeave={() => {}}
+        onWhole={() => {}}
+      />
+    </ApiProvider>
+  );
+}
+
 /** The gist read, in place of its skeleton. */
 async function gistShown() {
   await vi.waitFor(() => {
@@ -1166,6 +1201,25 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ["adding a learner: the name", () => adding("name")],
   ["adding a learner: the owner's mark", () => adding("consent"), () => gistShown()],
   ["a teen's own consent", () => ownConsent(), () => gistShown()],
+  [
+    "a learner's own text as their profile opens",
+    () => (
+      <LearnerText
+        learner={pebble(ConsentNeed.NONE)}
+        text={create(LegalTextSchema, {
+          id: "teen-notice",
+          version: 2,
+          inForceSince: "2026-12-17",
+          summary: "NovaTrail keeps what you did. You can take it with you.",
+          summaryLanguage: "en",
+        })}
+        onWhole={() => {}}
+        onRead={() => {}}
+      />
+    ),
+  ],
+  ["a teen's question of keeping their works", () => keeping("confirm"), () => gistShown()],
+  ["a teen's works no longer kept, by the browser's signal", () => keeping("signal")],
   [
     "a teen's question before withdrawing their own consent",
     () => (

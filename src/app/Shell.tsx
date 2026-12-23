@@ -10,6 +10,7 @@ import { GoalEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb
 import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
+import { keepsOwn } from "../account/children.ts";
 import { useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { GoalMark } from "../cognitive/GoalBar.tsx";
@@ -165,6 +166,7 @@ function BellWindow({
   texts,
   goals,
   storing,
+  ownStoring,
   close,
   onSeen,
   remove,
@@ -173,7 +175,10 @@ function BellWindow({
 }: {
   readonly texts: readonly BellText[];
   readonly goals: readonly GoalEndGroup[];
+  /** A profile whose storage an adult decides on keeps its works on the server. */
   readonly storing: boolean;
+  /** The learner chosen keeps theirs, by their own word. */
+  readonly ownStoring: boolean;
   readonly close: () => void;
   readonly onSeen: () => void;
   readonly remove: (keys: readonly string[]) => void;
@@ -247,7 +252,8 @@ function BellWindow({
                       ? null
                       : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
                   </span>
-                  {storing ? <span>{words.text("bell.next-storage")}</span> : null}
+                  {ownStoring ? <span>{words.text("bell.next-storage-own")}</span> : null}
+                  {storing && !ownStoring ? <span>{words.text("bell.next-storage")}</span> : null}
                   <button
                     type="button"
                     className="nt-bell-read"
@@ -368,7 +374,7 @@ function BellWindow({
  * The notifications, a bell of spec's closed list of icon buttons, inside the app alone: under
  * "Documents" the next version of each legal text that is a page, with the day it applies from, the
  * version in force till then and the way to its page, and, while a profile of the account keeps its
- * works on the server, that this can be turned off in Settings before then; under "Goals" a line for
+ * works on the server, that this can be turned off in Settings before then, or in their own menu by a learner who decides themselves; under "Goals" a line for
  * each goal of the profile by its latest end, with its day in the device's time zone and the way to
  * the cognitive map's Skills, the newest first. A red dot, and the button's description, while a
  * line holds what this device has not shown — a text's in `localStorage`, the device's, a goal's
@@ -456,6 +462,7 @@ export function Bell() {
             texts={texts}
             goals={goals}
             storing={chosen?.storing === true}
+            ownStoring={chosen !== undefined && keepsOwn(chosen.learner)}
             close={close}
             onSeen={see}
             remove={kept.remove}

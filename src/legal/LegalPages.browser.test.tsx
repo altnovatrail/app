@@ -421,14 +421,17 @@ describe("the legal pages", () => {
     expect(document.querySelectorAll("a")).toHaveLength(0);
   });
 
-  it("go to their list from a page this build does not know, a notice to a learner among them", async () => {
-    window.location.hash = "#/legal/teen-notice";
-    const { show } = renderPages(legal("teen-notice"));
+  it("go to their list from a page this build does not know, and hold a page of a learner's own text, which the list does not name", async () => {
+    window.location.hash = "#/legal/no-such-page";
+    const { show } = renderPages(legal("no-such-page"));
     await vi.waitFor(() => expect(window.location.hash).toBe("#/legal"));
     show(legal());
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy and legal information" }),
     ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "For a teen" })).toBeNull();
+    show(legal("teen-notice"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("For you");
   });
 });
 

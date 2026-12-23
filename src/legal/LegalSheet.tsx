@@ -9,15 +9,17 @@
 // stands in the page's body, not in the screen, whose own colours, as the sky's, are not its.
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { gistPhrases, sentences } from "../account/ownText.ts";
 import type { RequestState } from "../api/ApiContext.tsx";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import { LEGAL, type Route } from "../app/router.ts";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { ReadAloud } from "../voice/ReadAloud.tsx";
 import { legalPage, nextPage, useVersions } from "./LegalPages.tsx";
 import { LegalLoading } from "./LegalText.tsx";
-import { dayText, type PageText, type Versions } from "./texts.ts";
+import { dayText, NOTICE_TEXTS, type PageText, type Versions } from "./texts.ts";
 
 export interface LegalSheetProps {
   readonly id: PageText;
@@ -82,6 +84,9 @@ export function LegalSheet({ id, versions, onClose, onPage }: LegalSheetProps) {
   );
 
   const title = words.text(`legal.${id}`);
+  // A learner's own text is read aloud here too, a sentence a line; a grown-up's is not.
+  const own = (NOTICE_TEXTS as readonly string[]).includes(id);
+  const aloud = own && versions.status === "done" ? versions.value.current : undefined;
   let chip: ReactNode = null;
   let shown: ReactNode;
   if (versions.status === "loading") {
@@ -94,10 +99,12 @@ export function LegalSheet({ id, versions, onClose, onPage }: LegalSheetProps) {
     if (current !== undefined) {
       chip = (
         <p className="nt-version-chip">
-          {words.text("legal.version", {
-            version: String(current.version),
-            date: dayText(language, current.inForceSince),
-          })}
+          {own
+            ? words.text("legal.version-own", { version: String(current.version) })
+            : words.text("legal.version", {
+                version: String(current.version),
+                date: dayText(language, current.inForceSince),
+              })}
         </p>
       );
     }
@@ -111,9 +118,14 @@ export function LegalSheet({ id, versions, onClose, onPage }: LegalSheetProps) {
               {words.text("legal.gist")}
             </p>
             <section className="nt-legal-gist" aria-labelledby={caption}>
-              <p lang={current.summaryLanguage === "" ? "en" : current.summaryLanguage}>
-                {current.summary}
-              </p>
+              {(own ? sentences(current.summary) : [current.summary]).map((line) => (
+                <p
+                  key={line}
+                  lang={current.summaryLanguage === "" ? "en" : current.summaryLanguage}
+                >
+                  {line}
+                </p>
+              ))}
             </section>
           </>
         )}
@@ -176,6 +188,9 @@ export function LegalSheet({ id, versions, onClose, onPage }: LegalSheetProps) {
             <h2>{title}</h2>
             {chip}
           </div>
+          {aloud === undefined ? null : (
+            <ReadAloud phrases={gistPhrases(aloud)} language={gistPhrases(aloud)[0]?.language} />
+          )}
           <IconButton value="close" className="nt-sheet-close" onClick={onClose} />
         </div>
         {shown}

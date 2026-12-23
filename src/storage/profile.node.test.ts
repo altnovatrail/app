@@ -100,6 +100,18 @@ describe("the profile's database", () => {
     expect(await profile.mapModules()).toBeNull();
   });
 
+  it("keeps the version read last of each text written for the learner", async () => {
+    const { device, profile } = await setUp();
+    expect(await profile.noticeRead("child-notice")).toBeUndefined();
+    expect(await profile.readNotice("child-notice", 1)).toBe("saved");
+    expect(await profile.readNotice("child-notice", 2)).toBe("saved");
+    expect(await profile.noticeRead("child-notice")).toBe(2);
+    expect(await profile.noticeRead("teen-notice")).toBeUndefined();
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "noticeRead:teen-notice", "1"));
+    expect(await profile.noticeRead("teen-notice")).toBeUndefined();
+  });
+
   it("keeps the goal's ends the bell has shown, dropping those older than api keeps", async () => {
     const { device, profile, state } = await setUp();
     const at = (days: number) => new Date(state.time - days * DAY).toISOString();

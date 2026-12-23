@@ -3,20 +3,25 @@
 // the skill map, the avatar alone on a phone, and at the end of a lesson's and a task's bar; behind
 // it, as a pop-over, who is learning now and "Switch learner"; "Settings", the section for adults,
 // where each profile's hints are set — on a child's profile behind the grown-ups' PIN, which opens in
-// the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's
-// `later-switch` and `later-grownups`, and on an account with none yet is set past a fresh sign-in,
-// where Settings opens —; "Help", open to every learner outside the PIN, a child's
-// own under 18, in the menu's place too, each with a way back; for a learner who gave the profile's
-// consent themselves, "Export my profile", and "Withdraw my consent" in red, with no PIN, whose question stands over the
-// screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
-// the switch on it.
+// the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's `later-switch`
+// and `later-grownups`, and on an account with none yet is set past a fresh sign-in, where Settings
+// opens —; "Help", open to every learner outside the PIN, a child's own under 18, in the menu's place
+// too, each with a way back; "What we keep about you", the learner's own text of a profile under 18,
+// in a sheet that reads it aloud; for a learner who gave the profile's consent themselves, the switch
+// of keeping their works on the server — on, it asks on a screen of its own, off, it goes at once —,
+// "Export my profile", and "Withdraw my consent" in red, with no PIN, whose question stands over the
+// screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so
+// that an adult who hands the tablet over finds the switch on it.
 import { type Ref, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
-import { ownGiven } from "../account/children.ts";
+import { ownGiven, switchOwnStorage } from "../account/children.ts";
+import { noticeOf } from "../account/ownText.ts";
 import { keyOfPad, PinPad } from "../account/PinPad.tsx";
 import { usePinCheck } from "../account/PinSheet.tsx";
 import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
+import { useApi } from "../api/ApiContext.tsx";
+import { failureText } from "../api/words.ts";
 import { ExportWindow } from "../export/ExportWindow.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
@@ -75,6 +80,64 @@ export function MenuRow({
         </span>
       ) : null}
     </button>
+  );
+}
+
+/**
+ * The learner's own switch of keeping their works on the server: on, it closes the menu and asks, on a
+ * screen of its own; off, it goes at once under the cover, the menu open, and says what failed.
+ */
+function KeepRow({
+  chosen,
+  onAsk,
+}: {
+  readonly chosen: NonNullable<ReturnType<typeof useLearner>>;
+  readonly onAsk: () => void;
+}) {
+  const api = useApi();
+  const { words } = useLanguage();
+  const [waiting, setWaiting] = useState(false);
+  const [said, setSaid] = useState<string | undefined>(undefined);
+  const { learner, onSaved, onFailed, followStorage } = chosen;
+  const on = learner.workStorage;
+  const press = async () => {
+    if (waiting) return;
+    if (!on) return onAsk();
+    setSaid(undefined);
+    setWaiting(true);
+    const result = await switchOwnStorage(api, learner.profileId, undefined);
+    setWaiting(false);
+    if (result.kind === "given") {
+      onSaved(result.profile);
+      followStorage?.(result.profile);
+    } else if (result.kind === "failed") {
+      setSaid(failureText(result.failure, words));
+      onFailed(result.failure);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-disabled={waiting || undefined}
+        className="nt-menu-row"
+        onClick={() => void press()}
+      >
+        <span className="nt-menu-icon">
+          <Icon value="keep-works" />
+        </span>
+        <span className="nt-menu-label">{words.text("keep.switch")}</span>
+        <span className="nt-menu-switch" />
+      </button>
+      {said === undefined ? null : (
+        <p role="alert" className="nt-error nt-menu-said">
+          {said}
+        </p>
+      )}
+      {waiting ? <OpeningWindow words="keep.off" /> : null}
+    </>
   );
 }
 
@@ -166,6 +229,7 @@ function MenuBody({
     if (chosen.openSettings === undefined) navigate(ADULTS);
     else chosen.openSettings();
   };
+  const notice = noticeOf(learner);
   if (view !== "rows") {
     return (
       <>
@@ -236,8 +300,28 @@ function MenuBody({
         opens
         onPress={() => show("help")}
       />
+      {notice === undefined ? null : (
+        <MenuRow
+          icon="own-text"
+          text={words.text("notice.row")}
+          onPress={() => {
+            close();
+            onSheet(notice);
+          }}
+        />
+      )}
       {ownGiven(learner) ? (
         <>
+          <hr />
+          {chosen.askKeeping === undefined ? null : (
+            <KeepRow
+              chosen={chosen}
+              onAsk={() => {
+                close();
+                chosen.askKeeping?.();
+              }}
+            />
+          )}
           <MenuRow
             icon="export"
             text={words.text("export.row-mine")}

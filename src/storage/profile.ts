@@ -327,6 +327,8 @@ const GOAL_ENDS_KEPT_MS = 31 * 24 * 60 * 60 * 1000;
  * text's next version as "<id>@<version>".
  */
 const BELL_GONE = "bellGone";
+/** The version read last of each text written for the learner, under `CHOICES`: "noticeRead:<id>". */
+const NOTICE_READ = "noticeRead:";
 
 /** The strings of a record kept as a list; a record not read, none. */
 function strings(kept: unknown): string[] {
@@ -761,6 +763,20 @@ export class Profile {
     return this.save([CHOICES], async (tx) => {
       if (modules === null) await tx.delete(CHOICES, MAP_MODULES);
       else await tx.put(CHOICES, MAP_MODULES, [...modules]);
+      return "saved";
+    });
+  }
+
+  /** The version of a text written for the learner that was read last on this device; none before the first. */
+  async noticeRead(id: string): Promise<number | undefined> {
+    const kept = await this.connection.read([CHOICES], (tx) => tx.get(CHOICES, NOTICE_READ + id));
+    return typeof kept === "number" ? kept : undefined;
+  }
+
+  /** Keeps the version of a text written for the learner as read on this device. */
+  readNotice(id: string, version: number): Promise<Saved> {
+    return this.save([CHOICES], async (tx) => {
+      await tx.put(CHOICES, NOTICE_READ + id, version);
       return "saved";
     });
   }

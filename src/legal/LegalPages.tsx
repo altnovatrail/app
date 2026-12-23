@@ -356,8 +356,7 @@ export function NoticesPage() {
 }
 
 /**
- * The legal pages by the hash: a page this build does not know — a notice to a learner among them,
- * which is no page of its own — goes to their list in place of itself.
+ * The legal pages by the hash: a page this build does not know goes to their list in place of itself.
  */
 export function LegalPages({ route, back }: { readonly route: Route; readonly back: Route }) {
   const page = route.parts.join("/");

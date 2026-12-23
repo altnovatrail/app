@@ -6,7 +6,9 @@
 
 import {
   AccountService,
+  ConsentGiver,
   type Profile,
+  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
@@ -261,6 +263,18 @@ describe("the frame of Home", () => {
     await userEvent.click(again);
     expect(await screen.findByText("Privacy Policy: version 3")).toBeVisible();
     expect(again).not.toHaveClass("nt-bell-new");
+    expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
+    cleanup();
+    // A learner who decides themselves has the switch in their own menu.
+    const plain = learnerWith();
+    const own = create(ProfileSchema, {
+      ...plain.learner,
+      consent: create(ProfileConsentSchema, { giver: ConsentGiver.LEARNER }),
+      workStorage: true,
+    });
+    renderBar({ ...plain, learner: own, storing: true }, legalApi([next]));
+    await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+    expect(await screen.findByText(/switch that off in your menu before that day/)).toBeVisible();
     expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
     window.localStorage.removeItem("novatrail.bell.seen");
   });

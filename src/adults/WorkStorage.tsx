@@ -8,7 +8,7 @@
 // as the invite code does. Switching it off goes at once, with no question. Switched on, it
 // sends by `PutWork` every work the profile keeps on this device, and switched off, it lets go of
 // the marks of what the server kept, which the server has erased.
-import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { ConsentGiver, type Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -23,10 +23,10 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LegalText, NextLegalText } from "../legal/LegalText.tsx";
 import { readLegal, STORAGE_TEXT, type Versions, versionsOf } from "../legal/texts.ts";
 import type { Device } from "../storage/device.ts";
-import { openProfile } from "../storage/profile.ts";
 import { drawPicture } from "../works/picture.ts";
-import { createSender, type Draw } from "../works/stored.ts";
-import { Group } from "./rows.tsx";
+import type { Draw } from "../works/stored.ts";
+import { createFollower } from "../works/switched.ts";
+import { Group, InfoRow } from "./rows.tsx";
 
 /** No text: before the first read, and after a failure. */
 const NO_TEXT: Versions = { current: undefined, next: undefined };
@@ -196,35 +196,13 @@ export function WorkStorage({
 }) {
   const api = useApi();
   const { words } = useLanguage();
-  // The profile as the tab knows it last: switched on by this page before its prop has come again.
-  const latest = useRef(profile);
-  latest.current = profile;
   const { profileId } = profile;
-  const sender = useMemo(
-    () =>
-      createSender({
-        api,
-        profileId,
-        draw,
-        storageOn: () => latest.current.workStorage,
-        onProfile: onSaved,
-      }),
-    [api, profileId, draw, onSaved],
-  );
   /** The works this device keeps of the profile: sent, once the storage is on; unmarked, once off. */
-  const followed = useCallback(
-    async (changed: Profile) => {
-      latest.current = changed;
-      // The server keeps no copy of a work now, whatever an earlier mark or put said: once on, each
-      // goes again.
-      sender.forget();
-      const kept = await openProfile(device, profileId).catch(() => undefined);
-      if (kept === undefined) return;
-      await kept.clearStored().catch(() => {});
-      if (changed.workStorage) await sender.putAll(kept);
-    },
-    [device, profileId, sender],
+  const { follow: followed, heard } = useMemo(
+    () => createFollower({ api, device, profileId, draw, onProfile: onSaved }),
+    [api, device, profileId, draw, onSaved],
   );
+  useEffect(() => heard(profile), [heard, profile]);
   const id = useId();
   const toggle = useRef<HTMLInputElement>(null);
   const [consenting, setConsenting] = useState(false);
@@ -327,6 +305,30 @@ export function WorkStorage({
           />
         </div>
       ) : null}
+    </Group>
+  );
+}
+
+/**
+ * The storage of the works at the profile of a learner who consents themselves: theirs to decide, in
+ * their own menu — api refuses an adult there —, so the page says who decides and how it stands.
+ */
+export function LearnerStorage({ profile }: { readonly profile: Profile }) {
+  const { words } = useLanguage();
+  const name = profile.pseudonym;
+  let sub = words.text("storage.learner-off", { name });
+  if (profile.workStorage) {
+    const own = profile.workStorageGiver === ConsentGiver.LEARNER;
+    sub = words.text(own ? "storage.learner-on" : "storage.learner-asked", { name });
+  }
+  return (
+    <Group title={words.text("storage.title")} note={<p>{words.text("storage.learner-note")}</p>}>
+      <InfoRow
+        icon="set-account"
+        tile="grey"
+        label={words.text("storage.learner-decides", { name })}
+        sub={sub}
+      />
     </Group>
   );
 }

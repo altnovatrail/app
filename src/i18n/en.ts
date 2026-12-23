@@ -188,12 +188,16 @@ export const en = {
   "legal.storage-consent": "Consent to keeping works on the server",
   "legal.parent-consent": "A parent’s consent",
   "legal.teen-consent": "A teen’s consent",
+  "legal.child-notice": "For you",
+  "legal.teen-notice": "For you",
   "legal.accessibility": "Accessibility",
   "legal.notices": "Licenses and third-party notices",
   /** The page of the section Who we are of the privacy policy in force, and its button. */
   "legal.operator": "Who runs this copy of the app",
   /** Below a legal text's heading: the number of its version and the day it came into force. */
   "legal.version": "Version {version}, in force since {date}",
+  /** On the sheet of a learner's own text, whose page alone says since when. */
+  "legal.version-own": "Version {version}",
   /** api gives no version of the text in force: none was approved, or this copy has none. */
   "legal.none": "This copy of the app has no version of this text in force",
   /** On a text's page: its next version, which does not apply yet. */
@@ -488,6 +492,47 @@ export const en = {
   /** A teen whose parent's consent stands, asked for their own. */
   "own.confirm-lede":
     "{name}, until now a parent’s consent stood for you. At your age in {country}, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
+  /**
+   * A learner's own text — what NovaTrail does with their work —, as their profile first opens on the
+   * device and at each new version: its heading, the line with their made-up name, the button that
+   * opens the profile and the line that it stays in their menu; and its row there.
+   */
+  "notice.title": "For you",
+  "notice.lede": "{name}, this is what NovaTrail does with your work.",
+  "notice.ok": "Got it",
+  "notice.again": "You can find it again in your menu, any time.",
+  "notice.row": "What we keep about you",
+  /**
+   * Keeping their works on the server, asked of a learner who decides about their own data: from the
+   * switch of their menu, or, once they confirmed a parent's consent, of what a grown-up had switched
+   * on. Learning is the same either way, which the screen says; no comes first.
+   */
+  "keep.switch": "Keep my works on the server",
+  "keep.title": "Keep your works on our server?",
+  "keep.menu-lede": "{name}, this is up to you. Learning is the same either way.",
+  "keep.confirm-lede":
+    "{name}, a grown-up switched this on before. Now you decide. Learning is the same either way.",
+  "keep.menu-no":
+    "No: your works stay on your device alone, as now. The browser may erase them by itself.",
+  "keep.confirm-no": "No: the copies on our server are erased. What is on this device stays.",
+  "keep.yes-line":
+    "Yes: a copy of each work is on our server too, so that it isn’t lost with the device.",
+  "keep.gist": "The gist of the consent to keeping works",
+  "keep.no": "No, don’t keep them",
+  "keep.yes": "Yes, keep them",
+  "keep.export-first": "Export my profile first",
+  "keep.after":
+    "After a no we don’t ask again for a year. You can switch it on or off in your menu any time.",
+  "keep.on": "Switching on…",
+  "keep.off": "Switching off…",
+  /** The browser says its user declines what is not needed: it is the no, and nothing is asked. */
+  "keep.signal-title": "We stop keeping your works",
+  "keep.signal-lede":
+    "{name}, a grown-up had switched on keeping your works on our server. This browser tells sites to leave out what isn’t needed, so we take that as your no.",
+  "keep.signal-no":
+    "Press OK, and the copies on our server are erased. What is on this device stays, and learning is the same.",
+  "keep.signal-ok": "OK",
+  "keep.signal-after": "You can switch it on yourself in your menu any time.",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */
@@ -609,6 +654,9 @@ export const en = {
   "bell.next-until": "Until then, version {version} is in force.",
   "bell.next-storage":
     "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
+  /** The same to a learner who decides on their works themselves: the switch is in their own menu. */
+  "bell.next-storage-own":
+    "Your works are kept on the server: if you don't agree, switch that off in your menu before that day.",
   /** How a goal of the profile ended, under its area's title, and an earlier end of it. */
   "bell.goal-reached": "Reached",
   "bell.goal-nothing-left": "Removed: nothing is left to do",
@@ -1804,6 +1852,13 @@ export const en = {
   "storage.keep": "Keep works on the server",
   "storage.off-hint":
     "It stops at once, and the copies of this profile's works on the server are erased. The works on this device stay",
+  /** In place of the switch, at the profile of a learner who decides about their own data. */
+  "storage.learner-decides": "{name} decides about keeping works",
+  "storage.learner-on": "Kept on the server as well, by {name}’s own consent.",
+  "storage.learner-off": "Off: {name}’s works are only on the device.",
+  "storage.learner-asked": "On since a grown-up switched it on, until {name} decides.",
+  "storage.learner-note":
+    "From the age of digital consent in their country, a learner decides this in their own menu, with no PIN.",
   /** The heading of the consent, above the text storage-consent. */
   "storage.consent": "Consent to keeping works on the server",
   /** What spec has the switch say: a work may tell of health and family; nobody reads it. */

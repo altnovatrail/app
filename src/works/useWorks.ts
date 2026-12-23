@@ -5,6 +5,7 @@
 // nothing is sent.
 import { useMemo, useRef } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
+import { asksStorage } from "../account/children.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import { drawPicture } from "./picture.ts";
 import { createSender, type Draw, type Sender } from "./stored.ts";
@@ -22,7 +23,8 @@ export function useWorks(profileId: string, draw: Draw = drawPicture): Sender {
         draw,
         storageOn: () => {
           const learner = latest.current?.learner;
-          return learner?.profileId === profileId && learner.workStorage;
+          // What an adult switched on goes no further before the learner, who decides now, answers.
+          return learner?.profileId === profileId && learner.workStorage && !asksStorage(learner);
         },
         onProfile: (profile) => latest.current?.onSaved(profile),
       }),

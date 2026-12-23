@@ -29,6 +29,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import {
   LegalService,
+  type LegalText,
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
@@ -56,6 +57,8 @@ import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx
 import { AgeAgain, ageFlow } from "../src/account/AgeAgain.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
+import { type KeepFrom, KeepWorks } from "../src/account/KeepWorks.tsx";
+import { LearnerText } from "../src/account/LearnerText.tsx";
 import { NewPin } from "../src/account/NewPin.tsx";
 import { OffCard, OwnOff } from "../src/account/OffWindows.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
@@ -131,6 +134,7 @@ import {
   FRESH_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
+import { LEARNER_GISTS } from "./notices.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
@@ -2792,12 +2796,13 @@ const MENU: readonly Region[] = [
   ),
 ];
 
-/** Pebble's Home, once they gave their own consent, Settings behind the PIN. */
-function teenHome() {
+/** Pebble's Home, once they gave their own consent, Settings behind the PIN; their works kept or not. */
+function teenHome(workStorage = false) {
   return framed("home", <OwnHome />, LEGAL_API, {
     ...SAM,
-    learner: pebble(ConsentNeed.NONE),
+    learner: { ...pebble(ConsentNeed.NONE), workStorage },
     settingsLocked: true,
+    askKeeping: () => {},
   });
 }
 
@@ -2866,15 +2871,30 @@ function childMenu(name: string, rows: readonly string[]): Region[] {
   ];
 }
 
+/** A child's menu, their own text among its rows. */
+const CHILD_MENU = childMenu("Comet", [
+  "Switch learner",
+  "Settings, behind the PIN",
+  "Help",
+  "What we keep about you",
+  "Sign out",
+]);
+
 /** A teen's menu, once they agreed: Export my profile and Withdraw my consent before Sign out. */
 const TEEN_MENU = childMenu("Pebble", [
   "Switch learner",
   "Settings, behind the PIN",
   "Help",
+  "What we keep about you",
   "Export my profile",
   "Withdraw my consent",
   "Sign out",
-]);
+]).concat({
+  name: "the switch of keeping the works",
+  mockup: { role: "switch", name: "Keep my works on the server" },
+  app: { role: "switch", name: "Keep my works on the server" },
+  differs: { what: ["background"], by: SHEET_SEES_THROUGH },
+});
 
 /** The words of a child's Help a region is found by, in each language of the mockup's states. */
 const HELP_WORDS = {
@@ -6971,7 +6991,11 @@ const AGE_AGAIN: readonly Compared[] = [
       await screen.findByText(TEEN_GIST);
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
     },
-    regions: [askWindow("Withdraw your consent, Pebble?")],
+    regions: [
+      askWindow("Withdraw your consent, Pebble?"),
+      askButton("its Withdraw", 1, "danger"),
+      askButton("its Export first", 2, "link"),
+    ],
   },
 ];
 
@@ -7022,13 +7046,13 @@ const OWN_CONSENT: readonly Compared[] = [
   },
   {
     state: "teen-consent-menu",
-    draw: teenHome,
+    draw: () => teenHome(),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
     regions: TEEN_MENU,
   },
   {
     state: "teen-consent-withdraw",
-    draw: teenHome,
+    draw: () => teenHome(),
     settle: async () => {
       await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
@@ -7059,6 +7083,290 @@ const OWN_CONSENT: readonly Compared[] = [
       ],
     }),
   ),
+];
+
+/** The version in force of a text written for a learner, or of the consent to keeping works. */
+function learnersText(id: keyof typeof LEARNER_GISTS, language: Language): LegalText {
+  return create(LegalTextSchema, {
+    id,
+    version: 2,
+    inForceSince: "2026-12-17",
+    body: "# A text\n",
+    summary: LEARNER_GISTS[id][language],
+    summaryLanguage: language,
+  });
+}
+
+/** api with the texts written for a learner and the consent to keeping works, in one language. */
+function learnersTexts(language: Language) {
+  return routedApi((router) =>
+    router.service(LegalService, {
+      getLegalTexts: () => ({
+        texts: (["child-notice", "teen-notice", "storage-consent"] as const).map((id) =>
+          learnersText(id, language),
+        ),
+      }),
+    }),
+  );
+}
+
+/** A learner's own text as their profile opens for the first time. */
+function ownText(learner: Profile, id: "child-notice" | "teen-notice", language: Language = "en") {
+  return () =>
+    inLanguage(
+      <SpeechProvider value={VOICED}>
+        <LearnerText
+          learner={learner}
+          text={learnersText(id, language)}
+          onWhole={() => {}}
+          onRead={() => {}}
+        />
+      </SpeechProvider>,
+      language,
+    );
+}
+
+/** The question of keeping Pebble's works, from their menu, after their consent or by the signal. */
+function keeping(from: KeepFrom, language: Language = "en") {
+  return () =>
+    inLanguage(
+      <ApiProvider value={learnersTexts(language)}>
+        <KeepWorks
+          learner={pebble(ConsentNeed.NONE)}
+          from={from}
+          onSwitched={() => {}}
+          onFailed={() => {}}
+          onLeave={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+      language,
+    );
+}
+
+/** A button on the dark card, by the same words on both sides. */
+const cardButton = (name: string): Region => ({
+  name,
+  mockup: { role: "button", name },
+  app: { role: "button", name },
+});
+
+/** The way to the whole text: in Russian app has the words of its other screens. */
+const wholeText = (language: Language): Region =>
+  language === "en"
+    ? cardButton("Read the whole text")
+    : {
+        name: "the whole text",
+        mockup: { role: "button", name: "Прочитать весь текст" },
+        app: { role: "button", name: "Прочесть текст целиком" },
+        followsText: "centre",
+      };
+
+/** The card of a learner's own text or of a question to them: its avatar, heading and first line. */
+function learnerCard(title: string): Region[] {
+  return [
+    {
+      name: "the card",
+      mockup: { css: ".ph-owncol" },
+      app: { css: ".nt-profiles-top ~ .nt-column" },
+    },
+    {
+      name: "the avatar",
+      mockup: { css: ".ph-owncol > span" },
+      app: { css: ".nt-avatar-profile" },
+    },
+    addHeading(title),
+    {
+      name: "the line under the heading",
+      mockup: { css: ".ph-owncol > h1 + p" },
+      app: { css: "p.nt-lead" },
+      followsText: "centre",
+    },
+    {
+      name: "the last line",
+      mockup: { css: ".ph-owncol > p:last-child" },
+      app: { css: ":is(.nt-own-text, .nt-keep) > p.nt-hint:last-of-type" },
+      followsText: "centre",
+    },
+  ];
+}
+
+/** A learner's own text on its card. */
+const ownTextRegions = (title: string, read: string, whole: Language, ok: string): Region[] => [
+  ...learnerCard(title),
+  cardButton(read),
+  {
+    name: "the frame of the text",
+    mockup: { css: ".ph-noticebox" },
+    app: { css: ".nt-own-text > .nt-gist" },
+  },
+  {
+    name: "its first sentence",
+    mockup: { css: ".ph-noticebox p:first-of-type" },
+    app: { css: ".nt-own-text > .nt-gist > p:first-of-type" },
+  },
+  wholeText(whole),
+  cardButton(ok),
+];
+
+/** The question of keeping the works on its card; with the export first where an adult had it on. */
+function keepRegions(language: Language, first: boolean): Region[] {
+  const ru = language === "ru";
+  return [
+    ...learnerCard(ru ? "Хранить твои работы на нашем сервере?" : "Keep your works on our server?"),
+    {
+      name: "what a no does",
+      mockup: { css: ".ph-keepcol > p:nth-of-type(2)" },
+      app: { css: ".nt-keep > p.nt-keep-line:nth-of-type(1)" },
+    },
+    {
+      name: "what a yes does",
+      mockup: { css: ".ph-keepcol > p:nth-of-type(3)" },
+      app: { css: ".nt-keep > p.nt-keep-line:nth-of-type(2)" },
+    },
+    {
+      name: "the gist",
+      mockup: { css: ".ph-keepgist" },
+      app: { css: ".nt-keep > .nt-gist" },
+    },
+    wholeText(language),
+    cardButton(ru ? "Нет, не хранить" : "No, don’t keep them"),
+    cardButton(ru ? "Да, хранить" : "Yes, keep them"),
+    ...(first
+      ? [
+          cardButton(ru ? "Сначала выгрузить мой профиль" : "Export my profile first"),
+          cardButton(ru ? "Не сейчас" : "Not now"),
+        ]
+      : []),
+  ];
+}
+
+/** Why the card of the longest question is taller in app on a phone. */
+const CARD_SCROLLS = "the mockup's card ends at the screen's foot and scrolls, app's page scrolls";
+
+const keepShown = () => waitFor(() => expect(document.querySelector(".nt-gist > p")).toBeTruthy());
+
+/** A learner's own text, and the question of keeping their works that they answer themselves. */
+const LEARNERS_WORD: readonly Compared[] = [
+  {
+    state: "notice-child",
+    draw: ownText(COMET_CHILD, "child-notice"),
+    regions: ownTextRegions("For you", "Read aloud", "en", "Got it"),
+  },
+  {
+    state: "notice-child-ru",
+    draw: ownText(COMET_CHILD, "child-notice", "ru"),
+    regions: ownTextRegions("Для тебя", "Озвучить", "ru", "Понятно"),
+  },
+  {
+    state: "notice-child-menu",
+    draw: childHome,
+    settle: childMenuOpen,
+    regions: CHILD_MENU,
+  },
+  {
+    state: "notice-child-again",
+    draw: () => (
+      <SpeechProvider value={VOICED}>
+        {framed("home", <OwnHome />, learnersTexts("en"), {
+          ...SAM,
+          learner: COMET_CHILD,
+          settingsLocked: true,
+        })}
+      </SpeechProvider>
+    ),
+    settle: async () => {
+      await childMenuOpen();
+      await userEvent.click(screen.getByRole("button", { name: "What we keep about you" }));
+      await screen.findByRole("button", { name: "Read aloud" });
+    },
+    regions: [
+      ...textSheet("For you").map((region) =>
+        region.name === "the close"
+          ? { ...region, mockup: { css: ".ph-legal .ib:last-of-type" } }
+          : region,
+      ),
+      {
+        name: "the speaker",
+        mockup: { css: ".ph-legal .ib:first-of-type" },
+        app: { role: "button", name: "Read aloud" },
+        differs: { what: ["font-size", "font-weight"], by: ICON_ALONE },
+      },
+    ],
+  },
+  {
+    state: "notice-teen",
+    draw: ownText(
+      create(ProfileSchema, { ...pebble(ConsentNeed.NONE), ageCategory: "from_13_to_consent" }),
+      "teen-notice",
+    ),
+    regions: ownTextRegions("For you", "Read aloud", "en", "Got it"),
+  },
+  {
+    state: "teen-keep",
+    draw: keeping("menu"),
+    settle: keepShown,
+    regions: keepRegions("en", false),
+  },
+  {
+    state: "teen-keep-ru",
+    draw: keeping("menu", "ru"),
+    settle: keepShown,
+    regions: keepRegions("ru", false),
+  },
+  {
+    state: "teen-keep-on",
+    draw: () => teenHome(true),
+    settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
+    regions: TEEN_MENU,
+  },
+  {
+    state: "teen-confirm-keep",
+    draw: keeping("confirm"),
+    settle: keepShown,
+    regions: keepRegions("en", true),
+  },
+  {
+    state: "teen-confirm-keep-ru",
+    draw: keeping("confirm", "ru"),
+    settle: keepShown,
+    regions: keepRegions("ru", true).map((region) =>
+      region.name === "the card"
+        ? { ...region, differs: { what: ["height"], by: CARD_SCROLLS } }
+        : region,
+    ),
+  },
+  {
+    state: "teen-keep-signal",
+    draw: keeping("signal"),
+    regions: [
+      ...learnerCard("We stop keeping your works"),
+      cardButton("OK"),
+      cardButton("Export my profile first"),
+      cardButton("Not now"),
+    ],
+  },
+  {
+    state: "settings-teen-works",
+    draw: settings([], [...KIDS.slice(0, 2), pebble(ConsentNeed.NONE)]),
+    settle: () => openProfileRow("Pebble"),
+    regions: [
+      {
+        name: "who decides about the works",
+        mockup: { text: "Pebble decides about keeping works" },
+        app: { text: "Pebble decides about keeping works" },
+        followsText: "start",
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+      {
+        name: "how they stand",
+        mockup: { text: "Off: Pebble’s works are only on the device." },
+        app: { text: "Off: Pebble’s works are only on the device." },
+        followsText: "start",
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+    ],
+  },
 ];
 
 const OWN_KEY: readonly Compared[] = [
@@ -8519,6 +8827,7 @@ const SCREENS: readonly Compared[] = [
   ...DEACTIVATION,
   ...EXPORT,
   ...OWN_CONSENT,
+  ...LEARNERS_WORD,
   ...AGE_AGAIN,
   ...OWN_KEY,
   ...DEVICES.map(
@@ -8631,7 +8940,7 @@ const SCREENS: readonly Compared[] = [
     state: "later-switch",
     draw: childHome,
     settle: childMenuOpen,
-    regions: childMenu("Comet", ["Switch learner", "Settings, behind the PIN", "Help", "Sign out"]),
+    regions: CHILD_MENU,
   },
   {
     state: "later-help",

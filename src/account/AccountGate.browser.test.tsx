@@ -26,6 +26,7 @@ import {
   HintMode,
   ListOwnKeyProvidersResponseSchema,
   OwnKeyCheck,
+  type Profile,
   ProfileSchema,
   ReactivateAccountResponseSchema,
   ReactivateProfileRequestSchema,
@@ -1660,6 +1661,133 @@ describe("the children's profiles", () => {
     await screen.findByRole("button", { name: "Add a learner" });
     expect(screen.queryByRole("button", { name: "Pebble" })).toBeNull();
     await vi.waitFor(() => expect(heard).toContainEqual(deletedMessage("c3")));
+  });
+
+  it("asks a teen who has just agreed whether to keep what a parent had switched on, then opens the home, and asks again from the menu", async () => {
+    const service = fakeSignIn("uid-1");
+    type Teen = Exclude<MessageInitShape<typeof ProfileSchema>, Profile>;
+    let pebble: Teen = {
+      profileId: "c3",
+      pseudonym: "Pebble",
+      avatar: "star",
+      ageCategory: "from_consent_to_18",
+      country: "US",
+      consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN },
+      workStorage: true,
+      workStorageGiver: ConsentGiver.PARENT,
+    };
+    const sent: { enabled: boolean; version: number | undefined }[] = [];
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [{ ...OWNER, country: "US" }, pebble],
+            },
+          }),
+        getLegalTexts: () =>
+          message(GetLegalTextsResponseSchema, {
+            texts: ["teen-consent", "storage-consent", "teen-notice"].map((id) => ({
+              id,
+              version: 1,
+              inForceSince: "2026-12-01",
+              body: `# ${id}\n\nThe whole of ${id}.\n`,
+              summary: `The gist of ${id}.`,
+              summaryLanguage: "en",
+            })),
+          }),
+        giveOwnConsent: () => {
+          pebble = { ...pebble, consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE } };
+          return message(GiveOwnConsentResponseSchema, { profile: pebble });
+        },
+        setWorkStorage: (body) => {
+          const request = fromBinary(SetWorkStorageRequestSchema, body);
+          sent.push({ enabled: request.enabled, version: request.text?.version });
+          pebble = {
+            ...pebble,
+            workStorage: request.enabled,
+            workStorageGiver: request.enabled ? ConsentGiver.LEARNER : ConsentGiver.UNSPECIFIED,
+          };
+          return message(SetWorkStorageResponseSchema, { profile: pebble });
+        },
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Pebble" }));
+    await screen.findByText("The gist of teen-consent.");
+    await userEvent.click(screen.getByRole("button", { name: "I agree" }));
+    // In place of the home: the storage, which now waits for Pebble's own word.
+    await screen.findByRole("heading", { level: 1, name: "Keep your works on our server?" });
+    await screen.findByText("The gist of storage-consent.");
+    await userEvent.click(screen.getByRole("button", { name: "Read the whole text" }));
+    expect(await screen.findByText("The whole of storage-consent.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByText("The gist of storage-consent.");
+    await userEvent.click(screen.getByRole("button", { name: "Yes, keep them" }));
+    // The home, with no text of theirs before it: the consent they have just read says the same.
+    const keep = "Keep my works on the server";
+    await screen.findByRole("button", { name: "Pebble, profile menu" });
+    expect(screen.queryByRole("heading", { name: "For you" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
+    expect(screen.getByRole("switch", { name: keep })).toBeChecked();
+    await userEvent.click(screen.getByRole("switch", { name: keep }));
+    await vi.waitFor(() => expect(screen.getByRole("switch", { name: keep })).not.toBeChecked());
+    await userEvent.click(screen.getByRole("switch", { name: keep }));
+    // A no from the menu leaves it off, a yes switches it on.
+    await userEvent.click(await screen.findByRole("button", { name: "No, don’t keep them" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pebble, profile menu" }));
+    await userEvent.click(screen.getByRole("switch", { name: keep }));
+    await screen.findByText("The gist of storage-consent.");
+    await userEvent.click(screen.getByRole("button", { name: "Yes, keep them" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pebble, profile menu" }));
+    expect(screen.getByRole("switch", { name: keep })).toBeChecked();
+    expect(sent).toEqual([
+      { enabled: true, version: 1 },
+      { enabled: false, version: undefined },
+      { enabled: true, version: 1 },
+    ]);
+  });
+
+  it("opens a child's profile on their own text, whose whole page closes back onto it", async () => {
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet: true,
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+        getLegalTexts: () =>
+          message(GetLegalTextsResponseSchema, {
+            texts: [
+              {
+                id: "child-notice",
+                version: 1,
+                inForceSince: "2026-12-01",
+                body: "# For you\n\nThe whole of it.\n",
+                summary: "NovaTrail keeps your work.",
+                summaryLanguage: "en",
+              },
+            ],
+          }),
+      },
+      fakeSignIn("uid-1"),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await screen.findByText("NovaTrail keeps your work.");
+    expect(screen.queryByRole("button", { name: "Comet, profile menu" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Read the whole text" }));
+    expect(await screen.findByText("The whole of it.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Got it" }));
+    expect(await screen.findByRole("button", { name: "Comet, profile menu" })).toBeVisible();
   });
 
   it("lets no teen agree while no version of teen-consent is in force", async () => {

@@ -69,12 +69,21 @@ const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
 /**
  * The texts that are legal pages of their own: those the bell tells of, a parent's consent, which
  * the way of adding a learner opens whole, and a learner's own, which the step where they agree
- * opens whole. The notices to a learner have none.
+ * opens whole.
  */
 export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT, TEEN_TEXT] as const;
 
-/** The ID of a text that is a legal page. */
-export type PageText = (typeof PAGE_TEXTS)[number];
+/**
+ * The texts written for a learner, a child's and a teen's: a page each, which their own screens open,
+ * and not in the list of the legal pages, which is the grown-ups'.
+ */
+export const NOTICE_TEXTS = ["child-notice", "teen-notice"] as const;
+
+/** The ID of a text written for a learner. */
+export type NoticeText = (typeof NOTICE_TEXTS)[number];
+
+/** The ID of a text that has a page. */
+export type PageText = (typeof PAGE_TEXTS)[number] | NoticeText;
 
 /** A text that is a legal page, by its ID. */
 export type PageLegalText = LegalText & { readonly id: PageText };
@@ -86,7 +95,7 @@ export function pageNext(next: readonly LegalText[]): PageLegalText[] {
 
 /** Whether a part of the hash names a text that is a legal page. */
 export function isPageText(id: string): id is PageText {
-  return (PAGE_TEXTS as readonly string[]).includes(id);
+  return ([...PAGE_TEXTS, ...NOTICE_TEXTS] as readonly string[]).includes(id);
 }
 
 /** The texts of the account among them, in the order of ACCOUNT_TEXTS: those in force alone. */

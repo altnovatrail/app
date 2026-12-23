@@ -1,33 +1,34 @@
-// The way into the app: the sign-in, the invite code of a user with no account with the legal
-// texts it accepts, the owner's own profile and the choice of the learner, each a screen of its own
-// in the language of the device; the sign-out asks nothing and erases nothing. On the choice, once
-// the account holds a child, the owner's profile opens with the grown-ups' PIN, as adding a learner
-// does once the PIN is set, and a PIN forgotten there is set anew past a fresh sign-in; adding a
-// learner stands in the choice's place, step by step, and in the
-// section's, from its list, where it ends on the new child's page. The app below it opens only
-// once a learner is chosen, so that nothing of it opens before the device has erased what an
-// account other than the one api names left there. The section for adults opens from the choice of
-// the learner and from the bar above the learner's screens, in place of either, while the account
-// is open — behind the PIN, asked at each opening, while a child's profile is chosen or none is and
-// the account holds a child: the menu of a child's profile asks it in its place, and the section's
-// address reached otherwise asks it over the page —; a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a
-// change or a deletion they tell of comes here; a child's profile deleted leaves the account at
-// once. A learner's profile that waits for their own consent opens on the step where they give
-// it, in place of the learner's screens — one whose parent's consent stands may withdraw it there
-// instead —, and one who gave it withdraws it from the profile's menu, which deletes the profile as
-// Settings does. A child's profile shut till its age is given again opens with the PIN on the steps
-// of the age, in the choice's place, and a child's page in the section opens the same steps in the
-// section's, which end back on the page. A deactivated account opens on its own screen in place of
-// the choice, at every sign-in, and goes back to the choice once returned; a deactivated child's
-// card opens its own window, past the PIN but for a teen who agreed themselves, and Settings
-// deactivates, returns and deletes a child's profile and the account, which the other tabs hear
-// of. The legal pages show at any step, before signing in too, from
-// the sign-in screen, from the section's first page and from the steps of adding a learner, and
-// their bar goes back to where they were opened from; the section's first page tells of a text's
-// next version and opens its page. So does the license of a module's version, opened from a
-// module's card on Home, in the language of the learner's screens while a learner is chosen, and
-// closed home; and so does the page on the AI tutor, opened from Home too, which opens the page of
-// who runs this copy, whose bar comes back to it.
+// The way into the app: the sign-in, the invite code of a user with no account with the legal texts
+// it accepts, the owner's own profile and the choice of the learner, each a screen of its own in the
+// language of the device; the sign-out asks nothing and erases nothing. On the choice, once the
+// account holds a child, the owner's profile opens with the grown-ups' PIN, as adding a learner does
+// once the PIN is set, and a PIN forgotten there is set anew past a fresh sign-in; adding a learner
+// stands in the choice's place, step by step, and in the section's, from its list, where it ends on
+// the new child's page. The app below it opens only once a learner is chosen, so that nothing of it
+// opens before the device has erased what an account other than the one api names left there. The
+// section for adults opens from the choice of the learner and from the bar above the learner's
+// screens, in place of either, while the account is open — behind the PIN, asked at each opening,
+// while a child's profile is chosen or none is and the account holds a child: the menu of a child's
+// profile asks it in its place, and the section's address reached otherwise asks it over the page —;
+// a profile it changes or deletes, the other tabs hear of by BroadcastChannel, and a change or a
+// deletion they tell of comes here; a child's profile deleted leaves the account at once. A learner's
+// profile that waits for their own consent opens on the step where they give it, in place of the
+// learner's screens — one whose parent's consent stands may withdraw it there instead, and one at
+// whose profile an adult had switched the storage of the works on is then asked whether to keep it,
+// before anything of theirs goes to the server —, and one who gave it withdraws it from the profile's
+// menu, which deletes the profile as Settings does. A child's profile shut till its age is given
+// again opens with the PIN on the steps of the age, in the choice's place, and a child's page in the
+// section opens the same steps in the section's, which end back on the page. A deactivated account
+// opens on its own screen in place of the choice, at every sign-in, and goes back to the choice once
+// returned; a deactivated child's card opens its own window, past the PIN but for a teen who agreed
+// themselves, and Settings deactivates, returns and deletes a child's profile and the account, which
+// the other tabs hear of. The legal pages show at any step, before signing in too, from the sign-in
+// screen, from the section's first page and from the steps of adding a learner, and their bar goes
+// back to where they were opened from; the section's first page tells of a text's next version and
+// opens its page. So does the license of a module's version, opened from a module's card on Home, in
+// the language of the learner's screens while a learner is chosen, and closed home; and so does the
+// page on the AI tutor, opened from Home too, which opens the page of who runs this copy, whose bar
+// comes back to it.
 import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   createContext,
@@ -60,7 +61,14 @@ import { useDeployment, useStorage } from "../boot/Boot.tsx";
 import { Held, Offline, ReadFailed, StorageGone } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LegalPages, legalPage, OPERATOR } from "../legal/LegalPages.tsx";
-import { accountTexts, type Legal, PARENT_TEXT, readLegal, TEEN_TEXT } from "../legal/texts.ts";
+import {
+  accountTexts,
+  type Legal,
+  PARENT_TEXT,
+  readLegal,
+  STORAGE_TEXT,
+  TEEN_TEXT,
+} from "../legal/texts.ts";
 import { KeyHolderProvider, keyed, useTabHolder } from "../ownkey/OwnKeyContext.tsx";
 import { LicensePages } from "../packages/LicensePage.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -69,14 +77,18 @@ import { useSignIn } from "../signin/SignInContext.tsx";
 import { SignInScreen } from "../signin/SignInScreen.tsx";
 import type { Device } from "../storage/device.ts";
 import { TutorPages } from "../tutor/TutorPage.tsx";
+import { drawPicture } from "../works/picture.ts";
+import { createFollower } from "../works/switched.ts";
 import { AccountOff } from "./AccountOff.tsx";
 import { type AddFlow, AddLearner } from "./AddLearner.tsx";
 import { AgeAgain, type AgeFlow } from "./AgeAgain.tsx";
 import { ChooseScreen } from "./ChooseScreen.tsx";
-import { ageShut, waitsForOwn } from "./children.ts";
+import { ageShut, asksStorage, learnerDecides, waitsForOwn } from "./children.ts";
 import { agreedSelf, profileOff } from "./deactivation.ts";
 import { type InviteDraft, InviteScreen } from "./InviteScreen.tsx";
+import { KeepWorks, optsOut } from "./KeepWorks.tsx";
 import { LearnerLanguage } from "./LearnerLanguage.tsx";
+import { LearnerTextFirst } from "./LearnerText.tsx";
 import { NewPin } from "./NewPin.tsx";
 import { OffCard, OwnOff } from "./OffWindows.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
@@ -138,6 +150,13 @@ export interface Learner {
   readonly settingsLocked?: boolean;
   /** The account's PIN, for what asks it on a learner's screen. None in a screen's own test. */
   readonly grownUpsPin?: GrownUpsPin;
+  /**
+   * Asks a learner who decides on the storage of their works, on a screen of its own in place of this
+   * one, whether to switch it on. None in a screen's own test.
+   */
+  readonly askKeeping?: () => void;
+  /** Sends the works of this device after the learner switched their storage, or takes their marks off. */
+  readonly followStorage?: (changed: Profile) => void;
   /** Opens Settings, its PIN passed where it has one. None in a screen's own test. */
   readonly openSettings?: () => void;
   /**
@@ -241,6 +260,15 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     { readonly profileId: string; readonly from: "who" | "settings" } | undefined
   >(undefined);
   const ageHeld = useRef<AgeFlow | undefined>(undefined);
+  // The learner asked to switch the storage of their works on from their menu: the question stands in
+  // the screens' place, held while the whole text of the consent stands in its own.
+  const [keepingFor, setKeepingFor] = useState<string | undefined>(undefined);
+  const learning = state.step === "learning" ? state.learner.profileId : undefined;
+  useEffect(() => {
+    if (keepingFor !== undefined && keepingFor !== learning) setKeepingFor(undefined);
+  }, [keepingFor, learning]);
+  // The learner who has just given their own consent in this tab: it says the same as their own text.
+  const [agreedFor, setAgreedFor] = useState<string | undefined>(undefined);
   const open = state.step === "choose" || state.step === "learning";
   const inSection = route.screen === ADULTS.screen || route.screen === LEGAL.screen;
   const opener = !open ? undefined : state.step === "learning" ? state.learner.profileId : "";
@@ -331,6 +359,24 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     },
     [session],
   );
+  // The device follows the switches of the storage of the learner chosen, one follower for all of them.
+  const follower = useMemo(
+    () =>
+      learning === undefined
+        ? undefined
+        : createFollower({
+            api,
+            device,
+            profileId: learning,
+            draw: drawPicture,
+            onProfile: onSaved,
+          }),
+    [api, device, learning, onSaved],
+  );
+  const learner = state.step === "learning" ? state.learner : undefined;
+  useEffect(() => {
+    if (learner !== undefined) follower?.heard(learner);
+  }, [follower, learner]);
   const onFailed = useCallback((failure: Failure) => session.profileFailed(failure), [session]);
   // A profile api deleted — a child's in Settings, or a learner's by their own withdrawal: gone from
   // this tab at once, and from the others.
@@ -797,7 +843,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         </>
       );
     }
-    case "learning":
+    case "learning": {
+      const asked = asksStorage(state.learner);
       // The learner's screens open once the key the owner profile keeps here is in memory: their
       // first request already names its provider.
       if (owner !== "" && !opened) return <Waiting ground="page" />;
@@ -807,11 +854,37 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             <OwnConsent
               key={state.learner.profileId}
               learner={state.learner}
-              onGiven={onSaved}
+              onGiven={(changed) => {
+                setAgreedFor(changed.profileId);
+                onSaved(changed);
+              }}
               onFailed={onFailed}
               onNotNow={() => session.switchLearner()}
               onWhole={() => openLegal(HOME, legalPage(TEEN_TEXT), true)}
               onWithdrawn={onDeleted}
+            />
+          </LearnerLanguage>
+        );
+      }
+      if (asked || keepingFor === state.learner.profileId) {
+        const { learner } = state;
+        const confirm = optsOut() ? "signal" : "confirm";
+        return (
+          <LearnerLanguage key={learner.profileId} profile={learner} route={route}>
+            <KeepWorks
+              key={learner.profileId}
+              learner={learner}
+              from={asked ? confirm : "menu"}
+              onSwitched={(changed) => {
+                setKeepingFor(undefined);
+                onSaved(changed);
+                // After a yes every work goes, though an adult had it on: switched off elsewhere since,
+                // the server has none, and a work it does have it takes again as the same.
+                void follower?.follow(changed);
+              }}
+              onFailed={onFailed}
+              onLeave={() => (asked ? session.switchLearner() : setKeepingFor(undefined))}
+              onWhole={() => openLegal(HOME, legalPage(STORAGE_TEXT), true)}
             />
           </LearnerLanguage>
         );
@@ -829,12 +902,19 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 onFailed,
                 onWithdrawn: onDeleted,
                 takeAccount,
-                storing: state.account.profiles.some((each) => each.workStorage),
+                storing: state.account.profiles.some(
+                  (each) => each.workStorage && !learnerDecides(each),
+                ),
+                followStorage: (changed) => void follower?.follow(changed),
                 device,
                 settingsLocked: !state.learner.owner,
                 grownUpsPin: {
                   state: pinState(state.account),
                   onSet: () => session.pinWasSet(),
+                },
+                askKeeping: () => {
+                  setKeepingFor(state.learner.profileId);
+                  navigate(HOME);
                 },
                 openSettings: () => {
                   // Past the menu's PIN; where there is none to ask, the section has it set first.
@@ -845,11 +925,22 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 },
               }}
             >
-              {children}
+              <LearnerTextFirst
+                learner={state.learner}
+                agreed={agreedFor === state.learner.profileId}
+                device={device}
+                route={route}
+                onSaved={onSaved}
+                onFailed={onFailed}
+                onWhole={(id) => openLegal(HOME, legalPage(id), true)}
+              >
+                {children}
+              </LearnerTextFirst>
             </LearnerProvider>
           </KeyHolderProvider>
         </LearnerLanguage>
       );
+    }
   }
 }
 

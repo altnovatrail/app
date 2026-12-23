@@ -10,6 +10,7 @@
 // deletion from its page, with api on connect-es's router.
 import {
   AccountService,
+  ConsentGiver,
   ConsentNeed,
   HintMode,
   type Profile,
@@ -333,6 +334,35 @@ describe("a profile's page", () => {
     });
     renderPage(teen, () => teen);
     expect(screen.getByText("Learner · waits for their own consent")).toBeTruthy();
+  });
+
+  it("leaves the storage of the works to a learner who decides themselves, and says how it stands", () => {
+    const teen = (over: object) =>
+      profile({
+        profileId: "c3",
+        owner: false,
+        pseudonym: "Pebble",
+        ageCategory: "from_consent_to_18",
+        consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+        ...over,
+      });
+    const says = (over: object, sub: string) => {
+      const shown = teen(over);
+      renderPage(shown, () => shown);
+      expect(screen.getByText("Pebble decides about keeping works")).toBeVisible();
+      expect(screen.getByText(sub)).toBeVisible();
+      expect(screen.queryByRole("switch", { name: /server/ })).toBeNull();
+      cleanup();
+    };
+    says({}, "Off: Pebble’s works are only on the device.");
+    says(
+      { workStorage: true, workStorageGiver: ConsentGiver.PARENT },
+      "On since a grown-up switched it on, until Pebble decides.",
+    );
+    says(
+      { workStorage: true, workStorageGiver: ConsentGiver.LEARNER },
+      "Kept on the server as well, by Pebble’s own consent.",
+    );
   });
 
   it("asks nothing when nothing changed, and says so", async () => {

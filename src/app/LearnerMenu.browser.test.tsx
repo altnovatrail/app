@@ -7,10 +7,16 @@
 
 import {
   AccountService,
+  ConsentGiver,
+  ConsentNeed,
   ProfileSchema,
+  type SetWorkStorageRequest,
   type VerifyPinRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
+import { LegalService } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -155,6 +161,94 @@ describe("the profile's menu", () => {
     expect(pins).toEqual(["1111", "2580"]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.location.hash).toBe("");
+  });
+
+  it("opens a learner's own text in a sheet, a child's by their category, and none for an adult", async () => {
+    const api = routedApi((router) =>
+      router.service(LegalService, {
+        getLegalTexts: () => ({
+          texts: [
+            {
+              id: "child-notice",
+              version: 1,
+              inForceSince: "2026-12-17",
+              body: "# For you\n",
+              summary: "NovaTrail keeps your work.",
+              summaryLanguage: "en",
+            },
+          ],
+        }),
+      }),
+    );
+    render(menuOf(chosen("under_13"), undefined, api));
+    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
+    const dialog = screen.getByRole("dialog", { name: "Profile menu" });
+    expect([...dialog.querySelectorAll(".nt-menu-row")].map((row) => row.textContent)).toEqual([
+      "Switch learner",
+      "Settings",
+      "Help",
+      "What we keep about you",
+      "Sign out",
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "What we keep about you" }));
+    expect(screen.queryByRole("dialog", { name: "Profile menu" })).toBeNull();
+    await screen.findByRole("dialog", { name: "For you" });
+    expect(await screen.findByText("NovaTrail keeps your work.")).toBeVisible();
+  });
+
+  it("holds the switch of a learner who decides on their works: on, it asks; off, it goes at once", async () => {
+    const pebble = (over: object) =>
+      create(ProfileSchema, {
+        profileId: "p1",
+        pseudonym: "Sam",
+        ageCategory: "from_consent_to_18",
+        consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+        ...over,
+      });
+    const sent: SetWorkStorageRequest[] = [];
+    let fails = 1;
+    const api = routedApi((router) =>
+      router.service(AccountService, {
+        setWorkStorage: (request) => {
+          sent.push(request);
+          if (fails-- > 0) throw new ConnectError("down", Code.Internal);
+          return { profile: pebble({ workStorage: request.enabled }) };
+        },
+      }),
+    );
+    const askKeeping = vi.fn();
+    const off = { ...chosen(), learner: pebble({}), askKeeping };
+    render(menuOf(off, undefined, api));
+    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
+    const row = () => screen.getByRole("switch", { name: "Keep my works on the server" });
+    expect(row()).not.toBeChecked();
+    await userEvent.click(row());
+    expect(askKeeping).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sent).toEqual([]);
+    cleanup();
+    const on = {
+      ...chosen(),
+      learner: pebble({ workStorage: true, workStorageGiver: ConsentGiver.LEARNER }),
+      askKeeping,
+      followStorage: vi.fn(),
+    };
+    render(menuOf(on, undefined, api));
+    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
+    expect(row()).toBeChecked();
+    // What failed stands under the switch, and it is pressed again.
+    await userEvent.click(row());
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(on.onFailed).toHaveBeenCalledOnce();
+    await userEvent.click(row());
+    await vi.waitFor(() => expect(on.onSaved).toHaveBeenCalledOnce());
+    expect(on.followStorage).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(askKeeping).toHaveBeenCalledOnce();
+    expect(sent.map((each) => [each.action, each.enabled])).toEqual([
+      [Action.LEARNING, false],
+      [Action.LEARNING, false],
+    ]);
   });
 
   it("is in Russian on a Russian screen, and not there with no learner", async () => {

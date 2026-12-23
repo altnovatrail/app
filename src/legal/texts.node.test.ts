@@ -111,7 +111,7 @@ describe("the legal texts", () => {
     expect(versionsOf(only, STORAGE_TEXT).next?.version).toBe(4);
   });
 
-  it("makes pages of the account's texts, the consent to the storage, a parent's and a teen's, not of a notice", () => {
+  it("makes pages of the account's texts, the consent to the storage, a parent's and a teen's, and holds a learner's own text out of their list", () => {
     expect(PAGE_TEXTS).toEqual([
       "privacy-policy",
       "terms-of-use",
@@ -122,7 +122,8 @@ describe("the legal texts", () => {
     expect(isPageText("terms-of-use")).toBe(true);
     expect(isPageText("parent-consent")).toBe(true);
     expect(isPageText("teen-consent")).toBe(true);
-    expect(isPageText("teen-notice")).toBe(false);
+    expect(isPageText("teen-notice")).toBe(true);
+    expect(isPageText("child-notice")).toBe(true);
     expect(isPageText("accessibility")).toBe(false);
   });
 

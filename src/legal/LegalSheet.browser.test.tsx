@@ -6,11 +6,14 @@ import {
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading } from "../test/loading.ts";
+import { fakeSpeech, voice } from "../test/speech.ts";
 import "../theme/theme.css";
+import { SpeechProvider } from "../voice/VoicingContext.tsx";
 import { LegalSheet, type LegalSheetProps } from "./LegalSheet.tsx";
 
 function policy(summary: string): LegalText {
@@ -59,6 +62,40 @@ describe("a legal text's sheet while its text is read", () => {
     expect(screen.getByText("In short.")).toBeVisible();
     expect(screen.getByText("Version 2, in force since November 11, 2026")).toBeVisible();
     expectLoaded(card);
+  });
+});
+
+describe("the sheet of a learner's own text", () => {
+  it("is a sentence a line, and is read aloud", async () => {
+    const speech = fakeSpeech([voice("Samantha", "en-US", { isDefault: true })]);
+    const text = { ...policy("We keep your work. You can take it."), id: "child-notice" };
+    render(
+      inLanguage(
+        <SpeechProvider value={speech.speech}>
+          <LegalSheet
+            id="child-notice"
+            versions={{
+              status: "done",
+              value: { current: text, next: undefined },
+              retry: () => {},
+            }}
+            onClose={() => {}}
+            onPage={() => {}}
+          />
+        </SpeechProvider>,
+      ),
+    );
+    expect(screen.getByRole("dialog", { name: "For you" })).toBeVisible();
+    const gist = screen.getByRole("region", { name: "In short" });
+    expect([...gist.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
+      "We keep your work.",
+      "You can take it.",
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Read aloud" }));
+    expect(speech.texts()).toEqual(["We keep your work.", "You can take it."]);
+    cleanup();
+    sheet("In short.");
+    expect(screen.queryByRole("button", { name: "Read aloud" })).toBeNull();
   });
 });
 

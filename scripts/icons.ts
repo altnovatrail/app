@@ -93,6 +93,9 @@ export const TABLE: Readonly<Record<string, Value>> = {
   withdraw: { base: "do-not-disturb-on", filled: false, mirrored: false },
   // The export of a profile from its menu, an arrow into a tray; and its file, a page with an arrow.
   export: { base: "file-save", filled: false, mirrored: false },
+  // The learner's own text in the menu, a page; keeping the works on the server, a cloud with an arrow up.
+  "own-text": { base: "description", filled: false, mirrored: false },
+  "keep-works": { base: "cloud-upload", filled: false, mirrored: false },
   // The end of a lesson: a star, filled, before "Lesson complete". The chevron of the
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },

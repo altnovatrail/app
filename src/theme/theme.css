@@ -8981,6 +8981,211 @@ main.nt-own form.nt-own-consent > button.nt-own-withdraw {
     padding: 1.75rem 1.25rem 1.5rem;
   }
 }
+/*
+ * The learner's own text and the question of keeping their works (the mockup's `notice-child` and
+ * `teen-keep`): the same dark card at 20 inside, its avatar at 56. The text: the button that reads it
+ * aloud, a pill of glass, the sentences at 16 in a frame that scrolls, "Got it" at 54. The question:
+ * two lines at 15, a lower gist, "No" filled and "Yes" a ring under it of the same height.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-text),
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-keep) {
+  margin-block-start: 0.125rem;
+  padding: 1.25rem 2rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-text) .nt-avatar-profile,
+main.nt-profiles.nt-own .nt-column:has(> .nt-keep) .nt-avatar-profile {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-text) .nt-avatar-profile > svg,
+main.nt-profiles.nt-own .nt-column:has(> .nt-keep) .nt-avatar-profile > svg {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-keep) > h1 {
+  font-size: 1.625rem;
+  letter-spacing: -0.5px;
+  line-height: 2.125rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-keep) > p.nt-lead {
+  margin-block-start: 0.5rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+.nt-own-text,
+.nt-keep {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+main.nt-own .nt-own-text > button.nt-own-read {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+  margin-block-start: 0.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nt-on-fill);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+main.nt-own .nt-own-text > button.nt-own-read > svg {
+  font-size: 1.125rem;
+}
+main.nt-own .nt-own-text > button.nt-own-read[aria-disabled="true"] {
+  opacity: 0.6;
+}
+.nt-own-text > .nt-gist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-block-size: 17.5rem;
+  margin-block-start: 0.75rem;
+}
+.nt-own-text > .nt-gist > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.nt-keep > .nt-gist {
+  max-block-size: 6.25rem;
+  padding-block: 0.75rem;
+}
+main.nt-own :is(.nt-own-text, .nt-keep, .nt-keep-links) > button.nt-link {
+  align-self: center;
+  min-block-size: var(--nt-target);
+  border: 0;
+  padding: 0 0.75rem;
+  color: var(--nt-own-link);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-keep-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-block-start: 0.25rem;
+}
+main.nt-own .nt-keep-links > button.nt-link {
+  padding: 0 1rem;
+}
+main.nt-own :is(.nt-own-text, .nt-keep) > button.nt-main {
+  min-block-size: 3.375rem;
+  margin-block-start: 0.375rem;
+  border-radius: 1.6875rem;
+  font-size: 1.125rem;
+}
+main.nt-own .nt-keep > button.nt-main {
+  margin-block-start: 0.875rem;
+}
+main.nt-own :is(.nt-own-text, .nt-keep) > button.nt-main:not([aria-disabled="true"]) {
+  background: var(--nt-who-start);
+}
+main.nt-own .nt-keep > button.nt-keep-yes {
+  min-block-size: 3.375rem;
+  margin-block-start: 0.5rem;
+  border: 0;
+  border-radius: 1.6875rem;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.5);
+  color: var(--nt-on-fill);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+main.nt-own .nt-keep > button.nt-keep-yes[aria-disabled="true"] {
+  opacity: 0.6;
+}
+main.nt-own :is(.nt-own-text, .nt-keep) > .nt-hint {
+  margin: 0.625rem 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.nt-keep-line {
+  margin: 0.625rem 0 0;
+  padding: 0 0.25rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-align: start;
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-text) {
+    margin-block-start: 1.25rem;
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+  .nt-own-text > .nt-gist {
+    max-block-size: 19.625rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-keep) {
+    margin-block-start: 0.5rem;
+    padding: 1.25rem 1.25rem 1rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-keep) > h1 {
+    margin-block-start: 0.625rem;
+    font-size: 1.5rem;
+    letter-spacing: -0.3px;
+    line-height: 1.875rem;
+  }
+  .nt-keep > .nt-gist {
+    max-block-size: 5.25rem;
+  }
+}
+/* The switch of keeping the works in the profile's menu, smaller than Settings', in its row of 44. */
+.nt-menu-switch {
+  position: relative;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 1.625rem;
+  border-radius: 0.8125rem;
+  background: #d1d1d6;
+  box-shadow: inset 0 0 0 0.0625rem #8e8e93;
+}
+.nt-menu-switch::after {
+  position: absolute;
+  inset-block-start: 0.1875rem;
+  inset-inline-start: 0.1875rem;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 50%;
+  background: var(--nt-card);
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.2);
+  content: "";
+}
+[aria-checked="true"] > .nt-menu-switch {
+  background: #248a3d;
+  box-shadow: none;
+}
+[aria-checked="true"] > .nt-menu-switch::after {
+  inset-inline-start: 1.3125rem;
+}
+.nt-menu-said {
+  margin: 0;
+  padding: 0.25rem 0.625rem 0.5rem;
+  font-size: 0.8125rem;
+}
+@media (forced-colors: active) {
+  .nt-menu-switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 0.0625rem CanvasText;
+  }
+  .nt-menu-switch::after {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  [aria-checked="true"] > .nt-menu-switch {
+    background: Highlight;
+    box-shadow: none;
+  }
+  [aria-checked="true"] > .nt-menu-switch::after {
+    background: HighlightText;
+  }
+}
 /* The gist's shapes on the dark card, a parent's and a teen's: white at 0.14, as the mockup's, the light sweeping a little brighter. */
 main.nt-own .nt-gist .nt-sk {
   background-image: linear-gradient(
@@ -9192,6 +9397,17 @@ dialog.nt-legal-sheet {
 }
 dialog.nt-legal-sheet::backdrop {
   background: rgba(0, 0, 0, 0.28);
+}
+/* A learner's own text is read aloud from the head, by a round button beside the close. */
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  max-inline-size: 11rem;
+  margin: 0;
+}
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud button.nt-icon-only {
+  border-radius: 50%;
+  background: var(--nt-page);
 }
 dialog.nt-legal-sheet .nt-sheet-title > h2 {
   margin: 0;
