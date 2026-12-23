@@ -39,7 +39,7 @@ import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePanelFocus } from "../solving/TutorPanel.tsx";
 import { Camera } from "./Camera.tsx";
 import { cropsOf, type Photo, photoOfFile, turnedPhoto } from "./capture.ts";
-import { moduleOfRoute, modulePageOf } from "./module.ts";
+import { moduleOfRoute, modulePageOf, moduleTaskOfRoute } from "./module.ts";
 import { PageTutor } from "./PageTutor.tsx";
 import { type BegunTask, type Finding, type PaperPage, usePaper } from "./PaperContext.tsx";
 import { type PageSay, Pick } from "./Pick.tsx";
@@ -104,7 +104,8 @@ export function PaperScreen({
   // The module the route names, begun as a page of its own unless the page held is its; what
   // beginning it came to when it failed, and each try again, each a page and a key of its own,
   // kept for the try, so that a second run of the effect repeats it.
-  const moduleId = moduleOfRoute(useRoute());
+  const route = useRoute();
+  const moduleId = moduleOfRoute(route);
   // The camera of a page of the learner's own is closed until the consent names it: its address
   // leads home, whose card says who opens it.
   const noPhotos = useClosed("photos") !== undefined && moduleId === undefined;
@@ -342,6 +343,7 @@ export function PaperScreen({
           profileId={profileId}
           adult={adult}
           tasks={module.tasks}
+          first={module.tasks[(moduleTaskOfRoute(route) ?? 1) - 1]?.id}
           begun={paper.begun}
           onKeep={paper.keep}
           onRenew={(task) => renew(module.pageId, task)}

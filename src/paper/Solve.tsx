@@ -393,6 +393,7 @@ export function Solve({
   begun,
   onKeep,
   onRenew,
+  first,
   onAdd,
   onHome,
   source = "photo",
@@ -418,6 +419,8 @@ export function Solve({
   /** "Add", back to the page to pick more of its tasks; none on a module's page, which has them all. */
   readonly onAdd?: () => void;
   readonly onHome: () => void;
+  /** The page's task the screen opens at; the first of the list without one. */
+  readonly first?: string | undefined;
   /** Where the tasks' pictures come from: a module's text has nothing to recognise. */
   readonly source?: PaperSource;
   /** The one task of a module the engine gave, in place of a page's tasks. */
@@ -457,7 +460,7 @@ export function Solve({
   const writeId = useId();
   const pens = usePens();
   const element = useRef<CanvasElement>(null);
-  const [asked, setAsked] = useState<string | undefined>(undefined);
+  const [asked, setAsked] = useState<string | undefined>(first);
   const [pending, setPending] = useState(false);
   // A work read by AI: its card says so. An option tapped goes with no work and no model reads it,
   // so its wait has no card; the option shows it chosen.

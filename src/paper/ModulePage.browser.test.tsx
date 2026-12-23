@@ -290,6 +290,16 @@ it("shows the page held again with no request, and the route names the module al
   expect(formatHash(paperModuleRoute(MODULE))).toBe("#/paper/module/novatrail%2Fcheck-board");
 });
 
+it("opens at the task its route names, and at the first where the page has no such task", async () => {
+  renderModule();
+  navigate(paperModuleRoute(MODULE, 2));
+  expect(await screen.findByRole("heading", { name: "Task 2" }, SLOW)).toBeVisible();
+  navigate(HOME);
+  expect(await screen.findByText("Home")).toBeVisible();
+  navigate(paperModuleRoute(MODULE, 9));
+  expect(await screen.findByRole("heading", { name: "Task 1" })).toBeVisible();
+});
+
 it("draws the statement's text parts as one wrapped picture, wider than tall", async () => {
   expect(
     statementText(

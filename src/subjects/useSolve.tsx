@@ -119,7 +119,9 @@ export function useSolve(
     (card: ModuleCard) => {
       if (card.sheet === true) {
         opening.begin(PAPER.screen);
-        navigate(paperModuleRoute(card.moduleId));
+        // At the task the card names next: the first of the page not solved yet.
+        const next = card.sheetSolved?.indexOf(false) ?? -1;
+        navigate(paperModuleRoute(card.moduleId, next < 0 ? undefined : next + 1));
       } else run(card, open);
     },
     [open, run, opening],
