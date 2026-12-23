@@ -1688,7 +1688,8 @@ it("asks a rung's words again, once the own key gave none, in the place of Expla
   expect(panel().getByText(LIMIT_LINE)).toBeVisible();
   expect(panelButton("Explain differently")).toBeNull();
   const again = panel().getByRole("button", { name: "Ask again" });
-  const wide = again.getBoundingClientRect().width;
+  // The layout's width: the panel may still be opening, drawn at a scale below one.
+  const wide = again.offsetWidth;
   expect(panelButton("More hint")).toBeVisible();
   // The same outcome: the words, why and the button stay. A request of its own each time.
   await userEvent.click(again);
@@ -1713,7 +1714,7 @@ it("asks a rung's words again, once the own key gave none, in the place of Expla
   expect(sheet().marks).toBeUndefined();
   expect(panelButton("Ask again")).toBeNull();
   const explain = panel().getByRole("button", { name: "Explain differently" });
-  expect(explain.getBoundingClientRect().width).toBeCloseTo(wide, 0);
+  expect(explain.offsetWidth).toBe(wide);
   expect(explain).toHaveFocus();
 });
 
