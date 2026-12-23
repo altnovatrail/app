@@ -6943,6 +6943,17 @@ button.nt-act[aria-disabled="true"] {
   background: var(--nt-grey-12);
   color: var(--nt-text-muted);
 }
+/* "Explain differently" or "Ask again": the other's words, unseen, keep the wider one's width. */
+.nt-act-either {
+  display: inline-grid;
+  justify-items: center;
+}
+.nt-act-either > span {
+  grid-area: 1 / 1;
+}
+.nt-act-either > span[aria-hidden="true"] {
+  visibility: hidden;
+}
 /* "More hint" at the panel's foot and in the marker's pop-over: the hint's yellow tint, its bulb. */
 button.nt-act-more,
 button.nt-marker-more {
@@ -7117,6 +7128,7 @@ button.nt-marker-more {
   min-block-size: var(--nt-target);
   font-size: 0.875rem;
 }
+.nt-tutor-acts button.nt-act[aria-disabled="true"],
 .nt-marker-acts button.nt-act[aria-disabled="true"] {
   background: var(--nt-grey-08);
 }

@@ -7,7 +7,7 @@
 // problem" below them, behind the grown-ups' PIN for a learner under 18, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
-// differently" once on a rung, "More hint" below the last rung, and the next task once it is
+// differently" once on a rung, or "Ask again" in its place on one the own key gave no words of, "More hint" below the last rung, and the next task once it is
 // solved. The rung's words at a line marker of "Show where" stand in the marker's pop-over, not
 // here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
@@ -32,7 +32,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { HintButton, VerdictLine } from "../solving/parts.tsx";
 import { useReportPin } from "../solving/reportPin.tsx";
 import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
-import { ExplainButton, TutorWords } from "../solving/TutorWords.tsx";
+import { ExplainButton, type ExplainParts, TutorWords } from "../solving/TutorWords.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import type { Place } from "./aside.ts";
@@ -55,6 +55,8 @@ export function SolveTutor({
   wordsNote,
   explaining,
   onExplain,
+  onAskAgain,
+  againWaits,
   onMore,
   failure,
   nextNote,
@@ -108,7 +110,10 @@ export function SolveTutor({
   readonly wordsNote: string | undefined;
   readonly explaining: boolean;
   /** "Explain differently", while the rung has the right to it; none, and its button is not drawn. */
-  readonly onExplain?: (() => void) | undefined;
+  readonly onExplain?: ExplainParts["onExplain"];
+  /** "Ask again" in its place, on a rung whose words came without the own key. */
+  readonly onAskAgain?: ExplainParts["onAskAgain"];
+  readonly againWaits?: boolean;
   /** "More hint", below the ladder's last rung; none, and its button is not drawn. */
   readonly onMore?: (() => void) | undefined;
   /** What the last Check or Hint failed with. */
@@ -303,8 +308,13 @@ export function SolveTutor({
           {acts.hint ? (
             <HintButton parts={{ pending, onHint }} className="nt-act nt-act-hint" />
           ) : null}
-          {onExplain === undefined ? null : (
-            <ExplainButton explaining={explaining} onExplain={onExplain} />
+          {onExplain === undefined && onAskAgain === undefined ? null : (
+            <ExplainButton
+              explaining={explaining}
+              onExplain={onExplain}
+              onAskAgain={onAskAgain}
+              {...(againWaits === undefined ? {} : { againWaits })}
+            />
           )}
           {onMore === undefined ? null : (
             <button

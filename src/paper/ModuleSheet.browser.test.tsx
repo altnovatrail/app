@@ -26,8 +26,10 @@ import {
   type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
+  type GetRungWordsResponseSchema,
   MarkKind,
   type RaiseRungRequest,
+  type RaiseRungResponseSchema,
   type SubmitWorkRequest,
   type SubmitWorkResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -61,6 +63,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { outcomeText } from "../api/words.ts";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
@@ -219,6 +222,10 @@ interface Setup {
   readonly ownKey?: string;
   /** The words of a rung come with the line marker at this box of the crop of the strokes sent. */
   readonly marker?: readonly [number, number, number, number];
+  /** What a request for the words of a rung comes to, by how many came before; none, its words. */
+  readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | ConnectError;
+  /** What "More hint" comes with beside its words. */
+  readonly raised?: MessageInitShape<typeof RaiseRungResponseSchema>;
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
@@ -434,10 +441,13 @@ async function renderSheet(setup: Setup = {}) {
         rungs.push(request);
         await setup.wordsHeld;
         if (setup.ladder && (request.wrongAnswers ?? 0) > 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        const given = setup.rung?.(rungs.length - 1);
+        if (given instanceof ConnectError) throw given;
         return {
           rung: request.wrongAnswers ?? 1,
           words: "Count the months from January.",
           marks: marksOf(request.work !== undefined),
+          ...given,
         };
       },
       raiseRung(request) {
@@ -455,6 +465,7 @@ async function renderSheet(setup: Setup = {}) {
           rung: request.rung + 1,
           words: `Hint ${request.rung + 1}: count on from November.`,
           marks: marksOf(request.work !== undefined),
+          ...setup.raised,
         };
       },
       getCorrectAnswerWords(request) {
@@ -1625,6 +1636,170 @@ it("sends the strokes on the sheet with the words of an option tapped under Show
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Count the months from January.")).toBeVisible();
   expect(raises).toHaveLength(0);
+});
+
+/** The words of the module's own a rung has when the own key gave none, and the outcome beside them. */
+const LIMITED = {
+  words: "Which month is the last one?",
+  marks: [],
+  outcome: { cause: Cause.LIMIT_REACHED, ownKeyLimit: { cause: LimitCause.LIMIT } },
+};
+const LIMIT_LINE = "The spending limit set for your AI key is reached";
+
+/** The button of the tutor's panel by its name, if it stands. */
+const panelButton = (name: string) => panel().queryByRole("button", { name });
+
+/** The panel open, and a wrong answer written on the sheet: its rung's words come at once. */
+async function wrongInPanel() {
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await panel().findByText(LIMITED.words);
+}
+
+it("asks a rung's words again, once the own key gave none, in the place of Explain differently", async () => {
+  const { rungs, submitted, raises } = await renderSheet({
+    task: WRITTEN,
+    marker: [0, 0, 500, 1000],
+    rung: (n) => (n < 2 ? LIMITED : {}),
+  });
+  await wrongInPanel();
+  expect(panel().getByText(LIMIT_LINE)).toBeVisible();
+  expect(panelButton("Explain differently")).toBeNull();
+  const again = panel().getByRole("button", { name: "Ask again" });
+  const wide = again.getBoundingClientRect().width;
+  expect(panelButton("More hint")).toBeVisible();
+  // The same outcome: the words, why and the button stay. A request of its own each time.
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  expect(panel().getByText(LIMITED.words)).toBeVisible();
+  expect(panel().getByText(LIMIT_LINE)).toBeVisible();
+  // More written since: the work the program read goes all the same.
+  writeOn(sheet());
+  await userEvent.click(again);
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(panel().queryByText(LIMITED.words)).toBeNull();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  expect(rungs).toHaveLength(3);
+  expect(new Set(rungs.map((each) => each.idempotencyKey)).size).toBe(3);
+  for (const each of rungs) {
+    expect(each.wrongAnswers).toBe(1);
+    expect(each.work).toEqual(submitted[0]?.work);
+  }
+  expect(raises).toHaveLength(0);
+  // Asked in the panel, the words stay in it. The button gave way in its place: as wide, in focus.
+  expect(sheet().marks).toBeUndefined();
+  expect(panelButton("Ask again")).toBeNull();
+  const explain = panel().getByRole("button", { name: "Explain differently" });
+  expect(explain.getBoundingClientRect().width).toBeCloseTo(wide, 0);
+  expect(explain).toHaveFocus();
+});
+
+it("holds Ask again back until the checks of the key open, then lets it go again with its key after a failure", async () => {
+  let until = new Date(0);
+  const { rungs } = await renderSheet({
+    task: WRITTEN,
+    rung: (n) => {
+      if (n === 1) return new ConnectError("no answer", Code.Internal);
+      if (n > 1) return {};
+      until = new Date(Date.now() + 5000);
+      const nextKeyCheck = timestampFromDate(until);
+      return { ...LIMITED, outcome: { cause: Cause.KEY_CHECKS_EXHAUSTED, nextKeyCheck } };
+    },
+  });
+  await wrongInPanel();
+  expect(panel().getByText(/^Too many tries with AI keys\. You can try again/)).toBeVisible();
+  const again = panel().getByRole("button", { name: "Ask again" });
+  expect(again).toHaveAttribute("aria-disabled", "true");
+  again.click();
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"), { timeout: 10_000 });
+  expect(Date.now()).toBeGreaterThanOrEqual(until.getTime());
+  expect(rungs).toHaveLength(1);
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  // What failed may have reached api: its key goes once more.
+  await userEvent.click(again);
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(rungs[2]?.idempotencyKey).toBe(rungs[1]?.idempotencyKey);
+  expect(rungs[1]?.idempotencyKey).not.toBe(rungs[0]?.idempotencyKey);
+});
+
+it("asks again at the line marker the words of a rung More hint gave without the own key", async () => {
+  const { rungs, raises, submitted } = await renderSheet({
+    task: WRITTEN,
+    marker: [0, 0, 500, 1000],
+    raised: LIMITED,
+    rung: (n) => (n === 0 ? {} : { rung: 2, words: "Count on from November." }),
+  });
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  pressMarker();
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+  expect(await within(second).findByText(LIMITED.words)).toBeVisible();
+  expect(within(second).getByText(LIMIT_LINE)).toBeVisible();
+  await userEvent.click(within(second).getByRole("button", { name: "Ask again" }));
+  expect(await within(second).findByText("Count on from November.")).toBeVisible();
+  expect(within(second).queryByText(LIMIT_LINE)).toBeNull();
+  // The rung is raised already: its words are asked, not a rung after it.
+  expect(raises).toHaveLength(1);
+  expect(rungs).toHaveLength(2);
+  expect(rungs[1]?.wrongAnswers).toBe(1);
+  expect(rungs[1]?.work).toEqual(submitted[0]?.work);
+  expect(within(second).getByRole("button", { name: "Explain differently" })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+});
+
+it("sends the strokes beside an option tapped with Ask again only while the sheet is as it was", async () => {
+  const { rungs } = await renderSheet({ task: COUNT, options: COUNTS, rung: () => LIMITED });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await panel().findByText(LIMIT_LINE);
+  const again = panel().getByRole("button", { name: "Ask again" });
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  expect(rungs[1]?.work).toEqual(rungs[0]?.work);
+  expect(rungs[1]?.work).toBeDefined();
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  writeOn(sheet());
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(3);
+  expect(rungs[2]?.work).toBeUndefined();
+});
+
+it("says a moment's failure after Ask again, and reads the attempt again once it moved on", async () => {
+  const { hints } = await renderSheet({
+    task: WRITTEN,
+    ladder: true,
+    rung: (n) => (n === 0 ? LIMITED : refusalOf(Cause.NOT_CURRENT)),
+  });
+  await wrongInPanel();
+  await userEvent.click(panel().getByRole("button", { name: "Ask again" }));
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  expect(panelButton("Ask again")).toBeNull();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  cleanup();
+
+  await renderSheet({
+    task: WRITTEN,
+    rung: (n) => (n === 0 ? LIMITED : { ...LIMITED, outcome: { cause: Cause.AI_FAILURE } }),
+  });
+  await wrongInPanel();
+  await userEvent.click(panel().getByRole("button", { name: "Ask again" }));
+  await waitFor(() => expect(panelButton("Ask again")).toBeNull());
+  expect(panel().getByText(LIMITED.words)).toBeVisible();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  expect(panel().getByText(outcomeText({ cause: Cause.AI_FAILURE }, WORDS.en))).toBeVisible();
 });
 
 it("says the tutor finds the place of a mistake only while words that read strokes are awaited", async () => {

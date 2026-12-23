@@ -24,6 +24,7 @@ import {
   GoalEndReason,
   GoalEndSchema,
   GoalSchema,
+  LimitCause,
   ReasonCode,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -2223,10 +2224,16 @@ const PANEL_HEAD: Region = {
   differs: { what: ["font-size"], by: NO_TEXT },
 };
 
+/**
+ * A button of the tutor's foot and of the line marker's pop-over by its words: the mockup, and app
+ * where one gives way to another, lay them over the unseen words of the wider of the two.
+ */
+const wordsOver = (words: string) => `button:has(span > span:first-child:text-is("${words}"))`;
+
 /** Hint at the panel's foot. */
 const HINT_ACT: Region = {
   name: "Hint, at the panel's foot",
-  mockup: { css: '.ph-tutor button:text-is("Hint")' },
+  mockup: { css: `.ph-tutor ${wordsOver("Hint")}` },
   app: { css: '.nt-tutor-acts button:text-is("Hint")' },
   followsText: "start",
   contrast: ACCENT_TEXT,
@@ -2235,8 +2242,10 @@ const HINT_ACT: Region = {
 /** "Explain differently" beside it, once a rung is said. */
 const EXPLAIN_ACT: Region = {
   name: "Explain differently",
-  mockup: { css: '.ph-tutor button:text-is("Explain differently")' },
-  app: { css: '.nt-tutor-acts button:text-is("Explain differently")' },
+  mockup: { css: `.ph-tutor ${wordsOver("Explain differently")}` },
+  app: {
+    css: `.nt-tutor-acts ${wordsOver("Explain differently")}`,
+  },
   followsText: "start",
   contrast: ACCENT_TEXT,
 };
@@ -7970,6 +7979,11 @@ interface ModuleDrawn {
   /** The work of another device the server keeps, with the storage on; and the learner's language. */
   readonly works?: WorksServer;
   readonly language?: Language;
+  /**
+   * Why the learner's own key gives no words, those of a rung or, `from` the second, of More hint's:
+   * the module's own come, till Ask again brings the tutor's, or, `going`, awaits them.
+   */
+  readonly keyless?: { readonly cause: Cause; readonly from?: 2; readonly going?: true };
 }
 
 /**
@@ -7984,6 +7998,12 @@ const DOTS_MARKER = [
 ];
 /** The second rung's words, which More hint brings. */
 const DOTS_RUNG_2 = "Row 1 has its 2 dots already: how many steps of 3 come after it?";
+
+/** The module's own words of the two rungs, which come when the own key gives none. */
+const OWN_RUNG =
+  "Count the matches of the first square. How many new ones does each next square need?";
+const OWN_RUNG_2 =
+  "The squares share their sides. Count the matches standing up, then those lying down.";
 
 /** The skills of the olympiad module as api gives them: its graph, its tiers and the learner's map. */
 function olympiadSkills() {
@@ -8041,6 +8061,7 @@ function moduleApi({
   fourth = false,
   wordless = false,
   works,
+  keyless,
 }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -8055,6 +8076,14 @@ function moduleApi({
       : answer === "correct"
         ? "29"
         : "32";
+  const closed = {
+    cause: keyless?.cause,
+    ...(keyless?.cause === Cause.LIMIT_REACHED ? { ownKeyLimit: { cause: LimitCause.LIMIT } } : {}),
+    ...(keyless?.cause === Cause.KEY_CHECKS_EXHAUSTED
+      ? { nextKeyCheck: timestampFromDate(new Date(Date.now() + 60_000)) }
+      : {}),
+  };
+  let asked = 0;
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
@@ -8092,20 +8121,26 @@ function moduleApi({
       },
       ...(closer ? { getCheckProgress: () => ({ going: true, model: 1, models: 3 }) } : {}),
       getRungWords: (request) =>
-        finding
+        finding || (keyless?.going === true && asked > 0)
           ? new Promise<never>(() => {})
-          : {
-              rung: fourth ? 3 : 1,
-              lastRung: 3,
-              words: DOTS_RUNG,
-              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
-            },
+          : keyless !== undefined && keyless.from === undefined
+            ? asked++ === 0
+              ? { rung: 1, lastRung: 3, words: OWN_RUNG, outcome: closed }
+              : { rung: 1, lastRung: 3, words: DOTS_RUNG }
+            : {
+                rung: fourth ? 3 : 1,
+                lastRung: 3,
+                words: DOTS_RUNG,
+                ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+              },
       raiseRung: (request) =>
         writing
           ? new Promise<never>(() => {})
           : {
               rung: request.rung + 1,
-              words: DOTS_RUNG_2,
+              ...(keyless === undefined
+                ? { words: DOTS_RUNG_2 }
+                : { words: OWN_RUNG_2, outcome: closed }),
               ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
             },
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
@@ -8356,8 +8391,10 @@ function markerPop(device: Device, { off = false, writing = false } = {}): reado
     },
     {
       name: "Explain differently, in the pop-over",
-      mockup: { css: `${inside} button:text-is("Explain differently")` },
-      app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
+      mockup: { css: `${inside} ${wordsOver("Explain differently")}` },
+      app: {
+        css: `dialog.nt-pop-marker ${wordsOver("Explain differently")}`,
+      },
       ...button,
       ...(off ? {} : { contrast: ACCENT_TEXT }),
     },
@@ -8382,6 +8419,30 @@ function sheetPanelOf(device: Device, ...regions: readonly Region[]): readonly R
   return panelOf(device, ...regions).map((region) =>
     region === PANEL_HEAD || region === GRABBER ? inTutor(region) : region,
   );
+}
+
+/** Ask again, which the mockup draws over the unseen words of the button whose place it takes. */
+function askAgain(place: "panel" | "pop", off = false): Region {
+  const button = wordsOver("Ask again");
+  return {
+    name: "Ask again",
+    mockup: {
+      css: place === "panel" ? `.ph-tutor ${button}` : `div.nt-in[role="dialog"] ${button}`,
+    },
+    app: { css: `${place === "panel" ? ".nt-tutor-acts" : "dialog.nt-pop-marker"} ${button}` },
+    followsText: "start",
+    ...(off ? {} : { contrast: ACCENT_TEXT }),
+  };
+}
+
+/** The words in the panel, not the status line's of a screen reader. */
+const SAID = ".nt-bubble-words p";
+
+/** The panel after a wrong answer written, its rung's words the module's own. */
+async function keylessInPanel() {
+  await checked();
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await screen.findByText(OWN_RUNG, { selector: SAID });
 }
 
 /** Why the row's buttons stand apart from the mockup's. */
@@ -8818,6 +8879,73 @@ const MODULE_TASKS: readonly Compared[] = [
         await within(pop).findByText(DOTS_ALT);
       },
       regions: markerPop(device, { off: true }),
+    }),
+  ),
+  ...(
+    [
+      ["again-limit", Cause.LIMIT_REACHED],
+      ["again-refused", Cause.KEY_REFUSED],
+      ["again-checks", Cause.KEY_CHECKS_EXHAUSTED],
+    ] as const
+  ).flatMap(([state, cause]) =>
+    DEVICES.map(
+      (device): Compared => ({
+        state,
+        devices: [device],
+        draw: aModule({ answer: "not-yet", keyless: { cause } }),
+        settle: keylessInPanel,
+        regions: sheetPanelOf(
+          device,
+          PANEL_HEAD,
+          HINT_ACT,
+          askAgain("panel", cause === Cause.KEY_CHECKS_EXHAUSTED),
+        ),
+      }),
+    ),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-writing",
+      devices: [device],
+      draw: aModule({
+        answer: "not-yet",
+        keyless: { cause: Cause.LIMIT_REACHED, going: true },
+      }),
+      settle: async () => {
+        await keylessInPanel();
+        await userEvent.click(screen.getByRole("button", { name: "Ask again" }));
+        await screen.findByText("The tutor is writing…");
+      },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, askAgain("panel", true)),
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-answered",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", keyless: { cause: Cause.LIMIT_REACHED } }),
+      settle: async () => {
+        await keylessInPanel();
+        await userEvent.click(screen.getByRole("button", { name: "Ask again" }));
+        await screen.findByText(DOTS_RUNG, { selector: SAID });
+      },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, EXPLAIN_ACT),
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-marker",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", keyless: { cause: Cause.LIMIT_REACHED, from: 2 } }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await within(pop).findByText(OWN_RUNG_2);
+      },
+      regions: [
+        ...markerPop(device).filter((region) => !region.name.startsWith("Explain differently")),
+        askAgain("pop"),
+      ],
     }),
   ),
   ...DEVICES.map(

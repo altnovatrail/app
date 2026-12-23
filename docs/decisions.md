@@ -123,7 +123,7 @@
 - a library over IndexedDB — `idb` or Dexie: a little less code of our own, but a new dependency in what ships, and `app` needs only a few stores and cursors;
 - localStorage: 5 MiB per origin, synchronous, and it does not escape Safari's seven days (sources 3.1);
 - keeping solved work with marks for 30 more days, or counting any work as an artifact: the device would hold more writing history — with time and pressure — than the platform needs;
-- keeping each submission's work, or a correct one's until words after a correct answer: no call of the sheet sends a submitted work again, and the sheet asks no such words;
+- keeping each submission's work, or a correct one's until words after a correct answer: the last submission's alone goes again, from the open page's memory, and the sheet asks no other words;
 - erasing everything of the account at the sign-out, with a screen that names the loss first: the adult who only signs out and in again loses the unfinished work the server does not keep, and "Sign out and erase" is one press too many. A device given away keeps the account's data until "Erase everything on this device" or another account's sign-in, so the adult who gives a device away uses "Erase everything on this device", where canvas-api advised signing out;
 - `persist()` at the first stroke, as canvas-api did ([its `docs/spec.md`](https://github.com/mathtrail/canvas-api/blob/0901af0/docs/spec.md) at commit 0901af0): in Firefox a child would see the prompt. Without a page of its own the adult would not know what lies on the device and that the browser may erase it;
 - the line that learners' work is kept here and the button "Ask the browser to keep it" on the choice of the learner at the first sign-in — the screen keeps the mockup's `who`, and the call needs no press: the page "This device" says the rest;
@@ -651,7 +651,7 @@
 - the words asked with the panel closed under "Questions only" — the learner calls the tutor, and words nobody reads cost the same;
 - an option tapped under "Show where" sending no work — the model could not place the mistake behind it;
 - the work of a correct submission kept in the profile's database until its words, across a restart — the learner's work on the device past the end of its attempt for one reply;
-- the picture of each submission kept with its context — a call sends a submitted work again only while the sheet still holds it, as "More hint" does.
+- the picture of each submission kept with its context — the open page holds the last submission's work alone, in memory: "More hint" sends it again while the sheet is as it was, "Ask again" as `api` asks it.
 
 — *Does not decide:* the size of the writing history by pen and by finger — the rest of Д4, with devices in E3: by mouse in Chromium it is measured (measurements 1).
 
@@ -665,6 +665,7 @@
   - The new words take the place of the previous ones. The outcome `CAUSE_NO_OTHER_WORDS` shows no words, and another outcome is the line that any screen shows for it.
   - Any answer spends the right on the rung, and so do the refusals that say it is spent: the button is gone. An answer of the own key that gave nothing — `keyClosed` of `src/api/outcome.ts`: its limit, its refusal, its checks used up — spends nothing: the words read before stay, the line says why, and the button stays. The refusals of the quota, the limit and admission leave the right, and the button stays with the line of the refusal. A network failure is retried with the same key.
   - A new wrong answer or "More hint" is a new rung and again its own "Explain differently".
+- **"Ask again"** stands in the place of "Explain differently", as wide as the wider of the two, on a rung whose words came without the own key (`keyClosed`): the module's own text of the rung, why below it. It is `GetRungWords` with a new key — after "More hint" too, since the rung is raised already — and the submission's work, which `api` asks after an answer read on the sheet, whatever was written since; the strokes beside an option tapped go only while the sheet is as it was. Words of the tutor take the place of the module's, where those stood, why goes, and "Explain differently" is back; the same outcome leaves all as it was; another outcome is its line, and the button goes. With the checks of the key used up it is greyed until the time the line names, and opens by itself. A rung with no submission on the open page has no work to send, and keeps "Explain differently". The platform AI's quota and limit bring no such button.
 - **"More hint"** is `RaiseRung` with the rung shown, a key and the clock offset; on a task of a module with the last submission's work while the sheet has not changed since it, by that submission's digest, else none. Its words, rung and marker take the place of those shown. While they come the pop-over shows the tutor's sign of writing, "The tutor is writing…", its buttons off: no skeleton and no cover of a task's opening. The refusals "not current", "no rung" and "no more words" show nothing; those of the quota, the limit and admission are the line, the rung as it was. It counts no wrong answer: "Call a grown-up" comes from the fourth wrong answer alone.
 - **No solution.** No button asks `ShowSolution`: an adult who wants the task solved turns on the grown-up mode on the sheet, behind the PIN.
 
@@ -675,7 +676,9 @@
 - «Объясни иначе» on the button — in Russian the learner's screens do not address the learner: «Объяснить иначе», as «Проверить»;
 - "Show the solution" on the sheet, with its confirmation — a second way to a solution beside the grown-up mode, and an attempt ended from a tap;
 - a hint before a wrong answer without a request, from the open view alone — the technique and the question are closed, and `api` records what was given;
-- a skeleton or the cover of a task's opening while "More hint" waits — the rung shown stays, and the tutor is writing its next one.
+- a skeleton or the cover of a task's opening while "More hint" waits — the rung shown stays, and the tutor is writing its next one;
+- "Ask again" beside "Explain differently" — the module's own text has no other words till the tutor gives some, and a third button would move the row;
+- "Ask again" absent till the checks of the key open — a button that comes by itself moves what stands beside it.
 
 — *Consequence:* `src/paper/Solve.tsx`, `SolveTutor.tsx`, `solve.ts`, `moduleTask.ts`; `src/solving/Hint.tsx`, `TutorWords.tsx`; `src/i18n/en.ts`, `src/i18n/ru.ts`; [architecture.md](architecture.md).
 

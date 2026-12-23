@@ -9,7 +9,8 @@
 // reads them here; "Read aloud" below them says them again by the device's voice
 // (../voice/ReadAloud.tsx). Below the words stands "Report a problem" for a learner of the category
 // adult. "Explain differently", once on a rung, is the panel's, at
-// its foot: ExplainButton.
+// its foot, and in its place "Ask again" while the rung's words came without the learner's own key:
+// ExplainButton, the line marker's pop-over's too.
 import type { ReactNode } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -81,26 +82,46 @@ export function TutorWords({
   );
 }
 
-/** "Explain differently", at the panel's foot while the rung has the right to it. */
+/** What stands in the place of "Explain differently": it, or "Ask again" on a rung without the own key. */
+export interface ExplainParts {
+  /** "Explain differently", while the rung has the right to it. */
+  readonly onExplain?: (() => void) | undefined;
+  /** "Ask again", while the rung's words are the module's own, for the own key gave none. */
+  readonly onAskAgain?: (() => void) | undefined;
+  /** The checks of the own key are used up, and the time to ask again has not come. */
+  readonly againWaits?: boolean;
+}
+
+/**
+ * "Explain differently", at the panel's foot and in the line marker's pop-over, and in its place
+ * "Ask again": one button as wide as the wider of the two, so that nothing beside it moves and the
+ * focus stays as the one gives way to the other. Off with neither, and while the tutor writes.
+ */
 export function ExplainButton({
   explaining,
   onExplain,
-}: {
-  readonly explaining: boolean;
-  readonly onExplain: () => void;
-}) {
+  onAskAgain,
+  againWaits = false,
+}: ExplainParts & { readonly explaining: boolean }) {
   const { words } = useLanguage();
+  const explain = words.text("task.explain");
+  const again = words.text("task.ask-again");
+  const press = onAskAgain ?? onExplain;
+  const off = explaining || press === undefined || (onAskAgain !== undefined && againWaits);
   return (
-    // Not disabled while it is under way: a disabled button would drop the focus.
+    // Not disabled while it is off: a disabled button would drop the focus.
     <button
       type="button"
       className="nt-act"
-      aria-disabled={explaining}
+      aria-disabled={off}
       onClick={() => {
-        if (!explaining) onExplain();
+        if (!off) press?.();
       }}
     >
-      {words.text("task.explain")}
+      <span className="nt-act-either">
+        <span>{onAskAgain === undefined ? explain : again}</span>
+        <span aria-hidden="true">{onAskAgain === undefined ? again : explain}</span>
+      </span>
     </button>
   );
 }

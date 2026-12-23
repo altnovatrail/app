@@ -1144,6 +1144,8 @@ export const en = {
   "task.hint-none": "This task has nothing more to hint",
   /** The same rung in other words: one call of AI on a rung. */
   "task.explain": "Explain differently",
+  /** In its place, on a hint whose words are the module's own, for the learner's own AI key gave none. */
+  "task.ask-again": "Ask again",
   /** The line marker of "Show where" under the line of the first mistake, for a screen reader: a tap opens the hint. */
   "task.marker-name": "Tutor's mark: where the mistake is. Open the hint",
   /** The card of "Not yet" under "Show where", once the line marker stands. */

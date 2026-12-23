@@ -4,7 +4,7 @@
 // and the close; what a report sent came to stands under the head; then the words — "In other words
 // ·" before those "Explain differently" gave —, or while words come the tutor's sign of writing,
 // with no skeleton and no cover; under them "Explain differently", off once it was asked on the
-// rung, and "More hint", none on the last rung. From 600 CSS px it hangs under the marker, or above
+// rung, or "Ask again" in its place, and "More hint", none on the last rung. From 600 CSS px it hangs under the marker, or above
 // it where below has no room, 300 px wide, its arrow at the marker, and follows the marker as the
 // sheet scrolls under it; below 600 it is a sheet from the bottom, as every pop-over. It is a modal
 // dialog: Escape, the close and a tap outside it — on the marker too — close it, and the focus goes
@@ -15,6 +15,7 @@ import { hang } from "../app/hang.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { ExplainButton, type ExplainParts } from "../solving/TutorWords.tsx";
 
 export interface MarkerHintProps {
   /** Where the marker stood in the viewport when it was pressed, in CSS px. */
@@ -35,7 +36,10 @@ export interface MarkerHintProps {
   /** What a request of words came to when it gave none, or why platform AI gave none of its own. */
   readonly note?: string | undefined;
   /** "Explain differently", while the rung has the right to it; none, and its button is off. */
-  readonly onExplain?: (() => void) | undefined;
+  readonly onExplain?: ExplainParts["onExplain"];
+  /** "Ask again" in its place, on a rung whose words came without the own key. */
+  readonly onAskAgain?: ExplainParts["onAskAgain"];
+  readonly againWaits?: boolean;
   /** "More hint"; none on the last rung, and its button is not drawn. */
   readonly onMore?: (() => void) | undefined;
   /** The flag of "Report a problem" with the words. */
@@ -61,6 +65,8 @@ export function MarkerHint({
   writing,
   note,
   onExplain,
+  onAskAgain,
+  againWaits,
   onMore,
   report,
   onClose,
@@ -203,17 +209,12 @@ export function MarkerHint({
         )}
         {note === undefined ? null : <p className="nt-talk-note">{note}</p>}
         <div className="nt-marker-acts">
-          {/* Not disabled while off: a disabled button would drop the focus. */}
-          <button
-            type="button"
-            className="nt-act"
-            aria-disabled={writing || onExplain === undefined}
-            onClick={() => {
-              if (!writing) onExplain?.();
-            }}
-          >
-            {words.text("task.explain")}
-          </button>
+          <ExplainButton
+            explaining={writing}
+            onExplain={onExplain}
+            onAskAgain={onAskAgain}
+            {...(againWaits === undefined ? {} : { againWaits })}
+          />
           {onMore === undefined ? null : (
             <button
               type="button"
