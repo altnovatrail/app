@@ -8584,7 +8584,12 @@ const CARRY: readonly Compared[] = [
         server.before = (call) => (call === "get" ? new Promise<void>(() => {}) : undefined);
       }),
     }),
-    settle: noteDrawn,
+    settle: async () => {
+      await noteDrawn();
+      await waitFor(() =>
+        expect(document.querySelector(".nt-carry-lines > [data-fits]")).toBeTruthy(),
+      );
+    },
     regions: [
       ...carryRegions("en", false),
       {
@@ -8592,8 +8597,8 @@ const CARRY: readonly Compared[] = [
         mockup: { css: "i.nt-sk[style*='border-radius: 8px'] >> nth=0" },
         app: { css: ".nt-carry-lines > .nt-sk >> nth=0" },
         differs: {
-          what: ["background", "font-size", "radius"],
-          by: "app's one shape of what loads",
+          what: ["background", "font-size", "radius", "y"],
+          by: "app's one shape of what loads, laid under the task's paper, as tall as its words",
         },
       },
     ],

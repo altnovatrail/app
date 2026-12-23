@@ -23,6 +23,7 @@ import type { Key } from "../i18n/words.ts";
 import { useOptionalPackages } from "../packages/PackagesContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { openProfile } from "../storage/profile.ts";
+import { inkOf } from "./ink.ts";
 import { type Alone, type Lies, type LocalWork, readWorks, type ServerWork } from "./list.ts";
 
 const LIES = {
@@ -79,7 +80,7 @@ function Picture({
   const read = useCallback(
     async (api: Api) => {
       const { work } = await api.work.getWork({ profileId, attemptId, action });
-      return new Blob([new Uint8Array(work?.picture ?? [])], { type: "image/png" });
+      return inkOf(new Blob([new Uint8Array(work?.picture ?? [])], { type: "image/png" }));
     },
     [profileId, attemptId, action],
   );

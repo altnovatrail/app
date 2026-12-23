@@ -6483,13 +6483,16 @@ button.nt-card-button[data-main] {
 .nt-carry-lines {
   --nt-carry-width: clamp(11.875rem, 6.25rem + 24.8vw - 0.4rem, 18.75rem);
   position: absolute;
-  inset-block-start: clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem);
+  inset-block-start: max(clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem), var(--nt-carry-under, 0px));
   inset-inline-start: clamp(6rem, 61.7vw - 9.05rem, 23.125rem);
   display: grid;
   gap: clamp(1.5rem, 0.85rem + 2.7vw, 2.25rem);
   grid-auto-rows: clamp(1.5rem, 0.95rem + 2.25vw, 2.125rem);
   inline-size: var(--nt-carry-width);
   pointer-events: none;
+}
+.nt-carry-lines > :not([data-fits]) {
+  visibility: hidden;
 }
 .nt-carry-lines > :nth-child(2) {
   inline-size: 60%;
@@ -10005,10 +10008,12 @@ button.nt-works-row[aria-expanded="true"] > .nt-works-chevron {
   block-size: 100%;
 }
 .nt-works-picture > img {
+  box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
   min-block-size: 0;
-  object-fit: contain;
+  padding: 0.0625rem;
+  object-fit: scale-down;
 }
 button.nt-works-erase {
   min-block-size: var(--nt-target);

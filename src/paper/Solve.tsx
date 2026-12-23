@@ -2104,7 +2104,7 @@ export function Solve({
             onmarkpress={onMarkPress}
             {...pens}
           />
-          {carried === "loading" ? <CarryLines /> : null}
+          {carried === "loading" ? <CarryLines sheet={element} /> : null}
         </div>
       </div>
       <div className="nt-task-foot" {...beside}>

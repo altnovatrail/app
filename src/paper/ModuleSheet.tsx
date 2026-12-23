@@ -123,9 +123,13 @@ export interface LessonSide {
 
 /** The one task of the sheet, by the key the screen of solving knows it by. */
 const TASK_ID = "module";
-const TASKS: readonly PageTask[] = [
-  { id: TASK_ID, frame: rowFrame(0), drawn: false, picked: true },
+/** The same task on a sheet drawn anew, a work of another device having come at another width. */
+const BROUGHT_ID = "module-brought";
+const tasksOf = (id: string): readonly PageTask[] => [
+  { id, frame: rowFrame(0), drawn: false, picked: true },
 ];
+const TASKS = tasksOf(TASK_ID);
+const BROUGHT = tasksOf(BROUGHT_ID);
 
 export function ModuleSheet({
   profileId,
@@ -190,7 +194,11 @@ export function ModuleSheet({
       statementWidth: WIDEST,
       ...(origin === undefined ? {} : { origin }),
     });
-  /** The work brought, on the sheet as it stands: the same screen, its picture by the work's width. */
+  /**
+   * The work brought, on the sheet: the same screen, its picture by the work's width. With another
+   * picture the sheet is a new one, on which a task's widget loads anew: under a paper that changes,
+   * its frame is gone.
+   */
   const onBrought = async ({ history, statementWidth, tracing }: Brought) => {
     const crop =
       statementWidth === width
@@ -204,7 +212,7 @@ export function ModuleSheet({
       before?.map((was) => ({
         ...was,
         history,
-        ...(crop === undefined ? {} : { crop }),
+        ...(crop === undefined ? {} : { crop, taskId: BROUGHT_ID }),
         ...(tracing === undefined ? {} : { tracing }),
       })),
     );
@@ -289,6 +297,11 @@ export function ModuleSheet({
             ?.addSubmission(now.attemptId, each.context, each.historyLength)
             .then(() => works.put(profile, now.attemptId))
             .catch(() => {});
+        }
+        // An option tapped judges the answer with no context to keep: what is written goes all the same.
+        const judged = now.verdict !== undefined && now.verdict !== was.verdict;
+        if (judged && now.over !== true && sent.length === (was.sent ?? []).length) {
+          if (profile !== undefined) void works.put(profile, now.attemptId);
         }
         return [now];
       }),
@@ -518,7 +531,7 @@ export function ModuleSheet({
     <Solve
       profileId={profileId}
       adult={adult}
-      tasks={TASKS}
+      tasks={begun[0]?.taskId === BROUGHT_ID ? BROUGHT : TASKS}
       begun={begun}
       onKeep={keep}
       onRenew={renew}

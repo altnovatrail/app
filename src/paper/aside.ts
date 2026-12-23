@@ -135,7 +135,8 @@ function boxOf(sheet: Sheet, ...parts: string[]): Box | undefined {
 }
 
 const PAPER = ".tracing-cover";
-const cardOf = (sheet: Sheet) => boxOf(sheet, PAPER, ".widget-panel", ".tracing-choices");
+/** The task as it lies on the sheet: its paper, a widget on it and the band of options. */
+export const cardOf = (sheet: Sheet) => boxOf(sheet, PAPER, ".widget-panel", ".tracing-choices");
 const optionsOf = (sheet: Sheet) => boxOf(sheet, ".tracing-choices .options");
 
 const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize);

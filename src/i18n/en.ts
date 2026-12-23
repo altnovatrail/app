@@ -1952,7 +1952,7 @@ export const en = {
   "works.both": "On the server and on this device",
   "works.far": "On the server, not on this device",
   "works.newer-here": "On the server; the latest writing is only on this device so far",
-  "works.older-here": "On the server; this device has an older part",
+  "works.older-here": "On the server; this device has an earlier one",
   "works.own-here": "On the server from another device; this one keeps its own",
   /** Why a work is on this device alone. */
   "works.why-offline": "Not sent yet: no connection",

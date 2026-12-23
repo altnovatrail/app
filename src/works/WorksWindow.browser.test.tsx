@@ -117,7 +117,7 @@ describe("the works on the server", () => {
     // The newest first, as api gives them.
     expect(texts("On the server")).toEqual([
       "On the server from another device; this one keeps its own",
-      "On the server; this device has an older part",
+      "On the server; this device has an earlier one",
       "On the server; the latest writing is only on this device so far",
       "On the server, not on this device",
       "On the server and on this device",
@@ -148,7 +148,7 @@ describe("the works on the server", () => {
     setup.server.failing = undefined;
     await userEvent.click(await within(box).findByRole("button", { name: "Try again" }));
     const picture = await screen.findByRole("img", { name: "The work as it was written" });
-    await waitFor(() => expect((picture as HTMLImageElement).naturalWidth).toBe(420));
+    await waitFor(() => expect((picture as HTMLImageElement).naturalWidth).toBe(248));
     expect(box.getBoundingClientRect().height).toBe(height);
     await userEvent.click(row);
     expect(document.querySelector(".nt-works-picture")).toBeNull();

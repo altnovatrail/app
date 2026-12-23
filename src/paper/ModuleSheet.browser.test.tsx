@@ -2412,6 +2412,16 @@ describe("a task begun on another device", () => {
     expect(server.works.get("a1")?.submissions).toHaveLength(2);
   });
 
+  it("goes to the server with an option tapped too, which another device goes on from", async () => {
+    const server = new WorksServer();
+    await renderSheet({ works: { server } });
+    writeOn(sheet());
+    tap(0);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+    expect(server.works.get("a1")?.submissions).toHaveLength(0);
+  });
+
   it("not come, tries again, or begins a clean sheet, whose work takes the place of that one", async () => {
     const server = new WorksServer();
     taken(server);
