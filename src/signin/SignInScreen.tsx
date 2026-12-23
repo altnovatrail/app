@@ -25,6 +25,8 @@ export interface SignInScreenProps {
   readonly result?: SignInResult;
   /** The last sign-out did not erase all of the account. */
   readonly left?: boolean;
+  /** The account was deleted, and its link with Google may have stayed in the Google Account. */
+  readonly linked?: boolean;
   /** Opens a legal page, from the privacy policy's sheet. */
   readonly onLegal: (page: Route) => void;
 }
@@ -44,7 +46,13 @@ function resultText(result: SignInResult, words: Words): string | undefined {
   }
 }
 
-export function SignInScreen({ onSignIn, result, left = false, onLegal }: SignInScreenProps) {
+export function SignInScreen({
+  onSignIn,
+  result,
+  left = false,
+  linked = false,
+  onLegal,
+}: SignInScreenProps) {
   const { words } = useLanguage();
   const [pending, setPending] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -68,6 +76,7 @@ export function SignInScreen({ onSignIn, result, left = false, onLegal }: SignIn
     >
       <p className="nt-lead">{words.text("signin.intro")}</p>
       {left ? <p role="status">{words.text("signout.left")}</p> : null}
+      {linked ? <p role="status">{words.text("account.link-left")}</p> : null}
       <button
         type="button"
         className="nt-main nt-google"

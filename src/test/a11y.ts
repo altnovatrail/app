@@ -65,6 +65,20 @@ export async function settledViolations(within = 3000): Promise<string[]> {
   }
 }
 
+/**
+ * The animations of the page that end have ended, a skeleton's running on: a panel drawn as it comes
+ * in, scaled down, is smaller than it stands. WebKit may hold one at its first frame, pending, for
+ * as long as the page is busy.
+ */
+export async function atRest(): Promise<void> {
+  const ending = document
+    .getAnimations()
+    .filter((each) => Number.isFinite(Number(each.effect?.getComputedTiming().endTime)))
+    .filter((each) => each.playState !== "paused");
+  // One taken away on its way rejects: it is over too.
+  await Promise.all(ending.map((each) => each.finished.catch(() => undefined)));
+}
+
 const TARGETS = "button, a[href], input, select, textarea, [role='button'], [tabindex='0']";
 /** The least a target is across and down, CSS px (2.5.5 Target Size (Enhanced)). */
 export const TARGET_PX = 44;
@@ -104,10 +118,18 @@ function inSentence(target: HTMLElement): boolean {
   );
 }
 
+const isSmall = (box: DOMRect) => box.width < TARGET_PX || box.height < TARGET_PX;
+
+/** The label that holds a radio or a checkbox, which a press anywhere on it answers. */
+function pressedWhole(target: HTMLElement): HTMLElement | null {
+  return target.matches("input[type=radio], input[type=checkbox]") ? target.closest("label") : null;
+}
+
 /**
  * The targets smaller than 44 × 44 CSS px, by their text and size. A target not drawn, as a pop-over's
  * × above the phone, is none; nor is one inline in a sentence, as a text's name in a checkbox's line
- * (2.5.5's exception Inline), nor a frame over the photo of a page.
+ * (2.5.5's exception Inline), nor a frame over the photo of a page. A radio or a checkbox in its label
+ * is pressed anywhere on it too: one of the two at the size is enough.
  */
 export function smallTargets(root: ParentNode = document): string[] {
   return [...root.querySelectorAll<HTMLElement>(TARGETS)]
@@ -115,7 +137,11 @@ export function smallTargets(root: ParentNode = document): string[] {
     .filter((target) => target.getClientRects().length > 0)
     .filter((target) => !inSentence(target) && !aFrame(target))
     .map((target) => ({ target, box: target.getBoundingClientRect() }))
-    .filter(({ box }) => box.width < TARGET_PX || box.height < TARGET_PX)
+    .filter(({ box }) => isSmall(box))
+    .filter(({ target }) => {
+      const whole = pressedWhole(target);
+      return whole === null || isSmall(whole.getBoundingClientRect());
+    })
     .map(({ target, box }) => `${target.textContent ?? ""} ${box.width}×${box.height}`);
 }
 
@@ -157,8 +183,9 @@ function captionMatch(pattern: string): RegExp {
 /**
  * The buttons that show no text but are not of the closed list, by their names: a button of
  * the list is an IconButton, named by its caption in the screen's words, and every other button
- * shows its caption, but for a frame over the photo of a page, which shows the task it frames, and
- * the squares of a module's card, which show what they count.
+ * shows its caption, but for a frame over the photo of a page, which shows the task it frames,
+ * the squares of a module's card, which show what they count, and the unseen, inert cards whose room
+ * the sheet is told, their words drawn by the style sheet.
  */
 export function captionlessOffList(words: Words, root: ParentNode = document): string[] {
   const listed = Object.values(CAPTIONLESS).map(({ word }) => captionMatch(words.pattern(word)));
@@ -174,7 +201,7 @@ export function captionlessOffList(words: Words, root: ParentNode = document): s
     return instead.some(([caption, icon]) => caption.test(label) && path === icon);
   };
   return [...root.querySelectorAll("button")]
-    .filter(ours)
+    .filter((button) => ours(button) && button.closest(".nt-card-room") === null)
     .filter(
       (button) => (button.textContent ?? "").trim() === "" && !aFrame(button) && !squares(button),
     )

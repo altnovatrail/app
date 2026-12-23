@@ -1,10 +1,6 @@
 // What the sheet sends and reads of an attempt: an answer slot's key, the words of a verdict and of
 // a reason, a code the build does not know among them, and the work as the contract carries it.
-import type {
-  PaperSubmission,
-  SheetSubmission,
-  WorkbookSubmission,
-} from "@altnovatrail/spec/canvas";
+import type { PaperSubmission, SheetSubmission } from "@altnovatrail/spec/canvas";
 import { describe, expect, it } from "vitest";
 import { reasonKey, slotKey, verdictKey, workOf } from "./attempt.ts";
 
@@ -41,7 +37,7 @@ describe("an attempt on the sheet", () => {
     expect(reasonKey("smudged")).toBe("common.unknown");
   });
 
-  it("sends a sheet's one crop and a task from paper's crops as PNG bytes, and no cells", async () => {
+  it("sends a sheet's one crop and a task from paper's crops as PNG bytes", async () => {
     const png = (n: number) => new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, n])]);
     const sheet = (await workOf({ png: png(1), submission: {} as SheetSubmission })).surface;
     if (sheet?.case !== "sheet") throw new Error("no crop of a sheet");
@@ -59,8 +55,5 @@ describe("an attempt on the sheet", () => {
     ).surface;
     if (above?.case !== "paper") throw new Error("no work of a task from paper");
     expect(above.value.instruction?.at(-1)).toBe(6);
-    await expect(workOf({ cells: [], submission: {} as WorkbookSubmission })).rejects.toThrow(
-      "cells",
-    );
   });
 });

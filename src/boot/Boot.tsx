@@ -86,6 +86,9 @@ const services = new WeakMap<Device, SignInService>();
 /** Makes the sign-in service of a deployment: Firebase Auth in the browser. */
 export type SignInFactory = (signIn: Deployment["signIn"]) => SignInService;
 
+/** Gives the storage started to what is below; a test's own, where it renders without Boot. */
+export const StorageProvider = StorageContext.Provider;
+
 /** The storage the start started; only the app below Boot has it. */
 export function useStorage(): DeviceStorage {
   const storage = useContext(StorageContext);

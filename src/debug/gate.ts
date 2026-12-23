@@ -19,11 +19,13 @@ export interface Gate {
   readonly status: "unknown" | "asking" | "on" | "off";
   /** What `GetDebug` answered, while on. */
   readonly answer: GetDebugResponse | undefined;
+  /** api holds a model chosen for the account, which answers past the admission list. */
+  readonly chosen: boolean;
   /** Which account since the tab opened: a new one asks again. */
   readonly account: number;
 }
 
-let gate: Gate = { status: "unknown", answer: undefined, account: 0 };
+let gate: Gate = { status: "unknown", answer: undefined, chosen: false, account: 0 };
 let user: string | null | undefined;
 let asking: Promise<GetDebugResponse | undefined> | undefined;
 const listeners = new Set<() => void>();
@@ -55,7 +57,7 @@ export function ask(client: DebugClient | undefined): Promise<GetDebugResponse |
   const asked = client.getDebug({}).then(
     (answer) => {
       if (gate.account !== account) return undefined;
-      set({ ...gate, status: "on", answer });
+      set({ ...gate, status: "on", answer, chosen: answer.choice?.first !== undefined });
       return answer;
     },
     (reason: unknown) => {
@@ -73,6 +75,11 @@ export function ask(client: DebugClient | undefined): Promise<GetDebugResponse |
   return asked;
 }
 
+/** The choice api holds after a change of it, by the window. */
+export function chose(chosen: boolean): void {
+  if (gate.status === "on" && gate.chosen !== chosen) set({ ...gate, chosen });
+}
+
 /** The user the sign-in service names: another one is another account, whose right is its own. */
 export function signedIn(now: string | null | undefined): void {
   if (now === user) return;
@@ -82,7 +89,7 @@ export function signedIn(now: string | null | undefined): void {
 
 function forget(): void {
   asking = undefined;
-  set({ status: "unknown", answer: undefined, account: gate.account + 1 });
+  set({ status: "unknown", answer: undefined, chosen: false, account: gate.account + 1 });
 }
 
 /** The gate forgotten, for the tests. */

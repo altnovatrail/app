@@ -2,7 +2,8 @@
 // canvas element itself: its text and picture drawn as the statement, the options api gave on the
 // tracing paper, a tap of one sent at once as the answer with no work and what it came to drawn on
 // it, the options as the attempt left them, the line of an own key's limit on a Check not checked,
-// Check on a slot bound choice, "You chose" and Try again, Correct and Next task by the engine,
+// Check on a slot bound choice, "You chose" and Try again, the options open at once where a tap is
+// the answer or the profile answers so, and the hints there with no AI, Correct and Next task by the engine,
 // Check after Correct on a written answer, the pill of the task skill, the
 // module's own hint, the panel's question field, and grown-up mode on its attempt; under "Show
 // where" the rung's words asked at once with the strokes, an option tapped's too, the line marker
@@ -12,7 +13,14 @@
 // Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
-import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  AccountService,
+  ConsentGiver,
+  ConsentNeed,
+  ConsentScope,
+  HintMode,
+  ProfileSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -20,8 +28,10 @@ import {
   type GetCheckProgressRequest,
   type GetCorrectAnswerWordsRequest,
   type GetRungWordsRequest,
+  type GetRungWordsResponseSchema,
   MarkKind,
   type RaiseRungRequest,
+  type RaiseRungResponseSchema,
   type SubmitWorkRequest,
   type SubmitWorkResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -32,9 +42,11 @@ import {
   LimitCause,
   RefusalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { GetDebugResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
 import {
   type BeginAttemptRequest,
   type ChooseNextRequest,
+  type GetOpenAttemptRequest,
   LearningService,
   type OpenAttemptSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
@@ -45,32 +57,42 @@ import { WorkService } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js
 import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect } from "react";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { type ReactNode, useEffect, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
+import { outcomeText } from "../api/words.ts";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
+import * as gate from "../debug/gate.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
 import { type AttemptOrigin, originOf } from "../next/origin.ts";
+import { noKeyHolder } from "../ownkey/holder.ts";
+import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
 import type { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
+import type { Device } from "../storage/device.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
+import { settledViolations, smallTargets } from "../test/a11y.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { fakeSpeech, voice } from "../test/speech.ts";
+import { WorksServer } from "../test/works.ts";
+import type { Speech } from "../voice/speech.ts";
+import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
 import { PROGRESS_FIRST_MS } from "./progress.ts";
 import {
   PAPER_LETTERS,
@@ -90,7 +112,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.10",
+  module_format_version: "0.11",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -124,12 +146,17 @@ const COUNT: open.Task = {
   items: [{ answer_slots: [{ binding: "anywhere" }] }],
 };
 
-/** A task of a workbook, whose answer is written. */
+/** A statement as tall as the room over a panel from below. */
+const LONG: open.Task["statement"] = Array.from({ length: 9 }, (_, i) => ({
+  text: `Row ${i + 1} has ${i + 3} matches.`,
+}));
+
+/** A task whose answer is written, with a question of its own. */
 const WRITTEN: open.Task = {
   id: "sum",
   statement: [{ text: "Fill in the missing number." }],
-  canvas: { kind: "workbook" },
-  items: [{ line: [{ text: "14 + 28 =" }, { binding: "box" }] }],
+  canvas: { kind: "handwriting_sheet" },
+  items: [{ text: "14 + 28 =", answer_slots: [{ binding: "anywhere" }] }],
 };
 
 const SKILLS = {
@@ -150,6 +177,10 @@ interface Setup {
   readonly adult?: boolean;
   /** The calls api refuses, as unavailable. */
   readonly refuse?: readonly ("begin" | "skill")[];
+  /** What of the module's skills does not come till the test says so; "gone", it is connected no more. */
+  readonly skillsOf?: { down?: "lists" | "map" | "gone" | undefined };
+  /** What the choice of the task skill waits on before api keeps it. */
+  readonly skillHeld?: Promise<void>;
   /** ChooseNext gives a task of the module, not nothing. */
   readonly chooses?: boolean;
   /** The answer to a Check. */
@@ -166,12 +197,39 @@ interface Setup {
   readonly textLanguage?: string;
   /** The attempt the device already keeps, begun with this width of its statement, or none. */
   readonly kept?: { readonly statementWidth?: number; readonly origin?: AttemptOrigin };
+  /** What the device already holds of its writing, and the server's works, where the consent names them. */
+  readonly works?: {
+    readonly server: WorksServer;
+    readonly held?: readonly HistoryEvent[];
+    /** When the server had all of it, by the device's mark. */
+    readonly at?: string;
+  };
   /** Solve waits for the task, whose statement's picture is not drawn the first time. */
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
   readonly questionsOnly?: true;
+  /** The consent does not name the learner's own questions, and its giver is asked anew. */
+  readonly questionsClosed?: () => void;
+  /** The synthesis of a profile whose voicing is on. */
+  readonly speech?: Speech;
+  /** The ladder ends: past its third rung api gives no words, and Hint gives the third's. */
+  readonly ladder?: true;
+  /** How the task's answer goes, as api says with the attempt. */
+  readonly goes?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
+  /** The same of the attempt begun anew on the sheet. */
+  readonly goesAnew?: { readonly byTap?: boolean; readonly wordsNotAdmitted?: boolean };
+  /** The open view of every attempt begun on the sheet: the same, or another instance of a template. */
+  readonly taskAnew?: open.Task;
+  /** An adult turned on "Answer by a tap" of the profile. */
+  readonly answersByTap?: true;
+  /** The provider of the key the tab holds. */
+  readonly ownKey?: string;
   /** The words of a rung come with the line marker at this box of the crop of the strokes sent. */
   readonly marker?: readonly [number, number, number, number];
+  /** What a request for the words of a rung comes to, by how many came before; none, its words. */
+  readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | ConnectError;
+  /** What "More hint" comes with beside its words. */
+  readonly raised?: MessageInitShape<typeof RaiseRungResponseSchema>;
 }
 
 /** Solve pressed: the wait for the task begins as the screen opens. */
@@ -181,6 +239,32 @@ function Pressed() {
     begin();
   }, [begin]);
   return null;
+}
+
+/** The task of the attempt open, as the screen has it: one begun anew in place stays on its sheet. */
+function Shown({
+  device,
+  adult,
+  attempts,
+}: {
+  readonly device: Device;
+  readonly adult: boolean;
+  readonly attempts: (string | undefined)[];
+}) {
+  const [shown, setShown] = useState("a1");
+  return (
+    <Task
+      key={shown}
+      profileId="p1"
+      attemptId={shown}
+      device={device}
+      adult={adult}
+      onAttempt={(id, inPlace) => {
+        attempts.push(id);
+        if (id !== undefined && inPlace !== true) setShown(id);
+      }}
+    />
+  );
 }
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
@@ -193,6 +277,38 @@ async function calendarPng(): Promise<Blob> {
   return canvas.convertToBlob({ type: "image/png" });
 }
 
+/** The profile's voicing on, by the synthesis given; none, and the screen is silent. */
+function Voiced({
+  speech,
+  device,
+  children,
+}: {
+  readonly speech: Speech | undefined;
+  readonly device: Device;
+  readonly children: ReactNode;
+}) {
+  if (speech === undefined) return children;
+  const profile = create(ProfileSchema, {
+    profileId: "p1",
+    presentationStyle: { voicing: { enabled: true } },
+  });
+  return (
+    <SpeechProvider value={speech}>
+      <VoicingProvider
+        profile={profile}
+        device={device}
+        place="task"
+        onSaved={() => {}}
+        onFailed={() => {}}
+      >
+        {children}
+      </VoicingProvider>
+    </SpeechProvider>
+  );
+}
+
+const storedAtOf = (at: Timestamp | undefined) => (at === undefined ? {} : { workStoredAt: at });
+
 async function renderSheet(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
@@ -201,9 +317,15 @@ async function renderSheet(setup: Setup = {}) {
     const profile = await addProfile(device, "p1");
     if (profile === undefined) throw new Error("no profile");
     await profile.beginAttempt({ attemptId: "a1", digest: D1, task, ...setup.kept });
+    const { held, at } = setup.works ?? {};
+    if (held !== undefined) await profile.replaceHistory("a1", held);
+    if (held !== undefined && at !== undefined) {
+      await profile.markStored("a1", { history: held.length, submissions: 0, at });
+    }
   }
   const submitted: SubmitWorkRequest[] = [];
   const begun: BeginAttemptRequest[] = [];
+  const opened: GetOpenAttemptRequest[] = [];
   const chosen: ChooseNextRequest[] = [];
   const rungs: GetRungWordsRequest[] = [];
   const corrects: GetCorrectAnswerWordsRequest[] = [];
@@ -211,6 +333,7 @@ async function renderSheet(setup: Setup = {}) {
   const grown: AskGrownUpRequest[] = [];
   const asked: AskTutorRequest[] = [];
   const progress: GetCheckProgressRequest[] = [];
+  const hints: string[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
@@ -229,17 +352,24 @@ async function renderSheet(setup: Setup = {}) {
     ];
   };
   const api = routedApi((router) => {
-    router.service(WorkService, {
-      putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
+    if (setup.works !== undefined) setup.works.server.routes(router);
+    else {
+      router.service(WorkService, {
+        putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
+      });
+    }
+    router.service(AccountService, {
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
     });
     router.service(LearningService, {
       getOpenAttempt: (request) => ({
         attempt: {
           start: {
+            ...(opened.push(request) > 0 ? setup.goes : {}),
             attemptId: request.attemptId,
             task: {
-              json: encode(task),
-              moduleFormatVersion: "0.10",
+              json: encode((request.attemptId === "a1" ? undefined : setup.taskAnew) ?? task),
+              moduleFormatVersion: "0.11",
               ...(setup.textLanguage === undefined ? {} : { textLanguage: setup.textLanguage }),
             },
             packageDigest: D1,
@@ -248,12 +378,22 @@ async function renderSheet(setup: Setup = {}) {
           items: setup.answers ?? [],
           wrongAnswers: setup.lastAnswer === undefined ? 0 : 1,
           ...(setup.lastAnswer === undefined ? {} : { lastAnswer: setup.lastAnswer }),
+          ...storedAtOf(setup.works?.server.works.get(request.attemptId)?.storedAt),
         },
       }),
       beginAttempt(request) {
         begun.push(request);
         if (refused("begin")) throw new ConnectError("a refusal", Code.InvalidArgument);
-        return { attempt: { attemptId: `a${begun.length + 1}`, packageDigest: D1 } };
+        return {
+          attempt: {
+            attemptId: `a${begun.length + 1}`,
+            packageDigest: D1,
+            ...(setup.taskAnew === undefined
+              ? {}
+              : { task: { json: encode(setup.taskAnew), moduleFormatVersion: "0.11" } }),
+            ...setup.goesAnew,
+          },
+        };
       },
       chooseNext(request) {
         chosen.push(request);
@@ -304,29 +444,48 @@ async function renderSheet(setup: Setup = {}) {
       async getRungWords(request) {
         rungs.push(request);
         await setup.wordsHeld;
+        if (setup.ladder && (request.wrongAnswers ?? 0) > 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        const given = setup.rung?.(rungs.length - 1);
+        if (given instanceof ConnectError) throw given;
         return {
           rung: request.wrongAnswers ?? 1,
           words: "Count the months from January.",
           marks: marksOf(request.work !== undefined),
+          ...given,
         };
       },
       raiseRung(request) {
         raises.push(request);
         if (request.rung >= 3) throw refusalOf(Cause.NO_MORE_WORDS);
+        // With no words of a model: the simpler case at once, the last rung.
+        if (setup.goes?.wordsNotAdmitted) {
+          return {
+            rung: 3,
+            words: "Try a simpler one first: which month comes after January?",
+            outcome: { cause: Cause.NOT_ADMITTED },
+          };
+        }
         return {
           rung: request.rung + 1,
           words: `Hint ${request.rung + 1}: count on from November.`,
           marks: marksOf(request.work !== undefined),
+          ...setup.raised,
         };
       },
       getCorrectAnswerWords(request) {
         corrects.push(request);
         return { words: "Well done: December closes the year." };
       },
-      getHint: () => ({
-        hint: { case: "techniques", value: { techniqueIds: ["count-on"] } },
-        leadingQuestion: "Which month is the last one?",
-      }),
+      getHint: ({ attemptId }) =>
+        hints.push(attemptId) > 0 && setup.ladder
+          ? {
+              hint: { case: "rung", value: { rung: 3, words: "Start from October.", lastRung: 3 } },
+            }
+          : {
+              hint: { case: "techniques", value: { techniqueIds: ["count-on"] } },
+              leadingQuestion: "Which month is the last one?",
+            },
+      explainDifferently: () => ({ words: "Start from October." }),
       askTutor(request) {
         asked.push(request);
         return { words: "Which month comes after November?" };
@@ -337,35 +496,43 @@ async function renderSheet(setup: Setup = {}) {
       },
     });
     router.service(ModuleService, {
-      listConnectedModules: () => ({
-        modules: [{ moduleId: MODULE, packageDigest: D1, ...(taskSkill ? { taskSkill } : {}) }],
-      }),
-      setTaskSkill(request) {
+      listConnectedModules: () => {
+        if (setup.skillsOf?.down === "lists") {
+          throw new ConnectError("a refusal", Code.InvalidArgument);
+        }
+        if (setup.skillsOf?.down === "gone") return { modules: [] };
+        return {
+          modules: [{ moduleId: MODULE, packageDigest: D1, ...(taskSkill ? { taskSkill } : {}) }],
+        };
+      },
+      async setTaskSkill(request) {
         skills.push(request.skill);
+        await setup.skillHeld;
         if (refused("skill")) throw new ConnectError("a refusal", Code.InvalidArgument);
         taskSkill = request.skill;
         return { modules: [{ moduleId: MODULE, packageDigest: D1, taskSkill }] };
       },
     });
     router.service(ProgressService, {
-      getSkillMap: () => ({
-        packageDigest: D1,
-        skills: [{ skill: "counting" }, { skill: "months" }],
-      }),
+      getSkillMap: () => {
+        if (setup.skillsOf?.down === "map") {
+          throw new ConnectError("a refusal", Code.InvalidArgument);
+        }
+        return { packageDigest: D1, skills: [{ skill: "counting" }, { skill: "months" }] };
+      },
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.10" } }),
-      getSolvingSteps: () => ({}),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.11" } }),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.10",
+          moduleFormatVersion: "0.11",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.10" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.11" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });
@@ -385,33 +552,46 @@ async function renderSheet(setup: Setup = {}) {
   };
   const attempts: (string | undefined)[] = [];
   const language = setup.language ?? "en";
-  const taskOf = () => (
-    <Task
-      profileId="p1"
-      attemptId="a1"
-      device={device}
-      adult={setup.adult ?? false}
-      onAttempt={(id) => attempts.push(id)}
-    />
-  );
   const learner = {
-    learner: { profileId: "p1", hintMode: HintMode.QUESTIONS_ONLY },
+    learner: {
+      profileId: "p1",
+      hintMode: setup.questionsOnly ? HintMode.QUESTIONS_ONLY : HintMode.SHOW_WHERE,
+      answerByTap: setup.answersByTap === true,
+      consent: {
+        giver: ConsentGiver.PARENT,
+        need: ConsentNeed.NONE,
+        renewalDue: setup.questionsClosed !== undefined,
+        closed: [
+          ...(setup.questionsClosed === undefined ? [] : [ConsentScope.OWN_QUESTIONS]),
+          ...(setup.works === undefined ? [ConsentScope.STORED_WORKS] : []),
+        ],
+      },
+    },
+    ...(setup.questionsClosed === undefined ? {} : { answerRenewal: setup.questionsClosed }),
   } as unknown as Learner;
+  const holder = noKeyHolder();
+  if (setup.ownKey !== undefined) {
+    vi.spyOn(holder, "routeFields").mockReturnValue({ ownKeyProvider: setup.ownKey });
+  }
   const opening = () => (
     <TaskOpeningProvider>
       {setup.undrawn ? <Pressed /> : null}
-      {taskOf()}
+      <Voiced speech={setup.speech} device={device}>
+        <Shown device={device} adult={setup.adult ?? false} attempts={attempts} />
+      </Voiced>
     </TaskOpeningProvider>
   );
   const screenOf = () =>
     inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          {setup.questionsOnly ? (
-            <LearnerProvider value={learner}>{opening()}</LearnerProvider>
-          ) : (
-            opening()
-          )}
+          <KeyHolderProvider holder={holder}>
+            {setup.questionsOnly || setup.answersByTap || setup.works || setup.questionsClosed ? (
+              <LearnerProvider value={learner}>{opening()}</LearnerProvider>
+            ) : (
+              opening()
+            )}
+          </KeyHolderProvider>
         </PackagesProvider>
       </ApiProvider>,
       language,
@@ -433,6 +613,7 @@ async function renderSheet(setup: Setup = {}) {
   return {
     device,
     submitted,
+    opened,
     begun,
     chosen,
     rungs,
@@ -440,6 +621,7 @@ async function renderSheet(setup: Setup = {}) {
     raises,
     grown,
     asked,
+    hints,
     skills,
     fetched,
     attempts,
@@ -455,8 +637,8 @@ function refusalOf(cause: Cause): ConnectError {
 }
 
 /** The sheet shown. */
-function sheet(): CanvasElement {
-  const element = document.querySelector<CanvasElement>("novatrail-canvas");
+function sheet(): CanvasElement & { zoom: number } {
+  const element = document.querySelector<CanvasElement & { zoom: number }>("novatrail-canvas");
   if (element === null) throw new Error("no sheet");
   return element;
 }
@@ -957,6 +1139,262 @@ it("says to choose an answer on Check of a slot bound choice, and sends nothing"
   expect(sheet().optionVerdicts).toEqual(["not_yet", null, null]);
 });
 
+const COUNTS = ["12", "9", "10", "13", "11"];
+
+it("opens the options at once on a task answered by a tap, and Check asks for one of them", async () => {
+  const { submitted, opened } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { byTap: true },
+    ownKey: "anthropic",
+  });
+  // api says how the answer goes by the way the profile's work would go: the key held here.
+  expect(opened[0]?.ownKeyProvider).toBe("anthropic");
+  expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true });
+  // A draft on the sheet is no answer.
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  const line = await screen.findByText("Tap one of the answers on the task.");
+  expect(
+    within(line.parentElement as HTMLElement).getByText("Choose an answer first"),
+  ).toBeVisible();
+  expect(submitted).toHaveLength(0);
+  tap(1);
+  await expect.poll(() => submitted.length).toBe(1);
+  expect(submitted[0]?.work).toBeUndefined();
+  expect(submitted[0]?.tappedChoices[0]?.value).toBe("9");
+});
+
+it("has no Check once a tap has answered right, where a tap alone is the answer, and leads on", async () => {
+  await renderSheet({ answersByTap: true });
+  expect(row().getByRole("button", { name: "Check" })).toBeVisible();
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  expect(row().queryByRole("button", { name: "Check" })).toBeNull();
+  expect(row().getByRole("button", { name: "Next task" })).toBeVisible();
+});
+
+it("opens the options of a choice at once for a profile that answers by a tap, api saying nothing of it", async () => {
+  const { opened } = await renderSheet({ answersByTap: true });
+  expect(opened[0]?.ownKeyProvider).toBe("");
+  expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true });
+});
+
+it("keeps the options behind their button for anyone else, and a task without them has none to open", async () => {
+  await renderSheet({ task: COUNT, options: COUNTS });
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+  cleanup();
+  await renderSheet({ task: COUNT, options: [], answersByTap: true });
+  expect(sheet().paper?.options).toBeUndefined();
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+});
+
+it("gives the simpler case on More hint where no model may word a hint, sends no strokes and offers no other words", async () => {
+  const { rungs, raises } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { byTap: true, wordsNotAdmitted: true },
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  // The strokes are for a model to read: none goes, and nobody looks for the place of the mistake.
+  expect(rungs[0]?.work).toBeUndefined();
+  expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  // The card of the verdict, with a Hint of its own, has come: it does not come amid the press.
+  await expect.poll(() => screen.getAllByRole("button", { name: "Hint" })).toHaveLength(2);
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(panel().queryByRole("button", { name: "Explain differently" })).toBeNull();
+  await userEvent.click(panel().getByRole("button", { name: "More hint" }));
+  expect(
+    await panel().findByText("Try a simpler one first: which month comes after January?"),
+  ).toBeVisible();
+  expect(raises.map((each) => [each.rung, each.work])).toEqual([[1, undefined]]);
+  // It is the last rung, and it is no failure: nothing says the tutor is not available.
+  expect(panel().queryByRole("button", { name: "More hint" })).toBeNull();
+  expect(panel().queryByText(/not available|isn't available|unavailable/i)).toBeNull();
+});
+
+it("has no Ask, no field and no grown-up mode where nobody answers a question, and Hint opens the panel again", async () => {
+  let give: () => void = () => {};
+  const { rungs, hints, submitted } = await renderSheet({
+    options: [...MONTHS, "April"],
+    questionsOnly: true,
+    goes: { wordsNotAdmitted: true },
+    wordsHeld: new Promise((done) => (give = done)),
+  });
+  const hint = () => row().getByRole("button", { name: "Hint" });
+  const closePanel = async () => {
+    await userEvent.click(panel().getByRole("button", { name: "Close" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull(),
+    );
+    // With no Ask the focus goes back to Hint.
+    expect(hint()).toHaveFocus();
+  };
+  expect(row().queryByRole("button", { name: "Ask" })).toBeNull();
+  await userEvent.click(hint());
+  expect(panel().getByText(/^Take a hint: it helps with a question/)).toBeVisible();
+  expect(panel().queryByText(/Ask about this task/)).toBeNull();
+  expect(panel().queryByRole("textbox")).toBeNull();
+  expect(panel().queryByRole("button", { name: "Grown-up mode" })).toBeNull();
+  expect(await panel().findByText("Which month is the last one?")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  // Opened again it holds the hint given, and asks for none.
+  await closePanel();
+  await userEvent.click(hint());
+  expect(panel().getByText("Which month is the last one?")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  // While the words of a wrong answer are on their way too.
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  await closePanel();
+  await userEvent.click(hint());
+  give();
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  await closePanel();
+  for (let wrong = 2; wrong <= 4; wrong++) {
+    await expect.poll(() => submitted.length).toBe(wrong - 1);
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  // The fourth opens it by itself; closed, the last hint and the offer are a press of Hint away.
+  const offer = "Call a grown-up — solve this task together.";
+  expect(await panel().findByText(offer)).toBeInTheDocument();
+  expect(await panel().findByText("Count the months from January.")).toBeInTheDocument();
+  const asked = rungs.length;
+  await closePanel();
+  await userEvent.click(hint());
+  expect(panel().getByText("Count the months from January.")).toBeInTheDocument();
+  expect(panel().getByText(offer)).toBeInTheDocument();
+  expect([hints.length, rungs.length]).toEqual([1, asked]);
+  // Solved, neither Ask nor Hint stands: the focus of the panel closed goes to Next task.
+  tap(1);
+  expect(await panel().findByText("Correct")).toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await vi.waitFor(() => expect(row().getByRole("button", { name: "Next task" })).toHaveFocus());
+  expect(row().queryByRole("button", { name: "Hint" })).toBeNull();
+});
+
+it("says what a closed panel holds as Hint opens it again, where nobody answers a question", async () => {
+  const { speech, texts } = fakeSpeech([voice("Daniel", "en-GB")]);
+  await renderSheet({ questionsOnly: true, goes: { wordsNotAdmitted: true }, speech });
+  const hint = () => row().getByRole("button", { name: "Hint" });
+  const closePanel = () => userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await userEvent.click(hint());
+  await expect.poll(() => texts().join(" ")).toContain("Which month is the last one?");
+  await closePanel();
+  let before = texts().length;
+  await userEvent.click(hint());
+  expect(texts().slice(before).join(" ")).toContain("Which month is the last one?");
+  await closePanel();
+  // The words of a wrong answer came while the panel was closed: they are said as it opens.
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  await userEvent.click(hint());
+  await expect.poll(() => texts().at(-1)).toBe("Count the months from January.");
+  await closePanel();
+  before = texts().length;
+  await userEvent.click(hint());
+  expect(texts().slice(before)).toEqual(["Count the months from January."]);
+});
+
+it("gives the focus of the panel closed to the card's Next task, the answers used up and no Ask", async () => {
+  await renderSheet({ answer: lastAnswered(), goes: { wordsNotAdmitted: true } });
+  tap(0);
+  expect(await screen.findByText("Answer removed")).toBeVisible();
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  tap(0);
+  expect(await panel().findByText("Not this time")).toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await vi.waitFor(() =>
+    expect(document.querySelector(".nt-card-verdict .nt-card-button")).toHaveFocus(),
+  );
+});
+
+it("keeps Ask, the field and grown-up mode where a model chosen in the debug mode answers", async () => {
+  onTestFinished(() => {
+    cleanup();
+    gate.reset();
+  });
+  // The sheets before asked an api with no debug mode, which turns it off for the account.
+  gate.reset();
+  await gate.ask({
+    getDebug: async () =>
+      create(GetDebugResponseSchema, { choice: { first: { model: "claude-opus-5-5" } } }),
+  } as unknown as Parameters<typeof gate.ask>[0]);
+  const { asked } = await renderSheet({ goes: { wordsNotAdmitted: true } });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().getByText(/^Ask about this task by text or voice/)).toBeVisible();
+  expect(panel().getByRole("button", { name: "Grown-up mode" })).toBeVisible();
+  await userEvent.type(panel().getByRole("textbox"), "Which one is last?{Enter}");
+  expect(await panel().findByText("Which month comes after November?")).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await userEvent.click(panel().getByRole("button", { name: "Grown-up mode" }));
+  const pad = within(await screen.findByRole("dialog", { name: "Grown-up mode" }));
+  for (const digit of "5555") await userEvent.click(pad.getByRole("button", { name: digit }));
+  expect(await panel().findByRole("button", { name: "Turn off" })).toBeVisible();
+  // The choice taken back, nobody answers any more.
+  act(() => gate.chose(false));
+  expect(panel().queryByRole("textbox")).toBeNull();
+  expect(panel().queryByRole("button", { name: "Grown-up mode" })).toBeNull();
+  // A choice again brings the field, and grown-up mode by the PIN alone.
+  act(() => gate.chose(true));
+  expect(panel().getByRole("textbox")).toBeVisible();
+  expect(panel().queryByRole("button", { name: "Turn off" })).toBeNull();
+});
+
+it("sends no strokes with the words of a hint where a model may read the work but word none", async () => {
+  const { submitted, rungs, raises } = await renderSheet({
+    task: COUNT,
+    options: COUNTS,
+    goes: { wordsNotAdmitted: true },
+    marker: [0, 0, 1000, 1000],
+  });
+  await paperLaid();
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await expect.poll(() => rungs.length).toBe(1);
+  expect(submitted[0]?.work?.surface.case).toBe("sheet");
+  expect(rungs[0]?.work).toBeUndefined();
+  expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  // The card of the verdict, with a Hint of its own, has come: it does not come amid the press.
+  await expect.poll(() => screen.getAllByRole("button", { name: "Hint" })).toHaveLength(2);
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await userEvent.click(await panel().findByRole("button", { name: "More hint" }));
+  await expect.poll(() => raises.length).toBe(1);
+  expect(raises[0]?.work).toBeUndefined();
+});
+
+it("takes how the answer goes anew from the attempt a Check begins anew, which keeps its strokes then", async () => {
+  const { begun, submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12", "December", "10"],
+    goesAnew: { byTap: true, wordsNotAdmitted: true },
+  });
+  expect(sheet().paper?.optionsOpen).toBeUndefined();
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("Tap one of the answers on the task.")).toBeVisible();
+  expect(begun).toHaveLength(1);
+  expect(sheet().paper?.optionsOpen).toBe(true);
+  // The option tapped before, and nothing of the Check.
+  expect(submitted).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  tap(0);
+  await expect.poll(() => submitted.length).toBe(2);
+  expect(submitted[1]?.attemptId).toBe("a2");
+  expect(submitted[1]?.work).toBeUndefined();
+});
+
 /** Where the sheet's tracing paper may reach down to, client pixels: above the card's room. */
 function paperFloor(): number {
   const element = sheet();
@@ -1106,6 +1544,42 @@ it("asks the rung's words once the panel opens under Questions only, and the wor
   expect(corrects[0]?.work).toBeUndefined();
 });
 
+it("holds the first words of a child's last hint in sight on a small phone, the offer under them", async () => {
+  await page.viewport(390, 664);
+  const { rungs, submitted } = await renderSheet({ questionsOnly: true });
+  for (let wrong = 1; wrong <= 4; wrong++) {
+    expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  await expect.poll(() => rungs.length).toBe(1);
+  const said = await panel().findByText("Count the months from January.");
+  const talk = said.closest(".nt-talk")?.getBoundingClientRect() ?? new DOMRect();
+  expect(said.getBoundingClientRect().top).toBeGreaterThanOrEqual(talk.top);
+  expect(panel().getByText("Call a grown-up — solve this task together.")).toBeInTheDocument();
+});
+
+it("shows the last rung's words again at a wrong answer past it, their other words spent", async () => {
+  const { rungs } = await renderSheet({ questionsOnly: true, ladder: true, adult: true });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  for (let wrong = 1; wrong <= 3; wrong++) {
+    tap(0);
+    await expect.poll(() => rungs.length).toBe(wrong);
+    expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  }
+  await userEvent.click(panel().getByRole("button", { name: "Explain differently" }));
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(4);
+  // Refused as given, the words come by Hint's request, on the same rung.
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  await waitFor(() =>
+    expect(panel().queryByRole("button", { name: "Explain differently" })).toBeNull(),
+  );
+  expect(panel().queryByRole("button", { name: "More hint" })).toBeNull();
+});
+
 it("asks the rung's words at once under Show where, and lays the line marker from the strokes' crop on the work", async () => {
   const { rungs, raises, submitted } = await renderSheet({
     task: COUNT,
@@ -1183,6 +1657,171 @@ it("sends the strokes on the sheet with the words of an option tapped under Show
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Count the months from January.")).toBeVisible();
   expect(raises).toHaveLength(0);
+});
+
+/** The words of the module's own a rung has when the own key gave none, and the outcome beside them. */
+const LIMITED = {
+  words: "Which month is the last one?",
+  marks: [],
+  outcome: { cause: Cause.LIMIT_REACHED, ownKeyLimit: { cause: LimitCause.LIMIT } },
+};
+const LIMIT_LINE = "The spending limit set for your AI key is reached";
+
+/** The button of the tutor's panel by its name, if it stands. */
+const panelButton = (name: string) => panel().queryByRole("button", { name });
+
+/** The panel open, and a wrong answer written on the sheet: its rung's words come at once. */
+async function wrongInPanel() {
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await panel().findByText(LIMITED.words);
+}
+
+it("asks a rung's words again, once the own key gave none, in the place of Explain differently", async () => {
+  const { rungs, submitted, raises } = await renderSheet({
+    task: WRITTEN,
+    marker: [0, 0, 500, 1000],
+    rung: (n) => (n < 2 ? LIMITED : {}),
+  });
+  await wrongInPanel();
+  expect(panel().getByText(LIMIT_LINE)).toBeVisible();
+  expect(panelButton("Explain differently")).toBeNull();
+  const again = panel().getByRole("button", { name: "Ask again" });
+  // The layout's width: the panel may still be opening, drawn at a scale below one.
+  const wide = again.offsetWidth;
+  expect(panelButton("More hint")).toBeVisible();
+  // The same outcome: the words, why and the button stay. A request of its own each time.
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  expect(panel().getByText(LIMITED.words)).toBeVisible();
+  expect(panel().getByText(LIMIT_LINE)).toBeVisible();
+  // More written since: the work the program read goes all the same.
+  writeOn(sheet());
+  await userEvent.click(again);
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(panel().queryByText(LIMITED.words)).toBeNull();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  expect(rungs).toHaveLength(3);
+  expect(new Set(rungs.map((each) => each.idempotencyKey)).size).toBe(3);
+  for (const each of rungs) {
+    expect(each.wrongAnswers).toBe(1);
+    expect(each.work).toEqual(submitted[0]?.work);
+  }
+  expect(raises).toHaveLength(0);
+  // Asked in the panel, the words stay in it. The button gave way in its place: as wide, in focus.
+  expect(sheet().marks).toBeUndefined();
+  expect(panelButton("Ask again")).toBeNull();
+  const explain = panel().getByRole("button", { name: "Explain differently" });
+  expect(explain.offsetWidth).toBe(wide);
+  expect(explain).toHaveFocus();
+});
+
+it("holds Ask again back until the checks of the key open, then lets it go again with its key after a failure", async () => {
+  let until = new Date(0);
+  const { rungs } = await renderSheet({
+    task: WRITTEN,
+    rung: (n) => {
+      if (n === 1) return new ConnectError("no answer", Code.Internal);
+      if (n > 1) return {};
+      until = new Date(Date.now() + 5000);
+      const nextKeyCheck = timestampFromDate(until);
+      return { ...LIMITED, outcome: { cause: Cause.KEY_CHECKS_EXHAUSTED, nextKeyCheck } };
+    },
+  });
+  await wrongInPanel();
+  expect(panel().getByText(/^Too many tries with AI keys\. You can try again/)).toBeVisible();
+  const again = panel().getByRole("button", { name: "Ask again" });
+  expect(again).toHaveAttribute("aria-disabled", "true");
+  again.click();
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"), { timeout: 10_000 });
+  expect(Date.now()).toBeGreaterThanOrEqual(until.getTime());
+  expect(rungs).toHaveLength(1);
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  // What failed may have reached api: its key goes once more.
+  await userEvent.click(again);
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  expect(rungs[2]?.idempotencyKey).toBe(rungs[1]?.idempotencyKey);
+  expect(rungs[1]?.idempotencyKey).not.toBe(rungs[0]?.idempotencyKey);
+});
+
+it("asks again at the line marker the words of a rung More hint gave without the own key", async () => {
+  const { rungs, raises, submitted } = await renderSheet({
+    task: WRITTEN,
+    marker: [0, 0, 500, 1000],
+    raised: LIMITED,
+    rung: (n) => (n === 0 ? {} : { rung: 2, words: "Count on from November." }),
+  });
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  pressMarker();
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const second = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 3" });
+  expect(await within(second).findByText(LIMITED.words)).toBeVisible();
+  expect(within(second).getByText(LIMIT_LINE)).toBeVisible();
+  await userEvent.click(within(second).getByRole("button", { name: "Ask again" }));
+  expect(await within(second).findByText("Count on from November.")).toBeVisible();
+  expect(within(second).queryByText(LIMIT_LINE)).toBeNull();
+  // The rung is raised already: its words are asked, not a rung after it.
+  expect(raises).toHaveLength(1);
+  expect(rungs).toHaveLength(2);
+  expect(rungs[1]?.wrongAnswers).toBe(1);
+  expect(rungs[1]?.work).toEqual(submitted[0]?.work);
+  expect(within(second).getByRole("button", { name: "Explain differently" })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+});
+
+it("sends the strokes beside an option tapped with Ask again only while the sheet is as it was", async () => {
+  const { rungs } = await renderSheet({ task: COUNT, options: COUNTS, rung: () => LIMITED });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await panel().findByText(LIMIT_LINE);
+  const again = panel().getByRole("button", { name: "Ask again" });
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(2);
+  expect(rungs[1]?.work).toEqual(rungs[0]?.work);
+  expect(rungs[1]?.work).toBeDefined();
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "false"));
+  writeOn(sheet());
+  await userEvent.click(again);
+  await expect.poll(() => rungs.length).toBe(3);
+  expect(rungs[2]?.work).toBeUndefined();
+});
+
+it("says a moment's failure after Ask again, and reads the attempt again once it moved on", async () => {
+  const { hints } = await renderSheet({
+    task: WRITTEN,
+    ladder: true,
+    rung: (n) => (n === 0 ? LIMITED : refusalOf(Cause.NOT_CURRENT)),
+  });
+  await wrongInPanel();
+  await userEvent.click(panel().getByRole("button", { name: "Ask again" }));
+  expect(await panel().findByText("Start from October.")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  expect(panelButton("Ask again")).toBeNull();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  cleanup();
+
+  await renderSheet({
+    task: WRITTEN,
+    rung: (n) => (n === 0 ? LIMITED : { ...LIMITED, outcome: { cause: Cause.AI_FAILURE } }),
+  });
+  await wrongInPanel();
+  await userEvent.click(panel().getByRole("button", { name: "Ask again" }));
+  await waitFor(() => expect(panelButton("Ask again")).toBeNull());
+  expect(panel().getByText(LIMITED.words)).toBeVisible();
+  expect(panel().queryByText(LIMIT_LINE)).toBeNull();
+  expect(panel().getByText(outcomeText({ cause: Cause.AI_FAILURE }, WORDS.en))).toBeVisible();
 });
 
 it("says the tutor finds the place of a mistake only while words that read strokes are awaited", async () => {
@@ -1320,6 +1959,42 @@ it("begins the task anew on the same sheet on a Check after Correct", async () =
   expect(sheet().chosen).toBe(1);
 });
 
+it("goes on on the same sheet with the same task, and opens another instance of a template as its own", async () => {
+  // The same view, its members in another order.
+  const { canvas, ...rest } = COUNT;
+  const same = await renderSheet({ task: COUNT, options: MONTHS, taskAnew: { canvas, ...rest } });
+  const again = async () => {
+    tap(1);
+    expect(await screen.findByText("Correct")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    writeOn(sheet());
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+  };
+  const first = sheet();
+  await again();
+  await expect.poll(() => same.submitted.map((each) => each.attemptId)).toEqual(["a1", "a2"]);
+  expect(sheet()).toBe(first);
+  cleanup();
+
+  const statement = [{ text: "How many matches are left?" }];
+  const other = await renderSheet({
+    task: COUNT,
+    options: MONTHS,
+    taskAnew: { ...COUNT, statement },
+  });
+  const before = sheet();
+  await again();
+  await waitFor(() => expect(other.opened.map((each) => each.attemptId)).toContain("a2"));
+  await expect.poll(() => document.querySelector("novatrail-canvas")).not.toBe(before);
+  await expect.poll(() => sheet()?.paper).toBeDefined();
+  // No answer of the instance before is on it, none was sent on it, and its own is judged on it.
+  expect(sheet().history).toEqual([]);
+  expect(sheet().chosen).toBeUndefined();
+  expect(other.submitted.map((each) => each.attemptId)).toEqual(["a1"]);
+  tap(1);
+  await expect.poll(() => other.submitted.map((each) => each.attemptId)).toEqual(["a1", "a2"]);
+});
+
 it("names the task skill in a pill that opens the choice of it", async () => {
   const { skills } = await renderSheet();
   const pill = await screen.findByRole(
@@ -1335,6 +2010,158 @@ it("names the task skill in a pill that opens the choice of it", async () => {
   await waitFor(() => expect(skills).toEqual([`${MODULE}/skill/months`]));
   await waitFor(() => expect(pill).toHaveTextContent("Months"));
   expect(pill.querySelector(".nt-skill-sign")).toHaveAttribute("data-own", "true");
+});
+
+it("says in the pill that the skill did not load, and reads it again", async () => {
+  for (const down of ["lists", "map"] as const) {
+    const skillsOf: Setup["skillsOf"] = { down };
+    await renderSheet({ skillsOf });
+    const failed = await screen.findByRole(
+      "button",
+      { name: "Skill didn't load. Try again" },
+      SLOW,
+    );
+    expect(document.querySelector(".nt-skill-loading")).toBeNull();
+    skillsOf.down = undefined;
+    await userEvent.click(failed);
+    expect(
+      await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW),
+    ).toHaveTextContent("The tutor picks");
+    cleanup();
+  }
+});
+
+it("has no pill, and waits for none, on a task of a module no longer connected", async () => {
+  await renderSheet({ skillsOf: { down: "gone" } });
+  await waitFor(() => expect(document.querySelector(".nt-skill-loading")).toBeNull());
+  expect(document.querySelector(".nt-solve-nav")).toBeNull();
+});
+
+it("asks for a task of the skill just chosen once api has kept it, not for the one the answer named", async () => {
+  let kept = () => {};
+  const { chosen, begun, skills } = await renderSheet({
+    skillHeld: new Promise((settle) => {
+      kept = settle;
+    }),
+    chooses: true,
+  });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(
+    await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW),
+  );
+  const pick = within(screen.getByRole("dialog", { name: "Which tasks to solve?" }));
+  await userEvent.click(pick.getAllByRole("button", { name: "Months" })[0] as HTMLElement);
+  await waitFor(() => expect(skills).toHaveLength(1));
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+  expect(chosen).toHaveLength(0);
+  expect(begun).toHaveLength(0);
+  kept();
+  await expect.poll(() => begun.length).toBe(1);
+  expect(chosen).toHaveLength(1);
+  expect(begun[0]?.start.value).toBe("choice-3");
+});
+
+/** The boxes of the sheet's parts, and where its zoom and its scroll stand. */
+function laidOut() {
+  const root = sheet().shadowRoot as ShadowRoot;
+  const viewport = root.querySelector(".viewport") as HTMLElement;
+  return {
+    box: (part: string) => (root.querySelector(part) as Element).getBoundingClientRect(),
+    at: () => [sheet().zoom, Math.round(viewport.scrollLeft), Math.round(viewport.scrollTop)],
+  };
+}
+const place = () => screen.getByRole("complementary", { name: "Tutor" }).getAttribute("data-place");
+
+it("draws the sheet back and moves it out from under the tutor's panel beside it, and gives it back as it closes", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  const { box, at } = laidOut();
+  expect(at()).toEqual([1, 0, 0]);
+  expect(Math.round(box(".tracing-cover").width)).toBe(800);
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  // Between the bar of tools and the panel, 12 from either: a card of 800 in a room of 686.
+  await expect.poll(() => Math.round(box(".tracing-cover").right)).toBe(766);
+  await expect.poll(() => sheet().zoom).toBe(0.857);
+  expect(Math.abs(box(".tracing-cover").left - box(".tools").right - 12)).toBeLessThanOrEqual(1);
+  expect(place()).toBe("beside");
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await expect.poll(at).toEqual([1, 0, 0]);
+});
+
+it("keeps the learner's own zoom, given to the sheet while the panel is open", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await expect.poll(() => sheet().zoom).toBe(0.857);
+  await expect.poll(() => laidOut().at()[1]).toBeGreaterThan(200);
+  // As by Zoom in of the bar of tools.
+  sheet().zoom = 1.25;
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await new Promise((done) => setTimeout(done, 400));
+  expect(sheet().zoom).toBe(1.25);
+  // The zoom is the page's: the next test starts at the fit.
+  sheet().zoom = 1;
+});
+
+it("gives the page's zoom back at once as the task goes on the sheet's way back", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  const element = sheet();
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  await expect.poll(() => element.zoom).toBe(0.857);
+  panel().getByRole("button", { name: "Close" }).click();
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull());
+  cleanup();
+  expect(element.zoom).toBe(1);
+});
+
+it("opens the panel from below where the card has no room beside it, the options raised over it as they open", async () => {
+  await page.viewport(834, 1194);
+  await renderSheet({ task: { ...COUNT, statement: LONG }, options: ["12", "9", "10"] });
+  await paperLaid();
+  const { box, at } = laidOut();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("below"));
+  expect(sheet().hasAttribute("tools-hidden")).toBe(true);
+  // Its first words are in sight while no options stand open.
+  await expect.poll(() => box(".tracing-cover").top).toBeGreaterThanOrEqual(0);
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await expect
+    .poll(() => 1194 * 0.49 - box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  expect(box(".tracing-choices .options").top).toBeGreaterThan(60);
+  expect(at()[2]).toBeGreaterThan(0);
+  expect(sheet().zoom).toBe(1);
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  expect(sheet().hasAttribute("tools-hidden")).toBe(false);
+  await expect.poll(() => at()[0]).toBe(1);
+});
+
+it("goes on in the same panel as the window is turned, its question half written kept", async () => {
+  await page.viewport(1194, 834);
+  await renderSheet({ task: COUNT });
+  await paperLaid();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("beside"));
+  const aside = screen.getByRole("complementary", { name: "Tutor" });
+  await userEvent.type(panel().getByRole("textbox"), "Where do I");
+  await page.viewport(834, 1194);
+  await waitFor(() => expect(place()).toBe("below"));
+  expect(screen.getByRole("complementary", { name: "Tutor" })).toBe(aside);
+  expect(panel().getByRole("textbox")).toHaveValue("Where do I");
+  // The sheet stands by the learner's own zoom, the card whole in the window.
+  const { box, at } = laidOut();
+  await expect.poll(at).toEqual([1, 0, 0]);
+  expect(box(".tracing-cover").right).toBeLessThanOrEqual(834);
+  await page.viewport(1194, 834);
+  await waitFor(() => expect(place()).toBe("beside"));
+  await expect.poll(() => Math.round(box(".tracing-cover").right)).toBeLessThanOrEqual(766);
+  expect(panel().getByRole("textbox")).toHaveValue("Where do I");
 });
 
 it("gives the module's own hint, and no Show the solution", async () => {
@@ -1361,6 +2188,29 @@ it("has the panel of a task from paper, whose field asks on the module's attempt
   expect(asked[0]?.attemptId).toBe("a1");
   expect(asked[0]?.question).toBe("Where do I start?");
   expect(asked[0]?.work).toBeUndefined();
+});
+
+it("holds who opens the learner's own questions in the field's place, and the field in grown-up mode", async () => {
+  const answer = vi.fn();
+  await renderSheet({ questionsClosed: answer });
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().queryByRole("textbox")).toBeNull();
+  await userEvent.click(
+    panel().getByRole("button", { name: "Your own questions open when your grown-up says yes" }),
+  );
+  const window = within(
+    await screen.findByRole("alertdialog", { name: "Your grown-up says yes first" }),
+  );
+  await userEvent.click(window.getByRole("button", { name: "I’m the grown-up: answer" }));
+  expect(answer).toHaveBeenCalledOnce();
+  // A grown-up's own request is no question of the learner's.
+  await userEvent.click(panel().getByRole("button", { name: "Grown-up mode" }));
+  const pad = within(await screen.findByRole("dialog", { name: "Grown-up mode" }));
+  for (const digit of "5555") await userEvent.click(pad.getByRole("button", { name: digit }));
+  expect(
+    await panel().findByRole("textbox", { name: "Your question about the task" }),
+  ).toBeVisible();
 });
 
 it("asks in grown-up mode on the module's attempt with the paper's work", async () => {
@@ -1414,6 +2264,11 @@ it("says why Next task failed to begin the engine's task, and why the skill was 
   const note = await screen.findByText(REFUSED);
   expect(document.querySelector(".nt-opening")).toBeNull();
   expect(note).toBeVisible();
+  // The panel open says it itself: one from below would hide the screen's foot.
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().getByText(REFUSED)).toBeVisible();
+  expect(screen.getAllByText(REFUSED)).toHaveLength(1);
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
   const pill = await screen.findByRole(
     "button",
     { description: "Choose which tasks to solve" },
@@ -1538,4 +2393,137 @@ it("begins the next task as begun from where this one was, toward the area its c
       across: true,
       goal: { kind: "area", value: "logic" },
     });
+});
+
+/** A line of ink at a height of the sheet, as another device kept it. */
+function inkAt(id: number, y: number): HistoryEvent {
+  const points = [300, 360, 420, 480].map((x, i) => ({ x, y, t: i, p: 0.5 }));
+  return { kind: "write", t: id * 5, stroke: { id, kind: "pen", points } };
+}
+
+describe("a task begun on another device", () => {
+  const down = () => new ConnectError("the network failed", Code.Unavailable);
+  const CONTEXT = { digest: "x", tracing: { at: [120, 40], scale: 1, hidden: false } };
+  const taken = (server: WorksServer, statementWidth = 864) =>
+    server.keep("a1", {
+      history: [inkAt(1, 900), inkAt(2, 1000)],
+      submissions: [{ context: CONTEXT, historyLength: 2 }],
+      statementWidth,
+    });
+
+  it("brings its work, taking no writing meanwhile, and goes on from it", async () => {
+    const server = new WorksServer();
+    taken(server);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.before = (call) => (call === "get" ? held : undefined);
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const loading = await screen.findByText("Bringing what you wrote on your other device…");
+    expect(loading.getAttribute("role")).toBe("status");
+    expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
+    // The sheet takes nothing, and neither do Check, Hint and Ask.
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    for (const name of ["Check", "Hint", "Ask"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.click();
+    }
+    expect(submitted).toEqual([]);
+    expect(screen.queryByText("Write your answer first")).toBeNull();
+    const row = document.querySelector(".nt-task-row") as HTMLElement;
+    const before = row.getBoundingClientRect();
+    expect(await settledViolations()).toEqual([]);
+    release();
+    await screen.findByText("Here is what you wrote on your other device. Go on!");
+    expect(sheet().history).toHaveLength(2);
+    expect(sheet().tracing).toEqual(CONTEXT.tracing);
+    expect(sheet().closest("[inert]")).toBeNull();
+    expect(document.querySelector(".nt-carry-lines")).toBeNull();
+    // The words are drawn as wide as they were there: the strokes lie on them.
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(864);
+    // Nothing of the row moved.
+    expect(row.getBoundingClientRect().top).toBe(before.top);
+    // The device holds it now, and the next Check sends all of it, over the one it came from.
+    const profile = await openProfile(device, "p1");
+    expect((await profile?.work("a1"))?.history).toHaveLength(2);
+    writeOn(sheet());
+    await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3));
+    expect(server.works.get("a1")?.submissions).toHaveLength(2);
+  });
+
+  it("goes to the server with an option tapped too, which another device goes on from", async () => {
+    const server = new WorksServer();
+    await renderSheet({ works: { server } });
+    writeOn(sheet());
+    tap(0);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+    expect(server.works.get("a1")?.submissions).toHaveLength(0);
+  });
+
+  it("not come, tries again, or begins a clean sheet, whose work takes the place of that one", async () => {
+    const server = new WorksServer();
+    taken(server);
+    server.before = (call) => {
+      server.failing = call === "get" ? down() : undefined;
+    };
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toBe(
+      "No connection. What you wrote on your other device has not come. It is safe on the server.",
+    );
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    expect(await settledViolations()).toEqual([]);
+    expect(smallTargets()).toEqual([]);
+    // The client repeats a read by itself a few times before it is a failure.
+    const asked = server.asked.length;
+    screen.getByRole("button", { name: "Try again" }).click();
+    await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
+    (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
+    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+    expect(screen.queryByText(/your other device/)).toBeNull();
+    expect(sheet().history).toEqual([]);
+    const profile = await openProfile(device, "p1");
+    await vi.waitFor(async () =>
+      expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
+    );
+    writeOn(sheet());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+  });
+
+  it("goes on with the older part here when the rest does not come, and never on a clean sheet then", async () => {
+    const server = new WorksServer();
+    server.keep("a1", { history: [inkAt(1, 900)] });
+    const held = [inkAt(1, 900)];
+    const at = server.at("a1") as string;
+    taken(server);
+    server.before = (call) => {
+      server.failing = call === "get" ? down() : undefined;
+    };
+    await renderSheet({ task: COUNT, kept: {}, works: { server, held, at } });
+    await screen.findByRole("alert");
+    expect(sheet().history).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Start on a clean sheet" })).toBeNull();
+    screen.getByRole("button", { name: "Go on with what is here" }).click();
+    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+    expect(sheet().history).toHaveLength(1);
+  });
+
+  it("leaves a newer record of this device as it is, asking for nothing", async () => {
+    const server = new WorksServer();
+    server.keep("a1", { history: [inkAt(1, 900)] });
+    const held = [inkAt(1, 900), inkAt(2, 1000), inkAt(3, 1100)];
+    await renderSheet({ task: COUNT, kept: {}, works: { server, held } });
+    expect(sheet().history).toHaveLength(3);
+    expect(server.asked).toEqual([]);
+    expect(document.querySelector(".nt-carry")).toBeNull();
+  });
 });

@@ -118,7 +118,7 @@ describe("the choice of the learner", () => {
     );
   });
 
-  it("mutes a deactivated child's card, locked unless its teen agreed themselves, and opens it", async () => {
+  it("mutes a deactivated child's card, locked, a teen's who agreed themselves too, and opens it", async () => {
     const off = { deactivatedAt: timestampFromDate(new Date(2026, 11, 17, 12)) };
     const comet = create(ProfileSchema, { profileId: "p2", pseudonym: "Comet", deactivation: off });
     const pebble = create(ProfileSchema, {
@@ -142,7 +142,7 @@ describe("the choice of the learner", () => {
     const card = screen.getByRole("button", { name: "Comet" });
     expect(card).toHaveAccessibleDescription("Deactivated · Opens with the PIN");
     expect(screen.getByRole("button", { name: "Pebble" })).toHaveAccessibleDescription(
-      "Deactivated",
+      "Deactivated · Opens with the PIN",
     );
     const item = card.closest("li") as HTMLElement;
     expect(item).toHaveAttribute("data-off", "true");

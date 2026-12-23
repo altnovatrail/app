@@ -13,7 +13,7 @@ import { dateTimeFormat } from "../i18n/intl.ts";
 import { WORDS } from "../i18n/words.ts";
 import type { Failure } from "./failure.ts";
 import { aiFields, clockOffsetMinutes, idempotencyKey } from "./keys.ts";
-import { closesAI, outcomeOf } from "./outcome.ts";
+import { closesAI, keyClosed, outcomeOf } from "./outcome.ts";
 import { CAUSE_KEYS, calendarDays, failureText, outcomeText } from "./words.ts";
 
 const DAY = new Date(Date.UTC(2026, 10, 11, 4, 0));
@@ -49,6 +49,11 @@ describe("outcomeOf", () => {
       cause: Cause.LIMIT_REACHED,
       ownKeyLimit: limit,
     });
+    const checks = { cause: Cause.KEY_CHECKS_EXHAUSTED, nextKeyCheck: timestampFromDate(DAY) };
+    expect(outcomeOf(create(OutcomeSchema, checks))).toEqual({
+      cause: Cause.KEY_CHECKS_EXHAUSTED,
+      nextKeyCheck: DAY,
+    });
     expect(outcomeOf(create(OutcomeSchema, { cause: 999 as Cause }))).toEqual({
       cause: Cause.AI_FAILURE,
     });
@@ -62,10 +67,21 @@ describe("outcomeOf", () => {
     expect(closesAI({ cause: Cause.PLATFORM_LIMIT })).toBe(true);
     expect(closesAI({ cause: Cause.LIMIT_REACHED })).toBe(true);
     expect(closesAI({ cause: Cause.KEY_REFUSED })).toBe(true);
+    expect(closesAI({ cause: Cause.KEY_CHECKS_EXHAUSTED })).toBe(true);
     for (const cause of [Cause.AI_FAILURE, Cause.NOT_ADMITTED, Cause.NO_OTHER_WORDS]) {
       expect(closesAI({ cause })).toBe(false);
     }
     expect(closesAI(undefined)).toBe(false);
+  });
+
+  it("tells an own key that gave nothing apart from platform AI closed", () => {
+    for (const cause of [Cause.LIMIT_REACHED, Cause.KEY_REFUSED, Cause.KEY_CHECKS_EXHAUSTED]) {
+      expect(keyClosed({ cause })).toBe(true);
+    }
+    for (const cause of [Cause.QUOTA, Cause.PLATFORM_LIMIT, Cause.AI_FAILURE]) {
+      expect(keyClosed({ cause })).toBe(false);
+    }
+    expect(keyClosed(undefined)).toBe(false);
   });
 });
 
@@ -301,27 +317,33 @@ describe("the words of what a call came to", () => {
     const time = (language: "en" | "ru", at: Date) =>
       dateTimeFormat(language, { timeStyle: "short" }).format(at);
     expect(failureText(exhausted(later), WORDS.en, evening)).toBe(
-      `You've checked keys too many times. You can check again today at ${time("en", later)}`,
+      `Too many tries with AI keys. You can try again today at ${time("en", later)}`,
     );
     expect(failureText(exhausted(midnight), WORDS.ru, evening)).toBe(
-      `Ключи проверялись слишком много раз. Проверить снова можно завтра в ${time("ru", midnight)}`,
+      `Слишком много попыток с ключами ИИ. Попробовать снова можно завтра в ${time("ru", midnight)}`,
     );
     expect(failureText(exhausted(after), WORDS.en, evening)).toBe(
-      `You've checked keys too many times. You can check again on November 15 at ${time("en", after)}`,
+      `Too many tries with AI keys. You can try again on November 15 at ${time("en", after)}`,
     );
     expect(failureText(exhausted(after), WORDS.ru, evening)).toBe(
-      `Ключи проверялись слишком много раз. Проверить снова можно 15 ноября в ${time("ru", after)}`,
+      `Слишком много попыток с ключами ИИ. Попробовать снова можно 15 ноября в ${time("ru", after)}`,
     );
-    expect(failureText(exhausted(), WORDS.en)).toBe(
-      "You've checked keys too many times. Try again later",
-    );
+    expect(failureText(exhausted(), WORDS.en)).toBe("Too many tries with AI keys. Try again later");
     expect(failureText(exhausted(), WORDS.ru)).toBe(
-      "Ключи проверялись слишком много раз. Попробуйте позже",
+      "Слишком много попыток с ключами ИИ. Попробуйте позже",
+    );
+    // The outcome of a call on the key says the same as the refusal.
+    const outcome = { cause: Cause.KEY_CHECKS_EXHAUSTED, nextKeyCheck: later };
+    expect(outcomeText(outcome, WORDS.ru, evening)).toBe(
+      `Слишком много попыток с ключами ИИ. Попробовать снова можно сегодня в ${time("ru", later)}`,
+    );
+    expect(outcomeText({ cause: Cause.KEY_CHECKS_EXHAUSTED }, WORDS.en, evening)).toBe(
+      "Too many tries with AI keys. Try again later",
     );
     // The moment beside a cause that says less is still this refusal.
     const unnamed: Failure = { ...exhausted(later), cause: Cause.UNSPECIFIED } as Failure;
     expect(failureText(unnamed, WORDS.en, evening)).toBe(
-      `You've checked keys too many times. You can check again today at ${time("en", later)}`,
+      `Too many tries with AI keys. You can try again today at ${time("en", later)}`,
     );
   });
 });

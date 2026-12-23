@@ -57,7 +57,8 @@ describe("the part deployment/ of spec", () => {
       "deployment.widgets-origin",
       "schema",
     ]);
-  });
+    // It goes over every vector of the part in one body, whose number grows with the format.
+  }, 30_000);
 
   it.each(cases)("reads the vector %s as the part says", (_, c) => {
     const reading = readDeployment(c.file, c.origin);

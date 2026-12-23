@@ -39,6 +39,8 @@ export interface ModuleCard {
   readonly skills?: SkillCounts;
   /** Its map is on its way: the card shows the shapes of its counts meanwhile. */
   readonly counting?: true;
+  /** Its map did not come: a read of the lists again asks for it again. */
+  readonly uncounted?: true;
   /** The full ID of its task skill, the learner's own for its tasks; none while the tutor chooses. */
   readonly taskSkill?: string;
   /** Its skills as the choice of the task skill offers them, once its map has come. */
@@ -78,11 +80,20 @@ export interface SkillPick {
   /** Its state by the rule of skill-map's map: a locked one is not to be chosen. */
   readonly status: SkillStatus;
   /**
-   * The deployment can give the profile none of its tasks: it is not to be chosen, mastered or
-   * not; its status is "no-tasks" unless it is mastered.
+   * Why the deployment can give the profile none of its tasks: it is not to be chosen, mastered or
+   * not, and unless it is mastered this is its status too.
    */
-  readonly noTasks?: true;
+  readonly noTasks?: NoTasks;
 }
+
+/**
+ * Why a skill has no task for the profile: its tasks need the tutor, not open for the profile, or
+ * it has none for this age, tutor or not.
+ */
+export type NoTasks = Extract<SkillStatus, "needs-tutor" | "no-tasks">;
+
+/** The two in the order a legend and the choice of a skill name them. */
+export const NO_TASKS: readonly NoTasks[] = ["needs-tutor", "no-tasks"];
 
 /**
  * The skills of a module for the choice of its task skill: those the tutor suggests, the first
@@ -99,9 +110,9 @@ export interface LessonTile {
   /** Its full ID, by which `OpenLesson` opens it. */
   readonly lesson: string;
   readonly title: string;
-  /** The step to go on with, from 1: after the last task segment of its open run that ended. */
+  /** The step to go on with, from 1, and how many it has, by `stepsOf`. */
   readonly step: number;
-  readonly segments: number;
+  readonly steps: number;
   /** A run of it is open: Continue goes on with that run. */
   readonly open: boolean;
   /** The open run repeats it, passed before. */
@@ -125,7 +136,7 @@ export interface LessonSquare {
   /** Its tier in the skill graph, from 1; 0 when no skill of it has a tier. */
   readonly tier: number;
   readonly step: number;
-  readonly segments: number;
+  readonly steps: number;
 }
 
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */

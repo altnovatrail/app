@@ -1,17 +1,21 @@
 // The page This device in the browser: what each profile keeps here and about how much, the
 // profile with nothing here and the one that cannot be read, the warning of loss on every profile
-// while api keeps no copy, with the storage on the server switched on too, the
+// while api keeps no copy, with a consent that names the works kept too, the
 // browser's estimate, persistent storage asked for and refused, Safari's seven days, and both
 // erasures, each asked first, with the focus where it belongs.
 import {
+  ConsentNeed,
   type Profile,
+  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import type { SheetSubmission } from "@altnovatrail/spec/canvas";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { ApiProvider } from "../api/ApiContext.tsx";
 import { KeyHolder } from "../ownkey/holder.ts";
 import { KeyHolderProvider } from "../ownkey/OwnKeyContext.tsx";
 import type { SiteStorage } from "../storage/browser.ts";
@@ -19,12 +23,16 @@ import { deviceKeyStore, keptKey } from "../storage/ownkey.ts";
 import { addProfile, openProfile } from "../storage/profile.ts";
 import { readRegistry, setAccount } from "../storage/registry.ts";
 import { profileDatabase } from "../storage/schema.ts";
+import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { WorksServer } from "../test/works.ts";
 import { DevicePage } from "./DevicePage.tsx";
 
 const OWNER = create(ProfileSchema, { profileId: "p1", owner: true, pseudonym: "Ёжик" });
 const OTHER = create(ProfileSchema, { profileId: "p2", owner: false, pseudonym: "Аня" });
+/** A consent that names the works kept on the server. */
+const consent = create(ProfileConsentSchema, { need: ConsentNeed.NONE });
 
 function site(init: Partial<SiteStorage> = {}): SiteStorage {
   return {
@@ -53,15 +61,19 @@ function renderPage(
     profiles = [OTHER, OWNER],
     storage = site(),
     onEraseAll = async () => "erased" as const,
+    server = new WorksServer(),
   }: {
     profiles?: readonly Profile[];
     storage?: SiteStorage;
     onEraseAll?: () => Promise<"erased" | "left" | "failed">;
+    server?: WorksServer;
   } = {},
 ) {
   return render(
     inLanguage(
-      <DevicePage device={device} profiles={profiles} onEraseAll={onEraseAll} site={storage} />,
+      <ApiProvider value={routedApi(server.routes)}>
+        <DevicePage device={device} profiles={profiles} onEraseAll={onEraseAll} site={storage} />
+      </ApiProvider>,
     ),
   );
 }
@@ -71,8 +83,8 @@ const section = (name: string) => screen.getByRole("region", { name });
 describe("the page This device", () => {
   it("names what each profile keeps here, the owner's first, and warns of its loss on each", async () => {
     const { device } = await deviceWithWork();
-    // The storage on the server switched on is no copy there until the work's PutWork went.
-    renderPage(device, { profiles: [OTHER, { ...OWNER, workStorage: true }] });
+    // A consent that names the works kept is no copy there until the work's PutWork went.
+    renderPage(device, { profiles: [OTHER, { ...OWNER, consent }] });
     expect(screen.getByRole("heading", { level: 1, name: "This device" })).toBeTruthy();
     expect(await screen.findByText("1 unfinished task")).toBeTruthy();
     expect(
@@ -86,7 +98,7 @@ describe("the page This device", () => {
     for (const name of ["Profile: Ёжик", "Profile: Аня"]) {
       expect(
         within(section(name)).getByText(
-          "Its work is on this device alone: if the site's data is erased, the work is lost",
+          "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost",
         ),
       ).toBeTruthy();
     }
@@ -102,14 +114,18 @@ describe("the page This device", () => {
   it("warns of no loss once the server keeps each work as far as this device holds it", async () => {
     const { device } = await deviceWithWork();
     const profile = await openProfile(device, "p1");
-    await profile?.markStored("a1", { history: 0, submissions: 1 });
+    const server = new WorksServer();
+    server.keep("a1");
+    const at = server.at("a1") as string;
+    await profile?.markStored("a1", { history: 0, submissions: 1, at });
     const warning =
-      "Its work is on this device alone: if the site's data is erased, the work is lost";
+      "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost";
     const shown = renderPage(device, {
       profiles: [
-        { ...OTHER, workStorage: true },
-        { ...OWNER, workStorage: true },
+        { ...OTHER, consent },
+        { ...OWNER, consent },
       ],
+      server,
     });
     expect(await screen.findByText("1 unfinished task")).toBeTruthy();
     // The owner's one work is on the server; the other keeps nothing here to lose.
@@ -117,12 +133,23 @@ describe("the page This device", () => {
       expect(within(section(name)).queryByText(warning)).toBeNull();
     }
     shown.unmount();
-    // A stroke written since is on this device alone, and so is all of a profile whose storage is off.
+    // Put anew by another device, or erased: the mark is of a copy the server no longer keeps.
+    server.keep("a1");
+    const other = renderPage(device, { profiles: [{ ...OWNER, consent }], server });
+    expect(await screen.findByText(warning)).toBeTruthy();
+    other.unmount();
+    // While api does not answer the device's own mark is all there is to say.
+    server.failing = new ConnectError("the network failed", Code.Unavailable);
+    const alone = renderPage(device, { profiles: [{ ...OWNER, consent }], server });
+    expect(await screen.findByText("1 unfinished task")).toBeTruthy();
+    expect(screen.queryByText(warning)).toBeNull();
+    alone.unmount();
+    // A stroke written since is on this device alone, and so is all of a profile whose consent names no works.
     const points = [{ x: 10, y: 10, t: 0, p: 0.5 }];
     await profile?.replaceHistory("a1", [
       { kind: "write", t: 1, stroke: { id: 1, kind: "pen", points } },
     ]);
-    renderPage(device, { profiles: [OTHER, { ...OWNER, workStorage: true }] });
+    renderPage(device, { profiles: [OTHER, { ...OWNER, consent }] });
     expect(await screen.findByText("1 unfinished task")).toBeTruthy();
     for (const name of ["Profile: Ёжик", "Profile: Аня"]) {
       expect(within(section(name)).getByText(warning)).toBeTruthy();
@@ -208,7 +235,7 @@ describe("the erasures of the page", () => {
     const button = owner.getByRole("button", { name: "Erase the profile's data on this device" });
     await userEvent.click(button);
     const question = owner.getByRole("group", {
-      name: "Profile: Ёжик. Its unfinished work on this device is lost, and nothing changes on the server",
+      name: "Profile: Ёжик. Its unfinished work on this device is lost. So are its pages from paper, with their photos: they are kept only here and can’t be brought back. Nothing changes on the server",
     });
     expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Erase" }));
     await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -278,7 +305,7 @@ describe("the erasures of the page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Erase everything on this device" }));
     expect(
       screen.getByRole("group", {
-        name: "Everything the app keeps on this device is lost: the work of every profile and the language of the device. The app signs out, and nothing changes on the server",
+        name: "Everything the app keeps on this device is lost: the work of every profile and the language of the device. Pages from paper, with their photos, are kept only here and can’t be brought back. The app signs out, and nothing changes on the server",
       }),
     ).toBeTruthy();
     expect(onEraseAll).not.toHaveBeenCalled();
@@ -305,14 +332,16 @@ describe("the own key on the page This device", () => {
     await holder.connect("p1", KEY, keep);
     render(
       inLanguage(
-        <KeyHolderProvider holder={holder}>
-          <DevicePage
-            device={device}
-            profiles={[OTHER, ADULT]}
-            onEraseAll={async () => "erased"}
-            site={site()}
-          />
-        </KeyHolderProvider>,
+        <ApiProvider value={routedApi(new WorksServer().routes)}>
+          <KeyHolderProvider holder={holder}>
+            <DevicePage
+              device={device}
+              profiles={[OTHER, ADULT]}
+              onEraseAll={async () => "erased"}
+              site={site()}
+            />
+          </KeyHolderProvider>
+        </ApiProvider>,
       ),
     );
     return { device, holder };

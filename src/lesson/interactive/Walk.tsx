@@ -578,6 +578,23 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     next();
   }, [endedNow, learn, next]);
 
+  /**
+   * A task of the stage of practice is not to be begun, as api says with the task segments that
+   * ended: one that ended elsewhere, as on another device, says it is over, with the way on; else the
+   * lesson goes to the first task not ended. It stays where the run could not be read, or stands here.
+   */
+  const taskUnavailable = useCallback(
+    async (said: readonly number[] | "unsaid") => {
+      const places = said === "unsaid" ? await endedNow() : said;
+      if (places === "over" || places === undefined) return;
+      const open = learn(places);
+      const here = stops[at]?.segment;
+      if (here === undefined || places.includes(here)) return;
+      if (open >= 0 && open !== at) go(open);
+    },
+    [endedNow, learn, stops, at, go],
+  );
+
   const check = useCallback(() => {
     if (step?.state !== undefined) {
       // No change seen on this step: the widget stands as the step began, on the state told last.
@@ -821,6 +838,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         touched: boolean;
         /** It is read and marked on its statement: only a new height of its panel scrolls it, no answer. */
         readonly onWords: boolean;
+        /** Its taps are the widget's, on its panel, and no choice of the plaque's. */
+        readonly tapped: boolean;
       }
     | undefined
   >(undefined);
@@ -861,7 +880,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           if (relaid) scrolled = showStatement(plaque.current, sheet.current);
         } else if (resized || laid || answered) {
           const changed = panelResized || laid || answered;
-          scrolled = clearPanel(plaque.current, sheet.current, changed, settling);
+          scrolled = clearPanel(
+            plaque.current,
+            sheet.current,
+            changed,
+            settling,
+            now?.tapped === true,
+          );
         }
         if (scrolled) lag = 4;
       }
@@ -944,6 +969,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       unread,
       touched: false,
       onWords,
+      tapped: step?.fork === undefined,
     };
   }, [onSheet, at, step, onWords, opening]);
   // The step's picture on the sheet, which may resize nothing.
@@ -1048,6 +1074,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         lessonRunId={runId}
         segment={stop.segment}
         held={held?.segment === stop.segment ? held.attemptId : undefined}
+        onUnavailable={taskUnavailable}
         onDone={() => void taskDone()}
         onLeave={leave}
         pill={bar}
@@ -1153,7 +1180,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // Check waits for the step's paper on marks, and for the widget laid on a state.
   const primaryOff =
     pending || (checking ? (step?.marks !== undefined ? paper?.stop !== at : !laid) : !stepDone);
-  const mayHint = waiting && !state.right && !state.hinted && step?.leading_question !== undefined;
+  // None once a guess is made: it has no score, and nothing is left to look for.
+  const mayHint =
+    waiting &&
+    !state.right &&
+    !state.hinted &&
+    state.pick === undefined &&
+    step?.leading_question !== undefined;
   // "Not sure yet" on every guess once its widget is laid, so that a riddle is never passed unseen,
   // but where the scene offers it as an option of its own.
   const mayBeUnsure =

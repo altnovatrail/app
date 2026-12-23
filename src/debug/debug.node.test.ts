@@ -50,7 +50,7 @@ import {
   truthOf,
   usd,
 } from "./debug.ts";
-import { signedIn } from "./gate.ts";
+import { snapshot as gateNow, signedIn } from "./gate.ts";
 
 const haiku = create(DebugModelSchema, {
   id: "claude-haiku-5-5",
@@ -319,6 +319,8 @@ describe("the tab's memory", () => {
     await Promise.all([one, two]);
     expect(sent).toEqual([opus.id, haiku.id]);
     expect(snapshot().first?.model).toBe(haiku.id);
+    // The screens of the sheet learn that a model answers past the admission list.
+    expect(gateNow().chosen).toBe(true);
   });
 
   it("shows no refusal of a change that a later one followed, and a refusal that is no Error", async () => {

@@ -1,7 +1,7 @@
 // The test of the built page: `vite preview` serves build/ — ci-test builds it first — with app's
 // own plugin, and Chrome Headless Shell, WebKit and Firefox, from the image the toolchain stage
 // takes them from, open it, each in turn. A violation of either layer of the CSP fails the
-// test — but in WebKit the header's refusal of gapi's ping, which the site check expects there too
+// test — but in WebKit the header's refusal of gapi's ping, which the site check lets by in every engine
 // —, and so does any request before /deployment.json. The sign-in window goes under the header too,
 // with what Google would answer stubbed, and a request to a host but those of the sign-in fails it.
 // So do a module's license and its files from api, and the skill map's element. No file
@@ -90,7 +90,8 @@ async function open(locale = "en-US"): Promise<{
 }> {
   const context = await browser.newContext({ locale });
   const page = await context.newPage();
-  const violations = await recordViolations(page, browser.browserType().name());
+  // Google's own gapi runs in WebKit alone: the other two get a stub in its place, with no ping.
+  const violations = await recordViolations(page, browser.browserType().name() === "webkit");
   const requests: string[] = [];
   const others: string[] = [];
   page.on("request", (request) => {
@@ -108,6 +109,12 @@ describe("the build", () => {
     expect(existsSync("build/csp.json")).toBe(true);
     expect(readFileSync("build/deployment.schema.json", "utf8")).toBe(
       partText(deploymentPart(), "schemas/deployment.schema.json"),
+    );
+  });
+
+  it("makes no telephone link of a long number in a task, as Safari on an iPhone would", () => {
+    expect(readFileSync("build/index.html", "utf8")).toContain(
+      '<meta name="format-detection" content="telephone=no" />',
     );
   });
 
@@ -164,10 +171,14 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       // The storage started without making a database of its own: nobody has signed in. The two
       // there are Firebase's: Auth's persistence, which it opens to see that it can, and the
       // heartbeats of @firebase/app — its versions and the day, sent in X-Firebase-Client with the
-      // requests to Firebase Auth.
-      expect(
-        await page.evaluate("indexedDB.databases().then((all) => all.map((db) => db.name).sort())"),
-      ).toEqual(["firebase-heartbeat-database", "firebaseLocalStorageDb"]);
+      // requests to Firebase Auth. The SDK opens each in its own time.
+      await expect
+        .poll(
+          () =>
+            page.evaluate("indexedDB.databases().then((all) => all.map((db) => db.name).sort())"),
+          { timeout: 10_000 },
+        )
+        .toEqual(["firebase-heartbeat-database", "firebaseLocalStorageDb"]);
       expect(violations).toEqual([]);
       await page.context().close();
     }, 60_000);
@@ -261,7 +272,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       drawn.getContext("2d").fillRect(0, 0, 2, 2);
       const picture = await drawn.convertToBlob({ type: "image/png" });
       sheet.manifest = {
-        module_format_version: "0.10",
+        module_format_version: "0.11",
         id: "example/probe",
         version: "1.0.0",
         title: "Probe",

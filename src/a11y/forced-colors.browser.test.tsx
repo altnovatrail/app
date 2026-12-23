@@ -16,9 +16,8 @@ import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { Offline } from "../boot/Screens.tsx";
 import { ProgressChart } from "../cognitive/ProgressChart.tsx";
-import { LanguageButtons } from "../i18n/LanguageButtons.tsx";
+import { LanguagePill } from "../i18n/LanguagePill.tsx";
 import { settledViolations } from "../test/a11y.ts";
-import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 
@@ -41,12 +40,7 @@ describe("forced colours", () => {
     render(
       inLanguage(
         <ApiProvider value={{} as Api}>
-          <ProfilePage
-            device={memoryDevice().device}
-            profile={profile}
-            onSaved={() => {}}
-            onFailed={() => {}}
-          />
+          <ProfilePage profile={profile} onSaved={() => {}} onFailed={() => {}} />
         </ApiProvider>,
       ),
     );
@@ -99,12 +93,14 @@ describe("forced colours", () => {
     expect(colour("Pending")).not.toBe(colour("On"));
   });
 
-  it("keep the chosen language told from the others by more than colour", () => {
-    render(inLanguage(<LanguageButtons />, "ru"));
-    const style = (name: string) =>
-      getComputedStyle(page.getByRole("button", { name }).element() as HTMLElement);
-    expect(style("Русский").textDecorationLine).toBe("underline");
-    expect(style("English").textDecorationLine).toBe("none");
+  it("keep the chosen language told from the others by more than colour", async () => {
+    render(inLanguage(<LanguagePill />, "ru"));
+    await userEvent.click(page.getByRole("button", { name: "Язык: Русский" }).element());
+    // The tick of the chosen one, drawn in the colour of its text.
+    const tick = (name: string) =>
+      page.getByRole("button", { name, exact: true }).element().querySelector("svg");
+    expect(tick("Русский")?.checkVisibility()).toBe(true);
+    expect(tick("English")).toBeNull();
   });
 
   it("keep a lesson's choice picked underlined, its edge a shadow they take away", () => {

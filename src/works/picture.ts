@@ -6,8 +6,26 @@ import "@altnovatrail/canvas";
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import type { Draw } from "./stored.ts";
 
+/** The width of a statement's picture and a height for no word of it, px. */
+const BLANK = { width: 1200, height: 8 };
+
+/**
+ * A paper with nothing printed on it. The canvas refuses a history with strokes on the tracing
+ * paper, or the tutor's, on an element with no task from paper, and the work keeps no statement.
+ * Where the learner moved the paper is not kept either: its strokes are drawn at its first place.
+ */
+async function blankPaper(): Promise<Blob> {
+  const surface = new OffscreenCanvas(BLANK.width, BLANK.height);
+  const context = surface.getContext("2d");
+  if (context === null) throw new Error("no 2d context for the paper of a work");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, BLANK.width, BLANK.height);
+  return surface.convertToBlob({ type: "image/png" });
+}
+
 export const drawPicture: Draw = async (history) => {
   const element: CanvasElement = document.createElement("novatrail-canvas");
+  element.paper = { statement: await blankPaper(), source: "module" };
   element.history = history;
   return element.exportPicture();
 };

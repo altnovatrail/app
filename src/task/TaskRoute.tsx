@@ -37,7 +37,8 @@ import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { answersOnWidget, widgetTakesPointers } from "../paper/widgetProps.ts";
 import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
-import { addProfile, attemptOver, openProfile } from "../storage/profile.ts";
+import { type Attempt, addProfile, attemptOver, openProfile } from "../storage/profile.ts";
+import { elsewhere } from "../works/bring.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { useAttempt } from "./AttemptContext.tsx";
 
@@ -112,6 +113,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
   const { words } = useLanguage();
   const works = useWorks(profileId);
   const widgets = useWidgets();
+  const holder = useKeyHolder();
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -157,7 +159,12 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
 
     async function load(): Promise<Opened> {
       const answer: OpenAttempt | undefined = (
-        await api.learning.getOpenAttempt({ profileId, attemptId, screenLanguage: views.language })
+        await api.learning.getOpenAttempt({
+          profileId,
+          attemptId,
+          screenLanguage: views.language,
+          ...holder.routeFields(profileId),
+        })
       ).attempt;
       const start = answer?.start;
       if (answer === undefined || start?.task === undefined) {
@@ -176,6 +183,14 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         (await addProfile(device, profileId).catch(() => undefined));
       const stored = await profile?.readAttempt(attemptId).catch(() => undefined);
       const kept = stored?.attempt.digest === digest ? stored : undefined;
+      // What another device left on the server, and this one has not: brought on the sheet.
+      const from = works.on()
+        ? elsewhere(
+            answer.workStoredAt,
+            kept?.attempt,
+            kept === undefined ? undefined : await profile?.work(attemptId),
+          )
+        : undefined;
       // The statement's width the attempt began with: its strokes lie on the words drawn so.
       const width = kept === undefined ? statementWidth() : (kept.attempt.statementWidth ?? WIDEST);
       // How it began: as the device kept it, else as this tab began it a moment ago.
@@ -200,13 +215,16 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         catalog: catalog?.view,
         profile,
         history: kept?.history ?? [],
+        ...(from === undefined ? {} : { elsewhere: from }),
         statementWidth: width,
         ...(origin === undefined ? {} : { origin }),
         options: start.answerOptions,
+        byTap: start.byTap,
+        wordless: start.wordsNotAdmitted,
         answers: answer.items,
         wrongAnswers: answer.wrongAnswers,
         ...(last === undefined ? {} : { lastAnswer: last }),
-        ...(widget === undefined ? {} : { widget }),
+        ...(widget === undefined ? {} : leftOn(widget, task, kept?.attempt)),
       };
     }
 
@@ -233,13 +251,14 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         active: widgetTakesPointers(task),
       };
     }
-  }, [api, views, files, device, profileId, attemptId, attempt, widgets]);
+  }, [api, views, files, device, profileId, attemptId, attempt, widgets, holder, works]);
 
   const again = useAgain(
     profileId,
     attemptId,
     onAttempt,
     read.status === "closed" ? read.origin : undefined,
+    lesson?.ahead === true ? undefined : lesson?.begin,
   );
   // A task that cannot be drawn ends the wait from Solve; one read, its sheet ends it as drawn.
   const { end } = useTaskOpening();
@@ -301,12 +320,33 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
   );
 }
 
-/** "Try it again": `BeginAttempt` of the same task, with one key until it is done. */
+/**
+ * The widget to go on from what the learner left on it, where it takes the pointers, laid by the
+ * seed it was left on; as it is where nothing was left, or on another instance of the task, as an
+ * attempt begun anew may be of one.
+ */
+function leftOn(
+  widget: NonNullable<Opened["widget"]>,
+  task: open.Task,
+  kept: Attempt | undefined,
+): Pick<Opened, "widget" | "left"> {
+  const left = kept?.widget;
+  const same = JSON.stringify(kept?.task?.widget) === JSON.stringify(task.widget);
+  if (!widget.active || left === undefined || !same) return { widget };
+  const { seed, ...resume } = left;
+  return { widget: { ...widget, widget: { ...widget.widget, seed, resume } }, left };
+}
+
+/**
+ * "Try it again": `BeginAttempt` of the same task, with one key until it is done; in a lesson, of
+ * its segment, by `beginSegment`.
+ */
 function useAgain(
   profileId: string,
   attemptId: string,
   onAttempt: (attemptId: string | undefined) => void,
   origin: AttemptOrigin | undefined,
+  beginSegment: LessonSide["begin"] | undefined,
 ) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -315,21 +355,24 @@ function useAgain(
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const start = useCallback(() => {
-    key.current ??= idempotencyKey();
     setPending(true);
     setFailure(undefined);
-    void api.learning
-      .beginAttempt({
+    const begin = async () => {
+      if (beginSegment !== undefined) return (await beginSegment()).attemptId;
+      key.current ??= idempotencyKey();
+      const answer = await api.learning.beginAttempt({
         profileId,
         idempotencyKey: key.current,
         start: { case: "previousAttemptId", value: attemptId },
         screenLanguage: language,
         ...holder.routeFields(profileId),
-      })
+      });
+      key.current = undefined;
+      return answer.attempt?.attemptId;
+    };
+    void begin()
       .then(
-        (answer) => {
-          key.current = undefined;
-          const next = answer.attempt?.attemptId;
+        (next) => {
           if (next === undefined) return;
           if (origin !== undefined) noteOrigin(next, origin);
           onAttempt(next);
@@ -337,6 +380,6 @@ function useAgain(
         (reason: unknown) => setFailure(parseFailure(reason)),
       )
       .finally(() => setPending(false));
-  }, [api, holder, profileId, attemptId, language, onAttempt, origin]);
+  }, [api, holder, profileId, attemptId, language, onAttempt, origin, beginSegment]);
   return { start, pending, failure };
 }

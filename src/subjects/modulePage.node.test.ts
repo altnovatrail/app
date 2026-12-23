@@ -36,6 +36,7 @@ function counts(more: Partial<Record<keyof SkillCounts, number>>): SkillCounts {
     "in-progress": 0,
     "ready-to-start": 0,
     locked: 0,
+    "needs-tutor": 0,
     "no-tasks": 0,
     "not-assessed": 0,
     ...more,
@@ -84,7 +85,7 @@ describe("the module page", () => {
     expect(view.info).toEqual([
       { name: "Version", value: "1.2.0" },
       { name: "Authors", value: "Ann and Bob" },
-      { name: "License", value: "Apache-2.0", lang: "en" },
+      { name: "License", value: "Apache-2.0", lang: "en", license: true },
       { name: "For", value: "Under 13 · Grades 1–3" },
       { name: "Explanation language", value: "English" },
     ]);

@@ -141,7 +141,10 @@ export function showStatement(plaque: HTMLElement, sheet: Element | null): boole
  * a line of copies —, or, with the plaque beside the column, above the foot of the sheet's viewport
  * — as on an iPad, where a step's panel taller than the room under the paper would keep the line
  * under it, where the widget says a refusal, out of sight —, as far as the panel's top stays at or
- * below the top of the element's rail of tools, under the consumer's bar. Beside the column it
+ * below the top of the element's rail of tools, under the consumer's bar. A step whose taps are the
+ * panel's own, `tapped`, gives way at the top instead, over a plaque in the middle: on a phone a
+ * verdict leaves less room than the panel is tall, and what is tapped next, the row of options, is at
+ * its foot; a fork's options are the plaque's. Beside the column it
  * answers only `panelChanged`, the panel laid or changed in height, never the plaque's words: a
  * plaque there covers nothing, and a verdict must not scroll away the statement the child scrolled
  * up to read. A panel the sheet has scrolled wholly under the plaque or past the viewport's foot is
@@ -155,6 +158,7 @@ export function clearPanel(
   sheet: Element | null,
   panelChanged: boolean,
   settling = false,
+  tapped = false,
 ): boolean {
   const middle = plaque.dataset.at === "middle";
   if (!middle && !panelChanged) return false;
@@ -165,7 +169,9 @@ export function clearPanel(
   if (panel.top >= foot) return false;
   const by =
     over > 0
-      ? Math.max(0, Math.min(over, panel.top - top))
+      ? tapped && middle
+        ? over
+        : Math.max(0, Math.min(over, panel.top - top))
       : settling && !middle
         ? Math.max(over, -heldBy(viewport))
         : 0;

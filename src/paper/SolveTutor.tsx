@@ -2,16 +2,19 @@
 // its head the learner's share of the quota and the switch of voicing; in the conversation, first
 // its line on what comes here, then the verdict of the last Check as a line —
 // the reading while it runs —, the tutor's words of that Check, and the tutor's words marked a
-// hint — the opening question, the rung's, or the rung's put another way —, each with "Report a
-// problem" below them for a learner of the category adult, and what a Check or a Hint failed with,
+// hint — the opening question, the rung's, or the rung's put another way, under them, from a
+// child's fourth wrong answer, the offer to call a grown-up —, each with "Report a
+// problem" below them, behind the grown-ups' PIN for a learner under 18, and what a Check or a Hint failed with,
 // which the phone's
 // sheet would hide at the screen's foot; at its foot Hint while the task is not solved, "Explain
-// differently" once on a rung, "More hint" below the last rung, and the next task once it is
+// differently" once on a rung, or "Ask again" in its place on one the own key gave no words of, "More hint" below the last rung, and the next task once it is
 // solved. The rung's words at a line marker of "Show where" stand in the marker's pop-over, not
 // here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
-// for a learner of the category adult, and under the conversation the panel's field
-// of a question, with its microphone for a learner of the category adult. In the head, before the
+// as well, and under the conversation the panel's field
+// of a question, with its microphone for a learner of the category adult; where nobody answers one,
+// `unanswered`, no field, no grown-up mode, which lives in it, and a first line that offers the hints
+// alone. In the head, before the
 // switch of voicing, grown-up mode's key, while the task takes work: behind the grown-ups' PIN the
 // field takes a request for anything, up to the full solution, the band under the head says so,
 // and the conversation has a line as the mode is turned on and off; the tutor's words on what it
@@ -20,19 +23,23 @@
 // has its hint before the first wrong answer — the givens, the techniques, the leading question —,
 // and its words in the module's language.
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
+import { QuestionsClosed, useClosed } from "../account/Closed.tsx";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { HintButton, VerdictLine } from "../solving/parts.tsx";
+import { useReportPin } from "../solving/reportPin.tsx";
 import { LearnerLine, TutorPanel } from "../solving/TutorPanel.tsx";
-import { ExplainButton, TutorWords } from "../solving/TutorWords.tsx";
+import { ExplainButton, type ExplainParts, TutorWords } from "../solving/TutorWords.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
+import type { Place } from "./aside.ts";
 import { MAX_QUESTION, type PaperVerdict, paperCard, questionOf, type Turn } from "./solve.ts";
 
 export function SolveTutor({
+  place,
   quota,
   checking,
   closer = false,
@@ -43,18 +50,24 @@ export function SolveTutor({
   said,
   checkSaid,
   adult,
+  callGrownUp = false,
   wordsWaiting,
   wordsNote,
   explaining,
   onExplain,
+  onAskAgain,
+  againWaits,
   onMore,
   failure,
+  nextNote,
+  readNote,
   pending,
   onHint,
   onNext,
   onClose,
   headingRef,
   turns,
+  unanswered = false,
   asking,
   askNote,
   askOff,
@@ -66,6 +79,8 @@ export function SolveTutor({
   writing = false,
   module,
 }: {
+  /** Where the panel stands over the sheet. */
+  readonly place: Place;
   /** The line of its head: the learner's share of the quota. */
   readonly quota: string | undefined;
   /** A Check is being read. */
@@ -82,19 +97,31 @@ export function SolveTutor({
   readonly said: Said | undefined;
   /** The tutor's words of the last Check, while they stand. */
   readonly checkSaid?: Said | undefined;
-  /** The learner is of the category adult: "Report a problem" stands below the words. */
+  /**
+   * The learner is of the category adult: "Report a problem" below the words opens its form at once;
+   * for another it asks the grown-ups' PIN first.
+   */
   readonly adult: boolean;
+  /** The offer to call a grown-up stands under the words: a child's, from the fourth wrong answer. */
+  readonly callGrownUp?: boolean;
   /** The words of a rung are asked and have not come yet. */
   readonly wordsWaiting: boolean;
   /** What a request of words came to when it gave none, or why platform AI gave none of its own. */
   readonly wordsNote: string | undefined;
   readonly explaining: boolean;
   /** "Explain differently", while the rung has the right to it; none, and its button is not drawn. */
-  readonly onExplain?: (() => void) | undefined;
+  readonly onExplain?: ExplainParts["onExplain"];
+  /** "Ask again" in its place, on a rung whose words came without the own key. */
+  readonly onAskAgain?: ExplainParts["onAskAgain"];
+  readonly againWaits?: boolean;
   /** "More hint", below the ladder's last rung; none, and its button is not drawn. */
   readonly onMore?: (() => void) | undefined;
   /** What the last Check or Hint failed with. */
   readonly failure: Failure | undefined;
+  /** What Next task came to, when it gave no task. */
+  readonly nextNote?: string | undefined;
+  /** Why Recognise read nothing. */
+  readonly readNote?: string | undefined;
   readonly pending: boolean;
   readonly onHint: () => void;
   /** The next task; none, and its button is not drawn. */
@@ -103,6 +130,8 @@ export function SolveTutor({
   readonly headingRef?: Ref<HTMLHeadingElement>;
   /** The conversation on the task, of which the questions and their answers are drawn as lines. */
   readonly turns: readonly Turn[];
+  /** Nobody answers a question here: no field, no key of grown-up mode, and a line of hints alone. */
+  readonly unanswered?: boolean;
   /** A question about this task is on its way. */
   readonly asking: boolean;
   /** What the last question came to when no answer came, or why platform AI gave none of its own. */
@@ -133,9 +162,11 @@ export function SolveTutor({
 }) {
   const { language: screen, words } = useLanguage();
   const language = module?.language ?? screen;
+  const pin = useReportPin(adult);
+  const closed = useClosed("questions");
   // Other words are another report: the form begins anew with them.
   const report = (shown: Said | undefined) =>
-    adult && shown !== undefined && shown.text !== ""
+    shown !== undefined && shown.text !== ""
       ? {
           report: (
             <ReportProblem
@@ -144,37 +175,59 @@ export function SolveTutor({
               attemptId={attemptId}
               said={shown}
               language={language}
+              pin={pin}
             />
           ),
         }
       : {};
+  // The conversation is held at its foot, and with the offer there a small phone would hide the
+  // first words of the hint above it: they are read first, so they are brought back into sight.
+  const offer = useRef<HTMLParagraphElement>(null);
+  const hint = said?.text;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the words that come move the lines.
+  useLayoutEffect(() => {
+    const talk = offer.current?.closest(".nt-talk");
+    const words = talk?.querySelector('.nt-bubble-words[data-rung="true"]');
+    if (!talk || !words) return;
+    const gone = talk.getBoundingClientRect().top - words.getBoundingClientRect().top;
+    if (gone > 0) talk.scrollTop -= gone;
+  }, [callGrownUp, hint]);
   return (
     <TutorPanel
+      place={place}
       headingRef={headingRef}
       status={writing ? words.text("grown.writing") : quota}
       acting={writing}
       onClose={onClose}
       kit={{
         voicing: { language },
-        ...(grown === undefined || onGrown === undefined
+        ...(unanswered || grown === undefined || onGrown === undefined
           ? {}
           : { grown: { on: grown, onChange: onGrown } }),
-        ask: {
-          label: words.text("paper.question-label"),
-          placeholder: words.text(
-            grown === true ? "grown.placeholder" : "paper.question-placeholder",
-          ),
-          max: MAX_QUESTION,
-          ready: questionOf,
-          off: askOff,
-          microphone: adult,
-          language: screen,
-          onSend: onAsk,
-          ...(again === undefined ? {} : { again }),
-          ...(onStop === undefined ? {} : { onStop }),
-        },
+        // Until the consent names them, questions in the learner's own words are closed: a grown-up
+        // with their mode on types as before, since the words are theirs.
+        ...(unanswered
+          ? {}
+          : closed !== undefined && grown !== true
+            ? { closed: <QuestionsClosed closed={closed} /> }
+            : {
+                ask: {
+                  label: words.text("paper.question-label"),
+                  placeholder: words.text(
+                    grown === true ? "grown.placeholder" : "paper.question-placeholder",
+                  ),
+                  max: MAX_QUESTION,
+                  ready: questionOf,
+                  off: askOff,
+                  microphone: adult,
+                  language: screen,
+                  onSend: onAsk,
+                  ...(again === undefined ? {} : { again }),
+                  ...(onStop === undefined ? {} : { onStop }),
+                },
+              }),
       }}
-      greeting={words.text("paper.solve-hello")}
+      greeting={words.text(unanswered ? "paper.hints-hello" : "paper.solve-hello")}
       talk={
         <>
           {/* Drawn alone, as the card: the screen's status line tells the verdict. */}
@@ -200,6 +253,12 @@ export function SolveTutor({
             {...(wordsNote === undefined ? {} : { note: wordsNote })}
             {...report(said)}
           />
+          {callGrownUp ? (
+            <p ref={offer} className="nt-call-grown-up">
+              <Icon value="for-adult" />
+              {words.text("task.call-grown-up")}
+            </p>
+          ) : null}
           {turns.map((turn, i) =>
             !turn.line ? null : turn.mode !== undefined ? (
               <VerdictLine
@@ -232,6 +291,16 @@ export function SolveTutor({
               {failureText(failure, words)}
             </p>
           )}
+          {nextNote === undefined ? null : (
+            <p role="status" className="nt-talk-note">
+              {nextNote}
+            </p>
+          )}
+          {readNote === undefined ? null : (
+            <p role="alert" className="nt-error">
+              {readNote}
+            </p>
+          )}
         </>
       }
       acts={
@@ -239,8 +308,13 @@ export function SolveTutor({
           {acts.hint ? (
             <HintButton parts={{ pending, onHint }} className="nt-act nt-act-hint" />
           ) : null}
-          {onExplain === undefined ? null : (
-            <ExplainButton explaining={explaining} onExplain={onExplain} />
+          {onExplain === undefined && onAskAgain === undefined ? null : (
+            <ExplainButton
+              explaining={explaining}
+              onExplain={onExplain}
+              onAskAgain={onAskAgain}
+              {...(againWaits === undefined ? {} : { againWaits })}
+            />
           )}
           {onMore === undefined ? null : (
             <button

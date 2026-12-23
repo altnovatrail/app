@@ -59,12 +59,6 @@ export function plainText(tokens: readonly Token[] = []): string {
     .join("");
 }
 
-/** The text of a heading of the first level that begins a body, the text's title, as words. */
-export function titleOf(body: string): string | undefined {
-  const first = tokensOf(body).find((token) => token.type !== "space");
-  return first?.type === "heading" && first.depth === 1 ? plainText(first.tokens) : undefined;
-}
-
 /**
  * The section of the privacy policy that names its operator and how to reach it: a heading of the
  * second level that reads exactly so, in every version of the policy (`legal.operator` of the

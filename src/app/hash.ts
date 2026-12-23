@@ -32,14 +32,14 @@ export const LEGAL: Route = { screen: "legal", parts: [] };
 
 /**
  * The license of a module: `#/license/<digest>`, LICENSE and NOTICE of a version by the digest of
- * its package, an ID of content, opened from a module's card on Home. It shows at any step,
+ * its package, an ID of content, opened from a module's page. It shows at any step,
  * as the legal pages do; the section for adults shows the same page as one of its own.
  */
 export const MODULE_LICENSE: Route = { screen: "license", parts: [] };
 
 /**
  * The page on the AI tutor and how to use it safely, the learning material spec requires:
- * `#/tutor`, opened from Home. It shows at any step, as the license of a module does,
+ * `#/tutor`, opened from Help. It shows at any step, as the license of a module does,
  * in the language of the learner's screens while a learner is chosen.
  */
 export const TUTOR: Route = { screen: "tutor", parts: [] };

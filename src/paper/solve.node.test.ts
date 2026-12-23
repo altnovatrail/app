@@ -31,6 +31,7 @@ import {
   paperVerdictOf,
   pixelsPerMm,
   renewed,
+  replacedBy,
   shownTask,
   type Turn,
   taskState,
@@ -85,6 +86,18 @@ describe("Start once more", () => {
       "a9",
       "a2",
     ]);
+  });
+
+  it("takes the place of a task begun anew and of one whose frame is gone, and of no other", () => {
+    const tasks = page(true, false);
+    const resized = { ...begun(1), frame: { ...frame(100), xmax: 300 } };
+    const before = [resized, begun(2), begun(3), { ...begun(4), over: true }];
+    // The second is only left out, and the attempt of the fourth is over.
+    expect(replacedBy(notBegun(tasks, before), tasks, before)).toEqual(["a1", "a3"]);
+    // One over, begun anew by its new frame, has no attempt to close.
+    const over = [{ ...resized, over: true }];
+    expect(replacedBy(notBegun(tasks, over), tasks, over)).toEqual([]);
+    expect(replacedBy(tasks, tasks, undefined)).toEqual([]);
   });
 
   it("puts the tasks begun now beside those before, in the order of the page", () => {
@@ -416,6 +429,26 @@ describe("what a Check of a task from paper came to", () => {
       title: "Can't read this",
       line: "It can't be made out",
     });
+    expect(card("ambiguous")).toEqual({
+      kind: "write",
+      title: "Can't read this",
+      line: "It can be read two ways",
+    });
+    // In a frame of several tasks each unread one is named by its number, whatever the reason.
+    const parts = paperVerdictOf(
+      [
+        ...slot("not_yet", { value: "4" }),
+        ...slot("unreadable", { reason: "ambiguous" }),
+        ...slot("unreadable", { reason: "several_final_answers" }),
+      ],
+      undefined,
+      false,
+    );
+    expect(paperCard(parts, en)).toEqual({
+      kind: "not-yet",
+      title: "Not yet · 0 of 3 correct",
+      line: "No answer was read in tasks 2, 3",
+    });
   });
 
   it("is no key with CAUSE_NO_KEY, and not checked with any other outcome or none", () => {
@@ -502,11 +535,14 @@ describe("a task with no answer yet and no mistake", () => {
     const correct = { kind: "correct", read: undefined, parts: [] } as const;
     const notYet = { kind: "not-yet", read: undefined, parts: [] } as const;
     const soFar = { kind: "so-far", read: undefined, parts: [] } as const;
-    expect(checkReply(correct, 2)).toEqual({ reply: TutorReply.CORRECT_ANSWER, rung: 0 });
-    expect(checkReply(notYet, 1)).toEqual({ reply: TutorReply.RUNG, rung: 1 });
-    expect(checkReply(notYet, 5)).toEqual({ reply: TutorReply.RUNG, rung: 3 });
-    expect(checkReply(soFar, 0)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
-    expect(checkReply({ kind: "nokey" }, 0)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
+    for (const verdict of [correct, notYet, soFar, { kind: "nokey" } as const])
+      expect(checkReply(verdict, 2, false)).toEqual({ reply: TutorReply.CHECK, rung: 0 });
+    // Of a module, whose attempt api takes no report of a Check's words by that name for.
+    expect(checkReply(correct, 2, true)).toEqual({ reply: TutorReply.CORRECT_ANSWER, rung: 0 });
+    expect(checkReply(notYet, 1, true)).toEqual({ reply: TutorReply.RUNG, rung: 1 });
+    expect(checkReply(notYet, 5, true)).toEqual({ reply: TutorReply.RUNG, rung: 3 });
+    expect(checkReply(soFar, 0, true)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
+    expect(checkReply({ kind: "nokey" }, 0, true)).toEqual({ reply: TutorReply.OPENING, rung: 0 });
   });
 });
 
@@ -607,6 +643,11 @@ describe("what the screen's controls cover of the sheet, for grown-up mode", () 
       bottom: 0,
       left: 120,
     });
+  });
+
+  it("takes a panel from below, as wide as the sheet, as the band at its foot, however tall", () => {
+    const below = { left: 0, top: 392, right: 1000, bottom: 800 };
+    expect(coverOf(sheet, [below])).toEqual({ top: 0, right: 0, bottom: 408, left: 0 });
   });
 
   it("counts nothing of a control beside the sheet, only the part of one that meets it", () => {

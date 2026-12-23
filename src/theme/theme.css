@@ -107,6 +107,9 @@
   --nt-grown: rgba(255, 149, 0, 0.16);
   --nt-grown-text: #8a3b00;
   --nt-pin: #faf9f6;
+  /* The offer to call a grown-up, as the lesson's mockup draws it: a dark rose on its tint, 7.6:1. */
+  --nt-call: #fbe5ec;
+  --nt-call-text: #8a1f43;
   --nt-tutor-words: #23308c;
   /*
    * A course AI runs, the mark Evolving: purple text on its tint, apart from the blue of
@@ -1005,6 +1008,12 @@ button.nt-lang-pill {
 }
 .nt-welcome .nt-lead {
   font-size: 1rem;
+}
+/* What came of the last sign-out or deletion: a quiet line under the lead. */
+.nt-welcome .nt-column > p[role="status"] {
+  margin: 0.75rem 0 0;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.45;
 }
 .nt-welcome-mark {
   display: flex;
@@ -1964,7 +1973,8 @@ main .nt-paper-words > p.nt-paper-sub {
   padding-inline: 1rem 1.25rem;
   font-size: 0.9375rem;
 }
-.nt-paper-acts button.nt-icon-only {
+/* Not the "Close" of their pop-overs, which sit in the row too and hold it by a place of their own. */
+.nt-paper-acts button.nt-icon-only:not(.nt-pop-close) {
   position: relative;
   background: #e5f0ff;
   color: var(--nt-accent-text);
@@ -3503,7 +3513,7 @@ span.nt-lessons-row {
   background: transparent;
 }
 /* A skill with no tasks for the profile: grey as a locked one, told from it by a ring. */
-.nt-dots i[data-state="no-tasks"] {
+.nt-dots i:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
   background: #e5e5ea;
   box-shadow: inset 0 0 0 1.5px #aeaeb2;
 }
@@ -3512,7 +3522,7 @@ span.nt-lessons-row {
     border: 1px solid CanvasText;
   }
   /* The ring is a shadow, which forced colours drop. */
-  .nt-dots i[data-state="no-tasks"] {
+  .nt-dots i:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
     outline: 1px solid CanvasText;
     outline-offset: 1px;
   }
@@ -3557,7 +3567,7 @@ span.nt-lessons-row {
   background: #b9d7ff;
   color: #0a4fa8;
 }
-.nt-cell[data-state="no-tasks"] {
+.nt-cell:is([data-state="needs-tutor"], [data-state="no-tasks"]) {
   border: 1.5px solid #aeaeb2;
 }
 .nt-cell[data-state="not-assessed"] {
@@ -3748,6 +3758,9 @@ div.nt-map-off > p {
  * and the foot at the card's bottom, so the cards of a row end alike, About the module and the
  * map at its end.
  */
+.nt-reference .nt-card.nt-catalog-card {
+  padding: 1.0625rem 1.1875rem 0.6875rem;
+}
 .nt-catalog-card .nt-module-head {
   align-items: flex-start;
 }
@@ -3776,6 +3789,13 @@ div.nt-map-off > p {
 .nt-mp-lang {
   margin: 0;
   font-size: 0.9375rem;
+}
+/* What the module teaches: its tagline. */
+.nt-module article p.nt-catalog-tag {
+  margin: 0.75rem 0 0;
+  color: #3a3a3c;
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 .nt-lang-note > svg,
 .nt-mp-lang > svg {
@@ -3852,10 +3872,11 @@ div.nt-map-off > p {
   gap: 0.25rem 0.625rem;
 }
 /*
- * The mark Evolving of a course in Subjects is the small pill of the kind beside it, and its target
+ * The marks beside a title in Subjects, a course's and a module's, are small pills, and their target
  * still 44: the transparent border above and below gives the height, and takes no room of the line.
  */
-.nt-course-name .nt-kind-marks > button.nt-subject-kind {
+.nt-course-name .nt-kind-marks > button.nt-subject-kind,
+.nt-catalog-name .nt-kind-marks > button.nt-subject-kind {
   min-block-size: var(--nt-target);
   margin-block: -0.5625rem;
   border-block: 0.5625rem solid transparent;
@@ -5271,6 +5292,39 @@ button.nt-menu-back {
   font-size: var(--nt-size-caption);
   line-height: 1.4;
 }
+/*
+ * Where a child turns: the heading with "Read aloud" at its end, whose 44 px stand past the row and
+ * whose line, when the device has no voice, takes a row of its own.
+ */
+.nt-help-turn {
+  gap: 0.375rem;
+  margin-inline-end: -0.625rem;
+}
+.nt-help-turn > :not(.nt-help-turn-head) {
+  margin-inline-end: 0.625rem;
+}
+.nt-help-turn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.nt-help-turn-head > b {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--nt-size-body);
+  line-height: normal;
+}
+.nt-help-turn-head > .nt-read-aloud {
+  display: contents;
+}
+.nt-help-turn-head > .nt-read-aloud button.nt-icon-only {
+  margin: -0.625rem 0 -0.75rem;
+}
+.nt-help-turn-head > .nt-read-aloud > .nt-hint {
+  flex-basis: 100%;
+  padding-inline-end: 0.625rem;
+}
 .nt-help-pages {
   display: flex;
   flex-wrap: wrap;
@@ -5281,6 +5335,10 @@ button.nt-menu-back {
 .nt-help .nt-help-pages > button.nt-link {
   padding: 0 calc(0.625rem - 0.0625rem);
   font-size: var(--nt-size-body);
+}
+/* A name of two lines in some languages: from the start, as the rest of Help's text. */
+.nt-help .nt-help-pages > button.nt-link.nt-help-safely {
+  text-align: start;
 }
 /*
  * The grown-ups' PIN in the menu's place, as the mockup's `later-grownups`: a column 14 apart —
@@ -5310,6 +5368,20 @@ button.nt-menu-back {
 }
 .nt-menu-pin > p.nt-menu-pin-line[data-wrong="true"] {
   color: var(--nt-error);
+}
+/* What a screen asked the PIN for, and what to know of it before: closer to the line over them. */
+.nt-menu-pin > p.nt-menu-pin-why {
+  margin: -0.625rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.nt-menu-pin > p.nt-menu-pin-note {
+  margin: -0.5rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  text-align: center;
 }
 .nt-menu-pin .nt-pin-dots {
   margin: 0;
@@ -5961,21 +6033,17 @@ main.nt-task-screen > .nt-top {
   min-block-size: 0;
 }
 /*
- * Beside the open panel: the panel opens over the canvas, as the debug panel, and moves no
- * part of it; the lines above it and the foot end where the panel begins, 400 + 16 from the
+ * Beside the open panel: the panel opens over the canvas, as the debug panel, and takes
+ * none of its size; the lines above it and the foot end where the panel begins, 400 + 16 from the
  * window's right edge, so that they stay in view; the foot's middle is the middle between the
  * canvas's bar of tools, 16 + 52, and the panel, as the mockup's `task-rung`.
  */
-@media (width >= 600px) {
-  .nt-task-foot[data-beside="panel"] {
-    padding-inline: 3.25rem 25rem;
-  }
+.nt-task-foot[data-tutor="beside"] {
+  padding-inline: 3.25rem 25rem;
 }
-/* On a phone the open sheet hides the row. */
-@media (width < 600px) {
-  .nt-task-foot[data-beside="panel"] > .nt-task-row {
-    display: none;
-  }
+/* The open sheet from below hides the row. */
+.nt-task-foot[data-tutor="below"] > .nt-task-row {
+  display: none;
 }
 .nt-task-foot {
   display: flex;
@@ -6360,6 +6428,79 @@ button.nt-card-button[data-main] {
   white-space: nowrap;
 }
 /*
+ * A work begun on another device (the mockup's `carry`): a pill over the row, white, as wide as its
+ * words, which wrap with its two buttons; on the sheet the shapes of three lines, where the first
+ * lines of a task are written, between the phone's place and the tablet's by the window's width.
+ */
+.nt-carry {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.875rem;
+  max-inline-size: 100%;
+  min-block-size: 3rem;
+  margin: 0;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--nt-radius-top-bar);
+  background: rgba(255, 255, 255, 0.96);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.nt-carry[data-status="failed"] {
+  padding: 0.75rem 0.875rem;
+}
+.nt-carry > p {
+  margin: 0;
+}
+.nt-carry strong {
+  color: var(--nt-error);
+  font-weight: 700;
+}
+.nt-carry-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.nt-carry-ways > button {
+  min-block-size: var(--nt-target);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--nt-radius-round);
+  background: var(--nt-grey-12);
+  color: var(--nt-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-carry-ways > button.nt-carry-main {
+  padding: 0 1.25rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+}
+.nt-carry-lines {
+  --nt-carry-width: clamp(11.875rem, 6.25rem + 24.8vw - 0.4rem, 18.75rem);
+  position: absolute;
+  inset-block-start: max(clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem), var(--nt-carry-under, 0px));
+  inset-inline-start: clamp(6rem, 61.7vw - 9.05rem, 23.125rem);
+  display: grid;
+  gap: clamp(1.5rem, 0.85rem + 2.7vw, 2.25rem);
+  grid-auto-rows: clamp(1.5rem, 0.95rem + 2.25vw, 2.125rem);
+  inline-size: var(--nt-carry-width);
+  pointer-events: none;
+}
+.nt-carry-lines > :not([data-fits]) {
+  visibility: hidden;
+}
+.nt-carry-lines > :nth-child(2) {
+  inline-size: 60%;
+}
+.nt-carry-lines > :nth-child(3) {
+  inline-size: 77%;
+}
+/*
  * The room of the cards above the row, which the sheet keeps its tracing paper out of: the cards
  * laid out unseen as the foot lays one with the tutor's panel shut, in one cell at the foot's
  * bottom. Its own padding at the bottom is the sheet's bars', which it resolves as the sheet does.
@@ -6391,6 +6532,10 @@ button.nt-card-button[data-main] {
     inline-size: auto;
     margin-inline: 0.25rem;
   }
+  /* Beside the canvas's bar of tools, which stands as low. */
+  .nt-task-foot > .nt-carry {
+    margin-inline: 4.25rem 0.25rem;
+  }
   .nt-task-foot[data-tutor-side] > .nt-card-verdict {
     margin-inline-end: 4.5rem;
   }
@@ -6404,7 +6549,9 @@ button.nt-card-button[data-main] {
  * radius 28; on a phone a sheet from
  * the bottom of the whole width, glass of 0.96, radius 28 at its top, at half the window's height,
  * or by its grabber, tapped or dragged, to the window's top. A column: the head, the conversation,
- * which scrolls, and the buttons at its foot.
+ * which scrolls, and the buttons at its foot. Which of the two it is, beside the task or from below,
+ * its `data-place` says: by the room the task leaves, and on a screen with no task by the window's
+ * width. From below, its words keep to a column of 40rem in the middle of a wide window.
  */
 .nt-tutor-panel {
   position: fixed;
@@ -6418,18 +6565,22 @@ button.nt-card-button[data-main] {
   overflow: hidden;
   border-radius: var(--nt-radius-panel);
 }
-@media (width < 600px) {
-  .nt-tutor-panel {
-    inset: auto 0 0;
-    inline-size: auto;
-    block-size: 51dvh;
-    border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
-  }
-  .nt-tutor-panel[data-size="full"] {
-    block-size: 100dvh;
-  }
+.nt-tutor-panel[data-place="below"] {
+  inset: auto 0 0;
+  inline-size: auto;
+  block-size: 51dvh;
+  border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
+}
+.nt-tutor-panel[data-place="below"][data-size="full"] {
+  block-size: 100dvh;
+}
+.nt-tutor-panel[data-place="below"] .nt-talk-end {
+  margin-inline: max(0rem, (100% - 40rem) / 2);
+}
+.nt-tutor-panel[data-place="below"] form.nt-ask {
+  margin-inline: max(0.625rem, (100% - 40rem) / 2);
 }
 @media (prefers-reduced-motion: no-preference) {
   .nt-tutor-panel {
@@ -6442,8 +6593,8 @@ button.nt-card-button[data-main] {
     transform: translateX(1.5rem) scale(0.96);
   }
 }
-@media (width < 600px) and (prefers-reduced-motion: no-preference) {
-  .nt-tutor-panel {
+@media (prefers-reduced-motion: no-preference) {
+  .nt-tutor-panel[data-place="below"] {
     animation-name: nt-sheet-in;
   }
 }
@@ -6470,8 +6621,8 @@ button.nt-card-button[data-main] {
   color: rgba(60, 60, 67, 0.3);
 }
 /*
- * The head: the tutor's sign of 38 in its gradient, its name at 15 semibold, the share at 12; on a
- * phone 20 below the sheet's top, under the grabber. A line of 0.5 under it, 14 in from each side.
+ * The head: the tutor's sign of 38 in its gradient, its name at 15 semibold, the share at 12; on
+ * a sheet from below 20 below its top, under the grabber. A line of 0.5 under it, 14 in from each side.
  */
 .nt-tutor-head {
   display: flex;
@@ -6489,10 +6640,8 @@ button.nt-card-button[data-main] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-@media (width < 600px) {
-  .nt-tutor-head {
-    padding-block-start: 1.25rem;
-  }
+.nt-tutor-panel[data-place="below"] > .nt-tutor-head {
+  padding-block-start: 1.25rem;
 }
 .nt-tutor-sign {
   display: flex;
@@ -6588,6 +6737,19 @@ button.nt-card-button[data-main] {
 .nt-talk .nt-bubble-words > .nt-read-aloud {
   margin-block-end: -0.375rem;
 }
+/* The offer to call a grown-up: across the conversation, no bubble, since the program says it. */
+.nt-call-grown-up {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.6875rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--nt-call);
+  color: var(--nt-call-text);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.35;
+}
 .nt-bubble-label {
   display: flex;
   align-items: center;
@@ -6662,7 +6824,18 @@ p.nt-talk-note {
   font-weight: var(--nt-weight-bold);
   line-height: 1.3;
 }
-/* "Report a problem" under the words: the accent as text, 12.5 medium, a target of 44. */
+/*
+ * "Report a problem" under the words: the accent as text, 12.5 medium, a target of 44; behind the
+ * grown-ups' PIN, a lock of 12 before it.
+ */
+button.nt-report-open:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+button.nt-report-open > :where(svg) {
+  font-size: 0.75rem;
+}
 button.nt-report-open {
   align-self: flex-start;
   min-block-size: var(--nt-target);
@@ -6721,9 +6894,21 @@ p.nt-report {
   padding: 0.375rem 0 0.25rem;
   font-size: 0.8125rem;
 }
+/* The circle at 24, and the whole row of 44 the target. */
 .nt-pop-report form.nt-report .nt-option {
   margin: 0;
   font-size: var(--nt-size-body);
+}
+.nt-pop-report form.nt-report .nt-option > label {
+  flex: 1;
+  box-sizing: border-box;
+  gap: 0.625rem;
+  min-block-size: var(--nt-target);
+  padding: 0.25rem 0.375rem;
+}
+.nt-pop-report form.nt-report .nt-option input {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
 }
 .nt-pop-report form.nt-report .nt-field textarea {
   border-color: transparent;
@@ -6773,6 +6958,17 @@ button.nt-act[aria-disabled="true"] {
   background: var(--nt-grey-12);
   color: var(--nt-text-muted);
 }
+/* "Explain differently" or "Ask again": the other's words, unseen, keep the wider one's width. */
+.nt-act-either {
+  display: inline-grid;
+  justify-items: center;
+}
+.nt-act-either > span {
+  grid-area: 1 / 1;
+}
+.nt-act-either > span[aria-hidden="true"] {
+  visibility: hidden;
+}
 /* "More hint" at the panel's foot and in the marker's pop-over: the hint's yellow tint, its bulb. */
 button.nt-act-more,
 button.nt-marker-more {
@@ -6784,23 +6980,52 @@ button.nt-marker-more {
 }
 /*
  * The line marker's pop-over, the mockup's `module-task-marker`: from 600 CSS px white, 300 wide,
- * radius 18, under the marker or above it; below 600 the sheet of every pop-over. Its head of 44:
- * "Tutor" at 13 semibold in the hint's amber, the ladder's dots of 7 — those reached filled, the
- * rest a grey ring —, "Hint 1 of 3" at 12 muted, and the close; the words at 15 over 1.4; while
- * words come three dots of 6 that pulse in turn, still under reduced motion, and "The tutor is
- * writing…" at 13; its two buttons 40 high, 6 apart, wrapping.
+ * radius 18, under the marker or above it, its arrow a square of 12 on its corner over the edge
+ * nearest the marker, so that what does not fit the window scrolls inside, not the dialog; below 600
+ * the sheet of every pop-over. Its head of 44: "Tutor" at 13 semibold in the hint's amber, the
+ * ladder's dots of 7 — those reached filled, the rest a grey ring —, "Hint 1 of 3" at 12 muted, the
+ * flag of a report and the close, muted, and in a row of its own what a report sent came to; the
+ * words at 15 over 1.4; while words come three dots of 6 that pulse in turn, still under reduced
+ * motion, and "The tutor is writing…" at 13; its two buttons of 44, a target's least, 6 apart, wrapping.
  */
 @media (width >= 600px) {
   dialog.nt-pop.nt-pop-marker {
     inline-size: 18.75rem;
     min-inline-size: 0;
     border-radius: 1.125rem;
+    overflow: visible;
   }
   dialog.nt-pop.nt-pop-marker.nt-glass {
     background: var(--nt-card);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .nt-pop-marker > .nt-marker-arrow {
+    display: block;
+    position: absolute;
+    inset-block-start: -0.375rem;
+    left: var(--nt-pop-arrow, 1rem);
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    background: var(--nt-card);
+    box-shadow: -1px -1px 0 0 rgba(0, 0, 0, 0.05);
+    transform: rotate(45deg);
+  }
+  dialog.nt-pop-marker[data-side="above"] > .nt-marker-arrow {
+    inset-block: auto -0.375rem;
+    box-shadow: 1px 1px 0 0 rgba(0, 0, 0, 0.05);
+  }
+  /* The dialog's own edge of 1, for forced colours, is a part of the mockup's insets. */
+  .nt-pop-marker > .nt-marker {
+    position: relative;
+    padding: 0.3125rem 0.3125rem 0.5625rem 0.8125rem;
+    max-block-size: calc(100dvh - 2rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+.nt-marker-arrow {
+  display: none;
 }
 .nt-marker {
   display: flex;
@@ -6812,9 +7037,20 @@ button.nt-marker-more {
 }
 .nt-marker-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-block-size: var(--nt-target);
+}
+/* Whose words and which hint: where a language's are longer than the row, the hint's number goes
+   whole under the rest, and the flag and the close keep their places. */
+.nt-marker-rung {
+  flex: 1 1 0;
+  min-inline-size: min-content;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
 }
 .nt-marker-who {
   color: var(--nt-hint-text);
@@ -6836,9 +7072,18 @@ button.nt-marker-more {
   box-shadow: none;
 }
 .nt-marker-step {
-  flex: 1;
+  white-space: nowrap;
   color: var(--nt-text-muted);
   font-size: 0.75rem;
+}
+.nt-marker-head > button.nt-icon-only,
+.nt-marker-head > .nt-tip-host > button.nt-icon-only {
+  color: var(--nt-text-muted);
+}
+.nt-marker-head > p.nt-report {
+  order: 1;
+  flex: 1 0 100%;
+  padding: 0 0.5rem 0.5rem 0;
 }
 .nt-marker-words,
 .nt-marker-writing {
@@ -6898,21 +7143,20 @@ button.nt-marker-more {
   min-block-size: var(--nt-target);
   font-size: 0.875rem;
 }
-.nt-marker > button.nt-report-open {
-  margin: 0.25rem 0 -0.375rem;
+.nt-tutor-acts button.nt-act[aria-disabled="true"],
+.nt-marker-acts button.nt-act[aria-disabled="true"] {
+  background: var(--nt-grey-08);
 }
 /*
- * Hint stands at the panel's foot on a phone alone: from 600 px the row's Hint beside Check stays in
- * sight beside the open panel, and a second would only repeat it; on a phone the open sheet hides
- * the row. A foot left with nothing else takes no room.
+ * Hint stands at the foot of the panel from below alone: beside the panel the row's Hint, by Check,
+ * stays in sight, and a second would only repeat it; from below the panel hides the row. A foot left
+ * with nothing else takes no room.
  */
-@media (width >= 600px) {
-  .nt-tutor-acts button.nt-act-hint {
-    display: none;
-  }
-  .nt-tutor-acts:not(:has(> :not(.nt-act-hint))) {
-    display: none;
-  }
+.nt-tutor-panel[data-place="beside"] .nt-tutor-acts button.nt-act-hint {
+  display: none;
+}
+.nt-tutor-panel[data-place="beside"] .nt-tutor-acts:not(:has(> :not(.nt-act-hint))) {
+  display: none;
 }
 /*
  * The learner's line in the tutor's panel, the mockup's: a bubble at the right on the accent, its
@@ -7591,6 +7835,101 @@ div.nt-set-row {
 .nt-set-side .nt-set-row[aria-current="page"]::after,
 .nt-set-side .nt-set-row:has(+ .nt-set-row[aria-current="page"])::after {
   display: none;
+}
+/*
+ * A child's Tasks and mistakes, the mockup's `settings-work`: the rows 9 above and below, their first
+ * words on two lines at most in the list of mistakes, how a task came out in green once solved, why it
+ * was given darker than the line over it, and grown-up mode's mark by its key.
+ */
+:is(button, div).nt-set-row.nt-work-row {
+  padding-block: 0.5625rem;
+}
+button.nt-work-row .nt-work-what {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.nt-work-how {
+  font-weight: 600;
+}
+.nt-work-how[data-solved] {
+  color: #1e7b34;
+}
+.nt-set-sub.nt-work-why {
+  color: #3a3a3c;
+}
+.nt-work-grown {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: #8a3b00;
+  font-size: 0.8125rem;
+}
+.nt-work-grown > :where(svg) {
+  flex: none;
+  font-size: 0.875rem;
+}
+/* While it is read: the rows as high as those to come. */
+.nt-loading.nt-work-loading {
+  gap: 0;
+}
+div.nt-set-row.nt-work-shape {
+  min-block-size: 4.875rem;
+}
+.nt-work-shape > .nt-set-text {
+  gap: 0.5625rem;
+}
+/* Not read, or nothing solved yet: one card, its words in its middle. */
+.nt-work-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 15.75rem;
+}
+.nt-work-failed > .nt-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.nt-work-failed .nt-error {
+  margin: 0;
+}
+.nt-work-none {
+  box-sizing: border-box;
+  padding: 2.25rem 1.5rem;
+  color: var(--nt-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.nt-work-none > :where(p) {
+  margin: 0;
+}
+.nt-work-none > p.nt-work-none-title {
+  color: var(--nt-text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+/* A mistake's window: its words from the left, the head of its advice small over them. */
+dialog.nt-ask > p.nt-trap-text {
+  margin: 0.875rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: start;
+}
+dialog.nt-ask > h3.nt-trap-head {
+  margin: 0.875rem 0 0;
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+}
+dialog.nt-ask > h3.nt-trap-head + p.nt-trap-text {
+  margin-block-start: 0.125rem;
 }
 /* What the eye takes for the input: the tick, the switch, the segment. */
 input.nt-set-input {
@@ -8832,6 +9171,270 @@ main.nt-own form.nt-own-consent > button.nt-own-withdraw {
     padding: 1.75rem 1.25rem 1.5rem;
   }
 }
+/*
+ * The learner's own text and a consent asked anew (the mockup's `notice-child` and `renew-teen`): the
+ * same dark card at 20 inside, its avatar at 56. The text: the button that reads it aloud, a pill of
+ * glass, the sentences at 16 in a frame that scrolls, "Got it" at 54.
+ */
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-text),
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) {
+  margin-block-start: 0.125rem;
+  padding: 1.25rem 2rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-text) .nt-avatar-profile {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-own-text) .nt-avatar-profile > svg {
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) > h1 {
+  font-size: 1.625rem;
+  letter-spacing: -0.5px;
+  line-height: 2.125rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) > p.nt-lead {
+  color: rgba(255, 255, 255, 0.75);
+}
+.nt-own-text,
+.nt-renew {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+main.nt-own .nt-own-text > button.nt-own-read {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.5rem;
+  min-block-size: var(--nt-target);
+  margin-block-start: 0.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nt-on-fill);
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
+main.nt-own .nt-own-text > button.nt-own-read > svg {
+  font-size: 1.125rem;
+}
+main.nt-own .nt-own-text > button.nt-own-read[aria-disabled="true"] {
+  opacity: 0.6;
+}
+.nt-own-text > .nt-gist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-block-size: 17.5rem;
+  margin-block-start: 0.75rem;
+}
+.nt-own-text > .nt-gist > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+main.nt-own :is(.nt-own-text, .nt-renew, .nt-renew-links) > button.nt-link {
+  align-self: center;
+  min-block-size: var(--nt-target);
+  border: 0;
+  padding: 0 0.75rem;
+  color: var(--nt-own-link);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-renew-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+main.nt-own .nt-renew-links > button.nt-link {
+  padding: 0 1rem;
+}
+main.nt-own :is(.nt-own-text, .nt-renew) > button.nt-main {
+  min-block-size: 3.375rem;
+  margin-block-start: 0.375rem;
+  border-radius: 1.6875rem;
+  font-size: 1.125rem;
+}
+main.nt-own .nt-renew > button.nt-main {
+  margin-block-start: 0.875rem;
+}
+main.nt-own :is(.nt-own-text, .nt-renew) > button.nt-main:not([aria-disabled="true"]) {
+  background: var(--nt-who-start);
+}
+/*
+ * A legal text asked anew (the mockup's `renew-terms`, `renew-child` and `renew-teen`): the same card;
+ * what is new in the gist's frame, taller, each thing a paragraph; the two answers rows of glass with
+ * a dot each, none chosen, ringed when one is; and under them what a no does.
+ */
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) .nt-avatar-profile {
+  inline-size: 3rem;
+  block-size: 3rem;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.08);
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) .nt-avatar-profile > svg {
+  inline-size: 1.4375rem;
+  block-size: 1.4375rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) > h1 {
+  margin-block-start: 0.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) > p.nt-lead {
+  margin-block-start: 0.375rem;
+}
+main.nt-profiles.nt-own .nt-column > p.nt-own-step {
+  margin: 0.625rem 0 0;
+  line-height: normal;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-renew > .nt-gist {
+  block-size: 13rem;
+  max-block-size: none;
+  margin-block-start: 0.625rem;
+  padding-block: 0.75rem;
+}
+.nt-news > p:not(.nt-gist-caption) {
+  margin-block-start: 0.625rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.nt-news strong {
+  color: var(--nt-on-fill);
+}
+.nt-renew-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nt-renew-answer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-block-size: 3.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 1.125rem;
+  background: var(--nt-own-rows);
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.3);
+  color: var(--nt-on-fill);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.3;
+  text-align: start;
+}
+.nt-renew-answers:disabled > .nt-renew-answer {
+  color: rgba(255, 255, 255, 0.5);
+}
+.nt-renew-answer:has(input:checked) {
+  box-shadow: inset 0 0 0 0.125rem var(--nt-own-link);
+}
+.nt-renew-answer:has(input:focus-visible) {
+  outline: 0.1875rem solid var(--nt-on-fill);
+  outline-offset: 0.125rem;
+}
+/* The input itself covers its row, so that a press anywhere on it answers. */
+.nt-renew-answer > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.nt-renew-dot {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 0.125rem solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+}
+input:checked + .nt-renew-dot {
+  border: 0.4375rem solid var(--nt-own-link);
+}
+main.nt-profiles.nt-own .nt-renew > p.nt-hint {
+  margin-block-start: 0.625rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) {
+  padding-block-end: 1rem;
+}
+.nt-renew > .nt-renew-links > button.nt-link {
+  min-block-size: var(--nt-target);
+  border: 0;
+  color: var(--nt-own-link);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* The owner's card on the choice while a text waits for their answer: its line brighter. */
+.nt-who li[data-asked] > .nt-learner-line {
+  color: var(--nt-on-fill);
+  font-weight: var(--nt-weight-bold);
+}
+/* In the place of the tutor's field while questions in own words are closed: who opens them. */
+.nt-tutor-panel :is(button, p).nt-ask-closed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  margin: 0 0.625rem 0.625rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 1.625rem;
+  background: var(--nt-grey-12);
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: start;
+}
+.nt-tutor-panel button.nt-ask-closed > svg {
+  flex: none;
+  font-size: 1.125rem;
+}
+main.nt-own :is(.nt-own-text, .nt-renew) > .nt-hint {
+  margin: 0.625rem 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+@media (width < 600px) {
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-own-text) {
+    margin-block-start: 1.25rem;
+    padding: 1.75rem 1.25rem 1.5rem;
+  }
+  .nt-own-text > .nt-gist {
+    max-block-size: 19.625rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) {
+    margin-block-start: 0.5rem;
+    padding: 1.25rem 1.25rem 1rem;
+  }
+  main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) > h1 {
+    margin-block-start: 0.625rem;
+    font-size: 1.5rem;
+    letter-spacing: -0.3px;
+    line-height: 1.875rem;
+  }
+  .nt-renew > .nt-gist {
+    block-size: 12.25rem;
+  }
+}
 /* The gist's shapes on the dark card, a parent's and a teen's: white at 0.14, as the mockup's, the light sweeping a little brighter. */
 main.nt-own .nt-gist .nt-sk {
   background-image: linear-gradient(
@@ -8922,60 +9525,24 @@ main.nt-profiles.nt-own .nt-column:has(> .nt-off-mark) > p.nt-lead {
   background: var(--nt-who-start);
   font-size: 1.125rem;
 }
+main.nt-own .nt-off-actions > button.nt-off-export {
+  align-self: stretch;
+  min-block-size: 3rem;
+  margin-block-start: 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nt-on-fill);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: var(--nt-weight-bold);
+}
 main.nt-own .nt-off-actions > button.nt-off-delete {
   min-block-size: 2.75rem;
   margin-block-start: 0.375rem;
   padding: 0 1rem;
   color: var(--nt-sky-error);
   font-size: 1rem;
-  font-weight: var(--nt-weight-bold);
-}
-.nt-off-own {
-  align-self: stretch;
-  margin-block-start: 0.875rem;
-  padding-block-start: 1rem;
-  border-block-start: 0.0625rem solid rgba(255, 255, 255, 0.12);
-  text-align: start;
-}
-.nt-off-own > p {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-.nt-off-own > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nt-off-own > ul > li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-block-start: 0.75rem;
-}
-.nt-off-own .nt-avatar-choice {
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  box-shadow: none;
-}
-.nt-off-own-name {
-  flex: 1;
-  min-inline-size: 0;
-  font-size: 1.0625rem;
-  font-weight: var(--nt-weight-bold);
-  overflow-wrap: anywhere;
-}
-.nt-off-own > ul > li > button {
-  flex: none;
-  min-block-size: 2.75rem;
-  padding: 0 0.875rem;
-  border: 0;
-  border-radius: 1.375rem;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--nt-sky-error);
-  font: inherit;
-  font-size: 0.875rem;
   font-weight: var(--nt-weight-bold);
 }
 @media (width < 600px) {
@@ -8987,19 +9554,6 @@ main.nt-own .nt-off-actions > button.nt-off-delete {
     letter-spacing: -0.6px;
     line-height: 2.5rem;
   }
-  .nt-off-own > ul > li {
-    flex-wrap: wrap;
-  }
-  .nt-off-own-name {
-    flex-basis: calc(100% - 3.5rem);
-  }
-  .nt-off-own > ul > li > button {
-    flex: 1 1 0;
-  }
-}
-/* A row of the profile's menu that deletes: a teen's withdrawal of their own consent. */
-button.nt-menu-row[data-tone="delete"] {
-  color: #d70015;
 }
 /*
  * A legal text's sheet over the screen, `LegalSheet` (the mockup's `.ph-legal`): from 600 a
@@ -9028,6 +9582,27 @@ dialog.nt-legal-sheet {
 }
 dialog.nt-legal-sheet::backdrop {
   background: rgba(0, 0, 0, 0.28);
+}
+/*
+ * A learner's own text is read aloud from the head, by a round button beside the close; the line of
+ * why it cannot read stands under the head, over its whole width.
+ */
+dialog.nt-legal-sheet .nt-sheet-head:has(> .nt-read-aloud) {
+  flex-wrap: wrap;
+}
+dialog.nt-legal-sheet .nt-sheet-head:has(> .nt-read-aloud) > .nt-sheet-title {
+  flex: 1;
+}
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud {
+  display: contents;
+}
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud > .nt-hint {
+  flex-basis: 100%;
+  order: 1;
+}
+dialog.nt-legal-sheet .nt-sheet-head > .nt-read-aloud button.nt-icon-only {
+  border-radius: 50%;
+  background: var(--nt-page);
 }
 dialog.nt-legal-sheet .nt-sheet-title > h2 {
   margin: 0;
@@ -9915,6 +10490,10 @@ dialog.nt-pin.nt-ask {
   padding: 1.375rem 1.25rem 1rem;
   text-align: center;
 }
+/* A mistake's window reads as a page does, so it is wider than a question. */
+dialog.nt-pin.nt-ask.nt-trap {
+  inline-size: min(22.5rem, calc(100vw - 2rem));
+}
 dialog.nt-pin.nt-ask > h2.nt-pin-title {
   margin: 0;
   line-height: 1.3;
@@ -10010,6 +10589,61 @@ dialog.nt-ask .nt-ask-actions > button.nt-ask-google {
 dialog.nt-ask .nt-ask-actions > button.nt-ask-google > img {
   flex: none;
 }
+/*
+ * The export's window, the mockup's: under its title the bar of 6 with the works copied, or the
+ * file on a white card — a tile of 36 in the accent, its name and its size —, then its line.
+ */
+dialog.nt-ask > .nt-export-meter {
+  margin-block-start: 1rem;
+}
+dialog.nt-ask > p.nt-export-count {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+dialog.nt-pin.nt-ask > p.nt-pin-line.nt-export-line {
+  margin-block-start: 0.625rem;
+}
+.nt-export-file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: var(--nt-card);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  text-align: start;
+}
+.nt-export-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 0.5625rem;
+  background: var(--nt-accent);
+  color: var(--nt-on-fill);
+  font-size: 1.25rem;
+}
+.nt-export-named {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.nt-export-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.nt-export-size {
+  color: var(--nt-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
 .nt-pin-lock {
   display: flex;
   align-items: center;
@@ -10087,12 +10721,6 @@ dialog.nt-pin button.nt-icon-only.nt-pin-delete {
   border-radius: 0.875rem;
   color: var(--nt-text);
   font-size: 1.375rem;
-}
-dialog.nt-pin > p.nt-pin-note {
-  margin: 0.625rem 0 0;
-  text-align: center;
-  color: var(--nt-text-muted);
-  font-size: 0.75rem;
 }
 .nt-top-pills button.nt-bell-new {
   position: relative;
@@ -10773,6 +11401,10 @@ button.nt-mp-link {
 }
 .nt-mp-info dd {
   margin: 0;
+}
+/* The license's name as a link: 44 to hit, in a row as high as the others. */
+button.nt-link.nt-mp-license {
+  margin: -0.75rem -0.5rem;
 }
 button.nt-mp-off {
   align-self: flex-start;
@@ -11598,7 +12230,7 @@ button.nt-cog-ap-btn.nt-cog-ap-goal {
   background: #e8f1fd;
   color: #0066cc;
 }
-/* Under the buttons, why an ability has no star: the goal on it would end at once. */
+/* Under the buttons, what to expect of a goal's month, or why an ability has no star: its goal would end at once. */
 .nt-cog-ap-note {
   margin: 0.625rem 0 0;
   color: var(--nt-text-muted);
@@ -11837,6 +12469,13 @@ button.nt-cog-skr {
   font-size: clamp(0.875rem, -0.1244vw + 15.49px, 0.9375rem);
   font-weight: var(--nt-weight-bold);
 }
+/* Who set a child's goal, under its name. */
+.nt-goal-by {
+  display: block;
+  color: var(--nt-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
 .nt-goal-chips {
   display: flex;
   grid-area: chips;
@@ -11899,6 +12538,19 @@ button.nt-cog-skr {
   margin: 0;
   color: var(--nt-text-muted);
   font-size: clamp(0.8125rem, 0.1244vw + 12.51px, 0.875rem);
+}
+/* A child's goal is changed behind the grown-ups' PIN: a lock before the button's words. */
+button.nt-goal-change:has(> svg),
+button.nt-cog-ap-btn:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+button.nt-goal-change > svg,
+button.nt-cog-ap-btn > svg {
+  flex: none;
+  font-size: 0.9375rem;
 }
 button.nt-goal-change {
   grid-area: change;
@@ -11996,6 +12648,10 @@ button.nt-goal-next {
   margin: 0.375rem 0 0;
   padding: 0;
   list-style: none;
+}
+/* Its shapes while it is read stand as its rows will, with nothing between them. */
+.nt-goal-qs.nt-loading {
+  gap: 0;
 }
 .nt-goal-qi {
   display: flex;
@@ -12740,7 +13396,7 @@ button.nt-prog-step[aria-disabled="true"] {
   padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
   text-align: center;
 }
-/* The failure of Progress or Portrait: "No connection." in the map's red, 5.38:1 on the card, and Try again. */
+/* The failure of Progress or Portrait, in the look every failure has, its line and Try again in the card's middle. */
 .nt-prog-fail > .nt-field {
   display: flex;
   flex-direction: column;
@@ -12750,19 +13406,6 @@ button.nt-prog-step[aria-disabled="true"] {
 }
 .nt-prog-fail .nt-error {
   margin: 0;
-  color: #d70015;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-.nt-prog-fail button {
-  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
-  padding: 0 1.125rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: #f2f2f7;
-  color: var(--nt-text);
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
-  font-weight: var(--nt-weight-bold);
 }
 /* The rows' shapes, as the map of a week draws its rows: a card each below 34rem, a line from it. */
 .nt-prog-rows {
@@ -13297,6 +13940,11 @@ button.nt-letter-wrong {
   color: #0066cc;
   font-size: 0.75rem;
 }
+button.nt-letter-wrong > svg {
+  margin-inline-end: 0.25rem;
+  font-size: 0.75rem;
+  vertical-align: -0.0625rem;
+}
 /* The form of the report opens from the link, inside the line: it takes the body's words, not the line's. */
 .nt-letter-foot > dialog.nt-pop {
   color: var(--nt-text);
@@ -13326,20 +13974,10 @@ button.nt-letter-wrong::after {
 }
 .nt-letter-fail > .nt-error {
   margin: 0;
-  color: #d70015;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
 }
 .nt-letter-fail > button {
   position: relative;
   flex: none;
-  block-size: 2.75rem;
-  padding: 0 1.125rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: #f2f2f7;
-  color: var(--nt-text);
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
 }
 /* A card in the letter's place, as large as "No portrait yet". */
 .nt-letter-empty {
@@ -13634,7 +14272,8 @@ button.nt-stage-adult .nt-stage-name {
   padding: 0 0.625rem 0.5rem;
   color: var(--nt-segmented);
   font-size: 0.78125rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.0625rem;
 }
 .nt-walk-step-bars {
   display: flex;
@@ -13654,11 +14293,11 @@ button.nt-stage-adult .nt-stage-name {
 }
 .nt-walk-role {
   padding: 0.1875rem 0.5625rem;
-  border-radius: var(--nt-radius-round);
+  border-radius: 62.4375rem;
   background: #e5f0ff;
   color: #0058b8;
   font-size: 0.75rem;
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
   line-height: 1rem;
 }
 .nt-walk-role[data-trap="true"] {
@@ -13685,7 +14324,7 @@ button.nt-stage-adult .nt-stage-name {
   gap: 0.4375rem;
   color: var(--nt-text-muted);
   font-size: 0.8125rem;
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
 }
 .nt-walk-verdict-title::before {
   inline-size: 0.4375rem;
@@ -13803,7 +14442,7 @@ button.nt-walk-hint {
   background: var(--nt-hint);
   color: var(--nt-hint-text);
   font-size: 0.9375rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
 }
 button.nt-walk-primary {
   flex: 1 1 auto;
@@ -13812,7 +14451,7 @@ button.nt-walk-primary {
   background: var(--nt-accent);
   color: var(--nt-on-fill);
   font-size: 1rem;
-  font-weight: var(--nt-weight-medium);
+  font-weight: var(--nt-weight-bold);
 }
 button.nt-walk-primary[aria-disabled="true"] {
   background: rgba(118, 118, 128, 0.12);
@@ -13852,16 +14491,23 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   main .nt-tutor-panel.nt-tutor-plaque {
     inset: auto 0.5rem 0.5rem;
     inline-size: auto;
-    border-radius: 1.5rem;
-    box-shadow: var(--nt-panel-shadow);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.08),
+      var(--nt-panel-shadow);
+    animation-name: nt-sheet-in;
   }
 }
+/* The room inside its edge, taken back outside, keeps a choice's edge and its ring of focus whole:
+   the scroll cuts at its box, whose foot falls between two pixels by the lines' height. */
 .nt-plaque-over {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
   gap: 0.5rem;
   min-block-size: 0;
+  margin: -0.25rem;
+  padding: 0.25rem;
   overflow-y: auto;
 }
 /* An empty status stays in what a screen reader reads, so that it tells of the words that come into
@@ -13874,7 +14520,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   clip-path: inset(50%);
 }
 .nt-plaque-over:has(> :not(:empty)) {
-  margin-block-end: 0.625rem;
+  margin-block-end: 0.375rem;
 }
 .nt-plaque-over > p {
   margin: 0;
@@ -13903,7 +14549,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   padding: 0;
   border-radius: 0;
   background: none;
-  font-size: 1rem;
+  font-size: clamp(0.9375rem, 14.27px + 0.1866vw, 1.03125rem);
   line-height: 1.4;
 }
 .nt-tutor-plaque .nt-walk-step {
@@ -14171,7 +14817,7 @@ main.nt-task-screen:has(> .nt-walk-end)
 .nt-walk-end-front-title {
   margin: 0;
   font-size: clamp(1.125rem, 17.03px + 0.2488vw, 1.25rem);
-  font-weight: var(--nt-weight-bold);
+  font-weight: var(--nt-weight-heading);
   line-height: 1.5rem;
 }
 button.nt-walk-end-home {
@@ -14182,6 +14828,7 @@ button.nt-walk-end-home {
   margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
   border-radius: 1.625rem;
   box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
+  font-size: 1.0625rem;
 }
 /*
  * The head of the box of techniques, of the stages and of the grown-up's card: the name at 17 bold

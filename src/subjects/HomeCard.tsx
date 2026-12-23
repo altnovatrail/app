@@ -48,6 +48,7 @@ import { lessonsRoute } from "./LessonsScreen.tsx";
 import { nameOf, untranslated } from "./languages.ts";
 import { GradeSign, ModuleTile } from "./ModuleTile.tsx";
 import type { LessonSquare, LessonTile, ModuleCard } from "./modules.ts";
+import { openConnect } from "./pageRoute.ts";
 import {
   Cell,
   LessonCells,
@@ -56,7 +57,7 @@ import {
   SkillCells,
   TaskCells,
 } from "./SkillCells.tsx";
-import { ownHasNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
+import { ownNoTasks, Picker, skillTitle } from "./SkillPick.tsx";
 import {
   type DotTier,
   judged,
@@ -520,9 +521,9 @@ function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
  * before the step it goes on with; none of a new one.
  */
 function stepsPassed(square: LessonSquare): number {
-  if (square.repeat === true) return Math.min(Math.max(square.step - 1, 0), square.segments);
-  if (square.state === "passed") return square.segments;
-  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.segments);
+  if (square.repeat === true) return Math.min(Math.max(square.step - 1, 0), square.steps);
+  if (square.state === "passed") return square.steps;
+  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.steps);
   return 0;
 }
 
@@ -600,16 +601,16 @@ function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly less
               </div>
             </div>
             <p className="nt-hint-line">{lessonLine(square, n === next, words)}</p>
-            {square.segments > 0 ? (
+            {square.steps > 0 ? (
               <>
                 <div className="nt-hint-count">
                   <span>{words.text("home.lesson-steps-passed")}</span>
                   <b className="nt-hint-done">
-                    {words.text("home.dots-done-count", { done, all: square.segments })}
+                    {words.text("home.dots-done-count", { done, all: square.steps })}
                   </b>
                 </div>
                 <div className="nt-hint-bar nt-hint-steps" aria-hidden="true">
-                  {Array.from({ length: square.segments }, (_, i) => i + 1).map((step) => (
+                  {Array.from({ length: square.steps }, (_, i) => i + 1).map((step) => (
                     <i
                       key={step}
                       className="nt-hint-step"
@@ -955,8 +956,8 @@ function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
         lesson.done
           ? words.text("home.lessons-done-line")
           : lesson.open
-            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
-            : words.text("home.lesson-steps", { count: lesson.segments })
+            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.steps })
+            : words.text("home.lesson-steps", { count: lesson.steps })
       }
     />
   );
@@ -1065,21 +1066,22 @@ function TasksMode({
   const solved = card.sheet === true ? card.sheetSolved : undefined;
   const next = solved?.indexOf(false) ?? -1;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Solve.
-  const shut = ownHasNoTasks(card, own);
-  const counted = shut ? undefined : tileTasksOf(card);
-  const note = shut
-    ? words.text("home.dots-no-tasks")
-    : card.sheet === true
-      ? solved === undefined || solved.length === 0
-        ? undefined
-        : [
-            words.text("home.sheet-solved", {
-              solved: solved.filter(Boolean).length,
-              count: solved.length,
-            }),
-            ...(next < 0 ? [] : [words.text("home.sheet-next", { next: next + 1 })]),
-          ].join(" · ")
-      : words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own");
+  const shut = ownNoTasks(card, own);
+  const counted = shut !== undefined ? undefined : tileTasksOf(card);
+  const note =
+    shut !== undefined
+      ? words.text(`home.dots-${shut}`)
+      : card.sheet === true
+        ? solved === undefined || solved.length === 0
+          ? undefined
+          : [
+              words.text("home.sheet-solved", {
+                solved: solved.filter(Boolean).length,
+                count: solved.length,
+              }),
+              ...(next < 0 ? [] : [words.text("home.sheet-next", { next: next + 1 })]),
+            ].join(" · ")
+        : words.text(own === undefined ? "home.tasks-sub-tutor" : "home.tasks-sub-own");
   const row = (
     <>
       <span className="nt-way-sign" aria-hidden="true">
@@ -1144,7 +1146,7 @@ function TasksMode({
           type="button"
           className="nt-way-go"
           aria-describedby={titleId}
-          disabled={shut}
+          disabled={shut !== undefined}
           onClick={onSolve}
         >
           <span className="nt-go-sign" aria-hidden="true">
@@ -1190,7 +1192,11 @@ export interface CourseFrame {
   /** The grades connected, each with its module's card, from the lowest. */
   readonly connected: readonly { readonly grade: number; readonly card: ModuleCard }[];
   /** The grades not connected, from the lowest, each with its module's icon: Subjects connects them. */
-  readonly offered: readonly { readonly grade: number; readonly icon?: open.Icon }[];
+  readonly offered: readonly {
+    readonly grade: number;
+    readonly moduleId: string;
+    readonly icon?: open.Icon;
+  }[];
   /** The profile's own grade, which its row names. */
   readonly profileGrade?: number;
   /** Another grade chosen to be shown. */
@@ -1208,7 +1214,7 @@ export function masteredOf(counts: SkillCounts): {
 /**
  * The pill of the grade a course's card shows, and its pop-over: the grades connected, each with
  * how much of it is mastered and the profile's own named, the one shown ticked; the others, which
- * lead to Subjects, where they connect; and the way to Subjects.
+ * lead to Subjects, each to its own Connect there; and the way to Subjects.
  */
 function GradePill({ frame }: { readonly frame: CourseFrame }) {
   const { words } = useLanguage();
@@ -1216,10 +1222,6 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
   const name = words.text("subjects.grade", { grade: frame.grade });
   // A grade not connected is described by where it leads: Subjects, which connects it.
   const linkId = useId();
-  const toSubjects = (close: () => void) => {
-    close();
-    navigate(SUBJECTS);
-  };
   return (
     <PopOver
       label={words.text("home.grades", { course: frame.course.title })}
@@ -1276,13 +1278,16 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             <>
               <hr className="nt-grades-sep" />
               <div className="nt-grades-list">
-                {frame.offered.map(({ grade, icon }) => (
+                {frame.offered.map(({ grade, moduleId, icon }) => (
                   <button
                     key={grade}
                     type="button"
                     className="nt-grade-opt"
                     aria-describedby={linkId}
-                    onClick={() => toSubjects(close)}
+                    onClick={() => {
+                      close();
+                      openConnect(moduleId);
+                    }}
                   >
                     <GradeSign className="nt-grade-num" grade={grade} icon={icon} off />
                     <span className="nt-grade-words">
@@ -1301,7 +1306,10 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             id={linkId}
             type="button"
             className="nt-grades-link"
-            onClick={() => toSubjects(close)}
+            onClick={() => {
+              close();
+              navigate(SUBJECTS);
+            }}
           >
             {words.text("home.grades-link")}
             <span className="nt-grades-chev">

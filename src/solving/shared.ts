@@ -1,7 +1,7 @@
 // What the screens of an attempt share: why an attempt is over, in words, by its close reason; the
-// close reason a refusal `CAUSE_ATTEMPT_CLOSED` tells; and the voicing of the screen.
+// close reason a refusal `CAUSE_ATTEMPT_CLOSED` tells; the voicing of the screen; and a moment awaited.
 import { Cause, CloseReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Failure } from "../api/failure.ts";
 import type { Phrase } from "../voice/texts.ts";
 import { useVoicing } from "../voice/VoicingContext.tsx";
@@ -53,4 +53,25 @@ export function useOwnVoicing() {
     };
   }, [hush]);
   return { auto, prime, hush };
+}
+
+/**
+ * Whether a moment is past, by the device's clock, true once it comes with nothing pressed; none is
+ * past. A browser holds the timers of a page out of sight back, so its return looks again; and a timer
+ * may fire a little before its time, so it is set a little after.
+ */
+export function usePast(moment: Date | undefined): boolean {
+  const at = moment?.getTime();
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const left = at === undefined ? 0 : at - Date.now();
+    if (left <= 0) return;
+    const timer = setTimeout(look, left + 50);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [at]);
+  return at === undefined || at <= Date.now();
 }

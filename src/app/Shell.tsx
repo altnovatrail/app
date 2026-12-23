@@ -6,7 +6,7 @@
 // at the bottom and the mark at the top left. A place is a link of the hash, the page shown marked
 // as current.
 
-import { GoalEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { type GoalEnd, GoalEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
@@ -15,6 +15,8 @@ import type { Api } from "../api/client.ts";
 import { GoalMark } from "../cognitive/GoalBar.tsx";
 import {
   areaTitle,
+  type ChildGoalEnd,
+  childGoalEnds,
   type GoalEndGroup,
   goalDay,
   goalEndedAt,
@@ -141,6 +143,34 @@ function GoalTick() {
   );
 }
 
+const endKind = (end: GoalEnd) => (end.reason === GoalEndReason.REACHED ? "reached" : "ended");
+
+/** The sign of a goal's end: a tick of one reached, else the goal's target. */
+function GoalTile({ end }: { readonly end: GoalEnd }) {
+  const kind = endKind(end);
+  return (
+    <span className="nt-bell-tile" data-kind={kind}>
+      {kind === "reached" ? <GoalTick /> : <GoalMark />}
+    </span>
+  );
+}
+
+/** How a goal ended, and its day in the device's time zone: "Reached · November 30". */
+function GoalEnded({ end }: { readonly end: GoalEnd }) {
+  const { language, words } = useLanguage();
+  const at = goalEndedAt(end);
+  return (
+    <span data-kind={endKind(end)}>
+      <span>{words.text(goalEndWords(end.reason))}</span>
+      {at === null ? null : (
+        <span className="nt-bell-day">
+          <span aria-hidden="true">·</span> {goalDay(at, language)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A legal text's next version the bell tells, and the version in force till then. */
 interface BellText {
   readonly next: PageLegalText;
@@ -164,7 +194,7 @@ interface Removed {
 function BellWindow({
   texts,
   goals,
-  storing,
+  childGoals,
   close,
   onSeen,
   remove,
@@ -173,7 +203,8 @@ function BellWindow({
 }: {
   readonly texts: readonly BellText[];
   readonly goals: readonly GoalEndGroup[];
-  readonly storing: boolean;
+  /** How the children's goals ended, to the account's owner alone. */
+  readonly childGoals: readonly ChildGoalEnd[];
   readonly close: () => void;
   readonly onSeen: () => void;
   readonly remove: (keys: readonly string[]) => void;
@@ -196,7 +227,11 @@ function BellWindow({
     setRemoved({ keys, many });
     setMoved((n) => n + 1);
   };
-  const shown = [...texts.map(({ next }) => textKey(next)), ...goals.flatMap(({ keys }) => keys)];
+  const shown = [
+    ...texts.map(({ next }) => textKey(next)),
+    ...goals.flatMap(({ keys }) => keys),
+    ...childGoals.flatMap(({ group }) => group.keys),
+  ];
   return (
     <>
       <div ref={head} className="nt-bell-head">
@@ -247,7 +282,6 @@ function BellWindow({
                       ? null
                       : ` ${words.text("bell.next-until", { version: String(current.version) })}`}
                   </span>
-                  {storing ? <span>{words.text("bell.next-storage")}</span> : null}
                   <button
                     type="button"
                     className="nt-bell-read"
@@ -271,8 +305,6 @@ function BellWindow({
           ) : null}
           {goals.map(({ area, latest, earlier, keys }) => {
             const title = areaTitle(area, language);
-            const kind = latest.reason === GoalEndReason.REACHED ? "reached" : "ended";
-            const at = goalEndedAt(latest);
             const open = unfolded.includes(area);
             return (
               <div key={area} className="nt-bell-goal">
@@ -285,19 +317,10 @@ function BellWindow({
                       openSkills();
                     }}
                   >
-                    <span className="nt-bell-tile" data-kind={kind}>
-                      {kind === "reached" ? <GoalTick /> : <GoalMark />}
-                    </span>
+                    <GoalTile end={latest} />
                     <span className="nt-bell-text">
                       <b>{title}</b>
-                      <span data-kind={kind}>
-                        <span>{words.text(goalEndWords(latest.reason))}</span>
-                        {at === null ? null : (
-                          <span className="nt-bell-day">
-                            <span aria-hidden="true">·</span> {goalDay(at, language)}
-                          </span>
-                        )}
-                      </span>
+                      <GoalEnded end={latest} />
                     </span>
                   </button>
                   <IconButton
@@ -341,6 +364,30 @@ function BellWindow({
               </div>
             );
           })}
+          {childGoals.length > 0 ? (
+            <h3 className="nt-bell-caption">{words.text("bell.children-goals")}</h3>
+          ) : null}
+          {childGoals.map(({ profile, group: { area, latest, keys }, has }) => {
+            const name = profile.pseudonym;
+            const of = areaTitle(area, language);
+            return (
+              <div key={`${profile.profileId} ${area}`} className="nt-bell-item">
+                <GoalTile end={latest} />
+                <span className="nt-bell-text">
+                  <b>{words.text("bell.child-goal", { name, area: of })}</b>
+                  <GoalEnded end={latest} />
+                  {has ? null : <span>{words.text("bell.child-goal-next", { name })}</span>}
+                </span>
+                <IconButton
+                  value="remove-notification"
+                  caption="bell.remove-child-goal"
+                  className="nt-bell-remove"
+                  captionValues={{ name, area: of }}
+                  onClick={() => drop(keys, false)}
+                />
+              </div>
+            );
+          })}
         </section>
       )}
       {removed === null ? null : (
@@ -368,9 +415,12 @@ function BellWindow({
  * The notifications, a bell of spec's closed list of icon buttons, inside the app alone: under
  * "Documents" the next version of each legal text that is a page, with the day it applies from, the
  * version in force till then and the way to its page, and, while a profile of the account keeps its
- * works on the server, that this can be turned off in Settings before then; under "Goals" a line for
+ * works on the server, that this can be turned off in Settings before then, or in their own menu by a learner who decides themselves; under "Goals" a line for
  * each goal of the profile by its latest end, with its day in the device's time zone and the way to
- * the cognitive map's Skills, the newest first. A red dot, and the button's description, while a
+ * the cognitive map's Skills, the newest first; and on the owner's profile, under "Children's goals",
+ * a line for each child and area whose goal ended, whose it was, and, while the child has none in
+ * force, that the next one is set on the child's own map: a line of words, as nothing of a child's
+ * opens from here. A red dot, and the button's description, while a
  * line holds what this device has not shown — a text's in `localStorage`, the device's, a goal's
  * ends in the profile's database —; opened, the dot goes. A line the learner removes stays removed
  * in the profile's database, a text's too. As the frame opens it reads the account too, and gives
@@ -382,21 +432,21 @@ export function Bell() {
   const { language, words } = useLanguage();
   const chosen = useLearner();
   const id = useId();
+  const consent = chosen?.consentGiven;
   const read = useCallback(
     async (api: Api) => {
       const legal = await readLegal(api, language);
-      return pageNext(legal.next).map((next) => ({
+      return pageNext(legal.next, consent).map((next) => ({
         next,
         current: versionsOf(legal, next.id).current,
       }));
     },
-    [language],
+    [language, consent],
   );
   const answer = useRequest(read);
   // The profile as api holds it now, read as the frame opens: api ends a goal after an answer and
   // once its month is over, which the session's profile, read at the start, does not know. The
   // frame that opens first on the session's reading has it already: one GetAccount a start.
-  const profileId = chosen?.learner.profileId;
   const takeAccount = chosen?.takeAccount;
   // Asked once for this opening of the frame: StrictMode runs the effect that reads twice.
   const atStart = useRef<boolean | undefined>(undefined);
@@ -404,11 +454,9 @@ export function Bell() {
     async (api: Api) => {
       atStart.current ??= takeAccount?.() ?? false;
       if (atStart.current) return undefined;
-      return (await api.account.getAccount({})).account?.profiles.find(
-        (profile) => profile.profileId === profileId,
-      );
+      return (await api.account.getAccount({})).account?.profiles;
     },
-    [profileId, takeAccount],
+    [takeAccount],
   );
   const account = useRequest(readProfile);
   const now = account.status === "done" ? account.value : undefined;
@@ -418,9 +466,14 @@ export function Bell() {
   useEffect(() => {
     if (now === undefined || chosen === undefined || given.current === now) return;
     given.current = now;
-    const held = chosen.learner;
-    if (goalState(now.goal, now.goalEnds) !== goalState(held.goal, held.goalEnds)) {
-      chosen.onSaved(now);
+    for (const held of [chosen.learner, ...(chosen.children ?? [])]) {
+      const read = now.find(({ profileId }) => profileId === held.profileId);
+      if (
+        read !== undefined &&
+        goalState(read.goal, read.goalEnds) !== goalState(held.goal, held.goalEnds)
+      ) {
+        chosen.onSaved(read);
+      }
     }
   }, [now, chosen]);
   const kept = useGoalEndsSeen(chosen?.learner.profileId ?? "", chosen?.device);
@@ -429,17 +482,19 @@ export function Bell() {
   );
   const keys = texts.map(({ next }) => textKey(next));
   const goals = goalEndGroups(chosen?.learner.goalEnds ?? [], kept.gone);
+  const children = childGoalEnds(chosen?.children ?? [], kept.gone, new Date());
+  const ends = [...goals, ...children.map(({ group }) => group)];
   const [seen, setSeen] = useState(seenHere);
   const fresh =
     keys.filter((key) => !seen.includes(key)).length +
     (kept.ready
-      ? goals.filter((goal) => goal.keys.some((key) => !kept.seen.includes(key))).length
+      ? ends.filter((goal) => goal.keys.some((key) => !kept.seen.includes(key))).length
       : 0);
   const see = () => {
     const all = [...new Set([...seenHere(), ...keys])];
     keepSeen(all);
     setSeen(all);
-    kept.see(goals.flatMap((goal) => goal.keys));
+    kept.see(ends.flatMap((goal) => goal.keys));
   };
   return (
     <>
@@ -455,7 +510,7 @@ export function Bell() {
           <BellWindow
             texts={texts}
             goals={goals}
-            storing={chosen?.storing === true}
+            childGoals={children}
             close={close}
             onSeen={see}
             remove={kept.remove}

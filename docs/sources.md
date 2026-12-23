@@ -39,12 +39,6 @@ Read 2026-11-24, for the platform's packages `app` takes from npm and the licens
 - GitHub Advisory Database, [GHSA-m9gg-hp2v-232j](https://github.com/advisories/GHSA-m9gg-hp2v-232j), published 2026-09-30: `@grpc/grpc-js`, high, "< 1.13.6" fixed in 1.13.6, ">= 1.14.0, < 1.14.5" in 1.14.5.
 - [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt), "4. Redistribution": "You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions: (a) You must give any other recipients of the Work or Derivative Works a copy of this License; and …"; "(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file".
 
-### 2.7. `picomatch` and Scorecard's alert #10
-
-- **The advisory** — GHSA-fc5q-39xc-vjpf, CVE-2026-112366, by the API of osv.dev, `https://api.osv.dev/v1/vulns/GHSA-fc5q-39xc-vjpf`, published 2026-10-19, modified 2026-11-17, read 2026-11-18: "Picomatch through 4.0.7 contains a regular expression denial of service vulnerability that allows attackers to block the event loop by supplying single-branch repeated extglob patterns"; its range — `"introduced": "0"`, `"last_affected": "4.0.7"`, no `fixed`.
-- **The releases** — `npm view picomatch versions`, read 2026-11-18: the latest is 4.0.7, of 2026-08-24. `npm ls picomatch` in `app`: 4.0.7 only under `vite` 8.3.8, its `tinyglobby` 0.2.17 with `fdir` 6.5.0, and `vitest` 5.1.0.
-- **The alert** — `gh api repos/altnovatrail/app/code-scanning/alerts/10`, read 2026-11-18: rule `VulnerabilitiesID` of `.github/workflows/scorecard.yml`, created 2026-11-17, on `main` e90a896: "score is 9: 1 existing vulnerabilities detected: Warn: Project is vulnerable to: https://osv.dev/GHSA-fc5q-39xc-vjpf".
-
 ### 2.9. OIDC tokens of forks and Dependabot
 
 Read 2026-11-23, for the trial of the release, which signs keylessly by GitHub's OIDC token:
@@ -154,6 +148,11 @@ Read 2026-11-24. Google publishes neither the source of the iframe's script nor 
   - its endpoints are under `Ze:"https://www.googleapis.com/identitytoolkit/v3/relyingparty/"`, among them `gn={mg:!0,endpoint:"getProjectConfig",httpMethod:"GET"}`, read as `hn=function(a){return R(a,gn,{}).then(function(b){return b.authorizedDomains||[]})}`;
   - at its start it checks its parent's origin against those domains, and only then answers `webStorageSupport`: `this.uc=new js(function(f){return hn(e.o).then(function(g){if(!Mk(g,f))throw e.destroy(),new Pl(f);})})`, `is.prototype.start=function(){var a=this;return this.Lb(this.Mb).then(function(){a.Ih=!0})…}` and `js.prototype.start=function(){var a=this;return this.Cf.start().then(function(){a.qh()})}`, where `qh` registers `"webStorageSupport"`.
 - So `www.googleapis.com` is asked by Google's page in the hidden iframe, wherever it starts, not by `app`'s code or the SDK in the page; the SDK sends the iframe `webStorageSupport` once the window is open ([`popup.ts`](https://github.com/firebase/firebase-js-sdk/blob/%40firebase/auth%401.13.10/packages/auth/src/platform_browser/strategies/popup.ts) of `@firebase/auth` at the tag of the version `package.json` pins). What the engines did is measurements 3 and 11.
+
+### 7.8. The page of the Google Account that removes a link
+
+Read 2026-12-22, [Manage links between your Google Account and apps or services](https://support.google.com/accounts/answer/13533235), in English and in Russian: the page's own name, and where the owner removes the link "Sign in with Google" by hand.
+- In English: "linked apps page", its button "View your linked apps"; in Russian: «страница связанных приложений», «Посмотреть связанные приложения»; both lead to `https://myaccount.google.com/linkedapps`.
 
 ## 8. Interface languages and accessibility
 

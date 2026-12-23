@@ -38,7 +38,7 @@ describe("csp.json", () => {
         "script-src 'self' https://apis.google.com",
         "style-src 'self'",
         "img-src 'self' blob:",
-        "connect-src 'self' https://api.example.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+        "connect-src 'self' https://api.example.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://oauth2.googleapis.com",
         "frame-src https://example-project.firebaseapp.com https://widgets.example.net",
         "font-src 'none'",
         "object-src 'none'",

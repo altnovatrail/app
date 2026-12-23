@@ -8,6 +8,9 @@
 export const LANGUAGES = ["en", "ru"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+/** Each language by its own name: Intl.DisplayNames writes Russian's in lower case. */
+export const NAMES: Readonly<Record<Language, string>> = { en: "English", ru: "Русский" };
+
 const KNOWN: ReadonlySet<string> = new Set(LANGUAGES);
 
 /**

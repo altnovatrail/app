@@ -1,13 +1,13 @@
 // A module's text as the synthesis reads it: the signs a module's plain text holds,
 // written in words by the table of its language, since every engine reads a sign its own way and
-// reads a box of a worked example's line not at all; and the text cut into sentences, each an utterance
-// of its own, since Chrome cuts a long one short. The screen shows the text as it is: only what is
-// spoken changes. This is app's code, after api's checks, not the model's. A language
+// reads a box printed for a missing number not at all; and the text cut into sentences, each an
+// utterance of its own, since Chrome cuts a long one short. The screen shows the text as it is:
+// only what is spoken changes. This is app's code, after api's checks, not the model's. A language
 // with no table of its own is spoken with its signs as they are. No DOM.
 import { tagOf } from "./voices.ts";
 
-/** The box of a worked example's line, as app writes a line for speech (texts.ts). */
-export const BOX = "□";
+/** The box a text prints in the place of a missing number: "7 × □ = 56". */
+const BOX = "□";
 
 /** The words of one language: a sign between two operands, the sign alone, and a fraction. */
 interface Table {
@@ -15,7 +15,7 @@ interface Table {
   readonly between: Readonly<Record<Sign, string>>;
   /** A sign standing alone, named: "Write <, > or =". */
   readonly alone: Readonly<Record<Sign, string>>;
-  /** The box of a line. */
+  /** The box of a missing number. */
   readonly box: string;
   /** A fraction a/b. */
   readonly fraction: (numerator: number, denominator: number) => string;

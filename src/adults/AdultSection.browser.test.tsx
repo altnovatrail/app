@@ -10,6 +10,7 @@
 // deletion from its page, with api on connect-es's router.
 import {
   AccountService,
+  ConsentGiver,
   ConsentNeed,
   HintMode,
   type Profile,
@@ -86,7 +87,6 @@ function renderPage(
     inLanguage(
       <ApiProvider value={api}>
         <ProfilePage
-          device={memoryDevice().device}
           profile={of}
           onSaved={(changed) => saved.push(changed)}
           onFailed={(failure) => failed.push(failure)}
@@ -335,6 +335,23 @@ describe("a profile's page", () => {
     expect(screen.getByText("Learner · waits for their own consent")).toBeTruthy();
   });
 
+  it("has no choice of keeping the works, for a child and for a learner who decides themselves", () => {
+    for (const giver of [ConsentGiver.PARENT, ConsentGiver.LEARNER]) {
+      const shown = profile({
+        profileId: "c3",
+        owner: false,
+        pseudonym: "Pebble",
+        ageCategory: "from_consent_to_18",
+        consent: { giver, need: ConsentNeed.NONE },
+      });
+      renderPage(shown, () => shown);
+      expect(screen.getByText("Pebble")).toBeVisible();
+      expect(screen.queryByText(/on (the|our) server/)).toBeNull();
+      expect(screen.queryByRole("switch", { name: /server/ })).toBeNull();
+      cleanup();
+    }
+  });
+
   it("asks nothing when nothing changed, and says so", async () => {
     const { asked } = renderPage(profile(), () => profile());
     // Save waits for a change, shown so, and pressed still it says why it sends nothing.
@@ -390,6 +407,22 @@ describe("a profile's page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked.map((each) => each.settings?.hintMode)).toEqual([HintMode.QUESTIONS_ONLY]);
+    expect(asked[0]?.settings?.pseudonym).toBeUndefined();
+  });
+
+  it("sends the answer by a tap turned on, alone", async () => {
+    const { asked } = renderPage(profile(), (request) =>
+      profile({ answerByTap: request.settings?.answerByTap ?? false }),
+    );
+    expect(screen.getByRole("heading", { name: "Answers" })).toBeVisible();
+    const byTap = screen.getByRole("switch", { name: "Answer by a tap" });
+    expect(byTap).toHaveAccessibleDescription(/^In tasks with answer options you tap an answer/);
+    expect(byTap).not.toBeChecked();
+    await userEvent.click(byTap);
+    expect(byTap).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(asked.map((each) => each.settings?.answerByTap)).toEqual([true]);
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
   });
 
@@ -692,10 +725,9 @@ describe("the children in the section", () => {
     // The focus opens on Cancel: a press again by habit deletes nothing.
     expect(within(question).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(question).toHaveAccessibleDescription(
-      "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
+      "Everything of it is deleted on every device, and the consent given for it is withdrawn. Export it first to keep the work.",
     );
-    // No export is offered: this build makes none.
-    expect(within(question).queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(within(question).getByRole("button", { name: "Export first" })).toBeTruthy();
     await userEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(document.activeElement).toBe(del);
@@ -773,7 +805,6 @@ describe("a child's row Age and country", () => {
       inLanguage(
         <ApiProvider value={api}>
           <ProfilePage
-            device={memoryDevice().device}
             profile={of}
             onSaved={() => {}}
             onFailed={() => {}}
@@ -969,8 +1000,7 @@ describe("the deactivation in the section", () => {
     expect(window.location.hash).toBe("#/adults/account");
     await userEvent.click(await screen.findByRole("button", { name: "Deactivate account" }));
     const question = within(screen.getByRole("alertdialog", { name: "Deactivate the account?" }));
-    // No export is offered: this build makes none.
-    expect(question.queryByRole("button", { name: /Export/ })).toBeNull();
+    expect(question.getByRole("button", { name: "Export first" })).toBeTruthy();
     await userEvent.click(question.getByRole("button", { name: "Deactivate" }));
     let signIn = within(screen.getByRole("alertdialog", { name: "Sign in again" }));
     await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));

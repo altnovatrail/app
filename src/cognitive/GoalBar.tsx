@@ -1,13 +1,15 @@
 // The goal for the tutor over the cognitive map, as the mockup's `cog` and `cog-goal-none`: its
 // mark and name, the goal's area as a chip with its star, and beside it its level over every module
 // and the day its month ends, "58 of 100 · until 3 January"; "No goal — …" with none; and at the
-// right Remove the goal, for a viewer who may change the goal. Below 600 CSS px a card, the chip
+// right Remove the goal, which on a child's map bears the lock of the grown-ups' PIN, as the goal is
+// "Set by a grown-up", said under its name. Below 600 CSS px a card, the chip
 // under its name and its last row Next, which names the first skill toward the goal the preview
 // gives, or that nothing leads toward it now. While the map is read the chip, its words and the
 // button are shapes; while a change of the goal is on its way the button takes no press; once the
 // goal is gone with it, the focus moves to the line that stands in its place.
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef } from "react";
+import { Locked } from "../app/grownUps.tsx";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { areaTitle, goalDay } from "./goal.ts";
@@ -92,8 +94,8 @@ export interface BarGoal {
 export interface GoalBarProps {
   /** The goal; null with none, undefined while the map is read. */
   readonly goal: BarGoal | null | undefined;
-  /** Whether the viewer may change the goal: then Remove the goal stands beside it. */
-  readonly editable: boolean;
+  /** Whether a grown-up sets it, behind the PIN: a child's goal, not the learner's own. */
+  readonly byGrownUp: boolean;
   /** Whether a change of the goal is on its way: Remove the goal waits for it. */
   readonly busy?: boolean;
   readonly onRemove: () => void;
@@ -101,7 +103,7 @@ export interface GoalBarProps {
   readonly next?: ReactNode;
 }
 
-export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBarProps) {
+export function GoalBar({ goal, byGrownUp, busy = false, onRemove, next }: GoalBarProps) {
   const { language, words } = useLanguage();
   const label = useId();
   const none = useRef<HTMLParagraphElement>(null);
@@ -128,9 +130,12 @@ export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBa
       <span className="nt-goal-icon" aria-hidden="true">
         <GoalMark />
       </span>
-      <span id={label} className="nt-goal-label">
-        {words.text("cognitive.goal")}
-      </span>
+      <div className="nt-goal-label">
+        <span id={label}>{words.text("cognitive.goal")}</span>
+        {byGrownUp && goal !== undefined && goal !== null ? (
+          <span className="nt-goal-by">{words.text("cognitive.goal-by")}</span>
+        ) : null}
+      </div>
       <div className="nt-goal-chips">
         {goal === undefined ? (
           <>
@@ -151,7 +156,7 @@ export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBa
           </>
         )}
       </div>
-      {!editable ? null : goal === undefined ? (
+      {goal === undefined ? (
         <Sk className="nt-goal-sk-change" height="2.75rem" />
       ) : goal === null ? null : (
         <button
@@ -164,7 +169,11 @@ export function GoalBar({ goal, editable, busy = false, onRemove, next }: GoalBa
             onRemove();
           }}
         >
-          {words.text("cognitive.goal-remove")}
+          {byGrownUp ? (
+            <Locked>{words.text("cognitive.goal-remove")}</Locked>
+          ) : (
+            words.text("cognitive.goal-remove")
+          )}
         </button>
       )}
       {next}

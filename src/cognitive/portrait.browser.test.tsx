@@ -91,6 +91,8 @@ function apiOf(setup: Setup, asked: GetIndicatorsRequest[]): Api {
     router.service(ProgressService, {
       getAbilityProfile: () => ({}),
       getCognitiveMap: () => MAP,
+      // The letter under them, its shapes: its own tests are letter.browser.test.tsx's.
+      getPortraitLetter: () => new Promise<never>(() => {}),
       async getIndicators(request) {
         asked.push(request);
         await setup.hold;
@@ -291,7 +293,7 @@ describe("the tab Portrait", () => {
     renderMap({ hold: new Promise<void>((given) => (answer = given)) });
     await userEvent.click(await tab("Portrait"));
     const panel = screen.getByRole("tabpanel", { name: "Portrait" });
-    expect(within(panel).getByRole("status")).toHaveTextContent("Reading the portrait");
+    expect(within(panel).getAllByRole("status")[0]).toHaveTextContent("Reading the portrait");
     expect(panel.querySelector(".nt-port")).toHaveAttribute("aria-busy", "true");
     expect(
       within(panel)
@@ -304,10 +306,10 @@ describe("the tab Portrait", () => {
       "Practice",
       "Due for review",
     ]);
-    expect(panel.querySelectorAll(".nt-sk")).toHaveLength(15);
+    expect(panel.querySelectorAll(".nt-port-tiles .nt-sk")).toHaveLength(15);
     expect(screen.getByRole("tab", { name: "Skills" })).toBeVisible();
     answer();
-    await waitFor(() => expect(panel.querySelector(".nt-sk")).toBeNull());
+    await waitFor(() => expect(panel.querySelector(".nt-port-tiles .nt-sk")).toBeNull());
     expect(panel.querySelector(".nt-port")).not.toHaveAttribute("aria-busy");
   });
 

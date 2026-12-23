@@ -4,13 +4,20 @@
 // deployment gives the profile no task of, mastered or not, shut by an hourglass, with why under
 // its tier. The pill stands at the top right of the sheet where a page from paper has its counter:
 // the skill named, or the tutor's choice, its sign green while the skill is the learner's own; it
-// opens the same choice, under it from 600 CSS px and a sheet from the bottom below.
+// opens the same choice, under it from 600 CSS px and a sheet from the bottom below. Skills that did
+// not come say so in the pill, which asks for them again.
 import { useId } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import type { ModuleCard, SkillPick, SkillPicks } from "./modules.ts";
+import {
+  type ModuleCard,
+  NO_TASKS,
+  type NoTasks,
+  type SkillPick,
+  type SkillPicks,
+} from "./modules.ts";
 
 /** The `lang` of a module's text, where its text language is known. */
 function langOf(language: string | undefined): { lang?: string } {
@@ -45,8 +52,7 @@ export function Picker({
     if (skill !== (own ?? "")) onTaskSkill(skill);
   };
   const chip = (pick: SkillPick) => {
-    const shut =
-      pick.noTasks === true ? "no-tasks" : pick.status === "locked" ? "locked" : undefined;
+    const shut = pick.noTasks ?? (pick.status === "locked" ? "locked" : undefined);
     return (
       <button
         key={pick.skill}
@@ -60,7 +66,9 @@ export function Picker({
         onClick={() => choose(pick.skill)}
       >
         <span {...langOf(card.language)}>{pick.title}</span>
-        {shut === undefined ? null : <Icon value={`state-${shut}`} />}
+        {shut === undefined ? null : (
+          <Icon value={shut === "locked" ? "state-locked" : "state-no-tasks"} />
+        )}
       </button>
     );
   };
@@ -98,12 +106,12 @@ export function Picker({
             {tier.name ?? words.text("subjects.tier", { tier: n + 1 })}
           </legend>
           <div className="nt-pick-chips">{tier.skills.map(chip)}</div>
-          {tier.skills.some((pick) => pick.noTasks === true) ? (
-            <span className="nt-pick-or nt-pick-why">
+          {NO_TASKS.filter((why) => tier.skills.some((pick) => pick.noTasks === why)).map((why) => (
+            <span key={why} className="nt-pick-or nt-pick-why">
               <Icon value="state-no-tasks" />
-              {words.text("home.dots-no-tasks")}
+              {words.text(`home.dots-${why}`)}
             </span>
-          ) : null}
+          ))}
         </fieldset>
       ))}
     </>
@@ -111,11 +119,11 @@ export function Picker({
 }
 
 /**
- * Whether the skill `own` of a card, chosen before, has no tasks for the profile now: Solve has
- * nothing to ask for on it until another is chosen.
+ * Why the skill `own` of a card, chosen before, has no tasks for the profile now, none while it has:
+ * Solve has nothing to ask for on it until another is chosen.
  */
-export function ownHasNoTasks(card: ModuleCard, own: string | undefined): boolean {
-  return own !== undefined && pickOf(card.picks, own)?.noTasks === true;
+export function ownNoTasks(card: ModuleCard, own: string | undefined): NoTasks | undefined {
+  return own === undefined ? undefined : pickOf(card.picks, own)?.noTasks;
 }
 
 /** The title of the skill `own` of a card, its local ID while its title is not known; none for none. */
@@ -125,20 +133,39 @@ export function skillTitle(card: ModuleCard, own: string | undefined): string | 
 
 /**
  * The pill of a module's task skill at the top right of the sheet of its task, which opens the
- * choice of it; while the module's skills are on their way, its own shape.
+ * choice of it; while the module's skills are on their way, its own shape; once they failed to come,
+ * the pill that asks for them again.
  */
 export function SkillPill({
   card,
+  failed,
+  onRetry,
   onTaskSkill,
 }: {
   /** The module's card; none while it comes. */
   readonly card: ModuleCard | undefined;
+  /** The module's card, or its skills, could not be read. */
+  readonly failed: boolean;
+  /** Reads them again. */
+  readonly onRetry: () => void;
   /** Sets the task skill, "" giving the choice back to the tutor. */
   readonly onTaskSkill: (skill: string) => void;
 }) {
   const { words } = useLanguage();
   const describedBy = useId();
   const picks = card?.picks;
+  if (failed)
+    return (
+      <button
+        type="button"
+        className="nt-skill-pill nt-skill-failed"
+        aria-label={words.text("paper.skill-retry")}
+        onClick={onRetry}
+      >
+        <span className="nt-skill-name">{words.text("paper.skill-failed")}</span>
+        <Icon value="try-again" />
+      </button>
+    );
   if (card === undefined || picks === undefined)
     return (
       <Loading className="nt-skill-loading">

@@ -1,15 +1,15 @@
 // A profile's page in Settings, the section for adults: what an adult sets of the profile — its
-// avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode
-// and its voicing — in one form of grouped lists, saved by
+// avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode,
+// whether it answers by a tap, and its voicing — in one form of grouped lists, saved by
 // Save in the page's bar with `UpdateProfile` and only the fields that changed. A choice — a
 // tick, a switch, a segment, a value in its pop-over, the avatar in its own — changes nothing
 // until Save (WCAG 3.2.2), which waits for a change and says Saved once it has gone. What
 // another tab changed meanwhile shows in the fields not edited here; what is edited here stays
 // until it is saved — an edit made while the request was on its way among them. A failure that
 // is the session's own goes to it as well
-// (`onFailed`). Below the form, the storage of the profile's works on the server, a consent of its
-// own, and the share of today's tutor time the profile and the account have used (the contract's
-// quota); at a child's page, under its pseudonym, the row of its age and country, which opens the
+// (`onFailed`). Below the form, the share of today's tutor time the profile and the account have used (the contract's
+// quota); at a child's page, under its pseudonym, the group Learning with the row of its tasks and
+// mistakes, a page of its own, then the row of its age and country, which opens the
 // steps of the age given again — with a year past since it was given, its note says so —, its
 // deactivation behind the PIN, and its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
 // Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
@@ -23,24 +23,25 @@ import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
 import { ageShut, waitsForOwn } from "../account/children.ts";
 import { countryNames } from "../account/countries.ts";
+import { awaitsParent } from "../account/renewal.ts";
 import { pseudonymOf } from "../account/session.ts";
 import { changes, formOf, type ProfileForm } from "../account/settings.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
-import { NAMES } from "../i18n/LanguageButtons.tsx";
+import { navigate } from "../app/router.ts";
+import { ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { LANGUAGES } from "../i18n/language.ts";
-import type { Device } from "../storage/device.ts";
+import { LANGUAGES, NAMES } from "../i18n/language.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
 import { useHold, useLeave } from "./leave.tsx";
 import { DeactivateProfile } from "./ProfileOff.tsx";
+import { WORK_PAGE } from "./progress.ts";
 import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
 import { UnsavedDialog } from "./UnsavedDialog.tsx";
-import { WorkStorage } from "./WorkStorage.tsx";
 
 /** What the adult changed on the page and has not saved: the pseudonym as typed. */
 type Edits = Partial<Omit<ProfileForm, "pseudonym">> & { readonly pseudonym?: string };
@@ -54,15 +55,13 @@ function unsent(now: Edits, sent: Edits): Edits {
 
 export function ProfilePage({
   profile,
-  device,
   onSaved,
   onFailed,
   onDeleted,
   onRestate,
+  onRenew,
 }: {
   readonly profile: Profile;
-  /** The device whose works of the profile its storage on the server sends. */
-  readonly device: Device;
   /** api changed the profile: the profile as its answer gives it. */
   readonly onSaved: (profile: Profile) => void;
   /** The request did not go through: the page says why, and the session may move by it. */
@@ -71,6 +70,8 @@ export function ProfilePage({
   readonly onDeleted?: (profileId: string) => void;
   /** Opens the steps of a child's age given again; none, and the page has no such row. */
   readonly onRestate?: (profile: Profile) => void;
+  /** Opens the consent asked anew for this child, in place of the section. */
+  readonly onRenew?: (profile: Profile) => void;
 }) {
   const api = useApi();
   // The section's language, the device's: a profile with no language of its own has its screens so.
@@ -93,6 +94,7 @@ export function ProfilePage({
     voicing: edits.voicing ?? saved.voicing,
     speed: edits.speed ?? saved.speed,
     hintMode: edits.hintMode ?? saved.hintMode,
+    answerByTap: edits.answerByTap ?? saved.answerByTap,
     language: edits.language ?? saved.language,
   };
 
@@ -206,6 +208,26 @@ export function ProfilePage({
             />
           </div>
         </Group>
+        {onRenew === undefined || !awaitsParent(profile) ? null : (
+          <Group note={<p>{words.text("adults.renew-note")}</p>}>
+            <LinkRow
+              label={words.text("adults.renew")}
+              value={words.text("adults.renew-open")}
+              onPress={() => leave(() => onRenew(profile))}
+            />
+          </Group>
+        )}
+        {profile.owner ? null : (
+          <Group
+            title={words.text("adults.learning")}
+            note={<p>{words.text("adults.learning-note", { pseudonym: profile.pseudonym })}</p>}
+          >
+            <LinkRow
+              label={words.text("progress.title")}
+              onPress={() => leave(() => navigate(WORK_PAGE))}
+            />
+          </Group>
+        )}
         {profile.owner || onRestate === undefined ? null : (
           <Group
             note={
@@ -277,6 +299,23 @@ export function ProfilePage({
           </fieldset>
         </Group>
         <Group
+          title={words.text("answers.title")}
+          note={
+            <p id={`${id}-answers-hint`}>
+              {words.text(profile.owner ? "answers.tap-own" : "answers.tap-line", {
+                pseudonym: profile.pseudonym,
+              })}
+            </p>
+          }
+        >
+          <SwitchRow
+            label={words.text("answers.tap")}
+            checked={form.answerByTap}
+            describedBy={`${id}-answers-hint`}
+            onChange={(answerByTap) => edit({ answerByTap })}
+          />
+        </Group>
+        <Group
           title={words.text("adults.voicing")}
           note={
             <div id={`${id}-voicing-hint`}>
@@ -310,8 +349,8 @@ export function ProfilePage({
           </p>
         )}
       </form>
-      <WorkStorage profile={profile} device={device} onSaved={onSaved} onFailed={onFailed} />
       <QuotaSection profile={profile} />
+      <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
       {profile.owner ? null : (
         <DeactivateProfile profile={profile} onSaved={onSaved} onFailed={onFailed} />
       )}

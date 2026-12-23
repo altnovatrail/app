@@ -52,8 +52,10 @@ describe("formOf", () => {
       voicing: true,
       speed: VoicingSpeed.SLOW,
       hintMode: HintMode.QUESTIONS_ONLY,
+      answerByTap: false,
       language: "ru",
     });
+    expect(formOf(profile({ answerByTap: true })).answerByTap).toBe(true);
   });
 
   it("reads a value it does not know as the contract says", () => {
@@ -113,6 +115,13 @@ describe("changes", () => {
     });
     const none = profile({ hintMode: HintMode.UNSPECIFIED });
     expect(changes(none, same(none))).toBeUndefined();
+  });
+
+  it("names the answer by a tap turned on, and turned off", () => {
+    expect(changes(profile(), { ...same(), answerByTap: true })).toEqual({ answerByTap: true });
+    const on = profile({ answerByTap: true });
+    expect(changes(on, same(on))).toBeUndefined();
+    expect(changes(on, { ...same(on), answerByTap: false })).toEqual({ answerByTap: false });
   });
 
   it("names the language chosen, and never writes back a tag the build reads its own way", () => {

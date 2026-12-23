@@ -24,6 +24,7 @@ import {
   type GetAbilityProfileRequest,
   type GetCognitiveMapRequest,
   type GetCognitiveMapResponseSchema,
+  NoTasksReason,
   ProgressService,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -919,28 +920,37 @@ describe("the tabs and the legend", () => {
     ]);
   });
 
-  it("names a skill that needs the tutor in the legend only where the map has one", async () => {
-    await renderMap({
-      maps: [
-        () => ({
-          modules: [
-            {
-              moduleId: SHARES,
-              packageDigest: D1,
-              skills: [{ skill: "halves", noTasks: true }],
-            },
-          ],
-        }),
-      ],
-    });
-    await drawnProfile();
-    fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "What do the colours and marks mean?" }),
-    );
-    const legend = within(screen.getByRole("dialog", { name: "What the colours and marks mean" }));
-    expect(legend.getByText("Needs the tutor")).toBeVisible();
-  });
+  it.each([
+    [NoTasksReason.UNSPECIFIED, "Needs the tutor", "No tasks yet"],
+    [NoTasksReason.NONE_FITS, "No tasks yet", "Needs the tutor"],
+  ])(
+    "names a skill with no tasks in the legend by its reason, only where the map has one: %s",
+    async (noTasksReason, named, absent) => {
+      await renderMap({
+        maps: [
+          () => ({
+            modules: [
+              {
+                moduleId: SHARES,
+                packageDigest: D1,
+                skills: [{ skill: "halves", noTasks: true, noTasksReason }],
+              },
+            ],
+          }),
+        ],
+      });
+      await drawnProfile();
+      fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "What do the colours and marks mean?" }),
+      );
+      const legend = within(
+        screen.getByRole("dialog", { name: "What the colours and marks mean" }),
+      );
+      expect(legend.getByText(named)).toBeVisible();
+      expect(legend.queryByText(absent)).toBeNull();
+    },
+  );
 
   it("names a skill not assessed in the legend by a white cell framed #8e8e93", async () => {
     await renderMap({

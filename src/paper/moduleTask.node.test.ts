@@ -60,18 +60,20 @@ describe("a task of a module on the sheet", () => {
       options: ["October", "December"],
       bound: true,
     });
+    // Where api says a tap is the answer, an option alone is, whatever the slot is bound to.
+    expect(answerOptionsOf(one, FIVE, true)?.bound).toBe(true);
+    expect(answerOptionsOf(one, ["10"], true)).toBeUndefined();
     expect(answerOptionsOf(one, ["10"])).toBeUndefined();
     expect(answerOptionsOf(one, [])).toBeUndefined();
     expect(answerOptionsOf(MONTHS, FIVE)).toBeUndefined();
-    expect(answerOptionsOf({ ...MONTHS, items: [{ text: "x" }] }, FIVE)).toBeUndefined();
+    expect(
+      answerOptionsOf({ ...MONTHS, items: [{ text: "x", answer_slots: [] }] }, FIVE),
+    ).toBeUndefined();
   });
 
-  it("asks for writing by a slot not bound choice, or a line of boxes", () => {
+  it("asks for writing by a slot not bound choice", () => {
     expect(writesOn(MONTHS)).toBe(true);
     expect(writesOn({ ...MONTHS, items: [MONTHS.items[1] as open.Item] })).toBe(false);
-    expect(
-      writesOn({ ...MONTHS, items: [{ line: [{ binding: "box" }] } as unknown as open.Item] }),
-    ).toBe(true);
   });
 
   it("gives the option tapped as SubmitWork takes it", () => {
@@ -154,17 +156,18 @@ describe("a task of a module on the sheet", () => {
       { picture: calendar },
       { text: "1. Write it." },
     ]);
-    const workbook = await statementPiecesOf(
-      {
-        ...MONTHS,
-        statement: [],
-        items: [
-          { text: " Fill in. ", line: [{ text: "7 ×" }, { binding: "box" }, { text: "= 56" }] },
-        ],
-      } as open.Task,
-      async () => calendar,
-    );
-    expect(workbook).toEqual([{ text: "Fill in." }, { text: "7 × ____ = 56" }]);
+    // One item alone goes without a number, and one with no words of its own is no piece.
+    const asking = (...texts: (string | undefined)[]): open.Task => ({
+      ...MONTHS,
+      statement: [],
+      items: texts.map((text) => ({
+        ...(text === undefined ? {} : { text }),
+        answer_slots: [{ binding: "anywhere" }],
+      })),
+    });
+    const media = async () => calendar;
+    expect(await statementPiecesOf(asking(" Write it. "), media)).toEqual([{ text: "Write it." }]);
+    expect(await statementPiecesOf(asking(undefined, " "), media)).toEqual([]);
   });
 });
 

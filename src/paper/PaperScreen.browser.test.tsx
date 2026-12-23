@@ -102,7 +102,7 @@ interface Setup {
   /** The answer to Hint; none, and a task from paper has no techniques yet. */
   readonly hint?: (request: GetHintRequest) => MessageInitShape<typeof GetHintResponseSchema>;
   /** The words of each rung asked, by how many came before; none, and api has no GetRungWords. */
-  readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema>;
+  readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | Error;
   /** Each "More hint", by how many came before; an error fails it; none, and api has no RaiseRung. */
   readonly raised?: (n: number) => MessageInitShape<typeof RaiseRungResponseSchema> | Error;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
@@ -250,7 +250,9 @@ async function renderCamera(setup: Setup = {}) {
         : {
             getRungWords(request: GetRungWordsRequest) {
               rungs.push(request);
-              return setup.rung?.(rungs.length - 1) ?? {};
+              const answer = setup.rung?.(rungs.length - 1) ?? {};
+              if (answer instanceof Error) throw answer;
+              return answer;
             },
           }),
       ...(setup.raised === undefined
@@ -274,11 +276,10 @@ async function renderCamera(setup: Setup = {}) {
           }),
     });
     const quota = setup.quota;
-    if (quota !== undefined) {
-      router.service(AccountService, {
-        getQuota: () => ({ share: { profilePercent: quota } }),
-      });
-    }
+    router.service(AccountService, {
+      ...(quota === undefined ? {} : { getQuota: () => ({ share: { profilePercent: quota } }) }),
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
+    });
     if (setup.debug === true) {
       router.service(DebugService, {
         getDebug: () => setup.debugAnswer ?? {},
@@ -477,7 +478,10 @@ async function solving(given: Setup = {}) {
   const setup = await renderPaper(given);
   await screen.findByRole("button", { name: "Deselect task 1" });
   await userEvent.click(screen.getByRole("button", { name: "Start" }));
-  await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  const heading = await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  // A new screen gives its heading the focus in an effect, which a loaded engine runs a moment
+  // after the heading is drawn: a focus a test gives before that would be taken from it.
+  await waitFor(() => expect(document.activeElement).toBe(heading));
   return setup;
 }
 
@@ -515,7 +519,9 @@ function tap(x: number, y: number) {
   stroke(drawing(), [[x, y]]);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Room for a task's card and the tutor's panel beside it, the row in sight.
+  await page.viewport(1194, 834);
   vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
     new DOMException("no camera", "NotFoundError"),
   );
@@ -526,7 +532,6 @@ afterEach(async () => {
   resetDebug();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  await page.viewport(1024, 768);
 });
 
 /** The tutor's panel, open. */
@@ -745,6 +750,63 @@ it("goes back to the page by Add, and Start begins only the tasks not begun", as
   expect(await screen.findByRole("heading", { name: "Task 1" })).toBeVisible();
   expect(begins).toHaveLength(1);
   expect(sheet().history).toHaveLength(1);
+});
+
+it("names at Start the attempts whose frames are gone or changed since, and leaves the others open", async () => {
+  const { begins } = await solving();
+  expect(begins[0]?.replaces).toEqual([]);
+  const add = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^Tasks, / }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await screen.findByRole("heading", { name: "Your page" });
+  };
+  await add();
+  // The first task's frame is dragged larger, the second left as it is.
+  const corner = screen.getAllByRole("button", { name: "Resize the frame" })[0] as HTMLElement;
+  stroke(corner, [
+    [950, 225],
+    [950, 300],
+  ]);
+  await userEvent.click(screen.getByRole("button", { name: "Start" }));
+  await screen.findByRole("heading", { name: "Task 1" });
+  expect(begins[1]).toMatchObject({ tasks: 1, replaces: ["a1"], pageId: begins[0]?.pageId });
+  await add();
+  // The second task is removed, and one is drawn in its place.
+  const crosses = screen.getAllByRole("button", { name: "Remove the frame" });
+  await userEvent.click(crosses[1] as HTMLElement);
+  stroke(drawing(), [
+    [100, 700],
+    [800, 900],
+  ]);
+  await userEvent.click(await screen.findByRole("button", { name: "Start" }));
+  await waitFor(() => expect(begins).toHaveLength(3));
+  expect(begins[2]).toMatchObject({ tasks: 1, replaces: ["a2"] });
+});
+
+it("says why an answer on paper was not read, in the language of the screen", async () => {
+  await solving({
+    checked: (n) => ({
+      items: [
+        {
+          verdict: "unreadable",
+          answerSlots: [
+            {
+              answerSlot: { item: 1, slot: 1 },
+              verdict: "unreadable",
+              reason: n === 0 ? "ambiguous" : "several_final_answers",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("Can't read this")).toBeVisible();
+  expect(screen.getByText("It can be read two ways")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("More than one answer")).toBeVisible();
+  expect(screen.getByText("Leave one answer or one circled option, then Check.")).toBeVisible();
 });
 
 it("asks for a solution before Check, then sends the task's crop, the instruction's and the work's", async () => {
@@ -1168,8 +1230,8 @@ it("brings the Check's words as a bubble of the open panel, which an adult may r
   const report = within(screen.getByRole("form", { name: "Report a problem with these words" }));
   await userEvent.click(report.getByRole("button", { name: "Send" }));
   await waitFor(() => expect(reports).toHaveLength(1));
-  expect(reports[0]?.reply).toBe(TutorReply.RUNG);
-  expect(reports[0]?.rung).toBe(2);
+  expect(reports[0]?.reply).toBe(TutorReply.CHECK);
+  expect(reports[0]?.rung).toBe(0);
   expect(reports[0]?.words).toBe("Count the tens once more.");
   // Another task is another conversation: its words go.
   await userEvent.click(screen.getByRole("button", { name: "Next task" }));
@@ -1187,6 +1249,7 @@ it("shows no bubble for a Check that has no words", async () => {
 });
 
 it("brings the rung's words at once with the line marker, whose press opens them with More hint", async () => {
+  await page.viewport(640, 1600);
   const marks = [
     {
       kind: MarkKind.LINE_MARKER,
@@ -1221,16 +1284,18 @@ it("brings the rung's words at once with the line marker, whose press opens them
         composed: true,
       }),
     );
+  // A marker is pressed where it is drawn: the sheet draws it a frame after it is given.
+  const drawn = () =>
+    sheet().shadowRoot?.querySelector("g.marker")?.getBoundingClientRect() ?? new DOMRect();
+  await waitFor(() => expect(drawn().width).toBeGreaterThan(0));
   press();
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Look at the tens.")).toBeVisible();
   // The marker is darker while its pop-over is open.
   expect(sheet().style.getPropertyValue("--novatrail-canvas-line-marker")).toBe("#ffe066");
-  // From 600 px it hangs under the marker: the one the sheet draws, once it has drawn it, else
-  // where it was pressed.
-  const drawn = sheet().shadowRoot?.querySelector("g.marker")?.getBoundingClientRect();
-  const under = drawn === undefined || drawn.width === 0 ? 344 : drawn.bottom;
-  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(under);
+  // From 600 px it hangs 10 under the marker the sheet draws, its arrow at it.
+  await waitFor(() => expect(hint.getBoundingClientRect().top).toBeCloseTo(drawn().bottom + 10, 0));
+  expect(hint.dataset.side).toBe("below");
   await userEvent.click(within(hint).getByRole("button", { name: "Explain differently" }));
   expect(await within(hint).findByText("Say the tens aloud.")).toBeVisible();
   expect(within(hint).getByText("In other words ·")).toBeVisible();
@@ -1269,6 +1334,140 @@ it("brings the rung's words at once with the line marker, whose press opens them
   // The canvas puts its marks away with the paper moved: the verdict's context is gone with them.
   await waitFor(() => expect(sheet().marks).toBeUndefined());
   expect(sheet().tracing).toEqual({ at: [200, 90], hidden: false, scale: 1 });
+});
+
+it("counts the rungs of a ladder of two from the first, and offers no More hint on the second", async () => {
+  const marks = [
+    {
+      kind: MarkKind.LINE_MARKER,
+      place: { case: "cropBox" as const, value: { ymin: 100, xmin: 100, ymax: 300, xmax: 600 } },
+    },
+  ];
+  const { raises } = await solving({
+    checked: () => notYet(),
+    rung: () => ({ rung: 1, words: "Look at the tens.", marks, lastRung: 2 }),
+    raised: () => ({ rung: 2, words: "What is 4 tens?", marks, lastRung: 2 }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText("Read: 84 · Tap the yellow marker for a hint");
+  // A marker is pressed where it is drawn, a frame after it is given.
+  await waitFor(() => expect(sheet().shadowRoot?.querySelector("g.marker")).toBeTruthy());
+  sheet().dispatchEvent(
+    new CustomEvent("markpress", {
+      detail: { mark: 0, rect: { x: 200, y: 300, width: 320, height: 44 } },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 2" });
+  await userEvent.click(within(hint).getByRole("button", { name: "More hint" }));
+  const last = await screen.findByRole("dialog", { name: "Tutor's hint, hint 2 of 2" });
+  expect(within(last).getByText("What is 4 tens?")).toBeVisible();
+  expect(within(last).queryByRole("button", { name: "More hint" })).toBeNull();
+  expect(raises).toHaveLength(1);
+});
+
+const CALL = "Call a grown-up — solve this task together.";
+
+for (const questionsOnly of [false, true])
+  it(`opens the closed panel at a child's fourth wrong answer under ${questionsOnly ? "Questions only" : "Show where"}, with the last hint and the offer to call a grown-up`, async () => {
+    let given = 2;
+    const { rungs } = await solving({
+      adult: false,
+      questionsOnly,
+      checked: () => {
+        given += 1;
+        return notYet(given);
+      },
+      rung: () =>
+        given > 4
+          ? refusal(Cause.NO_MORE_WORDS)
+          : {
+              rung: 3,
+              words: "Count 10, 20, 30, 40.",
+              lastRung: 3,
+              marks: questionsOnly
+                ? []
+                : [
+                    {
+                      kind: MarkKind.LINE_MARKER,
+                      place: {
+                        case: "cropBox" as const,
+                        value: { ymin: 100, xmin: 100, ymax: 300, xmax: 600 },
+                      },
+                    },
+                  ],
+            },
+      hint: () => ({
+        hint: { case: "rung", value: { rung: 3, words: "Count 10, 20, 30, 40.", lastRung: 3 } },
+      }),
+    });
+    const check = async () => {
+      writeOn(sheet());
+      await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    };
+    // The third opens nothing.
+    await check();
+    await screen.findByText(/^Read: 84/);
+    expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+    await check();
+    expect(await screen.findByRole("complementary", { name: "Tutor" })).toBeVisible();
+    expect(await tutorPanel().findByText("Count 10, 20, 30, 40.")).toBeVisible();
+    expect(tutorPanel().getByText(CALL)).toBeVisible();
+    expect(tutorPanel().queryByRole("button", { name: "More hint" })).toBeNull();
+    expect(rungs.at(-1)?.wrongAnswers).toBe(4);
+    // The words stand in the panel, not at a marker.
+    expect(sheet().marks).toBeUndefined();
+    // Closed by the child, it stays closed at the fifth; opened, it holds the last words again.
+    await userEvent.click(tutorPanel().getByRole("button", { name: "Close" }));
+    await check();
+    await screen.findByText(/^Read: 84/);
+    expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(tutorPanel().getByText(CALL)).toBeVisible();
+    expect(await tutorPanel().findByText("Count 10, 20, 30, 40.")).toBeVisible();
+  });
+
+it("opens no panel at a child's fifth wrong answer, the first since the page came back", async () => {
+  await solving({
+    adult: false,
+    questionsOnly: true,
+    checked: () => notYet(5),
+    rung: () => ({ rung: 3, words: "Count 10, 20, 30, 40.", lastRung: 3 }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText(/^Read: 84/);
+  expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(tutorPanel().getByText(CALL)).toBeVisible();
+});
+
+it("offers no More hint by Hint on the second rung of a ladder of two", async () => {
+  await solving({
+    hint: () => ({
+      hint: { case: "rung", value: { rung: 2, words: "What is 4 tens?", lastRung: 2 } },
+    }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Hint" }));
+  expect(await tutorPanel().findByText("What is 4 tens?")).toBeVisible();
+  expect(tutorPanel().getByRole("button", { name: "Explain differently" })).toBeVisible();
+  expect(tutorPanel().queryByRole("button", { name: "More hint" })).toBeNull();
+});
+
+it("opens no panel at an adult's fourth wrong answer, and offers to call nobody", async () => {
+  await solving({
+    checked: () => notYet(4),
+    rung: () => ({ rung: 3, words: "Count 10, 20, 30, 40.", lastRung: 3 }),
+  });
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await screen.findByText(/^Read: 84/);
+  expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await tutorPanel().findByText("Count 10, 20, 30, 40.")).toBeVisible();
+  expect(tutorPanel().queryByText(CALL)).toBeNull();
 });
 
 it("keeps the rung's words of a fallback text in the panel, with no marker", async () => {
@@ -1419,6 +1618,42 @@ it("asks Explain differently again after a failure, and spends it on a refusal t
   expect(tutorPanel().getByText("Look at the tens.")).toBeVisible();
 });
 
+it("keeps Explain differently and the words read when the own key gave none, and says why", async () => {
+  const next = new Date(Date.now() + 60_000);
+  await solving({
+    checked: () => notYet(),
+    rung: () => ({ rung: 1, words: "Look at the tens." }),
+    explained: (n) => {
+      if (n === 0) return { words: "Look at the tens.", outcome: { cause: Cause.LIMIT_REACHED } };
+      if (n === 1)
+        throw new ConnectError("a refusal", Code.ResourceExhausted, undefined, [
+          {
+            desc: RefusalSchema,
+            value: create(RefusalSchema, {
+              cause: Cause.KEY_CHECKS_EXHAUSTED,
+              data: { case: "nextKeyCheck", value: timestampFromDate(next) },
+            }),
+          },
+        ]);
+      return { words: "Count the tens again." };
+    },
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await tutorPanel().findByText("Look at the tens.");
+  const explain = () => tutorPanel().getByRole("button", { name: "Explain differently" });
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText("The limit of your AI key is used up")).toBeVisible();
+  // The words read before are no other words.
+  expect(tutorPanel().getByText("Look at the tens.")).toBeVisible();
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText(/^Too many tries with AI keys\. You can try/)).toBeVisible();
+  await userEvent.click(explain());
+  expect(await tutorPanel().findByText("Count the tens again.")).toBeVisible();
+  expect(tutorPanel().queryByRole("button", { name: "Explain differently" })).toBeNull();
+});
+
 it("asks the rung's words the closed panel left by Hint, and says nothing of a rung with none", async () => {
   const { rungs } = await solving({
     questionsOnly: true,
@@ -1505,6 +1740,10 @@ it("gives the paper Recognise again when api refuses the reading, and says why",
   sheet().dispatchEvent(new CustomEvent("tracingread", { detail: null, bubbles: true }));
   await waitFor(() => expect(reads).toHaveLength(2));
   expect(new Set(key()).size).toBe(1);
+  // The panel open says it itself: one from below would hide the screen's foot.
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  expect(await tutorPanel().findByRole("alert")).toBeVisible();
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
 });
 
 it("asks for a solution again when the sheet gives no work at the press", async () => {
@@ -2284,13 +2523,19 @@ it("keeps the page and its work in the profile's history, and opens it again fro
   });
   cleanup();
 
-  await renderCamera({ device });
+  const again = await renderCamera({ device, checked: () => notYet() });
   await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
   await userEvent.click(screen.getByRole("button", { name: /· 2 tasks$/ }));
   await screen.findByRole("heading", { name: "Task 1" }, SLOW);
   await waitFor(() => expect(sheet().history).toHaveLength(1));
   expect(sheet().tracing).toEqual({ at: [200, 90], hidden: true, scale: 1 });
   expect(screen.queryByRole("dialog")).toBeNull();
+  // The rule printed above the task goes with its Check, as before the reload.
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(again.submits).toHaveLength(1), SLOW);
+  const work = again.submits[0]?.work?.surface;
+  if (work?.case !== "paper") throw new Error("no work of a task from paper");
+  expect(work.value.instruction?.[1]).toBe(0x50);
   history.replaceState(null, "", location.pathname);
 });
 
@@ -2508,6 +2753,67 @@ it("lets an adult report a problem with the tutor's answer to a question", async
   expect(reports[0]?.words).toBe("Look at the tens.");
 });
 
+it("asks the grown-ups' PIN before a report in a child's profile, each time its form opens", async () => {
+  withRecognition(false);
+  const { reports } = await solving({
+    adult: false,
+    checked: () => ({ ...notYet(2), tutorWords: "Count the tens once more." }),
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await tutorPanel().findByText("Count the tens once more.")).toBeVisible();
+  const open = tutorPanel().getByRole("button", { name: "Report a problem, behind the PIN" });
+  expect(open.querySelector("svg")).toBeTruthy();
+  // The label the button shows is in its name (2.5.3).
+  expect(open.textContent).toBe("Report a problem");
+  const form = () => screen.queryByRole("form", { name: "Report a problem with these words" });
+  const digits = async (pin: string) => {
+    for (const digit of pin) await userEvent.keyboard(digit);
+  };
+
+  // Cancelled, the PIN opens nothing, and the focus is back on the button.
+  await userEvent.click(open);
+  const pad = within(await screen.findByRole("dialog", { name: "For grown-ups" }));
+  expect(pad.getByText("Enter the PIN to report the tutor's words")).toBeVisible();
+  expect(form()).toBeNull();
+  await userEvent.click(pad.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "For grown-ups" })).toBeNull();
+  expect(form()).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(open));
+
+  // A wrong one opens nothing either; the right one opens the form, the focus in it.
+  await userEvent.click(open);
+  await digits("1234");
+  expect(await screen.findByText(/2 more tries/)).toBeVisible();
+  expect(form()).toBeNull();
+  await digits("5555");
+  await waitFor(() => expect(form()).toBeVisible());
+  expect(screen.queryByRole("dialog", { name: "For grown-ups" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole("dialog", { name: "Report a problem" })).toContainElement(
+      document.activeElement as HTMLElement,
+    ),
+  );
+  expect(form()?.textContent).not.toMatch(/danger now|emergency/);
+
+  // Shut again, it asks the PIN again.
+  await userEvent.click(within(form() as HTMLElement).getByRole("button", { name: "Cancel" }));
+  await userEvent.click(open);
+  expect(await screen.findByRole("dialog", { name: "For grown-ups" })).toBeVisible();
+  expect(form()).toBeNull();
+  await digits("5555");
+  await waitFor(() => expect(form()).toBeVisible());
+  await userEvent.click(screen.getByRole("radio", { name: /Harmful/ }));
+  await userEvent.click(within(form() as HTMLElement).getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(reports).toHaveLength(1));
+  expect(reports[0]).toMatchObject({
+    profileId: "p1",
+    reply: TutorReply.CHECK,
+    words: "Count the tens once more.",
+  });
+});
+
 it("puts a question that brought no answer back in the field, and sends it again with its key", async () => {
   withRecognition(false);
   const { asks } = await solving({
@@ -2578,9 +2884,14 @@ it("lets an adult ask by voice, and gives a child no microphone", async () => {
 });
 
 /** The canvas's methods of grown-up mode on the sheet shown, as the tests give them. */
-function grownSheet(draw: () => Promise<void> = () => Promise.resolve()) {
+function grownSheet(
+  draw: () => Promise<void> = () => Promise.resolve(),
+  strokes: readonly { readonly id: number; readonly points: readonly number[] }[] = [
+    { id: 1, points: [300, 900, 340, 960] },
+  ],
+) {
   const element = sheet();
-  const cropStrokes = vi.fn((_context: unknown) => [{ id: 1, points: [300, 900, 340, 960] }]);
+  const cropStrokes = vi.fn((_context: unknown) => strokes);
   const drawTutor = vi.fn((_context: unknown, _act: unknown) => draw());
   Object.assign(element, { cropStrokes, drawTutor });
   return { cropStrokes, drawTutor };
@@ -2603,7 +2914,7 @@ it("turns grown-up mode on behind the grown-ups' PIN, for this task alone, and o
   const dialog = await screen.findByRole("dialog", { name: "Grown-up mode" });
   const pad = within(dialog);
   expect(pad.getByText("Enter your PIN to lift the tutor's limits on this task.")).toBeVisible();
-  expect(pad.getByText("The PIN is 5555 for now.")).toBeVisible();
+
   expect(pad.getByRole("img", { name: "0 of 4 digits" })).toBeVisible();
   expect(
     pad
@@ -2616,7 +2927,7 @@ it("turns grown-up mode on behind the grown-ups' PIN, for this task alone, and o
   await userEvent.click(pad.getByRole("button", { name: "Delete" }));
   expect(pad.getByRole("img", { name: "2 of 4 digits" })).toBeVisible();
   for (const digit of "34") await userEvent.click(pad.getByRole("button", { name: digit }));
-  expect(pad.getByRole("alert")).toHaveTextContent("Wrong PIN. Try again.");
+  expect(await pad.findByRole("alert")).toHaveTextContent("Wrong PIN. 2 more tries");
   expect(pad.getByRole("img", { name: "0 of 4 digits" })).toBeVisible();
   // Cancel leaves the mode off, and so does Escape.
   await userEvent.click(pad.getByRole("button", { name: "Cancel" }));
@@ -2771,6 +3082,30 @@ it("sends a request in grown-up mode with the work and its strokes, draws the ac
   ]);
 });
 
+it("names the strokes of a grown-up's request by their place, and takes off the sheet's own by its numbers", async () => {
+  const { grownAsks } = await solving({
+    grown: () => ({ words: "Done: the top line erased.", erase: [1] }),
+  });
+  writeOn(sheet());
+  // Written bottom line first, the top one from right to left.
+  const { drawTutor } = grownSheet(undefined, [
+    { id: 7, points: [300, 960, 340, 960] },
+    { id: 12, points: [340, 900, 300, 900] },
+  ]);
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await grownOn();
+  await userEvent.type(
+    tutorPanel().getByRole("textbox", { name: "Your question about the task" }),
+    "Erase the top line{Enter}",
+  );
+  await waitFor(() => expect(drawTutor).toHaveBeenCalledOnce());
+  expect(grownAsks[0]?.strokes.map(({ id, points }) => [id, [...points]])).toEqual([
+    [1, [300, 900, 340, 900]],
+    [2, [300, 960, 340, 960]],
+  ]);
+  expect(drawTutor.mock.calls[0]?.[1]).toEqual({ strokes: [], erase: [12] });
+});
+
 it("stops a request in grown-up mode while it is awaited, and draws nothing of it", async () => {
   withRecognition(false);
   const { grownAsks } = await solving({
@@ -2844,7 +3179,7 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
       erase: [1],
     }),
   });
-  // A stroke in sight, under the task, where the drawing's crop takes it.
+  // A stroke in sight, under the task and clear of the panel, where the drawing's crop takes it.
   const write: HistoryEvent = {
     kind: "write",
     t: 30,
@@ -2852,8 +3187,8 @@ it("puts the tutor's act on the sheet by canvas's own drawing, one action of the
       id: 1,
       kind: "pen",
       points: [
-        { x: 200, y: 300, t: 10, p: 0.5 },
-        { x: 260, y: 320, t: 30, p: 0.5 },
+        { x: 600, y: 300, t: 10, p: 0.5 },
+        { x: 660, y: 320, t: 30, p: 0.5 },
       ],
     },
   };

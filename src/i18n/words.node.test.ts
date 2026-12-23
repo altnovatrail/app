@@ -121,8 +121,18 @@ describe("Intl in the screen's language", () => {
     expect(numberFormat("en").format(1.5)).toBe("1.5");
     const day = new Date(Date.UTC(2026, 10, 10));
     expect(dateTimeFormat("ru", { dateStyle: "long", timeZone: "UTC" }).format(day)).toBe(
-      "10 ноября 2026 г.",
+      "10 ноября 2026\u00a0г.",
     );
+    // The year's sign with a time after it, and a date with no year, which has none.
+    const moment = dateTimeFormat("ru", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    });
+    expect(moment.format(day)).toContain("2026\u00a0г.,");
+    expect(
+      dateTimeFormat("ru", { day: "numeric", month: "long", timeZone: "UTC" }).format(day),
+    ).toBe("10 ноября");
     expect(languageNames("ru").of("en")).toBe("английский");
     // Sizes in kB, MB or GB, a decimal at most, and a kilobyte below that.
     expect(sizeText("en", 300)).toBe("0.3 kB");

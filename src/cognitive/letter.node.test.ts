@@ -141,6 +141,12 @@ describe("what stands once a writing came to something", () => {
     expect(failedText(refused.failed ?? { occasion: REFRESH.occasion }, en)).toBe(
       "The AI service didn't accept your key",
     );
+    const spent = afterWriting(
+      STANDING,
+      REFRESH,
+      answer({ outcome: { cause: Cause.KEY_CHECKS_EXHAUSTED } }),
+    );
+    expect(spent.failed?.retry).toBeUndefined();
     // A cause the build does not know is a failure of AI.
     const unknown = afterWriting(STANDING, REFRESH, answer({ outcome: { cause: 999 as Cause } }));
     expect(unknown.failed?.outcome?.cause).toBe(Cause.AI_FAILURE);

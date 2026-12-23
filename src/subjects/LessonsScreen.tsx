@@ -30,6 +30,7 @@ import { boxOf } from "../lesson/interactive/walk.ts";
 import { type LessonOpen, useLessons } from "../lesson/LessonContext.tsx";
 import { passedOf } from "../lesson/passed.ts";
 import { usePackages } from "../packages/PackagesContext.tsx";
+import { stepsOf } from "./lessonTile.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { cardOf } from "./modules.ts";
 
@@ -47,12 +48,6 @@ export function groupsOf(lessons: readonly ModuleLesson[]): ModuleLesson[][] {
     else groups.push([lesson]);
   }
   return groups;
-}
-
-/** The step of an open run to go on with, from 1: after the last task segment of it that ended. */
-function stepOf(lesson: ModuleLesson): number {
-  const last = Math.max(0, ...lesson.endedSegments);
-  return Math.max(1, Math.min(last + 1, lesson.segments));
 }
 
 /** `#/lessons/<module>`: the module's lessons; `#/lessons` alone goes Home in place of itself. */
@@ -276,22 +271,22 @@ function LessonRow({
 }) {
   const { words } = useLanguage();
   const state = rowStateOf(lesson);
-  const step = stepOf(lesson);
+  const { step, steps } = stepsOf(lesson);
   const sub =
     state === "passed"
       ? lesson.state === LessonState.OPEN
-        ? words.text("lessons.repeat-step", { step, count: lesson.segments })
-        : words.text("lessons.passed", { count: lesson.segments })
+        ? words.text("lessons.repeat-step", { step, count: steps })
+        : words.text("lessons.passed", { count: steps })
       : state === "begun"
-        ? words.text("lessons.step", { step, count: lesson.segments })
-        : words.text("lessons.steps", { count: lesson.segments });
+        ? words.text("lessons.step", { step, count: steps })
+        : words.text("lessons.steps", { count: steps });
   return (
     <button type="button" className="nt-lessons-row" onClick={onOpen}>
       <span className="nt-lessons-sign" data-state={state} aria-hidden="true">
         {state === "passed" ? (
           <Icon value="ticked" />
         ) : state === "begun" ? (
-          <Ring share={step / Math.max(1, lesson.segments)} />
+          <Ring share={step / Math.max(1, steps)} />
         ) : (
           <Icon value="lesson" />
         )}

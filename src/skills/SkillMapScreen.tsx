@@ -6,7 +6,8 @@
 // among the module's tasks, as Solve on its card on Home, going to what the engine gives; the skill
 // holds until the learner gives the choice back to the tutor on the card. The press is taken at
 // once by the cover of a task's opening, its window after 0.3 s, held till the task's sheet and
-// gone where nothing comes or the choice fails. Choosing closes the attempt open outside a lesson
+// gone where nothing comes or the choice fails; each Connect is taken so too, till api answers it.
+// Choosing closes the attempt open outside a lesson
 // for good. Beside an anchor skill whose holding is unknown, the
 // modules of the catalog that teach it are offered with Connect, `ConnectModule`, above the map, as
 // the element shows no `teaching_modules`; once one is connected, the map's state is read again in
@@ -78,13 +79,15 @@ export interface MapScreenProps {
   readonly title: string;
   /** The profile, whose modules connected the module beside the heading opens. */
   readonly profileId?: string;
-  /** The module of the map, at the heading; none while its manifest has not come. */
-  readonly module?: {
-    readonly moduleId: string;
-    readonly title: string;
-    readonly language: string;
-    readonly icon?: open.Icon | undefined;
-  };
+  /** The module of the map, at the heading; a shape while its manifest is on its way, else none. */
+  readonly module?:
+    | "loading"
+    | {
+        readonly moduleId: string;
+        readonly title: string;
+        readonly language: string;
+        readonly icon?: open.Icon | undefined;
+      };
   readonly children?: ReactNode;
 }
 
@@ -97,7 +100,7 @@ function ModulePicker({
   module,
 }: {
   readonly profileId: string;
-  readonly module: NonNullable<MapScreenProps["module"]>;
+  readonly module: Exclude<NonNullable<MapScreenProps["module"]>, "loading">;
 }) {
   const { language, words } = useLanguage();
   const title = words.text("skillmap.modules");
@@ -224,7 +227,14 @@ export function MapScreen({ title, module, profileId, children }: MapScreenProps
       }
       {...(module === undefined || profileId === undefined
         ? {}
-        : { beside: <ModulePicker profileId={profileId} module={module} /> })}
+        : {
+            beside:
+              module === "loading" ? (
+                <Sk width="11rem" height={44} radius={22} />
+              ) : (
+                <ModulePicker profileId={profileId} module={module} />
+              ),
+          })}
     >
       <section className="nt-map-frame" aria-label={title}>
         {children}
@@ -263,6 +273,7 @@ function Offered({
     [views, profileId, moduleIds],
   );
   const cards = useRequest(read);
+  const opening = useTaskOpening();
   const [connected, setConnected] = useState<ReadonlySet<string>>(new Set());
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
@@ -278,6 +289,7 @@ function Offered({
     (moduleId: string) => {
       setPending(true);
       setFailure(undefined);
+      const wait = opening.begin(SKILL_MAP.screen, { words: "subjects.connecting" });
       api.module
         .connectModule({ profileId, moduleId })
         .then(
@@ -288,9 +300,12 @@ function Offered({
           },
           (reason: unknown) => setFailure(parseFailure(reason)),
         )
-        .finally(() => setPending(false));
+        .finally(() => {
+          setPending(false);
+          opening.end(wait);
+        });
     },
-    [api, profileId, onConnected],
+    [api, profileId, onConnected, opening],
   );
   let shown = <ModuleCardsLoading />;
   if (cards.status === "failed") {
@@ -429,6 +444,8 @@ function MapOfModule({
   const { choose, act } = useEngine(profileId, device);
   const opening = useTaskOpening();
   const [read, setRead] = useState<Read>({ status: "loading" });
+  // The manifest of the module shown last: its name stays at the heading while the map is read again.
+  const [named, setNamed] = useState<ModuleMap["manifest"]>(undefined);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -447,6 +464,7 @@ function MapOfModule({
       (map) => {
         if (!current) return;
         setRead({ status: "done", map, offered: offeredModules(map.skillMap) });
+        setNamed(map.manifest);
         addExamples(map, map.skillMap.packageDigest);
       },
       (reason: unknown) => {
@@ -459,6 +477,7 @@ function MapOfModule({
           if (off === undefined) failed();
           else if (current) {
             setRead({ status: "off", off });
+            setNamed(off.map.manifest);
             addExamples(off.map, off.digest);
           }
         }, failed);
@@ -533,23 +552,29 @@ function MapOfModule({
     (id: string) => {
       setPending(true);
       setFailure(undefined);
+      const wait = opening.begin(SKILL_MAP.screen, { words: "subjects.connecting" });
       api.module
         .connectModule({ profileId, moduleId: id })
         .then(retry, (reason: unknown) => setFailure(parseFailure(reason)))
-        .finally(() => setPending(false));
+        .finally(() => {
+          setPending(false);
+          opening.end(wait);
+        });
     },
-    [api, profileId, retry],
+    [api, profileId, retry, opening],
   );
 
   const map = read.status === "done" ? read.map : read.status === "off" ? read.off.map : undefined;
   const outcome = nothing === undefined ? undefined : outcomeOf(nothing.outcome);
-  const manifest = map?.manifest;
+  const manifest = map === undefined ? named : map.manifest;
   return (
     <MapScreen
       title={mapTitle(map, words)}
       profileId={profileId}
       {...(manifest === undefined
-        ? {}
+        ? read.status === "loading"
+          ? { module: "loading" as const }
+          : {}
         : {
             module: {
               moduleId,

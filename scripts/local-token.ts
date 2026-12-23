@@ -10,6 +10,14 @@ import { LOCAL_TOKEN_PATH } from "../src/signin/token-path.ts";
 /** Where api's `just dev-app` writes the token. */
 export const TOKEN_FILE = "/home/vscode/.novatrail-token/custom-token";
 
+/** The port of the development server unless NOVATRAIL_PORT names another. */
+export const LOCAL_PORT = 5173;
+
+/** The file of the token: TOKEN_FILE unless NOVATRAIL_TOKEN_FILE names another api's. */
+export function tokenFile(): string {
+  return process.env.NOVATRAIL_TOKEN_FILE || TOKEN_FILE;
+}
+
 /** The plugin of the route; the file is TOKEN_FILE unless given. */
 export function localToken(file = TOKEN_FILE): Plugin {
   return {

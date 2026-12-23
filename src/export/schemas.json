@@ -1,0 +1,991 @@
+{
+  "account.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/account.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "account_id": { "$ref": "common.schema.json#/$defs/id" },
+      "adult_stated_at": { "$ref": "common.schema.json#/$defs/time" },
+      "tariff": { "type": "string", "maxLength": 10000 },
+      "utc_offset_minutes": { "type": "integer" },
+      "day_ends_at": { "$ref": "common.schema.json#/$defs/time" },
+      "last_request_on": { "$ref": "common.schema.json#/$defs/day" },
+      "deactivation": {
+        "$ref": "common.schema.json#/$defs/deactivation",
+        "unevaluatedProperties": false
+      },
+      "profile_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/file_id" } },
+      "consents": {
+        "type": "array",
+        "items": { "$ref": "common.schema.json#/$defs/consent", "unevaluatedProperties": false }
+      },
+      "quota_counters": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/quota_counter",
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    "required": [
+      "format",
+      "account_id",
+      "adult_stated_at",
+      "tariff",
+      "last_request_on",
+      "profile_ids",
+      "consents",
+      "quota_counters"
+    ],
+    "unevaluatedProperties": false
+  },
+  "common.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/common.schema.json",
+    "$defs": {
+      "work_submission": {
+        "type": "object",
+        "properties": { "context": {}, "history_length": { "type": "integer", "minimum": 0 } },
+        "required": ["context", "history_length"]
+      },
+      "work_kind": { "enum": ["handwriting", "drawing"] },
+      "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "file_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "image": {
+        "type": "object",
+        "properties": {
+          "media_type": { "enum": ["image/jpeg", "image/png"] },
+          "data": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 5592408,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+          }
+        },
+        "required": ["media_type", "data"]
+      },
+      "thousandths_box": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "time": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?Z$"
+      },
+      "day": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
+      "age_category": { "enum": ["under_13", "from_13_to_consent", "from_consent_to_18", "adult"] },
+      "consent": {
+        "type": "object",
+        "properties": {
+          "consent_id": { "$ref": "#/$defs/id" },
+          "giver": { "enum": ["owner", "parent", "learner"] },
+          "state": { "enum": ["waiting", "confirmed"] },
+          "age_category": { "$ref": "#/$defs/age_category" },
+          "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
+          "method": { "type": "string", "maxLength": 10000 },
+          "requested_at": { "$ref": "#/$defs/time" },
+          "confirmed_at": { "$ref": "#/$defs/time" },
+          "texts": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/text_ref", "unevaluatedProperties": false }
+          }
+        },
+        "required": [
+          "consent_id",
+          "giver",
+          "state",
+          "age_category",
+          "country",
+          "requested_at",
+          "texts"
+        ]
+      },
+      "deactivation": {
+        "type": "object",
+        "properties": {
+          "deactivated_at": { "$ref": "#/$defs/time" },
+          "deletion_due": { "$ref": "#/$defs/time" }
+        },
+        "required": ["deactivated_at", "deletion_due"]
+      },
+      "quota_counter": {
+        "type": "object",
+        "properties": {
+          "day_start": { "$ref": "#/$defs/time" },
+          "spent_micro_usd": { "type": "integer" },
+          "reserved_micro_usd": { "type": "integer" }
+        },
+        "required": ["day_start", "spent_micro_usd", "reserved_micro_usd"]
+      },
+      "text_ref": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+          "version": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["id", "version"]
+      },
+      "consent_answer": {
+        "type": "object",
+        "properties": {
+          "giver": { "enum": ["parent", "learner"] },
+          "consented": { "type": "boolean" },
+          "answered_at": { "$ref": "#/$defs/time" },
+          "texts": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/text_ref", "unevaluatedProperties": false },
+            "maxItems": 1
+          }
+        },
+        "required": ["giver", "consented", "answered_at", "texts"]
+      }
+    }
+  },
+  "device.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/device.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "attempts": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/device_attempt", "unevaluatedProperties": false }
+      },
+      "lessons": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/device_lesson", "unevaluatedProperties": false }
+      },
+      "course_grades": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/device_course_grade", "unevaluatedProperties": false }
+      }
+    },
+    "required": ["format", "profile_id", "attempts", "lessons"],
+    "unevaluatedProperties": false,
+    "$defs": {
+      "device_attempt": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "history": {},
+          "submissions": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/work_submission",
+              "unevaluatedProperties": false
+            }
+          },
+          "widget": { "$ref": "#/$defs/device_widget", "unevaluatedProperties": false }
+        },
+        "required": ["attempt_id", "history", "submissions"]
+      },
+      "device_widget": {
+        "type": "object",
+        "properties": {
+          "seed": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$", "maxLength": 20 },
+          "version": { "type": "integer", "minimum": 0 },
+          "state": {}
+        },
+        "required": ["seed", "version", "state"]
+      },
+      "device_course_grade": {
+        "type": "object",
+        "properties": {
+          "course": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "grade": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["course", "grade"]
+      },
+      "device_lesson_demo_state": {
+        "type": "object",
+        "properties": { "segment": { "type": "integer" }, "demo_state": {} },
+        "required": ["segment", "demo_state"]
+      },
+      "device_lesson": {
+        "type": "object",
+        "properties": {
+          "lesson": { "type": "string", "maxLength": 10000 },
+          "package_digest": { "type": "string", "maxLength": 10000 },
+          "lesson_run_id": { "$ref": "common.schema.json#/$defs/id" },
+          "place": { "type": "integer" },
+          "stop": { "type": "integer", "minimum": 0 },
+          "demo_states": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/device_lesson_demo_state", "unevaluatedProperties": false }
+          }
+        },
+        "required": ["lesson", "package_digest", "lesson_run_id", "place", "demo_states"]
+      }
+    }
+  },
+  "manifest.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/manifest.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "scope": { "enum": ["profile", "account"] },
+      "built_at": { "$ref": "common.schema.json#/$defs/time" },
+      "app_version": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "api_format": { "const": "14" }
+    },
+    "required": ["format", "scope", "built_at", "app_version", "api_format"],
+    "unevaluatedProperties": false
+  },
+  "paper.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/paper.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "page_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "taken_at": { "$ref": "common.schema.json#/$defs/time" },
+      "photo": { "$ref": "common.schema.json#/$defs/image", "unevaluatedProperties": false },
+      "frames": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/task_frame", "unevaluatedProperties": false }
+      },
+      "tasks": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/task", "unevaluatedProperties": false }
+      }
+    },
+    "required": ["format", "profile_id", "page_id", "taken_at", "photo", "frames", "tasks"],
+    "unevaluatedProperties": false,
+    "$defs": {
+      "task_frame": {
+        "type": "object",
+        "properties": {
+          "box": { "$ref": "common.schema.json#/$defs/thousandths_box" },
+          "instruction": { "$ref": "common.schema.json#/$defs/thousandths_box" },
+          "by": { "enum": ["ai", "learner"] }
+        },
+        "required": ["box", "by"]
+      },
+      "task": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "frame": { "type": "integer", "minimum": 1 },
+          "statement": {
+            "$ref": "common.schema.json#/$defs/image",
+            "unevaluatedProperties": false
+          },
+          "instruction": {
+            "$ref": "common.schema.json#/$defs/image",
+            "unevaluatedProperties": false
+          },
+          "history": {},
+          "tracing": {},
+          "submissions": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/work_submission",
+              "unevaluatedProperties": false
+            }
+          },
+          "over": { "type": "boolean" },
+          "solved": { "type": "boolean" }
+        },
+        "required": ["attempt_id", "frame", "statement", "history", "tracing", "submissions"]
+      }
+    }
+  },
+  "profile.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/profile.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "owner": { "type": "boolean" },
+      "pseudonym": { "type": "string", "maxLength": 10000 },
+      "avatar": { "type": "string", "maxLength": 10000 },
+      "age_category": { "$ref": "common.schema.json#/$defs/age_category" },
+      "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
+      "age_stated_on": { "$ref": "common.schema.json#/$defs/day" },
+      "consent_age": { "type": "integer", "minimum": 13, "maximum": 18 },
+      "presentation_style": {
+        "$ref": "#/$defs/profile_presentation_style",
+        "unevaluatedProperties": false
+      },
+      "hint_mode": { "enum": ["questions_only", "show_where"] },
+      "answer_by_tap": { "type": "boolean" },
+      "interface_language": { "type": "string", "maxLength": 10000 },
+      "grade": { "type": "integer" },
+      "goal": { "$ref": "#/$defs/goal", "unevaluatedProperties": false },
+      "goal_ends": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/goal_end", "unevaluatedProperties": false }
+      },
+      "active_on": { "$ref": "common.schema.json#/$defs/day" },
+      "deactivation": {
+        "$ref": "common.schema.json#/$defs/deactivation",
+        "unevaluatedProperties": false
+      },
+      "consent": { "$ref": "common.schema.json#/$defs/consent", "unevaluatedProperties": false },
+      "consent_answers": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/consent_answer",
+          "unevaluatedProperties": false
+        },
+        "minItems": 1
+      },
+      "connected_modules": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/connected_module", "unevaluatedProperties": false }
+      },
+      "lesson_runs": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/lesson_run", "unevaluatedProperties": false }
+      },
+      "attempts": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/attempt", "unevaluatedProperties": false }
+      },
+      "paper_attempts": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/paper_attempt", "unevaluatedProperties": false }
+      },
+      "sheet_attempts": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/sheet_attempt", "unevaluatedProperties": false }
+      },
+      "choices": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/choice", "unevaluatedProperties": false }
+      },
+      "evidence": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/evidence_entry", "unevaluatedProperties": false }
+      },
+      "state": { "$ref": "#/$defs/state_entry", "unevaluatedProperties": false },
+      "works": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/work_info", "unevaluatedProperties": false }
+      },
+      "storage_consents": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/storage_consent", "unevaluatedProperties": false }
+      },
+      "portrait_letter": { "$ref": "#/$defs/portrait_letter", "unevaluatedProperties": false },
+      "problem_reports": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/problem_report", "unevaluatedProperties": false }
+      },
+      "quota_counters": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/quota_counter",
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    "required": [
+      "format",
+      "profile_id",
+      "owner",
+      "pseudonym",
+      "avatar",
+      "age_category",
+      "country",
+      "presentation_style",
+      "hint_mode",
+      "answer_by_tap",
+      "active_on",
+      "consent",
+      "goal_ends",
+      "connected_modules",
+      "lesson_runs",
+      "attempts",
+      "paper_attempts",
+      "sheet_attempts",
+      "choices",
+      "evidence",
+      "state",
+      "works",
+      "storage_consents",
+      "problem_reports",
+      "quota_counters"
+    ],
+    "unevaluatedProperties": false,
+    "$defs": {
+      "goal": {
+        "type": "object",
+        "properties": {
+          "area": { "type": "string", "maxLength": 10000 },
+          "set_at": { "$ref": "common.schema.json#/$defs/time" },
+          "until": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": ["area", "set_at", "until"]
+      },
+      "goal_item": {
+        "type": "object",
+        "properties": {
+          "area": { "type": "string", "maxLength": 10000 },
+          "skill": { "type": "string", "maxLength": 10000 }
+        },
+        "oneOf": [{ "required": ["area"] }, { "required": ["skill"] }]
+      },
+      "goal_end": {
+        "type": "object",
+        "properties": {
+          "area": { "type": "string", "maxLength": 10000 },
+          "reason": { "enum": ["reached", "month_over", "removed", "nothing_left"] },
+          "ended_at": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": ["area", "reason", "ended_at"]
+      },
+      "portrait_letter": {
+        "type": "object",
+        "properties": {
+          "paragraphs": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "$ref": "#/$defs/letter_paragraph", "unevaluatedProperties": false }
+          },
+          "books": {
+            "type": "array",
+            "maxItems": 3,
+            "items": { "$ref": "#/$defs/letter_book", "unevaluatedProperties": false }
+          },
+          "hard_skill": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "written_at": { "$ref": "common.schema.json#/$defs/time" },
+          "task_count": { "type": "integer", "minimum": 0 },
+          "language": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["paragraphs", "books", "written_at", "task_count", "language"]
+      },
+      "letter_paragraph": {
+        "type": "object",
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/letter_piece", "unevaluatedProperties": false }
+          }
+        },
+        "required": ["pieces"]
+      },
+      "letter_piece": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "skill": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "area": { "type": "string", "minLength": 1, "maxLength": 10000 }
+        },
+        "required": ["text"],
+        "not": { "required": ["skill", "area"] }
+      },
+      "letter_book": {
+        "type": "object",
+        "properties": {
+          "module_id": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "author": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "why": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["module_id", "title", "author", "why"]
+      },
+      "connected_module": {
+        "type": "object",
+        "properties": {
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "connected_at": { "$ref": "common.schema.json#/$defs/time" },
+          "task_skill": { "type": "string", "maxLength": 10000 }
+        },
+        "required": ["module_id", "connected_at"]
+      },
+      "lesson_run": {
+        "type": "object",
+        "properties": {
+          "lesson_run_id": { "$ref": "common.schema.json#/$defs/id" },
+          "lesson": { "type": "string", "maxLength": 10000 },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "module_version": { "type": "string", "maxLength": 10000 },
+          "package_digest": { "type": "string", "maxLength": 10000 },
+          "choice_id": { "$ref": "common.schema.json#/$defs/id" },
+          "begun_at": { "$ref": "common.schema.json#/$defs/time" },
+          "last_action_at": { "$ref": "common.schema.json#/$defs/time" },
+          "end_reason": { "enum": ["passed", "unchecked", "not_suitable", "abandoned"] },
+          "ended_at": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": [
+          "lesson_run_id",
+          "lesson",
+          "module_id",
+          "module_version",
+          "package_digest",
+          "choice_id",
+          "begun_at",
+          "last_action_at"
+        ]
+      },
+      "attempt_segment": {
+        "type": "object",
+        "properties": {
+          "lesson_run_id": { "$ref": "common.schema.json#/$defs/id" },
+          "segment": { "type": "integer" }
+        },
+        "required": ["lesson_run_id", "segment"]
+      },
+      "attempt_item": {
+        "type": "object",
+        "properties": {
+          "place": { "type": "integer" },
+          "submitted": { "type": "boolean" },
+          "unverdicted_reasons": {
+            "type": "array",
+            "items": { "enum": ["unreadable_blank", "unreadable_other", "unchecked"] }
+          },
+          "first_verdict": { "enum": ["correct", "not_yet", "unreadable", "unchecked"] },
+          "wrong_answers_before_first_verdict": { "type": "integer" },
+          "final_verdict": { "enum": ["correct", "not_yet", "unreadable", "unchecked"] },
+          "wrong_answers_before_first_correct": { "type": "integer" }
+        },
+        "required": [
+          "place",
+          "submitted",
+          "unverdicted_reasons",
+          "first_verdict",
+          "wrong_answers_before_first_verdict",
+          "final_verdict",
+          "wrong_answers_before_first_correct"
+        ]
+      },
+      "attempt": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "package_digest": { "type": "string", "maxLength": 10000 },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "module_version": { "type": "string", "maxLength": 10000 },
+          "module_format_version": { "type": "string", "maxLength": 10000 },
+          "module_kit_version": { "type": "string", "maxLength": 10000 },
+          "task": { "type": "string", "maxLength": 10000 },
+          "instance": { "type": "integer" },
+          "choice_id": { "$ref": "common.schema.json#/$defs/id" },
+          "segment": { "$ref": "#/$defs/attempt_segment", "unevaluatedProperties": false },
+          "previous_attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "begun_at": { "$ref": "common.schema.json#/$defs/time" },
+          "last_action_at": { "$ref": "common.schema.json#/$defs/time" },
+          "close_reason": {
+            "enum": [
+              "correct",
+              "solution_shown",
+              "left",
+              "abandoned",
+              "unchecked",
+              "not_suitable",
+              "done",
+              "answers_used_up"
+            ]
+          },
+          "closed_at": { "$ref": "common.schema.json#/$defs/time" },
+          "wrong_answers": { "type": "integer" },
+          "rungs_raised": { "type": "integer", "minimum": 0 },
+          "grown_up_at": { "$ref": "common.schema.json#/$defs/time" },
+          "requested_technique_ids": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 10000 }
+          },
+          "requested_leading_question": { "type": "string", "maxLength": 10000 },
+          "traps": { "type": "array", "items": { "type": "string", "maxLength": 10000 } },
+          "rungs": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/rung", "unevaluatedProperties": false }
+          },
+          "correct_answer_words_given": { "type": "boolean" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/attempt_item", "unevaluatedProperties": false }
+          },
+          "submissions": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/submission", "unevaluatedProperties": false }
+          }
+        },
+        "required": [
+          "attempt_id",
+          "package_digest",
+          "module_id",
+          "module_version",
+          "module_format_version",
+          "module_kit_version",
+          "task",
+          "begun_at",
+          "last_action_at",
+          "wrong_answers",
+          "rungs_raised",
+          "requested_technique_ids",
+          "traps",
+          "rungs",
+          "correct_answer_words_given",
+          "submissions"
+        ]
+      },
+      "sheet_attempt": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "task": { "type": "string", "maxLength": 10000 },
+          "begun_at": { "$ref": "common.schema.json#/$defs/time" },
+          "close_reason": { "enum": ["correct", "left", "abandoned", "unchecked"] },
+          "closed_at": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": ["attempt_id", "module_id", "task", "begun_at"]
+      },
+      "paper_attempt": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "begun_at": { "$ref": "common.schema.json#/$defs/time" },
+          "last_action_at": { "$ref": "common.schema.json#/$defs/time" },
+          "wrong_answers": { "type": "integer" },
+          "rungs_raised": { "type": "integer", "minimum": 0 },
+          "rungs": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/rung", "unevaluatedProperties": false }
+          },
+          "correct_answer_words_given": { "type": "boolean" },
+          "submissions": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/submission", "unevaluatedProperties": false }
+          }
+        },
+        "required": [
+          "attempt_id",
+          "begun_at",
+          "last_action_at",
+          "wrong_answers",
+          "rungs_raised",
+          "rungs",
+          "correct_answer_words_given",
+          "submissions"
+        ]
+      },
+      "submission_item_answer_slot": {
+        "type": "object",
+        "properties": {
+          "answer_slot": {},
+          "verdict": {
+            "enum": ["correct", "not_yet", "unreadable", "unchecked", "so_far_correct"]
+          },
+          "reason": {
+            "enum": [
+              "blank",
+              "notation",
+              "illegible",
+              "ambiguous",
+              "no_final_answer",
+              "several_final_answers"
+            ]
+          },
+          "value": { "type": "string", "maxLength": 10000 }
+        },
+        "required": ["answer_slot", "verdict"]
+      },
+      "submission_item": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "enum": ["correct", "not_yet", "unreadable", "unchecked", "so_far_correct"]
+          },
+          "answer_slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/submission_item_answer_slot",
+              "unevaluatedProperties": false
+            }
+          }
+        },
+        "required": ["verdict", "answer_slots"]
+      },
+      "submission_tapped_choice": {
+        "type": "object",
+        "properties": { "answer_slot": {}, "value": { "type": "string", "maxLength": 10000 } },
+        "required": ["answer_slot", "value"]
+      },
+      "submission_outcome": {
+        "type": "object",
+        "properties": { "cause": { "type": "string", "maxLength": 10000 } },
+        "required": ["cause"]
+      },
+      "submission": {
+        "type": "object",
+        "properties": {
+          "number": { "type": "integer" },
+          "submitted_at": { "$ref": "common.schema.json#/$defs/time" },
+          "text_language": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/submission_item", "unevaluatedProperties": false }
+          },
+          "observation": {},
+          "tapped_choices": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/submission_tapped_choice", "unevaluatedProperties": false }
+          },
+          "wrong_answers": { "type": "integer" },
+          "outcome": { "$ref": "#/$defs/submission_outcome", "unevaluatedProperties": false }
+        },
+        "required": ["number", "submitted_at", "items", "tapped_choices", "wrong_answers"]
+      },
+      "rung": {
+        "type": "object",
+        "properties": {
+          "rung": { "type": "integer" },
+          "source": { "enum": ["model", "fallback"] },
+          "words": { "type": "string", "maxLength": 10000 },
+          "explained_differently": { "type": "boolean" },
+          "explained_differently_source": { "enum": ["model", "fallback"] }
+        },
+        "required": ["rung", "source", "explained_differently"]
+      },
+      "choice_package_digest": {
+        "type": "object",
+        "properties": {
+          "package_digest": { "type": "string", "maxLength": 10000 },
+          "engine_module": { "type": "boolean" }
+        },
+        "required": ["package_digest", "engine_module"]
+      },
+      "choice": {
+        "type": "object",
+        "properties": {
+          "choice_id": { "$ref": "common.schema.json#/$defs/id" },
+          "kind": { "enum": ["task", "lesson"] },
+          "chosen_at": { "$ref": "common.schema.json#/$defs/time" },
+          "task": { "type": "string", "maxLength": 10000 },
+          "lesson": { "type": "string", "maxLength": 10000 },
+          "reason_code": {
+            "enum": [
+              "consolidation",
+              "new_skill",
+              "queue",
+              "repetition",
+              "probe",
+              "skill_chosen",
+              "author_order",
+              "open_run",
+              "rotation",
+              "lesson_chosen",
+              "to_goal"
+            ]
+          },
+          "goal_item": { "$ref": "#/$defs/goal_item", "unevaluatedProperties": false },
+          "engine_version": { "type": "string", "maxLength": 10000 },
+          "learner_model_version": { "type": "string", "maxLength": 10000 },
+          "package_digests": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/choice_package_digest", "unevaluatedProperties": false }
+          },
+          "modules_release": { "type": "string", "maxLength": 10000 },
+          "last_evidence_seq": { "type": "integer" },
+          "grade": { "type": "integer" },
+          "pool_without_ai": { "type": "boolean" },
+          "skill": { "type": "string", "maxLength": 10000 },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "age_category": { "$ref": "common.schema.json#/$defs/age_category" },
+          "seed": { "type": "string", "maxLength": 10000 }
+        },
+        "required": [
+          "choice_id",
+          "kind",
+          "chosen_at",
+          "reason_code",
+          "engine_version",
+          "learner_model_version",
+          "package_digests",
+          "modules_release",
+          "last_evidence_seq",
+          "pool_without_ai",
+          "age_category"
+        ],
+        "if": {
+          "properties": { "reason_code": { "const": "to_goal" } },
+          "required": ["reason_code"]
+        },
+        "then": {
+          "required": ["goal_item"],
+          "not": { "anyOf": [{ "required": ["module_id"] }, { "required": ["skill"] }] }
+        },
+        "else": { "not": { "required": ["goal_item"] } }
+      },
+      "evidence_entry": {
+        "type": "object",
+        "properties": {
+          "seq": { "type": "integer" },
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "correction_id": { "$ref": "common.schema.json#/$defs/id" },
+          "goal_set_id": { "$ref": "common.schema.json#/$defs/id" },
+          "package_digest": { "type": "string", "maxLength": 10000 },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "recorded_at": { "$ref": "common.schema.json#/$defs/time" },
+          "evidence": {}
+        },
+        "required": ["seq", "recorded_at", "evidence"],
+        "oneOf": [
+          { "required": ["attempt_id"] },
+          { "required": ["correction_id"] },
+          { "required": ["goal_set_id"] }
+        ],
+        "if": { "required": ["goal_set_id"] },
+        "then": {
+          "not": { "anyOf": [{ "required": ["package_digest"] }, { "required": ["module_id"] }] }
+        },
+        "else": { "required": ["package_digest", "module_id"] }
+      },
+      "state_entry_module": {
+        "type": "object",
+        "properties": {
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "module_version": { "type": "string", "maxLength": 10000 }
+        },
+        "required": ["module_id"]
+      },
+      "state_entry": {
+        "type": "object",
+        "properties": {
+          "state": {},
+          "learner_model_version": { "type": "string", "maxLength": 10000 },
+          "modules_release": { "type": "string", "maxLength": 10000 },
+          "format_window": { "type": "string", "maxLength": 10000 },
+          "last_seq": { "type": "integer" },
+          "modules": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/state_entry_module", "unevaluatedProperties": false }
+          }
+        },
+        "required": [
+          "state",
+          "learner_model_version",
+          "modules_release",
+          "format_window",
+          "last_seq",
+          "modules"
+        ]
+      },
+      "work_info": {
+        "type": "object",
+        "properties": {
+          "attempt_id": { "$ref": "common.schema.json#/$defs/file_id" },
+          "kind": { "$ref": "common.schema.json#/$defs/work_kind" },
+          "stored_at": { "$ref": "common.schema.json#/$defs/time" },
+          "size_bytes": { "type": "integer", "minimum": 0, "maximum": 4194304 }
+        },
+        "required": ["attempt_id", "kind", "stored_at", "size_bytes"]
+      },
+      "profile_presentation_style_voicing": {
+        "type": "object",
+        "properties": { "enabled": { "type": "boolean" }, "speed": { "enum": ["normal", "slow"] } },
+        "required": ["enabled", "speed"]
+      },
+      "profile_presentation_style": {
+        "type": "object",
+        "properties": {
+          "voicing": {
+            "$ref": "#/$defs/profile_presentation_style_voicing",
+            "unevaluatedProperties": false
+          }
+        },
+        "required": ["voicing"]
+      },
+      "storage_consent": {
+        "type": "object",
+        "properties": {
+          "giver": { "enum": ["owner", "parent", "learner"] },
+          "given_at": { "$ref": "common.schema.json#/$defs/time" },
+          "withdrawn_at": { "$ref": "common.schema.json#/$defs/time" },
+          "texts": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/text_ref",
+              "unevaluatedProperties": false
+            }
+          }
+        },
+        "required": ["giver", "given_at", "texts"]
+      },
+      "problem_report": {
+        "type": "object",
+        "properties": {
+          "report_id": { "$ref": "common.schema.json#/$defs/id" },
+          "attempt_id": { "$ref": "common.schema.json#/$defs/id" },
+          "reply": {
+            "enum": [
+              "rung",
+              "explained_differently",
+              "correct_answer",
+              "opening",
+              "answer",
+              "check",
+              "portrait_letter"
+            ]
+          },
+          "rung": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "words": { "type": "string", "minLength": 1, "maxLength": 8000 },
+          "kind": { "enum": ["wrong", "unclear", "not_for_age", "harmful", "personal", "other"] },
+          "text": { "type": "string", "maxLength": 1000 },
+          "reported_at": { "$ref": "common.schema.json#/$defs/time" },
+          "review_by": { "$ref": "common.schema.json#/$defs/time" },
+          "reviewed_at": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": ["report_id", "reply", "words", "kind", "text", "reported_at", "review_by"],
+        "if": { "properties": { "reply": { "const": "portrait_letter" } }, "required": ["reply"] },
+        "then": { "not": { "anyOf": [{ "required": ["attempt_id"] }, { "required": ["rung"] }] } },
+        "else": { "required": ["attempt_id"], "properties": { "words": { "maxLength": 4000 } } }
+      }
+    }
+  },
+  "work.schema.json": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://altnovatrail.github.io/spec/export/14/work.schema.json",
+    "type": "object",
+    "properties": {
+      "format": { "const": 14 },
+      "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "attempt_id": { "$ref": "common.schema.json#/$defs/file_id" },
+      "kind": { "$ref": "common.schema.json#/$defs/work_kind" },
+      "stored_at": { "$ref": "common.schema.json#/$defs/time" },
+      "history": {},
+      "submissions": {
+        "type": "array",
+        "items": {
+          "$ref": "common.schema.json#/$defs/work_submission",
+          "unevaluatedProperties": false
+        }
+      },
+      "picture": {
+        "type": "string",
+        "minLength": 4,
+        "maxLength": 5592408,
+        "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+      }
+    },
+    "required": [
+      "format",
+      "profile_id",
+      "attempt_id",
+      "kind",
+      "stored_at",
+      "history",
+      "submissions",
+      "picture"
+    ],
+    "unevaluatedProperties": false
+  }
+}

@@ -3,14 +3,13 @@
 // `ru`, on texts of the same kinds written for the test.
 import { describe, expect, it } from "vitest";
 import { sentencesOf, spokenText } from "./spoken.ts";
-import { lineText } from "./texts.ts";
 
 describe("a module's text in English", () => {
   it.each([
-    // grade-3-math: the lines of times-tables-d3, as lineText writes a line with its box.
-    [lineText([{ text: "6 ×" }, {}, { text: "= 42" }]), "6 times box equals 42"],
-    [lineText([{}, { text: "× 8 = 32" }]), "box times 8 equals 32"],
-    [lineText([{ text: "7 × 8 =" }, {}]), "7 times 8 equals box"],
+    // grade-3-math: the lines of times-tables-d3, a box in the place of the missing number.
+    ["6 × □ = 42", "6 times box equals 42"],
+    ["□ × 8 = 32", "box times 8 equals 32"],
+    ["7 × 8 = □", "7 times 8 equals box"],
     // grade-3-math: a line whose answer is written by hand, and a division.
     ["10 ÷ 3 =", "10 divided by 3 equals"],
     ["10 ÷ 2 = 5, so 1/2 of 10 is 5.", "10 divided by 2 equals 5, so 1 half of 10 is 5."],
@@ -24,8 +23,8 @@ describe("a module's text in English", () => {
       "Write <, > or = between the two fractions.",
       "Write less-than sign, greater-than sign or equals sign between the two fractions.",
     ],
-    [lineText([{ text: "1/4" }, {}, { text: "3/4" }]), "1 quarter box 3 quarters"],
-    [lineText([{ text: "5/6" }, {}, { text: "2/6" }]), "5 sixths box 2 sixths"],
+    ["1/4 □ 3/4", "1 quarter box 3 quarters"],
+    ["5/6 □ 2/6", "5 sixths box 2 sixths"],
     // The olympiad maths: a minus typed as a hyphen, the true minus, brackets and an expression.
     [
       "1 + 2 + ... + 9 = 45 is taken away in all. 50 - 45 = 5.",
@@ -73,10 +72,10 @@ describe("a module's text in English", () => {
 
 describe("a text in Russian", () => {
   it.each([
-    [lineText([{ text: "6 ×" }, {}, { text: "= 42" }]), "6 умножить на окошко равно 42"],
+    ["6 × □ = 42", "6 умножить на окошко равно 42"],
     ["18 ÷ 2 =", "18 разделить на 2 равно"],
     ["50 - 45 = 5.", "50 минус 45 равно 5."],
-    [lineText([{ text: "1/4" }, {}, { text: "3/4" }]), "одна четвёртая окошко 3 четвёртых"],
+    ["1/4 □ 3/4", "одна четвёртая окошко 3 четвёртых"],
     ["2/5 и 21/100", "две пятых и 21 делённое на 100"],
     ["21/12 и 11/12", "21 двенадцатая и 11 двенадцатых"],
     [

@@ -17,6 +17,7 @@
 // of the top right (Shell.tsx). It is drawn as the mockup's `home`.
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
+import { AskOpen, closedLine, useClosed } from "../account/Closed.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
@@ -90,6 +91,7 @@ export function HomeScreen({
   const paperId = useId();
   const connectedId = useId();
   const picker = useRef<HTMLInputElement>(null);
+  const closed = useClosed("photos");
   const compare = useMemo(() => collator(language).compare, [language]);
   const profileGrade = useLearner()?.learner.grade;
   const groups =
@@ -111,8 +113,9 @@ export function HomeScreen({
       if (grade === undefined || shown === undefined) return [];
       const offered = all
         .filter((each) => !each.connected)
-        .map(({ grade, card }) => ({
+        .map(({ grade, moduleId, card }) => ({
           grade,
+          moduleId,
           ...(card?.icon === undefined ? {} : { icon: card.icon }),
         }));
       return [
@@ -138,7 +141,8 @@ export function HomeScreen({
         </p>
       )}
       <div className="nt-home-top">
-        {/* A new page each time: the camera, whose screen says to keep names out, or a file of the
+        {/* While the consent does not name photos of pages, the camera and the file are closed: the
+            line says who opens them, and the button leads there. A new page each time: the camera, whose screen says to keep names out, or a file of the
             device; and beside them the pages of the history. Where the row has no room, the
             buttons go under the words, "Open camera" as wide as the rest of the line. */}
         <section aria-labelledby={paperId} className="nt-paper">
@@ -147,7 +151,11 @@ export function HomeScreen({
           </span>
           <div className="nt-paper-words">
             <h2 id={paperId}>{words.text("subjects.paper")}</h2>
-            <p className="nt-paper-sub">{words.text("subjects.paper-sub")}</p>
+            <p className="nt-paper-sub">
+              {words.text(
+                closed === undefined ? "subjects.paper-sub" : closedLine(closed, "photos"),
+              )}
+            </p>
             {unreadable ? (
               <p role="alert" className="nt-error">
                 {words.text("paper.unreadable")}
@@ -155,18 +163,22 @@ export function HomeScreen({
             ) : null}
           </div>
           <div className="nt-paper-acts">
-            <button
-              type="button"
-              className="nt-icon-text"
-              onClick={() => {
-                paper?.clear();
-                navigate(PAPER);
-              }}
-            >
-              <Icon value="camera" />
-              {words.text("subjects.paper-open")}
-            </button>
-            {onFile === undefined ? null : (
+            {closed === undefined ? (
+              <button
+                type="button"
+                className="nt-icon-text"
+                onClick={() => {
+                  paper?.clear();
+                  navigate(PAPER);
+                }}
+              >
+                <Icon value="camera" />
+                {words.text("subjects.paper-open")}
+              </button>
+            ) : (
+              <AskOpen closed={closed} className="nt-icon-text" />
+            )}
+            {onFile === undefined || closed !== undefined ? null : (
               <>
                 <IconButton
                   value="from-file"
@@ -287,7 +299,7 @@ export function MySubjects({
   const modules = useModules(profileId, false, true);
   const connected = useLessonTiles(api, profileId, modules.connected, language);
   const [grades, onGrade] = useCourseGrades(profileId, device);
-  const { onSolve, noteOf, fail, clear } = useSolve(profileId, device);
+  const { onSolve, noteOf, fail, clear } = useSolve(profileId, device, modules.skillAsked);
   const [unreadable, setUnreadable] = useState(false);
 
   const setTaskSkill = modules.setTaskSkill;

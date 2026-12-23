@@ -7,6 +7,7 @@ import {
   AccountService,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type CreateChildProfileRequest,
   type GiveOwnConsentRequest,
   ProfileSchema,
@@ -27,6 +28,8 @@ import {
   childrenOf,
   confirmsParent,
   giveOwn,
+  keepsWorks,
+  learnerDecides,
   makeChild,
   markOffered,
   ownGiven,
@@ -464,5 +467,29 @@ describe("the age given again", () => {
     });
     const failed = await restateAge(of(Cause.STILL_GOING), "c1", MARKED, "k");
     expect(failed.kind).toBe("failed");
+  });
+});
+
+describe("the works kept on the server", () => {
+  const teen = (over: object = {}) =>
+    create(ProfileSchema, {
+      profileId: "c3",
+      ageCategory: "from_consent_to_18",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+      ...over,
+    });
+
+  it("are those of a consent that names them, whoever gave it, and none before the learner's own", () => {
+    expect(learnerDecides(teen())).toBe(true);
+    expect(learnerDecides(teen({ consent: { giver: ConsentGiver.PARENT } }))).toBe(false);
+    expect(keepsWorks(teen())).toBe(true);
+    expect(keepsWorks(teen({ consent: { giver: ConsentGiver.PARENT } }))).toBe(true);
+    // Another scope closed takes nothing from the works.
+    expect(keepsWorks(teen({ consent: { closed: [ConsentScope.PAGE_PHOTOS] } }))).toBe(true);
+    expect(keepsWorks(teen({ consent: { closed: [ConsentScope.STORED_WORKS] } }))).toBe(false);
+    expect(
+      keepsWorks(teen({ consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.OWN } })),
+    ).toBe(false);
+    expect(keepsWorks(teen({ consent: undefined }))).toBe(false);
   });
 });

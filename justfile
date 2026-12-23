@@ -15,7 +15,7 @@ bin := "node_modules/.bin"
 
 # The tag of the spec submodule, whose release the file in parts/ comes from: it moves with the
 # submodule, by the task that moves to a new tag.
-spec_tag := "v0.36.0"
+spec_tag := "v0.37.0"
 
 # Run the five checks CI runs, before a pull request.
 ci: ci-lint ci-test ci-engines ci-vuln ci-licenses
@@ -37,7 +37,7 @@ ci-lint: _install
 # folder of its own: the same bytes, in the layout infra's rollout reads.
 ci-test: build
     {{ bin }}/vitest run --coverage --project node --project '*(chromium)'
-    again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
+    again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; VITE_APP_VERSION= {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
 
 # The screens in WebKit and Firefox, without the coverage: Vitest's v8 coverage works in Chromium
 # alone. typescript.yml runs this as the check "TypeScript / engines", beside ci-test, so that the
@@ -54,12 +54,16 @@ ci-vuln:
 # and the signatures of the packages of @altnovatrail in it; and a
 # NOTICE that names every package the build ships, with their own NOTICE files, read from
 # node_modules; and the file of spec's release the build and the tests take the part deployment/
-# from, which the code reads instead of spec/.
+# from, which the code reads instead of spec/; the files of widgets' release the comparison with the
+# mockup draws a lesson's widget from; and what the export is read by, against spec's part
+# export/, which this job's submodule holds.
 ci-licenses: _install
     {{ quote(just_executable()) }} -f spec/justfile licenses-check-repo package-lock.json licenses.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify-npm package-lock.json
     {{ quote(just_executable()) }} -f spec/justfile release-verify spec {{ spec_tag }} parts/deployment-2.tar.gz
+    for file in html bundle.json handles.json; do {{ quote(just_executable()) }} -f spec/justfile release-verify widgets v0.6.4 "parts/widgets/cards.$file" || exit 1; done
     node scripts/notice.ts
+    node scripts/export-part.ts --check
 
 # The pin of a release of spec, canvas or skill-map, which spec's xrepo ship runs by
 # .github/pins.json once npm has moved the packages: NOTICE's lines and notices of the packages of
@@ -69,16 +73,17 @@ ci-licenses: _install
 pin-notice tag folder: _install
     node scripts/notice.ts write
 
-# The build of the app into build/.
-build: _install
-    {{ bin }}/vite build
+# The build of the app into build/; with the version of a release, as v0.1.0, an export of a
+# learner's data names it, and without one it says "dev".
+build version="": _install
+    VITE_APP_VERSION={{ quote(version) }} {{ bin }}/vite build
 
 # The files of a release, for .github's release.yml, which runs this in the stage toolchain-core,
 # without the browsers, on the tree of the commit alone — no git, no spec submodule, no token —
 # with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, with NOTICE and
 # LICENSE at its root, checked before it is written, and SHA256SUMS, its sum, by which infra's pins
 # take it. The build reads spec's part from parts/, which git holds.
-release-files version: (_release-version version) build
+release-files version: (_release-version version) (build version)
     rm -rf dist
     node scripts/release.ts {{ quote(version) }}
 
@@ -117,16 +122,19 @@ site-check origin version: _install (_release-version version)
     {{ quote(just_executable()) }} -f spec/justfile release-verify app {{ quote(version) }} "$work/$name"
     node scripts/site.ts {{ quote(origin) }} "$work/$name"
 
-# The path of the first slice in a browser, without the author: walk/path.test.ts on the
-# development server, against the api of api's just dev-app at http://api:8080, signed in by its
-# development token, in each engine named — all three unless given, e.g. just walk webkit. Not in
-# CI: it needs api's container. Its AI calls go to api's stub and spend the quota of the day of
-# dev-app's profile.
+# The path a learner walks in a browser, without the author: walk/path.test.ts on the development
+# server, against the api of api's just dev-app at http://api:8080, signed in by its development
+# token, in each engine named — all three unless given, e.g. just walk webkit. Beside another
+# server of the container, NOVATRAIL_PORT names a port of its own, which deployment.local.json then
+# names too, and its next one the widgets'; NOVATRAIL_API and NOVATRAIL_TOKEN_FILE name another api
+# and its token. Not in CI: it needs api's container. Its AI calls go to api's stub and spend the
+# quota of the day of dev-app's profile.
 walk *engines="chromium webkit firefox": _install
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -s /home/vscode/.novatrail-token/custom-token ]]; then
-        echo "walk: no development token in /home/vscode/.novatrail-token: run just dev-app in api's container" >&2
+    token="${NOVATRAIL_TOKEN_FILE:-/home/vscode/.novatrail-token/custom-token}"
+    if [[ ! -s "$token" ]]; then
+        echo "walk: no development token in $token: run just dev-app in api's container" >&2
         exit 1
     fi
     NOVATRAIL_WALK_ENGINES={{ quote(engines) }} {{ bin }}/vitest run --config walk/vitest.config.ts
@@ -136,10 +144,26 @@ walk *engines="chromium webkit firefox": _install
 # engines, and app's screens against their states, region by region —, with the snapshots and the
 # reports in mockup/out/, which it empties first. It opens the mockup of the spec folder given:
 # spec/, the submodule, unless a clone of a newer spec is named, e.g. just mockup-compare /tmp/spec.
-# CI runs it as the job Mockup of ci.yml, the one job with the submodule beside the licenses'.
-mockup-compare spec="spec": _install
-    rm -rf mockup/out
-    NOVATRAIL_MOCKUP_SPEC={{ quote(spec) }} {{ bin }}/vitest run --config mockup/vitest.config.ts
+# A part named after it runs alone, into a folder of its own, mockup/out/<part>/, the only one it
+# empties, so that parts run side by side: chromium, webkit or firefox, the screens in that engine,
+# or engines, the mockup's states across the three. CI runs each part as a job of ci.yml,
+# Mockup / <part>, the one job with the submodule beside the licenses'.
+mockup-compare spec="spec" part="": _install
+    #!/usr/bin/env bash
+    set -euo pipefail
+    part={{ quote(part) }}
+    case "$part" in
+        "") only=() ;;
+        chromium | webkit | firefox) only=(--project "mockup ($part)") ;;
+        engines) only=(--project "mockup engines") ;;
+        *)
+            echo "mockup-compare: no part \"$part\": chromium, webkit, firefox or engines" >&2
+            exit 1
+            ;;
+    esac
+    rm -rf "mockup/out/$part"
+    NOVATRAIL_MOCKUP_SPEC={{ quote(spec) }} NOVATRAIL_MOCKUP_PART="$part" \
+        {{ bin }}/vitest run --config mockup/vitest.config.ts "${only[@]}"
 
 # Write src/app/icons.ts again from the set of icons package-lock.json pins.
 icons: _install

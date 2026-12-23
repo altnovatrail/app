@@ -31,6 +31,7 @@ export const en = {
   "task.not-saved": "Your work isn't saved on this device",
   /** A call of AI that gave nothing, and platform AI out of its limit: a neutral phrase. */
   "api.ai-failure": "The tutor can't answer right now",
+  /** The kind of a module solved on the sheet of a task from paper. */
   /**
    * The quota of platform AI for the family day is spent; the next day begins on {date} at {time},
    * later than tomorrow on the device's clock.
@@ -64,16 +65,14 @@ export const en = {
   "api.access-returns-today": "Access comes back today at {time}",
   /** The same, when access comes back tomorrow on the device's clock, at {time}. */
   "api.access-returns-tomorrow": "Access comes back tomorrow at {time}",
-  /** The owner checked own keys as many times as api lets an account in its window. */
-  "api.key-checks": "You've checked keys too many times. Try again later",
+  /** Own AI keys were checked, or refused by the provider, as many times as api lets an account in its window. */
+  "api.key-checks": "Too many tries with AI keys. Try again later",
   /** The same, when the next check opens on {date} at {time}, later than tomorrow. */
-  "api.key-checks-later":
-    "You've checked keys too many times. You can check again on {date} at {time}",
+  "api.key-checks-later": "Too many tries with AI keys. You can try again on {date} at {time}",
   /** The same, when the next check opens today on the device's clock, at {time}. */
-  "api.key-checks-today": "You've checked keys too many times. You can check again today at {time}",
+  "api.key-checks-today": "Too many tries with AI keys. You can try again today at {time}",
   /** The same, when the next check opens tomorrow on the device's clock, at {time}. */
-  "api.key-checks-tomorrow":
-    "You've checked keys too many times. You can check again tomorrow at {time}",
+  "api.key-checks-tomorrow": "Too many tries with AI keys. You can try again tomorrow at {time}",
   "api.no-consent": "A grown-up's consent is needed first",
   /** The version of the module was withdrawn, or the learner has no current version of it. */
   "api.version-gone": "This version of the module is no longer given",
@@ -83,6 +82,8 @@ export const en = {
   "api.too-many-consents": "No more consents can be given on this account for now",
   /** The learner's country raised its age of digital consent: an adult gives the age again. */
   "api.age-needed": "The learner's age needs to be given again",
+  /** The version consented to does not name what the request sends: a photo of a page, a question in own words. */
+  "api.not-in-consent": "This opens with a yes to the new consent",
   /** The profile or its account is deactivated by the owner: no learning and no tutor. */
   "api.deactivated": "This profile or its account is deactivated",
   /** The legal text shown is not the current one: the screen shows the current one. */
@@ -188,12 +189,16 @@ export const en = {
   "legal.storage-consent": "Consent to keeping works on the server",
   "legal.parent-consent": "A parent’s consent",
   "legal.teen-consent": "A teen’s consent",
+  "legal.child-notice": "For you",
+  "legal.teen-notice": "For you",
   "legal.accessibility": "Accessibility",
   "legal.notices": "Licenses and third-party notices",
   /** The page of the section Who we are of the privacy policy in force, and its button. */
   "legal.operator": "Who runs this copy of the app",
   /** Below a legal text's heading: the number of its version and the day it came into force. */
   "legal.version": "Version {version}, in force since {date}",
+  /** On the sheet of a learner's own text, whose page alone says since when. */
+  "legal.version-own": "Version {version}",
   /** api gives no version of the text in force: none was approved, or this copy has none. */
   "legal.none": "This copy of the app has no version of this text in force",
   /** On a text's page: its next version, which does not apply yet. */
@@ -205,13 +210,9 @@ export const en = {
   "legal.next-version": "Version {version}, applies from {date}",
   /** Below it: the version that is in force until that day. */
   "legal.next-until": "Until then, version {version} is in force",
-  /** What a learner's adult can withdraw before a next version applies: the keeping of works. */
-  "legal.next-withdraw":
-    "Before it applies, you can withdraw a consent you gave in the app: keeping works on the server is switched off on a profile's page in the section for adults",
   "legal.next-none": "This text has no next version now",
   "legal.current-read": "Read the version in force",
   /** In the title of a next version shown in place, after the text's own title. */
-  "legal.next-summary": "version {version}, applies from {date}",
   /** Its button, which names the text too: two texts may have next versions of one number. */
   "legal.next-open": "Read {text}, version {version}",
   /** On the page Who runs this copy: which version of the policy the section is from. */
@@ -254,11 +255,11 @@ export const en = {
   "accessibility.handwriting-criteria":
     "2.1.1 Keyboard, level A; 2.5.1 Pointer Gestures, level A; 2.5.7 Dragging Movements, level AA",
   "accessibility.handwriting-why":
-    "An answer on the sheet is written by hand: with a finger, a stylus or a mouse. It cannot be typed on a keyboard or given with a single tap",
+    "A solution on the sheet is written by hand: with a finger, a stylus or a mouse. It cannot be typed on a keyboard, and a task without answer options cannot be answered with a tap",
   "accessibility.handwriting-instead":
-    "Choosing among options, and everything else in the app, works with a tap and from the keyboard",
+    "A task with answer options is answered with a tap or from the keyboard, and with “Answer by a tap” on the profile’s page they stand open at once. Everything else in the app works so too",
   "accessibility.handwriting-when":
-    "Once there is a second way to answer, such as a keyboard or buttons with digits. The platform has not chosen it yet",
+    "Once a task without options has a second way to answer, such as a keyboard or buttons with digits. The platform has not chosen it yet",
   /** The sheet's own scrolling, which canvas declares. */
   "accessibility.moving": "Moving the sheet",
   "accessibility.moving-criteria": "2.5.7 Dragging Movements, level AA",
@@ -269,6 +270,15 @@ export const en = {
     "A mouse wheel, a trackpad and the arrow keys move the sheet across and down once it has the focus, and the arrow keys move a task from paper by its grip",
   "accessibility.moving-when":
     "There is no date: buttons that move the sheet come back only if the platform decides so",
+  /** The buttons of a task's options on the tracing paper, which canvas declares; Fit is its word. */
+  "accessibility.options": "The size of a task's options",
+  "accessibility.options-criteria":
+    "2.5.5 Target Size (Enhanced), level AAA; 2.5.8 Target Size (Minimum), level AA",
+  "accessibility.options-why":
+    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
+  "accessibility.options-instead":
+    "Larger and Fit on the task, and Zoom in, make the options bigger, and the keyboard reaches each of them at any size",
+  "accessibility.options-when": "There is no date: the options stay the size of the task's text",
   /** Check and Not yet are the words of the task screen, Can't read this its reading's. */
   "accessibility.check": "Sending an answer with Check",
   "accessibility.check-criteria": "3.3.4 Error Prevention (Legal, Financial, Data), level AA",
@@ -335,6 +345,8 @@ export const en = {
   "choose.intro": "Choose a profile",
   /** Below a profile's name: whose it is. */
   "choose.owner": "You · grown-up",
+  /** On the owner's card while a legal text asked anew waits for their answer. */
+  "choose.asked": "New terms to read",
   "choose.learner": "Learner",
   /** On a profile's card: the look of the card's one button, not a button of its own. */
   "choose.start": "Start",
@@ -359,14 +371,13 @@ export const en = {
   "choose.open": "Open",
   /** The window of a deactivated child's profile, past the PIN on its card. */
   "off.title": "{name}’s profile is deactivated",
+  "off.line-consent":
+    "{name}’s profile is paused since {since}: you did not agree to the new consent. A yes brings it back. On {due} it is deleted",
   "off.line":
     "Since {since}, {name} doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on {due}",
   "off.reactivate": "Reactivate",
   "off.delete": "Delete the profile",
   /** The same window of a teen who agreed themselves, opened with no PIN. */
-  "off.own-line":
-    "Since {since}, no learning and no tutor; nothing is lost. A grown-up reactivates it with the PIN. You agreed yourself, so you may withdraw your consent, which deletes it",
-  "off.grown-up": "A grown-up: reactivate or delete",
   "off.reactivating": "Reactivating the profile…",
   /** The grown-ups' PIN, asked before the owner's profile and before adding a learner. */
   "pin.enter": "Enter your PIN",
@@ -392,6 +403,8 @@ export const en = {
   "pin.forgot": "Forgot the PIN? Sign in again",
   "pin.reset-why":
     "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+  /** An account that holds a child and has no PIN: why the fresh sign-in comes before one is set. */
+  "pin.none": "No PIN is set yet. Sign in with Google to set one: it shows that a grown-up is here",
   "pin.new-step": "A new PIN",
   "pin.new": "Set a new PIN",
   "pin.new-line":
@@ -464,19 +477,71 @@ export const en = {
   "own.lede": "{name}, read what NovaTrail keeps, and why, before you agree",
   "own.gist": "The gist of your consent",
   "own.withdraw-hint":
-    "You can withdraw it any time, in one step, from your profile’s menu: that deletes your profile and its data",
+    "You can withdraw it any time: write to the address in the text and name the email your account signs in with. That deletes your profile and its data",
   "own.agree": "I agree",
   "own.not-now": "Not now",
   "own.giving": "Giving the consent…",
   /** The profile's menu of a learner who agreed themselves: the withdrawal, its question and its wait. */
   "own.withdraw": "Withdraw my consent",
   "own.withdraw-title": "Withdraw your consent, {name}?",
-  "own.withdraw-line": "Your profile and everything of it are deleted on every device.",
+  "own.withdraw-line":
+    "Your profile and everything of it are deleted on every device. An adult of the account can save a copy first, in Settings.",
   "own.withdraw-yes": "Withdraw",
   "own.withdrawing": "Withdrawing the consent…",
   /** A teen whose parent's consent stands, asked for their own. */
   "own.confirm-lede":
     "{name}, until now a parent’s consent stood for you. At your age in {country}, you decide: read what NovaTrail keeps, and why, then agree or withdraw it",
+  /**
+   * A learner's own text — what NovaTrail does with their work —, as their profile first opens on the
+   * device and at each new version: its heading, the line with their made-up name, the button that
+   * opens the profile and the line that it stays in their menu; and its row there.
+   */
+  "notice.title": "For you",
+  "notice.lede": "{name}, this is what NovaTrail does with your work.",
+  "notice.ok": "Got it",
+  "notice.again": "You can find it again in your menu, any time.",
+  "notice.row": "What we keep about you",
+  /** A legal text asked anew: whose question it is, what is new, the answers, and what a no does. */
+  "renew.step": "{step} of {count}",
+  "renew.caption": "What is new",
+  "renew.answer": "Your answer",
+  "renew.go": "Continue",
+  "renew.sending": "Sending your answer…",
+  "renew.terms-title": "New terms and privacy policy",
+  "renew.terms-lede":
+    "The terms, the policy and keeping your works need your yes. Here is what is new",
+  "renew.terms-yes": "I accept the terms of use and the privacy policy",
+  "renew.terms-no": "I don’t accept",
+  "renew.terms-foot": "Until you answer, children learn on without what is new",
+  "renew.child-title": "{name}: your consent again",
+  "renew.child-lede":
+    "Photos of pages, questions in their own words and keeping works need your yes. Until then photos and questions are off",
+  "renew.child-yes": "I am {name}’s parent or legal guardian and I agree",
+  "renew.child-no": "No: pause {name}’s profile",
+  "renew.child-foot":
+    "After a no {name} can’t learn. We keep everything for 12 months, then delete it. A yes within that time brings the profile back",
+  "renew.own-title": "Your consent again",
+  "renew.own-lede":
+    "{name}, photos of pages, questions in your own words and keeping works need your yes. Until then photos and questions are off",
+  "renew.own-no": "No: delete my profile",
+  "renew.own-foot":
+    "A no withdraws your whole consent, and your profile is deleted with everything in it. We ask once more first",
+  "renew.out-title": "You don’t accept the new terms",
+  "renew.out-line":
+    "Then the account can’t go on. Take a copy of everything, then deactivate the account or delete it. Nothing happens until you choose",
+  /** In the place of what waits for a yes: who gives it, or that they are asked soon. */
+  "closed.photos": "Photos open when your grown-up says yes",
+  "closed.photos-own": "Photos open when you say yes",
+  "closed.photos-soon": "Photos are closed for now. The question about them comes soon",
+  "closed.questions": "Your own questions open when your grown-up says yes",
+  "closed.questions-own": "Your own questions open when you say yes",
+  "closed.questions-soon": "Your own questions are closed for now. Hints work as always",
+  "closed.ask": "Ask a grown-up",
+  "closed.answer": "Read and answer",
+  "closed.title": "Your grown-up says yes first",
+  "closed.line":
+    "Photos of pages and your own questions open after that. Everything else works as always.",
+  "closed.grown-up": "I’m the grown-up: answer",
   /** Switches to the choice of the learner. */
   "learner.switch": "Switch learner",
   /** The profile's menu: its dialog, its pill by the pseudonym it shows, the learner in it. */
@@ -489,8 +554,17 @@ export const en = {
   /** Settings on a child's profile, behind the grown-ups' PIN inside the menu. */
   "learner.settings-locked": "Settings, behind the PIN",
   "learner.grown-ups": "For grown-ups",
+  /** After the words of a button that asks the PIN, to a screen reader, where the eye sees a lock. */
+  "learner.behind-pin": ", behind the PIN",
   "learner.pin": "Enter the PIN",
   /** The hint mode on the profile's page: its group, and each mode's title, "Show where" with its line. */
+  /** The profile's page: the options of a task open at once, with no writing asked. */
+  "answers.title": "Answers",
+  "answers.tap": "Answer by a tap",
+  "answers.tap-line":
+    "In tasks with answer options {pseudonym} taps an answer and need not write it. Tasks from paper are solved in writing, as before",
+  "answers.tap-own":
+    "In tasks with answer options you tap an answer and need not write it. Tasks from paper are solved in writing, as before",
   "hints.title": "Hints",
   "hints.questions-line": "The tutor asks about a step of the work",
   "hints.questions": "Questions only",
@@ -508,15 +582,22 @@ export const en = {
   "help.child-ai-text":
     "An AI — a computer program, not a person. The AI checks a task from your paper, a program the rest",
   "help.child-sad": "If something makes you sad or scared",
-  "help.child-sad-text": "Tell a grown-up you trust, or call a helpline",
+  "help.child-turn": "Tell a grown-up you trust right away",
   "help.child-name": "Your name stays yours",
   "help.child-name-text": "Here you have a made-up name. Don’t write your real one on your work",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
+  /**
+   * After the account's deletion, on the sign-in screen, when Google did not say that its link was
+   * taken back. "Linked apps" is the name of Google's own page, as its help has it.
+   */
+  "account.link-left":
+    "Account deleted. The link with Google may still be there: you can remove it in your Google Account, on the “Linked apps” page",
   "common.cancel": "Cancel",
   /** A button that shows its icon alone, ×, and its tooltip: closes a pop-over or a panel. */
   "common.close": "Close",
+  "common.retry": "Try again",
   /** Puts a card away once it is read. */
   "common.ok": "OK",
   /**
@@ -572,8 +653,6 @@ export const en = {
   "bell.next-title": "{text}: version {version}",
   "bell.next-when": "Applies from {date}.",
   "bell.next-until": "Until then, version {version} is in force.",
-  "bell.next-storage":
-    "A profile keeps its works on the server: if you don't agree, turn that off in Settings before that day.",
   /** How a goal of the profile ended, under its area's title, and an earlier end of it. */
   "bell.goal-reached": "Reached",
   "bell.goal-nothing-left": "Removed: nothing is left to do",
@@ -582,6 +661,11 @@ export const en = {
   /** The captions of the bell's sections, its scrolling list, and "N more" of a goal's earlier ends. */
   "bell.documents": "Documents",
   "bell.goals": "Goals",
+  /** The ends of the children's goals, in the bell of the account's owner alone. */
+  "bell.children-goals": "Children's goals",
+  "bell.child-goal": "{name} · {area}",
+  "bell.child-goal-next": "The next one is set in {name}'s profile, on the cognitive map",
+  "bell.remove-child-goal": "Remove the notification of {name}'s goal “{area}”",
   "bell.list": "List of notifications",
   "bell.more": "{count} more",
   /** The trash of the heading, and the × of a line, named with what it removes. */
@@ -644,9 +728,9 @@ export const en = {
   "home.evolving": "Evolving",
   "home.evolving-what": "{kind}: AI runs this course. What it means",
   "home.evolving-sub": "AI runs this course, and it changes over time",
-  "home.evolving-tasks": "AI writes the tasks from the idea of each topic, so they do not repeat",
+  "home.evolving-tasks": "AI writes the tasks from the idea of each topic",
   "home.evolving-improves":
-    "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
+    "The course changes: its author and AI fix unclear tasks and add new topics",
   "home.evolving-check": "Whether a solution is right, a program checks, not AI",
   /**
    * The hint of a skill, opened from its cell on a card: its name, the skill and its state; what the
@@ -658,7 +742,8 @@ export const en = {
   "home.dots-in-progress": "The tutor gives tasks on this skill now",
   "home.dots-ready-to-start": "The skills it builds on are done",
   "home.dots-locked": "The skills it builds on come first",
-  "home.dots-no-tasks": "Its tasks need the tutor, not open for this profile yet",
+  "home.dots-needs-tutor": "Its tasks need the tutor, not open for this profile yet",
+  "home.dots-no-tasks": "No tasks here for this age yet",
   "home.dots-done": "Tasks done",
   "home.dots-done-count": "{done} of {all}",
   /** The legend of the squares of a card on the sheet, opened from them: its tasks. */
@@ -753,7 +838,8 @@ export const en = {
   "home.pick-suggested": "Suggested",
   /** A skill that cannot be chosen yet. */
   "home.pick-locked": "{skill}, locked until the skills it builds on",
-  "home.pick-no-tasks": "{skill}, its tasks need the tutor, not open for this profile yet",
+  "home.pick-needs-tutor": "{skill}, its tasks need the tutor, not open for this profile yet",
+  "home.pick-no-tasks": "{skill}, no tasks here for this age yet",
   /** The button of "Tasks from my paper", its icon alone, that takes a photo or a scan of the device. */
   "home.file": "From a file",
   /** The heading of a module's lessons, from the row of its lesson on Home. */
@@ -791,6 +877,8 @@ export const en = {
   /** A module connected that has no current version for the learner. */
   "subjects.unavailable": "Not available now",
   "subjects.connect": "Connect",
+  /** The cover while a module is being connected. */
+  "subjects.connecting": "Connecting the module…",
   /** On a module's card: its skill graph is a chain, so its lessons go one after another. */
   "subjects.sequential": "In order",
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
@@ -825,7 +913,6 @@ export const en = {
   "subjects.age-teen": "13–17",
   "subjects.age-adult": "Grown-ups",
   "subjects.age-any": "Any age",
-  /** The kind of a module solved on the sheet of a task from paper. */
   /**
    * Under the line of a module's card and of its page: the module has no translation into the
    * screen's language, so its texts are in its explanation language.
@@ -920,7 +1007,8 @@ export const en = {
   "skill-state.in-progress": "In progress",
   "skill-state.ready-to-start": "Ready to start",
   "skill-state.locked": "Locked",
-  "skill-state.no-tasks": "Needs the tutor",
+  "skill-state.needs-tutor": "Needs the tutor",
+  "skill-state.no-tasks": "No tasks yet",
   "skill-state.not-assessed": "Not assessed",
   /** The second way in beside Home, and its screen's heading. */
   "skillmap.title": "Skill map",
@@ -1015,6 +1103,8 @@ export const en = {
   "task.hint-none": "This task has nothing more to hint",
   /** The same rung in other words: one call of AI on a rung. */
   "task.explain": "Explain differently",
+  /** In its place, on a hint whose words are the module's own, for the learner's own AI key gave none. */
+  "task.ask-again": "Ask again",
   /** The line marker of "Show where" under the line of the first mistake, for a screen reader: a tap opens the hint. */
   "task.marker-name": "Tutor's mark: where the mistake is. Open the hint",
   /** The card of "Not yet" under "Show where", once the line marker stands. */
@@ -1031,6 +1121,8 @@ export const en = {
   "task.other-words": "In other words ·",
   /** Raises the rung by one with no new wrong answer: the next hint of the ladder. */
   "task.more-hint": "More hint",
+  /** Under the tutor's words from a child's fourth wrong answer on a task: no one is told of it. */
+  "task.call-grown-up": "Call a grown-up — solve this task together.",
   /** "Explain differently" gave the words the learner reads already. */
   "task.no-other-words": "The tutor has no other words for this",
   /** api has no solution to show of the task. */
@@ -1140,8 +1232,8 @@ export const en = {
     "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
   "walk.empty-state-line": "First change the picture by taps, as the step asks.",
   "walk.kept": "Kept",
-  "walk.kept-line": "You chose {pick}. Let’s keep it, and come back to it at the end.",
-  "walk.kept-unnamed-line": "Let’s keep your choice, and come back to it at the end.",
+  "walk.kept-line": "You chose {pick}. Now let’s find out together.",
+  "walk.kept-unnamed-line": "Now let’s find out together.",
   "walk.fine": "Fine",
   "walk.fine-line": "Not sure yet? That’s fine — we’ll find out together.",
   "walk.off-words": "Off the words",
@@ -1341,11 +1433,18 @@ export const en = {
   "cognitive.goal-none": "No goal — the tutor leads every subject evenly",
   "cognitive.goal-remove": "Remove the goal",
   /**
-   * An ability's window: its ability made the goal, with none or in place of another; or why it
-   * cannot be, the goal on it ending at once.
+   * An ability's window: its ability made the goal, with none or in place of another, and under it
+   * what to expect of a goal's month, so that its end is no failure; or why it cannot be, the goal
+   * on it ending at once.
    */
   "cognitive.goal-set": "★ Make it the goal",
   "cognitive.goal-instead": "★ Make it the goal instead",
+  "cognitive.goal-expect":
+    "Few master an area in a month. When the month ends, the goal can be set again",
+  /** On a child's map, where a grown-up sets the goal behind the PIN: who set it, and what the PIN is for. */
+  "cognitive.goal-by": "Set by a grown-up",
+  "cognitive.goal-pin": "To set the goal for the tutor",
+  "cognitive.goal-pin-off": "To remove the goal for the tutor",
   "cognitive.goal-mastery": "At “Mastery” already: a goal here would be reached at once",
   "cognitive.goal-none-left": "Nothing left to learn here: a goal here would be reached at once",
   "cognitive.next": "Next:",
@@ -1520,6 +1619,9 @@ export const en = {
   "cognitive.letter-by": "Written by AI on {date}, from {tasks} · may be wrong — ",
   "cognitive.letter-tasks": plural({ one: "{count} task", other: "{count} tasks" }),
   "cognitive.letter-wrong": "something is wrong here",
+  /** To a child, before the words above, which a grown-up then opens with the PIN. */
+  "cognitive.letter-tell": "if it seems wrong, tell a grown-up: ",
+  "cognitive.letter-pin": "To report the tutor's letter",
   /** In place of "something is wrong here" once the letter is reported. */
   "cognitive.letter-reported": "thank you: the report is sent",
   /** The books beside the letter, and where they come from. */
@@ -1563,10 +1665,16 @@ export const en = {
     "The tutor's AI is closed on the platform for now: the letter is written when the portrait is opened after it is back.",
   "cognitive.letter-no-ai-admit":
     "The tutor's AI is not open for this profile, so no letter is written.",
+  /** A child's card while AI is admitted for no learner of their age. */
+  "cognitive.letter-no-ai-child": "No letter for now",
+  "cognitive.letter-no-ai-child-text":
+    "Once a month the tutor, which is an AI, can write how things are going. For your age, AI is not switched on here yet, so there is no letter. The numbers above are counted without AI.",
   /** No letter written yet, the profile younger than 28 days or with fewer than 10 tasks in them. */
   "cognitive.letter-none": "No portrait yet",
   "cognitive.letter-none-text":
     "The tutor writes the portrait once a month, from the tasks of the last 28 days: what goes well, where it is hard, a piece of advice and books to read. It comes once the profile is 28 days old and has 10 tasks with a verdict in those days; until then, the indicators above count what there is.",
+  "cognitive.letter-none-child":
+    "Once a month the tutor, which is an AI, can write how things are going: what goes well, where it is hard, a piece of advice and books to read. For that the profile has to be 28 days old, with 10 checked tasks in those days, and AI has to be switched on here for your age. The numbers above are counted without AI.",
   /** The section for adults: its heading, and the buttons that open it. */
   "adults.title": "For grown-ups",
   /** Leaves the section for the learner's home, or the choice of the learner. */
@@ -1618,6 +1726,12 @@ export const en = {
   "adults.unsaved-drop": "Don't Save",
   /** A child's profile in the list, while it waits for the learner's own consent. */
   "adults.learner-waits": "Learner · waits for their own consent",
+  /** A child's page: the consent asked anew, not answered yet. */
+  "adults.renew": "Photos of pages and own questions",
+  "adults.renew-open": "Your answer is needed",
+  "adults.renew-note": "They are off until you say yes to the new consent",
+  "adults.reactivate-consent":
+    "You did not agree to the new consent. A yes brings {pseudonym}’s profile back",
   /** A child's page: the age and the country given again, and why. */
   "adults.age": "Age and country",
   "adults.age-note":
@@ -1630,7 +1744,7 @@ export const en = {
   "adults.delete": "Delete profile",
   "adults.delete-note":
     "Deletes {pseudonym}’s profile and its data on every device, and frees its place: an account has three children at most",
-  /** The question before the deletion: the export is not offered, since this build makes none. */
+  /** The question before the deletion. */
   "adults.delete-title": "Delete {pseudonym}’s profile?",
   "adults.delete-line":
     "Everything of it is deleted on every device, and the consent given for it is withdrawn.",
@@ -1688,32 +1802,67 @@ export const en = {
   "account.delete-why":
     "To delete the account, sign in with Google once more: it shows that the account’s grown-up is here",
   "account.deleting": "Deleting the account…",
-  /** A teen who agreed in their own profile withdraws it there, with no PIN. */
-  "account.own-note":
-    "A teen who agreed in their own profile withdraws the consent here, with no PIN",
-  "account.own-withdraw": "Withdraw consent",
-  "account.own-withdraw-name": "Withdraw {name}’s consent",
-  /** The storage of a profile's works on the server, on the profile's page. */
-  "storage.title": "Keeping works on the server",
-  "storage.on": "Keeping this profile's works on the server is on",
-  "storage.off": "Keeping this profile's works on the server is off",
-  /** The storage's switch: off, it opens the consent in place; on, it switches off at once, with no question. */
-  "storage.keep": "Keep works on the server",
-  "storage.off-hint":
-    "It stops at once, and the copies of this profile's works on the server are erased. The works on this device stay",
-  /** The heading of the consent, above the text storage-consent. */
-  "storage.consent": "Consent to keeping works on the server",
-  /** What spec has the switch say: a work may tell of health and family; nobody reads it. */
-  "storage.what":
-    "A work may tell something personal, about health and family too. Nobody reads it",
-  /** The checkbox of the consent: explicit, to what the works tell about health too. */
-  "storage.agree":
-    "I give my explicit consent to keeping this profile's works on the server, with what they tell about health",
-  "storage.agree-needed": "To switch it on, tick the consent",
-  /** api has a newer version of the text than the one shown: it is shown, and agreed to again. */
-  "storage.text-changed": "The text of the consent has changed. Read it again and tick the consent",
-  /** The button of the consent: switches the storage on. */
-  "storage.switch-on": "Switch it on",
+  /** The export: its window while the file is put together, by whose data it holds. */
+  "export.account": "Exporting the account…",
+  "export.own": "Exporting your profile…",
+  "export.of": "Exporting {name}’s profile…",
+  "export.count": "Works copied: {done} of {total}",
+  "export.line":
+    "Keep this page open. The file is put together on this device and is sent nowhere.",
+  "export.again-line":
+    "A work changed on another device meanwhile: starting again, so that the file is whole.",
+  /** What stopped it, and the way on. */
+  "export.stopped": "The export has stopped",
+  "export.stopped-line":
+    "There is no connection. What is already copied is kept while this window is open.",
+  "export.go-on": "Continue",
+  "export.changing": "The works are still changing",
+  "export.changing-line":
+    "Someone is solving on another device, so the file would not be whole. Try again once they have finished.",
+  "export.retry": "Try again",
+  "export.old": "NovaTrail has been updated",
+  "export.old-line":
+    "This page is of an earlier version, which can’t make the file any more. Reload it, then export again.",
+  "export.reload": "Reload",
+  "export.failed": "The file could not be made",
+  "export.failed-line":
+    "Something kept on this device could not be read, so the file would not be whole. Nothing is lost or deleted.",
+  /** The file, and what it holds: whoever opens it sees everything. */
+  "export.ready": "The file is ready",
+  "export.size": "ZIP · {size}",
+  "export.holds":
+    "It holds {name}’s work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.holds-own":
+    "It holds your work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.holds-account":
+    "It holds every profile’s work, handwriting and photos of pages: keep it where only you can open it. Work not finished on another device is not in it: export it there.",
+  "export.save": "Save the file",
+  /** Handed to the browser, which does not tell the app whether the file got there. */
+  "export.saved": "Check your downloads",
+  "export.saved-line":
+    "The app can’t see whether the file got there: make sure that it is there and opens. Once this window is closed, the file is made anew.",
+  "export.done": "Done",
+  "export.back": "Back to the question",
+  "export.save-again": "Save again",
+  /** The rows of Settings that open it, and their notes. */
+  "export.row": "Export the profile",
+  "export.row-account": "Export the account",
+  "export.note": "Its data and works in one file, to keep",
+  "export.note-own": "Your data and works in one file, to keep",
+  "export.note-account": "Every profile’s data and works in one file, to keep",
+  /** In a question that deletes or deactivates: the button, and the line before a copy and after it. */
+  "export.first": "Export first",
+  "export.again": "Export again",
+  "export.first-work": "Export it first to keep the work.",
+  "export.copy": "You saved a copy: {file}. Check that it is there and opens.",
+  /** A task begun on another device: its work on its way to this one, here, or not come. */
+  "carry.loading": "Bringing what you wrote on your other device…",
+  "carry.here": "Here is what you wrote on your other device. Go on!",
+  "carry.failed": "What you wrote on your other device has not come. It is safe on the server.",
+  "carry.no-connection": "No connection.",
+  "carry.clean": "Start on a clean sheet",
+  /** In place of a clean sheet, where this device holds an older part of the work. */
+  "carry.go-on": "Go on with what is here",
   /**
    * In the head of the tutor's panel: the share of today's quota of platform AI the learner's
    * profile has used, as a percentage — never a sum of money.
@@ -1851,17 +2000,17 @@ export const en = {
   "device.none": "Nothing of this profile is kept on this device",
   "device.unreadable": "The data of this profile on this device can't be read",
   /**
-   * While a work of the profile is on this device alone — its storage off, or the last PutWork of a
-   * work not gone through: the warning of its loss.
+   * While a work of the profile is on this device alone — the consent names no works kept yet, or the
+   * last PutWork of a work has not gone through: the warning of its loss.
    */
   "device.only-here":
-    "Its work is on this device alone: if the site's data is erased, the work is lost",
+    "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost",
   /** The owner's own key kept on this device: {provider} is the provider's name. */
   "device.own-key": "Its own AI key is kept on this device: a key of {provider} ending in {last4}",
   "device.erase-profile": "Erase the profile's data on this device",
   /** The question before the profile's data goes: the pseudonym is not declined. */
   "device.erase-profile-confirm":
-    "Profile: {pseudonym}. Its unfinished work on this device is lost, and nothing changes on the server",
+    "Profile: {pseudonym}. Its unfinished work on this device is lost. So are its pages from paper, with their photos: they are kept only here and can’t be brought back. Nothing changes on the server",
   /** The button that answers the question yes. */
   "device.erase": "Erase",
   "device.erased": "Erased",
@@ -1887,7 +2036,7 @@ export const en = {
   "device.erase-all": "Erase everything on this device",
   /** The question before everything goes: the work, the device's language, and the sign-in. */
   "device.erase-all-confirm":
-    "Everything the app keeps on this device is lost: the work of every profile and the language of the device. The app signs out, and nothing changes on the server",
+    "Everything the app keeps on this device is lost: the work of every profile and the language of the device. Pages from paper, with their photos, are kept only here and can’t be brought back. The app signs out, and nothing changes on the server",
   "device.erase-all-failed": "The sign-out didn't go through, so nothing was erased. Try again",
   /** The speaker button beside a text: reads it by the device's voice, not "listen". */
   "voice.read": "Read aloud",
@@ -1955,13 +2104,76 @@ export const en = {
   "tutor.problem": "If something is wrong",
   /** Report a problem is the button beside each reply of the tutor. */
   "tutor.problem-1":
-    "Beside each reply of the tutor, the adult of the account can press Report a problem. The report goes to the operator of the app, who reviews it within 3 days",
+    "Beside each reply of the tutor, the adult of the account can press Report a problem, in a child's profile behind the PIN. The report goes to the operator of the app, who reviews it within 3 days",
   "tutor.problem-2":
     "The report keeps the tutor's words and what is written in it as they are, so write no names in it",
   /** The button to the section Who we are of the privacy policy in force. */
   "tutor.operator": "Who runs the app",
+  /** On a child's page in Settings: what the grown-up reads of the child's learning. */
+  "adults.learning": "Learning",
+  "adults.learning-note":
+    "Too easy or too hard? Each grade is a subject of its own: connect another one on the page Subjects of {pseudonym}'s profile.",
+  /** The page of a child's attempts and of the mistakes that repeat in them, for the grown-up alone. */
+  "progress.title": "Tasks and mistakes",
+  "progress.none": "Nothing solved yet",
+  "progress.none-line": "What {pseudonym} solves will be here, with why each task was given.",
+  "progress.traps": "Repeating mistakes",
+  "progress.traps-none": "No mistake has repeated yet",
+  /** Under a mistake that repeats: in how many tasks, and the day of the last. */
+  "progress.trap-line": plural({
+    one: "{count} task · last on {date}",
+    other: "{count} tasks · last on {date}",
+  }),
+  "progress.trap-title": "A mistake that repeats",
+  /** Over the module's advice on the mistake. */
+  "progress.trap-helps": "What helps",
+  "progress.done": "Done",
+  "progress.today": "Today",
+  "progress.earlier": "Show earlier",
+  "progress.topic-note":
+    "The topic of a task is named once it is solved: before that, it could give the solution away.",
+  /** A solved task whose version of the module is no longer read, so that nothing names it. */
+  "progress.task": "A task",
+  "progress.task-unsolved": "A task, not solved",
+  /** Before the title of a lesson. */
+  "progress.lesson": "Lesson:",
+  "progress.lesson-untitled": "A lesson",
+  /** How an attempt came out, after its time; {how} is one of the words below. */
+  "progress.how-mistakes": plural({
+    one: "{how}, {count} mistake",
+    other: "{how}, {count} mistakes",
+  }),
+  "progress.how-first": "solved at once",
+  "progress.how-solved": "solved",
+  "progress.how-shown": "the solution was shown",
+  "progress.how-open": "being solved now",
+  "progress.how-left": "left",
+  "progress.how-abandoned": "left: nothing was done for 7 days",
+  "progress.how-unchecked": "closed: this version of the subject is no longer given",
+  "progress.how-not-suitable": "stopped: its lesson no longer fits the profile",
+  "progress.how-used-up": "the answers ran out",
+  "progress.how-over": "over",
+  "progress.grown-up": "With grown-up mode: does not count",
+  /** Why the program gave the task; {reason} is one of the words below. */
+  "progress.why": "Why: {reason}",
+  "progress.why-mistake": "practice after a mistake",
+  "progress.why-new": "a new topic",
+  "progress.why-queue": "to go on with a topic begun",
+  "progress.why-review": "time to review",
+  "progress.why-probe": "to check a topic put off before",
+  "progress.why-skill": "the topic was chosen by hand",
+  "progress.why-order": "next in the author's order",
+  "progress.why-run": "the lesson goes on",
+  "progress.why-rotation": "this topic has not come for a while",
+  "progress.why-lesson": "the lesson was chosen",
+  "progress.why-goal": "towards the goal",
+  "progress.why-again": "begun again",
   /** Beside each reply of the tutor, for the adult of the account. */
   "report.button": "Report a problem",
+  /** Its name in a child's profile, where it bears a lock and asks the grown-ups' PIN first. */
+  "report.button-pin": "Report a problem, behind the PIN",
+  /** Under "For grown-ups" on the PIN before the form. */
+  "report.pin-line": "Enter the PIN to report the tutor's words",
   /** The heading of the form of a report, below the words it is about. */
   "report.title": "Report a problem with these words",
   /** The group of the six kinds of a problem, one of which the adult picks. */
@@ -1978,9 +2190,6 @@ export const en = {
   "report.text-hint":
     "Up to 1000 characters. Please write no names in it, yours or anyone else's: the report keeps it as it is written",
   "report.words": "The tutor's words above go with the report, as the app showed them",
-  /** Also on the page on the tutor: the texts tell to call at once. */
-  "report.danger":
-    "If anyone is in danger now, call your country's emergency number: don't wait for the review",
   "report.send": "Send",
   "report.no-kind": "Choose what is wrong",
   /** The kind Something else, sent with no text. */
@@ -2121,10 +2330,14 @@ export const en = {
   /** A task of a module with options on its tracing paper: Check with none chosen, and the one chosen. */
   "paper.choose-first": "Choose an answer first",
   "paper.choose-first-line": "Tap the list button on the task and choose one.",
+  "paper.choose-first-open": "Tap one of the answers on the task.",
   "paper.chose": "You chose {text}",
   /** A task of a module on the sheet: its name and the pill of its task skill. */
   "paper.module-task": "Task of the module",
   "paper.skill-tutor": "The tutor picks",
+  /** The pill of the task skill whose module's skills did not come, and its name to a screen reader. */
+  "paper.skill-failed": "Skill didn't load",
+  "paper.skill-retry": "Skill didn't load. Try again",
   /** The card of a Check of a task from paper that read nothing of a solution in any task. */
   "paper.no-key": "Couldn't check this one",
   "paper.no-key-line":
@@ -2132,21 +2345,22 @@ export const en = {
   /** The tutor's first line on the screen of solving, and its field of a question about the task. */
   "paper.solve-hello":
     "Ask about this task by text or voice, or take a hint: the tutor answers with a question, never with the answer. A program checks every answer.",
+  /** The same line where nobody answers a question: no model may word a hint for the learner. */
+  "paper.hints-hello":
+    "Take a hint: it helps with a question, never with the answer. A program checks every answer.",
   "paper.question-label": "Your question about the task",
   "paper.question-placeholder": "Ask about this task…",
   /**
    * Grown-up mode of the tutor on a task from paper, behind the grown-ups' PIN: the key in the
-   * panel's head, its name; the PIN's dialog — its line, the same in red after a wrong PIN, the
-   * dots of the digits entered for a screen reader, Cancel and the delete key, and the line under
-   * it while the PIN is the same for everyone.
+   * panel's head, its name; the PIN's dialog — its line, the line where the account's first PIN is
+   * set, the dots of the digits entered for a screen reader, Cancel and the delete key.
    */
   "grown.mode": "Grown-up mode",
   "grown.pin-line": "Enter your PIN to lift the tutor's limits on this task.",
-  "grown.pin-wrong": "Wrong PIN. Try again.",
+  "grown.set-line": "From now on, grown-up mode opens with this PIN.",
   "grown.pin-dots": "{n} of 4 digits",
   "grown.pin-cancel": "Cancel",
   "grown.pin-delete": "Delete",
-  "grown.pin-note": "The PIN is 5555 for now.",
   /** The band under the panel's head while the mode is on, and its button. */
   "grown.band-line": "No limits, up to the full solution. Turn it off before the child goes on.",
   "grown.off": "Turn off",

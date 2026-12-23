@@ -15,18 +15,14 @@ import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { failureText } from "../api/words.ts";
-import { Brand } from "../app/Brand.tsx";
 import { described } from "../app/described.ts";
-import { Screen } from "../app/Screen.tsx";
-import { Loading, Sk } from "../app/Skeleton.tsx";
 import { OpeningWindow } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { readLegal, TEEN_TEXT } from "../legal/texts.ts";
-import { Avatar } from "./Avatar.tsx";
 import { confirmsParent, giveOwn } from "./children.ts";
 import { countryInLine } from "./countries.ts";
 import { Gist } from "./Gist.tsx";
-import { Stars } from "./Stars.tsx";
+import { GistLoading, OwnCard } from "./OwnCard.tsx";
 import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
 export interface OwnConsentProps {
@@ -93,15 +89,7 @@ export function OwnConsent({
   if (texts.status === "failed") {
     gist = <ReadFailure failure={texts.failure} onRetry={texts.retry} />;
   } else if (texts.status === "loading") {
-    gist = (
-      <Loading className="nt-gist">
-        <Sk width="4rem" height="0.6875rem" radius="0.25rem" />
-        <Sk height="0.875rem" radius="0.25rem" />
-        <Sk height="0.875rem" radius="0.25rem" />
-        <Sk height="0.875rem" radius="0.25rem" />
-        <Sk width="60%" height="0.875rem" radius="0.25rem" />
-      </Loading>
-    );
+    gist = <GistLoading />;
   } else if (texts.value !== undefined) {
     gist = (
       <>
@@ -120,23 +108,7 @@ export function OwnConsent({
     gist = <p className="nt-hint">{words.text("legal.none")}</p>;
   }
   return (
-    <Screen
-      title={words.text("own.title")}
-      layout="profiles"
-      before={
-        <>
-          <Stars />
-          <div className="nt-profiles-top">
-            <Brand className="nt-brand" />
-          </div>
-        </>
-      }
-      lead={
-        <span className="nt-own-avatar">
-          <Avatar code={learner.avatar} size="profile" />
-        </span>
-      }
-    >
+    <OwnCard learner={learner} title={words.text("own.title")}>
       <p className="nt-lead">
         {before
           ? words.text("own.confirm-lede", { name, country })
@@ -176,6 +148,6 @@ export function OwnConsent({
         />
       ) : null}
       {waiting ? <OpeningWindow words="own.giving" /> : null}
-    </Screen>
+    </OwnCard>
   );
 }

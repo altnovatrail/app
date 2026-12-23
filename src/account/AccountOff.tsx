@@ -1,22 +1,19 @@
-// A deactivated account's screen, as the mockup's `account-off` and `account-off-own`: at every
-// sign-in to the account, in place of "Who is learning?", on its sky with the name and "Sign out" at
-// the top, one dark card — the pause sign, that the account is deactivated, since when, what it
-// means and until when; "Reactivate", by a fresh sign-in; "Delete the account", by its question and
-// a fresh sign-in. Under a line, each teen who agreed in their own profile withdraws that consent
-// here, with no PIN, by its question as from their profile's menu. No export is offered, since this
-// build makes none.
-import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { useId, useState } from "react";
+// A deactivated account's screen, as the mockup's `account-off`: at every sign-in to the account, in
+// place of "Who is learning?", on its sky with the name and "Sign out" at the top, one dark card — the
+// pause sign, that the account is deactivated, since when, what it means and until when;
+// "Reactivate", by a fresh sign-in; "Export the account"; "Delete the account", by its question and a
+// fresh sign-in.
+import type { Account } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { useState } from "react";
 import type { Failure } from "../api/failure.ts";
 import { Brand } from "../app/Brand.tsx";
 import { Icon } from "../app/Icon.tsx";
 import { Screen } from "../app/Screen.tsx";
+import { ExportWindow } from "../export/ExportWindow.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { AccountAsk, type AccountAsking } from "./AccountAsk.tsx";
-import { Avatar } from "./Avatar.tsx";
-import { agreedSelf, offDays } from "./deactivation.ts";
+import { offDays } from "./deactivation.ts";
 import { Stars } from "./Stars.tsx";
-import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
 export interface AccountOffProps {
   readonly account: Account;
@@ -24,9 +21,7 @@ export interface AccountOffProps {
   /** api returned the account: the account as its answer gives it. */
   readonly onReactivated: (account: Account) => void;
   /** api deleted the account. */
-  readonly onDeleted: () => void;
-  /** api deleted a teen's profile by their withdrawal. */
-  readonly onWithdrawn: (profileId: string) => void;
+  readonly onDeleted: (linked: boolean) => void;
   /** A failure of a request, for the session: one that is its own moves it. */
   readonly onFailed: (failure: Failure) => void;
 }
@@ -36,15 +31,12 @@ export function AccountOff({
   onSignOut,
   onReactivated,
   onDeleted,
-  onWithdrawn,
   onFailed,
 }: AccountOffProps) {
   const { language, words } = useLanguage();
-  const id = useId();
   const [asking, setAsking] = useState<AccountAsking | undefined>(undefined);
-  const [withdrawing, setWithdrawing] = useState<Profile | undefined>(undefined);
+  const [exporting, setExporting] = useState(false);
   const { since, due } = offDays(account.deactivation, language);
-  const teens = account.profiles.filter(agreedSelf);
   return (
     <Screen
       title={words.text("account.off-title")}
@@ -76,6 +68,9 @@ export function AccountOff({
         >
           {words.text("account.reactivate")}
         </button>
+        <button type="button" className="nt-off-export" onClick={() => setExporting(true)}>
+          {words.text("export.row-account")}
+        </button>
         <button
           type="button"
           className="nt-link nt-off-delete"
@@ -84,26 +79,6 @@ export function AccountOff({
           {words.text("account.delete")}
         </button>
       </div>
-      {teens.length === 0 ? null : (
-        <section className="nt-off-own" aria-labelledby={`${id}-own`}>
-          <p id={`${id}-own`}>{words.text("account.own-note")}</p>
-          <ul>
-            {teens.map((teen) => (
-              <li key={teen.profileId}>
-                <Avatar code={teen.avatar} size="choice" />
-                <span className="nt-off-own-name">{teen.pseudonym}</span>
-                <button
-                  type="button"
-                  aria-label={words.text("account.own-withdraw-name", { name: teen.pseudonym })}
-                  onClick={() => setWithdrawing(teen)}
-                >
-                  {words.text("account.own-withdraw")}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {asking === undefined ? null : (
         <AccountAsk
           asking={asking}
@@ -113,17 +88,14 @@ export function AccountOff({
           onFailed={onFailed}
         />
       )}
-      {withdrawing === undefined ? null : (
-        <WithdrawOwn
-          learner={withdrawing}
-          onWithdrawn={(profileId) => {
-            setWithdrawing(undefined);
-            onWithdrawn(profileId);
-          }}
+      {exporting ? (
+        <ExportWindow
+          of={{ what: "account" }}
+          onSaved={() => setExporting(false)}
           onFailed={onFailed}
-          onClose={() => setWithdrawing(undefined)}
+          onClose={() => setExporting(false)}
         />
-      )}
+      ) : null}
     </Screen>
   );
 }

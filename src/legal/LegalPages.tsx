@@ -65,7 +65,7 @@ export function nextPage(id: PageText): Route {
 const POLICY: PageText = "privacy-policy";
 
 /** The places the page Accessibility names, where the app does not meet its standard yet. */
-const GAPS = ["handwriting", "moving", "check", "framing", "paper"] as const;
+const GAPS = ["handwriting", "moving", "options", "check", "framing", "paper"] as const;
 
 /** Where a page stands among the legal pages: their list or another, and where they close to. */
 interface LegalPlace {
@@ -234,7 +234,6 @@ export function NextTextPage({ id }: { readonly id: PageText }) {
           {current === undefined ? null : (
             <p>{words.text("legal.next-until", { version: String(current.version) })}</p>
           )}
-          <p>{words.text("legal.next-withdraw")}</p>
           {current === undefined ? null : back}
           <LegalContent text={next} level={2} />
         </>
@@ -356,8 +355,7 @@ export function NoticesPage() {
 }
 
 /**
- * The legal pages by the hash: a page this build does not know — a notice to a learner among them,
- * which is no page of its own — goes to their list in place of itself.
+ * The legal pages by the hash: a page this build does not know goes to their list in place of itself.
  */
 export function LegalPages({ route, back }: { readonly route: Route; readonly back: Route }) {
   const page = route.parts.join("/");

@@ -20,9 +20,11 @@ import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.
 import {
   Cause,
   ChoiceKind,
+  CloseReason,
   EngineChoiceSchema,
   GoalEndReason,
   GoalSchema,
+  ReasonCode,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import {
@@ -33,11 +35,13 @@ import {
   LegalService,
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
+import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import {
   AnchorSkillHolding,
   GetPortraitLetterResponseSchema,
   GetSkillMapResponseSchema,
   ModuleAbilitySchema,
+  ProgressService,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -47,9 +51,13 @@ import { LearnerProvider } from "../account/AccountGate.tsx";
 import { AddLearner, newFlow } from "../account/AddLearner.tsx";
 import { ChooseScreen } from "../account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../account/InviteScreen.tsx";
+import { LearnerText } from "../account/LearnerText.tsx";
 import { OwnConsent } from "../account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../account/PinSheet.tsx";
+import { Renew } from "../account/Renew.tsx";
+import type { RenewKind } from "../account/renewal.ts";
+import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { AdultSection } from "../adults/AdultSection.tsx";
 import { DevicePage } from "../adults/DevicePage.tsx";
 import { ProfilePage } from "../adults/ProfilePage.tsx";
@@ -99,6 +107,7 @@ import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts"
 import { CatalogScreen } from "../subjects/SubjectsPage.tsx";
 import type { SkillCounts } from "../subjects/states.ts";
 import {
+  atRest,
   axeViolations,
   captionlessOffList,
   overflows,
@@ -111,6 +120,7 @@ import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
 import { fakeSpeech } from "../test/speech.ts";
+import { WorksServer } from "../test/works.ts";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import { TutorPages } from "../tutor/TutorPage.tsx";
 import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
@@ -152,6 +162,15 @@ const ENDED = create(ProfileSchema, {
   ],
 });
 
+/** A child of the owner's whose goal ended, with none in force. */
+const COMET_ENDED = create(ProfileSchema, {
+  profileId: "c1",
+  pseudonym: "Comet",
+  avatar: "rocket",
+  ageCategory: "under_13",
+  goalEnds: ENDED.goalEnds.slice(0, 1),
+});
+
 /** A course of two grades, the first connected, and the card of its module. */
 const A11Y_COURSE: CourseInfo = {
   courseId: "novatrail/olympiad-tasks",
@@ -176,6 +195,7 @@ const COURSE_CARDS: ModuleCard[] = [
       "in-progress": 2,
       "ready-to-start": 1,
       locked: 4,
+      "needs-tutor": 0,
       "no-tasks": 0,
       "not-assessed": 0,
     },
@@ -222,6 +242,34 @@ function homeWith(...buttons: string[]): [() => ReactNode, () => Promise<void>] 
   ];
 }
 
+/** Home of a child, their Help opened from the menu. */
+function childHelp(): [() => ReactNode, () => Promise<void>] {
+  const learner = create(ProfileSchema, {
+    profileId: "c1",
+    pseudonym: "Comet",
+    avatar: "rocket",
+    ageCategory: "under_13",
+    country: "US",
+  });
+  const [, press] = homeWith(
+    "button.nt-learner-pill",
+    ".nt-menu-row:has(.nt-menu-more) ~ .nt-menu-row:has(.nt-menu-more)",
+  );
+  return [
+    () => (
+      <ApiProvider value={{} as Api}>
+        <LearnerProvider value={{ ...CHOSEN, learner }}>
+          <div className="nt-shell">
+            <ShellBar place="home" />
+            <HomeScreen connected={[]} />
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    press,
+  ];
+}
+
 /** Home in the frame of its bar with the ring of tutor time at this share, its pop-over opened. */
 function ringOpen(
   name: string,
@@ -264,7 +312,9 @@ function report() {
 }
 
 /** Presses the button with the words of a key, in whichever language of the test the screen is. */
-async function press(key: "report.button" | "report.send"): Promise<void> {
+async function press(
+  key: "report.button" | "report.send" | "task.check" | "task.hint",
+): Promise<void> {
   // None found is a failure, not a skip.
   const names = [WORDS.en, WORDS.ru, wordsOf(PSEUDO, "en")].map((each) => each.text(key));
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
@@ -434,16 +484,20 @@ const SEEDED = await seeded();
 
 function devicePage() {
   return (
-    <DevicePage
-      device={SEEDED}
-      profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
-      onEraseAll={async () => "failed"}
-      site={{
-        estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
-        persisted: async () => false,
-        persist: async () => false,
-      }}
-    />
+    <ApiProvider value={routedApi(new WorksServer().routes)}>
+      <ApiProvider value={{} as Api}>
+        <DevicePage
+          device={SEEDED}
+          profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
+          onEraseAll={async () => "failed"}
+          site={{
+            estimate: async () => ({ usage: 1_500_000, quota: 120_000_000_000 }),
+            persisted: async () => false,
+            persist: async () => false,
+          }}
+        />
+      </ApiProvider>
+    </ApiProvider>
   );
 }
 
@@ -514,24 +568,6 @@ function ownKeyPage(connected: boolean) {
   );
 }
 
-/** An api that gives the text storage-consent alone, for the consent of a profile's page. */
-const STORAGE_API = {
-  legal: {
-    getLegalTexts: async () => ({
-      nextTexts: [],
-      texts: [
-        create(LegalTextSchema, {
-          id: "storage-consent",
-          version: 1,
-          body: "# Keeping works on our server\n\n## What is kept\n\n- each work, as the device holds it.\n",
-          summary: "Вы включаете хранение работ этого ученика на нашем сервере.",
-          summaryLanguage: "ru",
-        }),
-      ],
-    }),
-  },
-} as unknown as Api;
-
 /** An api of a profile whose cap is reached, beside the account's share: its page's tutor time. */
 const QUOTA_API = {
   account: {
@@ -546,22 +582,6 @@ const QUOTA_API = {
       }),
   },
 } as unknown as Api;
-
-/** The consent to keeping works opened on a profile's page, and switched on with no tick. */
-async function consenting(): Promise<void> {
-  const keep =
-    [...document.querySelectorAll<HTMLInputElement>("input[role=switch]")].at(-1) ?? null;
-  if (keep === null) throw new Error("no Keep works on the server");
-  // By the keyboard: after a pointer's click on a switch of Settings, axe's target-size check
-  // crashes Firefox's page.
-  keep.focus();
-  await userEvent.keyboard(" ");
-  const on = document.querySelector<HTMLButtonElement>("section form button[type=submit]");
-  if (on === null) throw new Error("no Switch it on");
-  await vi.waitFor(() => expect(on.disabled).toBe(false));
-  await userEvent.click(on);
-  expect(document.querySelector("section form [aria-invalid=true]")).not.toBeNull();
-}
 
 async function submit(): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>("button[type=submit]");
@@ -594,6 +614,7 @@ const NO_SKILLS: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "needs-tutor": 0,
   "no-tasks": 0,
   "not-assessed": 0,
 };
@@ -644,6 +665,12 @@ const PICKS = {
           title: "Towers",
           status: "locked" as const,
         },
+        ...(["needs-tutor", "no-tasks"] as const).map((why) => ({
+          skill: `example/number-puzzles/skill/${why}`,
+          title: `A skill with none: ${why}`,
+          status: why,
+          noTasks: why,
+        })),
       ],
     },
   ],
@@ -890,6 +917,48 @@ const KIDS = [
   }),
 ];
 
+/** An api of a child's progress: a mistake that repeats, and an attempt of each make. */
+const CHILD_WORK_API = routedApi((router) => {
+  router.service(ModuleService, { listConnectedModules: () => ({ modules: [] }) });
+  router.service(ProgressService, {
+    getProgress: () => ({
+      repeatingTraps: [
+        {
+          trap: "example/fair-shares/trap/one-more",
+          description: "Counts one part too many.",
+          attemptCount: 2,
+          lastClosedAt: { seconds: 1_796_200_000n },
+        },
+      ],
+      attempts: [
+        {
+          task: "example/fair-shares/task/a",
+          begunAt: { seconds: 1_796_200_000n },
+          reasonCode: ReasonCode.CONSOLIDATION,
+        },
+        {
+          task: "example/fair-shares/task/b",
+          begunAt: { seconds: 1_796_199_000n },
+          closeReason: CloseReason.CORRECT,
+          skillTitles: ["Halves and quarters"],
+          wrongAnswers: 2,
+          reasonCode: ReasonCode.PROBE,
+          grownUp: true,
+        },
+        {
+          task: "example/fair-shares/task/c",
+          begunAt: { seconds: 1_796_198_000n },
+          closeReason: CloseReason.NOT_SUITABLE,
+          lesson: "example/fair-shares/lesson/halves",
+          lessonTitle: "Halves",
+          reasonCode: ReasonCode.LESSON_CHOSEN,
+        },
+      ],
+      nextPageToken: "more",
+    }),
+  });
+});
+
 /** The steps of adding a learner at one of them, Comet's, with parent-consent 2 in force. */
 function adding(step: "pin" | "name" | "consent") {
   const flow = newFlow(step !== "pin", "US", "en");
@@ -968,6 +1037,51 @@ function ownConsent() {
       <OwnConsent
         learner={pebble(ConsentNeed.OWN)}
         onGiven={() => {}}
+        onFailed={() => {}}
+        onNotNow={() => {}}
+        onWhole={() => {}}
+      />
+    </ApiProvider>
+  );
+}
+
+/** A text asked anew, one of three questions in a row, with what is new in its next version. */
+function renew(kind: RenewKind) {
+  return (
+    <ApiProvider
+      value={routedApi((router) =>
+        router.service(LegalService, {
+          getLegalTexts: () => ({
+            texts: ["privacy-policy", "terms-of-use", "parent-consent", "teen-consent"].map(
+              (id) => ({
+                id,
+                version: 3,
+                inForceSince: "2026-12-24",
+                body: "# A text\n",
+                summary: "The gist.",
+                summaryLanguage: "en",
+                news: Array.from({ length: 6 }, (_, at) => ({
+                  version: 3,
+                  title: `Photos of pages ${at}`,
+                  text: "NovaTrail sends a photo of a page to an AI, with no name. It can be wrong.",
+                })),
+              }),
+            ),
+          }),
+        }),
+      )}
+    >
+      <Renew
+        kind={kind}
+        profile={pebble(ConsentNeed.NONE)}
+        accepted={new Map()}
+        step={{ at: 1, of: 3 }}
+        done={{
+          onAccount: () => {},
+          onProfile: () => {},
+          onWithdrawn: () => {},
+          onAccountDeleted: () => {},
+        }}
         onFailed={() => {}}
         onNotNow={() => {}}
         onWhole={() => {}}
@@ -1128,23 +1242,42 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ["adding a learner: the name", () => adding("name")],
   ["adding a learner: the owner's mark", () => adding("consent"), () => gistShown()],
   ["a teen's own consent", () => ownConsent(), () => gistShown()],
+  ["the terms asked anew", () => renew("terms"), () => gistShown()],
+  ["a parent's consent asked anew", () => renew("parent"), () => gistShown()],
+  ["a teen's own consent asked anew", () => renew("own"), () => gistShown()],
+  [
+    "a learner's own text as their profile opens",
+    () => (
+      <LearnerText
+        learner={pebble(ConsentNeed.NONE)}
+        text={create(LegalTextSchema, {
+          id: "teen-notice",
+          version: 2,
+          inForceSince: "2026-12-17",
+          summary: "NovaTrail keeps what you did. You can take it with you.",
+          summaryLanguage: "en",
+        })}
+        onWhole={() => {}}
+        onRead={() => {}}
+      />
+    ),
+  ],
   [
     "a teen's question before withdrawing their own consent",
     () => (
       <ApiProvider value={{} as Api}>
         <LearnerProvider value={{ ...CHOSEN, learner: pebble(ConsentNeed.NONE) }}>
-          <div className="nt-shell">
-            <ShellBar place="home" />
-            <HomeScreen connected={[]} />
-          </div>
+          <HomeScreen connected={[]} />
+          <WithdrawOwn
+            learner={pebble(ConsentNeed.NONE)}
+            onWithdrawn={() => {}}
+            onFailed={() => {}}
+            onClose={() => {}}
+          />
         </LearnerProvider>
       </ApiProvider>
     ),
     async () => {
-      await userEvent.click(document.querySelector(".nt-learner-pill") as HTMLElement);
-      await userEvent.click(
-        document.querySelector('button.nt-menu-row[data-tone="delete"]') as HTMLElement,
-      );
       await expect.element(page.getByRole("alertdialog")).toBeVisible();
     },
   ],
@@ -1168,6 +1301,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "in-progress": 6,
                     "ready-to-start": 9,
                     locked: 13,
+                    "needs-tutor": 0,
                     "no-tasks": 0,
                     "not-assessed": 1,
                   },
@@ -1176,7 +1310,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     lesson: "example/number-puzzles/lesson/gaps",
                     title: "Gaps and posts",
                     step: 2,
-                    segments: 6,
+                    steps: 6,
                     open: true,
                     passed: 1,
                     lessons: 8,
@@ -1194,6 +1328,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     "in-progress": 1,
                     "ready-to-start": 1,
                     locked: 4,
+                    "needs-tutor": 0,
                     "no-tasks": 0,
                     "not-assessed": 0,
                   },
@@ -1219,11 +1354,12 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     ),
   ],
   ["Home with the profile's menu open", ...homeWith("button.nt-learner-pill")],
+  ["Home with a child's Help open", ...childHelp()],
   [
     "Home with the bell open on the goal's ends, a goal's earlier ones unfolded and the bar of a removal",
     () => (
       <ApiProvider value={{} as Api}>
-        <LearnerProvider value={{ ...CHOSEN, learner: ENDED }}>
+        <LearnerProvider value={{ ...CHOSEN, learner: ENDED, children: [COMET_ENDED] }}>
           <div className="nt-shell">
             <ShellBar place="home" />
             <HomeScreen connected={[]} />
@@ -1394,6 +1530,35 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         wrongAnswers: 1,
         verdict: { kind: "not-yet", read: "4", parts: [{ verdict: "not-yet" }], chose: true },
       }),
+  ],
+  [
+    "the sheet of a task of a module answered by a tap, Check pressed with none",
+    () =>
+      moduleSheet(
+        {},
+        {
+          options: { item: 1, slot: 1, options: ["4", "5"], bound: true },
+          optionsOpen: true,
+          wordless: true,
+        },
+      ),
+    async () => {
+      await press("task.check");
+      const lines = [WORDS.en, WORDS.ru, wordsOf(PSEUDO, "en")].map((each) =>
+        each.text("paper.choose-first-open"),
+      );
+      await vi.waitFor(() =>
+        expect(lines).toContain(document.querySelector(".nt-card-line")?.textContent),
+      );
+    },
+  ],
+  [
+    "the sheet of a task of a module where nobody answers a question, the tutor's panel by Hint",
+    () => moduleSheet({}, { wordless: true }),
+    async () => {
+      await press("task.hint");
+      await vi.waitFor(() => expect(document.querySelector(".nt-tutor-head")).toBeTruthy());
+    },
   ],
   [
     "the sheet of a task of a module solved, with Next task",
@@ -1599,6 +1764,28 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
+    "a child's tasks and the mistakes that repeat, beside the section's list",
+    () => (
+      <ApiProvider value={CHILD_WORK_API}>
+        <PackagesProvider value={MAPPED}>
+          <AdultSection
+            route={{ screen: "adults", parts: ["profile", "work"] }}
+            device={memoryDevice().device}
+            profiles={[OWNER, create(ProfileSchema, { profileId: "p2", pseudonym: "Аня" })]}
+            opened="p2"
+            onSaved={() => {}}
+            onFailed={() => {}}
+            onEraseAll={async () => "failed"}
+            onLegal={() => {}}
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelectorAll(".nt-work-row")).toHaveLength(4));
+    },
+  ],
+  [
     "This device in the section, beside its list",
     () => (
       <ApiProvider value={POLICY_API}>
@@ -1639,7 +1826,6 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={{} as Api}>
         <ProfilePage
-          device={memoryDevice().device}
           profile={{ ...OWNER, pseudonym: " " }}
           onSaved={() => {}}
           onFailed={() => {}}
@@ -1649,42 +1835,10 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     submit,
   ],
   [
-    "a profile's page asking the consent to keep works on the server, unticked",
-    () => (
-      <ApiProvider value={STORAGE_API}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={OWNER}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
-      </ApiProvider>
-    ),
-    consenting,
-  ],
-  [
-    "a profile's page with its works kept on the server",
-    () => (
-      <ApiProvider value={{} as Api}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={{ ...OWNER, workStorage: true }}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
-      </ApiProvider>
-    ),
-  ],
-  [
     "a profile's page with the tutor time of the profile and the account, its cap reached",
     () => (
       <ApiProvider value={QUOTA_API}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={OWNER}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
+        <ProfilePage profile={OWNER} onSaved={() => {}} onFailed={() => {}} />
       </ApiProvider>
     ),
     async () => {
@@ -1811,7 +1965,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       (await profileRow("logic")).click();
       const skills = await vi.waitFor(() => {
         const found = document.querySelector<HTMLButtonElement>(
-          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn",
+          "dialog.nt-cog-abpop[open] .nt-cog-ap-btn:last-child",
         );
         if (found === null) throw new Error("no window yet");
         return found;
@@ -1844,18 +1998,57 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" owner letter />
+          <CognitiveMapScreen profileId="p1" owner />
         </PackagesProvider>
       </ApiProvider>
     ),
     letterShown,
   ],
   [
+    "a child's cognitive map, its goal set by a grown-up, its Portrait with the tutor's letter",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen
+            profileId="p1"
+            goal={create(GoalSchema, { items: [areaItem("numbers")] })}
+            child
+          />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    letterShown,
+  ],
+  [
+    "a child's cognitive map, the PIN asked in the profile's menu to remove the goal",
+    () => (
+      <ApiProvider value={cognitiveApi("map")}>
+        <LearnerProvider value={{ ...CHOSEN, learner: COMET_ENDED, settingsLocked: true }}>
+          <div className="nt-shell">
+            <ShellBar place="cognitive" />
+            <PackagesProvider value={AREAS_MAPPED}>
+              <CognitiveMapScreen
+                profileId="p1"
+                goal={create(GoalSchema, { items: [areaItem("numbers")] })}
+                child
+              />
+            </PackagesProvider>
+          </div>
+        </LearnerProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await profileRow("logic");
+      document.querySelector<HTMLButtonElement>("button.nt-goal-change")?.click();
+      await vi.waitFor(() => expect(document.querySelector(".nt-menu-pin-why")).not.toBeNull());
+    },
+  ],
+  [
     "the cognitive map, the report of the tutor's letter",
     () => (
       <ApiProvider value={cognitiveApi("map")}>
         <PackagesProvider value={AREAS_MAPPED}>
-          <CognitiveMapScreen profileId="p1" owner letter />
+          <CognitiveMapScreen profileId="p1" owner />
         </PackagesProvider>
       </ApiProvider>
     ),
@@ -2071,8 +2264,11 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
         // takes its width from the element by a ResizeObserver.
         for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
         expect(await settledViolations(), `axe at ${width} px`).toEqual([]);
+        // A panel still coming in is drawn scaled down: its targets are measured where they stand.
+        await atRest();
         expect(smallTargets(), `targets at ${width} px`).toEqual([]);
-        expect(overflows(), `layout at ${width} px`).toEqual([]);
+        // The sheet comes to its place beside the tutor over several frames, more on a busy machine.
+        await expect.poll(() => overflows(), { message: `layout at ${width} px` }).toEqual([]);
       }
       await expect.element(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(captionlessOffList(words), "buttons without a caption").toEqual([]);

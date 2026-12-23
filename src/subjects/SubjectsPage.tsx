@@ -4,7 +4,8 @@
 // goes with a card to its new place. A card says what its module is: its title in the language of
 // its texts beside the pill of its kind; a line of its subject, whom it is for and its languages,
 // its explanation language first, and under it, by a globe, a note where it has no translation into
-// the screen's language; its skills, three by name and the rest in a pop-over by tier;
+// the screen's language; what it teaches, its manifest's tagline; its skills, three by name and
+// the rest in a pop-over by tier;
 // on a connected one a square for each skill in its state's colour, as Home's card, its counts, the
 // mark "Connected" and its skill map; on another, Connect. "About the
 // module" in its bottom row opens the module page (ModulePage.tsx), at `#/subjects/<module ID>`,
@@ -42,7 +43,14 @@ import { languageNames, noTranslation } from "./languages.ts";
 import { ModulePage } from "./ModulePage.tsx";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { byTitle, type ModuleCard, type SkillList } from "./modules.ts";
-import { closeModulePage, forgetOpener, openedFromPage, openModulePage } from "./pageRoute.ts";
+import {
+  closeModulePage,
+  connectAsked,
+  forgetOpener,
+  openedFromPage,
+  openLicense,
+  openModulePage,
+} from "./pageRoute.ts";
 import { judged } from "./states.ts";
 import { useModulePage } from "./useModulePage.ts";
 import { type CardAction, useModules } from "./useModules.ts";
@@ -185,6 +193,7 @@ function Card({
   const id = useId();
   const own = action === "disconnect";
   const list = card.skillList;
+  const tagline = card.about?.tagline;
   const line = lineOf(card, words, language);
   const kind = kindOf(card);
   const lang = card.language === undefined ? {} : { lang: card.language };
@@ -217,6 +226,11 @@ function Card({
             {card.digest === undefined ? <p>{words.text("subjects.unavailable")}</p> : null}
           </div>
         </div>
+        {tagline === undefined ? null : (
+          <p className="nt-catalog-tag" {...lang}>
+            {tagline}
+          </p>
+        )}
         {list === undefined || list.count === 0 ? null : (
           <div className="nt-catalog-skills">
             <p className="nt-catalog-caps">
@@ -562,7 +576,8 @@ function PageOver({
   const card = mine ?? catalog?.find((each) => each.moduleId === moduleId);
   const own = mine !== undefined;
   const known = connected !== undefined && catalog !== undefined;
-  const { page, retry } = useModulePage(card?.digest);
+  const digest = card?.digest;
+  const { page, retry } = useModulePage(digest);
   const solve = useSolve(profileId, device);
   const media = useMemo(
     () => (card?.digest === undefined ? undefined : files.media(card.digest)),
@@ -614,6 +629,7 @@ function PageOver({
       {...(fromCourse === undefined ? {} : { back: fromCourse.title })}
       onBack={closeModulePage}
       onMap={() => navigate(moduleMapRoute(moduleId))}
+      {...(digest === undefined ? {} : { onLicense: () => openLicense(digest) })}
       onContinue={() => {
         if (card !== undefined) solve.onSolve(card);
       }}
@@ -647,6 +663,19 @@ export function SubjectsPage({
   readonly device?: Device;
 }) {
   const modules = useModules(profileId, true, true);
+  // The grade chosen on Home: once the lists have come, its Connect stands in the middle of the
+  // screen with the focus on it.
+  const listed = modules.connected !== undefined && modules.catalog !== undefined;
+  useEffect(() => {
+    if (!listed || moduleId !== undefined) return;
+    const asked = connectAsked();
+    if (asked === undefined) return;
+    const connect = document.querySelector<HTMLElement>(
+      `[data-module="${CSS.escape(asked)}"][data-action="connect"]`,
+    );
+    connect?.scrollIntoView({ block: "center" });
+    connect?.focus({ preventScroll: true });
+  }, [listed, moduleId]);
   const course =
     moduleId === undefined
       ? undefined

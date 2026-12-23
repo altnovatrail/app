@@ -2,7 +2,7 @@
 // sees them, the pictures and the empty texts left out.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { describe, expect, it } from "vitest";
-import { examplePhrases, explanationPhrases, hintPhrases, lineText } from "./texts.ts";
+import { examplePhrases, explanationPhrases, hintPhrases } from "./texts.ts";
 
 const texts = (phrases: readonly { text: string }[]) => phrases.map(({ text }) => text);
 
@@ -69,73 +69,31 @@ describe("an explanation", () => {
   });
 });
 
-describe("a line", () => {
-  it("is written as one text, with a box where it has one", () => {
-    expect(lineText([{ text: "  7 × 8 " }, {}, { text: "" }])).toBe("7 × 8 □");
-  });
-});
-
 describe("a worked example", () => {
   const example = {
-    statement: [{ text: "Find the missing numbers." }, { picture: "media/rows.png" }],
-    canvas: { kind: "workbook" },
-    lines: [
-      {
-        line: [
-          { text: "3 ×" },
-          { binding: "box", value: "4" },
-          { text: "=" },
-          { binding: "box", value: "12" },
-        ],
-      },
-      { line: [{ binding: "box", value: "5" }, { text: "× 2 = 10" }] },
-    ],
+    statement: [{ text: "Halve 8." }, { picture: "media/rows.png" }],
+    canvas: { kind: "handwriting_sheet" },
     demo: [
-      { text: "Three fours make twelve.", fill: { line: 1, box: 2 } },
-      { fill: { line: 1, box: 1 } },
-      { picture: "media/arrow.png" },
-      { text: "Five twos make ten.", fill: { line: 2, box: 1 } },
+      { text: "8 is 4 and 4." },
+      { picture: "media/arrow.png", alt: "An arrow" },
+      { text: "Half of 8 is 4." },
     ],
   } as unknown as open.WorkedExample;
 
-  it("reads its statement and its lines with boxes before the demo opens", () => {
-    expect(texts(examplePhrases(example, 0, false, "en"))).toEqual([
-      "Find the missing numbers.",
-      "3 × □ = □",
-      "□ × 2 = 10",
+  it("reads its statement before the demo opens, its pictures left out", () => {
+    expect(texts(examplePhrases(example, 0, false, "en"))).toEqual(["Halve 8."]);
+  });
+
+  it("reads the opened parts' texts after the statement", () => {
+    expect(texts(examplePhrases(example, 1, false, "en"))).toEqual(["Halve 8.", "8 is 4 and 4."]);
+    expect(texts(examplePhrases(example, 3, false, "en"))).toEqual([
+      "Halve 8.",
+      "8 is 4 and 4.",
+      "Half of 8 is 4.",
     ]);
   });
 
-  it("reads a box the opened demo filled with what it wrote, and the opened parts' texts", () => {
-    expect(texts(examplePhrases(example, 1, false, "en"))).toEqual([
-      "Find the missing numbers.",
-      "3 × □ = 12",
-      "□ × 2 = 10",
-      "Three fours make twelve.",
-    ]);
-    expect(texts(examplePhrases(example, 4, false, "en"))).toEqual([
-      "Find the missing numbers.",
-      "3 × 4 = 12",
-      "5 × 2 = 10",
-      "Three fours make twelve.",
-      "Five twos make ten.",
-    ]);
-  });
-
-  it("reads no part of a demo the learner hid, nor what it wrote in the boxes", () => {
-    expect(texts(examplePhrases(example, 4, true, "en"))).toEqual([
-      "Find the missing numbers.",
-      "3 × □ = □",
-      "□ × 2 = 10",
-    ]);
-  });
-
-  it("reads an example on a sheet, with no lines", () => {
-    const sheet = {
-      statement: [{ text: "Halve 8." }],
-      canvas: { kind: "sheet" },
-      demo: [{ text: "8 is 4 and 4." }],
-    } as unknown as open.WorkedExample;
-    expect(texts(examplePhrases(sheet, 1, false, "en"))).toEqual(["Halve 8.", "8 is 4 and 4."]);
+  it("reads no part of a demo the learner hid", () => {
+    expect(texts(examplePhrases(example, 3, true, "en"))).toEqual(["Halve 8."]);
   });
 });

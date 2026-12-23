@@ -28,7 +28,7 @@ import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { type Api, createApi } from "../api/client.ts";
-import { goalDay, goalMoment } from "../cognitive/goal.ts";
+import { areaItem, goalDay, goalMoment } from "../cognitive/goal.ts";
 import { eraseProfile } from "../storage/erase.ts";
 import { openProfile } from "../storage/profile.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
@@ -236,7 +236,6 @@ describe("the frame of Home", () => {
     });
     const learner = {
       ...learnerWith(),
-      storing: true,
       openLegal: (page: unknown) => opened.push(page),
     };
     renderBar(learner, legalApi([next]));
@@ -249,19 +248,17 @@ describe("the frame of Home", () => {
     expect(
       bell.getByText("Applies from November 27, 2026. Until then, version 2 is in force."),
     ).toBeVisible();
-    expect(bell.getByText(/turn that off in Settings before that day/)).toBeVisible();
     await vi.waitFor(() => expect(button).not.toHaveClass("nt-bell-new"));
     expect(button).not.toHaveAccessibleDescription("1 new");
     await userEvent.click(bell.getByRole("button", { name: "Read Privacy Policy, version 3" }));
     expect(opened).toEqual([{ screen: "legal", parts: ["privacy-policy", "next"] }]);
     cleanup();
-    // Shown once on this device, it has no dot again; no profile keeping works, no line of it.
-    renderBar({ ...learnerWith(), storing: false }, legalApi([next]));
+    // Shown once on this device, it has no dot again.
+    renderBar(learnerWith(), legalApi([next]));
     const again = screen.getByRole("button", { name: "Notifications" });
     await userEvent.click(again);
     expect(await screen.findByText("Privacy Policy: version 3")).toBeVisible();
     expect(again).not.toHaveClass("nt-bell-new");
-    expect(screen.queryByText(/turn that off in Settings/)).toBeNull();
     window.localStorage.removeItem("novatrail.bell.seen");
   });
 
@@ -456,6 +453,84 @@ describe("the frame of Home", () => {
     expect(titles(withLater)).toEqual(["Numbers and counting", "Creativity"]);
     expect(within(withLater).queryByRole("button", { name: /more$/ })).toBeNull();
     window.localStorage.removeItem("novatrail.bell.seen");
+  });
+
+  it("tells the owner how the children's goals ended, whose each was and where the next one is set", async () => {
+    const child = (
+      profileId: string,
+      pseudonym: string,
+      goalEnds: GoalEnd[],
+      goal?: string,
+    ): Profile =>
+      create(ProfileSchema, {
+        profileId,
+        pseudonym,
+        ageCategory: "under_13",
+        goalEnds,
+        ...(goal === undefined
+          ? {}
+          : {
+              goal: {
+                items: [areaItem(goal)],
+                until: timestampFromDate(new Date("2099-01-01T00:00:00Z")),
+              },
+            }),
+      });
+    const comet = child("c1", "Comet", [
+      end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z"),
+      end("numbers", GoalEndReason.MONTH_OVER, "2026-10-20T09:00:00Z"),
+    ]);
+    const maple = child(
+      "c2",
+      "Maple",
+      [end("space", GoalEndReason.MONTH_OVER, "2026-12-01T09:00:00Z")],
+      "logic",
+    );
+    const { device } = memoryDevice();
+    renderBar({ ...learnerWith(), device, children: [comet, maple] });
+    const button = screen.getByRole("button", { name: "Notifications" });
+    await vi.waitFor(() => expect(button).toHaveAccessibleDescription("2 new"));
+    await userEvent.click(button);
+    const bell = screen.getByRole("dialog", { name: "Notifications" });
+    expect(captions(bell)).toEqual(["Children's goals"]);
+    expect(titles(bell)).toEqual(["Maple · Space and shapes", "Comet · Numbers and counting"]);
+    const [first, second] = [...bell.querySelectorAll(".nt-bell-item")].map(
+      (line) => line.textContent,
+    );
+    // A goal in force already: nothing to set. And no way to the child's map from here.
+    expect(first).toContain("Removed: a month passed");
+    expect(first).not.toContain("The next one");
+    expect(second).toContain(`Reached· ${day("2026-11-30T09:00:00Z")}`);
+    expect(second).toContain("The next one is set in Comet's profile, on the cognitive map");
+    expect(bell.querySelectorAll(".nt-bell-item button")).toHaveLength(2);
+    // Its × takes the earlier ends too, in the owner's bell alone.
+    await userEvent.click(
+      within(bell).getByRole("button", {
+        name: "Remove the notification of Comet's goal “Numbers and counting”",
+      }),
+    );
+    expect(titles(bell)).toEqual(["Maple · Space and shapes"]);
+    await vi.waitFor(async () =>
+      expect(await (await openProfile(device, "p1"))?.bellGone()).toHaveLength(2),
+    );
+    await userEvent.click(within(bell).getByRole("button", { name: "Undo" }));
+    expect(titles(bell)).toHaveLength(2);
+  });
+
+  it("gives the session a child's profile too, where its goal ended while the owner's frame opens", async () => {
+    const was = create(ProfileSchema, { profileId: "c1", pseudonym: "Comet" });
+    const now = create(ProfileSchema, {
+      ...was,
+      goalEnds: [end("numbers", GoalEndReason.REACHED, "2026-11-30T09:00:00Z")],
+    });
+    const saved: Profile[] = [];
+    const learner = learnerWith();
+    renderBar(
+      { ...learner, children: [was], onSaved: (profile) => saved.push(profile) },
+      accountApi([learner.learner, now]),
+    );
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.profileId).toBe("c1");
   });
 
   it("removes every line by the trash of the heading, and gives them all back by Undo", async () => {

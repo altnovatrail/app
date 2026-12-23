@@ -12,7 +12,7 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { describe, expect, it, vi } from "vitest";
 import { createApi } from "../api/client.ts";
 import { ApiError } from "../api/failure.ts";
-import { OPERATOR_SECTION, sectionOf, titleOf, tokensOf } from "./body.ts";
+import { OPERATOR_SECTION, sectionOf, tokensOf } from "./body.ts";
 import {
   ACCOUNT_TEXTS,
   accountTexts,
@@ -23,7 +23,6 @@ import {
   readLegal,
   readTexts,
   refsOf,
-  STORAGE_TEXT,
   versionsOf,
 } from "./texts.ts";
 
@@ -93,25 +92,25 @@ describe("the legal texts", () => {
     // The pages' own, in their order: a family's text has no page.
     expect(pageNext(read.next).map((t) => t.id)).toEqual(["privacy-policy"]);
     expect(nextOf(read.next, "privacy-policy")?.version).toBe(3);
-    expect(nextOf(read.next, STORAGE_TEXT)).toBeUndefined();
+    expect(nextOf(read.next, "storage-consent")).toBeUndefined();
     next = false;
     expect((await readLegal(api, "en")).next).toEqual([]);
     expect(await readTexts(api, "en")).toHaveLength(1);
   });
 
   it("finds a text's current and next versions, and none while it has no version", () => {
-    const legal = { texts: [text("privacy-policy", 2), text(STORAGE_TEXT, 3)], next: [] };
-    expect(versionsOf(legal, STORAGE_TEXT).current).toMatchObject({
+    const legal = { texts: [text("privacy-policy", 2), text("storage-consent", 3)], next: [] };
+    expect(versionsOf(legal, "storage-consent").current).toMatchObject({
       id: "storage-consent",
       version: 3,
     });
-    expect(versionsOf(legal, STORAGE_TEXT).next).toBeUndefined();
-    const only = { texts: [text("privacy-policy", 2)], next: [text(STORAGE_TEXT, 4)] };
-    expect(versionsOf(only, STORAGE_TEXT).current).toBeUndefined();
-    expect(versionsOf(only, STORAGE_TEXT).next?.version).toBe(4);
+    expect(versionsOf(legal, "storage-consent").next).toBeUndefined();
+    const only = { texts: [text("privacy-policy", 2)], next: [text("storage-consent", 4)] };
+    expect(versionsOf(only, "storage-consent").current).toBeUndefined();
+    expect(versionsOf(only, "storage-consent").next?.version).toBe(4);
   });
 
-  it("makes pages of the account's texts, the consent to the storage, a parent's and a teen's, not of a notice", () => {
+  it("makes pages of the account's texts, the consent to keeping works asked before, a parent's and a teen's, and holds a learner's own text out of their list", () => {
     expect(PAGE_TEXTS).toEqual([
       "privacy-policy",
       "terms-of-use",
@@ -122,7 +121,8 @@ describe("the legal texts", () => {
     expect(isPageText("terms-of-use")).toBe(true);
     expect(isPageText("parent-consent")).toBe(true);
     expect(isPageText("teen-consent")).toBe(true);
-    expect(isPageText("teen-notice")).toBe(false);
+    expect(isPageText("teen-notice")).toBe(true);
+    expect(isPageText("child-notice")).toBe(true);
     expect(isPageText("accessibility")).toBe(false);
   });
 
@@ -148,15 +148,6 @@ describe("the legal texts", () => {
 });
 
 describe("a body of Markdown", () => {
-  it("takes its title from the heading of the first level that begins it", () => {
-    expect(titleOf("\n# Privacy Policy &amp; more\n\nText.")).toBe("Privacy Policy & more");
-    expect(titleOf("Text first.\n\n# Later")).toBeUndefined();
-    expect(titleOf("## Second level")).toBeUndefined();
-    // Its words alone, with no markup, and a code span as written.
-    expect(titleOf("# Terms of **Use** \\*draft\\* `&amp;`")).toBe("Terms of Use *draft* &amp;");
-    expect(titleOf("# &laquo;Оператор&raquo; &mdash; &unknown;")).toBe("«Оператор» — &unknown;");
-  });
-
   it("gives the section Who we are, up to the next heading of its level, and none without it", () => {
     const body = [
       "# Privacy policy",

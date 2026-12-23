@@ -45,6 +45,7 @@ import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { SKILL_MAP, SUBJECTS } from "../app/router.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
+import { en } from "../i18n/en.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
 import { PackageChecks } from "../packages/checks.ts";
@@ -128,7 +129,7 @@ interface Setup {
     | Promise<{ kind: ChoiceKind; choiceId?: string }>;
   /** The attempt the learner has open outside a lesson. */
   readonly attempt?: string;
-  readonly connect?: () => void;
+  readonly connect?: () => void | Promise<void>;
   /** What ListCatalog gives, in place of the multiplication table alone. */
   readonly catalog?: { moduleId: string; packageDigest: string }[];
   /** What ListCourses gives; none by default. */
@@ -205,9 +206,9 @@ async function renderMap(
         asked.push(`skill ${request.moduleId} ${request.skill}`);
         return {};
       },
-      connectModule(request) {
+      async connectModule(request) {
         asked.push(`connect ${request.moduleId}`);
-        setup.connect?.();
+        await setup.connect?.();
         return { modules: [{ moduleId: request.moduleId, packageDigest: D2 }] };
       },
     });
@@ -742,6 +743,40 @@ describe("a module's map", () => {
     expect(screen.getByRole("region", { name: "Modules to connect" })).toBeVisible();
   });
 
+  it("covers the screen with its words from the press of Connect till api answers, on both", async () => {
+    const words = () =>
+      screen.queryByText(en["subjects.connecting"], { selector: ".nt-opening-words" });
+    let answer: () => void = () => {};
+    const connect = () =>
+      new Promise<void>((done) => {
+        answer = done;
+      });
+    // A module that teaches an anchor skill, offered above the map.
+    await renderMap(moduleMapRoute(SHARES), { maps: [() => UNKNOWN], connect });
+    await userEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(words()).toBeVisible());
+    answer();
+    const done = await screen.findByText("Connected: it is on Home now");
+    await waitFor(() => expect(done).toHaveFocus());
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+    cleanup();
+    // The map of a module not connected.
+    await renderMap(moduleMapRoute(SHARES), {
+      maps: [
+        () => {
+          throw new ConnectError("not connected", Code.NotFound);
+        },
+        () => ({ packageDigest: D1 }),
+      ],
+      catalog: [{ moduleId: SHARES, packageDigest: D1 }],
+      connect,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(words()).toBeVisible());
+    answer();
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+  });
+
   it("says what a connection came to when it fails, and offers it again", async () => {
     let fail = true;
     await renderMap(moduleMapRoute(SHARES), {
@@ -942,7 +977,17 @@ describe("a module's map", () => {
     expect(screen.getByRole("region", { name: "Skill map: Fair shares" })).toBeTruthy();
     const element = await drawn();
     expect(element.skillMap).toBeNull();
-    // Connect connects it at once, as on the grade's tile.
+    // Connect connects it at once, as on the grade's tile; the module stays at the heading while its
+    // map is read again, so that the map's frame keeps its place.
+    const module = screen.getByRole("button", { name: /Fair shares/ });
+    const frame = screen.getByRole("region", { name: "Skill map: Fair shares" });
+    const top = frame.getBoundingClientRect().top;
+    const tops = new Set<number>();
+    const seen = new MutationObserver(() => {
+      if (module.isConnected) tops.add(frame.getBoundingClientRect().top);
+      else tops.add(-1);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
     await userEvent.click(screen.getByRole("button", { name: "Connect grade 2" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await vi.waitFor(() => expect(asked).toContain(`connect ${SHARES}`));
@@ -951,6 +996,8 @@ describe("a module's map", () => {
     await vi.waitFor(() =>
       expect(document.querySelector("novatrail-skill-map")?.skillMap).not.toBeNull(),
     );
+    seen.disconnect();
+    expect([...tops]).toEqual([top]);
     expect(screen.queryByText(off)).toBeNull();
   });
 

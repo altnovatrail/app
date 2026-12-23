@@ -11,6 +11,7 @@ import {
   type Account,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type Profile,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
@@ -76,6 +77,23 @@ export function ownGiven(profile: Profile): boolean {
   );
 }
 
+/** Whether the learner's own consent stands on the profile: an adult answers nothing in their place. */
+export function learnerDecides(profile: Profile): boolean {
+  return profile.consent?.giver === ConsentGiver.LEARNER;
+}
+
+/**
+ * Whether the server keeps the works of the profile's modules: the text its consent stands on names
+ * them. Until a consent that does is given, each work stays on the device.
+ */
+export function keepsWorks(profile: Profile): boolean {
+  return (
+    profile.consent !== undefined &&
+    !waitsForOwn(profile) &&
+    !profile.consent.closed.includes(ConsentScope.STORED_WORKS)
+  );
+}
+
 /** Whether the current version of `parent-consent` takes the owner's mark: none, or an older, does not. */
 export function markOffered(text: LegalText | undefined): boolean {
   return text !== undefined && text.version >= MARKED_FROM;
@@ -91,6 +109,8 @@ export type PinResult =
   | { readonly kind: "locked"; readonly until: Date | undefined }
   /** `SetPin` found a PIN set already, on another device: it is checked instead. */
   | { readonly kind: "set-already" }
+  /** The account has no PIN to check. */
+  | { readonly kind: "none" }
   | { readonly kind: "failed"; readonly failure: Failure };
 
 /** `SetPin`, at the first child. */
@@ -117,6 +137,7 @@ export async function verifyPin(api: Api, pin: string, key: string): Promise<Pin
     return { kind: "wrong", left: check.attemptsLeft };
   } catch (reason) {
     const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.NO_PIN)) return { kind: "none" };
     if (refusedWith(failure, Cause.PIN_LOCKED)) {
       const data = failure.kind === "refused" ? failure.data : undefined;
       return {

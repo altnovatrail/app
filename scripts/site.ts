@@ -10,9 +10,9 @@
 //   gives with the file's values, frame-ancestors 'none' with it, and no-cache; nowhere
 //   Cross-Origin-Opener-Policy: same-origin, which breaks the sign-in window;
 // - the page in Chromium, WebKit and Firefox, under the site's own header and with Google's own
-//   script: no violation of the CSP, nothing but app's origin asked before the tap of "Sign in with
-//   Google" — but in WebKit, which the SDK takes for Safari, what it loads at every start, and the
-//   refusal of gapi's ping —, after it no host but those of the sign-in, and the window opened on
+//   script: no violation of the CSP — gapi's ping refused is none —, nothing but app's origin asked
+//   before the tap of "Sign in with Google" — but in WebKit, which the SDK takes for Safari, what it
+//   loads at every start —, after it no host but those of the sign-in, and the window opened on
 //   the sign-in pages of authDomain, whose project lets the site's host sign in. The window is then
 //   closed: nobody signs in.
 import { readFileSync } from "node:fs";
@@ -142,20 +142,23 @@ export function fetchAsk(origin: string, fetcher: typeof fetch = fetch): Ask {
 /** gapi's ping, which the header's connect-src refuses. */
 const GAPI_PING = new URL("https://apis.google.com/js/gen_204");
 
-/** A refusal of connect-src as the event gives it, and as WebKit writes it in the console. */
+/**
+ * A refusal of connect-src as the event gives it, and as Chromium, in two lines, and WebKit write it
+ * in the console. Firefox's line writes the policy's name with hyphens, which no record takes.
+ */
 const REFUSALS = [
   /^connect-src (\S+)$/,
+  /^Connecting to '(\S+)' violates the following Content Security Policy directive: "connect-src [^"]*"\. The action has been blocked\.$/,
+  /^Fetch API cannot load (\S+)\. Refused to connect because it violates the document's Content Security Policy\.$/,
   /^Refused to connect to (\S+) because it does not appear in the connect-src directive of the Content Security Policy\.$/,
 ];
 
 /**
- * Whether a line of a violation is the one refusal of the CSP the page test and the site check
- * expect: in WebKit, which the SDK takes for Safari and so loads gapi at every start, connect-src
- * refusing gapi's ping, whatever its query. Sent now and then, it is no violation there; in any
- * other engine, and any other refusal, is.
+ * Whether a line of a violation is the one refusal of the CSP that a page with Google's own gapi
+ * may make: connect-src refusing gapi's ping, whatever its query, which gapi sends now and then
+ * wherever it runs. Any other refusal is a violation.
  */
-export function expectedRefusal(engine: string | undefined, line: string): boolean {
-  if (engine !== "webkit") return false;
+export function pingRefused(line: string): boolean {
   const address = REFUSALS.map((form) => form.exec(line)?.[1]).find((found) => found !== undefined);
   const url = address === undefined ? null : URL.parse(address);
   return url?.origin === GAPI_PING.origin && url.pathname === GAPI_PING.pathname;
@@ -163,12 +166,12 @@ export function expectedRefusal(engine: string | undefined, line: string): boole
 
 /**
  * The violations of the CSP a page records from now on, by the event and by the console, in their
- * order: every one but the refusal an engine is expected to make.
+ * order: every one but gapi's ping refused, where `gapi` says that Google's own script runs there.
  */
-export async function recordViolations(page: Page, engine: string | undefined): Promise<string[]> {
+export async function recordViolations(page: Page, gapi: boolean): Promise<string[]> {
   const violations: string[] = [];
   const record = (line: string) => {
-    if (!expectedRefusal(engine, line)) violations.push(line);
+    if (!gapi || !pingRefused(line)) violations.push(line);
   };
   await page.exposeFunction("reportViolation", record);
   // The page's own script, as text: this program of tsc sees Node, not the DOM.
@@ -270,7 +273,8 @@ export async function browserProblems(
   const engine = context.browser()?.browserType().name();
   try {
     const page = await context.newPage();
-    const violations = await recordViolations(page, engine);
+    // Google's own script runs in every engine, from the tap at the latest.
+    const violations = await recordViolations(page, true);
     const requests: URL[] = [];
     // Every request of the page and of its frames; the window is a page of its own.
     page.on("request", (request) => requests.push(new URL(request.url())));
@@ -381,7 +385,7 @@ export async function check(
     `/deployment.json: app reads it; api ${deployment.api}, sign-in ${deployment.signIn.authDomain}`,
     `/ and /index.html: index.html of the release, with no-cache and the CSP header of csp.json`,
     `${files.size - 1} more files of the archive at their paths, ${assets} of them in assets/: the bytes of the release`,
-    `the page in ${engines.join(", ")}: no violation of the CSP${inWebkit ? " — in WebKit gapi's ping, if refused, is none —" : ""}, only /deployment.json and the build before the tap${inWebkit ? " — and in WebKit what the SDK loads for Safari —," : ","} the window on https://${deployment.signIn.authDomain}/__/auth/handler, and no host but those of the sign-in`,
+    `the page in ${engines.join(", ")}: no violation of the CSP — gapi's ping, if refused, is none —, only /deployment.json and the build before the tap${inWebkit ? " — and in WebKit what the SDK loads for Safari —," : ","} the window on https://${deployment.signIn.authDomain}/__/auth/handler, and no host but those of the sign-in`,
   ];
   return { lines, problems };
 }

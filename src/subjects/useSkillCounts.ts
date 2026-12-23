@@ -5,7 +5,7 @@
 // the device; from the same map and graph, the skills its choice of tasks offers, by tier and
 // suggested, and each skill's cell with the tasks of its pool done, as the answer counts them, and
 // the tasks done of the module's pool and of each skill's, which the tile of its tasks counts. A map
-// that does not come, or a module with no skill graph, leaves its card with no bar; a map on its
+// that does not come, which its card says, or a module with no skill graph, leaves its card with no bar; a map on its
 // way gives its card the mark that it is being counted, for the card's skeleton.
 // The next lists read — a retry, a connection — ask again for a map that failed, and never
 // again for one that came.
@@ -123,7 +123,11 @@ export function useSkillCounts(
         if (card.digest === undefined) return card;
         const key = keyOf(profileId, card);
         const got = counted.get(key);
-        if (got === undefined) return failed.has(key) ? card : { ...card, counting: true as const };
+        if (got === undefined) {
+          return failed.has(key)
+            ? { ...card, uncounted: true as const }
+            : { ...card, counting: true as const };
+        }
         if (got === null) return card;
         return {
           ...card,

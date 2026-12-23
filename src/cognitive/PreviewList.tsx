@@ -1,8 +1,8 @@
 // "The tutor will start with", the preview of the goal for the tutor as PreviewGoal gives it, in
 // Next: the first five skills of the goal's area, each once, its place, the swatch of its state on
 // the map, its name and its module, none of them pressed; under them the rule of two tasks of three.
-// While it is read, as many shapes as it last held; a failure, with Try again, in its place; and no
-// skill, that none leads to the goal now.
+// While it is read, as many shapes as it last held over the same rule, so that nothing moves as the
+// skills come; a failure, with Try again, in its place; and no skill, that none leads to the goal now.
 import type { GoalPreviewSkill } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import { useRef } from "react";
 import { ReadFailure } from "../api/ReadFailure.tsx";
@@ -14,6 +14,9 @@ import type { Preview } from "./usePreview.ts";
 
 /** The skills of a preview while it is read, before any count of them is known. */
 const PREVIEW_ROWS = 5;
+
+/** How wide the shapes of their names are, in turn. */
+const PREVIEW_WIDTHS = ["58%", "72%", "52%", "66%", "80%"] as const;
 
 /** The title of a skill of the preview: by the map, else by its module's graph, else its ID. */
 export function previewTitle(
@@ -47,21 +50,27 @@ export function PreviewList({ read, skills, preview }: PreviewListProps) {
   if (preview.status === "done" && preview.skills.length > 0) {
     lastCount.current = preview.skills.length;
   }
+  const turns = <p className="nt-goal-fine">{words.text("cognitive.turns")}</p>;
   if (preview.status === "loading") {
     return (
-      <Loading className="nt-goal-qs">
-        {Array.from({ length: lastCount.current }, (_, n) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
-          <div key={n} className="nt-goal-qi">
-            <Sk width="0.75rem" height="0.8125rem" />
-            <Sk className="nt-goal-qi-sw" height="var(--nt-goal-qi-sw)" />
-            <span className="nt-goal-qi-w">
-              <Sk width={`${50 + ((n * 17) % 35)}%`} height="0.875rem" />
-              <Sk width="45%" height="0.75rem" style={{ marginBlockStart: "0.25rem" }} />
-            </span>
-          </div>
-        ))}
-      </Loading>
+      <>
+        <Loading className="nt-goal-qs">
+          {Array.from({ length: lastCount.current }, (_, n) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the shapes never move.
+            <div key={n} className="nt-goal-qi">
+              <span className="nt-goal-qi-i">
+                <Sk width="0.75rem" height="0.8125rem" />
+              </span>
+              <Sk className="nt-goal-qi-sw" height="var(--nt-goal-qi-sw)" />
+              <span className="nt-goal-qi-w">
+                <Sk width={PREVIEW_WIDTHS[n % PREVIEW_WIDTHS.length]} height="0.875rem" />
+                <Sk width="45%" height="0.75rem" style={{ marginBlockStart: "0.25rem" }} />
+              </span>
+            </div>
+          ))}
+        </Loading>
+        {turns}
+      </>
     );
   }
   if (preview.status === "failed") {
@@ -92,7 +101,7 @@ export function PreviewList({ read, skills, preview }: PreviewListProps) {
           </li>
         ))}
       </ol>
-      <p className="nt-goal-fine">{words.text("cognitive.turns")}</p>
+      {turns}
     </>
   );
 }

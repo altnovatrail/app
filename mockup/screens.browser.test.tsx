@@ -8,17 +8,22 @@ import {
   AccountService,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type Profile,
+  ProfileConsentSchema,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { AttemptService, MarkKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
+  CloseReason,
   type Goal,
   type GoalEnd,
   GoalEndReason,
   GoalEndSchema,
   GoalSchema,
+  LimitCause,
+  ReasonCode,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { DebugService } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
@@ -29,37 +34,50 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import {
   LegalService,
+  type LegalText,
   LegalTextSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { ModuleService } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { PackageService } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
+  type AttemptRecordSchema,
   type GetPortraitLetterResponseSchema,
+  type GetProgressResponseSchema,
   ProgressService,
   type WritePortraitLetterResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
-import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
+import {
+  type StoredWork,
+  WorkKind,
+  WorkService,
+} from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
+import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import { Code, ConnectError, type ConnectRouter, type ServiceImpl } from "@connectrpc/connect";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import "@altnovatrail/canvas";
 import "../src/theme/theme.css";
+import cardsBundle from "../parts/widgets/cards.bundle.json?raw";
+import cardsHandles from "../parts/widgets/cards.handles.json?raw";
 import { type Learner, LearnerProvider } from "../src/account/AccountGate.tsx";
 import { AccountOff } from "../src/account/AccountOff.tsx";
 import { type AddFlow, AddLearner, newFlow } from "../src/account/AddLearner.tsx";
 import { AgeAgain, ageFlow } from "../src/account/AgeAgain.tsx";
 import { ChooseScreen } from "../src/account/ChooseScreen.tsx";
 import { InviteScreen, type TextsRead } from "../src/account/InviteScreen.tsx";
+import { LearnerText } from "../src/account/LearnerText.tsx";
 import { NewPin } from "../src/account/NewPin.tsx";
-import { OffCard, OwnOff } from "../src/account/OffWindows.tsx";
+import { OffCard } from "../src/account/OffWindows.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
+import { Renew } from "../src/account/Renew.tsx";
+import type { RenewKind } from "../src/account/renewal.ts";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
 import "@altnovatrail/skill-map/week";
@@ -69,7 +87,13 @@ import { COGNITIVE_MAP, HOME as HOME_ROUTE, type Route, useRoute } from "../src/
 import { type Place, ShellBar } from "../src/app/Shell.tsx";
 import { TaskOpeningProvider } from "../src/app/TaskOpening.tsx";
 import { Waiting } from "../src/app/Waiting.tsx";
+import { StorageProvider } from "../src/boot/Boot.tsx";
 import { CognitiveMapScreen } from "../src/cognitive/CognitiveMapScreen.tsx";
+import { type Exported, ExportWindow } from "../src/export/ExportWindow.tsx";
+import readings from "../src/export/vectors.json" with { type: "json" };
+import { pack, writeZip } from "../src/export/zip.ts";
+import type { Language } from "../src/i18n/language.ts";
+import { WORDS } from "../src/i18n/words.ts";
 import { LegalPages } from "../src/legal/LegalPages.tsx";
 import { Example } from "../src/lesson/Example.tsx";
 import { Explanation } from "../src/lesson/Explanation.tsx";
@@ -111,6 +135,7 @@ import { inLanguage } from "../src/test/language.tsx";
 import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
+import { WorksServer } from "../src/test/works.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
 import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
 import {
@@ -125,6 +150,7 @@ import {
   FRESH_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
+import { LEARNER_GISTS, NEWS } from "./notices.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
@@ -134,6 +160,10 @@ declare module "vitest/browser" {
       device: Device,
       regions: readonly Region[],
     ) => Promise<Difference[]>;
+    mouseStroke: (points: readonly (readonly [x: number, y: number])[]) => Promise<void>;
+    widgetShown: (card: string) => Promise<void>;
+    widgetsDomain: () => Promise<string>;
+    widgetTap: (card: string, column?: string) => Promise<void>;
   }
 }
 
@@ -141,7 +171,8 @@ interface Compared {
   /** The state of the mockup's table «Screens and states». */
   readonly state: string;
   readonly draw: () => ReactNode;
-  readonly regions: readonly Region[];
+  /** Its regions, by the device where a difference is one size's alone. */
+  readonly regions: readonly Region[] | ((device: Device) => readonly Region[]);
   /** Why the screen is not brought to the mockup yet, in words: its differences are reported, not held. */
   readonly until?: string;
   /** What a screen that draws in an effect waits for before it is read: its last element shown. */
@@ -151,12 +182,12 @@ interface Compared {
 }
 
 /**
- * The mockup draws Ask in the bottom row of a module's task and of a lesson, as app does on a task
- * from paper, with no round button of the tutor at the right edge; app still draws that button there
- * (Д58).
+ * The mockup draws Ask in the bottom row of a lesson; app's lesson has no tutor — its explanations
+ * and examples begin no attempt, of which the tutor is asked —, so its row holds no Ask and stands
+ * narrower round its middle (Д58).
  */
-const TUTOR_IN_ROW =
-  "Ask in the bottom row of a task and a lesson, in place of the tutor's round button (Д58)";
+const NO_ASK =
+  "a lesson of app has no tutor to ask yet: Ask is not in its row, which is narrower (Д58)";
 
 const noMedia = () => Promise.reject(new Error("no file in this test"));
 
@@ -182,8 +213,7 @@ const DOTS_HINT: HintGiven = {
 
 /** The mockup's first rung on its first task, after "32", and the same in other words. */
 const DOTS_RUNG = "Count the steps again: from row 1 to row 10, how many times are 3 dots added?";
-const DOTS_ALT =
-  "Write rows 1 to 4 and their dots in a table. By row 4, how many 3s have been added?";
+const DOTS_ALT = "Write rows 1 to 4 in a table. How many 3s come by row 4?";
 
 /**
  * What a screen says aloud by, as a learner's: a voice for English on this device, so that Read
@@ -303,94 +333,308 @@ function lessonEnd() {
   );
 }
 
-/**
- * The lessons by stages are compared drawn without a widgets' domain: a step the widget serves shows
- * that its cards did not load, and the children's tutor, "my pick" and "Call a grown-up" are still to come (Д65).
- */
-const SIGNS_UNTIL = "the lesson by stages without its widget and the children's tutor (Д65)";
+/** The widgets' domain of the run, which serves the kind `cards` as widgets released it. */
+let widgets = "";
+beforeAll(async () => {
+  widgets = await commands.widgetsDomain();
+});
 
-const MARKER_UNTIL =
-  "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
-
-/** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
+/** The synthetic lesson on signs over its widget, at its first stop, or where `setup` opens it. */
 function signs(setup: WalkSetup = {}) {
-  return () => inLanguage(walkFixture(setup).element);
+  const files = { "cards.bundle.json": cardsBundle, "cards.handles.json": cardsHandles };
+  return () => inLanguage(speaking(walkFixture({ widgets, files, ...setup }).element));
 }
 
-/** The lesson on signs drawn: its title, and the tutor's panel with its first words. */
-async function signsShown() {
+/** The lesson's sheet. */
+const signsSheet = () => document.querySelector("novatrail-canvas") as CanvasElement;
+
+/** The lesson on signs drawn: its title, the tutor's panel with its words, and its widget's card. */
+async function signsShown(card = "A") {
   await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
   await within(screen.getByRole("complementary", { name: "Tutor" })).findByRole("button", {
     name: /^(Next|Check|Put it in the box)$/,
   });
+  await commands.widgetShown(card);
 }
 
-/** The panel's main button pressed. */
+/** The panel's main button, able to be pressed, pressed. */
 async function signsPress(name: string) {
   const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
-  await userEvent.click(await panel.findByRole("button", { name }));
+  const button = await panel.findByRole("button", { name });
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
+  await userEvent.click(button);
 }
 
-/**
- * Key's first step checked, the element's verdict on its marks as `verdict` says: the lesson drawn
- * at Key, as a stage after the one reached is shut.
- */
-async function signsKey(verdict: MarksVerdict) {
-  await signsShown();
-  await waitFor(() =>
-    expect(
-      (document.querySelector("novatrail-canvas") as CanvasElement | null)?.paper?.source,
-    ).toBe("lesson"),
+/** Check pressed until the sheet could judge the step, as its widget's parts may still be moving. */
+async function signsCheck(title: string) {
+  const panel = within(screen.getByRole("complementary", { name: "Tutor" }));
+  await waitFor(
+    async () => {
+      await signsPress("Check");
+      await panel.findByText(title, {}, { timeout: 500 });
+    },
+    { timeout: 20_000 },
   );
-  vi.spyOn(
-    document.querySelector("novatrail-canvas") as CanvasElement,
-    "checkMarks",
-  ).mockReturnValue(verdict);
-  await signsPress("Check");
+}
+
+/** Cards tapped, or cells of the table, each once the sheet holds the mark of the one before. */
+async function signsTap(...parts: readonly (string | readonly [card: string, column: string])[]) {
+  for (const part of parts) {
+    const before = signsSheet().history.length;
+    await waitFor(
+      async () => {
+        if (typeof part === "string") await commands.widgetTap(part);
+        else await commands.widgetTap(...part);
+        await waitFor(() => expect(signsSheet().history.length).toBeGreaterThan(before), {
+          timeout: 3_000,
+        });
+      },
+      { timeout: 20_000 },
+    );
+  }
+}
+
+/** A card tapped that is a choice, till the panel says what of it: a tap comes to nothing while the sheet is being laid. */
+async function signsChoose(card: string, said: string | RegExp) {
+  await waitFor(
+    async () => {
+      await commands.widgetTap(card);
+      await screen.findByText(said, {}, { timeout: 3_000 });
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/** Where the tracing paper stands once it has stood there for a while: a stroke goes by its words. */
+async function paperStill(): Promise<DOMRect | undefined> {
+  const place = () =>
+    signsSheet().shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect();
+  let still = place();
+  await waitFor(
+    async () => {
+      const before = still;
+      await new Promise((later) => setTimeout(later, 300));
+      still = place();
+      expect(JSON.stringify(still)).toBe(JSON.stringify(before));
+    },
+    { timeout: 10_000 },
+  );
+  return still;
+}
+
+/** A line drawn under a word of the step's statement by its ID, or a tap of the pen off the words. */
+async function signsMark(word: string | undefined) {
+  await waitFor(() => expect(signsSheet().wordStep).toBe(true));
+  const paper = signsSheet().paper;
+  const cover = await paperStill();
+  if (paper === undefined || cover === undefined) throw new Error("no step's paper is laid");
+  const box = paper.words?.find((each) => each.id === word)?.box;
+  if (box === undefined) {
+    const at = [cover.right - 20, cover.top + 20] as const;
+    return commands.mouseStroke([at, at]);
+  }
+  const scale = cover.width / (await createImageBitmap(paper.statement)).width;
+  const y = cover.top + (box.y + box.height * 0.6) * scale;
+  const x = (share: number) => cover.left + (box.x + box.width * share) * scale;
+  const before = signsSheet().history.length;
+  // Drawn again where the sheet, still being laid, took none of it.
+  await waitFor(
+    async () => {
+      await commands.mouseStroke([0, 0.25, 0.5, 0.75, 1].map((share) => [x(share), y] as const));
+      await waitFor(() => expect(signsSheet().history.length).toBeGreaterThan(before));
+    },
+    { timeout: 20_000 },
+  );
+}
+
+/** Key's first step right: both signs of the question marked, and Check. */
+async function signsNoticed() {
+  await signsShown();
+  await signsMark("horns");
+  await signsMark("no-hat");
+  await signsCheck("Correct");
+}
+
+/** Key's step `step`, 2 to 4, the steps before it done. */
+async function signsAtKey(step: 2 | 3 | 4) {
+  await signsNoticed();
+  await signsPress("Next step");
+  await screen.findByText("Step 2 of 4");
+  if (step === 2) return;
+  await signsTap("C", "D");
+  await signsCheck("Correct");
+  await signsPress("Next step");
+  await screen.findByText("Step 3 of 4");
+  if (step === 3) return;
+  await signsTap("A", "E");
+  await signsCheck("Correct");
+  await signsPress("Next step");
+  await screen.findByText("Step 4 of 4");
+}
+
+/** The table of signs filled in by taps, ✓ by one and ✗ by two, but for `but`, a cell and its taps. */
+async function signsTable(but?: readonly [cell: string, taps: number]) {
+  const taps = { A: [1, 2], B: [1, 1], C: [2, 2], D: [2, 1], E: [1, 2] };
+  for (const [card, each] of Object.entries(taps)) {
+    for (const [i, column] of (["horns", "no hat"] as const).entries()) {
+      const count = but?.[0] === `${card} ${column}` ? but[1] : (each[i] ?? 0);
+      for (let n = 0; n < count; n += 1) await signsTap([card, column]);
+    }
+  }
 }
 
 /** Key's first step, a press of the pen off the words: app's line and the frame, no verdict. */
 async function signsMissed() {
   await signsShown();
-  await waitFor(() =>
-    expect((document.querySelector("novatrail-canvas") as CanvasElement | null)?.wordStep).toBe(
-      true,
-    ),
-  );
-  document.querySelector("novatrail-canvas")?.dispatchEvent(new CustomEvent("offwords"));
+  await signsMark(undefined);
   await within(screen.getByRole("complementary", { name: "Tutor" })).findByText("Off the words");
 }
 
-/** The Box put in, the lesson drawn at it, to the end of the lesson. */
-async function signsBoxed() {
+/** The lesson drawn at its Box, put in right, and the reason chosen, which app asks as a step of its own. */
+async function signsWhy() {
   await signsShown();
+  await signsTap("A", "B", "D", "E");
+  await signsCheck("Correct");
   await signsPress("Next");
   await userEvent.click(
     await screen.findByRole("button", { name: "It has stripes and two eyes, like every Bip" }),
   );
+}
+
+/** The lesson drawn at its Box, to its end. */
+async function signsBoxed() {
+  await signsWhy();
   await signsPress("Put it in the box");
   await screen.findByRole("heading", { level: 2, name: "Lesson complete" });
 }
+
+/** The sheet of a lesson's step in app, which leaves the mockup's card no edge to compare. */
+const SIGNS_WINDOW =
+  "app's sheet is the whole window under its bars; the mockup's is a card inset beside the tool bar";
+
+/** The widget on the tracing paper, whose place and size are the paper's. */
+const SIGNS_PAPER =
+  "canvas lays the widget on the tracing paper, by the paper's own scale and with no edge of its own";
+
+/** The plaque in the middle, and all that stands in it. */
+const SIGNS_CENTRE =
+  "the plaque stands in the middle of app's window, 16 above its foot, and the mockup's in the middle of its inset sheet";
+
+/** The plaque beside the column of the paper, and all that stands in it. */
+const SIGNS_COLUMN =
+  "beside the column the plaque is as wide as canvas's paper leaves, and the mockup's as its own column does";
+
+/** The reason asked in the Box, after its verdict. */
+const SIGNS_WHY =
+  "app asks why in a step of its own, where the verdict on the cards has gone; the mockup keeps it over the reasons";
+
+/** The signals of a class told, which stand elsewhere than in the mockup. */
+const SIGNS_SIGNALS =
+  "app says the signals of the class in the plaque, over the tutor's words: the widget's scene has no place for them, as the mockup's panel has";
 
 /** The regions of the lesson on signs: its bar, the sheet and the tutor's panel. */
 const SIGNS_REGIONS: readonly Region[] = [
   {
     name: "the stages of the lesson, under its title",
-    mockup: { css: 'button[aria-label^="The stages of the lesson"]' },
+    mockup: { css: 'button[aria-label^="The stages of the lesson"] > span:last-child' },
     app: { css: 'button[aria-label^="The stages of the lesson"]' },
     followsText: "start",
+    differs: {
+      what: ["y", "height", "background", "radius"],
+      by: "app's button is the line alone, 44 high as a target; the mockup's holds the title too",
+    },
   },
   {
     name: "the sheet",
     mockup: { css: '[data-sheet="1"]' },
-    app: { css: ".nt-walk-sheet" },
+    app: { css: ".nt-task-work" },
+    differs: { what: ["box", "border", "radius"], by: SIGNS_WINDOW },
   },
+  {
+    name: "the widget",
+    mockup: { css: '[data-widget="cards"]' },
+    app: { css: ".widget-panel" },
+    differs: { what: ["box", "border", "radius"], by: SIGNS_PAPER },
+  },
+  {
+    name: "the tutor's plaque",
+    mockup: { css: '[role="region"][aria-label="Tutor"]' },
+    app: { css: ".nt-tutor-panel" },
+  },
+  {
+    name: "the tutor's words",
+    mockup: { css: '[role="region"][aria-label="Tutor"] p >> nth=0' },
+    app: { css: ".nt-tutor-panel .nt-bubble >> nth=0" },
+    followsText: "start",
+  },
+  {
+    name: "the primary button",
+    mockup: { css: '[role="region"][aria-label="Tutor"] button >> nth=-1' },
+    app: { css: "button.nt-walk-primary" },
+  },
+];
+
+/** The step's Hint, before it was taken. */
+const SIGNS_HINT: Region = {
+  name: "Hint",
+  mockup: { role: "button", name: "Hint" },
+  app: { css: "button.nt-walk-hint" },
+};
+
+/** The verdict of a step, or what is kept of a guess. */
+const SIGNS_VERDICT: readonly Region[] = [
   {
     name: "the verdict",
     mockup: { css: '[role="status"]' },
     app: { css: ".nt-walk-verdict" },
+    differs: {
+      what: ["font-size"],
+      by: "the verdict holds its words in its lines, each of a size of its own",
+    },
+  },
+  {
+    name: "the verdict's title",
+    mockup: { css: '[role="status"] > span:first-child' },
+    app: { css: ".nt-walk-verdict-title" },
+    followsText: "start",
   },
 ];
+
+/** The step's place in Key, and the chip of its role. */
+const SIGNS_STEP: readonly Region[] = [
+  {
+    name: "the step's place in Key",
+    mockup: { css: '[role="region"][aria-label="Tutor"] span:text-matches("^Step \\\\d of 4$")' },
+    app: { css: ".nt-walk-step > span:first-child" },
+    followsText: "start",
+  },
+  {
+    name: "the step's role",
+    mockup: {
+      css: '[role="region"][aria-label="Tutor"] span:text-matches("^(Notice|Try|Conclude|Record|Trap)$")',
+    },
+    app: { css: ".nt-walk-role" },
+    followsText: "start",
+  },
+];
+
+/**
+ * The regions of a lesson's step: the bar, the sheet, the widget and the plaque, with `more` of
+ * what the plaque holds. On the iPad the plaque's place is app's own; `beside` the column, its
+ * width and the lines its words take too.
+ */
+function signsRegions(
+  more: readonly Region[],
+  beside = false,
+): (device: Device) => readonly Region[] {
+  const regions = [...SIGNS_REGIONS, ...more];
+  // What the first three show stands outside the plaque.
+  const place = (region: Region, i: number) =>
+    i < 3
+      ? region
+      : differing(region, beside ? ["box"] : ["x", "y"], beside ? SIGNS_COLUMN : SIGNS_CENTRE);
+  return (device) => (device === "ipad" ? regions.map(place) : regions);
+}
 
 /** The stages' pop-over, from the line under the lesson's title, and For the grown-up at its foot. */
 const STAGES_POP: readonly Region[] = [
@@ -542,8 +786,10 @@ const ACCOUNT_TEXTS: TextsRead = {
 };
 
 /** The way in: the sign-in, and nothing comes of Google's window. */
-function signIn() {
-  return inLanguage(<SignInScreen onSignIn={() => new Promise(() => {})} onLegal={() => {}} />);
+function signIn(linked = false) {
+  return inLanguage(
+    <SignInScreen onSignIn={() => new Promise(() => {})} linked={linked} onLegal={() => {}} />,
+  );
 }
 
 /** The invite code, and nothing comes of "Create account". */
@@ -583,6 +829,10 @@ async function agreeing() {
  * them moves.
  */
 const SHIFTED = "app's own words, without the mockup's full stops";
+
+/** Why a card taller than the sign-in's own stands higher in app than in the mockup. */
+const MIDDLE =
+  "app keeps the card in the middle of the screen at any height, the mockup hangs it from one line";
 
 /** The way to the legal pages, at the card's foot: one button that names them all. */
 const LEGAL_WAY: Region = {
@@ -792,9 +1042,9 @@ const OWNER: readonly Region[] = [
 /** Why the avatars stand lower: 12 below their button, and the phone's sheet with its ×. */
 const AVATARS_HUNG = "the pop-over 12 below its button, the phone's sheet with its ×";
 
-/** The summary of version 2 of parent-consent, as the mockup's gist has it word for word. */
+/** The summary of version 3 of parent-consent, as the mockup's gist has it word for word. */
 const PARENT_GIST =
-  "You ask NovaTrail to let your child learn. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, the age category and country, the profile's settings, the tutor's goal you may set and what your child has done — never a name, birth date or photo — in the US. The work stays on the device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. An AI letter from counts, not work, may err; you both read it. Data goes to our providers alone, but by law or to save a life. Your child is told the tutor is an AI, that you see their progress, and where to find help. You consent by your mark below; we keep it and the text version. It verifies nobody, so only the operator's family's children learn. You may deactivate the profile: data kept, no learning, deleted 12 months on unless returned. Name no child in email. Withdrawing, in one step, deletes the profile; the consent record stays 5 years, a problem report a year.";
+  "You ask to let your child learn. Controller: ALT EdTech LLC, Texas. We keep a pseudonym, an avatar, the age category and country, the settings, the tutor's goal you may set and what your child did — never a name, birth date or their photo — in the US. Works in modules are always kept there, health in them too; paper tasks stay on the device. A work's picture, page photos and your child's questions go, with no name or ID, to OpenAI or Anthropic. AI itself checks paper tasks and can be wrong. Only you, behind the PIN, may ask for the whole solution. An AI letter from counts may err; you both read it. Data goes to our providers alone, save by law. Your child is told the tutor is an AI, and whom to tell if something is wrong. Your mark below is the consent; it verifies nobody, so only the operator's family's children learn. A deactivated profile is deleted in 12 months unless returned. Withdrawing, in one step, deletes the profile; the consent record stays 5 years, a problem report a year.";
 
 /** api for the steps of adding a learner: version 2 of parent-consent in force, and nothing else. */
 const CHILDREN_API = routedApi((router) =>
@@ -857,9 +1107,9 @@ function whoPin(why: string) {
   );
 }
 
-/** The summary of version 2 of teen-consent, as the mockup's gist has it word for word. */
+/** The summary of version 3 of teen-consent, as the mockup's gist has it word for word. */
 const TEEN_GIST =
-  "You have reached the age at which you decide about your data, so NovaTrail asks you; if a parent consented before, you confirm or withdraw it here. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, your age category and country, your settings, the tutor's goal the adult may set, and what you have done — never your name, date of birth or school — in the US. Your work stays on your device; to be checked, its picture goes, with no name or ID, to OpenAI or Anthropic. The tutor is an AI; the adult sees your progress, and both of you your map. From counts of what you did, never your work, an AI writes a letter; it may err; you and the adult read it; your export holds it. Keeping your works on our server is your own choice, asked separately; say no, and you are not asked again for a year. Withdrawing, in one step in your profile, deletes it and its data; the adult can delete it too, or deactivate it: kept, no learning, deleted 12 months on unless returned.";
+  "You have reached the age at which you decide about your data, so NovaTrail asks you; you confirm or withdraw a parent's consent here. ALT EdTech LLC, in Texas, is the controller. We keep a pseudonym, an avatar, your age category and country, your settings, the tutor's goal the adult may set, and what you have done — never your name, date of birth or school — in the US. Your works in modules are always kept there, what they tell of your health too; paper tasks stay on your device. A work's picture, photos of pages and your questions go, with no name or ID, to OpenAI or Anthropic. The tutor is an AI: it checks a task from paper itself and can err; a program checks the rest. Behind their PIN the adult may ask it for the whole solution. The adult sees your progress and your map. An AI letter, from counts of what you did, may err; you both read it. To withdraw, write to us: that deletes your profile. The adult can export, deactivate or delete it.";
 
 /** api for a learner's own consent: version 2 of teen-consent in force, or a read that never ends. */
 const TEEN_API = routedApi((router) =>
@@ -1117,15 +1367,21 @@ function pinCard(mockup: string, app: string): Region[] {
   ];
 }
 
+/** The words of the fresh sign-in where a child is there and no PIN yet, in app's words. */
+const PIN_NONE =
+  "No PIN is set yet. Sign in with Google to set one: it shows that a grown-up is here";
+
 /** "Forgot the PIN?" pressed: the fresh sign-in over "Who's learning?" with Comet. */
-function whoForgot() {
+function whoForgot(
+  why = "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+) {
   return (
     <>
       {whoWith(1)()}
       {inLanguage(
         <SignInProvider value={fakeSignIn("uid-1")}>
           <FreshSignIn
-            why="To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here"
+            why={why}
             waiting="signin.signing"
             act={async () => undefined}
             onDone={() => {}}
@@ -1137,11 +1393,11 @@ function whoForgot() {
   );
 }
 
-/** The new PIN past the fresh sign-in, on the dark card of adding a learner. */
-function newPin() {
+/** The new PIN past the fresh sign-in, on the dark card of adding a learner; `first`, the account's first. */
+function newPin(first = false) {
   return inLanguage(
     <ApiProvider value={CHILDREN_API}>
-      <NewPin onSet={() => {}} onSignInAgain={() => {}} onClose={() => {}} />
+      <NewPin first={first} onSet={() => {}} onSignInAgain={() => {}} onClose={() => {}} />
     </ApiProvider>,
   );
 }
@@ -1418,12 +1674,27 @@ const WAY_IN: readonly Compared[] = [
   waiting("page"),
   {
     state: "signin",
-    draw: signIn,
+    draw: () => signIn(),
     regions: [...SIGN_IN, primary("Sign in with Google", "Sign in with Google")],
   },
   {
+    state: "signin-link-left",
+    draw: () => signIn(true),
+    regions: [
+      ...SIGN_IN.map((region) => differing(region, ["y"], MIDDLE)),
+      {
+        name: "that the link with Google may be there",
+        mockup: { css: '.ph-card div[role="status"]' },
+        app: { css: '.nt-column [role="status"]' },
+        followsText: "start",
+        differs: { what: ["y"], by: MIDDLE },
+      },
+      primary("Sign in with Google", "Sign in with Google"),
+    ],
+  },
+  {
     state: "signin-signing",
-    draw: signIn,
+    draw: () => signIn(),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Sign in with Google" })),
     regions: [...SIGN_IN, primary("Signing in with Google…", "Signing in with Google…")],
   },
@@ -1745,22 +2016,29 @@ const WAY_IN: readonly Compared[] = [
     draw: whoPin("To add a learner"),
     regions: pinCard("To add a learner.", "To add a learner"),
   },
-  {
-    state: "who-pin-new",
-    draw: newPin,
-    regions: [
-      ...addCard("A new PIN").filter((region) => region.name !== "the step"),
-      {
-        // "A new PIN" is in the heading too: the bar's step by its place.
-        name: "the step",
-        mockup: { css: ".ph-owncol header > span:last-of-type" },
-        app: { css: ".nt-add-bar > .nt-add-step" },
-        followsText: "centre",
-      },
-      addHeading("Set a new PIN"),
-      ...ADD_KEYS,
-    ],
-  },
+  ...(
+    [
+      ["who-pin-new", false, "Set a new PIN"],
+      ["who-pin-first", true, "Set a PIN for grown-ups"],
+    ] as const
+  ).map(
+    ([state, first, heading]): Compared => ({
+      state,
+      draw: () => newPin(first),
+      regions: [
+        ...addCard("A new PIN").filter((region) => region.name !== "the step"),
+        {
+          // "A new PIN" is in the heading too: the bar's step by its place.
+          name: "the step",
+          mockup: { css: ".ph-owncol header > span:last-of-type" },
+          app: { css: ".nt-add-bar > .nt-add-step" },
+          followsText: "centre",
+        },
+        addHeading(heading),
+        ...ADD_KEYS,
+      ],
+    }),
+  ),
   {
     state: "add-teen",
     draw: adding({
@@ -1814,6 +2092,7 @@ function counts(states: readonly number[]): SkillCounts {
     "in-progress": progress,
     "ready-to-start": ready,
     locked,
+    "needs-tutor": 0,
     "no-tasks": 0,
     "not-assessed": 0,
   };
@@ -1823,7 +2102,7 @@ const OLYMPIAD = "example/number-puzzles";
 
 /**
  * The states of the mockup's skills by their letters: mastered, review, in progress, start, locked,
- * and no tasks for the profile.
+ * and no tasks for the profile while its tasks need the tutor.
  */
 const STATUS: Record<string, SkillStatus> = {
   m: "mastered",
@@ -1831,7 +2110,7 @@ const STATUS: Record<string, SkillStatus> = {
   p: "in-progress",
   s: "ready-to-start",
   l: "locked",
-  n: "no-tasks",
+  n: "needs-tutor",
 };
 
 /** The mockup's skills of olympiad maths, tier by tier, each `title:state`. */
@@ -1865,7 +2144,7 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
         skill: `${moduleId}/skill/${id}`,
         title,
         status: STATUS[state] ?? "ready-to-start",
-        ...(state === "n" ? { noTasks: true } : {}),
+        ...(state === "n" ? { noTasks: "needs-tutor" as const } : {}),
       };
     }),
   }));
@@ -1883,7 +2162,7 @@ function picksOf(moduleId: string, tiers: readonly (readonly [string, string])[]
  * tasks for the profile has no pool.
  */
 function tasksOf(title: string, status: SkillStatus): TasksDone | undefined {
-  if (status === "no-tasks") return undefined;
+  if (status === "needs-tutor") return undefined;
   const n = [...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
   const all = 5 + (n % 5);
   if (status === "mastered" || status === "time-to-review") return { done: all, all };
@@ -1945,11 +2224,11 @@ function square(
   title: string,
   state: LessonSquare["state"],
   tier: number,
-  segments: number,
+  steps: number,
   step = 1,
 ): LessonSquare {
   const lesson = `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`;
-  return { lesson, title, state, tier, step, segments };
+  return { lesson, title, state, tier, step, steps };
 }
 
 /**
@@ -1968,7 +2247,7 @@ const MODULES: readonly ModuleCard[] = [
       lesson: `${OLYMPIAD}/lesson/number-patterns`,
       title: "Number patterns",
       step: 2,
-      segments: 4,
+      steps: 4,
       open: true,
       passed: 3,
       lessons: 8,
@@ -1992,17 +2271,11 @@ const MODULES: readonly ModuleCard[] = [
 }));
 
 /** A lesson of the mockup's list: its title, its state, its steps, its group and its technique. */
-function listed(
-  title: string,
-  state: LessonState,
-  segments: number,
-  group: number,
-  technique = "",
-) {
+function listed(title: string, state: LessonState, steps: number, group: number, technique = "") {
   return {
     lesson: `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`,
     title,
-    segments,
+    steps,
     group,
     state,
     technique,
@@ -2158,10 +2431,16 @@ const PANEL_HEAD: Region = {
   differs: { what: ["font-size"], by: NO_TEXT },
 };
 
+/**
+ * A button of the tutor's foot and of the line marker's pop-over by its words: the mockup, and app
+ * where one gives way to another, lay them over the unseen words of the wider of the two.
+ */
+const wordsOver = (words: string) => `button:has(span > span:first-child:text-is("${words}"))`;
+
 /** Hint at the panel's foot. */
 const HINT_ACT: Region = {
   name: "Hint, at the panel's foot",
-  mockup: { css: '.ph-tutor button:text-is("Hint")' },
+  mockup: { css: `.ph-tutor ${wordsOver("Hint")}` },
   app: { css: '.nt-tutor-acts button:text-is("Hint")' },
   followsText: "start",
   contrast: ACCENT_TEXT,
@@ -2170,8 +2449,10 @@ const HINT_ACT: Region = {
 /** "Explain differently" beside it, once a rung is said. */
 const EXPLAIN_ACT: Region = {
   name: "Explain differently",
-  mockup: { css: '.ph-tutor button:text-is("Explain differently")' },
-  app: { css: '.nt-tutor-acts button:text-is("Explain differently")' },
+  mockup: { css: `.ph-tutor ${wordsOver("Explain differently")}` },
+  app: {
+    css: `.nt-tutor-acts ${wordsOver("Explain differently")}`,
+  },
   followsText: "start",
   contrast: ACCENT_TEXT,
 };
@@ -2247,7 +2528,13 @@ const CARD_TITLE: Region = {
 };
 
 /** A screen in the frame of the row of places, as App lays it, for the learner Sam; its bell tells of the policy's next version. */
-function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: Learner = SAM) {
+function framed(
+  place: Place,
+  child: ReactNode,
+  api: Api = LEGAL_API,
+  learner: Learner = SAM,
+  language: Language = "en",
+) {
   return inLanguage(
     <ApiProvider value={api}>
       <LearnerProvider value={learner}>
@@ -2257,6 +2544,7 @@ function framed(place: Place, child: ReactNode, api: Api = LEGAL_API, learner: L
         </div>
       </LearnerProvider>
     </ApiProvider>,
+    language,
   );
 }
 
@@ -2277,7 +2565,7 @@ function homeNoTasks() {
         i === 0
           ? {
               ...card,
-              skills: { ...counts([14, 3, 5, 12, 10]), "no-tasks": 1 },
+              skills: { ...counts([14, 3, 5, 12, 10]), "needs-tutor": 1 },
               picks: picksOf(OLYMPIAD, NO_TASKS_TIERS),
               skillDots: dotsFrom(NO_TASKS_TIERS),
               ...poolFrom(NO_TASKS_TIERS),
@@ -2680,6 +2968,19 @@ const LESSONS_BOX: readonly Region[] = [
  */
 const AI_CHECKS = "the line that the AI checks a task from paper, which the mockup has not";
 
+/** Why the text under a child's "If something makes you sad or scared" stands lower than the mockup's. */
+const TWO_LINES =
+  "its heading of two lines keeps their height, where the mockup's row of the button does not grow";
+
+/** Help's way to the page on the tutor, for every learner. */
+const SAFELY: Region = {
+  name: "How to use the AI tutor safely",
+  mockup: { role: "button", name: "How to use the AI tutor safely" },
+  app: { role: "button", name: "How to use the AI tutor safely" },
+  followsText: "start",
+  differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
+};
+
 /** The adult's Help in the profile's menu, in its rows' place, with the way back to them. */
 const HELP: readonly Region[] = [
   PILL,
@@ -2704,6 +3005,7 @@ const HELP: readonly Region[] = [
     followsText: "start",
     differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
   },
+  SAFELY,
   {
     name: "Privacy Policy",
     mockup: { role: "button", name: "Privacy Policy" },
@@ -2749,16 +3051,38 @@ const COMET_CHILD = create(ProfileSchema, {
   pseudonym: "Comet",
   avatar: "rocket",
   ageCategory: "under_13",
+  country: "US",
   consent: { giver: ConsentGiver.PARENT, need: ConsentNeed.NONE },
 });
 
-/** Comet's Home, Settings behind the PIN. */
+/** Comet chosen, Settings behind the PIN. */
+const COMET_LEARNER: Learner = { ...SAM, learner: COMET_CHILD, settingsLocked: true };
+
+/** Comet's Home. */
 function childHome() {
-  return framed("home", <OwnHome />, LEGAL_API, {
-    ...SAM,
-    learner: COMET_CHILD,
-    settingsLocked: true,
-  });
+  return framed("home", <OwnHome />, LEGAL_API, COMET_LEARNER);
+}
+
+/** A device with a voice for each language of the screens, as the mockup's: no line on its lack. */
+const VOICED = fakeSpeech([voice("English", "en-GB"), voice("Milena", "ru-RU")]).speech;
+
+/** Comet's Home, their screens in this language. */
+function helpHome(language: Language) {
+  const child = { ...SAM, learner: COMET_CHILD, settingsLocked: true };
+  return (
+    <SpeechProvider value={VOICED}>
+      {framed("home", <OwnHome />, LEGAL_API, child, language)}
+    </SpeechProvider>
+  );
+}
+
+/** Comet's menu, opened, and Help in its rows' place. */
+async function childHelpOpen(language: Language) {
+  const ru = language === "ru";
+  await userEvent.click(
+    screen.getByRole("button", { name: ru ? "Comet, меню профиля" : "Comet, profile menu" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: ru ? "Помощь" : "Help" }));
 }
 
 /** Comet's menu, opened. */
@@ -2785,46 +3109,97 @@ function childMenu(name: string, rows: readonly string[]): Region[] {
   ];
 }
 
-/** A teen's menu, once they agreed: Withdraw my consent before Sign out. */
+/** A child's menu, their own text among its rows. */
+const CHILD_MENU = childMenu("Comet", [
+  "Switch learner",
+  "Settings, behind the PIN",
+  "Help",
+  "What we keep about you",
+  "Sign out",
+]);
+
+/** A teen's menu, once they agreed: the same rows as a child's. */
 const TEEN_MENU = childMenu("Pebble", [
   "Switch learner",
   "Settings, behind the PIN",
   "Help",
-  "Withdraw my consent",
+  "What we keep about you",
   "Sign out",
 ]);
 
+/** The words of a child's Help a region is found by, in each language of the mockup's states. */
+const HELP_WORDS = {
+  en: {
+    title: "Help",
+    menu: "Profile menu",
+    back: "Profile",
+    who: "Who is the tutor?",
+    sad: "If something makes you sad or scared",
+    turn: "Tell a grown-up you trust right away",
+    read: "Read aloud",
+    name: "Your name stays yours",
+    safely: "How to use the AI tutor safely",
+  },
+  ru: {
+    title: "Помощь",
+    menu: "Меню профиля",
+    back: "Профиль",
+    who: "Кто такой наставник?",
+    sad: "Если тебе грустно или страшно",
+    turn: "Сразу расскажи взрослому, которому доверяешь",
+    read: "Озвучить",
+    name: "Твоё имя — только твоё",
+    safely: "Как безопасно пользоваться ИИ-наставником",
+  },
+} as const;
+
 /** A child's Help in the menu's place: who the tutor is, where to turn, the made-up name. */
-const CHILD_HELP: readonly Region[] = [
-  {
-    ...popOver("the profile's menu on Help", "Help", "Profile menu"),
-    differs: {
-      what: ["background", "border", "font-size", "height"],
-      by: `${OVER_INERT}; ${NO_TEXT}; ${AI_CHECKS}`,
+function childHelp(language: Language): Region[] {
+  const words = HELP_WORDS[language];
+  const moved = `${OVER_INERT}; ${AI_CHECKS}; ${TWO_LINES}`;
+  const text = (name: string, mockup: string, app: string): Region => ({
+    name,
+    mockup: { css: `.nt-menu-help ${mockup}` },
+    app: { css: `.nt-help ${app}` },
+    followsText: "start",
+    differs: { what: ["background", "y"], by: moved },
+  });
+  return [
+    {
+      ...popOver("the profile's menu on Help", words.title, words.menu),
+      differs: {
+        what: ["background", "border", "font-size", "height", "y"],
+        by: `${OVER_INERT}; ${NO_TEXT}; ${AI_CHECKS}; ${TWO_LINES}`,
+      },
     },
-  },
-  {
-    name: "back to the menu",
-    mockup: { role: "button", name: "Profile" },
-    app: { role: "button", name: "Profile" },
-    followsText: "start",
-    differs: { what: ["background"], by: OVER_INERT },
-  },
-  {
-    name: "Who is the tutor?",
-    mockup: { css: 'div.nt-pop span:text-is("Who is the tutor?")' },
-    app: { css: ".nt-help-item:first-of-type > b" },
-    followsText: "start",
-    differs: { what: ["background"], by: OVER_INERT },
-  },
-  {
-    name: "where to turn",
-    mockup: { css: 'div.nt-pop span:text-is("If something makes you sad or scared")' },
-    app: { css: ".nt-help-item:nth-of-type(2) > b" },
-    followsText: "start",
-    differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
-  },
-];
+    {
+      name: "back to the menu",
+      mockup: { role: "button", name: words.back },
+      app: { role: "button", name: words.back },
+      followsText: "start",
+      differs: { what: ["background", "y"], by: moved },
+    },
+    text(words.who, `span:text-is("${words.who}")`, ".nt-help-item:first-of-type > b"),
+    text("where to turn", `span:text-is("${words.sad}")`, ".nt-help-turn-head > b"),
+    {
+      name: words.read,
+      mockup: { css: `.nt-menu-help button[aria-label="${words.read}"]` },
+      app: { role: "button", name: words.read },
+      differs: {
+        what: ["background", "y", "font-size", "font-weight"],
+        by: `${moved}; ${ICON_BUTTON}`,
+      },
+    },
+    text("whom to tell", `span:text("${words.turn}")`, ".nt-help-turn > span"),
+    text(words.name, `span:text-is("${words.name}")`, `b:text-is("${words.name}")`),
+    {
+      ...SAFELY,
+      name: words.safely,
+      mockup: { role: "button", name: words.safely },
+      app: { role: "button", name: words.safely },
+    },
+  ];
+}
 
 /** The grown-ups' PIN in the menu's place: its heading, its line and the key 1. */
 const MENU_PIN: readonly Region[] = [
@@ -2990,6 +3365,68 @@ function bellGoal(n: number, what: string, more = false): Region[] {
   ];
 }
 
+/** The line of a child's goal that ended, the n-th from 0: its tile, whose and which, how, the next one's place and ×. */
+function bellChild(n: number, what: string): Region[] {
+  const line = `.nt-bell-list > .nt-bell-item >> nth=${n}`;
+  return [
+    {
+      name: `${what}, its tile`,
+      mockup: { css: `${line} >> .nt-bell-tile` },
+      app: { css: `${line} >> .nt-bell-tile` },
+      differs: { what: ["font-size"], by: ICON_TILE },
+    },
+    {
+      name: `${what}, whose and which`,
+      mockup: { css: `${line} >> .nt-bell-text > b` },
+      app: { css: `${line} >> .nt-bell-text > b` },
+      followsText: "start",
+      differs: { what: ["font-weight", "background"], by: `${BOLD_600}; ${GLASS_SEES_THROUGH}` },
+    },
+    {
+      name: `${what}, how it ended and the day`,
+      mockup: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      app: { css: `${line} >> .nt-bell-text > span[data-kind]` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+    {
+      name: `${what}, where the next one is set`,
+      mockup: { css: `${line} >> .nt-bell-text > span:last-child` },
+      app: { css: `${line} >> .nt-bell-text > span:last-child` },
+      followsText: "start",
+      differs: { what: ["background"], by: GLASS_SEES_THROUGH },
+    },
+    {
+      name: `${what}, its ×`,
+      mockup: { css: `${line} >> .nt-bell-remove` },
+      app: { css: `${line} >> .nt-bell-remove` },
+      differs: {
+        what: ["font-size", "font-weight", "background"],
+        by: `${ICON_BUTTON}; ${GLASS_SEES_THROUGH}`,
+      },
+    },
+  ];
+}
+
+/** Home of the owner, in the language given: the goals of Comet and of Juniper ended, no text's next version. */
+function childrenEnded(language: Language) {
+  const child = (profileId: string, pseudonym: string, ends: readonly GoalEnd[]) =>
+    create(ProfileSchema, { profileId, pseudonym, ageCategory: "under_13", goalEnds: [...ends] });
+  return framed(
+    "home",
+    <OwnHome />,
+    NO_NEXT_API,
+    {
+      ...SAM,
+      children: [
+        child("c1", "Comet", GOAL_ENDS.slice(0, 1)),
+        child("c2", "Juniper", GOAL_ENDS.slice(-1)),
+      ],
+    },
+    language,
+  );
+}
+
 /** The goals of the board's ends, newest first, as `cog-bell` shows them: one line each. */
 const BOARD_GOALS = [
   "Numbers and counting",
@@ -3123,7 +3560,11 @@ const RUSSIAN_ALONE = { language: "ru", languages: { explanation: "ru", translat
 function subjects(alone = false) {
   const about: readonly Pick<ModuleCard, "about" | "skillList">[] = [
     {
-      about: aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
+      about: {
+        ...aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
+        tagline:
+          "Olympiad problems for grades 1–6: patterns, logic, shapes and reasoning, each task at a band of its own.",
+      },
       skillList: skillsOf(["Number patterns", "Logic puzzles", "Perimeter"], 45),
     },
   ];
@@ -3135,7 +3576,12 @@ function subjects(alone = false) {
     language: "en",
     languages: BOARD_LANGUAGES,
     ...(alone ? RUSSIAN_ALONE : {}),
-    about: { ...aboutOf("mathematics", []), ageCategories: ["adult"] },
+    about: {
+      ...aboutOf("mathematics", []),
+      ageCategories: ["adult"],
+      tagline:
+        "The eleven tasks of the tutor’s check board, solved on the sheet of a task from paper; the AI checks each one.",
+    },
     skillList: skillsOf(["Arithmetic", "Word problems", "Equations"], 3),
   };
   return framed(
@@ -3144,11 +3590,9 @@ function subjects(alone = false) {
   );
 }
 
-/**
- * Why a card of Subjects is shorter than the mockup's: it has no tagline of its module, which its
- * page shows.
- */
-const NO_ABOUT = "the card has no tagline of its module, which its page has (Д63)";
+/** Why a card of Subjects is a line shorter than the mockup's on the phone, and all of it higher. */
+const MARK_ALONE =
+  "on the phone the mark that does not fit beside a module's title shows its icon alone in app, and wraps under it in the mockup";
 
 const SUBJECTS_REGIONS: readonly Region[] = [
   {
@@ -3161,7 +3605,14 @@ const SUBJECTS_REGIONS: readonly Region[] = [
     name: "the first module connected",
     mockup: { css: 'div[data-card="Olympiad maths 1–6"]' },
     app: { css: "section:first-of-type .nt-catalog-card:first-child" },
-    differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
+    differs: { what: ["font-size", "height"], by: `${NO_TEXT}; ${MARK_ALONE}` },
+  },
+  {
+    name: "its line of what it teaches",
+    mockup: { css: 'div[data-card="Olympiad maths 1–6"] > span:nth-of-type(2)' },
+    app: { css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-tag" },
+    followsText: "start",
+    differs: { what: ["y"], by: MARK_ALONE },
   },
   {
     name: "its About the module",
@@ -3170,7 +3621,7 @@ const SUBJECTS_REGIONS: readonly Region[] = [
       css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-ways > button[data-about]",
     },
     followsText: "end",
-    differs: { what: ["y"], by: NO_ABOUT },
+    differs: { what: ["y"], by: MARK_ALONE },
   },
 ];
 
@@ -3278,7 +3729,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
               lesson: `${moduleId}/lesson/attributes`,
               title: lesson,
               step: 1,
-              segments: 6,
+              steps: 6,
               open: false,
               passed: 0,
               lessons: 1,
@@ -3289,7 +3740,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
                   state: "new",
                   tier: 1,
                   step: 1,
-                  segments: 6,
+                  steps: 6,
                 },
               ],
             },
@@ -3705,6 +4156,7 @@ function modulePage(
               {...(back === undefined ? {} : { back })}
               onBack={() => {}}
               onMap={() => {}}
+              onLicense={() => {}}
               onContinue={() => {}}
               onConnect={() => {}}
               onDisconnect={() => {}}
@@ -3969,10 +4421,20 @@ function cognitiveMap(
   letter?: LetterAnswers,
   saving: "answered" | "held" = "answered",
   learner: Learner = SAM,
-  preview: "brief" | "empty" = "brief",
+  preview: "brief" | "empty" | "held" | "failed" = "brief",
 ) {
-  const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving, preview);
-  return () => framed("cognitive", map, api, learner);
+  const child = learner.learner.ageCategory !== "adult";
+  const { api, map } = cognitiveParts(
+    answer,
+    goal,
+    history,
+    indicators,
+    letter,
+    saving,
+    preview,
+    child,
+  );
+  return (language?: Language) => framed("cognitive", map, api, learner, language);
 }
 
 /** The api of the cognitive map, as `cognitiveMap` has it, and its screen. */
@@ -3983,7 +4445,8 @@ function cognitiveParts(
   indicators: "brief" | "held" | "failed",
   letter: LetterAnswers | undefined,
   saving: "answered" | "held",
-  preview: "brief" | "empty" = "brief",
+  preview: "brief" | "empty" | "held" | "failed" = "brief",
+  child = false,
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -4047,12 +4510,15 @@ function cognitiveParts(
       }),
     });
     router.service(LearningService, {
-      previewGoal: () => ({
-        skills: goal === null || preview === "empty" ? [] : briefPreview(),
-      }),
+      previewGoal: () => {
+        if (preview === "failed") throw new ConnectError("down", Code.Unavailable);
+        if (preview === "held") return new Promise<never>(() => {});
+        return { skills: goal === null || preview === "empty" ? [] : briefPreview() };
+      },
     });
     router.service(AccountService, {
       getQuota: () => quotaAnswer(),
+      verifyPin: () => ({ check: { matches: true } }),
       setGoal: (request) => {
         if (saving === "held") return new Promise<never>(() => {});
         const items = request.goal?.items ?? [];
@@ -4071,9 +4537,9 @@ function cognitiveParts(
       <TaskOpeningProvider>
         <CognitiveMapScreen
           profileId="p1"
-          owner
+          owner={!child}
+          child={child}
           goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
-          letter={letter !== undefined}
         />
       </TaskOpeningProvider>
     </PackagesProvider>
@@ -4394,10 +4860,11 @@ function cogProfile(
 
 /**
  * An ability's window: its frame, title and line, its modules, its shares, its skills, its buttons
- * — the goal's, then Skills —, and the row pressed under it, unless `row` is false. Where the
- * ability is confident already, no goal's button: Skills alone, and under it why.
+ * — the goal's, then Skills —, and the row pressed under it, unless `row` is false. Under them,
+ * where the button sets a goal, what a goal is; where the ability is confident already, no goal's
+ * button, and why.
  */
-function abilityWindow(goal: "button" | "note", row = true): Region[] {
+function abilityWindow(goal: "set" | "remove" | "note", row = true): Region[] {
   return [
     ...(row
       ? [
@@ -4424,7 +4891,7 @@ function abilityWindow(goal: "button" | "note", row = true): Region[] {
     { name: "by module", mockup: { css: ".cm-ap-mods" }, app: { css: ".nt-cog-ap-mods" } },
     { name: "the shares", mockup: { css: ".cm-ap-tiles" }, app: { css: ".nt-cog-ap-tiles" } },
     { name: "the skills named", mockup: { css: ".cm-ap-sk" }, app: { css: ".nt-cog-ap-sk" } },
-    ...(goal === "button"
+    ...(goal !== "note"
       ? [
           {
             name: "the goal's button",
@@ -4438,10 +4905,10 @@ function abilityWindow(goal: "button" | "note", row = true): Region[] {
       mockup: { css: ".cm-ap-acts > button >> nth=-1" },
       app: { css: ".nt-cog-ap-acts > button >> nth=-1" },
     },
-    ...(goal === "note"
+    ...(goal !== "remove"
       ? [
           {
-            name: "why no goal",
+            name: goal === "set" ? "what a goal is" : "why no goal",
             mockup: { css: ".cm-abpop .cm-fine" },
             app: { css: ".nt-cog-ap-note" },
             followsText: "start" as const,
@@ -4514,15 +4981,24 @@ async function filterChosen(...modules: string[]) {
   }
 }
 
-/** Next pressed, once the map is drawn, and its pop-over's preview read. */
-async function nextOpen() {
-  await goalDrawn();
+/**
+ * Next pressed, once the map is drawn, and its pop-over's preview read; or, where the preview is held
+ * or fails, `until` there: its shapes, or its failure.
+ */
+async function nextOpen(until?: string) {
+  if (until === undefined) await goalDrawn();
+  else await profileDrawn();
   const next = document.querySelector<HTMLButtonElement>("button.nt-cog-next, button.nt-goal-next");
   if (next === null) throw new Error("no Next");
   await userEvent.click(next);
   await waitFor(
     () => {
       const pop = document.querySelector("dialog.nt-cog-queue[open]");
+      if (until !== undefined) {
+        expect(document.querySelector(until)).toBeTruthy();
+        expect(pop).toBeTruthy();
+        return;
+      }
       expect(pop?.querySelector(".nt-sk")).toBeNull();
       expect(pop?.querySelector(".nt-goal-qi, .nt-goal-empty")).toBeTruthy();
     },
@@ -4556,11 +5032,66 @@ function noList(name: string): Region {
   };
 }
 
+/** The shapes of Next's list while it is read: its first row and its last, and the three of a row. */
+const NEXT_SHAPES: readonly Region[] = [
+  ...(["first", "last"] as const).map((which) => ({
+    name: `the ${which} row of shapes`,
+    mockup: { css: `.cm-queue .cm-qi-sk >> nth=${which === "first" ? 0 : 4}` },
+    app: { css: `.nt-cog-queue .nt-goal-qi >> nth=${which === "first" ? 0 : 4}` },
+  })),
+  {
+    name: "the swatch's shape",
+    mockup: { css: ".cm-queue .cm-sk.cm-qi-sw >> nth=0" },
+    app: { css: ".nt-cog-queue .nt-sk.nt-goal-qi-sw >> nth=0" },
+  },
+  {
+    name: "the name's shape",
+    mockup: { css: ".cm-queue .cm-qi-w > .cm-sk >> nth=0" },
+    app: { css: ".nt-cog-queue .nt-goal-qi-w > .nt-sk >> nth=0" },
+  },
+  {
+    name: "the module's shape",
+    mockup: { css: ".cm-queue .cm-qi-w > .cm-sk >> nth=1" },
+    app: { css: ".nt-cog-queue .nt-goal-qi-w > .nt-sk >> nth=1" },
+  },
+];
+
+/** What stands in the place of Next's list where its read failed: why, and Try again. */
+const NEXT_FAILURE: readonly Region[] = [
+  {
+    name: "why the list is not there",
+    mockup: { css: ".cm-queue .cm-err" },
+    app: { css: ".nt-cog-queue [role='alert']" },
+    followsText: "start",
+  },
+  {
+    name: "Try again",
+    mockup: { css: '.cm-queue button:text-is("Try again")' },
+    app: { css: '.nt-cog-queue button:text-is("Try again")' },
+    followsText: "start",
+  },
+];
+
+/** The shape in the place of the first skill, on the phone's row of Next. */
+const NEXT_ROW_SHAPE: Region = {
+  name: "the first skill's shape",
+  mockup: { css: ".cm-next-row .cm-sk" },
+  app: { css: ".nt-goal-next .nt-sk" },
+};
+
+/** The line under Next's list, there while it is read too. */
+const NEXT_TURNS: Region = {
+  name: "the line under the list",
+  mockup: { css: ".cm-queue .cm-fine >> nth=0" },
+  app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
+  followsText: "start",
+};
+
 /**
  * Next's pop-over: its frame and title, then what it is by and its first skill and the line under
  * the list, or what it is by and that no skill leads to the goal now, or no goal, and Start.
  */
-function nextPop(kind: "list" | "empty" | "none"): Region[] {
+function nextPop(kind: "list" | "empty" | "none" | "loading" | "error"): Region[] {
   return [
     { name: "Next's pop-over", mockup: { css: ".cm-queue" }, app: { css: "dialog.nt-cog-queue" } },
     {
@@ -4573,20 +5104,19 @@ function nextPop(kind: "list" | "empty" | "none"): Region[] {
       ? [noList("no goal")]
       : kind === "empty"
         ? [NEXT_BY_ALONE, noList("no skill toward the goal")]
-        : [
-            NEXT_BY,
-            {
-              name: "the first skill",
-              mockup: { css: ".cm-qi >> nth=0" },
-              app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
-            },
-            {
-              name: "the line under the list",
-              mockup: { css: ".cm-queue .cm-fine >> nth=0" },
-              app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
-              followsText: "start" as const,
-            },
-          ]),
+        : kind === "loading"
+          ? [NEXT_BY, ...NEXT_SHAPES, NEXT_TURNS]
+          : kind === "error"
+            ? [NEXT_BY, ...NEXT_FAILURE]
+            : [
+                NEXT_BY,
+                {
+                  name: "the first skill",
+                  mockup: { css: ".cm-qi >> nth=0" },
+                  app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
+                },
+                NEXT_TURNS,
+              ]),
     {
       name: "Start",
       mockup: { css: ".cm-q-acts .cm-go >> nth=0" },
@@ -4849,9 +5379,7 @@ function portrait(busy = false): Region[] {
 }
 
 /** The card in place of the indicators not read: as large as their rows, its words and Try again. */
-function portraitFailed(device: Device): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function portraitFailed(): Region[] {
   return [
     { name: "the card", mockup: { css: ".cm-kpi-fail" }, app: { css: ".nt-port-fail" } },
     {
@@ -4859,22 +5387,14 @@ function portraitFailed(device: Device): Region[] {
       mockup: { css: ".cm-kpi-fail .cm-err" },
       app: { css: ".nt-port-fail .nt-error" },
       followsText: "centre",
-      ...shrunk,
     },
     {
       name: "Try again",
       mockup: { css: ".cm-kpi-fail button" },
       app: { css: ".nt-port-fail button" },
-      ...shrunk,
     },
   ];
 }
-
-/**
- * The mockup's Try again on the phone is a button of a row, flex 1 1 0, in the column of its card's
- * failure, which shrinks it to 24 high: app keeps it a target of 48, and its words over it rise.
- */
-const TRY_SHRUNK = "the mockup's Try again shrunk to 24 high in its column on the phone";
 
 /** The letter's card drawn: its words stand. */
 async function letterDrawn() {
@@ -5044,9 +5564,7 @@ function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): R
 }
 
 /** A card in the letter's place: its title and Open Skills, or the failure and Try again. */
-function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function letterCardInPlace(failed: boolean): Region[] {
   return [
     { name: "the card", mockup: { css: ".cm-port-empty" }, app: { css: ".nt-letter-empty" } },
     ...(failed
@@ -5056,14 +5574,12 @@ function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
             mockup: { css: ".cm-port-empty .cm-err" },
             app: { css: ".nt-letter-empty .nt-error" },
             followsText: "centre" as const,
-            ...shrunk,
           },
           {
             name: "Try again",
             mockup: { css: ".cm-port-empty button" },
             app: { css: ".nt-letter-empty button" },
             followsText: "centre" as const,
-            ...shrunk,
           },
         ]
       : [
@@ -5084,9 +5600,7 @@ function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
 }
 
 /** The card in place of Progress — no history yet, or not read — its words and its button. */
-function progressCard(device: Device, failed: boolean): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function progressCard(failed: boolean): Region[] {
   return failed
     ? [
         { name: "the card", mockup: { css: ".cm-prog-fail" }, app: { css: ".nt-prog-fail" } },
@@ -5095,13 +5609,11 @@ function progressCard(device: Device, failed: boolean): Region[] {
           mockup: { css: ".cm-prog-fail .cm-err" },
           app: { css: ".nt-prog-fail .nt-error" },
           followsText: "centre",
-          ...shrunk,
         },
         {
           name: "Try again",
           mockup: { css: ".cm-prog-fail button" },
           app: { css: ".nt-prog-fail button" },
-          ...shrunk,
         },
       ]
     : [
@@ -5236,7 +5748,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
         write: "failed",
       }),
       settle: letterOpen(".nt-letter-empty .nt-error"),
-      regions: letterCardInPlace(true, device),
+      regions: letterCardInPlace(true),
     },
     {
       state: "cog-portrait-letter-empty",
@@ -5300,6 +5812,120 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
   ],
 );
 
+/** A child's cognitive map, its letter as given: Comet's, the goal a grown-up's. */
+const childMap = (letter?: LetterAnswers) =>
+  cognitiveMap(4, BRIEF_GOAL, "brief", "brief", letter, "answered", COMET_LEARNER);
+
+/** The PIN of the profile's menu, with what a screen asked it for, and with what to know of it. */
+function pinFor(why: string, note = false): Region[] {
+  const line = (name: string, mockup: string, css: string): Region => ({
+    name,
+    mockup: { text: mockup },
+    app: { css },
+    followsText: "centre",
+    differs: { what: ["background"], by: OVER_INERT },
+  });
+  return [
+    ...MENU_PIN,
+    line("what the PIN is for", why, ".nt-menu-pin-why"),
+    ...(note
+      ? [
+          line(
+            "what to expect of a goal's month",
+            "Few master an area in a month. When the month ends, the goal can be set again",
+            ".nt-menu-pin-note",
+          ),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * A child's cognitive map: the goal set by a grown-up and its changes behind the PIN of the
+ * profile's menu, and Portrait's letter, whose report asks it too, and its words where the child's
+ * age has no AI.
+ */
+const COGNITIVE_CHILD: readonly Compared[] = DEVICES.flatMap((device): Compared[] => {
+  const letter = { read: { letter: briefLetter("dec") } };
+  const wrong = { name: /^something is wrong here\s*, behind the PIN$/ };
+  return [
+    {
+      state: "later-cog",
+      devices: [device],
+      draw: childMap(),
+      settle: goalDrawn,
+      regions: [
+        ...cogGoal(device, true),
+        {
+          name: "who set the goal",
+          mockup: { css: ".cm-goal-by" },
+          app: { css: ".nt-goal-by" },
+          followsText: "start",
+        },
+      ],
+    },
+    {
+      state: "later-cog-ability",
+      devices: [device],
+      draw: childMap(),
+      settle: () => abilityOpen("Space and shapes"),
+      regions: abilityWindow("remove", false),
+    },
+    {
+      state: "later-cog-pin",
+      devices: [device],
+      draw: childMap(),
+      settle: async () => {
+        await abilityOpen("Space and shapes");
+        await userEvent.click(
+          screen.getByRole("button", { name: /^★ Make it the goal instead\s*, behind the PIN$/ }),
+        );
+        await screen.findByRole("heading", { name: "For grown-ups" });
+      },
+      regions: pinFor("To set the goal for the tutor", true),
+    },
+    {
+      state: "later-cog-portrait",
+      devices: [device],
+      draw: childMap(letter),
+      settle: letterOpen(".nt-letter-chip"),
+      regions: [
+        ...portraitLetter(false),
+        {
+          name: "something is wrong here",
+          mockup: { css: ".cm-wrong" },
+          app: { css: ".nt-letter-wrong" },
+        },
+      ],
+    },
+    {
+      state: "later-cog-portrait-shut",
+      devices: [device],
+      draw: childMap({ read: { ...letter.read, closed: Cause.NOT_ADMITTED } }),
+      settle: letterOpen(".nt-letter-why"),
+      regions: portraitLetter(false, "why"),
+    },
+    {
+      state: "later-cog-portrait-no-ai",
+      devices: [device],
+      draw: childMap({ read: { closed: Cause.NOT_ADMITTED } }),
+      settle: letterOpen(".nt-letter-empty"),
+      regions: letterCardInPlace(false),
+    },
+    {
+      state: "later-cog-report-pin",
+      devices: [device],
+      draw: childMap(letter),
+      settle: async () => {
+        await letterOpen(".nt-letter-chip")();
+        fireEvent.click(screen.getByRole("button", wrong));
+        await screen.findByRole("heading", { name: "For grown-ups" });
+      },
+      regions: pinFor("To report the tutor’s letter"),
+    },
+  ];
+});
+
 const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
   {
     state: "cog",
@@ -5324,7 +5950,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     devices: [device],
     draw: cognitiveMap(4),
     settle: () => abilityOpen("Logic and reasoning"),
-    regions: abilityWindow("button"),
+    regions: abilityWindow("set"),
   },
   {
     state: "cog-ability-goal",
@@ -5332,7 +5958,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     draw: cognitiveMap(4),
     settle: () => abilityOpen("Strategy"),
     // The last row on the phone: the tap scrolls it up to the sheet, the mockup's stands below it.
-    regions: abilityWindow("button", device !== "phone"),
+    regions: abilityWindow("remove", device !== "phone"),
   },
   {
     state: "cog-ability-confident",
@@ -5474,6 +6100,20 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     regions: nextPop("list"),
   },
   {
+    state: "cog-next-loading",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "held"),
+    settle: () => nextOpen(".nt-goal-qs .nt-sk"),
+    regions: [...nextPop("loading"), ...(device === "phone" ? [NEXT_ROW, NEXT_ROW_SHAPE] : [])],
+  },
+  {
+    state: "cog-next-error",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "failed"),
+    settle: () => nextOpen(".nt-cog-queue [role='alert']"),
+    regions: [...nextPop("error"), ...(device === "phone" ? [NEXT_ROW] : [])],
+  },
+  {
     state: "cog-next-empty",
     devices: [device],
     draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "empty"),
@@ -5557,7 +6197,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
       await screen.findByRole("alert");
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progressCard(device, true)],
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progressCard(true)],
   },
   {
     state: "cog-progress-empty",
@@ -5568,7 +6208,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
       await screen.findByRole("heading", { name: "No history yet" });
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(device, false)],
+    regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(false)],
   },
   {
     state: "cog-portrait",
@@ -5611,7 +6251,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
       await screen.findByRole("alert");
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portraitFailed(device)],
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portraitFailed()],
   },
   {
     state: "cog-fresh",
@@ -5722,6 +6362,14 @@ const LESSON_BAR: readonly Region[] = [
   },
 ];
 
+/** Ask in a lesson's row: the mockup's alone. */
+const ASK_IN_LESSON: Region = {
+  name: "Ask",
+  mockup: { css: 'button:text-is("Ask")' },
+  app: { css: 'button:text-is("Ask")' },
+  differs: { what: ["missing"], by: NO_ASK },
+};
+
 /** The row of glass at the bottom, and its Continue. */
 const LESSON_ROW: readonly Region[] = [
   {
@@ -5736,7 +6384,9 @@ const LESSON_ROW: readonly Region[] = [
     mockup: { role: "button", name: "Continue" },
     app: { role: "button", name: "Continue" },
     followsText: "centre",
+    differs: { what: ["x"], by: NO_ASK },
   },
+  ASK_IN_LESSON,
 ];
 
 /** The format gives a segment no title of its own: the caption is its kind. */
@@ -5803,9 +6453,9 @@ function exampleRow(device: Device, open = false): readonly Region[] {
   return EXAMPLE_ROW.map((region) => {
     const what: ("x" | "colour")[] = [];
     const by: string[] = [];
-    if (phone && region.name !== EXAMPLE_ROW[0]?.name) {
+    if (region.name === "Next" || region.name === "Continue") {
       what.push("x");
-      by.push(ROW_LINE);
+      by.push(NO_ASK, ...(phone ? [ROW_LINE] : []));
     }
     if (open && region.name === "Next") {
       what.push("colour");
@@ -5837,6 +6487,7 @@ const EXAMPLE_ROW: readonly Region[] = [
     app: { role: "button", name: "Continue" },
     followsText: "end",
   },
+  ASK_IN_LESSON,
 ];
 
 /** The end of the lesson: its card, the tile, the title, the line and the two ways on. */
@@ -5929,25 +6580,399 @@ function SettingsDrawn({ kids = [] }: { readonly kids?: readonly Profile[] }) {
   );
 }
 
-/** api of a child's deletion: `DeleteProfile` answers "deleted". */
-const DELETING = routedApi((router) =>
-  router.service(AccountService, { deleteProfile: () => ({}) }),
+/** The steps of the export's window, as the mockup's states name them. */
+type ExportStep = "build" | "again" | "stopped" | "changing" | "old" | "failed" | "ready" | "saved";
+
+/** The time the mockup's file is named by, and the time its works were stored at. */
+const EXPORTED_AT = new Date(2026, 11, 17, 12);
+const STORED_AT = "2026-11-10T10:45:00Z";
+/** A picture of one point, and a history of nothing: what a stored work holds. */
+const POINT = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  ),
+  (each) => each.charCodeAt(0),
 );
 
+/** api's part of a vector of the format, its profile with so many works stored, by the ID asked for. */
+async function exportPart(account: boolean, works: number, profileId = "p-1") {
+  const files = readings.accepted[account ? 0 : 1]?.files as unknown as Record<string, unknown>;
+  const packed = [];
+  for (const [file, value] of Object.entries(files)) {
+    if (!file.startsWith("api/")) continue;
+    const named = Array.from({ length: works }, (_, n) => ({
+      attempt_id: `attempt-${n + 1}`,
+      kind: "handwriting",
+      stored_at: STORED_AT,
+      size_bytes: 168,
+    }));
+    const whole = file.includes("/profiles/")
+      ? { ...(value as object), profile_id: profileId, works: named }
+      : value;
+    const text = typeof whole === "string" ? whole : JSON.stringify(whole);
+    const name = file.slice(4).replace("p-1", profileId);
+    packed.push(await pack({ name, bytes: new TextEncoder().encode(text) }));
+  }
+  return new Uint8Array(await writeZip(packed, EXPORTED_AT).arrayBuffer());
+}
+
+/**
+ * api of an export that comes to a step and stays there: the works given until it, as many as the
+ * mockup counts, and then a work that never comes, one changed, or no connection.
+ */
+function exportApi(
+  step: ExportStep,
+  more: () => Partial<ServiceImpl<typeof AccountService>> = () => ({}),
+) {
+  let given = 0;
+  const answer = async (account: boolean, works: number, profileId?: string) => ({
+    part: await exportPart(account, works, profileId),
+    exportFormatVersion: step === "old" ? "15" : "14",
+  });
+  let stopsAt = 3;
+  return routedApi((router) => {
+    router.service(AccountService, {
+      ...more(),
+      exportProfile: ({ profileId }) => answer(false, 12, profileId),
+      exportAccount: () => {
+        stopsAt = 9;
+        return answer(true, 16);
+      },
+    });
+    router.service(WorkService, {
+      getWork: async ({ attemptId }) => {
+        given += 1;
+        const goes = step === "ready" || step === "saved" || step === "failed";
+        if (step === "again" && given > 1) await new Promise(() => {});
+        if (step === "build" && given > stopsAt) await new Promise(() => {});
+        if (step === "stopped" && given > stopsAt) throw new ConnectError("down", Code.Unavailable);
+        const changed = step === "again" || step === "changing";
+        return {
+          work: {
+            attemptId,
+            kind: WorkKind.HANDWRITING,
+            history: new TextEncoder().encode("[]"),
+            picture: goes && step === "failed" ? new Uint8Array() : POINT,
+            storedAt: timestampFromDate(changed ? EXPORTED_AT : new Date(STORED_AT)),
+          },
+        };
+      },
+    });
+  });
+}
+
+/** A device in memory at the mockup's day, under Boot's own name. */
+function OnDevice({ children }: { readonly children: ReactNode }) {
+  const [storage] = useState(() => {
+    const { device, state } = memoryDevice();
+    state.time = EXPORTED_AT.getTime();
+    return { device, signIn: "failed" as const };
+  });
+  return <StorageProvider value={storage}>{children}</StorageProvider>;
+}
+
+/** The export's window at a step, over what it is opened on. */
+function exporting(step: ExportStep, of: Exported, under?: () => ReactNode) {
+  return () => (
+    <>
+      {under?.()}
+      {inLanguage(
+        <OnDevice>
+          <ApiProvider value={exportApi(step)}>
+            <ExportWindow of={of} onSaved={() => {}} onFailed={() => {}} onClose={() => {}} />
+          </ApiProvider>
+        </OnDevice>,
+      )}
+    </>
+  );
+}
+
+/** The file handed over: the browser's own download of it is stood in for. */
+async function saveFile(): Promise<void> {
+  const save = await screen.findByRole("button", { name: "Save the file" });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  await userEvent.click(save);
+  click.mockRestore();
+}
+
+/** The export's window by its title: its frame, its first button and its last. */
+const exportRegions = (name: string, more: readonly Region[] = []): readonly Region[] => [
+  {
+    name: "the window",
+    mockup: { role: "dialog", name },
+    app: { role: "dialog", name },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its last button",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] button:last-of-type" },
+    app: { css: "dialog[open] .nt-ask-actions > button:last-of-type" },
+  },
+  ...more,
+];
+/** Its main button, above the last. */
+const EXPORT_MAIN: Region = {
+  name: "its main button",
+  mockup: { css: "[role=dialog][aria-labelledby=ex-title] button:first-of-type" },
+  app: { css: "dialog[open] .nt-ask-act[data-tone=main]" },
+};
+/** The bar of the works copied, and their count. */
+const EXPORT_COUNT: readonly Region[] = [
+  {
+    name: "the bar",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] .st-meter" },
+    app: { css: ".nt-export-meter" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "the count",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] .st-meter + p" },
+    app: { css: ".nt-export-count" },
+  },
+];
+/** The file's card and its tile. */
+const EXPORT_FILE: readonly Region[] = [
+  {
+    name: "the file's card",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] > span" },
+    app: { css: ".nt-export-file" },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "the file's tile",
+    mockup: { css: "[role=dialog][aria-labelledby=ex-title] > span > span:first-child" },
+    app: { css: ".nt-export-tile" },
+    differs: {
+      what: ["font-size"],
+      by: "app's icons are as tall as the letters of what they stand in",
+    },
+  },
+];
+
+/** api of a child's deletion: `DeleteProfile` answers "deleted". */
+const DELETING = exportApi("ready", () => ({ deleteProfile: () => ({}) }));
+
 /** Settings from its page given: its list, or a page of it; with the mockup's first children given, or those named. */
-function settings(route: readonly string[] = [], kids: number | readonly Profile[] = 0) {
+function settings(
+  route: readonly string[] = [],
+  kids: number | readonly Profile[] = 0,
+  api: Api | undefined = undefined,
+) {
   return () => {
     window.location.hash = `#/adults${route.map((part) => `/${part}`).join("")}`;
     const shown = typeof kids === "number" ? KIDS.slice(0, kids) : kids;
     return inLanguage(
       <SignInProvider value={fakeSignIn("uid-1")}>
-        <ApiProvider value={shown.length === 0 ? QUIET : DELETING}>
-          <SettingsDrawn kids={shown} />
-        </ApiProvider>
+        <OnDevice>
+          <ApiProvider value={api ?? (shown.length === 0 ? QUIET : DELETING)}>
+            <SettingsDrawn kids={shown} />
+          </ApiProvider>
+        </OnDevice>
       </SignInProvider>,
     );
   };
 }
+
+/** An attempt of a child's page Tasks and mistakes: its day back from today, and its time. */
+const childAttempt = (
+  daysAgo: number,
+  hour: number,
+  minute: number,
+  init: MessageInitShape<typeof AttemptRecordSchema>,
+): MessageInitShape<typeof AttemptRecordSchema> => {
+  const now = new Date();
+  const at = timestampFromDate(
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour, minute),
+  );
+  return { task: `${OLYMPIAD}/task/t1`, begunAt: at, chosenAt: at, ...init };
+};
+/** The words of the mockup's module on its page Tasks and mistakes, in a language of its own. */
+const CHILD_WORK = {
+  en: {
+    figures: "How many triangles or squares",
+    numbers: "Pyramids, magic figures, targets",
+    heavier: "Which is heavier",
+    gaps: "Posts and gaps",
+    signs: "Find it by its signs",
+    traps: [
+      [
+        "Counts only the small pieces that the lines cut, and none of the figures made of several pieces, the whole figure among them.",
+        "Big figures count too. Look for the ones made of small pieces.",
+      ],
+      [
+        "Lands one place, step or thing too far or too short. Counts the starting day, hour or square as a step, gives every post of a line a gap, or misses or adds one when counting on.",
+        "Count again slowly, one step at a time. Does the start count?",
+      ],
+    ],
+  },
+  ru: {
+    figures: "Сколько треугольников или квадратов",
+    numbers: "Пирамиды, магические фигуры, мишени",
+    heavier: "Что тяжелее",
+    gaps: "Столбы и промежутки",
+    signs: "Найди по признакам",
+    traps: [
+      [
+        "Считает только маленькие части, на которые режут линии, и не считает фигуры из нескольких частей, в том числе всю фигуру.",
+        "Большие фигуры тоже считаются. Найди фигуры из маленьких частей.",
+      ],
+      [
+        "Попадает на одно место, шаг или предмет дальше или ближе, чем нужно. Считает шагом начальный день, час или клетку, даёт каждому столбу линии по промежутку или при счёте дальше теряет либо добавляет один.",
+        "Посчитай ещё раз медленно, шаг за шагом. Считается ли начало?",
+      ],
+    ],
+  },
+} as const;
+
+/** What GetProgress answers of Comet: the mockup's two mistakes and the attempts of two days, more behind them. */
+function childProgress(language: Language): MessageInitShape<typeof GetProgressResponseSchema> {
+  const said = CHILD_WORK[language];
+  const solved = (skill: string, wrongAnswers = 0) => ({
+    closeReason: CloseReason.CORRECT,
+    skillTitles: [skill],
+    wrongAnswers,
+  });
+  return {
+    repeatingTraps: said.traps.map(([description, trapAdvice], i) => ({
+      trap: `${OLYMPIAD}/trap/t${i + 1}`,
+      description,
+      trapAdvice,
+      attemptCount: 3 - i,
+      lastClosedAt: childAttempt(21 + 3 * i, 17, 0, {}).begunAt,
+    })),
+    attempts: [
+      childAttempt(0, 16, 20, { reasonCode: ReasonCode.CONSOLIDATION }),
+      childAttempt(0, 16, 5, { ...solved(said.figures, 2), reasonCode: ReasonCode.TO_GOAL }),
+      childAttempt(0, 15, 52, { ...solved(said.numbers), reasonCode: ReasonCode.NEW_SKILL }),
+      childAttempt(21, 17, 31, {
+        ...solved(said.heavier),
+        reasonCode: ReasonCode.REPETITION,
+        grownUp: true,
+      }),
+      childAttempt(21, 17, 20, {
+        closeReason: CloseReason.LEFT,
+        reasonCode: ReasonCode.SKILL_CHOSEN,
+      }),
+      childAttempt(21, 17, 8, { ...solved(said.gaps, 1), reasonCode: ReasonCode.TO_GOAL }),
+      childAttempt(21, 16, 45, {
+        ...solved(said.signs),
+        lesson: `${OLYMPIAD}/lesson/signs`,
+        lessonTitle: said.signs,
+        reasonCode: ReasonCode.LESSON_CHOSEN,
+      }),
+    ],
+    nextPageToken: "more",
+  };
+}
+
+/** A child's page Tasks and mistakes: read, being read, not read, or with nothing solved. */
+function childWork(
+  step: "read" | "loading" | "failed" | "none" = "read",
+  language: Language = "en",
+) {
+  return () => {
+    window.location.hash = "#/adults";
+    const api = routedApi((router) => {
+      router.service(AccountService, {});
+      router.service(ModuleService, {
+        listConnectedModules: () => ({
+          modules: [{ moduleId: OLYMPIAD, packageDigest: "sha256:0" }],
+        }),
+      });
+      router.service(ProgressService, {
+        getProgress: async () => {
+          if (step === "loading") await new Promise(() => {});
+          if (step === "failed") throw new ConnectError("down", Code.Unavailable);
+          return step === "none" ? {} : childProgress(language);
+        },
+      });
+    });
+    return inLanguage(
+      <SignInProvider value={fakeSignIn("uid-1")}>
+        <OnDevice>
+          <ApiProvider value={api}>
+            <PackagesProvider value={OLYMPIAD_PACKAGE}>
+              <SettingsDrawn kids={KIDS} />
+            </PackagesProvider>
+          </ApiProvider>
+        </OnDevice>
+      </SignInProvider>,
+      language,
+    );
+  };
+}
+
+/** Comet's page Tasks and mistakes, opened from the list by its rows, no row under the pointer. */
+async function openWork(language: Language = "en"): Promise<void> {
+  const words = WORDS[language];
+  await userEvent.click(await screen.findByRole("button", { name: /^Comet / }));
+  await userEvent.click(await screen.findByRole("button", { name: words.text("progress.title") }));
+  await screen.findByRole("heading", { level: 1, name: words.text("progress.title") });
+  await away();
+}
+/** The page read, its rows drawn. */
+async function workRead(language: Language = "en"): Promise<void> {
+  await openWork(language);
+  await screen.findByText(CHILD_WORK[language].heavier);
+}
+
+/** The page's nth group in app, not of the list beside it. */
+const WORK_SEC = (group: number) =>
+  `main section.nt-set-sec:nth-of-type(${group}):not(.nt-set-side *)`;
+/** A row of the page: its nth group's nth row. */
+const workRow = (name: string, group: number, nth: number, more: Partial<Region> = {}): Region => ({
+  name,
+  mockup: { css: `.st-kid > .st-sec:nth-of-type(${group}) .st-row:nth-of-type(${nth})` },
+  app: {
+    css: `${WORK_SEC(group)} > .nt-set-group > .nt-set-row:nth-of-type(${nth})`,
+  },
+  ...more,
+});
+/** The page's regions, by language: the mistakes, a day, a row of each make. */
+const WORK_REGIONS: readonly Region[] = [
+  {
+    name: "the group of the mistakes",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(1) .st-group" },
+    app: { css: `${WORK_SEC(1)} > .nt-set-group` },
+  },
+  {
+    name: "the caption of the first day",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-head" },
+    app: { css: `${WORK_SEC(2)} > .nt-set-head` },
+    followsText: "start",
+  },
+  {
+    name: "the first day's group",
+    mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-group" },
+    app: { css: `${WORK_SEC(2)} > .nt-set-group` },
+  },
+  workRow("a task solved with mistakes", 2, 2),
+  {
+    name: "an attempt of grown-up mode",
+    mockup: { css: ".st-kid .st-row:has(.st-mark)" },
+    app: { css: ".nt-work-row:has(.nt-work-grown)" },
+  },
+  {
+    name: "the words of grown-up mode",
+    mockup: { css: ".st-kid .st-mark" },
+    app: { css: ".nt-work-grown" },
+    followsText: "start",
+  },
+];
+/** The window of a mistake. */
+const trapWindow = (name: string, done: string): readonly Region[] => [
+  {
+    name: "the window",
+    mockup: { role: "dialog", name },
+    app: { role: "dialog", name },
+    differs: { what: ["font-size"], by: NO_TEXT },
+  },
+  {
+    name: "its button",
+    mockup: { role: "button", name: done },
+    app: { role: "button", name: done },
+  },
+];
 
 /** The api of the own key's page: Anthropic alone takes one, as the mockup draws it. */
 const KEY_API = routedApi((router) =>
@@ -6071,19 +7096,12 @@ const AGE_LOWER =
 const DELETE_LOWER =
   "app's page holds the notes of its pseudonym and voicing and its tutor time above it";
 
-/** Why the question of a deletion is lower: no export is offered first, since this build makes none. */
-const NO_EXPORT =
-  "no Export first, and no line to export first: this build makes no export yet (Д72)";
-
 /** The question of a deletion and the fresh sign-in, the mockup's window and app's dialog. */
-const askWindow = (name: string, what: readonly ("y" | "height")[] = []): Region => ({
+const askWindow = (name: string): Region => ({
   name: "the window",
   mockup: { role: "alertdialog", name },
   app: { role: "alertdialog", name },
-  differs: {
-    what: ["font-size", ...what],
-    by: what.length === 0 ? NO_TEXT : `${NO_TEXT}; ${NO_EXPORT}`,
-  },
+  differs: { what: ["font-size"], by: NO_TEXT },
 });
 
 /**
@@ -6123,6 +7141,12 @@ const profilePage = (lit: boolean): readonly Region[] => [
     name: "the group Hints",
     mockup: { css: ".st-col > .st-sec:nth-child(4) > .st-group" },
     app: { css: "form > section:nth-of-type(3) > .nt-set-group" },
+    differs: { what: ["y"], by: APP_WORDS },
+  },
+  {
+    name: "the group Answers",
+    mockup: { css: ".st-col > .st-sec:nth-child(5) > .st-group" },
+    app: { css: "form > section:nth-of-type(4) > .nt-set-group" },
     differs: { what: ["y"], by: APP_WORDS },
   },
 ];
@@ -6249,6 +7273,19 @@ const SETTINGS: readonly Compared[] = [
         app: { css: ".nt-set-hero .nt-avatar" },
       },
       {
+        name: "Tasks and mistakes",
+        mockup: { role: "button", name: "Tasks and mistakes" },
+        app: { role: "button", name: "Tasks and mistakes" },
+        differs: { what: ["y"], by: AGE_LOWER },
+      },
+      {
+        name: "Export the profile",
+        mockup: { role: "button", name: "Export the profile" },
+        app: { role: "button", name: "Export the profile" },
+        contrast: ACCENT_TEXT,
+        differs: { what: ["y"], by: DELETE_LOWER },
+      },
+      {
         name: "Deactivate profile",
         mockup: { role: "button", name: "Deactivate profile" },
         app: { role: "button", name: "Deactivate profile" },
@@ -6262,23 +7299,114 @@ const SETTINGS: readonly Compared[] = [
       },
     ],
   },
+  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
+    const ending = language === "en" ? "" : "-ru";
+    const words = WORDS[language];
+    return [
+      {
+        state: `settings-work${ending}`,
+        draw: childWork("read", language),
+        settle: () => workRead(language),
+        regions: WORK_REGIONS,
+      },
+      {
+        state: `settings-work-mistake${ending}`,
+        draw: childWork("read", language),
+        settle: async () => {
+          await workRead(language);
+          const [first] = CHILD_WORK[language].traps;
+          await userEvent.click(screen.getByText(first[0]));
+          await screen.findByRole("dialog", { name: words.text("progress.trap-title") });
+        },
+        regions: trapWindow(words.text("progress.trap-title"), words.text("progress.done")),
+      },
+      {
+        state: `settings-work-none${ending}`,
+        draw: childWork("none", language),
+        settle: async () => {
+          await openWork(language);
+          await screen.findByText(words.text("progress.none"));
+        },
+        regions: [
+          {
+            name: "the card of nothing solved",
+            mockup: { css: ".st-none" },
+            app: { css: ".nt-work-none" },
+            differs: {
+              what: ["font-size", "colour"],
+              by: "no text of its own: its lines have theirs",
+            },
+          },
+          {
+            name: "its first line",
+            mockup: { css: ".st-none b" },
+            app: { css: ".nt-work-none-title" },
+            followsText: "centre",
+          },
+          {
+            name: "its second line",
+            mockup: { css: ".st-none span" },
+            app: { css: ".nt-work-none-title + p" },
+            followsText: "centre",
+          },
+        ],
+      },
+    ];
+  }),
+  {
+    state: "settings-work-loading",
+    draw: childWork("loading"),
+    settle: () => openWork(),
+    regions: [
+      {
+        name: "the shapes of the mistakes",
+        mockup: { css: ".st-kid > .st-sec:nth-of-type(1) .st-group" },
+        app: { css: `${WORK_SEC(1)} > .nt-set-group` },
+      },
+      {
+        name: "the shapes of the attempts",
+        mockup: { css: ".st-kid > .st-sec:nth-of-type(2) .st-group" },
+        app: { css: `${WORK_SEC(2)} > .nt-set-group` },
+      },
+    ],
+  },
+  {
+    state: "settings-work-failed",
+    draw: childWork("failed"),
+    settle: async () => {
+      await openWork();
+      await screen.findByRole("button", { name: "Try again" }, { timeout: 30_000 });
+    },
+    regions: [
+      {
+        name: "the card of the failure",
+        mockup: { css: ".st-fail" },
+        app: { css: ".nt-work-failed" },
+      },
+      {
+        name: "Try again",
+        mockup: { role: "button", name: "Try again" },
+        app: { role: "button", name: "Try again" },
+        followsText: "centre",
+        differs: {
+          what: ["y", "font-size"],
+          by: "app's one look of a part not read, on every screen",
+        },
+      },
+    ],
+  },
   {
     state: "settings-delete",
     draw: settings([], 3),
     settle: () => toDelete(false),
     regions: [
-      askWindow("Delete Comet’s profile?", ["y", "height"]),
-      {
-        name: "its Delete",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-act" },
-        differs: { what: ["y"], by: NO_EXPORT },
-      },
+      askWindow("Delete Comet’s profile?"),
+      askButton("its Delete", 1, "danger"),
+      askButton("its Export first", 2, "link"),
       {
         name: "its Cancel",
         mockup: { css: "[role=alertdialog] button:last-of-type" },
         app: { css: "[role=alertdialog] button.nt-ask-plain" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
     ],
   },
@@ -6300,23 +7428,30 @@ const SETTINGS: readonly Compared[] = [
       },
     ],
   },
-  {
-    state: "who-pin-forgot",
-    draw: whoForgot,
-    regions: [
-      askWindow("Sign in again"),
-      {
-        name: "Google's button",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-google" },
-      },
-      {
-        name: "its Cancel",
-        mockup: { css: "[role=alertdialog] button:last-of-type" },
-        app: { css: "[role=alertdialog] button.nt-ask-plain" },
-      },
-    ],
-  },
+  ...(
+    [
+      ["who-pin-forgot", undefined],
+      ["who-pin-none", PIN_NONE],
+    ] as const
+  ).map(
+    ([state, why]): Compared => ({
+      state,
+      draw: () => whoForgot(why),
+      regions: [
+        askWindow("Sign in again"),
+        {
+          name: "Google's button",
+          mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+          app: { css: "[role=alertdialog] button.nt-ask-google" },
+        },
+        {
+          name: "its Cancel",
+          mockup: { css: "[role=alertdialog] button:last-of-type" },
+          app: { css: "[role=alertdialog] button.nt-ask-plain" },
+        },
+      ],
+    }),
+  ),
   {
     state: "settings-profile",
     draw: settings(),
@@ -6579,11 +7714,15 @@ const AGE_AGAIN: readonly Compared[] = [
       await screen.findByText(TEEN_GIST);
       await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
     },
-    regions: [askWindow("Withdraw your consent, Pebble?", ["y", "height"])],
+    regions: [
+      askWindow("Withdraw your consent, Pebble?"),
+      askButton("its Withdraw", 1, "danger"),
+      askCancel(),
+    ],
   },
 ];
 
-/** A teen's own consent, and its withdrawal from their menu. */
+/** A teen's own consent, and their menu once it is given. */
 const OWN_CONSENT: readonly Compared[] = [
   {
     state: "teen-consent",
@@ -6630,32 +7769,9 @@ const OWN_CONSENT: readonly Compared[] = [
   },
   {
     state: "teen-consent-menu",
-    draw: teenHome,
+    draw: () => teenHome(),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" })),
     regions: TEEN_MENU,
-  },
-  {
-    state: "teen-consent-withdraw",
-    draw: teenHome,
-    settle: async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Pebble, profile menu" }));
-      await userEvent.click(screen.getByRole("button", { name: "Withdraw my consent" }));
-    },
-    regions: [
-      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
-      {
-        name: "its Withdraw",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-act" },
-        differs: { what: ["y"], by: NO_EXPORT },
-      },
-      {
-        name: "its Cancel",
-        mockup: { css: "[role=alertdialog] button:last-of-type" },
-        app: { css: "[role=alertdialog] button.nt-ask-plain" },
-        differs: { what: ["y"], by: NO_EXPORT },
-      },
-    ],
   },
   ...DEVICES.map(
     (device): Compared => ({
@@ -6672,6 +7788,168 @@ const OWN_CONSENT: readonly Compared[] = [
       ],
     }),
   ),
+];
+
+/** The version in force of a text written for a learner. */
+function learnersText(id: keyof typeof LEARNER_GISTS, language: Language): LegalText {
+  return create(LegalTextSchema, {
+    id,
+    version: 2,
+    inForceSince: "2026-12-17",
+    body: "# A text\n",
+    summary: LEARNER_GISTS[id][language],
+    summaryLanguage: language,
+  });
+}
+
+/** api with the texts written for a learner, in one language. */
+function learnersTexts(language: Language) {
+  return routedApi((router) =>
+    router.service(LegalService, {
+      getLegalTexts: () => ({
+        texts: (["child-notice", "teen-notice"] as const).map((id) => learnersText(id, language)),
+      }),
+    }),
+  );
+}
+
+/** A learner's own text as their profile opens for the first time. */
+function ownText(learner: Profile, id: "child-notice" | "teen-notice", language: Language = "en") {
+  return () =>
+    inLanguage(
+      <SpeechProvider value={VOICED}>
+        <LearnerText
+          learner={learner}
+          text={learnersText(id, language)}
+          onWhole={() => {}}
+          onRead={() => {}}
+        />
+      </SpeechProvider>,
+      language,
+    );
+}
+
+/** A button on the dark card, by the same words on both sides. */
+const cardButton = (name: string): Region => ({
+  name,
+  mockup: { role: "button", name },
+  app: { role: "button", name },
+});
+
+/** The way to the whole text: in Russian app has the words of its other screens. */
+const wholeText = (language: Language): Region =>
+  language === "en"
+    ? cardButton("Read the whole text")
+    : {
+        name: "the whole text",
+        mockup: { role: "button", name: "Прочитать весь текст" },
+        app: { role: "button", name: "Прочесть текст целиком" },
+        followsText: "centre",
+      };
+
+/** The card of a learner's own text: its avatar, heading and first line. */
+function learnerCard(title: string): Region[] {
+  return [
+    {
+      name: "the card",
+      mockup: { css: ".ph-owncol" },
+      app: { css: ".nt-profiles-top ~ .nt-column" },
+    },
+    {
+      name: "the avatar",
+      mockup: { css: ".ph-owncol > span" },
+      app: { css: ".nt-avatar-profile" },
+    },
+    addHeading(title),
+    {
+      name: "the line under the heading",
+      mockup: { css: ".ph-owncol > h1 + p" },
+      app: { css: "p.nt-lead" },
+      followsText: "centre",
+    },
+    {
+      name: "the last line",
+      mockup: { css: ".ph-owncol > p:last-child" },
+      app: { css: ".nt-own-text > p.nt-hint:last-of-type" },
+      followsText: "centre",
+    },
+  ];
+}
+
+/** A learner's own text on its card. */
+const ownTextRegions = (title: string, read: string, whole: Language, ok: string): Region[] => [
+  ...learnerCard(title),
+  cardButton(read),
+  {
+    name: "the frame of the text",
+    mockup: { css: ".ph-noticebox" },
+    app: { css: ".nt-own-text > .nt-gist" },
+  },
+  {
+    name: "its first sentence",
+    mockup: { css: ".ph-noticebox p:first-of-type" },
+    app: { css: ".nt-own-text > .nt-gist > p:first-of-type" },
+  },
+  wholeText(whole),
+  cardButton(ok),
+];
+
+/** A learner's own text. */
+const LEARNERS_WORD: readonly Compared[] = [
+  {
+    state: "notice-child",
+    draw: ownText(COMET_CHILD, "child-notice"),
+    regions: ownTextRegions("For you", "Read aloud", "en", "Got it"),
+  },
+  {
+    state: "notice-child-ru",
+    draw: ownText(COMET_CHILD, "child-notice", "ru"),
+    regions: ownTextRegions("Для тебя", "Озвучить", "ru", "Понятно"),
+  },
+  {
+    state: "notice-child-menu",
+    draw: childHome,
+    settle: childMenuOpen,
+    regions: CHILD_MENU,
+  },
+  {
+    state: "notice-child-again",
+    draw: () => (
+      <SpeechProvider value={VOICED}>
+        {framed("home", <OwnHome />, learnersTexts("en"), {
+          ...SAM,
+          learner: COMET_CHILD,
+          settingsLocked: true,
+        })}
+      </SpeechProvider>
+    ),
+    settle: async () => {
+      await childMenuOpen();
+      await userEvent.click(screen.getByRole("button", { name: "What we keep about you" }));
+      await screen.findByRole("button", { name: "Read aloud" });
+    },
+    regions: [
+      ...textSheet("For you").map((region) =>
+        region.name === "the close"
+          ? { ...region, mockup: { css: ".ph-legal .ib:last-of-type" } }
+          : region,
+      ),
+      {
+        name: "the speaker",
+        mockup: { css: ".ph-legal .ib:first-of-type" },
+        app: { role: "button", name: "Read aloud" },
+        differs: { what: ["font-size", "font-weight"], by: ICON_ALONE },
+      },
+    ],
+  },
+  {
+    state: "notice-teen",
+    draw: ownText(
+      create(ProfileSchema, { ...pebble(ConsentNeed.NONE), ageCategory: "from_13_to_consent" }),
+      "teen-notice",
+    ),
+    regions: ownTextRegions("For you", "Read aloud", "en", "Got it"),
+  },
 ];
 
 const OWN_KEY: readonly Compared[] = [
@@ -6751,17 +8029,40 @@ interface ModuleDrawn {
   /** The words of a rung, and of More hint, never come: the tutor is finding, or writing. */
   readonly finding?: boolean;
   readonly writing?: boolean;
+  /** Of a child's profile. */
+  readonly child?: boolean;
+  /** The wrong answer is the task's fourth, its rung the ladder's last. */
+  readonly fourth?: boolean;
+  /** No model is admitted to word a hint or to answer a question for the profile. */
+  readonly wordless?: boolean;
+  /** The work of another device the server keeps, where the consent names the works; and the learner's language. */
+  readonly works?: WorksServer;
+  readonly language?: Language;
+  /**
+   * Why the learner's own key gives no words, those of a rung or, `from` the second, of More hint's:
+   * the module's own come, till Ask again brings the tutor's, or, `going`, awaits them.
+   */
+  readonly keyless?: { readonly cause: Cause; readonly from?: 2; readonly going?: true };
 }
 
-/** The line marker of "Show where" under the first line of the strokes sent, the upper half. */
+/**
+ * The line marker of "Show where": on the crop of the strokes `strokeOn` gives, the box that stands
+ * on the iPad where the mockup draws its marker, 363 from the left with its foot at 400.5.
+ */
 const DOTS_MARKER = [
   {
     kind: MarkKind.LINE_MARKER,
-    place: { case: "cropBox" as const, value: { ymin: 0, xmin: 0, ymax: 500, xmax: 1000 } },
+    place: { case: "cropBox" as const, value: { ymin: 28, xmin: 55, ymax: 111, xmax: 441 } },
   },
 ];
 /** The second rung's words, which More hint brings. */
 const DOTS_RUNG_2 = "Row 1 has its 2 dots already: how many steps of 3 come after it?";
+
+/** The module's own words of the two rungs, which come when the own key gives none. */
+const OWN_RUNG =
+  "Count the matches of the first square. How many new ones does each next square need?";
+const OWN_RUNG_2 =
+  "The squares share their sides. Count the matches standing up, then those lying down.";
 
 /** The skills of the olympiad module as api gives them: its graph, its tiers and the learner's map. */
 function olympiadSkills() {
@@ -6806,6 +8107,9 @@ function olympiadSkills() {
 const MODULE_DIGEST = `sha256:${"1".repeat(64)}`;
 
 /** api of a module's task on the sheet, as the mockup's states have it. */
+const workStoredAt = (work: StoredWork | undefined) =>
+  work?.storedAt === undefined ? {} : { workStoredAt: work.storedAt };
+
 function moduleApi({
   task = DOTS,
   own,
@@ -6813,6 +8117,10 @@ function moduleApi({
   closer = false,
   finding = false,
   writing = false,
+  fourth = false,
+  wordless = false,
+  works,
+  keyless,
 }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -6827,10 +8135,22 @@ function moduleApi({
       : answer === "correct"
         ? "29"
         : "32";
+  const closed = {
+    cause: keyless?.cause,
+    ...(keyless?.cause === Cause.LIMIT_REACHED ? { ownKeyLimit: { cause: LimitCause.LIMIT } } : {}),
+    ...(keyless?.cause === Cause.KEY_CHECKS_EXHAUSTED
+      ? { nextKeyCheck: timestampFromDate(new Date(Date.now() + 60_000)) }
+      : {}),
+  };
+  let asked = 0;
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
-    router.service(AccountService, { getQuota: () => ({ share: { profilePercent: 30 } }) });
+    works?.routes(router);
+    router.service(AccountService, {
+      getQuota: () => ({ share: { profilePercent: 30 } }),
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
+    });
     router.service(LearningService, {
       getOpenAttempt: (request) => ({
         attempt: {
@@ -6839,7 +8159,9 @@ function moduleApi({
             task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
             answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
+            wordsNotAdmitted: wordless,
           },
+          ...workStoredAt(works?.works.get(request.attemptId)),
         },
       }),
     });
@@ -6852,25 +8174,32 @@ function moduleApi({
         }
         return {
           items: [{ verdict, answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict, value }] }],
-          wrongAnswers: answer === "correct" ? 0 : 1,
+          wrongAnswers: answer === "correct" ? 0 : fourth ? 4 : 1,
           ...(answer === "correct" ? { solved: {} } : {}),
         };
       },
       ...(closer ? { getCheckProgress: () => ({ going: true, model: 1, models: 3 }) } : {}),
       getRungWords: (request) =>
-        finding
+        finding || (keyless?.going === true && asked > 0)
           ? new Promise<never>(() => {})
-          : {
-              rung: 1,
-              words: DOTS_RUNG,
-              ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
-            },
+          : keyless !== undefined && keyless.from === undefined
+            ? asked++ === 0
+              ? { rung: 1, lastRung: 3, words: OWN_RUNG, outcome: closed }
+              : { rung: 1, lastRung: 3, words: DOTS_RUNG }
+            : {
+                rung: fourth ? 3 : 1,
+                lastRung: 3,
+                words: DOTS_RUNG,
+                ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
+              },
       raiseRung: (request) =>
         writing
           ? new Promise<never>(() => {})
           : {
               rung: request.rung + 1,
-              words: DOTS_RUNG_2,
+              ...(keyless === undefined
+                ? { words: DOTS_RUNG_2 }
+                : { words: OWN_RUNG_2, outcome: closed }),
               ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
             },
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
@@ -6905,7 +8234,6 @@ function moduleApi({
           moduleFormatVersion: "0.6",
         },
       }),
-      getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
         skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.6" },
@@ -6933,13 +8261,41 @@ function aModule(drawn: ModuleDrawn = {}) {
     return inLanguage(
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
-          <LearnerProvider value={SAM}>
-            <Task profileId="p1" attemptId="a1" device={device} adult onAttempt={() => {}} />
+          <LearnerProvider
+            value={
+              drawn.works === undefined
+                ? SAM
+                : {
+                    ...SAM,
+                    learner: {
+                      ...SAM.learner,
+                      consent: create(ProfileConsentSchema, { need: ConsentNeed.NONE }),
+                    },
+                  }
+            }
+          >
+            <Task
+              profileId="p1"
+              attemptId="a1"
+              device={device}
+              adult={drawn.child !== true}
+              onAttempt={() => {}}
+            />
           </LearnerProvider>
         </PackagesProvider>
       </ApiProvider>,
+      drawn.language,
     );
   };
+}
+
+/** A child's fourth wrong answer, and "Report a problem" at the tutor's words pressed: the PIN asked. */
+async function childReport() {
+  await checkPressed();
+  await screen.findByText(DOTS_RUNG, {}, { timeout: 10_000 });
+  const reports = screen.getAllByRole("button", { name: "Report a problem, behind the PIN" });
+  await userEvent.click(reports.at(-1) as HTMLElement);
+  await screen.findByRole("dialog", { name: "For grown-ups" });
 }
 
 /** The sheet drawn, with its bar, and the pill named. */
@@ -6950,10 +8306,26 @@ async function moduleDrawn() {
   });
 }
 
+/** The sheets that have laid a new task's paper by the window and told where. */
+const laid = new WeakSet<EventTarget>();
+document.addEventListener("tracingchange", (event) => {
+  if (event.target !== null) laid.add(event.target);
+});
+
+/**
+ * The sheet, once it has told where the paper lies. No learner answers before: a task with work or
+ * an answer and no place of its paper takes the one of tasks kept before canvas told it, elsewhere.
+ */
+async function paperLaid(): Promise<CanvasElement> {
+  return waitFor(() => {
+    const element = document.querySelector<CanvasElement>("novatrail-canvas");
+    if (element === null || !laid.has(element)) throw new Error("the paper is not laid yet");
+    return element;
+  });
+}
+
 /** A stroke on the sheet, given to it and told as the element tells one. */
-function strokeOn() {
-  const element = document.querySelector<CanvasElement>("novatrail-canvas");
-  if (element === null) throw new Error("no sheet");
+function strokeOn(element: CanvasElement) {
   const write: HistoryEvent = {
     kind: "write",
     t: 30,
@@ -6961,8 +8333,8 @@ function strokeOn() {
       id: 1,
       kind: "pen",
       points: [
-        { x: 300, y: 300, t: 10, p: 0.5 },
-        { x: 340, y: 360, t: 30, p: 0.5 },
+        { x: 500, y: 700, t: 10, p: 0.5 },
+        { x: 900, y: 800, t: 30, p: 0.5 },
       ],
     },
   };
@@ -6981,17 +8353,10 @@ function optionTapped(option: number) {
     );
 }
 
-/** The work written, then Check pressed, or with `choose` that option tapped: the card that comes. */
-async function checked(choose?: number) {
+/** The work written, then Check pressed. */
+async function checkPressed() {
   await moduleDrawn();
-  if (choose !== undefined) {
-    // An option tapped is the answer at once, with no Check; the screen's effects run first.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    optionTapped(choose);
-    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
-    return;
-  }
-  strokeOn();
+  strokeOn(await paperLaid());
   await waitFor(() =>
     expect(document.querySelector("button.nt-check-button")).toHaveAttribute(
       "aria-disabled",
@@ -6999,6 +8364,20 @@ async function checked(choose?: number) {
     ),
   );
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
+}
+
+/** Check pressed on the work written, or with `choose` that option tapped: the card that comes. */
+async function checked(choose?: number) {
+  if (choose !== undefined) {
+    await moduleDrawn();
+    await paperLaid();
+    // An option tapped is the answer at once, with no Check; the screen's effects run first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    optionTapped(choose);
+    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
+    return;
+  }
+  await checkPressed();
   await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
 
@@ -7029,29 +8408,69 @@ async function markerOpened(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: /^Tutor's hint/ });
 }
 
-/** The line marker's pop-over. */
-const MARKER_POP: Region = {
-  name: "the line marker's pop-over",
-  mockup: { css: 'div.nt-in[role="dialog"]' },
-  app: { css: "dialog.nt-pop-marker" },
-  differs: { what: ["font-size"], by: NO_TEXT },
-};
-
-/** "More hint" in it. */
-const MORE_HINT: Region = {
-  name: "More hint",
-  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("More hint")' },
-  app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
-  followsText: "start",
-};
-
-/** "Explain differently" in it. */
-const MARKER_EXPLAIN: Region = {
-  name: "Explain differently, in the pop-over",
-  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("Explain differently")' },
-  app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
-  followsText: "start",
-};
+/**
+ * The line marker's pop-over on a device: its frame, the flag of a report and the close in its head,
+ * "Explain differently" — `off` once it was asked, or while words come — and "More hint". While
+ * words come, `writing`, app takes the flag off the head: the words it reports are being replaced.
+ */
+function markerPop(device: Device, { off = false, writing = false } = {}): readonly Region[] {
+  const phone = device === "phone";
+  const inside = 'div.nt-in[role="dialog"]';
+  const button = { followsText: "start" } as const;
+  const head = { differs: { what: ["font-size", "font-weight"], by: ICON_ALONE } } as const;
+  return [
+    {
+      name: "the line marker's pop-over",
+      mockup: { css: inside },
+      app: { css: "dialog.nt-pop-marker" },
+      differs: { what: ["font-size"], by: NO_TEXT },
+    },
+    ...(phone
+      ? []
+      : [
+          {
+            name: "its arrow at the marker",
+            mockup: { css: `${inside} > span[aria-hidden="true"]` },
+            app: { css: "dialog.nt-pop-marker > .nt-marker-arrow" },
+            differs: { what: ["font-size"] as const, by: NO_TEXT },
+          },
+        ]),
+    {
+      name: "the flag of a report",
+      mockup: { css: `${inside} button[aria-label="Report a problem with these words"]` },
+      app: { css: 'dialog.nt-pop-marker button[aria-label="Report a problem"]' },
+      ...(writing
+        ? {
+            differs: {
+              what: ["missing"] as const,
+              by: "app takes the flag off the head while the words it reports are being replaced",
+            },
+          }
+        : head),
+    },
+    {
+      name: "the close",
+      mockup: { css: `${inside} button[aria-label="Close the hint"]` },
+      app: { css: "dialog.nt-pop-marker button.nt-marker-close" },
+      ...head,
+    },
+    {
+      name: "Explain differently, in the pop-over",
+      mockup: { css: `${inside} ${wordsOver("Explain differently")}` },
+      app: {
+        css: `dialog.nt-pop-marker ${wordsOver("Explain differently")}`,
+      },
+      ...button,
+      ...(off ? {} : { contrast: ACCENT_TEXT }),
+    },
+    {
+      name: "More hint",
+      mockup: { css: `${inside} button:text-is("More hint")` },
+      app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
+      ...button,
+    },
+  ];
+}
 
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
 function inTutor(region: Region): Region {
@@ -7065,6 +8484,30 @@ function sheetPanelOf(device: Device, ...regions: readonly Region[]): readonly R
   return panelOf(device, ...regions).map((region) =>
     region === PANEL_HEAD || region === GRABBER ? inTutor(region) : region,
   );
+}
+
+/** Ask again, which the mockup draws over the unseen words of the button whose place it takes. */
+function askAgain(place: "panel" | "pop", off = false): Region {
+  const button = wordsOver("Ask again");
+  return {
+    name: "Ask again",
+    mockup: {
+      css: place === "panel" ? `.ph-tutor ${button}` : `div.nt-in[role="dialog"] ${button}`,
+    },
+    app: { css: `${place === "panel" ? ".nt-tutor-acts" : "dialog.nt-pop-marker"} ${button}` },
+    followsText: "start",
+    ...(off ? {} : { contrast: ACCENT_TEXT }),
+  };
+}
+
+/** The words in the panel, not the status line's of a screen reader. */
+const SAID = ".nt-bubble-words p";
+
+/** The panel after a wrong answer written, its rung's words the module's own. */
+async function keylessInPanel() {
+  await checked();
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+  await screen.findByText(OWN_RUNG, { selector: SAID });
 }
 
 /** Why the row's buttons stand apart from the mockup's. */
@@ -7104,6 +8547,17 @@ const SHEET_ROW: readonly Region[] = [
   },
 ];
 
+/** Why the offer stands at another height on the phone, where the conversation is longer than its room. */
+const TALK_ROLLED =
+  "app rolls the conversation to the first words of the hint, the mockup keeps it at its end";
+
+/** The offer to call a grown-up, under the last hint of a child's fourth wrong answer. */
+const CALL_OFFER: Region = {
+  name: "the offer to call a grown-up",
+  mockup: { css: ".ph-tutor .ph-call" },
+  app: { css: ".nt-call-grown-up" },
+};
+
 /** The pill of the task skill at the top right, in place of a page's counter. */
 const SKILL_PILL: Region = {
   name: "the pill of the task skill",
@@ -7142,6 +8596,106 @@ const SIGN: Region = {
   app: { css: ".tracing-sign" },
   differs: { what: ["x"], by: PAPER_AT },
 };
+
+/** The note above the row of a task begun on another device, and the row under it. */
+function carryRegions(language: Language, failed: boolean): Region[] {
+  const row = SHEET_ROW.filter(({ name }) => name === "the row");
+  const words = WORDS[language];
+  const button = (name: string): Region => ({
+    name,
+    mockup: { css: `.ph-carry button:text-is("${name}")` },
+    app: { css: `.nt-carry button:text-is("${name}")` },
+    followsText: "centre",
+    differs: { what: ["y"], by: FOOT_GAP },
+  });
+  return [
+    ...(language === "en" ? row : []),
+    {
+      name: "the note",
+      mockup: { css: ".ph-carry" },
+      app: { css: ".nt-carry" },
+      differs: { what: ["y"], by: FOOT_GAP },
+    },
+    ...(failed ? [button(words.text("common.retry")), button(words.text("carry.clean"))] : []),
+  ];
+}
+/** Why the note stands two higher: the foot of app keeps 14 between its cards and the row. */
+const FOOT_GAP = "app keeps 14 between the row and what stands over it, the mockup 12";
+
+function elsewhereServer(change: (server: WorksServer) => void = () => {}): WorksServer {
+  const server = new WorksServer();
+  const points = [500, 700, 900].map((x, i) => ({ x, y: 700 + 30 * i, t: 16 * i, p: 0.5 }));
+  server.keep("a1", {
+    history: [{ kind: "write", t: 48, stroke: { id: 1, kind: "pen", points } }],
+  });
+  change(server);
+  return server;
+}
+const failing = (server: WorksServer) => {
+  server.before = (call) => {
+    server.failing =
+      call === "get" ? new ConnectError("the network failed", Code.Unavailable) : undefined;
+  };
+};
+const noteDrawn = () =>
+  waitFor(() => expect(document.querySelector(".nt-carry")).toBeTruthy(), { timeout: 10_000 });
+
+/** A task begun on another device: its work on its way, here, and not come. */
+const CARRY: readonly Compared[] = [
+  {
+    state: "carry-loading",
+    draw: aModule({
+      works: elsewhereServer((server) => {
+        server.before = (call) => (call === "get" ? new Promise<void>(() => {}) : undefined);
+      }),
+    }),
+    settle: async () => {
+      await noteDrawn();
+      await waitFor(() =>
+        expect(document.querySelector(".nt-carry-lines > [data-fits]")).toBeTruthy(),
+      );
+    },
+    regions: [
+      ...carryRegions("en", false),
+      {
+        name: "the shape of the first line",
+        mockup: { css: "i.nt-sk[style*='border-radius: 8px'] >> nth=0" },
+        app: { css: ".nt-carry-lines > .nt-sk >> nth=0" },
+        differs: {
+          what: ["background", "font-size", "radius", "y"],
+          by: "app's one shape of what loads, laid under the task's paper, as tall as its words",
+        },
+      },
+    ],
+  },
+  ...(["en", "ru"] as const).flatMap((language): Compared[] => {
+    const tail = language === "en" ? "" : "-ru";
+    return [
+      {
+        state: `carry${tail}`,
+        draw: aModule({ works: elsewhereServer(), language }),
+        settle: () =>
+          waitFor(
+            () =>
+              expect(document.querySelector(".nt-carry")).toHaveTextContent(
+                WORDS[language].text("carry.here"),
+              ),
+            { timeout: 10_000 },
+          ),
+        regions: carryRegions(language, false),
+      },
+      {
+        state: `carry-failed${tail}`,
+        draw: aModule({ works: elsewhereServer(failing), language }),
+        settle: () =>
+          waitFor(() => expect(document.querySelector(".nt-carry-main")).toBeTruthy(), {
+            timeout: 10_000,
+          }),
+        regions: carryRegions(language, true),
+      },
+    ];
+  }),
+];
 
 /** The states of the mockup's task of a module, on the sheet of a task from paper. */
 const MODULE_TASKS: readonly Compared[] = [
@@ -7217,6 +8771,82 @@ const MODULE_TASKS: readonly Compared[] = [
       regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),
     }),
   ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-task-call",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+      settle: async () => {
+        // The panel it opens holds the verdict, in place of the card.
+        await checkPressed();
+        await screen.findByText(DOTS_RUNG, {}, { timeout: 10_000 });
+      },
+      regions: sheetPanelOf(
+        device,
+        PANEL_HEAD,
+        device === "phone" ? differing(CALL_OFFER, ["y"], TALK_ROLLED) : CALL_OFFER,
+        HINT_ACT,
+      ),
+    }),
+  ),
+  {
+    state: "later-task-report-pin",
+    draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+    settle: () => childReport(),
+    regions: [
+      {
+        name: "the pad of the PIN",
+        mockup: { css: "[role=dialog]:has(button:text-is('5'))" },
+        app: { css: "dialog.nt-pin[open]" },
+        differs: { what: ["font-size"], by: NO_TEXT },
+      },
+      {
+        name: "what it is for",
+        mockup: { text: "Enter the PIN to report the tutor’s words" },
+        app: { css: "dialog.nt-pin[open] .nt-pin-line" },
+        followsText: "centre",
+      },
+    ],
+  },
+  {
+    state: "later-task-report-form",
+    draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+    settle: async () => {
+      await childReport();
+      await userEvent.keyboard("5555");
+      await screen.findByRole("form", { name: "Report a problem with these words" });
+    },
+    regions: [
+      {
+        name: "the form of the report",
+        mockup: { css: ".ph-report" },
+        app: { css: ".nt-pop-report" },
+        differs: {
+          what: ["y", "height", "font-size"],
+          by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20, and its field is of more lines: the form is taller, and on a phone its sheet rises higher; ${NO_TEXT}`,
+        },
+      },
+    ],
+  },
+  {
+    state: "later-task-no-ai",
+    draw: aModule({ child: true, wordless: true }),
+    settle: moduleDrawn,
+    regions: SHEET_ROW.filter((region) => region.name !== "Ask"),
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-task-no-ai-hint",
+      devices: [device],
+      draw: aModule({ child: true, wordless: true }),
+      settle: async () => {
+        await moduleDrawn();
+        await userEvent.click(screen.getByRole("button", { name: "Hint" }));
+        await screen.findByText(DOTS_HINT.question ?? "");
+      },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),
+    }),
+  ),
   {
     state: "module-task-not-yet",
     draw: aModule({ answer: "not-yet" }),
@@ -7263,40 +8893,37 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-marker",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         await markerOpened();
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device),
     }),
   ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-more-writing",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet", writing: true }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
         await within(pop).findByText("The tutor is writing…");
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device, { off: true, writing: true }),
     }),
   ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-marker-2",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
         await screen.findByText(DOTS_RUNG_2);
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device),
     }),
   ),
   ...DEVICES.map(
@@ -7315,36 +8942,109 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-alt",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "Explain differently" }));
         await within(pop).findByText(DOTS_ALT);
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device, { off: true }),
     }),
   ),
-  {
-    state: "module-task-report",
-    until: MARKER_UNTIL,
-    draw: aModule({ answer: "not-yet" }),
-    settle: async () => {
-      const pop = await markerOpened();
-      await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
-    },
-    regions: [
-      {
-        name: "the form of the report",
-        mockup: { css: ".ph-report" },
-        app: { css: ".nt-pop-report" },
-        differs: {
-          what: ["y", "height", "font-size"],
-          by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20: the form is taller, and on a phone its sheet rises higher; ${NO_TEXT}`,
-        },
+  ...(
+    [
+      ["again-limit", Cause.LIMIT_REACHED],
+      ["again-refused", Cause.KEY_REFUSED],
+      ["again-checks", Cause.KEY_CHECKS_EXHAUSTED],
+    ] as const
+  ).flatMap(([state, cause]) =>
+    DEVICES.map(
+      (device): Compared => ({
+        state,
+        devices: [device],
+        draw: aModule({ answer: "not-yet", keyless: { cause } }),
+        settle: keylessInPanel,
+        regions: sheetPanelOf(
+          device,
+          PANEL_HEAD,
+          HINT_ACT,
+          askAgain("panel", cause === Cause.KEY_CHECKS_EXHAUSTED),
+        ),
+      }),
+    ),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-writing",
+      devices: [device],
+      draw: aModule({
+        answer: "not-yet",
+        keyless: { cause: Cause.LIMIT_REACHED, going: true },
+      }),
+      settle: async () => {
+        await keylessInPanel();
+        await userEvent.click(screen.getByRole("button", { name: "Ask again" }));
+        await screen.findByText("The tutor is writing…");
       },
-    ],
-  },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, askAgain("panel", true)),
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-answered",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", keyless: { cause: Cause.LIMIT_REACHED } }),
+      settle: async () => {
+        await keylessInPanel();
+        await userEvent.click(screen.getByRole("button", { name: "Ask again" }));
+        await screen.findByText(DOTS_RUNG, { selector: SAID });
+      },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT, EXPLAIN_ACT),
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "again-marker",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", keyless: { cause: Cause.LIMIT_REACHED, from: 2 } }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
+        await within(pop).findByText(OWN_RUNG_2);
+      },
+      regions: [
+        ...markerPop(device).filter((region) => !region.name.startsWith("Explain differently")),
+        askAgain("pop"),
+      ],
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-report",
+      devices: [device],
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
+      },
+      regions: [
+        {
+          name: "the form of the report",
+          mockup: { css: ".ph-report" },
+          app: { css: ".nt-pop-report" },
+          differs: {
+            what: [
+              "y",
+              "height",
+              "font-size",
+              ...(device === "ipad" ? (["background", "border"] as const) : []),
+            ],
+            by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20: the form is taller, and on a phone its sheet rises higher; on the iPad the marker's yellow shows through the glass at the middle of the mockup's form, the white pop-over at the middle of app's; ${NO_TEXT}`,
+          },
+        },
+      ],
+    }),
+  ),
   {
     state: "module-task-full",
     devices: ["phone"],
@@ -7398,7 +9098,7 @@ const MODULE_TASKS: readonly Compared[] = [
   },
 ];
 
-/** Why a deactivated child's page has its rows higher: no avatar to change, no export. */
+/** Why a deactivated child's page has its rows higher: no avatar to change. */
 const OFF_PAGE = "a deactivated child's page offers no avatar to change: nothing of it changes";
 
 /** The mockup's day of a deactivation, at noon, and the day api deletes it a year after. */
@@ -7415,20 +9115,9 @@ const COMET_OFF = create(ProfileSchema, {
   deactivation: OFF_DAYS,
 });
 
-/** Pebble, who agreed in their own profile: deactivated with Comet, or with the account alone. */
-function pebbleSelf(off: boolean): Profile {
-  return create(ProfileSchema, {
-    profileId: "c3",
-    pseudonym: "Pebble",
-    avatar: "star",
-    consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
-    ...(off ? { deactivation: OFF_DAYS } : {}),
-  });
-}
-
-/** The mockup's three children with Comet deactivated, and Pebble as the state has them. */
-function offKids(pebble: Profile = KIDS[2] ?? create(ProfileSchema)): Profile[] {
-  return [COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebble];
+/** The mockup's three children with Comet deactivated. */
+function offKids(): Profile[] {
+  return [COMET_OFF, ...KIDS.slice(1)];
 }
 
 /** "Who's learning?" with the children given, and what stands over it. */
@@ -7470,7 +9159,6 @@ function accountOff(kids: readonly Profile[]) {
             onSignOut={() => {}}
             onReactivated={() => {}}
             onDeleted={() => {}}
-            onWithdrawn={() => {}}
             onFailed={() => {}}
           />
         </ApiProvider>
@@ -7564,7 +9252,6 @@ const OFF_CARD: readonly Region[] = [
     name: "the card",
     mockup: { css: ".ph-offcol" },
     app: { css: ".nt-profiles-top ~ .nt-column" },
-    differs: { what: ["height"], by: NO_EXPORT },
   },
   {
     name: "the pause sign",
@@ -7578,11 +9265,16 @@ const OFF_CARD: readonly Region[] = [
     app: { role: "button", name: "Reactivate" },
   },
   {
+    name: "Export the account",
+    mockup: { role: "button", name: "Export the account" },
+    app: { role: "button", name: "Export the account" },
+  },
+  {
     name: "Delete the account",
     mockup: { role: "button", name: "Delete the account" },
     app: { role: "button", name: "Delete the account" },
     followsText: "centre",
-    differs: { what: ["y", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
+    differs: { what: ["colour"], by: SKY_RED },
   },
   {
     name: "Sign out",
@@ -7599,16 +9291,111 @@ function offWindow(name: string): Region[] {
       name: "the window",
       mockup: { role: "alertdialog", name },
       app: { role: "alertdialog", name },
-      differs: { what: ["font-size", "y", "height"], by: `${NO_TEXT}; ${NO_EXPORT}` },
+      differs: { what: ["font-size"], by: NO_TEXT },
     },
     {
       name: "the greyed avatar",
       mockup: { css: "[role=alertdialog] > span" },
       app: { css: "[role=alertdialog] .nt-ask-avatar > .nt-avatar" },
-      differs: { what: ["y"], by: NO_EXPORT },
     },
   ];
 }
+
+const COMET_EXPORTED: Exported = { what: "profile", profile: KIDS[0] ?? create(ProfileSchema) };
+
+/** The export of a profile and of the account: its window at each step, and the question it goes back to. */
+const EXPORT: readonly Compared[] = [
+  {
+    state: "settings-export",
+    draw: exporting("build", COMET_EXPORTED),
+    settle: () => screen.findByText("Works copied: 3 of 12"),
+    regions: exportRegions("Exporting Comet’s profile…", EXPORT_COUNT),
+  },
+  {
+    state: "settings-export-again",
+    draw: exporting("again", COMET_EXPORTED),
+    settle: async () => {
+      await screen.findByText(/^A work changed on another device/);
+      await screen.findByText("Works copied: 0 of 12");
+    },
+    regions: exportRegions("Exporting Comet’s profile…", EXPORT_COUNT),
+  },
+  {
+    state: "settings-export-stopped",
+    draw: exporting("stopped", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The export has stopped" }),
+    regions: exportRegions("The export has stopped", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-changing",
+    draw: exporting("changing", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The works are still changing" }),
+    regions: exportRegions("The works are still changing", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-reload",
+    draw: exporting("old", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "NovaTrail has been updated" }),
+    regions: exportRegions("NovaTrail has been updated", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-failed",
+    draw: exporting("failed", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The file could not be made" }),
+    regions: exportRegions("The file could not be made", [EXPORT_MAIN]),
+  },
+  {
+    state: "settings-export-ready",
+    draw: exporting("ready", COMET_EXPORTED),
+    settle: () => screen.findByRole("dialog", { name: "The file is ready" }),
+    regions: exportRegions("The file is ready", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-export-saved",
+    draw: exporting("saved", COMET_EXPORTED),
+    settle: saveFile,
+    regions: exportRegions("Check your downloads", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-delete-export",
+    draw: settings([], 3),
+    settle: async () => {
+      await toDelete(false);
+      await userEvent.click(screen.getByRole("button", { name: "Export first" }));
+      await saveFile();
+      await screen.findByRole("button", { name: "Back to the question" });
+    },
+    regions: exportRegions("Check your downloads", [EXPORT_MAIN, ...EXPORT_FILE]),
+  },
+  {
+    state: "settings-delete-exported",
+    draw: settings([], 3),
+    settle: async () => {
+      await toDelete(false);
+      await userEvent.click(screen.getByRole("button", { name: "Export first" }));
+      await saveFile();
+      await userEvent.click(await screen.findByRole("button", { name: "Back to the question" }));
+    },
+    regions: [
+      askWindow("Delete Comet’s profile?"),
+      askButton("its Delete", 1, "danger"),
+      askButton("its Export again", 2, "link"),
+      askCancel(),
+    ],
+  },
+  {
+    state: "settings-account-export",
+    draw: exporting("build", { what: "account" }),
+    settle: () => screen.findByText("Works copied: 9 of 16"),
+    regions: exportRegions("Exporting the account…", EXPORT_COUNT),
+  },
+  {
+    state: "account-off-export",
+    draw: exporting("build", { what: "account" }, accountOff(KIDS)),
+    settle: () => screen.findByText("Works copied: 9 of 16"),
+    regions: exportRegions("Exporting the account…", EXPORT_COUNT),
+  },
+];
 
 /** The deactivation of a child's profile and of the account, in Settings, on "Who's learning?" and on its own screen. */
 const DEACTIVATION: readonly Compared[] = [
@@ -7665,10 +9452,17 @@ const DEACTIVATION: readonly Compared[] = [
         differs: { what: ["y"], by: OFF_PAGE },
       },
       {
+        name: "Export the profile",
+        mockup: { role: "button", name: "Export the profile" },
+        app: { role: "button", name: "Export the profile" },
+        contrast: ACCENT_TEXT,
+        differs: { what: ["y"], by: OFF_PAGE },
+      },
+      {
         name: "Delete profile",
         mockup: { role: "button", name: "Delete profile" },
         app: { role: "button", name: "Delete profile" },
-        differs: { what: ["y"], by: `${OFF_PAGE}; ${NO_EXPORT}` },
+        differs: { what: ["y"], by: OFF_PAGE },
       },
     ],
   },
@@ -7692,16 +9486,20 @@ const DEACTIVATION: readonly Compared[] = [
         followsText: "centre",
       },
       {
+        name: "Export the account",
+        mockup: { role: "button", name: "Export the account" },
+        app: { role: "button", name: "Export the account" },
+        contrast: ACCENT_TEXT,
+      },
+      {
         name: "Deactivate account",
         mockup: { role: "button", name: "Deactivate account" },
         app: { role: "button", name: "Deactivate account" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
       {
         name: "Delete account",
         mockup: { role: "button", name: "Delete account" },
         app: { role: "button", name: "Delete account" },
-        differs: { what: ["y"], by: NO_EXPORT },
       },
     ],
   },
@@ -7716,11 +9514,11 @@ const DEACTIVATION: readonly Compared[] = [
         app: { role: "alertdialog", name: "Deactivate the account?" },
         differs: {
           what: ["font-size", "y", "height"],
-          by: `${NO_TEXT}; ${NO_EXPORT}; ${NO_DAY_YET}`,
+          by: `${NO_TEXT}; ${NO_DAY_YET}`,
         },
       },
-      askButton("its Deactivate", 1, "pause", `${NO_EXPORT}; ${NO_DAY_YET}`),
-      askCancel(`${NO_EXPORT}; ${NO_DAY_YET}`),
+      askButton("its Deactivate", 1, "pause", NO_DAY_YET),
+      askCancel(NO_DAY_YET),
     ],
   },
   {
@@ -7743,35 +9541,7 @@ const DEACTIVATION: readonly Compared[] = [
     state: "account-off-delete",
     draw: accountOff(KIDS),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Delete the account" })),
-    regions: [
-      askWindow("Delete the account?", ["y", "height"]),
-      askButton("its Delete", 1, "danger", NO_EXPORT),
-      askCancel(NO_EXPORT),
-    ],
-  },
-  {
-    state: "account-off-own",
-    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
-    regions: [
-      ...OFF_CARD.filter((region) => region.name !== "the card"),
-      {
-        name: "Pebble's Withdraw consent",
-        mockup: { role: "button", name: "Withdraw Pebble’s consent" },
-        app: { role: "button", name: "Withdraw Pebble’s consent" },
-        differs: { what: ["x", "y", "width", "colour"], by: `${NO_EXPORT}; ${SKY_RED}` },
-      },
-    ],
-  },
-  {
-    state: "account-off-withdraw",
-    draw: accountOff([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(false)]),
-    settle: () =>
-      userEvent.click(screen.getByRole("button", { name: "Withdraw Pebble’s consent" })),
-    regions: [
-      askWindow("Withdraw your consent, Pebble?", ["y", "height"]),
-      askButton("its Withdraw", 1, "danger", NO_EXPORT),
-      askCancel(NO_EXPORT),
-    ],
+    regions: [askWindow("Delete the account?"), askButton("its Delete", 1, "danger"), askCancel()],
   },
   ...DEVICES.map(
     (device): Compared => ({
@@ -7819,27 +9589,10 @@ const DEACTIVATION: readonly Compared[] = [
     )),
     regions: [
       ...offWindow("Comet’s profile is deactivated"),
-      askButton("its Reactivate", 1, "main", NO_EXPORT),
-      askButton("its Delete the profile", 3, "caution", NO_EXPORT),
-      askCancel(NO_EXPORT),
-    ],
-  },
-  {
-    state: "who-off-own",
-    draw: whoOver([COMET_OFF, KIDS[1] ?? create(ProfileSchema), pebbleSelf(true)], () => (
-      <OwnOff
-        profile={pebbleSelf(true)}
-        onWithdrawn={() => {}}
-        onFailed={() => {}}
-        onGrownUp={() => {}}
-        onClose={() => {}}
-      />
-    )),
-    regions: [
-      ...offWindow("Pebble’s profile is deactivated"),
-      askButton("its Withdraw my consent", 2, "caution", NO_EXPORT),
-      askButton("its A grown-up", 3, "link", NO_EXPORT),
-      askCancel(NO_EXPORT),
+      askButton("its Reactivate", 1, "main"),
+      askButton("its Export the profile", 2, "link"),
+      askButton("its Delete the profile", 3, "caution"),
+      askCancel(),
     ],
   },
 ];
@@ -7872,12 +9625,173 @@ function offCardOn(device: Device): Region[] {
   ];
 }
 
+/** api for a text asked anew: the next versions in force, with what is new in each. */
+const RENEW_API = routedApi((router) =>
+  router.service(LegalService, {
+    getLegalTexts: () => ({
+      texts: Object.entries(NEWS).map(([id, news]) => {
+        const version = id === "privacy-policy" ? 7 : 3;
+        return create(LegalTextSchema, {
+          id,
+          version,
+          inForceSince: "2026-12-24",
+          body: "# A text\n",
+          summary: "The gist.",
+          summaryLanguage: "en",
+          news: news.map(([title, text]) => ({ version, title, text })),
+        });
+      }),
+    }),
+  }),
+);
+
+/** A text asked anew of the profile given, one of the questions in a row or alone. */
+function renew(kind: RenewKind, profile: Profile, api: Api = RENEW_API, at?: number) {
+  return () =>
+    inLanguage(
+      <ApiProvider value={api}>
+        <Renew
+          kind={kind}
+          profile={profile}
+          accepted={
+            new Map([
+              ["privacy-policy", 6],
+              ["terms-of-use", 2],
+              ["parent-consent", 2],
+              ["teen-consent", 2],
+            ])
+          }
+          {...(at === undefined ? {} : { step: { at, of: 3 } })}
+          done={{
+            onAccount: () => {},
+            onProfile: () => {},
+            onWithdrawn: () => {},
+            onAccountDeleted: () => {},
+          }}
+          onFailed={() => {}}
+          onNotNow={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+    );
+}
+
+/** The card of a text asked anew: its heading, its avatar and the two answers. */
+function renewCard(heading: string, yes: string, no: string): readonly Region[] {
+  return [
+    {
+      name: "the card",
+      mockup: { css: ".ph-owncol" },
+      app: { css: ".nt-profiles-top ~ .nt-column" },
+      differs: {
+        what: ["height"],
+        by: "a card higher than the window scrolls with app's page, in the mockup inside itself",
+      },
+    },
+    addHeading(heading),
+    {
+      name: "the avatar",
+      mockup: { css: ".ph-owncol > span:first-child" },
+      app: { css: ".nt-avatar-profile" },
+    },
+    ...[yes, no].map(
+      (name): Region => ({
+        name,
+        mockup: { role: "radio", name },
+        app: { css: `.nt-renew-answer:has(span:text-is("${name}"))` },
+        differs: { what: ["y"], by: SHIFTED },
+      }),
+    ),
+    {
+      name: "Continue",
+      mockup: { role: "button", name: "Continue" },
+      app: { role: "button", name: "Continue" },
+      differs: { what: ["y"], by: SHIFTED },
+    },
+  ];
+}
+
+const TERMS_ASKED = renewCard(
+  "New terms and privacy policy",
+  "I accept the terms of use and the privacy policy",
+  "I don’t accept",
+);
+
+/** A child whose parent has not answered the consent asked anew: photos of pages closed. */
+const COMET_ASKED: Learner = {
+  ...SAM,
+  learner: create(ProfileSchema, {
+    profileId: "c1",
+    pseudonym: "Comet",
+    avatar: "rocket",
+    ageCategory: "under_13",
+    consent: {
+      giver: ConsentGiver.PARENT,
+      need: ConsentNeed.NONE,
+      renewalDue: true,
+      closed: [ConsentScope.PAGE_PHOTOS, ConsentScope.OWN_QUESTIONS],
+    },
+  }),
+  answerRenewal: () => {},
+};
+
+/** The legal texts asked anew: the owner's, a parent's for a child, a learner's own. */
+const ASKED_ANEW: readonly Compared[] = [
+  {
+    state: "renew-terms",
+    draw: renew("terms", SAM.learner, RENEW_API, 1),
+    settle: () => screen.findByText("Tasks from paper."),
+    regions: TERMS_ASKED,
+  },
+  {
+    state: "renew-terms-loading",
+    draw: renew("terms", SAM.learner, TEEN_READING, 1),
+    regions: TERMS_ASKED,
+  },
+  {
+    state: "renew-child",
+    draw: renew("parent", KIDS[0] ?? create(ProfileSchema), RENEW_API, 2),
+    settle: () => screen.findByText("Photos of pages."),
+    regions: renewCard(
+      "Comet: your consent again",
+      "I am Comet’s parent or legal guardian and I agree",
+      "No: pause Comet’s profile",
+    ),
+  },
+  {
+    state: "renew-teen",
+    draw: renew("own", pebble(ConsentNeed.NONE)),
+    settle: () => screen.findByText("Photos of pages."),
+    regions: renewCard("Your consent again", "I agree", "No: delete my profile"),
+  },
+  {
+    state: "renew-less-home",
+    draw: () => framed("home", <OwnHome />, LEGAL_API, COMET_ASKED),
+    regions: [
+      {
+        name: "A task from my paper",
+        mockup: { css: ".nt-paper" },
+        app: { css: ".nt-paper" },
+        differs: { what: ["font-size"], by: NO_TEXT },
+      },
+      {
+        name: "Ask a grown-up",
+        mockup: { role: "button", name: "Ask a grown-up" },
+        app: { role: "button", name: "Ask a grown-up" },
+      },
+    ],
+  },
+];
+
 const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
   ...SETTINGS,
   ...DEACTIVATION,
+  ...EXPORT,
   ...OWN_CONSENT,
+  ...ASKED_ANEW,
+  ...LEARNERS_WORD,
   ...AGE_AGAIN,
   ...OWN_KEY,
   ...DEVICES.map(
@@ -7990,16 +9904,19 @@ const SCREENS: readonly Compared[] = [
     state: "later-switch",
     draw: childHome,
     settle: childMenuOpen,
-    regions: childMenu("Comet", ["Switch learner", "Settings, behind the PIN", "Help", "Sign out"]),
+    regions: CHILD_MENU,
   },
   {
     state: "later-help",
-    draw: childHome,
-    settle: async () => {
-      await childMenuOpen();
-      await userEvent.click(screen.getByRole("button", { name: "Help" }));
-    },
-    regions: CHILD_HELP,
+    draw: () => helpHome("en"),
+    settle: () => childHelpOpen("en"),
+    regions: childHelp("en"),
+  },
+  {
+    state: "later-help-ru",
+    draw: () => helpHome("ru"),
+    settle: () => childHelpOpen("ru"),
+    regions: childHelp("ru"),
   },
   {
     state: "later-grownups",
@@ -8026,15 +9943,6 @@ const SCREENS: readonly Compared[] = [
     regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
   },
   {
-    state: "home-bell-keep",
-    draw: () => framed("home", <OwnHome />, LEGAL_API, { ...SAM, storing: true }),
-    settle: async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
-      await screen.findByText(/turn that off in Settings/);
-    },
-    regions: [...BELL, BELL_CLEAR, bellCaption(0, "Documents"), ...BELL_TEXT],
-  },
-  {
     state: "home-bell-none",
     draw: () => framed("home", <OwnHome />, NO_NEXT_API),
     settle: async () => {
@@ -8054,6 +9962,25 @@ const SCREENS: readonly Compared[] = [
     },
     regions: bellEnded("ipad", 1),
   },
+  ...(["en", "ru"] as const).map(
+    (language): Compared => ({
+      state: language === "en" ? "home-bell-child" : "home-bell-child-ru",
+      draw: () => childrenEnded(language),
+      settle: async () => {
+        const [bell, goals] =
+          language === "en" ? ["Notifications", "Children's goals"] : ["Уведомления", "Цели детей"];
+        await userEvent.click(screen.getByRole("button", { name: bell }));
+        await screen.findByText(goals);
+      },
+      regions: [
+        ...(language === "en" ? BELL : []),
+        BELL_CLEAR,
+        bellCaption(0, "Children's goals"),
+        ...bellChild(0, "Comet's goal"),
+        ...bellChild(1, "Juniper's goal"),
+      ],
+    }),
+  ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "cog-bell-open",
@@ -8165,7 +10092,7 @@ const SCREENS: readonly Compared[] = [
         mockup: { css: 'div[data-card="Introductory block"] .nt-lang-note' },
         app: { css: ".nt-catalog-card .nt-lang-note" },
         followsText: "start",
-        differs: { what: ["y"], by: NO_ABOUT },
+        differs: { what: ["y"], by: MARK_ALONE },
       },
     ],
   },
@@ -8177,7 +10104,17 @@ const SCREENS: readonly Compared[] = [
       true,
     ),
     settle: pageIn,
-    regions: [...pageHead(true, true), PAGE_OFF],
+    regions: [
+      ...pageHead(true, true),
+      PAGE_OFF,
+      {
+        name: "the license, which leads to its text",
+        mockup: { css: '.nt-mp-info button:text-is("Apache-2.0")' },
+        app: { css: "button.nt-mp-license" },
+        followsText: "start",
+        differs: { what: ["y"], by: PAGE_TEXTS },
+      },
+    ],
   },
   {
     state: "module-page-loading",
@@ -8225,6 +10162,7 @@ const SCREENS: readonly Compared[] = [
     regions: pageHead(false, true),
   },
   ...COGNITIVE,
+  ...COGNITIVE_CHILD,
   ...LETTER,
   { state: "map", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   // A skill of an ability's sheet tapped: its module's skill map.
@@ -8238,9 +10176,9 @@ const SCREENS: readonly Compared[] = [
   { state: "later-map-no-tasks", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   { state: "later-map-no-tasks-skill", draw: skillMap("Olympiad maths 1–6"), regions: MAP },
   ...MODULE_TASKS,
+  ...CARRY,
   {
     state: "lesson",
-    until: TUTOR_IN_ROW,
     draw: explanation,
     settle: readAloudOn,
     regions: [...LESSON_BAR, ...EXPLANATION, ...LESSON_ROW],
@@ -8258,7 +10196,6 @@ const SCREENS: readonly Compared[] = [
   },
   ...DEVICES.map((device) => ({
     state: "example",
-    until: TUTOR_IN_ROW,
     devices: [device],
     draw: workedExample(),
     settle: canvasDrawn,
@@ -8266,7 +10203,6 @@ const SCREENS: readonly Compared[] = [
   })),
   ...DEVICES.map((device) => ({
     state: "example-demo",
-    until: TUTOR_IN_ROW,
     devices: [device],
     draw: workedExample(4),
     settle: canvasDrawn,
@@ -8275,7 +10211,6 @@ const SCREENS: readonly Compared[] = [
   { state: "lesson-end", draw: lessonEnd, regions: LESSON_END },
   {
     state: "home-course-signs",
-    until: SIGNS_UNTIL,
     draw: homeCourseSigns,
     settle: () => userEvent.hover(screen.getByRole("heading", { name: "Tasks from my paper" })),
     regions: [
@@ -8288,14 +10223,21 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-riddle",
-    until: SIGNS_UNTIL,
     draw: signs(),
-    settle: signsShown,
-    regions: SIGNS_REGIONS,
+    settle: () => signsShown(),
+    regions: signsRegions([SIGNS_HINT]),
+  },
+  {
+    state: "signs-riddle-picked",
+    draw: signs(),
+    settle: async () => {
+      await signsShown();
+      await signsChoose("E", /^You chose E\./);
+    },
+    regions: signsRegions([...SIGNS_VERDICT], true),
   },
   {
     state: "signs-stages",
-    until: SIGNS_UNTIL,
     draw: signs(),
     settle: async () => {
       await signsShown();
@@ -8305,7 +10247,6 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-adult",
-    until: SIGNS_UNTIL,
     draw: signs(),
     settle: async () => {
       await signsShown();
@@ -8315,35 +10256,181 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-empty",
-    until: SIGNS_UNTIL,
     draw: signs({ kept: 1 }),
-    settle: () => signsKey({ verdict: "empty" }),
-    regions: SIGNS_REGIONS,
+    settle: async () => {
+      await signsShown();
+      await signsCheck("The sheet is empty");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT]),
   },
   {
-    state: "signs-key-1-right",
-    until: SIGNS_UNTIL,
+    state: "signs-key-1-lit",
     draw: signs({ kept: 1 }),
-    settle: () => signsKey({ verdict: "right" }),
-    regions: SIGNS_REGIONS,
+    settle: async () => {
+      await signsShown();
+      await signsMark("horns");
+    },
+    regions: signsRegions([...SIGNS_STEP, SIGNS_HINT]),
   },
   {
     state: "signs-key-1-miss",
-    until: SIGNS_UNTIL,
     draw: signs({ kept: 1 }),
     settle: signsMissed,
-    regions: SIGNS_REGIONS,
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT]),
+  },
+  {
+    state: "signs-key-1-right",
+    draw: signs({ kept: 1 }),
+    settle: signsNoticed,
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP]),
+  },
+  {
+    state: "signs-key-2-not-yet",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(2);
+      await signsTap("A", "C");
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT]),
+  },
+  {
+    state: "signs-key-2-hint",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(2);
+      await signsPress("Hint");
+      await screen.findByText("Point at each card and ask: horns?");
+    },
+    regions: signsRegions([...SIGNS_STEP]),
+  },
+  {
+    state: "signs-key-3-trap",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(3);
+      await signsTap("E");
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT]),
+  },
+  {
+    state: "signs-key-3-right",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(3);
+      await signsTap("A", "E");
+      await signsCheck("Correct");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP]),
+  },
+  {
+    state: "signs-key-4-not-yet",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable(["A no hat", 1]);
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT], true),
+  },
+  {
+    state: "signs-key-4-empty",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable(["D no hat", 0]);
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP, SIGNS_HINT], true),
+  },
+  {
+    state: "signs-key-4-right",
+    draw: signs({ kept: 1 }),
+    settle: async () => {
+      await signsAtKey(4);
+      await signsTable();
+      await signsCheck("Correct");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, ...SIGNS_STEP], true),
+  },
+  {
+    state: "signs-fork-trap",
+    draw: signs({ kept: 5 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B", "C");
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT]),
+  },
+  {
+    state: "signs-fork-right",
+    draw: signs({ kept: 5 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B");
+      await signsCheck("Correct");
+    },
+    regions: signsRegions([...SIGNS_VERDICT]),
+  },
+  {
+    state: "signs-recognize-wrong",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 10 }),
+    settle: async () => {
+      await signsShown("apples");
+      await signsChoose("tree", "Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT]),
+  },
+  {
+    state: "signs-recognize-right",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 10 }),
+    settle: async () => {
+      await signsShown("apples");
+      await signsChoose("basket", "Correct");
+    },
+    regions: (device) =>
+      signsRegions([...SIGNS_VERDICT])(device).map((region, i) =>
+        i < 3 ? region : differing(region, ["box"], SIGNS_SIGNALS),
+      ),
+  },
+  {
+    state: "signs-box",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: () => signsShown(),
+    regions: signsRegions([SIGNS_HINT]),
+  },
+  {
+    state: "signs-box-not-yet",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: async () => {
+      await signsShown();
+      await signsTap("A", "B", "C");
+      await signsCheck("Not yet");
+    },
+    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT], true),
+  },
+  {
+    state: "signs-box-right",
+    draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
+    settle: signsWhy,
+    regions: (device) =>
+      signsRegions(
+        [],
+        true,
+      )(device).map((region) =>
+        region.name === "the tutor's plaque" ? differing(region, ["box"], SIGNS_WHY) : region,
+      ),
   },
   {
     state: "signs-end",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: signsBoxed,
     regions: SIGNS_END,
   },
   {
     state: "signs-end-stages",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: async () => {
       await signsBoxed();
@@ -8353,7 +10440,6 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "signs-end-adult",
-    until: SIGNS_UNTIL,
     draw: signs({ ended: [2, 3, 4, 5], kept: 11 }),
     settle: async () => {
       await signsBoxed();
@@ -8381,7 +10467,11 @@ describe.each(Object.keys(SIZES) as Device[])("on %s", (device) => {
     await settle?.();
     await document.fonts.ready;
     await new Promise((painted) => requestAnimationFrame(painted));
-    const differences = await commands.mockupCompare(state, device, regions);
+    const differences = await commands.mockupCompare(
+      state,
+      device,
+      typeof regions === "function" ? regions(device) : regions,
+    );
     if (until === undefined) expect(differences.filter((d) => d.by === undefined)).toEqual([]);
   });
 });

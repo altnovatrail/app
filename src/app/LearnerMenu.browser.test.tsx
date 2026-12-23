@@ -1,15 +1,18 @@
 // The profile's menu: the pill shows the avatar and the pseudonym and is named by what it
 // opens; the menu names who is learning now, with no tick — there is nothing to choose there —, and
-// holds the switch, Settings — the section for adults, on a child's profile behind the PIN asked in
+// holds Switch learner, Settings — the section for adults, on a child's profile behind the PIN asked in
 // the menu's own place —, Help, a child's under 18, in the menu's place too, with a way back, and
 // Sign out, each that leaves closing it first; none with no learner. And the bar that holds it on
 // each learner's screen.
 
 import {
   AccountService,
+  ConsentGiver,
+  ConsentNeed,
   ProfileSchema,
   type VerifyPinRequest,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { LegalService } from "@altnovatrail/contracts/novatrail/api/v1/legal_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -136,7 +139,7 @@ describe("the profile's menu", () => {
     expect(menu.getByText("Learner")).toBeVisible();
     await userEvent.click(menu.getByRole("button", { name: "Help" }));
     expect(menu.getByRole("heading", { level: 2, name: "Help" })).toHaveFocus();
-    expect(menu.getByText("Tell a grown-up you trust, or call a helpline")).toBeVisible();
+    expect(menu.getByText("Tell a grown-up you trust right away")).toBeVisible();
     expect(menu.queryByRole("button", { name: "Privacy Policy" })).toBeNull();
     await userEvent.click(menu.getByRole("button", { name: "Profile" }));
     const settings = menu.getByRole("button", { name: "Settings, behind the PIN" });
@@ -155,6 +158,59 @@ describe("the profile's menu", () => {
     expect(pins).toEqual(["1111", "2580"]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.location.hash).toBe("");
+  });
+
+  it("opens a learner's own text in a sheet, a child's by their category, and none for an adult", async () => {
+    const api = routedApi((router) =>
+      router.service(LegalService, {
+        getLegalTexts: () => ({
+          texts: [
+            {
+              id: "child-notice",
+              version: 1,
+              inForceSince: "2026-12-17",
+              body: "# For you\n",
+              summary: "NovaTrail keeps your work.",
+              summaryLanguage: "en",
+            },
+          ],
+        }),
+      }),
+    );
+    render(menuOf(chosen("under_13"), undefined, api));
+    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
+    const dialog = screen.getByRole("dialog", { name: "Profile menu" });
+    expect([...dialog.querySelectorAll(".nt-menu-row")].map((row) => row.textContent)).toEqual([
+      "Switch learner",
+      "Settings",
+      "Help",
+      "What we keep about you",
+      "Sign out",
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "What we keep about you" }));
+    expect(screen.queryByRole("dialog", { name: "Profile menu" })).toBeNull();
+    await screen.findByRole("dialog", { name: "For you" });
+    expect(await screen.findByText("NovaTrail keeps your work.")).toBeVisible();
+  });
+
+  it("gives a learner who decides themselves the same rows as any, and no switch of the works", async () => {
+    const learner = create(ProfileSchema, {
+      profileId: "p1",
+      pseudonym: "Sam",
+      ageCategory: "from_consent_to_18",
+      consent: { giver: ConsentGiver.LEARNER, need: ConsentNeed.NONE },
+    });
+    render(menuOf({ ...chosen(), learner }));
+    await userEvent.click(screen.getByRole("button", { name: "Sam, profile menu" }));
+    const dialog = screen.getByRole("dialog", { name: "Profile menu" });
+    expect([...dialog.querySelectorAll(".nt-menu-row")].map((row) => row.textContent)).toEqual([
+      "Switch learner",
+      "Settings",
+      "Help",
+      "What we keep about you",
+      "Sign out",
+    ]);
+    expect(within(dialog).queryByRole("switch")).toBeNull();
   });
 
   it("is in Russian on a Russian screen, and not there with no learner", async () => {

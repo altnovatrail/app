@@ -425,7 +425,7 @@ describe("what a call comes to", () => {
         getHint() {
           throw new ConnectError("right", Code.PermissionDenied);
         },
-        beginStep() {
+        raiseRung() {
           throw new ConnectError("boom", Code.Internal);
         },
         done() {
@@ -435,7 +435,7 @@ describe("what a call comes to", () => {
     );
     expect(await failureOf(api.attempt.submitWork({}))).toEqual({ kind: "invalid" });
     expect(await failureOf(api.attempt.getHint({}))).toEqual({ kind: "forbidden" });
-    expect(await failureOf(api.attempt.beginStep({}))).toEqual({
+    expect(await failureOf(api.attempt.raiseRung({}))).toEqual({
       kind: "unknown",
       code: Code.Internal,
     });

@@ -9,7 +9,8 @@
 // the profile chosen — the learner's, else the owner's — beside it, below 600 the list alone. The
 // profile chosen in the section lives in memory, as the hash names no profile: a profile's page with
 // none chosen — after a reload — and a page this build does not know go to the first page in place
-// of themselves; a child's page whose profile is deleted gives way to the first page, and a
+// of themselves, and so does a child's Tasks and mistakes, `#/adults/profile/work`, whose way back
+// is the child's page; a child's page whose profile is deleted gives way to the first page, and a
 // deactivated child's page is its page of a deactivated profile. A page of the account or the
 // device — This device, `#/adults/device`, its language, `#/adults/language`, Own AI key,
 // `#/adults/own-key`, and Account, `#/adults/account` — takes a part of the hash and a row of the
@@ -23,9 +24,8 @@ import type { Failure } from "../api/failure.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { ADULTS, navigate, type Route, redirect } from "../app/router.ts";
-import { NAMES } from "../i18n/LanguageButtons.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { LANGUAGES } from "../i18n/language.ts";
+import { LANGUAGES, NAMES } from "../i18n/language.ts";
 import { keyed } from "../ownkey/OwnKeyContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { ACCOUNT_PAGE, AccountPage } from "./AccountPage.tsx";
@@ -35,8 +35,10 @@ import { OWN_KEY_PAGE, OwnKeyPage } from "./OwnKeyPage.tsx";
 import { inOrder } from "./order.ts";
 import { ProfileOffPage } from "./ProfileOff.tsx";
 import { ProfilePage } from "./ProfilePage.tsx";
+import { WORK_PAGE } from "./progress.ts";
 import { Group, LinkRow, TileIcon } from "./rows.tsx";
 import { type SectionPlace, SectionPlaceProvider, SectionScreen } from "./SectionScreen.tsx";
+import { WorkPage } from "./WorkPage.tsx";
 
 /** A profile's page: the one chosen in the section. */
 export const PROFILE_PAGE: Route = { screen: ADULTS.screen, parts: ["profile"] };
@@ -218,6 +220,7 @@ export function AdultSection({
   onAdd,
   onDeleted,
   onRestate,
+  onRenew,
   onOpenOwner,
   onAccountChanged,
   onAccountDeleted,
@@ -243,12 +246,14 @@ export function AdultSection({
   readonly onDeleted?: (profileId: string) => void;
   /** Opens the steps of a child's age given again, in place of the section. */
   readonly onRestate?: (profile: Profile) => void;
+  /** Opens the consent asked anew for a child, in place of the section. */
+  readonly onRenew?: (profile: Profile) => void;
   /** Opens the owner profile as the learner, for its own key, while no learner is chosen. */
   readonly onOpenOwner?: () => void;
   /** api deactivated the account on the page Account; none, and the section has no such page. */
   readonly onAccountChanged?: (account: Account) => void;
   /** api deleted the account on the page Account. */
-  readonly onAccountDeleted?: () => void;
+  readonly onAccountDeleted?: (linked: boolean) => void;
   /** The profile whose page the section opens on: a child just added. */
   readonly opened?: string;
 }) {
@@ -272,6 +277,7 @@ export function AdultSection({
   const profile =
     profiles.find((each) => each.profileId === chosen) ?? (besideList ? fallback : undefined);
   const profilePage = page === "profile" || besideList;
+  const workPage = page === WORK_PAGE.parts.join("/");
   const deleted =
     onDeleted === undefined
       ? undefined
@@ -308,6 +314,9 @@ export function AdultSection({
         onFailed={onFailed}
       />
     );
+  } else if (workPage && profile !== undefined && !profile.owner && !profileOff(profile)) {
+    up = { route: PROFILE_PAGE, name: profile.pseudonym };
+    shown = <WorkPage key={profile.profileId} profile={profile} />;
   } else if (profilePage && profile !== undefined && profileOff(profile)) {
     shown = (
       <ProfileOffPage
@@ -315,6 +324,7 @@ export function AdultSection({
         profile={profile}
         onSaved={onSaved}
         onFailed={onFailed}
+        {...(onRenew === undefined ? {} : { onRenew })}
         {...(deleted === undefined ? {} : { onDeleted: deleted })}
       />
     );
@@ -323,10 +333,10 @@ export function AdultSection({
       <ProfilePage
         key={profile.profileId}
         profile={profile}
-        device={device}
         onSaved={onSaved}
         onFailed={onFailed}
         {...(onRestate === undefined ? {} : { onRestate })}
+        {...(onRenew === undefined ? {} : { onRenew })}
         {...(deleted === undefined ? {} : { onDeleted: deleted })}
       />
     );
@@ -339,7 +349,7 @@ export function AdultSection({
   const list = (
     <SectionList
       profiles={profiles}
-      shown={profilePage ? profile?.profileId : page}
+      shown={profilePage || workPage ? profile?.profileId : page}
       onLegal={onLegal}
       account={onAccountChanged !== undefined && onAccountDeleted !== undefined}
       {...(onAdd === undefined ? {} : { onAdd })}

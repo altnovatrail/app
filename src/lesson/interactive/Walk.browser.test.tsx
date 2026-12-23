@@ -10,11 +10,11 @@ import "@altnovatrail/canvas";
 import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { inLanguage } from "../../test/language.tsx";
-import { SIGNS } from "../../test/lesson.ts";
+import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
 
 beforeEach(async () => {
@@ -70,6 +70,13 @@ async function stage(name: string) {
   await userEvent.click(screen.getByRole("button", { name: /^The stages of the lesson: now / }));
   const dialog = await screen.findByRole("dialog", { name: "The stages of the lesson" });
   await userEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^\\d · ${name}`) }));
+}
+
+/** A tap on an option of the tracing paper, as the element tells one. */
+function tapOption(option: number) {
+  canvas()?.dispatchEvent(
+    new CustomEvent("optiontap", { detail: { option }, bubbles: true, composed: true }),
+  );
 }
 
 /** The canvas of a step whose picture is laid, its marks judged as `verdict` says. */
@@ -139,9 +146,9 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(keep).toHaveBeenCalledExactlyOnceWith(["horns", "no-hat"]);
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    // Step 2 sifts the cards by taps, its group's cards alone.
+    // Step 2 sifts the cards by taps.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["cards"]);
+    expect((canvas() as CanvasElement).tapOn).toEqual(["A", "B", "C", "D", "E"]);
     expect((canvas() as CanvasElement).tapPick).toBe(false);
     expect((canvas() as CanvasElement).tapJoined).toBe(false);
     // Its marks are on the cards: without the widget the step goes on.
@@ -155,7 +162,7 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 4 of 4")).toBeVisible();
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["col:horns", "col:no-hat"]);
+    expect((canvas() as CanvasElement).tapOn).toHaveLength(10);
   });
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
@@ -205,6 +212,124 @@ describe("a lesson that goes by stages", () => {
     await waitFor(() => expect(begun).toHaveLength(2));
   });
 
+  it("begins the segment again where its attempt was closed elsewhere, not the attempt outside the lesson", async () => {
+    const { begun, submitted } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    tapOption(3);
+    await waitFor(() => expect(begun).toHaveLength(1));
+    expect(begun[0]?.start).toEqual({
+      case: "segment",
+      value: expect.objectContaining({ lessonRunId: "r1", segment: 4 }),
+    });
+    await waitFor(() => expect(submitted.map((each) => each.attemptId)).toEqual(["a7", "a1"]));
+    expect(await screen.findByRole("button", { name: "Next" })).toBeVisible();
+  });
+
+  it("opens the segment begun again as its own task where it is another instance, with no answer sent on it", async () => {
+    const statement = [{ text: "Which of these is a Bop?" }];
+    const { submitted, asked } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+      viewAnew: { ...SIGNS_TASK, statement },
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    const before = canvas();
+    tapOption(3);
+    await waitFor(() => expect(asked).toContain("attempt a1"));
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(submitted.map((each) => each.attemptId)).toEqual(["a7"]);
+    expect(canvas()?.chosen).toBeUndefined();
+  });
+
+  it("keeps the way on over another instance, which an answer to the task solved already opens", async () => {
+    const { begun } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      viewAnew: { ...SIGNS_TASK, statement: [{ text: "Which of these is a Bop?" }] },
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    tapOption(3);
+    expect(await screen.findByRole("button", { name: "Next" })).toBeVisible();
+    const before = canvas();
+    tapOption(2);
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(begun.map((each) => each.start.case)).toEqual(["previousAttemptId"]);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(begun).toHaveLength(2));
+    expect(begun[1]?.start.value).toEqual(expect.objectContaining({ segment: 5 }));
+  });
+
+  it("says a task that ended on another device is over, with the way on, at Check and at its begin", async () => {
+    for (const unsaid of [{}, { unsaid: true } as const]) {
+      const { begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        task: "",
+        closed: ["a7"],
+        endedElsewhere: { segments: [4], ...unsaid },
+      });
+      await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+      tapOption(3);
+      expect(await screen.findByText("This task is over")).toBeVisible();
+      expect(begun).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(begun).toHaveLength(2));
+      expect(begun[1]?.start.value).toEqual(expect.objectContaining({ segment: 5 }));
+      cleanup();
+    }
+    await renderWalk({ kept: 7, endedElsewhere: { segments: [2, 3] } });
+    expect(await screen.findByText("This task is over")).toBeVisible();
+  });
+
+  it("opens the attempt another device has begun for the segment as it stands, with no answer sent on it", async () => {
+    const { asked, submitted } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closed: ["a7"],
+      begunElsewhere: "a8",
+    });
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+    const before = canvas();
+    tapOption(3);
+    await waitFor(() => expect(asked).toContain("attempt a8"));
+    await waitFor(() => {
+      expect(canvas()).not.toBe(before);
+      expect(canvas()?.paper?.options).toBeDefined();
+    });
+    expect(canvas()?.chosen).toBeUndefined();
+    expect(submitted.map((each) => each.attemptId)).toEqual(["a7"]);
+    tapOption(3);
+    await waitFor(() => expect(submitted.map((each) => each.attemptId)).toEqual(["a7", "a8"]));
+  });
+
+  it("begins the segment by Try it again where api says its attempt is closed", async () => {
+    const { begun } = await renderWalk({
+      open: { attemptId: "a7", segment: 4 },
+      ended: [2, 3],
+      task: "",
+      closedAtRead: ["a7"],
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
+    await waitFor(() => expect(begun).toHaveLength(1));
+    expect(begun[0]?.start.case).toBe("segment");
+    await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+  });
+
   it("opens at the task the run has open, which it takes without a begin", async () => {
     const { asked, begun } = await renderWalk({ open: { attemptId: "a7", segment: 4 } });
     await waitFor(() => expect(asked).toContain("attempt a7"));
@@ -216,7 +341,7 @@ describe("a lesson that goes by stages", () => {
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     // The Box sifts the cards by taps, as Key does: those under A to E, never the Bips over them.
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("cross_out"));
-    expect((canvas() as CanvasElement).tapOn).toEqual(["choices"]);
+    expect((canvas() as CanvasElement).tapOn).toEqual(["A", "B", "C", "D", "E"]);
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
@@ -738,15 +863,18 @@ describe("a lesson that goes by stages", () => {
   });
 
   it("offers 'Not sure yet' on a Riddle whose scene has none, a guess of nothing", async () => {
-    await renderWalk({ lesson: SURE, files: CARDS });
+    await renderWalk({ files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
     const unsure = await panel().findByRole("button", { name: "Not sure yet" });
     expect(panel().getByRole("group", { name: "Or" })).toContainElement(unsure);
     expect(unsure).toHaveAttribute("aria-pressed", "false");
     expect(await primary("Next")).toBeDisabled();
+    // Hint leads to a guess, and goes once one is made.
+    expect(await primary("Hint")).toBeVisible();
     told(["C"]);
     expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Hint" })).toBeNull();
     await userEvent.click(unsure);
     expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
     expect(unsure).toHaveAttribute("aria-pressed", "true");
@@ -769,7 +897,7 @@ describe("a lesson that goes by stages", () => {
   });
 
   it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
-    await renderWalk({ files: CARDS });
+    await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
     await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
     expect(await primary("Next")).toBeDisabled();
@@ -898,8 +1026,8 @@ const CLEAR = { handle: "clear", arguments: {} };
 const CARDS = {
   "widgets/cards.bundle.json": JSON.stringify({
     kind: "cards",
-    kind_version: "1.2",
-    protocol: "1.2",
+    kind_version: "1.4",
+    protocol: "1.5",
     digest: `sha256:${"4".repeat(64)}`,
     script: `sha256-${"A".repeat(43)}=`,
     style: `sha256-${"B".repeat(43)}=`,
@@ -912,18 +1040,14 @@ const CARDS = {
   }),
 };
 
-/** The lesson on signs, its Riddle's scene with an option that is no card, as a basket is. */
+/** The lesson on signs, its Riddle's scene with options that are no card: a basket, and its own "Not sure yet". */
 const BASKET: open.Lesson = structuredClone(SIGNS);
 {
-  const riddle = BASKET.segments[0]?.interactive?.scenes.riddle?.scene as { options: unknown[] };
-  riddle.options.unshift({ id: "a", label: "Basket A" });
-}
-
-/** The lesson on signs, its Riddle's scene with no option of its own: app's button says "Not sure yet". */
-const SURE: open.Lesson = structuredClone(SIGNS);
-{
-  const riddle = SURE.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
-  Reflect.deleteProperty(riddle, "options");
+  const riddle = BASKET.segments[0]?.interactive?.scenes.riddle?.scene as { options?: unknown };
+  riddle.options = [
+    { id: "a", label: "Basket A" },
+    { id: "unsure", label: "Not sure yet" },
+  ];
 }
 
 /**
@@ -1057,6 +1181,58 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
   });
 
+  it("opens a task of practice on a widget that takes the pointers as the learner left it", async () => {
+    const taskView: open.Task = {
+      ...SIGNS_TASK,
+      items: [{ answer_slots: [{ binding: "widget" }] }],
+    };
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", taskView, files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    expect(canvas()?.widgetActive).toBe(true);
+    expect(canvas()?.widget?.resume).toBeUndefined();
+    told(["B"], "learner", { version: 3 });
+    cleanup();
+    await renderWalk({ open, task: "42", taskView, files: CARDS, device });
+    await waitFor(() =>
+      expect(canvas()?.widget?.resume).toEqual({ state: { chosen: ["B"] }, version: 3 }),
+    );
+  });
+
+  it("gives what was left on a widget to no other instance of the task, and lays the same by its seed", async () => {
+    const taskView: open.Task = {
+      ...SIGNS_TASK,
+      items: [{ answer_slots: [{ binding: "widget" }] }],
+    };
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", taskView, files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    told(["B"]);
+    cleanup();
+    await renderWalk({ open, task: "43", taskView, files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.resume).toBeDefined());
+    expect(canvas()?.widget?.seed).toBe("42");
+    cleanup();
+    const other = structuredClone(taskView);
+    (
+      other.widget as unknown as { scene: { groups: { cards: unknown[] }[] } }
+    ).scene.groups[0]?.cards.pop();
+    await renderWalk({ open, task: "43", taskView: other, files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("43"));
+    expect(canvas()?.widget?.resume).toBeUndefined();
+  });
+
+  it("gives a widget the sheet takes the pointers of nothing to go on from", async () => {
+    const open = { attemptId: "a7", segment: 4 };
+    const { device } = await renderWalk({ open, task: "42", files: CARDS });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    told(["B"]);
+    cleanup();
+    await renderWalk({ open, task: "42", files: CARDS, device });
+    await waitFor(() => expect(canvas()?.widget?.seed).toBe("42"));
+    expect(canvas()?.widget?.resume).toBeUndefined();
+  });
+
   it("lays a task of the stage of practice without its cards where their files do not load", async () => {
     const { asked } = await renderWalk({ open: { attemptId: "a7", segment: 4 }, task: "42" });
     await waitFor(() => expect(asked).toContain("attempt a7"));
@@ -1066,9 +1242,12 @@ describe("a lesson that goes by stages, with its widget's files", () => {
 
   it("keeps a new statement in sight on an iPad, and brings the panel into sight at the next step on it", async () => {
     await renderWalk({ files: CARDS, lesson: STATE_NEXT });
-    await tallPanel();
+    // "Not sure yet" makes the plaque wide, and the column beside it narrow: a panel taller still.
+    const taller = await tallPanel("side", 1.1);
     // The first stop: the statement is new, and stays under the bar.
     expect(underBar()).toBeLessThanOrEqual(1);
+    taller.remove();
+    await tallPanel();
 
     // Key brings another statement: a sheet left scrolled comes back to it.
     told(["c"]);
@@ -1205,9 +1384,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await renderWalk({ files, lesson: BEADS });
     await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
     told(["blue"]);
-    expect(
-      await panel().findByText("Let’s keep your choice, and come back to it at the end."),
-    ).toBeVisible();
+    expect(await panel().findByText("Now let’s find out together.")).toBeVisible();
     expect(panel().queryByText(/blue/)).toBeNull();
     // Key begins on a scene with a move made: its sheet is not empty.
     await userEvent.click(await primary("Next"));

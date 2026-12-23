@@ -2,8 +2,8 @@
 // screen, on the page to pick from and on the screen of solving a task from paper.
 // A screen gives it what it talks about and turns its parts on or off by its kit. Closed, it is the
 // button at the window's right edge, where a screen has it; open, glass of 400 at the right, from
-// under the top bar to 16 above the window's foot, and on a phone a sheet from the bottom, at half
-// the height or by its grabber over the whole screen. Its head — the tutor's sign, its name, a line
+// under the top bar to 16 above the window's foot, or, where the task has no room beside it, a sheet
+// from the bottom, at half the height or by its grabber over the whole screen. Its head — the tutor's sign, its name, a line
 // under it, on a task from paper grown-up mode's key, the switch of voicing and × —; while grown-up
 // mode is on its band; what stands above the conversation, the step's card by steps; the
 // conversation, which scrolls, from the tutor's greeting; the buttons at its foot; and under them
@@ -22,7 +22,8 @@ import { useNarrow } from "../app/narrow.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useDictation } from "../voice/dictation.ts";
 import { VoicingToggle } from "../voice/VoicingToggle.tsx";
-import { GrownBand, PinDialog } from "./GrownUp.tsx";
+import { GrownPin } from "./GrownPin.tsx";
+import { GrownBand } from "./GrownUp.tsx";
 
 /**
  * The tutor's button, the mockup's: 56 round, of glass, its sign in the tutor's gradient, at the
@@ -137,6 +138,8 @@ export interface TutorKit {
   readonly voicing?: { readonly language: string | undefined };
   /** The field, with its microphone. */
   readonly ask?: AskKit;
+  /** What stands in the field's place while the learner's questions are closed: who opens them. */
+  readonly closed?: ReactNode;
   /**
    * Grown-up mode's key in the head, before the switch of voicing, on a task from paper: pressed
    * while it is off, it asks the grown-ups' PIN, and the right one turns the mode on; pressed
@@ -221,6 +224,7 @@ export function TutorPanel({
   open = true,
   plaque,
   over,
+  place,
   kit = {},
   headingRef,
   status,
@@ -240,6 +244,11 @@ export function TutorPanel({
   readonly plaque?: { readonly ref?: Ref<HTMLElement> };
   /** The plaque's: what stands over its row while the step holds it. */
   readonly over?: ReactNode;
+  /**
+   * Where the open panel stands, the screen's to say by the room of what it covers: beside it, or a
+   * sheet from below; none, by the layout, from below on a phone.
+   */
+  readonly place?: "beside" | "below";
   readonly kit?: TutorKit;
   /** The panel's heading, where the focus goes as it opens. */
   readonly headingRef?: Ref<HTMLHeadingElement>;
@@ -260,10 +269,12 @@ export function TutorPanel({
 }) {
   const { words } = useLanguage();
   const narrow = useNarrow();
-  // The phone's sheet at half the height, or by its grabber, tapped or dragged, over the whole
+  const at = place ?? (narrow ? "below" : "beside");
+  // The sheet from below at half the height, or by its grabber, tapped or dragged, over the whole
   // screen; each opening begins at half.
   const [full, setFull] = useState(false);
   const grab = useGrabber(".nt-tutor-panel", full, setFull);
+  const talkBox = useKeptWords(at);
   // The dialog of the grown-ups' PIN, which grown-up mode's key opens.
   const [pad, setPad] = useState(false);
   useEffect(() => {
@@ -293,10 +304,11 @@ export function TutorPanel({
   return (
     <aside
       className="nt-tutor-panel nt-glass nt-glass-panel"
+      data-place={at}
       data-size={full ? "full" : "half"}
       aria-label={words.text("task.tutor")}
     >
-      {narrow ? (
+      {at === "below" ? (
         <IconButton
           value={full ? "half-screen" : "full-screen"}
           className="nt-tutor-grab"
@@ -337,7 +349,7 @@ export function TutorPanel({
           It scrolls with the buttons at its foot inside, which a keyboard reaches, as the steps'
           card holds its own (2.1.1), and is held at its foot, where the newest words stand.
         */}
-        <section className="nt-talk" aria-label={words.text("tutor.conversation")}>
+        <section {...talkBox} className="nt-talk" aria-label={words.text("tutor.conversation")}>
           <div className="nt-talk-end">
             <div className="nt-talk-lines">
               {greeting === undefined ? null : <p className="nt-bubble">{greeting}</p>}
@@ -348,10 +360,10 @@ export function TutorPanel({
             )}
           </div>
         </section>
-        {kit.ask === undefined ? null : <AskField ask={kit.ask} />}
+        {kit.ask === undefined ? kit.closed : <AskField ask={kit.ask} />}
       </div>
       {pad && grown !== undefined ? (
-        <PinDialog
+        <GrownPin
           onRight={() => {
             setPad(false);
             grown.onChange(true);
@@ -361,6 +373,38 @@ export function TutorPanel({
       ) : null}
     </aside>
   );
+}
+
+/**
+ * The conversation scrolled up keeps the words at its top as the panel goes from the side to the
+ * foot and back, and its lines wrap anew: the line there, and how much of it has gone past the top.
+ * One held at its foot, where the newest words stand, is held there.
+ */
+function useKeptWords(at: string) {
+  const box = useRef<HTMLElement>(null);
+  const kept = useRef<{ readonly line: Element; readonly gone: number } | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the panel's new place wraps the lines.
+  useLayoutEffect(() => {
+    const words = kept.current;
+    if (box.current === null || words === undefined) return;
+    const line = words.line.getBoundingClientRect();
+    const top = box.current.getBoundingClientRect().top;
+    box.current.scrollTop += line.top + words.gone * line.height - top;
+  }, [at]);
+  const onScroll = () => {
+    const talk = box.current;
+    if (talk === null) return;
+    const { top } = talk.getBoundingClientRect();
+    const lines = [...talk.querySelectorAll(".nt-talk-lines > *")];
+    const line = lines.find((each) => each.getBoundingClientRect().bottom > top);
+    const from = line?.getBoundingClientRect();
+    // Held from its foot, it is scrolled up by less than nothing.
+    kept.current =
+      line === undefined || from === undefined || talk.scrollTop > -1
+        ? undefined
+        : { line, gone: (top - from.top) / from.height };
+  };
+  return { ref: box, onScroll };
 }
 
 function buttonRefOf(ref: Ref<HTMLButtonElement> | undefined) {

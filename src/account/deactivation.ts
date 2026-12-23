@@ -5,12 +5,10 @@
 // deletion, ask a fresh sign-in, checked last by api; a child's profile stands behind the grown-ups'
 // PIN, a barrier of the interface alone. A profile of a deactivated account keeps the deactivation
 // it had of its own, so that the account's return leaves it deactivated.
-import {
-  type Account,
-  ConsentGiver,
-  ConsentNeed,
-  type Deactivation,
-  type Profile,
+import type {
+  Account,
+  Deactivation,
+  Profile,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Api } from "../api/client.ts";
@@ -26,18 +24,6 @@ export function accountOff(account: Account): boolean {
 /** Whether a child's profile is deactivated on its own: the owner's never is but with the account. */
 export function profileOff(profile: Profile): boolean {
   return !profile.owner && profile.deactivation !== undefined;
-}
-
-/**
- * Whether the learner gave the profile's consent themselves and it stands: deactivated, they may
- * still withdraw it, with no PIN, as in their own profile.
- */
-export function agreedSelf(profile: Profile): boolean {
-  return (
-    !profile.owner &&
-    profile.consent?.giver === ConsentGiver.LEARNER &&
-    profile.consent.need === ConsentNeed.NONE
-  );
 }
 
 /** The two days of a deactivation, in the screen's language: since when, and when api deletes it. */

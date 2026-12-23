@@ -1,7 +1,6 @@
 // The foot of a child's page in Settings, as the mockup's `settings-child`, `settings-delete` and
 // `settings-delete-signin`: "Delete profile" in red, with what it does; the question, whose line
-// says plainly that everything of the profile goes, since this build makes no export to offer
-// first; then the fresh sign-in, and `DeleteProfile` under the cover. api's answer that the profile
+// says plainly that everything of the profile goes and asks to export it first; then the fresh sign-in, and `DeleteProfile` under the cover. api's answer that the profile
 // is gone already is a deletion too; any other failure the sign-in's window says, and the session
 // hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -9,6 +8,7 @@ import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
+import { ExportFirst } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { AskDialog } from "./AskDialog.tsx";
@@ -46,18 +46,23 @@ export function DeleteProfile({
         <ActionRow label={words.text("adults.delete")} deletes onPress={() => setStep("ask")} />
       </Group>
       {step === "ask" ? (
-        <AskDialog
-          title={words.text("adults.delete-title", { pseudonym })}
-          line={words.text("adults.delete-line")}
-          actions={[
-            {
-              label: words.text("adults.delete-yes"),
-              tone: "danger",
-              onPress: () => setStep("sign-in"),
-            },
-          ]}
-          onCancel={() => setStep(undefined)}
-        />
+        <ExportFirst of={{ what: "profile", profile }} onFailed={onFailed}>
+          {(first) => (
+            <AskDialog
+              title={words.text("adults.delete-title", { pseudonym })}
+              line={first.line(words.text("adults.delete-line"), words.text("export.first-work"))}
+              actions={[
+                {
+                  label: words.text("adults.delete-yes"),
+                  tone: "danger",
+                  onPress: () => setStep("sign-in"),
+                },
+                first.button,
+              ]}
+              onCancel={() => setStep(undefined)}
+            />
+          )}
+        </ExportFirst>
       ) : null}
       {step === "sign-in" ? (
         <FreshSignIn

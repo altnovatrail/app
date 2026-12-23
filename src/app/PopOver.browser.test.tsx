@@ -398,4 +398,23 @@ describe("a pop-over that opens on hover", () => {
     (button as HTMLButtonElement).click();
     await expect.poll(() => dialog()?.matches(":modal")).toBe(true);
   });
+
+  it("stays as a click sooner than the hover left it: modal, and closed once Escape closed it", async () => {
+    render(inLanguage(<Mark />));
+    const button = mark().element() as HTMLButtonElement;
+    const enter = () =>
+      button.dispatchEvent(
+        new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }),
+      );
+    const past = () => new Promise((done) => setTimeout(done, 400));
+    enter();
+    button.click();
+    await expect.poll(() => dialog()?.matches(":modal")).toBe(true);
+    await past();
+    expect(dialog()?.matches(":modal")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(dialog).toBeNull();
+    await past();
+    expect(dialog()).toBeNull();
+  });
 });

@@ -50,6 +50,8 @@ export const CAPTIONLESS = {
   // is on; and the delete key of the grown-ups' PIN it asks.
   "grown-up": { icon: "grown-up", word: "grown.mode" },
   "pin-delete": { icon: "pin-delete", word: "grown.pin-delete" },
+  // In the head of the line marker's pop-over: the flag that opens the form of a report.
+  report: { icon: "report", word: "report.button" },
   // On Home's "Tasks from my paper", beside "Open camera": a photo or a scan of the device, and the
   // solving history, whose mark counts the pages kept.
   "from-file": { icon: "from-file", word: "home.file" },
@@ -76,6 +78,7 @@ export const INSTEAD = {
   "adults.close": "close",
   "legal.back": "back",
   "bell.remove-goal": "remove-notification",
+  "bell.remove-child-goal": "remove-notification",
 } as const satisfies Partial<Record<Key, Captionless>>;
 
 /** A caption of INSTEAD. */

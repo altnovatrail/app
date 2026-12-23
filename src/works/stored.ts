@@ -1,30 +1,49 @@
-// The works of a profile on the server (`WorkService` of the contract), with
-// no DOM: while the profile's storage of works is on, `PutWork` keeps each work as the device holds
-// it — the history of writing, the contexts of its submissions and the picture the canvas draws of
-// it — at each submission, when its attempt closes, and when the storage is switched on. A work
-// over 4 MiB goes nowhere, and one that did not go through stays on the device alone: only a
-// `PutWork` that went through marks how much of the work the server keeps, and the page This device
-// warns of the loss of every work no mark covers. The works go one after another, in the order they
-// were read, so that the last one read stands, and one the tab put already, the same history and
-// contexts, does not go again.
+// The works of a profile on the server (`WorkService` of the contract), with no DOM: where the
+// profile's consent names the works kept, `PutWork` keeps each work of a module's task as the device
+// holds it — the history of writing, the contexts of its submissions and the picture the canvas draws
+// of it — at each submission, when its attempt closes, and, for what the server lacks, as the profile
+// opens, the connection comes back or the consent is given. A work over 4 MiB goes nowhere, and one
+// that did not go through stays on the device, with why: only what the server is known to hold
+// marks how much of the work it keeps, and the page This device warns of the loss of every work no
+// mark covers. No request erases one work there: one the server lacks goes again.
+//
+// Two devices may hold one attempt. A `PutWork` names the work whose place it takes, and api refuses
+// it where another is there. The device then reads that one: where its own goes on from it, it goes
+// over it; where the server's goes on from its own, there is nothing to send; and where the two
+// parted, the server's stands and the device keeps its own. So no work takes the place of what it
+// does not hold, unless the learner chose a clean sheet. The works go one after another, each as the
+// device holds it once its turn comes.
 import type { Profile as Learner } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
-import type { StoredWorkSchema } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
+import type {
+  StoredWork,
+  StoredWorkSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import type { HistoryEvent } from "@altnovatrail/spec/canvas";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import type { Api } from "../api/client.ts";
-import { parseFailure, refusedWith } from "../api/failure.ts";
-import type { DeviceWork, Profile } from "../storage/profile.ts";
+import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
+import { covers, type DeviceWork, type Profile } from "../storage/profile.ts";
+import { goesOnFrom, instantOf, keptAt, timeOf, writtenOf } from "./kept.ts";
 
 /** The largest work the server keeps, as `StoredWork` counts it: 4 MiB. */
 export const MAX_WORK = 4_194_304;
 
 /**
- * What came of a work: kept; over 4 MiB, by app's count or api's; the storage is off; api has no
- * `WorkService`; or another refusal, or no answer. Only "kept" leaves a mark.
+ * What came of a work: the server keeps it, or one that goes on from it; over 4 MiB, by app's count
+ * or api's; the profile's consent does not name it, and it waits here; api has no `WorkService`; no
+ * answer; another refusal; or another device's work is there, from which it parted.
  */
-export type Put = "kept" | "too-large" | "storage-off" | "absent" | "failed";
+export type Put =
+  | "kept"
+  | "too-large"
+  | "not-in-consent"
+  | "absent"
+  | "offline"
+  | "refused"
+  | "other-work";
 
 /** The picture of a history: the PNG the canvas draws of the strokes it holds. */
 export type Draw = (history: readonly HistoryEvent[]) => Promise<Blob>;
@@ -52,56 +71,39 @@ export function storedWork(
     history.length + picture.length,
   );
   if (size > MAX_WORK) return undefined;
-  return { attemptId: work.attemptId, history, submissions, picture };
+  return {
+    attemptId: work.attemptId,
+    history,
+    submissions,
+    picture,
+    ...(work.statementWidth === undefined ? {} : { statementWidth: work.statementWidth }),
+  };
 }
 
 export interface SenderOptions {
   readonly api: Api;
   readonly profileId: string;
   readonly draw: Draw;
-  /** Whether the profile's storage of works is on, as the tab knows it now. */
-  readonly storageOn: () => boolean;
-  /** api said the storage is off: the profile read again, as after `SetWorkStorage`. */
+  /** Whether the server is to keep the profile's works, as the tab knows it now. */
+  readonly keeps: () => boolean;
+  /** api said the consent does not name them: the profile as it reads now. */
   readonly onProfile: (profile: Learner) => void;
 }
 
-/** The works of one profile, sent one after another in the order they were read. */
+/** The works of one profile, sent one after another. */
 export interface Sender {
-  /** The work as the device holds it now; none while the storage is off, or with nothing kept. */
-  readonly read: (profile: Profile, attemptId: string) => Promise<DeviceWork | undefined>;
-  /** Sends a work read, after those read before it; "kept" marks it on the profile. */
-  readonly send: (profile: Profile, work: DeviceWork) => Promise<Put>;
-  /** Reads the work of an attempt and sends it; none when there was nothing to send. */
+  /** Whether the server is to keep the profile's works now. */
+  readonly on: () => boolean;
+  /** Sends the work of an attempt; none where the server is to keep none, or with nothing written. */
   readonly put: (profile: Profile, attemptId: string) => Promise<Put | undefined>;
-  /** Every work the profile keeps but an empty one, each read in its turn: the storage switched on. */
-  readonly putAll: (profile: Profile) => Promise<void>;
-  /**
-   * The server's copies of the profile gone, the storage switched off: what the tab put before is
-   * no copy now, and a `PutWork` still going marks nothing when it comes back.
-   */
-  readonly forget: () => void;
+  /** The work of an attempt that ended: sent, and off the device once the server has it. */
+  readonly close: (profile: Profile, attemptId: string) => Promise<Put | undefined>;
+  /** Every work of the device the server lacks, and those of attempts that ended, sent. */
+  readonly resume: (profile: Profile) => Promise<void>;
 }
 
-/** The sends of the tab, one after another: a later work never overtakes an earlier one. */
+/** The sends of the tab, one after another. */
 let queue: Promise<unknown> = Promise.resolve();
-
-/** How many times the server's copies of each profile went, as the tab learnt of it. */
-const epochs = new Map<string, number>();
-
-/** The digest of the history and the contexts of each work the tab put, by profile and attempt. */
-const digests = new Map<string, string>();
-
-/** The server keeps no copy of the profile's works that the tab put: as `Sender.forget`. */
-function forgetPuts(profileId: string): void {
-  epochs.set(profileId, (epochs.get(profileId) ?? 0) + 1);
-  for (const key of digests.keys()) if (key.startsWith(`${profileId} `)) digests.delete(key);
-}
-
-async function digestOf(work: DeviceWork): Promise<string> {
-  const bytes = json([work.history, work.submissions]);
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 function inTurn<T>(job: () => Promise<T>): Promise<T> {
   const done = queue.then(job);
@@ -109,78 +111,183 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
   return done;
 }
 
-export function createSender(options: SenderOptions): Sender {
-  const { api, profileId, draw } = options;
-  // api said the storage is off before the profile the tab holds says so: no other work goes
-  // until it does.
-  let off = false;
-  const storageOn = () => {
-    const on = options.storageOn();
-    if (!on) off = false;
-    return on && !off;
-  };
+/**
+ * How many times a work goes before its reading of the server's is given up: another device may put
+ * its own between the reading and the put.
+ */
+const ROUNDS = 4;
 
-  /** The profile again, from the account, and its marks gone: the server keeps no copy now. */
-  async function storageOff(profile: Profile): Promise<void> {
-    off = true;
-    forgetPuts(profileId);
-    await profile.clearStored().catch(() => {});
+export function createSender(options: SenderOptions): Sender {
+  const { api, profileId, draw, keeps } = options;
+  /** api keeps none by the consent it has: the profile again, from the account. The work waits here. */
+  async function notInConsent(profile: Profile, attemptId: string): Promise<void> {
+    await profile.markUnsent(attemptId, "refused").catch(() => {});
     const account = await api.account.getAccount({}).catch(() => undefined);
     const changed = account?.account?.profiles.find((one) => one.profileId === profileId);
     if (changed !== undefined) options.onProfile(changed);
   }
 
-  async function sendNow(profile: Profile, work: DeviceWork): Promise<Put> {
-    if (!storageOn()) return "storage-off";
-    const key = `${profileId} ${work.attemptId}`;
-    const digest = await digestOf(work);
-    if (digests.get(key) === digest) return "kept";
-    const epoch = epochs.get(profileId) ?? 0;
-    const picture = new Uint8Array(await (await draw(work.history)).arrayBuffer());
-    const stored = storedWork(work, picture);
-    if (stored === undefined) return "too-large";
-    try {
-      await api.work.putWork({ profileId, work: stored });
-    } catch (reason) {
-      const failure = parseFailure(reason);
-      if (refusedWith(failure, Cause.STORAGE_OFF)) {
-        await storageOff(profile);
-        return "storage-off";
-      }
-      if (refusedWith(failure, Cause.WORK_TOO_LARGE)) return "too-large";
-      // A message larger than api reads, refused before it is parsed, with no refusal.
-      if (failure.kind === "unknown" && failure.code === Code.ResourceExhausted) return "too-large";
-      return failure.kind === "stale" ? "absent" : "failed";
+  /** What a `PutWork` that did not go through came to, its reason kept with the work. */
+  async function refusal(profile: Profile, attemptId: string, failure: Failure): Promise<Put> {
+    if (refusedWith(failure, Cause.NOT_IN_CONSENT)) {
+      await notInConsent(profile, attemptId);
+      return "not-in-consent";
     }
-    if ((epochs.get(profileId) ?? 0) !== epoch) return "storage-off";
-    digests.set(key, digest);
-    const mark = { history: work.history.length, submissions: work.submissions.length };
-    await profile.markStored(work.attemptId, mark).catch(() => {});
-    return "kept";
+    // A message larger than api reads, refused before it is parsed, with no refusal.
+    const unread = failure.kind === "unknown" && failure.code === Code.ResourceExhausted;
+    const came =
+      unread || refusedWith(failure, Cause.WORK_TOO_LARGE)
+        ? "too-large"
+        : failure.kind === "offline"
+          ? "offline"
+          : "refused";
+    await profile.markUnsent(attemptId, came).catch(() => {});
+    return failure.kind === "stale" ? "absent" : came;
   }
 
-  const read = async (profile: Profile, attemptId: string) =>
-    storageOn() ? profile.work(attemptId) : undefined;
-  const send = (profile: Profile, work: DeviceWork) =>
-    inTurn(() => sendNow(profile, work)).catch((): Put => "failed");
-  return {
-    read,
-    send,
-    async put(profile, attemptId) {
-      const work = await read(profile, attemptId);
-      return work === undefined ? undefined : send(profile, work);
-    },
-    async putAll(profile) {
-      for (const attemptId of await profile.works().catch(() => [])) {
-        void inTurn(async () => {
-          const work = await read(profile, attemptId);
-          if (work === undefined) return;
-          // An attempt with neither strokes nor submissions is covered with no copy.
-          if (work.history.length > 0 || work.submissions.length > 0) await sendNow(profile, work);
-        }).catch(() => {});
+  /**
+   * The server keeps another work of the attempt than the one this device knew of: what is to be
+   * done with this device's, or none when it is to go again.
+   */
+  async function settle(profile: Profile, work: DeviceWork): Promise<Put | undefined> {
+    let kept: StoredWork | undefined;
+    try {
+      const request = { profileId, attemptId: work.attemptId, action: Action.LEARNING };
+      kept = (await api.work.getWork(request)).work;
+    } catch (reason) {
+      const failure = parseFailure(reason);
+      if (!refusedWith(failure, Cause.NOT_FOUND)) return refusal(profile, work.attemptId, failure);
+    }
+    const { attemptId } = work;
+    const ours = { history: work.history.length, submissions: work.submissions.length };
+    if (kept === undefined) {
+      // None there any more: this device's goes.
+      await profile.markNone(attemptId);
+      return undefined;
+    }
+    const at = instantOf(kept.storedAt);
+    const theirs = writtenOf(kept);
+    if (goesOnFrom(theirs, work)) {
+      const same =
+        theirs.history.length === ours.history && theirs.submissions.length === ours.submissions;
+      await profile.markStored(attemptId, {
+        ...ours,
+        ...(at === undefined ? {} : { at }),
+        ...(same ? {} : { behind: true }),
+      });
+      return "kept";
+    }
+    if (at !== undefined && goesOnFrom(work, theirs)) {
+      await profile.markStored(attemptId, {
+        history: theirs.history.length,
+        submissions: theirs.submissions.length,
+        at,
+      });
+      return undefined;
+    }
+    await profile.markParted(attemptId);
+    return "other-work";
+  }
+
+  /** Sends a work in its turn, over the one the server is known to keep and over no other. */
+  async function sendNow(profile: Profile, attemptId: string): Promise<Put | undefined> {
+    for (let round = 0; round < ROUNDS; round++) {
+      if (!keeps()) return "not-in-consent";
+      const [work, mark] = [await profile.work(attemptId), await profile.mark(attemptId)];
+      if (work === undefined || mark === undefined) return undefined;
+      const held = { history: work.history.length, submissions: work.submissions.length };
+      // Nothing written needs no copy.
+      if (held.history === 0 && held.submissions === 0) return undefined;
+      if (mark.unsent === "other-work") return mark.unsent;
+      const { stored } = mark;
+      const known = stored?.behind === true ? undefined : stored?.at;
+      if (stored?.at !== undefined && covers(stored, held)) return "kept";
+      const picture = new Uint8Array(await (await draw(work.history)).arrayBuffer());
+      const message = storedWork(work, picture);
+      if (message === undefined) {
+        await profile.markUnsent(attemptId, "too-large");
+        return "too-large";
       }
-      await inTurn(async () => {});
+      try {
+        const answer = await api.work.putWork({
+          profileId,
+          work: message,
+          replaces:
+            known === undefined
+              ? { case: "replacesNone", value: true }
+              : { case: "replacesStoredAt", value: timeOf(known) },
+        });
+        const at = instantOf(answer.work?.storedAt);
+        await profile
+          .markStored(attemptId, { ...held, ...(at === undefined ? {} : { at }) })
+          .catch(() => {});
+        return "kept";
+      } catch (reason) {
+        const failure = parseFailure(reason);
+        if (!refusedWith(failure, Cause.WORK_CHANGED)) return refusal(profile, attemptId, failure);
+      }
+      const settled = await settle(profile, work);
+      if (settled !== undefined) return settled;
+    }
+    await profile.markUnsent(attemptId, "refused");
+    return "refused";
+  }
+
+  /** The works the server keeps, when each was put, and this device's marks of no other. */
+  async function listed(profile: Profile): Promise<ReadonlyMap<string, string>> {
+    const kept = await keptAt(api, profileId, Action.LEARNING);
+    await profile.markListed(kept);
+    return kept;
+  }
+
+  /**
+   * Whether the server has the work of an attempt that ended, so that it may leave the device: sent
+   * now, or found there still, as another device may have put its own since.
+   */
+  async function closeNow(profile: Profile, attemptId: string): Promise<Put | undefined> {
+    const before = await profile.mark(attemptId);
+    let came = await sendNow(profile, attemptId);
+    if (came === "kept" && before?.stored?.at !== undefined) {
+      const mark = await profile.mark(attemptId);
+      if (mark?.stored?.at === before.stored.at) {
+        const at = (await listed(profile)).get(attemptId);
+        const work = await profile.work(attemptId);
+        // None there, its mark gone with the list: it goes again.
+        if (at === undefined) came = await sendNow(profile, attemptId);
+        else if (at !== before.stored.at && work !== undefined) {
+          came = (await settle(profile, work)) ?? (await sendNow(profile, attemptId));
+        }
+      }
+    }
+    if (came === undefined || came === "kept") await profile.workLeft(attemptId);
+    return came;
+  }
+
+  const close = (profile: Profile, attemptId: string) =>
+    inTurn(() => closeNow(profile, attemptId)).catch(() => undefined);
+  const put = async (profile: Profile, attemptId: string) =>
+    keeps() ? inTurn(() => sendNow(profile, attemptId)).catch((): Put => "refused") : undefined;
+  return {
+    on: keeps,
+    put,
+    close,
+    async resume(profile) {
+      if (!keeps() || (await profile.heldWorks().catch(() => [])).length === 0) return;
+      // What a mark says of a work the server lacks is dropped with the list.
+      const kept = await listed(profile).catch(() => undefined);
+      if (kept === undefined) return;
+      for (const work of await profile.heldWorks().catch(() => [])) {
+        const { attemptId, ended, stored, unsent } = work;
+        if (unsent === "too-large") continue;
+        if (unsent === "other-work") {
+          // The one it parted from is there still: nothing of this device takes its place.
+          if (kept.has(attemptId)) continue;
+          await profile.markNone(attemptId).catch(() => {});
+        } else if (!ended && stored?.at !== undefined && covers(stored, work)) continue;
+        const came = await (ended ? close : put)(profile, attemptId);
+        // The same answer waits for every other: they go once the consent names them.
+        if (came === "not-in-consent") return;
+      }
     },
-    forget: () => forgetPuts(profileId),
   };
 }

@@ -8,7 +8,7 @@ import { type PointerEvent, useRef } from "react";
 export const DRAG_PX = 6;
 
 /** The sheet's height at half, a share of the window's, as the style's 51dvh. */
-const HALF = 0.51;
+export const HALF = 0.51;
 
 /** The lowest a dragged sheet goes, a share of the window's height. */
 const LOWEST = 0.3;

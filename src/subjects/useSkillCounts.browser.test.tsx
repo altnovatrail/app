@@ -51,8 +51,10 @@ describe("the counts of the skills on the cards", () => {
     });
     await waitFor(() => expect(calls).toEqual(["p1"]));
     expect(result.current?.[0]?.skills).toBeUndefined();
+    await waitFor(() => expect(result.current?.[0]?.uncounted).toBe(true));
     down = false;
     rerender({ list: cards() });
+    await waitFor(() => expect(result.current?.[0]?.uncounted).toBeUndefined());
     await waitFor(() => expect(result.current?.[0]?.skills?.["ready-to-start"]).toBe(1));
     // The skill's cell, with how many tasks of its pool have had an attempt.
     expect(result.current?.[0]?.skillDots).toEqual([

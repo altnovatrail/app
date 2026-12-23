@@ -1,9 +1,8 @@
 // What a speaker button reads: the open texts of a module that the learner reads anyway, each
 // a phrase in the module's text language — what a hint gives; a lesson's explanation; and a
-// worked example's statement, lines and the parts of its demo that are open. Pictures are not read, nor their `alt`:
-// a screen reader reads that. No DOM.
+// worked example's statement and the parts of its demo that are open. Pictures are not read, nor
+// their `alt`: a screen reader reads that. No DOM.
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { BOX } from "./spoken.ts";
 
 /** A text spoken in a language of its own: the voice is the language's. */
 export interface Phrase {
@@ -17,15 +16,6 @@ function phrases(texts: readonly (string | undefined)[], language: string | unde
   return texts.flatMap((text) =>
     text === undefined || text.trim() === "" ? [] : [{ text, language }],
   );
-}
-
-/** A line of a worked example with its boxes, as one text: "7 × □ = 56". */
-export function lineText(line: readonly { readonly text?: string }[]): string {
-  return line
-    .map((part) => part.text ?? ` ${BOX} `)
-    .join(" ")
-    .replace(/\s+/gu, " ")
-    .trim();
 }
 
 /** The texts of a statement's paragraphs, its pictures left out. */
@@ -76,9 +66,8 @@ export function explanationPhrases(
 }
 
 /**
- * A worked example: its statement, its lines — a box the demo filled already with what it wrote,
- * else a box — and the parts of its demo the learner opened, from the first. A hidden demo is out of
- * sight, its boxes filled too: the lines are read with their boxes.
+ * A worked example: its statement and the parts of its demo the learner opened, from the first. A
+ * hidden demo is out of sight, and none of it is read.
  */
 export function examplePhrases(
   example: open.WorkedExample,
@@ -87,23 +76,6 @@ export function examplePhrases(
   language: string | undefined,
 ): Phrase[] {
   const shown = hidden ? [] : example.demo.slice(0, opened);
-  const filled = new Set(
-    shown.flatMap((part) =>
-      part.fill === undefined ? [] : [`${part.fill.line} ${part.fill.box}`],
-    ),
-  );
-  const lines = (example.lines ?? []).map((line, l) => {
-    let box = 0;
-    return lineText(
-      line.line.map((part) => {
-        if (part.text !== undefined) return part;
-        box += 1;
-        return filled.has(`${l + 1} ${box}`) && part.value !== undefined
-          ? { text: part.value }
-          : {};
-      }),
-    );
-  });
   const demo = shown.map((part) => (part.picture === undefined ? part.text : undefined));
-  return phrases([...paragraphs(example.statement), ...lines, ...demo], language);
+  return phrases([...paragraphs(example.statement), ...demo], language);
 }

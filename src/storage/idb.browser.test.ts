@@ -1,6 +1,7 @@
 // The backend on the engine's own IndexedDB: what the store in memory stands in for in Node; and
 // the work kept as bytes, with a Blob that schema version 1 kept read after it, and a store of
 // version 4 that no code reads taken off by version 5.
+import type { SheetSubmission } from "@altnovatrail/spec/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "vitest/browser";
 import { type Connection, NewerSchemaError, type Schema, within } from "./backend.ts";
@@ -153,7 +154,19 @@ describe("the backend on IndexedDB", () => {
 });
 
 describe("the work in a profile's database on IndexedDB", () => {
-  const CONTEXT = { boxes: [{ item: 1, slot: 1, ids: [1] }], digest: "0123456789abcdef" };
+  const CONTEXT: SheetSubmission = {
+    crop: {
+      drawn: 24,
+      width: 40,
+      height: 40,
+      margins: [8, 8],
+      sheetBox: [0, 0, 40, 40],
+      frames: [],
+      exact: { box: { minX: 0, minY: 0, maxX: 240, maxY: 240 }, median: 240 },
+    },
+    groups: [],
+    digest: "0123456789abcdef",
+  };
 
   /** The record of a submission as IndexedDB itself gives it back. */
   async function record(database: string): Promise<unknown> {

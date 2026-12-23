@@ -40,9 +40,8 @@ import { Screen } from "../app/Screen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { OpeningWindow, type WaitWords } from "../app/TaskOpening.tsx";
 import { Tick } from "../app/Tick.tsx";
-import { NAMES } from "../i18n/LanguageButtons.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { LANGUAGES, type Language } from "../i18n/language.ts";
+import { LANGUAGES, type Language, NAMES } from "../i18n/language.ts";
 import { PARENT_TEXT, readLegal } from "../legal/texts.ts";
 import { Avatar } from "./Avatar.tsx";
 import { AvatarChoice } from "./AvatarChoice.tsx";
@@ -50,7 +49,6 @@ import {
   type ChildDraft,
   makeChild,
   markOffered,
-  PIN_LENGTH,
   setPin,
   takeBack,
   waitsForOwn,
@@ -60,6 +58,7 @@ import { Gist } from "./Gist.tsx";
 import { keyOfPad, PinPad } from "./PinPad.tsx";
 import { Stars } from "./Stars.tsx";
 import { pseudonymOf } from "./session.ts";
+import { type PinStepsOf, usePinSteps } from "./usePinSteps.ts";
 
 /** The steps: the PIN and the PIN again, the name, the age, the mark, and a teen's answer. */
 export type AddStep = "pin" | "pin-again" | "name" | "age" | "consent" | "teen";
@@ -368,56 +367,11 @@ export function PinSteps({
   onFirst,
   onDiffer,
   onSet,
-}: {
+}: PinStepsOf & {
   /** What the PIN opens, above the dots. */
   readonly line: string;
-  readonly again: boolean;
-  readonly onFirst: () => void;
-  readonly onDiffer: () => void;
-  /** The PIN to set: what failed, if anything did. */
-  readonly onSet: (pin: string) => Promise<Failure | undefined>;
 }) {
-  const { words } = useLanguage();
-  const [typed, setTyped] = useState("");
-  const [said, setSaid] = useState<string | undefined>(undefined);
-  const first = useRef("");
-  const entered = useRef("");
-  const busy = useRef(false);
-  const set = (next: string) => {
-    entered.current = next;
-    setTyped(next);
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a step's digits start afresh.
-  useEffect(() => set(""), [again]);
-  const full = async (pin: string) => {
-    if (!again) {
-      first.current = pin;
-      onFirst();
-      return;
-    }
-    if (pin !== first.current) {
-      first.current = "";
-      setSaid(words.text("pin.differ"));
-      onDiffer();
-      return;
-    }
-    busy.current = true;
-    const failure = await onSet(pin);
-    busy.current = false;
-    first.current = "";
-    set("");
-    if (failure !== undefined) setSaid(failureText(failure, words));
-  };
-  const digit = (value: string) => {
-    if (busy.current || entered.current.length >= PIN_LENGTH) return;
-    const next = entered.current + value;
-    set(next);
-    setSaid(undefined);
-    if (next.length === PIN_LENGTH) void full(next);
-  };
-  const back = () => {
-    if (!busy.current) set(entered.current.slice(0, -1));
-  };
+  const { typed, said, digit, back } = usePinSteps({ again, onFirst, onDiffer, onSet });
   const keys = useRef({ digit, back });
   keys.current = { digit, back };
   useEffect(() => {

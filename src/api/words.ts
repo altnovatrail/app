@@ -47,7 +47,9 @@ export const CAUSE_KEYS = {
   [Cause.TEXT_NOT_CURRENT]: "api.text-not-current",
   [Cause.LEARNER_DECIDES]: "api.learner-decides",
   [Cause.DEACTIVATED]: "api.deactivated",
-  // The checks of an own key beyond the account's: with when the next one opens, below.
+  [Cause.NOT_IN_CONSENT]: "api.not-in-consent",
+  // The checks of an own key beyond the account's, the calls its provider refused among them: with
+  // when the next one opens, below.
   [Cause.KEY_CHECKS_EXHAUSTED]: "api.key-checks",
 } as const;
 
@@ -80,7 +82,7 @@ const QUOTA_PHRASES = {
   later: "api.quota",
 } as const satisfies DayPhrases;
 
-/** The checks of an own key exhausted, and when the next one opens. */
+/** The checks of an own key exhausted, and when the next one opens, or the next call on the key. */
 const KEY_CHECK_PHRASES = {
   today: "api.key-checks-today",
   tomorrow: "api.key-checks-tomorrow",
@@ -148,6 +150,9 @@ function limitText(outcome: ReadOutcome, words: Words, now: Date): string {
 /** The words of an outcome of AI, as of `now`. */
 export function outcomeText(outcome: ReadOutcome, words: Words, now: Date = new Date()): string {
   if (outcome.cause === Cause.LIMIT_REACHED) return limitText(outcome, words, now);
+  if (outcome.cause === Cause.KEY_CHECKS_EXHAUSTED && outcome.nextKeyCheck !== undefined) {
+    return dayText(KEY_CHECK_PHRASES, outcome.nextKeyCheck, words, now);
+  }
   return causeText(outcome.cause, outcome.nextFamilyDay, words, now);
 }
 

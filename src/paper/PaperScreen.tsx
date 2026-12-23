@@ -20,6 +20,7 @@
 // tab is open, and a closed task is begun anew on it as a page's is.
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useClosed } from "../account/Closed.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { PAPER_TIMEOUT_MS } from "../api/interceptors.ts";
@@ -27,7 +28,7 @@ import { idempotencyKey } from "../api/keys.ts";
 import { closesAI, outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { IconButton } from "../app/IconButton.tsx";
-import { HOME, navigate, useRoute } from "../app/router.ts";
+import { HOME, navigate, redirect, useRoute } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
@@ -38,13 +39,13 @@ import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePanelFocus } from "../solving/TutorPanel.tsx";
 import { Camera } from "./Camera.tsx";
 import { cropsOf, type Photo, photoOfFile, turnedPhoto } from "./capture.ts";
-import { moduleOfRoute, modulePageOf } from "./module.ts";
+import { moduleOfRoute, modulePageOf, moduleTaskOfRoute } from "./module.ts";
 import { PageTutor } from "./PageTutor.tsx";
 import { type BegunTask, type Finding, type PaperPage, usePaper } from "./PaperContext.tsx";
 import { type PageSay, Pick } from "./Pick.tsx";
 import { asked, foundTasks, framesOf, type PageTask, picked, unturned } from "./page.ts";
 import { Solve } from "./Solve.tsx";
-import { notBegun } from "./solve.ts";
+import { notBegun, replacedBy } from "./solve.ts";
 
 /** The refusals that shut AI to the learner beyond the call, as the outcomes of `closesAI`. */
 const SHUTTING: ReadonlySet<Cause> = new Set([
@@ -53,6 +54,7 @@ const SHUTTING: ReadonlySet<Cause> = new Set([
   Cause.NOT_ADMITTED,
   Cause.LIMIT_REACHED,
   Cause.KEY_REFUSED,
+  Cause.KEY_CHECKS_EXHAUSTED,
 ]);
 
 function shuts(failure: Failure | undefined): boolean {
@@ -102,7 +104,15 @@ export function PaperScreen({
   // The module the route names, begun as a page of its own unless the page held is its; what
   // beginning it came to when it failed, and each try again, each a page and a key of its own,
   // kept for the try, so that a second run of the effect repeats it.
-  const moduleId = moduleOfRoute(useRoute());
+  const route = useRoute();
+  const moduleId = moduleOfRoute(route);
+  // The camera of a page of the learner's own is closed until the consent names it: its address
+  // leads home, whose card says who opens it.
+  const noPhotos = useClosed("photos") !== undefined && moduleId === undefined;
+  const shut = noPhotos && paper !== undefined && paper.page === undefined;
+  useEffect(() => {
+    if (shut) redirect(HOME);
+  }, [shut]);
   const [moduleFailure, setModuleFailure] = useState<Failure | undefined>(undefined);
   const [moduleTry, setModuleTry] = useState(0);
   const moduleBegun = useRef<{
@@ -333,6 +343,7 @@ export function PaperScreen({
           profileId={profileId}
           adult={adult}
           tasks={module.tasks}
+          first={module.tasks[(moduleTaskOfRoute(route) ?? 1) - 1]?.id}
           begun={paper.begun}
           onKeep={paper.keep}
           onRenew={(task) => renew(module.pageId, task)}
@@ -359,6 +370,7 @@ export function PaperScreen({
       />
     );
   }
+  if (page === undefined && noPhotos) return null;
   if (page === undefined) {
     return (
       <Camera
@@ -385,7 +397,8 @@ export function PaperScreen({
       paper.begin(page.photo, []);
       return;
     }
-    const of = JSON.stringify([page.pageId, ...chosen.map((task) => task.frame)]);
+    const replaces = replacedBy(chosen, page.tasks, paper.begun);
+    const of = JSON.stringify([page.pageId, replaces, ...chosen.map((task) => task.frame)]);
     if (startKey.current?.of !== of) startKey.current = { of, key: idempotencyKey() };
     const key = startKey.current.key;
     setStarting(true);
@@ -405,9 +418,10 @@ export function PaperScreen({
         const answer = await api.paper.beginPaperAttempts({
           profileId,
           idempotencyKey: key,
-          // The same page after "Add": api closes none of its tasks begun before.
+          // The same page after "Add": of its tasks begun before api closes those named alone.
           pageId: page.pageId,
           tasks: chosen.length,
+          replaces,
           ...holder.routeFields(profileId),
         });
         const begun: BegunTask[] = chosen.flatMap((task, i) => {

@@ -3,7 +3,8 @@
 // with the courses that join modules of grades, and each module's manifest once. Connecting and disconnecting are a press away; api's answer is
 // the list of connected modules, the catalog stays, and the focus goes with the card to its new
 // place, its button found by `data-module` and `data-action`, or the button in what they mark.
-// The task skill of a module is set in place too, the cards keeping their counts.
+// The task skill of a module is set in place too, the cards keeping their counts; while api has not
+// answered, a task asked for waits for it, by `skillAsked`.
 import type { ConnectedModule } from "@altnovatrail/contracts/novatrail/api/v1/module_pb.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -150,21 +151,33 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // The task skill of a module, "" giving the choice back to the tutor: api's answer names each
   // module's, and the cards take them in place. A refusal is the caller's to say.
+  const asked = useRef(new Map<string, Promise<string | undefined>>()).current;
   const setTaskSkill = useCallback(
-    async (moduleId: string, skill: string) => {
-      const answer = await api.module.setTaskSkill({ profileId, moduleId, skill });
-      const skills = new Map(answer.modules.map((module) => [module.moduleId, module.taskSkill]));
-      setRead((held) =>
-        held.status === "done"
-          ? {
-              ...held,
-              connected: held.connected.map((card) => withSkill(card, skills.get(card.moduleId))),
-            }
-          : held,
-      );
+    (moduleId: string, skill: string): Promise<string | undefined> => {
+      const set = (async () => {
+        const answer = await api.module.setTaskSkill({ profileId, moduleId, skill });
+        const skills = new Map(answer.modules.map((module) => [module.moduleId, module.taskSkill]));
+        setRead((held) =>
+          held.status === "done"
+            ? {
+                ...held,
+                connected: held.connected.map((card) => withSkill(card, skills.get(card.moduleId))),
+              }
+            : held,
+        );
+        return skills.get(moduleId) || undefined;
+      })();
+      asked.set(moduleId, set);
+      const answered = () => {
+        if (asked.get(moduleId) === set) asked.delete(moduleId);
+      };
+      set.then(answered, answered);
+      return set;
     },
-    [api, profileId],
+    [api, profileId, asked],
   );
+  /** The task skill a module is being given, once api has answered; none while none is. */
+  const skillAsked = useCallback((moduleId: string) => asked.get(moduleId), [asked]);
 
   const done = read.status === "done";
   const own = useSequential(views, done ? read.connected : undefined);
@@ -185,6 +198,7 @@ export function useModules(profileId: string, withCatalog: boolean, withCourses 
     disconnect,
     retry,
     setTaskSkill,
+    skillAsked,
   };
 }
 

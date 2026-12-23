@@ -6,7 +6,8 @@
 // back too. Under it the module's header — its tile, title, tagline and line, Continue and "Connected" or
 // Connect, and the profile's progress; Continue shut, with why, as Home's Solve, while the learner's
 // own task skill has no tasks for the profile —, the facts, About the module with its techniques, the
-// example tasks on their squared sheets with no answer, the skills by tier, Information, and on a
+// example tasks on their squared sheets with no answer, the skills by tier, Information, whose
+// license leads to its text, and on a
 // connected module "Disconnect the module", the one place a module is disconnected. A block the
 // module has no data for is not drawn; while the module is read, the shapes of the page stand. The
 // module's own texts are in its text language, the rest in the screen's. The focus comes to
@@ -25,7 +26,7 @@ import { ModuleTile } from "./ModuleTile.tsx";
 import { type ModulePageView, pageOf, TECHNIQUES_SHOWN } from "./modulePage.ts";
 import type { ModuleCard } from "./modules.ts";
 import { PageFrame } from "./PageFrame.tsx";
-import { ownHasNoTasks } from "./SkillPick.tsx";
+import { ownNoTasks } from "./SkillPick.tsx";
 import type { PageRead } from "./useModulePage.ts";
 
 export interface ModulePageProps {
@@ -49,6 +50,8 @@ export interface ModulePageProps {
   readonly back?: string;
   readonly onBack: () => void;
   readonly onMap?: () => void;
+  /** Opens the text of the version's license; none, and Information names it alone. */
+  readonly onLicense?: () => void;
   readonly onContinue: () => void;
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
@@ -278,7 +281,7 @@ function PageBody({
   const shutId = useId();
   const { card, own, grade, pending = false } = props;
   // The learner's own skill, chosen before the deployment stopped giving its tasks: why, and no Continue.
-  const shut = own && ownHasNoTasks(card, card.sheet === true ? undefined : card.taskSkill);
+  const shut = own ? ownNoTasks(card, card.sheet === true ? undefined : card.taskSkill) : undefined;
   // Connect on the page gives way to Continue, which takes the focus Connect had.
   const go = useRef<HTMLButtonElement>(null);
   const was = useRef(own);
@@ -323,8 +326,8 @@ function PageBody({
                   ref={go}
                   type="button"
                   className="nt-mp-go"
-                  disabled={shut}
-                  {...(shut ? { "aria-describedby": shutId } : {})}
+                  disabled={shut !== undefined}
+                  {...(shut === undefined ? {} : { "aria-describedby": shutId })}
                   onClick={props.onContinue}
                 >
                   {words.text("module.continue")}
@@ -350,11 +353,11 @@ function PageBody({
             )}
             {view.progress === undefined ? null : <p className="nt-mp-progress">{view.progress}</p>}
           </div>
-          {shut ? (
+          {shut === undefined ? null : (
             <p id={shutId} className="nt-hint">
-              {words.text("home.dots-no-tasks")}
+              {words.text(`home.dots-${shut}`)}
             </p>
-          ) : null}
+          )}
           {props.failure === undefined ? null : (
             <p role="alert" className="nt-error">
               {failureText(props.failure, words)}
@@ -387,7 +390,15 @@ function PageBody({
           {view.info.map((row) => (
             <div key={row.name}>
               <dt>{row.name}</dt>
-              <dd {...(row.lang === undefined ? {} : { lang: row.lang })}>{row.value}</dd>
+              <dd {...(row.lang === undefined ? {} : { lang: row.lang })}>
+                {row.license === true && props.onLicense !== undefined ? (
+                  <button type="button" className="nt-link nt-mp-license" onClick={props.onLicense}>
+                    {row.value}
+                  </button>
+                ) : (
+                  row.value
+                )}
+              </dd>
             </div>
           ))}
         </dl>

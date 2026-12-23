@@ -12,7 +12,7 @@ import {
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createApi } from "../api/client.ts";
 import { parseFailure } from "../api/failure.ts";
 import type { PackageChecks } from "../packages/checks.ts";
@@ -25,7 +25,7 @@ import { FIREBASE_HEARTBEAT, profileDatabase, SETTINGS } from "../storage/schema
 import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { fakeSignIn } from "../test/signin.ts";
-import { marksFollow, pseudonymOf, Session, type SessionState } from "./session.ts";
+import { pseudonymOf, READING_MS, Session, type SessionState } from "./session.ts";
 
 const PROJECT = { projectId: "example-project", apiKey: "synthetic-web-api-key" };
 
@@ -399,6 +399,15 @@ describe("the session", () => {
     expect(session.takeReading()).toBe(false);
     await session.load();
     expect(session.takeReading()).toBe(true);
+  });
+
+  it("gives away no answer older than a minute: a goal may have ended since", async () => {
+    const { session } = harness({});
+    session.start();
+    await settled(session, "choose");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + READING_MS);
+    onTestFinished(() => now.mockRestore());
+    expect(session.takeReading()).toBe(false);
   });
 
   it("signs out of the sign-in service alone, and the account's data wait for its next sign-in", async () => {
@@ -984,34 +993,5 @@ describe("pseudonymOf", () => {
     expect(thirty.length).toBe(60);
     expect(pseudonymOf(thirty)).toBe(thirty);
     expect(pseudonymOf("🦔".repeat(31))).toBeUndefined();
-  });
-});
-
-describe("marksFollow", () => {
-  it("takes the marks off a profile whose storage the account names off, and no other's", async () => {
-    const device = await deviceOf("account-1", "p1", "p2");
-    const digest = `sha256:${"1".repeat(64)}`;
-    const points = [{ x: 1, y: 1, t: 0, p: 0.5 }];
-    for (const profileId of ["p1", "p2"]) {
-      const kept = await addProfile(device, profileId);
-      await kept?.beginAttempt({ attemptId: "a1", digest });
-      await kept?.replaceHistory("a1", [
-        { kind: "write", t: 1, stroke: { id: 1, kind: "pen", points } },
-      ]);
-      await kept?.markStored("a1", { history: 1, submissions: 0 });
-    }
-    // Switched off on another device: p1's copies are gone; p2's storage is on.
-    await marksFollow(device, [
-      { ...owner("p1"), workStorage: false },
-      { ...owner("p2"), workStorage: true },
-      { ...owner("p3"), workStorage: false },
-    ] as never);
-    expect(
-      (await (await addProfile(device, "p1"))?.readAttempt("a1"))?.attempt.stored,
-    ).toBeUndefined();
-    expect((await (await addProfile(device, "p2"))?.readAttempt("a1"))?.attempt.stored).toEqual({
-      history: 1,
-      submissions: 0,
-    });
   });
 });

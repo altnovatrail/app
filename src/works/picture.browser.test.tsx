@@ -8,7 +8,7 @@ import "@altnovatrail/canvas";
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { afterEach, describe, expect, it } from "vitest";
-import { stroke, styledHistory } from "../test/ink.ts";
+import { LINER, stroke, styledHistory } from "../test/ink.ts";
 import { drawPicture } from "./picture.ts";
 import { storedWork } from "./stored.ts";
 
@@ -101,6 +101,26 @@ describe("the picture of a work", () => {
     const plain = await pixels(await drawPicture([stroke(1, 100, 0)]));
     expect(plain.some(([r]) => r < 128)).toBe(true);
     expect(plain.every(([r, g, b]) => r === g && g === b)).toBe(true);
+  });
+
+  it("draws the strokes on the task's paper and the tutor's, as the sheet of a task of a module keeps them", async () => {
+    const written = stroke(1, 100, 0);
+    if (written.kind !== "write") throw new Error("not a writing");
+    const onPaper = await pixels(await drawPicture([{ ...written, on: "tracing" }]));
+    expect(onPaper.some(([r]) => r < 128)).toBe(true);
+    // In black, as the learner's: a colour among the strokes makes the picture smaller.
+    const own = stroke(2, 160, 5000, { ...LINER, color: "#000000" });
+    if (own.kind !== "write") throw new Error("not a writing");
+    const points = own.stroke.points.map((point) => ({ ...point, t: 9000, p: 0 }));
+    const act = { ...own.stroke, kind: "tutor", points };
+    const picture = await drawPicture([
+      written,
+      { kind: "tutor", t: 9000, strokes: [act], ids: [] },
+    ]);
+    const dark = (all: [number, number, number][]) => all.filter(([r]) => r < 128).length;
+    expect(dark(await pixels(picture))).toBeGreaterThan(
+      dark(await pixels(await drawPicture([written]))),
+    );
   });
 
   it("is a white surface, a PNG still, of a work with no stroke", async () => {

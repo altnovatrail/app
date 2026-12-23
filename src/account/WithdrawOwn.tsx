@@ -1,9 +1,8 @@
 // A learner's withdrawal of their own consent, as the mockup's `teen-consent-withdraw`: from the
-// profile's menu of a learner who agreed themselves, with no PIN — the question, whose line says
-// plainly that everything of the profile goes, since this build makes no export to offer first;
-// Withdraw sends `WithdrawOwnConsent` under the cover in the question, and once api has deleted the
-// profile it leaves the account and the device. What failed the question says, Withdraw there to
-// press again, and the session hears of it.
+// no of a learner asked for their consent, with no PIN — the question, whose line says plainly that
+// everything of the profile goes and that an adult of the account can save a copy first —; Withdraw sends `WithdrawOwnConsent` under the cover in
+// the question, and once api has deleted the profile it leaves the account and the device. What
+// failed the question says, Withdraw there to press again, and the session hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { useEffect, useRef, useState } from "react";
 import { AskDialog } from "../adults/AskDialog.tsx";

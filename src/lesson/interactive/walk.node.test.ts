@@ -466,7 +466,7 @@ describe("a step judged on the device", () => {
   });
 
   it("tells a scene that offers 'Not sure yet' as an option of its own", () => {
-    expect(offersUnsure(interactive(0).scenes.riddle?.scene)).toBe(true);
+    expect(offersUnsure(interactive(0).scenes.riddle?.scene)).toBe(false);
     expect(offersUnsure({ options: [{ id: "a" }, { id: "unsure", label: "?" }] })).toBe(true);
     // An option of balances is a thing's ID, never "Not sure yet".
     expect(offersUnsure({ options: ["same", "unsure"] })).toBe(false);
@@ -495,7 +495,6 @@ describe("a step judged on the device", () => {
   it("says a guess in the words of its option, and never by an ID the child does not see", () => {
     const segment = interactive(0);
     const riddle = segment.walkthrough.steps[0] as open.WalkthroughStep;
-    expect(pickWords(segment, riddle, "unsure")).toBe("Not sure yet");
     // A card, by its ID, the one name the scene gives it.
     expect(pickWords(segment, riddle, "C")).toBe("C");
     expect(pickWords(undefined, riddle, "C")).toBe("C");
@@ -505,6 +504,7 @@ describe("a step judged on the device", () => {
     });
     const options = (label: unknown) => laid({ options: [{ id: "x" }, { id: "a", label }] });
     expect(pickWords(options("Basket A"), riddle, "a")).toBe("Basket A");
+    expect(pickWords(laid({ options: [{ id: UNSURE, label: "?" }] }), riddle, UNSURE)).toBe("?");
     expect(pickWords(options(3), riddle, "a")).toBe("a");
     expect(pickWords(options("Basket A"), riddle, "b")).toBe("b");
     // A scene with no options, as a line of beads, or none at all.
@@ -784,7 +784,11 @@ describe("what the widget takes", () => {
     const segment = segmentOf(interactive(0));
     expect(Object.keys(segment.scenes)).toEqual(["riddle", "key", "fork"]);
     expect(segment.steps).toHaveLength(6);
-    expect(segment.steps[1]).toEqual({ scene: "key", moves: [] });
+    expect(segment.steps[1]).toEqual({
+      scene: "key",
+      moves: [],
+      hidden: ["col:horns", "col:no-hat"],
+    });
     const moving: open.Interactive = {
       ...interactive(0),
       walkthrough: {

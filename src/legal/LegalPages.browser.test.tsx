@@ -159,6 +159,36 @@ describe("the legal pages", () => {
     expect(screen.getByRole("button", { name: "Назад к списку" })).toBeTruthy();
   });
 
+  it.each([
+    ["child-notice", "Для тебя"],
+    ["teen-notice", "Для тебя"],
+    ["teen-consent", "Согласие подростка"],
+    ["storage-consent", "Согласие на хранение работ на сервере"],
+  ] as const)(
+    "show a learner's %s in Russian on a Russian screen, before the text in force",
+    async (id, name) => {
+      renderPages(
+        legal(id),
+        () => [
+          {
+            ...POLICY,
+            id,
+            body: "# For you\n\nWe keep your work.\n",
+            translation: "# Для тебя\n\nМы храним твою работу.\n",
+          },
+        ],
+        "ru",
+      );
+      expect(screen.getByRole("heading", { level: 1, name })).toBeTruthy();
+      const translation = await screen.findByRole("region", { name: "Перевод, только для чтения" });
+      expect(within(translation).getByText("Мы храним твою работу.")).toBeVisible();
+      const original = screen.getByRole("region", { name: "Текст в силе, на английском" });
+      expect(
+        translation.compareDocumentPosition(original) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
   it("stand with the shapes of a text while it is read, under its heading, busy", async () => {
     const { given, give } = held();
     renderPages(legal("privacy-policy"), async () => {
@@ -226,7 +256,6 @@ describe("the legal pages", () => {
     ).toBeTruthy();
     expect(await screen.findByText("Версия 3, применяется с 27 ноября 2026 г.")).toBeTruthy();
     expect(screen.getByText("До этого дня в силе версия 2")).toBeTruthy();
-    expect(screen.getByText(/можно отозвать согласие, данное в приложении/)).toBeTruthy();
     expect(screen.getByText("We keep little, and tell more.")).toHaveAttribute("lang", "en");
     const original = screen.getByRole("region", { name: "Текст в силе, на английском" });
     expect(
@@ -370,12 +399,13 @@ describe("the legal pages", () => {
       "If something is hard to use",
     ]);
     const places = screen.getAllByRole("region");
-    expect(places.map((place) => place.getAttribute("aria-labelledby"))).toHaveLength(5);
+    expect(places.map((place) => place.getAttribute("aria-labelledby"))).toHaveLength(6);
     expect(
       places.map((place) => within(place).getByRole("heading", { level: 3 }).textContent),
     ).toEqual([
       "Answering in handwriting",
       "Moving the sheet",
+      "The size of a task's options",
       "Sending an answer with Check",
       "Framing a task on a photo by hand",
       "Solving a task from paper",
@@ -386,11 +416,13 @@ describe("the legal pages", () => {
     expect(criteria[0]).toContain("2.5.7");
     // 2.5.7 twice: the canvas moves the sheet by dragging alone.
     expect(criteria[1]).toBe("2.5.7 Dragging Movements, level AA");
-    expect(criteria[2]).toContain("3.3.4");
+    expect(criteria[2]).toContain("2.5.5");
+    expect(criteria[2]).toContain("2.5.8");
+    expect(criteria[3]).toContain("3.3.4");
     // A frame drawn by hand: two taps meet 2.5.1 and 2.5.7, the keyboard none.
-    expect(criteria[3]).toBe("2.1.1 Keyboard, level A");
-    // A task from paper is solved in handwriting alone, with no options to choose among.
     expect(criteria[4]).toBe("2.1.1 Keyboard, level A");
+    // A task from paper is solved in handwriting alone, with no options to choose among.
+    expect(criteria[5]).toBe("2.1.1 Keyboard, level A");
     // The app always gives the canvas its language, so it meets 3.1.2 and no place declares it.
     expect(document.body.textContent).not.toContain("3.1.2");
     for (const place of places) {
@@ -418,21 +450,24 @@ describe("the legal pages", () => {
     expect(document.querySelectorAll("a")).toHaveLength(0);
   });
 
-  it("go to their list from a page this build does not know, a notice to a learner among them", async () => {
-    window.location.hash = "#/legal/teen-notice";
-    const { show } = renderPages(legal("teen-notice"));
+  it("go to their list from a page this build does not know, and hold a page of a learner's own text, which the list does not name", async () => {
+    window.location.hash = "#/legal/no-such-page";
+    const { show } = renderPages(legal("no-such-page"));
     await vi.waitFor(() => expect(window.location.hash).toBe("#/legal"));
     show(legal());
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacy and legal information" }),
     ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "For a teen" })).toBeNull();
+    show(legal("teen-notice"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("For you");
   });
 });
 
 describe("the day a version came into force", () => {
   it("is written as the language writes a date, and as it came when it is not a day", () => {
     expect(dayText("en", "2026-11-10")).toBe("November 10, 2026");
-    expect(dayText("ru", "2026-11-10")).toBe("10 ноября 2026 г.");
+    expect(dayText("ru", "2026-11-10")).toBe("10 ноября 2026\u00a0г.");
     expect(dayText("en", "")).toBe("");
     expect(dayText("en", "2026-13-40")).toBe("2026-13-40");
     // A day the calendar does not have, which the engine would roll over to March 2.

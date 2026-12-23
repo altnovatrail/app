@@ -100,6 +100,16 @@ export interface PopOverProps {
   /** Told when it closes, by whatever closed it. */
   readonly onClosed?: () => void;
   /**
+   * Stands before it: a press opens nothing itself and gives the opening to this, which calls it
+   * once it may — the grown-ups' PIN entered.
+   */
+  readonly gate?: ((open: () => void) => void) | undefined;
+  /**
+   * Opens it, modal, with no press of its button, each time this becomes another value but none: the
+   * profile's menu asked for the grown-ups' PIN by a screen.
+   */
+  readonly asked?: unknown;
+  /**
    * It opens on the hover of a mouse or a stylus too, not modal: a mark's explanation. "wide" opens
    * it so only from 600 CSS px, where it hangs: below, it is a sheet, which a tap alone opens.
    */
@@ -132,6 +142,8 @@ export function PopOver({
   popClassName,
   holds = false,
   onClosed,
+  gate,
+  asked,
   hover = false,
   takes,
   buttonData,
@@ -184,6 +196,12 @@ export function PopOver({
     setOpen(false);
     closed.current?.();
   }, []);
+
+  useLayoutEffect(() => {
+    if (asked === undefined) return;
+    setHovered(false);
+    setOpen(true);
+  }, [asked]);
 
   // Opened on hover, in the top layer and not modal: nothing else of the page changes.
   useLayoutEffect(() => {
@@ -287,9 +305,17 @@ export function PopOver({
     onKeyDown: () => setTapped(false),
     onClick: (event: { readonly detail: number }) => {
       setTapped(event.detail > 0);
+      // A click before the hover opened it leaves the hover nothing to open: its timer would turn the
+      // modal back into a hover's, or open again what a key has closed since.
+      pointer.stay?.();
       // A click on a pop-over opened on hover keeps it, modal now.
       if (open && hovered) setHovered(false);
-      else {
+      else if (gate !== undefined && !open) {
+        gate(() => {
+          setHovered(false);
+          setOpen(true);
+        });
+      } else {
         setHovered(false);
         setOpen((was) => !was);
       }

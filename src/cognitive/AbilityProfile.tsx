@@ -20,6 +20,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
 import { moduleMapRoute } from "../skills/SkillMapScreen.tsx";
 import { Cell } from "../subjects/SkillCells.tsx";
+import { isNoTasks } from "../subjects/states.ts";
 import {
   type Ability,
   barOf,
@@ -536,8 +537,10 @@ export function SkillsList({
                 </span>
                 <span className="nt-cog-skr-w">
                   <span className="nt-cog-skr-n">{skill.title}</span>
-                  {skill.status === "no-tasks" ? (
-                    <span className="nt-cog-legend-sub">{words.text("home.dots-no-tasks")}</span>
+                  {isNoTasks(skill.status) ? (
+                    <span className="nt-cog-legend-sub">
+                      {words.text(`home.dots-${skill.status}`)}
+                    </span>
                   ) : null}
                 </span>
                 <span className="nt-cog-skr-st">{words.text(`skill-state.${skill.status}`)}</span>

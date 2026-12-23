@@ -1,6 +1,6 @@
 // "Report a problem" beside a reply of the tutor: a button, and in its place a
 // form — one of the six kinds of a problem, a text of up to 1000 characters with the plea to write
-// no name in it, the words that go with it and what to do when someone is in danger now. "Send" is
+// no name in it and the words that go with it. "Send" is
 // `ReportProblem` with one idempotency key for the report, the same with every repeat of it, so
 // that a reply lost on the way brings no second report; another kind or another text is another
 // report, with a key of its own. The answer says by when the operator reviews it, by `review_by`.
@@ -10,14 +10,17 @@
 // comes back as it was once it opens again. Send is taken at once, as every press that waits for
 // api: the clear cover of a task's opening inside the pop-over, and after 0.3 s "Sending the
 // report…". The portrait's letter has the same form behind its own link, "something is wrong
-// here", with no attempt and whose action it is, and says it is sent in its own place.
+// here", with no attempt and whose action it is, and says it is sent in its own place. In a profile
+// of a learner under 18 a grown-up reports: the button bears a lock and the grown-ups' PIN stands
+// before the form, at each opening of it.
 import type { Action, ProblemKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
 import { failureText } from "../api/words.ts";
+import { Icon } from "../app/Icon.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { useRoute } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
@@ -38,7 +41,16 @@ export interface ReportProblemProps {
   /** The words stand in lines of their own, as paragraphs: the letter's. */
   readonly lines?: boolean;
   /** The button's own words and class, in place of "Report a problem": the letter's link. */
-  readonly opener?: { readonly caption: string; readonly className: string } | undefined;
+  readonly opener?: { readonly caption: ReactNode; readonly className: string } | undefined;
+  /** The button is the flag of the closed list, its icon alone: in the head of the line marker's pop-over. */
+  readonly flag?: boolean;
+  /**
+   * The grown-ups' PIN before the form, in a profile of a learner under 18: `onRight` opens the
+   * form, `onCancel` leaves it shut. None, and the button opens the form.
+   */
+  readonly pin?:
+    | ((ask: { readonly onRight: () => void; readonly onCancel: () => void }) => ReactNode)
+    | undefined;
   /** Told once the report is sent, where the screen says so in its own place, not this. */
   readonly onSent?: (() => void) | undefined;
 }
@@ -54,6 +66,8 @@ export function ReportProblem({
   language: of,
   lines = false,
   opener,
+  flag = false,
+  pin,
   onSent,
 }: ReportProblemProps) {
   const api = useApi();
@@ -68,6 +82,8 @@ export function ReportProblem({
   const [invalid, setInvalid] = useState<ReturnType<typeof unsendable>>(undefined);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  // The form's opening, while the PIN before it is asked.
+  const [asked, setAsked] = useState<(() => void) | undefined>(undefined);
   // The key of the report as the form holds it: the same with every repeat, new with an edit.
   const key = useRef<string | undefined>(undefined);
   // The focus goes into the pop-over as it opens and back to its button as it closes, and to the
@@ -138,11 +154,25 @@ export function ReportProblem({
     );
   }
   const errorId = `${id}-error`;
-  return (
+  const shown = (
     <PopOver
       label={words.text("report.button")}
-      {...(opener === undefined ? {} : { caption: opener.caption })}
-      className={opener?.className ?? "nt-report-open"}
+      {...(opener !== undefined
+        ? { caption: opener.caption }
+        : pin === undefined || flag
+          ? {}
+          : {
+              buttonLabel: words.text("report.button-pin"),
+              caption: (
+                <>
+                  <Icon value="pin-lock" />
+                  {words.text("report.button")}
+                </>
+              ),
+            })}
+      {...(flag ? { icon: "report" as const } : {})}
+      {...(pin === undefined ? {} : { gate: (open: () => void) => setAsked(() => open) })}
+      className={opener?.className ?? (flag ? "nt-report-flag" : "nt-report-open")}
       popClassName="nt-pop-report"
       holds={pending}
       onClosed={() => {
@@ -211,7 +241,6 @@ export function ReportProblem({
               {words.text("report.text-hint")}
             </p>
           </div>
-          <p className="nt-hint">{words.text("report.danger")}</p>
           {invalid === undefined ? null : (
             <p id={errorId} role="alert" className="nt-error">
               {words.text(invalid)}
@@ -235,5 +264,20 @@ export function ReportProblem({
         </form>
       )}
     </PopOver>
+  );
+  if (pin === undefined) return shown;
+  return (
+    <>
+      {shown}
+      {asked === undefined
+        ? null
+        : pin({
+            onRight: () => {
+              setAsked(undefined);
+              asked();
+            },
+            onCancel: () => setAsked(undefined),
+          })}
+    </>
   );
 }

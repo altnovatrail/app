@@ -26,14 +26,12 @@ export function useSilentLine() {
   };
 }
 
-export function ReadAloud({
-  phrases,
-  language,
-}: {
-  readonly phrases: readonly Phrase[];
-  /** The language of the text, the module's text language: its voice says it. */
-  readonly language: string | undefined;
-}) {
+/**
+ * What a speaker button reads and how it stands: `press` reads the text or, while it reads, stops it;
+ * `why` it cannot be said, and the line that says so, under `id` — none while it is only not known yet:
+ * the device's record still read, the module's language not come, whose line would only flash.
+ */
+export function useReadAloud(phrases: readonly Phrase[], language: string | undefined) {
   const voicing = useVoicing();
   const lineOf = useSilentLine();
   const id = useId();
@@ -47,11 +45,33 @@ export function ReadAloud({
     },
     [speech],
   );
-  if (phrases.length === 0) return null;
   const why = voicing.silent(language);
-  // Not known yet — the device's record still read, the module's language not come: not active,
-  // with no line, which would only flash.
-  const waits = why === "wait";
+  const press = () => {
+    if (why !== undefined) return;
+    if (speaking !== undefined && speaking === mine.current) {
+      speech.stop();
+      return;
+    }
+    mine.current = voicing.read(phrases);
+  };
+  return {
+    id,
+    why,
+    line: why === undefined || why === "wait" ? undefined : lineOf(why, language),
+    press,
+  };
+}
+
+export function ReadAloud({
+  phrases,
+  language,
+}: {
+  readonly phrases: readonly Phrase[];
+  /** The language of the text, the module's text language: its voice says it. */
+  readonly language: string | undefined;
+}) {
+  const { id, why, line, press } = useReadAloud(phrases, language);
+  if (phrases.length === 0) return null;
   return (
     <div className="nt-read-aloud">
       {/* Not disabled while it cannot read: a disabled button would drop the focus and its line. */}
@@ -59,19 +79,12 @@ export function ReadAloud({
         value="read-aloud"
         className="nt-icon-accent"
         aria-disabled={why !== undefined}
-        {...(why === undefined || waits ? {} : { "aria-describedby": id })}
-        onClick={() => {
-          if (why !== undefined) return;
-          if (speaking !== undefined && speaking === mine.current) {
-            speech.stop();
-            return;
-          }
-          mine.current = voicing.read(phrases);
-        }}
+        {...(line === undefined ? {} : { "aria-describedby": id })}
+        onClick={press}
       />
-      {why === undefined || waits ? null : (
+      {line === undefined ? null : (
         <span id={id} className="nt-hint">
-          {lineOf(why, language)}
+          {line}
         </span>
       )}
     </div>

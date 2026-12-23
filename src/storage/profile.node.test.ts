@@ -100,6 +100,18 @@ describe("the profile's database", () => {
     expect(await profile.mapModules()).toBeNull();
   });
 
+  it("keeps the version read last of each text written for the learner", async () => {
+    const { device, profile } = await setUp();
+    expect(await profile.noticeRead("child-notice")).toBeUndefined();
+    expect(await profile.readNotice("child-notice", 1)).toBe("saved");
+    expect(await profile.readNotice("child-notice", 2)).toBe("saved");
+    expect(await profile.noticeRead("child-notice")).toBe(2);
+    expect(await profile.noticeRead("teen-notice")).toBeUndefined();
+    const connection = await device.connect(profileDatabase("p1"), PROFILE_SCHEMA, false);
+    await connection?.write(["choices"], (tx) => tx.put("choices", "noticeRead:teen-notice", "1"));
+    expect(await profile.noticeRead("teen-notice")).toBeUndefined();
+  });
+
   it("keeps the goal's ends the bell has shown, dropping those older than api keeps", async () => {
     const { device, profile, state } = await setUp();
     const at = (days: number) => new Date(state.time - days * DAY).toISOString();
@@ -172,6 +184,18 @@ describe("the profile's database", () => {
       task: TASK,
       changedAt: state.time,
     });
+  });
+
+  it("keeps what the learner left on the attempt's widget, the last in place of the one before", async () => {
+    const { profile } = await setUp();
+    const first = { state: { chosen: ["A"] }, version: 1, seed: "42" };
+    const last = { state: { chosen: ["B"] }, version: 2, seed: "42" };
+    expect(await profile.keepWidget("a1", first)).toBe("saved");
+    expect(await profile.keepWidget("a1", last)).toBe("saved");
+    expect((await profile.readAttempt("a1"))?.attempt.widget).toEqual(last);
+    // An attempt over is not begun by it.
+    expect(await profile.keepWidget("a2", last)).toBe("unsaved");
+    expect(await profile.readAttempt("a2")).toBeUndefined();
   });
 
   it("keeps each stroke's style and a cut's pieces as the canvas gave them, beside a stroke with none", async () => {
@@ -592,6 +616,8 @@ describe("the pages from paper", () => {
     frame: frame(100 * n),
     drawn: false,
     crop: new Blob([`crop ${n}`], { type: "image/png" }),
+    // The page prints a rule above its second task alone.
+    ...(n === 2 ? { instruction: new Blob(["the rule"], { type: "image/png" }) } : {}),
     history: [],
     sent: [],
     over: false,
@@ -599,7 +625,12 @@ describe("the pages from paper", () => {
   const page = (pageId: string, takenAt: number, ids: readonly number[]) => ({
     pageId,
     takenAt,
-    frames: ids.map((n) => ({ id: `found-${n}`, frame: frame(100 * n), drawn: n === 3 })),
+    frames: ids.map((n) => ({
+      id: `found-${n}`,
+      frame: frame(100 * n),
+      ...(n === 2 ? { instruction: frame(90) } : {}),
+      drawn: n === 3,
+    })),
   });
 
   it("keeps a page with its photo and its tasks, and their work as it changes", async () => {
@@ -632,6 +663,12 @@ describe("the pages from paper", () => {
     expect(second?.sent).toEqual([{ context, historyLength: 1 }]);
     expect(await second?.crop.text()).toBe("crop 2");
     expect(second?.crop.type).toBe("image/png");
+    // The rule above it stays with it as its work changes, and as its attempt is begun anew.
+    expect(await second?.instruction?.text()).toBe("the rule");
+    expect(kept?.tasks[0]).not.toHaveProperty("instruction");
+    expect(await profile.renewPaperTask("pa2", "pa8")).toBe("saved");
+    const renewed = (await profile.page("g1"))?.tasks.find((each) => each.attemptId === "pa8");
+    expect(await renewed?.instruction?.text()).toBe("the rule");
     expect(await profile.page("none")).toBeUndefined();
   });
 
@@ -735,6 +772,19 @@ describe("the pages from paper", () => {
     await connection?.write(["pages", "photos", "paperTasks"], async (tx) => {
       await tx.put("pages", "bad", { pageId: "bad", takenAt: 2000, frames: "none" });
       await tx.put("pages", "g2", { pageId: "g2", takenAt: 3000, frames: [] });
+      // Frames no build writes go, and a rule's frame of no form leaves its task's.
+      const found = { id: "found-1", frame: frame(100), drawn: false };
+      await tx.put("pages", "g4", {
+        pageId: "g4",
+        takenAt: 500,
+        frames: [
+          { ...found, instruction: "none" },
+          { ...found, id: 1 },
+          { ...found, drawn: 1 },
+          null,
+        ],
+      });
+      await tx.put("photos", "g4", { bytes: new ArrayBuffer(2), width: 300, height: 400 });
       await tx.put("photos", "g2", { bytes: new ArrayBuffer(2), type: "image/jpeg", width: "300" });
       // A task of an earlier form, with no place among those Start began.
       await tx.put("paperTasks", "pb", { ...kept, attemptId: "pb" });
@@ -748,6 +798,10 @@ describe("the pages from paper", () => {
     expect(await profile.pages()).toEqual([
       { pageId: "g2", takenAt: 3000, tasks: 0 },
       { pageId: "g1", takenAt: 1000, tasks: 8 },
+      { pageId: "g4", takenAt: 500, tasks: 0 },
+    ]);
+    expect((await profile.page("g4"))?.page.frames).toEqual([
+      { id: "found-1", frame: frame(100), drawn: false },
     ]);
     expect(await profile.page("bad")).toBeUndefined();
     expect(await profile.page("g2")).toBeUndefined();

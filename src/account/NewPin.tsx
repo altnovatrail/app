@@ -1,4 +1,5 @@
-// A new grown-ups' PIN past a forgotten one, as the mockup's `who-pin-new`: on the sky of "Who is
+// A new grown-ups' PIN past a forgotten one, or the first one of an account that holds a child and
+// has none, as the mockup's `who-pin-new`: on the sky of "Who is
 // learning?", the dark card of adding a learner — its bar, "A new PIN" between Back and Close, the
 // lock —, four digits and the same four again, then `ResetPin` under the cover, which also opens
 // the input if wrong PINs had closed it. It comes right after a fresh sign-in, which `ResetPin`
@@ -19,6 +20,8 @@ import { resetPin } from "./children.ts";
 import { Stars } from "./Stars.tsx";
 
 export interface NewPinProps {
+  /** The account has no PIN yet: nothing of an old one is said. */
+  readonly first?: boolean;
   /** The new PIN is set. */
   readonly onSet: () => void;
   /** api found the sign-in too old for it: it is asked again. */
@@ -26,7 +29,7 @@ export interface NewPinProps {
   readonly onClose: () => void;
 }
 
-export function NewPin({ onSet, onSignInAgain, onClose }: NewPinProps) {
+export function NewPin({ first = false, onSet, onSignInAgain, onClose }: NewPinProps) {
   const api = useApi();
   const { words } = useLanguage();
   const [again, setAgain] = useState(false);
@@ -40,7 +43,7 @@ export function NewPin({ onSet, onSignInAgain, onClose }: NewPinProps) {
   }, []);
   return (
     <Screen
-      title={words.text(again ? "pin.again" : "pin.new")}
+      title={words.text(again ? "pin.again" : first ? "pin.set" : "pin.new")}
       layout="profiles"
       before={
         <>
@@ -71,7 +74,7 @@ export function NewPin({ onSet, onSignInAgain, onClose }: NewPinProps) {
       }
     >
       <PinSteps
-        line={words.text("pin.new-line")}
+        line={words.text(first ? "pin.set-line" : "pin.new-line")}
         again={again}
         onFirst={() => setAgain(true)}
         onDiffer={() => setAgain(false)}

@@ -17,9 +17,7 @@ import type { PackageChecks } from "../packages/checks.ts";
 import type { SignInResult, SignInService } from "../signin/service.ts";
 import type { Device } from "../storage/device.ts";
 import { accountSeen, eraseAccount, eraseDevice, profilesListed } from "../storage/erase.ts";
-import { openProfileDatabase } from "../storage/profile.ts";
 import { eraseDatabases, readRegistry, type SignIn, setSignIn } from "../storage/registry.ts";
-import { profileDatabase } from "../storage/schema.ts";
 import { ageShut } from "./children.ts";
 import { accountOff, profileOff } from "./deactivation.ts";
 import { withSettings } from "./settings.ts";
@@ -68,23 +66,6 @@ export function pseudonymOf(text: string): string | undefined {
   return length >= 1 && length <= 30 ? trimmed : undefined;
 }
 
-/**
- * The marks of the works on the server go from each profile whose storage of works is off, as
- * `GetAccount` names it: switched off on another device or in a closed tab, it erased the copies.
- * A database that does not open keeps its marks until the next start.
- */
-export async function marksFollow(device: Device, profiles: readonly Profile[]): Promise<void> {
-  const registry = await readRegistry(device);
-  for (const profile of profiles) {
-    if (profile.workStorage) continue;
-    const name = profileDatabase(profile.profileId);
-    const entry = registry?.databases.get(name);
-    if (entry === undefined || entry.erase) continue;
-    const kept = await openProfileDatabase(device, name).catch(() => undefined);
-    await kept?.clearStored().catch(() => {});
-  }
-}
-
 /** Whether a learner's profile opens on no learner's screen: shut till its age, or deactivated. */
 function shut(profile: Profile): boolean {
   return !profile.owner && (ageShut(profile) || profileOff(profile));
@@ -99,6 +80,12 @@ export interface SessionOptions {
   /** The checks of packages: they start once an account is there, and stop when it goes. */
   readonly checks?: PackageChecks;
 }
+
+/**
+ * How long the account read at the start stands for the one the first frame's bell would read: a
+ * tab left on the choice of the learner for longer reads it again, as a goal may have ended since.
+ */
+export const READING_MS = 60_000;
 
 export class Session {
   private readonly options: SessionOptions;
@@ -117,8 +104,8 @@ export class Session {
    * so through the making of its owner's profile, until a learner is chosen.
    */
   private fresh: string | undefined;
-  /** api named the account, and no screen of the learner's has taken that answer yet. */
-  private named = false;
+  /** When api named the account, until a screen of the learner's takes that answer. */
+  private named: number | undefined;
 
   constructor(options: SessionOptions) {
     this.options = options;
@@ -233,7 +220,6 @@ export class Session {
         account.accountId,
         account.profiles.map((profile) => profile.profileId),
       );
-      await marksFollow(device, account.profiles).catch(() => {});
     } catch {
       if (run === this.run) this.set({ step: "unreadable" });
       return;
@@ -244,7 +230,7 @@ export class Session {
       return;
     }
     const owner = account.profiles.find((profile) => profile.owner);
-    this.named = true;
+    this.named = Date.now();
     this.set(
       owner === undefined
         ? { step: "owner-profile", account }
@@ -508,6 +494,14 @@ export class Session {
   }
 
   /**
+   * The owner accepted the texts asked anew: the account as api gave it, the step and the learner
+   * chosen kept, since nothing of the learning changed.
+   */
+  textsAccepted(account: Account): void {
+    this.renewed(account);
+  }
+
+  /**
    * `GetAccount` again for another tab's change of the account, with no wait shown: an answer of
    * another account, or a failure, leaves the step as it stands.
    */
@@ -542,15 +536,15 @@ export class Session {
   }
 
   /**
-   * Whether the profiles are as api just named them to the session, no screen of the learner's
-   * having taken that answer: true once an answer, to the first that asks. The frame's bell, asking
-   * as it opens, then reads no account of its own — one `GetAccount` a start —, and a screen where
-   * api may end a goal takes the answer away from the frame that opens after it.
+   * Whether the profiles are as api just named them to the session, within `READING_MS`, no screen
+   * of the learner's having taken that answer: true once an answer, to the first that asks. The
+   * frame's bell, asking as it opens, then reads no account of its own — one `GetAccount` a start —,
+   * and a screen where api may end a goal takes the answer away from the frame that opens after it.
    */
   takeReading(): boolean {
     const named = this.named;
-    this.named = false;
-    return named;
+    this.named = undefined;
+    return named !== undefined && Date.now() - named < READING_MS;
   }
 
   /** Back to the choice of the learner: "Switch learner". */

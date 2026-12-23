@@ -5,8 +5,11 @@ import type { Tokens } from "../api/tokens.ts";
 
 /** What came of the sign-in window. */
 export type SignInResult =
-  /** Signed in. */
-  | { readonly kind: "done" }
+  /**
+   * Signed in. A fresh sign-in gives Google's own access token too, for the action it was asked
+   * for: the account's deletion takes the link with Google back by it. It is kept nowhere.
+   */
+  | { readonly kind: "done"; readonly accessToken?: string }
   /** The window was closed, or another took its place: nothing to say. */
   | { readonly kind: "closed" }
   /** The window of a fresh sign-in was signed in by another user than the one signed in here. */

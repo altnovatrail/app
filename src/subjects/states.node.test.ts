@@ -3,7 +3,10 @@
 // skills the choice of a module's task skill offers; a prerequisite with its tasks passed, or with
 // no tasks for the profile, opens the skill built on it, though the model has not mastered it, and
 // a skill with no tasks is offered shut, mastered or not, and suggested never.
-import { GetSkillMapResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
+import {
+  GetSkillMapResponseSchema,
+  NoTasksReason,
+} from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { skillStates } from "@altnovatrail/skill-map/states";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
@@ -21,6 +24,7 @@ import {
   skillCounts,
   tasksDoneOf,
   tileTasksOf,
+  whyNoTasks,
 } from "./states.ts";
 
 describe("the states of a module's skills", () => {
@@ -33,6 +37,7 @@ describe("the states of a module's skills", () => {
         ["d", "not-assessed"],
         ["e", "sleeping" as SkillStatus],
         ["f", "no-tasks"],
+        ["g", "needs-tutor"],
       ]),
     );
     expect(counts).toEqual({
@@ -41,10 +46,11 @@ describe("the states of a module's skills", () => {
       "in-progress": 0,
       "ready-to-start": 0,
       locked: 1,
+      "needs-tutor": 1,
       "no-tasks": 1,
       "not-assessed": 1,
     });
-    expect(judged(counts)).toBe(4);
+    expect(judged(counts)).toBe(5);
   });
 
   it("takes the state of each skill from skill-map's rule, on the graph and the answer", () => {
@@ -127,13 +133,21 @@ describe("the states of a module's skills", () => {
       packageDigest: "d",
       skills: [
         { skill: "count-objects", masteryBand: "b2", evidenceCount: 20, noTasks: true },
-        { skill: "posts-and-gaps", noTasks: true },
+        { skill: "posts-and-gaps", noTasks: true, noTasksReason: NoTasksReason.NONE_FITS },
         { skill: "taking-turns" },
       ],
     });
     const statuses = skillStates(graph, skillMap, new Date("2026-12-01T12:00:00Z"));
 
-    it("needs the tutor, and the skill built on it is ready to start", () => {
+    it("says why api named, and takes none named for the tutor's, as an older api meant it", () => {
+      expect(whyNoTasks(NoTasksReason.NEEDS_AI)).toBe("needs-tutor");
+      expect(whyNoTasks(NoTasksReason.UNSPECIFIED)).toBe("needs-tutor");
+      expect(whyNoTasks(NoTasksReason.NONE_FITS)).toBe("no-tasks");
+      // One this build does not know promises no tutor.
+      expect(whyNoTasks(9 as NoTasksReason)).toBe("no-tasks");
+    });
+
+    it("has no tasks, and the skill built on it is ready to start", () => {
       expect([...statuses]).toEqual([
         ["count-objects", "mastered"],
         ["posts-and-gaps", "no-tasks"],
@@ -159,12 +173,15 @@ describe("the states of a module's skills", () => {
           { skill: "posts-and-gaps", noTasks: true },
         ],
       });
-      expect([...noTasksOf(more, answer)]).toEqual(["posts-and-gaps"]);
+      expect([...noTasksOf(more, answer)]).toEqual([["posts-and-gaps", "needs-tutor"]]);
     });
 
     it("is offered shut, mastered or not, and never suggested", () => {
       const noTasks = noTasksOf(graph, skillMap);
-      expect([...noTasks]).toEqual(["count-objects", "posts-and-gaps"]);
+      expect([...noTasks]).toEqual([
+        ["count-objects", "needs-tutor"],
+        ["posts-and-gaps", "no-tasks"],
+      ]);
       const picks = picksOf(
         "m",
         graph,
@@ -178,13 +195,13 @@ describe("the states of a module's skills", () => {
           skill: "m/skill/count-objects",
           title: "Count objects",
           status: "mastered",
-          noTasks: true,
+          noTasks: "needs-tutor",
         },
         {
           skill: "m/skill/posts-and-gaps",
           title: "Posts and gaps",
           status: "no-tasks",
-          noTasks: true,
+          noTasks: "no-tasks",
         },
         { skill: "m/skill/taking-turns", title: "Taking turns", status: "ready-to-start" },
       ]);

@@ -221,10 +221,13 @@ export function choose(client: DebugClient | undefined, first: Pick | undefined)
   set((now) => ({ ...now, first: pick, refused: undefined }));
   const choice = create(DebugChoiceSchema, { first: choiceOf(pick) });
   const change = ++changes;
+  const of = gate.snapshot().account;
   sending = sending.then(async () => {
     try {
       const answer = await client.setDebugModels({ choice });
       confirmed = answer.choice;
+      // Of the account the change was made in: another one, signed in meanwhile, has its own.
+      if (gate.snapshot().account === of) gate.chose(confirmed?.first !== undefined);
       if (change === changes) set((now) => held(now, confirmed));
     } catch (reason) {
       const refused = reason instanceof Error ? reason.message : String(reason);

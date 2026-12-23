@@ -1,5 +1,5 @@
 // A module solved on the sheet: its route, `#/paper/module/<module>` by the module's ID, an ID of
-// content, and the page `BeginPaperAttempts` begins of it — a task for each open view the answer
+// content, and after it the place of the task to open at, and the page `BeginPaperAttempts` begins of it — a task for each open view the answer
 // gives, in its order, each a row of a page with no photo, its picture the statement's text drawn.
 import type { BeginPaperAttemptsResponse } from "@altnovatrail/contracts/novatrail/api/v1/paper_pb.js";
 import { PAPER, type Route } from "../app/hash.ts";
@@ -8,9 +8,19 @@ import type { BegunTask, ModulePage } from "./PaperContext.tsx";
 import type { PageTask } from "./page.ts";
 import { statementPicture, statementText } from "./statement.ts";
 
-/** The route of a module solved on the sheet, which `PaperScreen` begins and shows. */
-export function paperModuleRoute(moduleId: string): Route {
-  return { screen: PAPER.screen, parts: ["module", moduleId] };
+/**
+ * The route of a module solved on the sheet, which `PaperScreen` begins and shows, and the task it
+ * opens at by its place on the page, from 1; the first without one.
+ */
+export function paperModuleRoute(moduleId: string, task?: number): Route {
+  const at = task === undefined ? [] : [String(task)];
+  return { screen: PAPER.screen, parts: ["module", moduleId, ...at] };
+}
+
+/** The place, from 1, of the task a module's route opens at; none where it names none. */
+export function moduleTaskOfRoute(route: Route): number | undefined {
+  const at = moduleOfRoute(route) === undefined ? Number.NaN : Number(route.parts[2]);
+  return Number.isInteger(at) && at > 0 ? at : undefined;
 }
 
 /** The module a route of `#/paper` names, or none: the camera's and a page's route names none. */

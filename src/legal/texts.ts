@@ -51,8 +51,11 @@ export function versionsOf(legal: Legal, id: string): Versions {
   return { current: legal.texts.find((text) => text.id === id), next: nextOf(legal.next, id) };
 }
 
-/** The text `SetWorkStorage` names when it switches the storage of works on. */
-export const STORAGE_TEXT = "storage-consent";
+/**
+ * The text of the consent to keeping the works that was asked on its own before: nothing asks it any
+ * more, and its page stays for those who gave it.
+ */
+const STORAGE_TEXT = "storage-consent";
 
 /** The text of a parent's consent, which the owner's mark is given under. */
 export const PARENT_TEXT = "parent-consent";
@@ -61,32 +64,44 @@ export const PARENT_TEXT = "parent-consent";
 export const TEEN_TEXT = "teen-consent";
 
 /**
- * The texts whose next version the bell tells of: the account's two and the consent to the
- * storage of works, which every account has. A parent's consent is only an account's with a child.
+ * The texts that are legal pages of their own: the account's two, the consent to keeping the works
+ * asked before, a parent's consent, which the way of adding a learner opens whole, and a learner's
+ * own, which the step where they agree opens whole.
  */
-const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
+export const PAGE_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT, PARENT_TEXT, TEEN_TEXT] as const;
 
 /**
- * The texts that are legal pages of their own: those the bell tells of, a parent's consent, which
- * the way of adding a learner opens whole, and a learner's own, which the step where they agree
- * opens whole. The notices to a learner have none.
+ * The texts written for a learner, a child's and a teen's: a page each, which their own screens open,
+ * and not in the list of the legal pages, which is the grown-ups'.
  */
-export const PAGE_TEXTS = [...TOLD_TEXTS, PARENT_TEXT, TEEN_TEXT] as const;
+export const NOTICE_TEXTS = ["child-notice", "teen-notice"] as const;
 
-/** The ID of a text that is a legal page. */
-export type PageText = (typeof PAGE_TEXTS)[number];
+/** The ID of a text written for a learner. */
+export type NoticeText = (typeof NOTICE_TEXTS)[number];
+
+/** The ID of a text that has a page. */
+export type PageText = (typeof PAGE_TEXTS)[number] | NoticeText;
 
 /** A text that is a legal page, by its ID. */
 export type PageLegalText = LegalText & { readonly id: PageText };
 
-/** The next versions of the texts the bell tells of, in the order of TOLD_TEXTS. */
-export function pageNext(next: readonly LegalText[]): PageLegalText[] {
-  return TOLD_TEXTS.flatMap((id) => next.filter((text): text is PageLegalText => text.id === id));
+/**
+ * The next versions of the texts the bell tells of: those everyone hears of, in the order of
+ * ACCOUNT_TEXTS, and the consent the learner chosen gave, a parent's at the owner's profile or a
+ * learner's own at theirs.
+ */
+export function pageNext(
+  next: readonly LegalText[],
+  consent?: typeof PARENT_TEXT | typeof TEEN_TEXT,
+): PageLegalText[] {
+  return [...ACCOUNT_TEXTS, ...(consent === undefined ? [] : [consent])].flatMap((id) =>
+    next.filter((text): text is PageLegalText => text.id === id),
+  );
 }
 
 /** Whether a part of the hash names a text that is a legal page. */
 export function isPageText(id: string): id is PageText {
-  return (PAGE_TEXTS as readonly string[]).includes(id);
+  return ([...PAGE_TEXTS, ...NOTICE_TEXTS] as readonly string[]).includes(id);
 }
 
 /** The texts of the account among them, in the order of ACCOUNT_TEXTS: those in force alone. */

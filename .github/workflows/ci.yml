@@ -18,17 +18,17 @@ concurrency:
 jobs:
   secrets:
     name: Secrets
-    uses: altnovatrail/.github/.github/workflows/secrets.yml@45458f3ce26972fa48642bf8fc7fa1e2aaefcb8d # v0.1.38
+    uses: altnovatrail/.github/.github/workflows/secrets.yml@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
 
   # A pull request's commits are what it checks; a push to main has been checked as one.
   dco:
     name: DCO
     if: github.event_name == 'pull_request'
-    uses: altnovatrail/.github/.github/workflows/dco.yml@45458f3ce26972fa48642bf8fc7fa1e2aaefcb8d # v0.1.38
+    uses: altnovatrail/.github/.github/workflows/dco.yml@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
 
   documents:
     name: Documents
-    uses: altnovatrail/.github/.github/workflows/documents.yml@45458f3ce26972fa48642bf8fc7fa1e2aaefcb8d # v0.1.38
+    uses: altnovatrail/.github/.github/workflows/documents.yml@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
 
   # The app's TypeScript code, by its own ci- recipes, and the coverage of its tests, which the
   # shared workflow sends to Codecov. lint, vuln and licenses run in the stage
@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: altnovatrail/.github/.github/workflows/typescript.yml@45458f3ce26972fa48642bf8fc7fa1e2aaefcb8d # v0.1.38
+    uses: altnovatrail/.github/.github/workflows/typescript.yml@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
     with:
       engines: true
 
@@ -54,12 +54,18 @@ jobs:
   # run, kept a week, whatever its end.
   # A pull request alone runs it: a merge commit to main holds the tree its pull request
   # compared, and main's runners take about 40% longer, past the limit, holding the release back.
-  # Every state of the mockup in three engines runs on one runner, under the limit.
+  # A job a part, side by side: each engine's comparison of the screens, and the agreement of the
+  # engines over the mockup itself. The list of parts is the recipe's. A part's failure stops no
+  # other: each says what it found.
   mockup:
-    name: Mockup
+    name: Mockup / ${{ matrix.part }}
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [chromium, webkit, firefox, engines]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,24 +73,26 @@ jobs:
           persist-credentials: false
 
       - name: Toolchain image
-        uses: altnovatrail/.github/.github/actions/toolchain@45458f3ce26972fa48642bf8fc7fa1e2aaefcb8d # v0.1.38
+        uses: altnovatrail/.github/.github/actions/toolchain@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
         with:
           check: mockup
 
       # As typescript.yml runs ci-engines: the runner's user, HOME in /tmp, CI from the step's
       # environment, and --ipc=host for Chromium.
       - name: just mockup-compare
+        env:
+          PART: ${{ matrix.part }}
         run: |
           docker run --rm --init --ipc=host --user "$(id -u):$(id -g)" \
               --env HOME=/tmp --env CI \
               --volume "$PWD:/work" --workdir /work \
-              novatrail-toolchain just mockup-compare
+              novatrail-toolchain just mockup-compare spec "$PART"
 
       - name: Snapshots and reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mockup
+          name: mockup-${{ matrix.part }}
           path: mockup/out/
           retention-days: 7
           if-no-files-found: warn

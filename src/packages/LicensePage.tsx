@@ -2,16 +2,18 @@
 // version, as they are, each in `<pre lang="en">`, and the module by its manifest — its title in
 // its text language, its version and its license by name. The files come from api by the
 // digest of the package (files.ts), and nothing on the page leads out of app. The page shows at
-// `#/license/<digest>` at any step, as the legal pages do, by its address: a sheet of the mockup's
-// legal text that closes home.
+// `#/license/<digest>` at any step, as the legal pages do, opened from the license's name on the
+// module's page or by its address: a sheet of the mockup's legal text that closes back to that
+// page, or home.
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useRequest } from "../api/ApiContext.tsx";
 import { ReadFailure } from "../api/ReadFailure.tsx";
-import { HOME, MODULE_LICENSE, navigate, type Route, redirect } from "../app/router.ts";
+import { HOME, MODULE_LICENSE, type Route, redirect } from "../app/router.ts";
 import { SheetScreen } from "../app/SheetScreen.tsx";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { closeLicense, forgetOpener } from "../subjects/pageRoute.ts";
 import { isDigest } from "./files.ts";
 import { type LicenseRead, readLicense } from "./license.ts";
 import { usePackages } from "./PackagesContext.tsx";
@@ -91,7 +93,7 @@ function TextsLoading() {
 
 /**
  * The page itself, for the version of a digest, read each time it opens: through the HTTP cache,
- * which keeps the files, in a sheet that closes home.
+ * which keeps the files, in a sheet that closes to the module's page it was opened from, else home.
  */
 function ModuleLicense({ digest }: { readonly digest: string }) {
   const { words } = useLanguage();
@@ -114,6 +116,8 @@ function ModuleLicense({ digest }: { readonly digest: string }) {
       current = false;
     };
   }, [views, digest]);
+  // Gone by the browser's own back too: the module's page then stands last among those opened.
+  useEffect(() => forgetOpener, []);
   let shown: ReactNode = <TextsLoading />;
   if (license.status === "failed") {
     shown = <ReadFailure failure={license.failure} onRetry={license.retry} />;
@@ -121,7 +125,7 @@ function ModuleLicense({ digest }: { readonly digest: string }) {
     shown = <Texts read={license.value} manifest={manifest} />;
   }
   return (
-    <SheetScreen title={words.text("license.title")} onClose={() => navigate(HOME)}>
+    <SheetScreen title={words.text("license.title")} onClose={closeLicense}>
       <p>{words.text("license.intro")}</p>
       {shown}
     </SheetScreen>
@@ -129,7 +133,7 @@ function ModuleLicense({ digest }: { readonly digest: string }) {
 }
 
 /**
- * The license of a version at `#/license/<digest>`, in a sheet that closes home: a route that
+ * The license of a version at `#/license/<digest>`, in its sheet: a route that
  * names no digest goes home in place of itself.
  */
 export function LicensePages({ route }: { readonly route: Route }) {

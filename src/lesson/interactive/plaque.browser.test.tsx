@@ -199,6 +199,18 @@ describe("the widget's panel under a plaque in the middle, or at the window's fo
     expect(viewport.scrollTop).toBe(150 - 68);
   });
 
+  it("brings the foot of such a panel above the plaque where its own taps stand there", async () => {
+    await page.viewport(390, 664);
+    const { host } = scrollingSheet({ x: 88, y: 150, w: 290, h: 520 });
+    const plaque = plaqueOf(100);
+    placePlaque(plaque, host);
+    clearPanel(plaque, host, false, false, true);
+    expect(plaque.dataset.at).toBe("middle");
+    const panel = host.shadowRoot?.querySelector(".widget-panel")?.getBoundingClientRect();
+    expect(Math.round(panel?.bottom ?? 0)).toBe(plaque.offsetTop - 12);
+    expect(panel?.top).toBeLessThan(68);
+  });
+
   it("leaves a panel the sheet has scrolled wholly under the plaque, as the child did", async () => {
     await page.viewport(390, 844);
     const { host, viewport } = scrollingSheet({ x: 88, y: 760, w: 290, h: 324 });
@@ -351,6 +363,29 @@ describe("the rounds of the observer the panel's scroll answers", () => {
       false,
     );
     expect(heightChanged([sized(panel, 630, 520)], parts, seen)).toBe(false);
+  });
+});
+
+describe("a choice over the plaque's row", () => {
+  it("keeps its edge and its ring of focus inside what scrolls, and takes no more room for it", async () => {
+    await page.viewport(1024, 768);
+    const plaque = plaqueOf(0);
+    const alone = plaque.offsetHeight;
+    plaque.remove();
+    const held = plaqueOf(60);
+    const over = held.querySelector(".nt-plaque-over") as HTMLElement;
+    const choice = over.firstElementChild as HTMLElement;
+    const [out, box] = [over.getBoundingClientRect(), choice.getBoundingClientRect()];
+    // The plaque comes in scaled.
+    expect(out.bottom - box.bottom).toBeGreaterThan(3);
+    expect(box.left - out.left).toBeGreaterThan(3);
+    expect(over.scrollHeight).toBe(over.clientHeight);
+    // The choice, and the 10 between it and the row.
+    expect(held.offsetHeight).toBe(alone + 60 + 10);
+    const row = held.querySelector(".nt-plaque-row") as HTMLElement;
+    expect(Math.round(choice.getBoundingClientRect().left)).toBe(
+      Math.round(row.getBoundingClientRect().left),
+    );
   });
 });
 

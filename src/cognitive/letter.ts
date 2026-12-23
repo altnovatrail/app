@@ -22,7 +22,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Api } from "../api/client.ts";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { idempotencyKey } from "../api/keys.ts";
-import { outcomeOf, type ReadOutcome } from "../api/outcome.ts";
+import { keyClosed, outcomeOf, type ReadOutcome } from "../api/outcome.ts";
 import { type DayPhrases, dayText, failureText, outcomeText } from "../api/words.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Key, PlacesOf, Words } from "../i18n/words.ts";
@@ -160,9 +160,6 @@ const SHUTS: ReadonlySet<Cause> = new Set([
   Cause.AGE_NEEDED,
 ]);
 
-/** The failures of the own key, said with its words and not tried again: the adult acts beside the key. */
-const KEY_FAILURES: ReadonlySet<Cause> = new Set([Cause.LIMIT_REACHED, Cause.KEY_REFUSED]);
-
 /** What stands once a writing came to `written`. */
 export function afterWriting(was: LetterState, writing: Writing, written: Written): LetterState {
   const { failed: _, ...state } = was;
@@ -213,8 +210,9 @@ export function afterWriting(was: LetterState, writing: Writing, written: Writte
     failed: {
       occasion: writing.occasion,
       outcome,
-      // The repeat of a key api answered would give the same outcome: a new writing.
-      ...(KEY_FAILURES.has(outcome.cause) ? {} : { retry: newWriting(writing.occasion) }),
+      // The repeat of a key api answered would give the same outcome: a new writing. An own key that
+      // gave none is not tried again: the adult acts beside the key, or waits for its time.
+      ...(keyClosed(outcome) ? {} : { retry: newWriting(writing.occasion) }),
     },
   };
 }

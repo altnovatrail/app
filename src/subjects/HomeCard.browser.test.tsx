@@ -18,6 +18,7 @@
 // have no legend on the card.
 import {
   GetSkillMapResponseSchema,
+  NoTasksReason,
   type SkillStateSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/progress_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -35,6 +36,7 @@ import "../theme/theme.css";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseFrame, HomeCard, type HomeCardProps, SkillDots } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
+import { connectAsked } from "./pageRoute.ts";
 import type { SkillCounts } from "./states.ts";
 import { countsOfModule } from "./useSkillCounts.ts";
 
@@ -47,6 +49,7 @@ const NONE: SkillCounts = {
   "in-progress": 0,
   "ready-to-start": 0,
   locked: 0,
+  "needs-tutor": 0,
   "no-tasks": 0,
   "not-assessed": 0,
 };
@@ -70,7 +73,7 @@ const LESSON: LessonTile = {
   lesson: `${M}/lesson/patterns`,
   title: "Patterns that grow",
   step: 2,
-  segments: 5,
+  steps: 5,
   open: true,
   passed: 3,
   lessons: 30,
@@ -257,10 +260,10 @@ const FOUR: ModuleCard = {
     passed: 1,
     lessons: 4,
     squares: [
-      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, segments: 3 },
-      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, segments: 4 },
-      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, segments: 5 },
-      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, segments: 2 },
+      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, steps: 3 },
+      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, steps: 4 },
+      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, steps: 5 },
+      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, steps: 2 },
     ],
   },
 };
@@ -1336,7 +1339,7 @@ describe("the choice on a module's tile, by its map", () => {
       expect(squares).toHaveAccessibleName(
         "All the skills: Mastered: 1, Ready to start: 1, Needs the tutor: 1",
       );
-      const square = squares.querySelector('i[data-state="no-tasks"]') as HTMLElement;
+      const square = squares.querySelector('i[data-state="needs-tutor"]') as HTMLElement;
       const style = getComputedStyle(square);
       expect(style.backgroundColor).toBe("rgb(229, 229, 234)");
       expect(style.borderTopColor).toBe("rgb(174, 174, 178)");
@@ -1344,14 +1347,44 @@ describe("the choice on a module's tile, by its map", () => {
       // By tier: Count objects, Posts and gaps, Taking turns, as the map stands them.
       expect(
         [...squares.querySelectorAll(".nt-cell")].map((i) => i.getAttribute("data-state")),
-      ).toEqual(["mastered", "no-tasks", "ready-to-start"]);
+      ).toEqual(["mastered", "needs-tutor", "ready-to-start"]);
       await userEvent.click(square);
       const hint = await screen.findByRole("dialog", { name: "Posts and gaps, Needs the tutor" });
       expect(told(hint)).toEqual(["Posts and gaps", "Needs the tutor", WHY, null, null, null]);
       expect(hint.querySelector(".nt-hint-head .nt-cell")).toHaveAttribute(
         "data-state",
-        "no-tasks",
+        "needs-tutor",
       );
+    });
+
+    it("says there are none yet where no tutor would help, each reason under its own skills", async () => {
+      card(
+        await countedFrom([
+          { skill: "count-objects", noTasks: true, noTasksReason: NoTasksReason.NEEDS_AI },
+          { skill: "posts-and-gaps", noTasks: true, noTasksReason: NoTasksReason.NONE_FITS },
+        ]),
+      );
+      expect(skillCells()).toHaveAccessibleName(/Needs the tutor: 1, No tasks yet: 1$/);
+      const square = skillCells().querySelector('i[data-state="no-tasks"]') as HTMLElement;
+      await userEvent.click(square);
+      const hint = await screen.findByRole("dialog", { name: "Posts and gaps, No tasks yet" });
+      expect(told(hint).slice(0, 3)).toEqual([
+        "Posts and gaps",
+        "No tasks yet",
+        "No tasks here for this age yet",
+      ]);
+      await userEvent.keyboard("{Escape}");
+      const pick = await openPick();
+      const chip = pick.getByRole("button", {
+        name: "Posts and gaps, no tasks here for this age yet",
+      });
+      expect(chip).toBeDisabled();
+      const tierOf = (text: string) =>
+        pick.getAllByText(text).map((line) => line.closest("fieldset")?.textContent);
+      expect(tierOf(WHY)).toEqual([expect.stringContaining("Count objects")]);
+      expect(tierOf("No tasks here for this age yet")).toEqual([
+        expect.stringContaining("Posts and gaps"),
+      ]);
     });
 
     it("says why under the tile and shuts Solve while it is the learner's own, until another is chosen", async () => {
@@ -1431,7 +1464,7 @@ function course(frame: Partial<CourseFrame> = {}) {
       { grade: 1, card: ONE },
       { grade: 3, card: THREE },
     ],
-    offered: [{ grade: 2 }],
+    offered: [{ grade: 2, moduleId: "novatrail/olympiad-tasks/grade-2" }],
     onGrade,
     ...frame,
   };
@@ -1513,7 +1546,13 @@ describe("a course's card on Home", () => {
         { grade: 1, card: ONE },
         { grade: 3, card: { ...THREE, icon: { glyph: "clock", colour: "green" } } },
       ],
-      offered: [{ grade: 2, icon: { glyph: "die", colour: "orange" } }],
+      offered: [
+        {
+          grade: 2,
+          moduleId: "novatrail/olympiad-tasks/grade-2",
+          icon: { glyph: "die", colour: "orange" },
+        },
+      ],
     });
     await userEvent.click(
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
@@ -1531,9 +1570,12 @@ describe("a course's card on Home", () => {
     expect(getComputedStyle(two).borderTopColor).toBe("rgb(179, 95, 0)");
   });
 
-  it("leads from a grade not connected and from its link to Subjects", async () => {
+  it("leads from a grade not connected to its Connect in Subjects, and from its link to Subjects", async () => {
     const { article } = course();
-    for (const name of [/Grade 2/, "Connect grades in Subjects"]) {
+    for (const [name, asked] of [
+      [/Grade 2/, "novatrail/olympiad-tasks/grade-2"],
+      ["Connect grades in Subjects", undefined],
+    ] as const) {
       window.location.hash = "";
       await userEvent.click(
         within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
@@ -1542,6 +1584,7 @@ describe("a course's card on Home", () => {
       await userEvent.click(within(grades).getByRole("button", { name }));
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(window.location.hash).toBe("#/subjects");
+      expect(connectAsked()).toBe(asked);
     }
     cleanup();
     course({ offered: [] });
@@ -1571,8 +1614,8 @@ describe("a course's card on Home", () => {
     expect(getComputedStyle(mark).boxShadow).toBe("none");
     for (const line of [
       "AI runs this course, and it changes over time",
-      "AI writes the tasks from the idea of each topic, so they do not repeat",
-      /^The course improves itself: from how learners solve/,
+      "AI writes the tasks from the idea of each topic",
+      "The course changes: its author and AI fix unclear tasks and add new topics",
       "Whether a solution is right, a program checks, not AI",
     ]) {
       expect(within(shown).getByText(line)).toBeVisible();

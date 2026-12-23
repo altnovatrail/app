@@ -4,7 +4,8 @@
 // alone, on that skill, closing the attempt open, of another module or of another skill, at once.
 // Which it is waits for the attempt's module to be read, under the wait for the task: an attempt
 // is closed only when it is known to be another's, and one whose module could not be read stays
-// open, its failure said. Nothing to give and a failure are a note beside the button pressed.
+// open, its failure said. A task skill just chosen, which api has not kept yet, is waited for too: a
+// task asked for before it would be of the skill before, under the pill of the new one. Nothing to give and a failure are a note beside the button pressed.
 import type { EngineChoice } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../api/ApiContext.tsx";
@@ -39,8 +40,15 @@ export interface Solve {
   readonly clear: () => void;
 }
 
-/** Solve on a module, for the learner chosen; the device, whose database the attempt closed goes from. */
-export function useSolve(profileId: string, device: Device | undefined): Solve {
+/**
+ * Solve on a module, for the learner chosen; the device, whose database the attempt closed goes from;
+ * and the task skill a module is being given, where the screen gives it one.
+ */
+export function useSolve(
+  profileId: string,
+  device: Device | undefined,
+  skillAsked?: (moduleId: string) => Promise<string | undefined> | undefined,
+): Solve {
   const api = useApi();
   const { views } = usePackages();
   const { words } = useLanguage();
@@ -83,8 +91,10 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
       setSaid(undefined);
       opening.begin();
       void (async () => {
+        const asked = skillAsked?.(moduleId);
+        const skill = asked === undefined ? card.taskSkill : await asked;
         const found = leaving === undefined ? undefined : await lookUp(leaving);
-        if (leaving !== undefined && goesOn(found, moduleId, card.taskSkill)) {
+        if (leaving !== undefined && goesOn(found, moduleId, skill)) {
           return navigate(TASK);
         }
         const given = await choose(moduleId, leaving);
@@ -102,14 +112,16 @@ export function useSolve(profileId: string, device: Device | undefined): Solve {
           solving.current = false;
         });
     },
-    [lookUp, choose, act, opening],
+    [lookUp, choose, act, opening, skillAsked],
   );
 
   const onSolve = useCallback(
     (card: ModuleCard) => {
       if (card.sheet === true) {
         opening.begin(PAPER.screen);
-        navigate(paperModuleRoute(card.moduleId));
+        // At the task the card names next: the first of the page not solved yet.
+        const next = card.sheetSolved?.indexOf(false) ?? -1;
+        navigate(paperModuleRoute(card.moduleId, next < 0 ? undefined : next + 1));
       } else run(card, open);
     },
     [open, run, opening],

@@ -91,6 +91,14 @@ export const TABLE: Readonly<Record<string, Value>> = {
   "switch-learner": { base: "swap-horiz", filled: false, mirrored: false },
   "sign-out": { base: "logout", filled: false, mirrored: true },
   withdraw: { base: "do-not-disturb-on", filled: false, mirrored: false },
+  // The export of a profile from its menu, an arrow into a tray; and its file, a page with an arrow.
+  export: { base: "file-save", filled: false, mirrored: false },
+  // The learner's own text in the menu, a page; keeping the works on the server, a cloud with an arrow up.
+  "own-text": { base: "description", filled: false, mirrored: false },
+  "keep-works": { base: "cloud-upload", filled: false, mirrored: false },
+  // The list of the works kept there, a cloud; and a drawing in it, a picture.
+  "kept-works": { base: "cloud", filled: false, mirrored: false },
+  drawing: { base: "image", filled: false, mirrored: false },
   // The end of a lesson: a star, filled, before "Lesson complete". The chevron of the
   // lesson's line under its title is the menu's, and the tick of a segment passed the sign-in's.
   "lesson-complete": { base: "star", filled: true, mirrored: false },
@@ -104,6 +112,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   write: { base: "edit", filled: false, mirrored: false },
   shown: { base: "description", filled: false, mirrored: false },
   "used-up": { base: "replay", filled: false, mirrored: false },
+  // What did not come, asked for again by the pill that says so.
+  "try-again": { base: "replay", filled: false, mirrored: false },
   // A task from paper: the camera's way to the device's photos, a stack of pictures; the
   // corner that resizes a frame drawn by hand, two arrows apart. The shutter is the camera of the
   // home screen's card, a frame's cross the close.
@@ -194,6 +204,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // lesson at the foot of its stages, two people.
   techniques: { base: "inventory-2", filled: false, mirrored: false },
   "for-adult": { base: "group", filled: false, mirrored: false },
+  // "Report a problem" in the head of the line marker's pop-over, the mockup's flag.
+  report: { base: "flag", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

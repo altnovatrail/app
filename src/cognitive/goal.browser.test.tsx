@@ -1,11 +1,12 @@
 // The goal for the tutor on the cognitive map, in the browser: one ability for a month. Its bar —
-// the area with its level over every module and the day its month ends, Remove the goal for the
-// owner's profile alone, "No goal" with no button, the first skill toward the goal by the learner's
+// the area with its level over every module and the day its month ends, Remove the goal, "No
+// goal" with no button, the first skill toward the goal by the learner's
 // preview —; an ability's window — "★ Make it the goal", in place of another, Remove the goal on the
 // goal's own, and no star where the goal would end at once —; each change by one SetGoal of one
 // area or none, the window closed and the press taken at once under the wait of a task's opening,
 // its words after 0.3 s, and the bar's Remove leaving the focus on the line in its place; a failure
 // said over the map with Try again; an older goal of a skill, and one past its month, read as none;
+// a child's goal set by a grown-up behind the PIN, asked in the profile's menu for each change;
 // and nothing of the bar cut from 320 to 1280 CSS px — with api on connect-es's router.
 import {
   AccountService,
@@ -26,8 +27,10 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
+import { LearnerMenu } from "../app/LearnerMenu.tsx";
 import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { WAIT_MS } from "../app/Waiting.tsx";
@@ -36,12 +39,14 @@ import { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import { SignInProvider } from "../signin/SignInContext.tsx";
 import { setAccount } from "../storage/registry.ts";
 import { AttemptProvider } from "../task/AttemptContext.tsx";
 import { overflows } from "../test/a11y.ts";
 import { ability, drawnProfile } from "../test/abilities.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { fakeSignIn } from "../test/signin.ts";
 import "../theme/theme.css";
 import { CognitiveMapRoute } from "./CognitiveMapScreen.tsx";
 import { areaItem, goalDay } from "./goal.ts";
@@ -94,6 +99,8 @@ interface Setup {
   readonly goal?: MessageInitShape<typeof GoalSchema>;
   /** The profile is a child's, not the owner's. */
   readonly child?: boolean;
+  /** The account has no PIN yet. */
+  readonly noPin?: boolean;
   /** Each answer of SetGoal: true fails. The last stands for the rest; none, each succeeds. */
   readonly setFails?: readonly boolean[];
   /** SetGoal answers only once this is given. */
@@ -160,6 +167,9 @@ function routesOf(setup: Setup, log: Log) {
       },
     });
     router.service(AccountService, {
+      verifyPin: ({ pin }) => ({
+        check: pin === "2580" ? { matches: true } : { matches: false, attemptsLeft: 2 },
+      }),
       async setGoal(request) {
         log.set.push(request);
         await setup.setHold;
@@ -168,7 +178,7 @@ function routesOf(setup: Setup, log: Log) {
         return {
           profile: {
             profileId: "p1",
-            owner: true,
+            owner: setup.child !== true,
             ...(items.length === 0 ? {} : { goal: { items, until: timestampFromDate(UNTIL) } }),
           },
         };
@@ -199,6 +209,20 @@ async function renderGoal(setup: Setup = {}) {
     owner: setup.child !== true,
     ...(setup.goal === undefined ? {} : { goal: setup.goal }),
   });
+  // The session a child's map stands in: its menu asks the PIN.
+  const session: Learner | undefined =
+    setup.child === true
+      ? {
+          learner,
+          switchLearner: () => {},
+          signOut: () => {},
+          openLegal: () => {},
+          onSaved: () => {},
+          onFailed: () => {},
+          settingsLocked: true,
+          grownUpsPin: { state: setup.noPin === true ? "sign-in" : "set", onSet: () => {} },
+        }
+      : undefined;
   render(
     inLanguage(
       <ApiProvider value={api}>
@@ -206,9 +230,14 @@ async function renderGoal(setup: Setup = {}) {
           <AttemptProvider learner={learner}>
             <LessonProvider learner={learner}>
               <TaskOpeningProvider>
-                <div className="nt-shell">
-                  <CognitiveMapRoute route={COGNITIVE_MAP} learner={learner} device={device} />
-                </div>
+                <SignInProvider value={fakeSignIn()}>
+                  <LearnerProvider value={session}>
+                    <div className="nt-shell">
+                      <LearnerMenu />
+                      <CognitiveMapRoute route={COGNITIVE_MAP} learner={learner} device={device} />
+                    </div>
+                  </LearnerProvider>
+                </SignInProvider>
               </TaskOpeningProvider>
             </LessonProvider>
           </AttemptProvider>
@@ -298,16 +327,6 @@ describe("the goal's bar", () => {
     expect(barText(await bar())).toBe("No goal — the tutor leads every subject evenly");
   });
 
-  it("offers no change of the goal in a profile not the owner's", async () => {
-    await renderGoal({ child: true, goal: goalOn("logic") });
-    const region = await bar();
-    expect(barText(region)).toBe(`Logic and reasoning | 60 of 100 · until ${DAY}`);
-    expect(within(region).queryByRole("button", { name: "Remove the goal" })).toBeNull();
-    const window = await windowOf("Space and shapes");
-    expect(within(window).queryByRole("button", { name: /goal/ })).toBeNull();
-    expect(window.querySelector(".nt-cog-ap-note")).toBeNull();
-  });
-
   it("removes the goal by one SetGoal of none, the focus on the line in its place", async () => {
     const log = await renderGoal({ goal: goalOn("logic") });
     await userEvent.click(within(await bar()).getByRole("button", { name: "Remove the goal" }));
@@ -328,10 +347,15 @@ describe("the goal's bar", () => {
   });
 });
 
+/** What to expect of a goal's month. */
+const EXPECT = "Few master an area in a month. When the month ends, the goal can be set again";
+
 describe("an ability's window", () => {
   it("makes its ability the goal with none, closing at the press", async () => {
     const log = await renderGoal();
     const window = await windowOf("Space and shapes");
+    // What to expect of the month, before the choice.
+    expect(window.querySelector(".nt-cog-ap-note")).toHaveTextContent(EXPECT);
     await userEvent.click(within(window).getByRole("button", { name: "★ Make it the goal" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() =>
@@ -346,12 +370,14 @@ describe("an ability's window", () => {
   it("makes it the goal in place of another, and removes the goal on the goal's own", async () => {
     const log = await renderGoal({ goal: goalOn("logic") });
     let window = await windowOf("Space and shapes");
+    expect(window.querySelector(".nt-cog-ap-note")).toHaveTextContent(EXPECT);
     await userEvent.click(
       within(window).getByRole("button", { name: "★ Make it the goal instead" }),
     );
     await waitFor(() => expect(sent(log)).toEqual([["space"]]));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
     window = await windowOf("Space and shapes");
+    expect(window.querySelector(".nt-cog-ap-note")).toBeNull();
     expect(within(window).queryByRole("button", { name: /★/ })).toBeNull();
     await userEvent.click(within(window).getByRole("button", { name: "Remove the goal" }));
     await waitFor(() => expect(sent(log)).toEqual([["space"], []]));
@@ -420,6 +446,86 @@ describe("an ability's window", () => {
     );
     expect(sent(log)).toEqual([["space"], ["space"]]);
     expect(screen.queryByText(/^The goal was not saved/)).toBeNull();
+  });
+});
+
+describe("a child's goal", () => {
+  /** The profile's menu, open on the PIN. */
+  const pinMenu = () => screen.findByRole("dialog", { name: "Profile menu" });
+
+  it("is a grown-up's to set: the star behind the PIN, asked in the profile's menu with what to expect", async () => {
+    const log = await renderGoal({ child: true, goal: goalOn("logic") });
+    expect((await bar()).querySelector(".nt-goal-by")).toHaveTextContent("Set by a grown-up");
+    const window = await windowOf("Space and shapes");
+    // What to expect of the month is the grown-up's to know, past the lock.
+    expect(window.querySelector(".nt-cog-ap-note")).toBeNull();
+    await userEvent.click(
+      within(window).getByRole("button", {
+        name: /^★ Make it the goal instead\s*, behind the PIN$/,
+      }),
+    );
+    const menu = await pinMenu();
+    expect(screen.queryByRole("dialog", { name: "Space and shapes" })).toBeNull();
+    expect(within(menu).getByRole("heading", { name: "For grown-ups" })).toHaveFocus();
+    expect(menu.querySelector(".nt-menu-pin-why")).toHaveTextContent(
+      "To set the goal for the tutor",
+    );
+    expect(menu.querySelector(".nt-menu-pin-note")).toHaveTextContent(EXPECT);
+    await userEvent.keyboard("1111");
+    expect(await within(menu).findByRole("alert")).toHaveTextContent("Wrong PIN. 2 more tries");
+    expect(log.set).toEqual([]);
+    await userEvent.keyboard("2580");
+    await waitFor(() => expect(sent(log)).toEqual([["space"]]));
+    await waitFor(() =>
+      expect(barText(document.querySelector(".nt-goal") as HTMLElement)).toBe(
+        `Space and shapes | 70 of 100 · until ${DAY}`,
+      ),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks the PIN for each change, and changes nothing where it is not given", async () => {
+    const log = await renderGoal({ child: true, goal: goalOn("logic") });
+    const remove = within(await bar()).getByRole("button", {
+      name: /^Remove the goal\s*, behind the PIN$/,
+    });
+    await userEvent.click(remove);
+    let menu = await pinMenu();
+    expect(menu.querySelector(".nt-menu-pin-why")).toHaveTextContent(
+      "To remove the goal for the tutor",
+    );
+    expect(menu.querySelector(".nt-menu-pin-note")).toBeNull();
+    // Closed: the focus is back on the button.
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(remove).toHaveFocus());
+    await userEvent.click(remove);
+    menu = await pinMenu();
+    // Left for the menu's rows, the PIN of Settings opens Settings, not the change.
+    await userEvent.click(within(menu).getByRole("button", { name: "Profile" }));
+    await userEvent.click(within(menu).getByRole("button", { name: "Settings, behind the PIN" }));
+    expect(menu.querySelector(".nt-menu-pin-why")).toBeNull();
+    await userEvent.keyboard("2580");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(log.set).toEqual([]);
+    window.location.hash = "";
+    await userEvent.click(remove);
+    await pinMenu();
+    await userEvent.keyboard("2580");
+    await waitFor(() => expect(sent(log)).toEqual([[]]));
+    await waitFor(() => expect(document.querySelector(".nt-goal-none")).toHaveFocus());
+    expect(document.querySelector(".nt-goal-by")).toBeNull();
+  });
+
+  it("asks a grown-up to sign in where the account has no PIN, and changes nothing before", async () => {
+    const log = await renderGoal({ child: true, noPin: true });
+    const window = await windowOf("Space and shapes");
+    await userEvent.click(
+      within(window).getByRole("button", { name: /^★ Make it the goal\s*, behind the PIN$/ }),
+    );
+    const sheet = await screen.findByRole("alertdialog");
+    expect(within(sheet).getByText(/No PIN is set yet/)).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: "Profile menu" })).toBeNull();
+    expect(log.set).toEqual([]);
   });
 });
 

@@ -20,7 +20,6 @@ import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { dateTimeFormat, percentText } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
-import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { expectLoaded, expectLoading, held } from "../test/loading.ts";
 import { ProfilePage } from "./ProfilePage.tsx";
@@ -61,12 +60,7 @@ function renderPage(answer?: (asked: number) => Share | Promise<Share>, language
   render(
     inLanguage(
       <ApiProvider value={api}>
-        <ProfilePage
-          device={memoryDevice().device}
-          profile={OWNER}
-          onSaved={() => {}}
-          onFailed={() => {}}
-        />
+        <ProfilePage profile={OWNER} onSaved={() => {}} onFailed={() => {}} />
       </ApiProvider>,
       language,
     ),
@@ -96,7 +90,7 @@ const time = (language: Language) =>
   dateTimeFormat(language, { timeStyle: "short" }).format(MIDNIGHT);
 
 describe("the tutor time of a profile", () => {
-  it("shows, below the storage of works, the profile's share and the account's, each a meter, and when it renews", async () => {
+  it("shows, below the settings, the profile's share and the account's, each a meter, and when it renews", async () => {
     const { asked } = renderPage(() => ({
       profilePercent: 40,
       accountPercent: 65,
@@ -125,8 +119,8 @@ describe("the tutor time of a profile", () => {
       expect(bar).toBeGreaterThan(row * 0.8);
       expect(fill / bar).toBeCloseTo(share, 1);
     }
-    const storage = screen.getByRole("region", { name: "Keeping works on the server" });
-    expect(storage.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const form = document.querySelector("form") as HTMLFormElement;
+    expect(form.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // By an adult's action, ACTION_ADULT, of the profile of the page.
     expect(asked).toEqual([expect.objectContaining({ profileId: "p1", action: Action.ADULT })]);
   });
@@ -179,7 +173,7 @@ describe("the tutor time of a profile", () => {
 
   it("has no section from an api with no GetQuota yet, and offers it no reload", async () => {
     const { stale } = renderPage();
-    expect(await screen.findByRole("region", { name: "Keeping works on the server" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Export the profile" })).toBeTruthy();
     // The read came back before the page settled: nothing stands in for the section.
     await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Tutor time" })).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();

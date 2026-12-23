@@ -3,29 +3,32 @@
 // the skill map, the avatar alone on a phone, and at the end of a lesson's and a task's bar; behind
 // it, as a pop-over, who is learning now and "Switch learner"; "Settings", the section for adults,
 // where each profile's hints are set — on a child's profile behind the grown-ups' PIN, which opens in
-// the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's
-// `later-switch` and `later-grownups` —; "Help", open to every learner outside the PIN, a child's
-// own under 18, in the menu's place too, each with a way back; for a learner who gave the profile's
-// consent themselves, "Withdraw my consent" in red, with no PIN, whose question stands over the
-// screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
-// the switch on it.
-import { type Ref, useEffect, useRef, useState } from "react";
+// the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's `later-switch`
+// and `later-grownups`, and on an account with none yet is set past a fresh sign-in, where Settings
+// opens, and which a screen asks for a grown-up's act on a child's profile, the goal set or the
+// tutor's letter reported, the menu then opening on the PIN with what it is for —; "Help", open to every learner outside the PIN, a child's own under 18, in the menu's place
+// too, each with a way back; "What we keep about you", the learner's own text of a profile under 18,
+// in a sheet that reads it aloud; and "Sign out" last. A learner who gave the profile's consent
+// themselves has the same rows: their text says whom to write to for their data or to withdraw. The pill stands on each of those screens, so
+// that an adult who hands the tablet over finds the switch on it.
+import { type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
 import { Avatar } from "../account/Avatar.tsx";
-import { ownGiven } from "../account/children.ts";
+import { noticeOf } from "../account/ownText.ts";
 import { keyOfPad, PinPad } from "../account/PinPad.tsx";
 import { usePinCheck } from "../account/PinSheet.tsx";
-import { WithdrawOwn } from "../account/WithdrawOwn.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { legalPage } from "../legal/LegalPages.tsx";
 import { ReadLegalSheet } from "../legal/LegalSheet.tsx";
 import { isPageText, type PageText } from "../legal/texts.ts";
+import { GrownPin } from "../solving/GrownPin.tsx";
+import { GROWN_UPS_ASKED, type GrownUpsAct } from "./grownUps.tsx";
 import { HelpView } from "./Help.tsx";
 import { BELOW_BAR } from "./hang.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconValue } from "./icons.ts";
 import { PopOver } from "./PopOver.tsx";
-import { ADULTS, navigate } from "./router.ts";
+import { ADULTS, navigate, TUTOR } from "./router.ts";
 import { OpeningWindow } from "./TaskOpening.tsx";
 
 /** A row of a menu: its icon and its words, a target of the menu's whole width. */
@@ -78,13 +81,16 @@ export function MenuRow({
 
 /**
  * The grown-ups' PIN in the menu's place: "For grown-ups", "Enter the PIN", what a wrong one left,
- * four dots and the keypad, the digits by the keys and the keyboard; the right one opens Settings.
+ * four dots and the keypad, the digits by the keys and the keyboard; the right one opens Settings,
+ * or does the act a screen asked it for, which stands under "Enter the PIN".
  */
 function MenuPin({
   heading,
+  act,
   onRight,
 }: {
   readonly heading: Ref<HTMLHeadingElement>;
+  readonly act: GrownUpsAct | undefined;
   readonly onRight: () => void;
 }) {
   const { words } = useLanguage();
@@ -116,6 +122,8 @@ function MenuPin({
           {said}
         </p>
       )}
+      {act === undefined ? null : <p className="nt-menu-pin-why">{act.why}</p>}
+      {act?.note === undefined ? null : <p className="nt-menu-pin-note">{act.note}</p>}
       <PinPad entered={pin.length} onDigit={digit} onDelete={back} />
       {checking ? <OpeningWindow words="pin.checking" /> : null}
     </div>
@@ -128,23 +136,30 @@ function MenuPin({
  */
 function MenuBody({
   close,
+  act,
+  onAct,
+  onLeaveAct,
   onSheet,
-  onWithdraw,
 }: {
   readonly close: () => void;
+  /** The act a screen asked the PIN for: the menu opens on the PIN. */
+  readonly act: GrownUpsAct | undefined;
+  /** The PIN entered for the act. */
+  readonly onAct: () => void;
+  /** Back to the menu's rows with no PIN: the act is let go. */
+  readonly onLeaveAct: () => void;
   readonly onSheet: (page: PageText) => void;
-  readonly onWithdraw: () => void;
 }) {
   const chosen = useLearner();
   const { words } = useLanguage();
-  const [view, setView] = useState<"rows" | "help" | "pin">("rows");
+  const [view, setView] = useState<"rows" | "help" | "pin">(act === undefined ? "rows" : "pin");
   const heading = useRef<HTMLHeadingElement>(null);
   const helpRow = useRef<HTMLButtonElement>(null);
   const settingsRow = useRef<HTMLButtonElement>(null);
-  const left = useRef<"help" | "pin">("help");
+  const left = useRef<"help" | "pin">(act === undefined ? "help" : "pin");
   // The menu opens on its rows with the focus where the pop-over puts it; only a move between the
-  // rows and Help or the PIN takes it.
-  const moved = useRef(false);
+  // rows and Help or the PIN takes it, and an opening on the PIN.
+  const moved = useRef(act !== undefined);
   useEffect(() => {
     if (!moved.current) return;
     if (view !== "rows") heading.current?.focus();
@@ -162,15 +177,33 @@ function MenuBody({
     if (chosen.openSettings === undefined) navigate(ADULTS);
     else chosen.openSettings();
   };
+  const notice = noticeOf(learner);
   if (view !== "rows") {
     return (
       <>
-        <button type="button" className="nt-menu-back" onClick={() => show("rows")}>
+        <button
+          type="button"
+          className="nt-menu-back"
+          onClick={() => {
+            onLeaveAct();
+            show("rows");
+          }}
+        >
           <Icon value="back" />
           {words.text("learner.back")}
         </button>
         {view === "pin" ? (
-          <MenuPin heading={heading} onRight={settings} />
+          <MenuPin
+            heading={heading}
+            act={act}
+            onRight={() => {
+              if (act === undefined) settings();
+              else {
+                onAct();
+                close();
+              }
+            }}
+          />
         ) : (
           <HelpView
             heading={heading}
@@ -179,6 +212,10 @@ function MenuBody({
               close();
               if (isPageText(page)) onSheet(page);
               else chosen.openLegal(legalPage(page));
+            }}
+            onTutor={() => {
+              close();
+              navigate(TUTOR);
             }}
           />
         )}
@@ -215,7 +252,11 @@ function MenuBody({
         {...(chosen.settingsLocked === true
           ? { locked: words.text("learner.settings-locked") }
           : {})}
-        onPress={() => (chosen.settingsLocked === true ? show("pin") : settings())}
+        onPress={() =>
+          chosen.settingsLocked === true && chosen.grownUpsPin?.state !== "sign-in"
+            ? show("pin")
+            : settings()
+        }
       />
       <MenuRow
         ref={helpRow}
@@ -224,17 +265,16 @@ function MenuBody({
         opens
         onPress={() => show("help")}
       />
-      {ownGiven(learner) ? (
+      {notice === undefined ? null : (
         <MenuRow
-          icon="withdraw"
-          text={words.text("own.withdraw")}
-          tone="delete"
+          icon="own-text"
+          text={words.text("notice.row")}
           onPress={() => {
             close();
-            onWithdraw();
+            onSheet(notice);
           }}
         />
-      ) : null}
+      )}
       <hr />
       <MenuRow
         icon="sign-out"
@@ -254,9 +294,45 @@ export function LearnerMenu() {
   const { words } = useLanguage();
   // The text of Help whose sheet stands over the screen, once the menu has closed.
   const [sheet, setSheet] = useState<PageText | undefined>(undefined);
-  const [withdrawing, setWithdrawing] = useState(false);
+  // The act a screen asked the PIN for, till the PIN is entered or the menu lets it go; the menu
+  // closed, the focus goes back to what the screen names.
+  const [act, setAct] = useState<GrownUpsAct | undefined>(undefined);
+  const now = useRef<GrownUpsAct | undefined>(undefined);
+  const [closed, setClosed] = useState<GrownUpsAct | undefined>(undefined);
+  useEffect(() => {
+    const asked = (event: Event) => {
+      now.current = (event as CustomEvent<GrownUpsAct>).detail;
+      setAct(now.current);
+    };
+    window.addEventListener(GROWN_UPS_ASKED, asked);
+    return () => window.removeEventListener(GROWN_UPS_ASKED, asked);
+  }, []);
+  const letGo = useCallback(() => {
+    const was = now.current;
+    now.current = undefined;
+    setAct(undefined);
+    was?.onCancel?.();
+    return was;
+  }, []);
+  const entered = useCallback(() => {
+    const was = now.current;
+    now.current = undefined;
+    setAct(undefined);
+    setClosed(was);
+    was?.onRight();
+  }, []);
+  useEffect(() => {
+    if (closed === undefined) return;
+    const to = closed.back?.() ?? null;
+    if (to?.isConnected === true) to.focus();
+    setClosed(undefined);
+  }, [closed]);
   if (chosen === undefined) return null;
   const { pseudonym, avatar } = chosen.learner;
+  // With no PIN on the account though a child is there, it is set first, past a fresh sign-in, in
+  // the sheets grown-up mode sets it in.
+  const state = chosen.grownUpsPin?.state;
+  const unset = state === "sign-in" || state === "none";
   return (
     <>
       <PopOver
@@ -265,6 +341,11 @@ export function LearnerMenu() {
         className="nt-learner-pill nt-glass"
         popClassName="nt-pop-menu nt-pop-profile"
         gap={BELOW_BAR}
+        asked={unset ? undefined : act}
+        onClosed={() => {
+          const was = letGo();
+          if (was !== undefined) setClosed(was);
+        }}
         caption={
           <>
             <Avatar code={avatar} size="pill" />
@@ -276,23 +357,25 @@ export function LearnerMenu() {
         }
       >
         {(close) => (
-          <MenuBody close={close} onSheet={setSheet} onWithdraw={() => setWithdrawing(true)} />
+          <MenuBody
+            close={close}
+            act={unset ? undefined : act}
+            onAct={entered}
+            onLeaveAct={letGo}
+            onSheet={setSheet}
+          />
         )}
       </PopOver>
+      {act === undefined || !unset ? null : (
+        <GrownPin
+          of={{ title: words.text("learner.grown-ups"), line: act.why }}
+          onRight={entered}
+          onCancel={letGo}
+        />
+      )}
       {sheet === undefined ? null : (
         <ReadLegalSheet id={sheet} onClose={() => setSheet(undefined)} onPage={chosen.openLegal} />
       )}
-      {withdrawing ? (
-        <WithdrawOwn
-          learner={chosen.learner}
-          onWithdrawn={(profileId) => {
-            setWithdrawing(false);
-            chosen.onWithdrawn?.(profileId);
-          }}
-          onFailed={chosen.onFailed}
-          onClose={() => setWithdrawing(false)}
-        />
-      ) : null}
     </>
   );
 }

@@ -23,6 +23,8 @@ export interface ProfileForm {
   readonly voicing: boolean;
   readonly speed: VoicingSpeed.NORMAL | VoicingSpeed.SLOW;
   readonly hintMode: HintMode.QUESTIONS_ONLY | HintMode.SHOW_WHERE;
+  /** The answer options of a task stand open at once, and a tap answers. */
+  readonly answerByTap: boolean;
   /**
    * The language of the learner's screens, as the build reads the profile's tag; none for a profile
    * with none, or with one the build does not have, whose screens are in the device's language.
@@ -51,6 +53,7 @@ export function formOf(profile: Profile): ProfileForm {
     voicing: voicing?.enabled === true,
     speed: voicing?.speed === VoicingSpeed.SLOW ? VoicingSpeed.SLOW : VoicingSpeed.NORMAL,
     hintMode: hintModeOf(profile),
+    answerByTap: profile.answerByTap,
     language:
       profile.interfaceLanguage === undefined ? undefined : lookup(profile.interfaceLanguage),
   };
@@ -74,6 +77,7 @@ export function changes(profile: Profile, form: ProfileForm): Settings | undefin
     ...(form.avatar === before.avatar ? {} : { avatar: form.avatar }),
     ...(Object.keys(voicing).length === 0 ? {} : { voicing }),
     ...(form.hintMode === before.hintMode ? {} : { hintMode: form.hintMode }),
+    ...(form.answerByTap === before.answerByTap ? {} : { answerByTap: form.answerByTap }),
     ...(form.language === before.language || form.language === undefined
       ? {}
       : { interfaceLanguage: form.language }),

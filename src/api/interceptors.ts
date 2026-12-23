@@ -50,7 +50,6 @@ const OPEN = new Set([
   "novatrail.api.v1.PackageService/GetManifest",
   "novatrail.api.v1.PackageService/GetSkillGraph",
   "novatrail.api.v1.PackageService/GetTechniques",
-  "novatrail.api.v1.PackageService/GetSolvingSteps",
   "novatrail.api.v1.PackageService/GetExamples",
   "novatrail.api.v1.PackageService/GetSkillExamples",
   "novatrail.api.v1.LegalService/GetLegalTexts",
