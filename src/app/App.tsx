@@ -19,7 +19,7 @@ import { type Learner, useLearner } from "../account/AccountGate.tsx";
 import { useStorage } from "../boot/Boot.tsx";
 import { CognitiveMapRoute } from "../cognitive/CognitiveMapScreen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { LessonProvider } from "../lesson/LessonContext.tsx";
+import { LessonProvider, useLessons } from "../lesson/LessonContext.tsx";
 import { LessonRoute } from "../lesson/LessonRoute.tsx";
 import { PaperProvider } from "../paper/PaperContext.tsx";
 import { PaperScreen } from "../paper/PaperScreen.tsx";
@@ -27,7 +27,7 @@ import { SkillMapRoute } from "../skills/SkillMapScreen.tsx";
 import { LessonsRoute } from "../subjects/LessonsScreen.tsx";
 import { MySubjects } from "../subjects/MySubjects.tsx";
 import { SubjectsPage } from "../subjects/SubjectsPage.tsx";
-import { AttemptProvider } from "../task/AttemptContext.tsx";
+import { AttemptProvider, useAttempt } from "../task/AttemptContext.tsx";
 import { TaskRoute } from "../task/TaskRoute.tsx";
 import { VoicingProvider } from "../voice/VoicingContext.tsx";
 import type { Route } from "./router.ts";
@@ -92,18 +92,31 @@ export function LearnerBar() {
   );
 }
 
+/**
+ * On a task, a lesson or the camera api may end the goal: the account the session read is no longer
+ * the frame's, and the bell of the frame that opens after reads its own. A task's route with no
+ * attempt open, as a lesson's with none chosen, only sends the learner Home, where nothing has
+ * changed: the reading stays for the frame there.
+ */
+function ReadingSpent({ screen }: { readonly screen: string }) {
+  const takeAccount = useLearner()?.takeAccount;
+  const attempt = useAttempt()?.attemptId;
+  const lesson = useLessons()?.chosen;
+  const spent =
+    screen === PAPER.screen ||
+    (screen === TASK.screen && attempt !== undefined) ||
+    (screen === LESSON.screen && lesson !== undefined);
+  useEffect(() => {
+    if (spent) takeAccount?.();
+  }, [spent, takeAccount]);
+  return null;
+}
+
 /** The screens of a learner chosen, by the route, with the voicing of the learner's profile. */
 function LearnerScreens({ route, chosen }: { readonly route: Route; readonly chosen: Learner }) {
   const { device } = useStorage();
-  const { learner, takeAccount } = chosen;
+  const { learner } = chosen;
   const adult = learner.ageCategory === "adult";
-  // On a task, a lesson or the camera api may end the goal: the account the session read is no
-  // longer the frame's, and the bell of the frame that opens after reads its own.
-  const unframed =
-    route.screen === TASK.screen || route.screen === LESSON.screen || route.screen === PAPER.screen;
-  useEffect(() => {
-    if (unframed) takeAccount?.();
-  }, [unframed, takeAccount]);
   return (
     <VoicingProvider
       profile={learner}
@@ -136,6 +149,7 @@ function LearnerRoutes({
   return (
     <AttemptProvider learner={learner}>
       <LessonProvider learner={learner}>
+        <ReadingSpent screen={route.screen} />
         <PaperProvider profileId={learner.profileId} device={device}>
           <TaskOpeningProvider>
             {route.screen === "task" ? (

@@ -542,8 +542,10 @@ const ACCOUNT_TEXTS: TextsRead = {
 };
 
 /** The way in: the sign-in, and nothing comes of Google's window. */
-function signIn() {
-  return inLanguage(<SignInScreen onSignIn={() => new Promise(() => {})} onLegal={() => {}} />);
+function signIn(linked = false) {
+  return inLanguage(
+    <SignInScreen onSignIn={() => new Promise(() => {})} linked={linked} onLegal={() => {}} />,
+  );
 }
 
 /** The invite code, and nothing comes of "Create account". */
@@ -583,6 +585,10 @@ async function agreeing() {
  * them moves.
  */
 const SHIFTED = "app's own words, without the mockup's full stops";
+
+/** Why a card taller than the sign-in's own stands higher in app than in the mockup. */
+const MIDDLE =
+  "app keeps the card in the middle of the screen at any height, the mockup hangs it from one line";
 
 /** The way to the legal pages, at the card's foot: one button that names them all. */
 const LEGAL_WAY: Region = {
@@ -1117,15 +1123,21 @@ function pinCard(mockup: string, app: string): Region[] {
   ];
 }
 
+/** The words of the fresh sign-in where a child is there and no PIN yet, in app's words. */
+const PIN_NONE =
+  "No PIN is set yet. Sign in with Google to set one: it shows that a grown-up is here";
+
 /** "Forgot the PIN?" pressed: the fresh sign-in over "Who's learning?" with Comet. */
-function whoForgot() {
+function whoForgot(
+  why = "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+) {
   return (
     <>
       {whoWith(1)()}
       {inLanguage(
         <SignInProvider value={fakeSignIn("uid-1")}>
           <FreshSignIn
-            why="To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here"
+            why={why}
             waiting="signin.signing"
             act={async () => undefined}
             onDone={() => {}}
@@ -1137,11 +1149,11 @@ function whoForgot() {
   );
 }
 
-/** The new PIN past the fresh sign-in, on the dark card of adding a learner. */
-function newPin() {
+/** The new PIN past the fresh sign-in, on the dark card of adding a learner; `first`, the account's first. */
+function newPin(first = false) {
   return inLanguage(
     <ApiProvider value={CHILDREN_API}>
-      <NewPin onSet={() => {}} onSignInAgain={() => {}} onClose={() => {}} />
+      <NewPin first={first} onSet={() => {}} onSignInAgain={() => {}} onClose={() => {}} />
     </ApiProvider>,
   );
 }
@@ -1418,12 +1430,27 @@ const WAY_IN: readonly Compared[] = [
   waiting("page"),
   {
     state: "signin",
-    draw: signIn,
+    draw: () => signIn(),
     regions: [...SIGN_IN, primary("Sign in with Google", "Sign in with Google")],
   },
   {
+    state: "signin-link-left",
+    draw: () => signIn(true),
+    regions: [
+      ...SIGN_IN.map((region) => differing(region, ["y"], MIDDLE)),
+      {
+        name: "that the link with Google may be there",
+        mockup: { css: '.ph-card div[role="status"]' },
+        app: { css: '.nt-column [role="status"]' },
+        followsText: "start",
+        differs: { what: ["y"], by: MIDDLE },
+      },
+      primary("Sign in with Google", "Sign in with Google"),
+    ],
+  },
+  {
     state: "signin-signing",
-    draw: signIn,
+    draw: () => signIn(),
     settle: () => userEvent.click(screen.getByRole("button", { name: "Sign in with Google" })),
     regions: [...SIGN_IN, primary("Signing in with Google…", "Signing in with Google…")],
   },
@@ -1745,22 +1772,29 @@ const WAY_IN: readonly Compared[] = [
     draw: whoPin("To add a learner"),
     regions: pinCard("To add a learner.", "To add a learner"),
   },
-  {
-    state: "who-pin-new",
-    draw: newPin,
-    regions: [
-      ...addCard("A new PIN").filter((region) => region.name !== "the step"),
-      {
-        // "A new PIN" is in the heading too: the bar's step by its place.
-        name: "the step",
-        mockup: { css: ".ph-owncol header > span:last-of-type" },
-        app: { css: ".nt-add-bar > .nt-add-step" },
-        followsText: "centre",
-      },
-      addHeading("Set a new PIN"),
-      ...ADD_KEYS,
-    ],
-  },
+  ...(
+    [
+      ["who-pin-new", false, "Set a new PIN"],
+      ["who-pin-first", true, "Set a PIN for grown-ups"],
+    ] as const
+  ).map(
+    ([state, first, heading]): Compared => ({
+      state,
+      draw: () => newPin(first),
+      regions: [
+        ...addCard("A new PIN").filter((region) => region.name !== "the step"),
+        {
+          // "A new PIN" is in the heading too: the bar's step by its place.
+          name: "the step",
+          mockup: { css: ".ph-owncol header > span:last-of-type" },
+          app: { css: ".nt-add-bar > .nt-add-step" },
+          followsText: "centre",
+        },
+        addHeading(heading),
+        ...ADD_KEYS,
+      ],
+    }),
+  ),
   {
     state: "add-teen",
     draw: adding({
@@ -2680,6 +2714,15 @@ const LESSONS_BOX: readonly Region[] = [
  */
 const AI_CHECKS = "the line that the AI checks a task from paper, which the mockup has not";
 
+/** Help's way to the page on the tutor, for every learner. */
+const SAFELY: Region = {
+  name: "How to use the AI tutor safely",
+  mockup: { role: "button", name: "How to use the AI tutor safely" },
+  app: { role: "button", name: "How to use the AI tutor safely" },
+  followsText: "start",
+  differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
+};
+
 /** The adult's Help in the profile's menu, in its rows' place, with the way back to them. */
 const HELP: readonly Region[] = [
   PILL,
@@ -2704,6 +2747,7 @@ const HELP: readonly Region[] = [
     followsText: "start",
     differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
   },
+  SAFELY,
   {
     name: "Privacy Policy",
     mockup: { role: "button", name: "Privacy Policy" },
@@ -2824,6 +2868,7 @@ const CHILD_HELP: readonly Region[] = [
     followsText: "start",
     differs: { what: ["background", "y"], by: `${OVER_INERT}; ${AI_CHECKS}` },
   },
+  SAFELY,
 ];
 
 /** The grown-ups' PIN in the menu's place: its heading, its line and the key 1. */
@@ -3123,7 +3168,11 @@ const RUSSIAN_ALONE = { language: "ru", languages: { explanation: "ru", translat
 function subjects(alone = false) {
   const about: readonly Pick<ModuleCard, "about" | "skillList">[] = [
     {
-      about: aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
+      about: {
+        ...aboutOf("mathematics", [1, 2, 3, 4, 5, 6]),
+        tagline:
+          "Olympiad problems for grades 1–6: patterns, logic, shapes and reasoning, each task at a band of its own.",
+      },
       skillList: skillsOf(["Number patterns", "Logic puzzles", "Perimeter"], 45),
     },
   ];
@@ -3135,7 +3184,12 @@ function subjects(alone = false) {
     language: "en",
     languages: BOARD_LANGUAGES,
     ...(alone ? RUSSIAN_ALONE : {}),
-    about: { ...aboutOf("mathematics", []), ageCategories: ["adult"] },
+    about: {
+      ...aboutOf("mathematics", []),
+      ageCategories: ["adult"],
+      tagline:
+        "The eleven tasks of the tutor’s check board, solved on the sheet of a task from paper; the AI checks each one.",
+    },
     skillList: skillsOf(["Arithmetic", "Word problems", "Equations"], 3),
   };
   return framed(
@@ -3144,11 +3198,9 @@ function subjects(alone = false) {
   );
 }
 
-/**
- * Why a card of Subjects is shorter than the mockup's: it has no tagline of its module, which its
- * page shows.
- */
-const NO_ABOUT = "the card has no tagline of its module, which its page has (Д63)";
+/** Why a card of Subjects is a line shorter than the mockup's on the phone, and all of it higher. */
+const MARK_ALONE =
+  "on the phone the mark that does not fit beside a module's title shows its icon alone in app, and wraps under it in the mockup";
 
 const SUBJECTS_REGIONS: readonly Region[] = [
   {
@@ -3161,7 +3213,14 @@ const SUBJECTS_REGIONS: readonly Region[] = [
     name: "the first module connected",
     mockup: { css: 'div[data-card="Olympiad maths 1–6"]' },
     app: { css: "section:first-of-type .nt-catalog-card:first-child" },
-    differs: { what: ["height", "font-size"], by: `${NO_ABOUT}; ${NO_TEXT}` },
+    differs: { what: ["font-size", "height"], by: `${NO_TEXT}; ${MARK_ALONE}` },
+  },
+  {
+    name: "its line of what it teaches",
+    mockup: { css: 'div[data-card="Olympiad maths 1–6"] > span:nth-of-type(2)' },
+    app: { css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-tag" },
+    followsText: "start",
+    differs: { what: ["y"], by: MARK_ALONE },
   },
   {
     name: "its About the module",
@@ -3170,7 +3229,7 @@ const SUBJECTS_REGIONS: readonly Region[] = [
       css: "section:first-of-type .nt-catalog-card:first-child .nt-catalog-ways > button[data-about]",
     },
     followsText: "end",
-    differs: { what: ["y"], by: NO_ABOUT },
+    differs: { what: ["y"], by: MARK_ALONE },
   },
 ];
 
@@ -3705,6 +3764,7 @@ function modulePage(
               {...(back === undefined ? {} : { back })}
               onBack={() => {}}
               onMap={() => {}}
+              onLicense={() => {}}
               onContinue={() => {}}
               onConnect={() => {}}
               onDisconnect={() => {}}
@@ -6300,23 +6360,30 @@ const SETTINGS: readonly Compared[] = [
       },
     ],
   },
-  {
-    state: "who-pin-forgot",
-    draw: whoForgot,
-    regions: [
-      askWindow("Sign in again"),
-      {
-        name: "Google's button",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-ask-google" },
-      },
-      {
-        name: "its Cancel",
-        mockup: { css: "[role=alertdialog] button:last-of-type" },
-        app: { css: "[role=alertdialog] button.nt-ask-plain" },
-      },
-    ],
-  },
+  ...(
+    [
+      ["who-pin-forgot", undefined],
+      ["who-pin-none", PIN_NONE],
+    ] as const
+  ).map(
+    ([state, why]): Compared => ({
+      state,
+      draw: () => whoForgot(why),
+      regions: [
+        askWindow("Sign in again"),
+        {
+          name: "Google's button",
+          mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
+          app: { css: "[role=alertdialog] button.nt-ask-google" },
+        },
+        {
+          name: "its Cancel",
+          mockup: { css: "[role=alertdialog] button:last-of-type" },
+          app: { css: "[role=alertdialog] button.nt-ask-plain" },
+        },
+      ],
+    }),
+  ),
   {
     state: "settings-profile",
     draw: settings(),
@@ -8165,7 +8232,7 @@ const SCREENS: readonly Compared[] = [
         mockup: { css: 'div[data-card="Introductory block"] .nt-lang-note' },
         app: { css: ".nt-catalog-card .nt-lang-note" },
         followsText: "start",
-        differs: { what: ["y"], by: NO_ABOUT },
+        differs: { what: ["y"], by: MARK_ALONE },
       },
     ],
   },
@@ -8177,7 +8244,17 @@ const SCREENS: readonly Compared[] = [
       true,
     ),
     settle: pageIn,
-    regions: [...pageHead(true, true), PAGE_OFF],
+    regions: [
+      ...pageHead(true, true),
+      PAGE_OFF,
+      {
+        name: "the license, which leads to its text",
+        mockup: { css: '.nt-mp-info button:text-is("Apache-2.0")' },
+        app: { css: "button.nt-mp-license" },
+        followsText: "start",
+        differs: { what: ["y"], by: PAGE_TEXTS },
+      },
+    ],
   },
   {
     state: "module-page-loading",

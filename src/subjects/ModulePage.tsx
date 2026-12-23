@@ -6,7 +6,8 @@
 // back too. Under it the module's header — its tile, title, tagline and line, Continue and "Connected" or
 // Connect, and the profile's progress; Continue shut, with why, as Home's Solve, while the learner's
 // own task skill has no tasks for the profile —, the facts, About the module with its techniques, the
-// example tasks on their squared sheets with no answer, the skills by tier, Information, and on a
+// example tasks on their squared sheets with no answer, the skills by tier, Information, whose
+// license leads to its text, and on a
 // connected module "Disconnect the module", the one place a module is disconnected. A block the
 // module has no data for is not drawn; while the module is read, the shapes of the page stand. The
 // module's own texts are in its text language, the rest in the screen's. The focus comes to
@@ -49,6 +50,8 @@ export interface ModulePageProps {
   readonly back?: string;
   readonly onBack: () => void;
   readonly onMap?: () => void;
+  /** Opens the text of the version's license; none, and Information names it alone. */
+  readonly onLicense?: () => void;
   readonly onContinue: () => void;
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
@@ -387,7 +390,15 @@ function PageBody({
           {view.info.map((row) => (
             <div key={row.name}>
               <dt>{row.name}</dt>
-              <dd {...(row.lang === undefined ? {} : { lang: row.lang })}>{row.value}</dd>
+              <dd {...(row.lang === undefined ? {} : { lang: row.lang })}>
+                {row.license === true && props.onLicense !== undefined ? (
+                  <button type="button" className="nt-link nt-mp-license" onClick={props.onLicense}>
+                    {row.value}
+                  </button>
+                ) : (
+                  row.value
+                )}
+              </dd>
             </div>
           ))}
         </dl>

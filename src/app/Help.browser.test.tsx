@@ -102,7 +102,13 @@ describe("the adult's Help", () => {
         .getAllByRole("button")
         .map((page) => page.textContent)
         .filter((text) => text !== ""),
-    ).toEqual(["Profile", "Privacy Policy", "Terms of Use", "Accessibility"]);
+    ).toEqual([
+      "Profile",
+      "How to use the AI tutor safely",
+      "Privacy Policy",
+      "Terms of Use",
+      "Accessibility",
+    ]);
 
     // A text: its sheet over the screen, once read, the menu gone; its foot, the text's page.
     await userEvent.click(help.getByRole("button", { name: "Terms of Use" }));
@@ -127,6 +133,16 @@ describe("the adult's Help", () => {
     await userEvent.click(screen.getByRole("button", { name: "Help" }));
     await userEvent.click(screen.getByRole("button", { name: "Accessibility" }));
     expect(openLegal).toHaveBeenLastCalledWith({ screen: "legal", parts: ["accessibility"] });
+  });
+
+  it.each(["adult", "under_13"])("leads a learner of %s to the page on the tutor", async (age) => {
+    const { dialog } = await openHelp(chosen(age));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "How to use the AI tutor safely" }),
+    );
+    expect(window.location.hash).toBe("#/tutor");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    window.location.hash = "";
   });
 
   it("closes by Escape, the focus back on the profile's pill", async () => {

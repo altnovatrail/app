@@ -248,7 +248,7 @@ export function AdultSection({
   /** api deactivated the account on the page Account; none, and the section has no such page. */
   readonly onAccountChanged?: (account: Account) => void;
   /** api deleted the account on the page Account. */
-  readonly onAccountDeleted?: () => void;
+  readonly onAccountDeleted?: (linked: boolean) => void;
   /** The profile whose page the section opens on: a child just added. */
   readonly opened?: string;
 }) {

@@ -99,16 +99,20 @@ export function firebaseSignIn(signIn: Deployment["signIn"]): SignInService {
       if (user === null) return { kind: "unknown", code: "no-user" };
       try {
         let again = false;
+        let accessToken: string | undefined;
         if (import.meta.env.DEV) {
           const { signInLocally } = await import("./local.ts");
           again = await signInLocally(auth);
         }
-        if (!again) await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        if (!again) {
+          const signed = await reauthenticateWithPopup(user, new GoogleAuthProvider());
+          accessToken = GoogleAuthProvider.credentialFromResult(signed)?.accessToken;
+        }
         // The development token may be another user's: only the same one is a fresh sign-in.
         const now = auth.currentUser;
         if (now === null || now.uid !== user.uid) return { kind: "mismatch" };
         await now.getIdToken(true);
-        return { kind: "done" };
+        return accessToken === undefined ? { kind: "done" } : { kind: "done", accessToken };
       } catch (error) {
         return resultOf(error);
       }

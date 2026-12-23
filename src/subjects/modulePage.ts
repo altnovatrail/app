@@ -79,6 +79,8 @@ export interface PageInfo {
   readonly name: string;
   readonly value: string;
   readonly lang?: string;
+  /** The row of the license, whose value leads to its text. */
+  readonly license?: true;
 }
 
 export interface ModulePageView {
@@ -279,7 +281,12 @@ function infoOf(manifest: open.Manifest, words: Words, language: Language): Page
       value: listFormat(language, { type: "conjunction" }).format(about.authors),
     });
   }
-  info.push({ name: words.text("subjects.about-license"), value: manifest.license, lang: "en" });
+  info.push({
+    name: words.text("subjects.about-license"),
+    value: manifest.license,
+    lang: "en",
+    license: true,
+  });
   if (about !== undefined) {
     const ages = agesOf(about).map((age) => words.text(`subjects.age-${age}`));
     const grades = gradesOf(about, words, language);

@@ -74,6 +74,8 @@ export function usePinCheck(onRight: () => void): PinCheck {
           : words.text("pin.locked", {
               time: dateTimeFormat(language, { timeStyle: "short" }).format(result.until),
             });
+      case "none":
+        return words.text("pin.none");
       case "failed":
         return failureText(result.failure, words);
       default:

@@ -58,6 +58,7 @@ import { expectLoaded, expectLoading } from "../test/loading.ts";
 import { restPointer } from "../test/pointer.ts";
 import { MySubjects } from "./MySubjects.tsx";
 import type { ModuleCard } from "./modules.ts";
+import { connectAsked, openConnect } from "./pageRoute.ts";
 import { CatalogScreen, SubjectsPage } from "./SubjectsPage.tsx";
 
 beforeEach(restPointer);
@@ -1532,6 +1533,55 @@ describe("a course", () => {
     await card("Olympiad Maths");
     await card("A physics course");
     expect(titles().indexOf("A physics course")).toBeLessThan(titles().indexOf("Olympiad Maths"));
+  });
+
+  it("leads from a grade not connected on Home to that grade's Connect in Subjects, the once", async () => {
+    openConnect(GRADES[2]);
+    expect(window.location.hash).toBe("#/subjects");
+    const setup: Setup = {
+      page: "subjects",
+      connected: grades([G1]),
+      catalog: grades([G1, G2, G3]),
+      courses: [COURSE],
+    };
+    await renderSubjects(setup);
+    const course = within(await screen.findByRole("article", { name: "Olympiad Maths" }));
+    const third = within(course.getAllByRole("listitem")[2] as HTMLElement);
+    const connect = third.getByRole("button", { name: "Connect" });
+    await vi.waitFor(() => expect(connect).toHaveFocus());
+    await expect(connect).toBeInViewport();
+    // Subjects opened later begins where it always does.
+    cleanup();
+    await renderSubjects(setup);
+    await screen.findByRole("article", { name: "Olympiad Maths" });
+    expect(document.activeElement).not.toHaveAttribute("data-module");
+  });
+
+  it("forgets the grade chosen on Home once Subjects is left before its lists came", async () => {
+    window.location.hash = "";
+    openConnect(GRADES[2]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const gone = new Promise((resolve) =>
+      window.addEventListener("hashchange", resolve, { once: true }),
+    );
+    window.location.hash = "#/";
+    await gone;
+    window.location.hash = "#/subjects";
+    expect(connectAsked()).toBeUndefined();
+  });
+
+  it("says on a module's card what it teaches, in the language of its texts", async () => {
+    await renderSubjects({
+      page: "subjects",
+      catalog: [
+        { moduleId: GRADES[1], packageDigest: G2 },
+        { moduleId: MATH, packageDigest: D1 },
+      ],
+    });
+    const tagged = await card("Olympiad Maths, grade 2");
+    expect(tagged.getByText("Even and odd, and simple logic")).toHaveAttribute("lang", "en");
+    await card("Number puzzles");
+    expect(document.querySelectorAll(".nt-catalog-tag")).toHaveLength(1);
   });
 
   it("is one card on Subjects, a tile a grade, which connects a grade at once and disconnects one", async () => {

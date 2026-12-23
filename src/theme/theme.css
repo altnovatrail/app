@@ -1006,6 +1006,12 @@ button.nt-lang-pill {
 .nt-welcome .nt-lead {
   font-size: 1rem;
 }
+/* What came of the last sign-out or deletion: a quiet line under the lead. */
+.nt-welcome .nt-column > p[role="status"] {
+  margin: 0.75rem 0 0;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.45;
+}
 .nt-welcome-mark {
   display: flex;
   align-items: center;
@@ -3748,6 +3754,9 @@ div.nt-map-off > p {
  * and the foot at the card's bottom, so the cards of a row end alike, About the module and the
  * map at its end.
  */
+.nt-reference .nt-card.nt-catalog-card {
+  padding: 1.0625rem 1.1875rem 0.6875rem;
+}
 .nt-catalog-card .nt-module-head {
   align-items: flex-start;
 }
@@ -3776,6 +3785,13 @@ div.nt-map-off > p {
 .nt-mp-lang {
   margin: 0;
   font-size: 0.9375rem;
+}
+/* What the module teaches: its tagline. */
+.nt-module article p.nt-catalog-tag {
+  margin: 0.75rem 0 0;
+  color: #3a3a3c;
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 .nt-lang-note > svg,
 .nt-mp-lang > svg {
@@ -3852,10 +3868,11 @@ div.nt-map-off > p {
   gap: 0.25rem 0.625rem;
 }
 /*
- * The mark Evolving of a course in Subjects is the small pill of the kind beside it, and its target
+ * The marks beside a title in Subjects, a course's and a module's, are small pills, and their target
  * still 44: the transparent border above and below gives the height, and takes no room of the line.
  */
-.nt-course-name .nt-kind-marks > button.nt-subject-kind {
+.nt-course-name .nt-kind-marks > button.nt-subject-kind,
+.nt-catalog-name .nt-kind-marks > button.nt-subject-kind {
   min-block-size: var(--nt-target);
   margin-block: -0.5625rem;
   border-block: 0.5625rem solid transparent;
@@ -5281,6 +5298,10 @@ button.nt-menu-back {
 .nt-help .nt-help-pages > button.nt-link {
   padding: 0 calc(0.625rem - 0.0625rem);
   font-size: var(--nt-size-body);
+}
+/* A name of two lines in some languages: from the start, as the rest of Help's text. */
+.nt-help .nt-help-pages > button.nt-link.nt-help-safely {
+  text-align: start;
 }
 /*
  * The grown-ups' PIN in the menu's place, as the mockup's `later-grownups`: a column 14 apart —
@@ -10088,12 +10109,6 @@ dialog.nt-pin button.nt-icon-only.nt-pin-delete {
   color: var(--nt-text);
   font-size: 1.375rem;
 }
-dialog.nt-pin > p.nt-pin-note {
-  margin: 0.625rem 0 0;
-  text-align: center;
-  color: var(--nt-text-muted);
-  font-size: 0.75rem;
-}
 .nt-top-pills button.nt-bell-new {
   position: relative;
 }
@@ -10773,6 +10788,10 @@ button.nt-mp-link {
 }
 .nt-mp-info dd {
   margin: 0;
+}
+/* The license's name as a link: 44 to hit, in a row as high as the others. */
+button.nt-link.nt-mp-license {
+  margin: -0.75rem -0.5rem;
 }
 button.nt-mp-off {
   align-self: flex-start;

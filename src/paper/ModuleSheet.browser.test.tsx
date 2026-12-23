@@ -12,7 +12,7 @@
 // Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
-import { HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import { AccountService, HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -231,6 +231,9 @@ async function renderSheet(setup: Setup = {}) {
   const api = routedApi((router) => {
     router.service(WorkService, {
       putWork: (request) => ({ work: { attemptId: request.work?.attemptId ?? "" } }),
+    });
+    router.service(AccountService, {
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
     });
     router.service(LearningService, {
       getOpenAttempt: (request) => ({

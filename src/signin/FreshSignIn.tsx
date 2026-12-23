@@ -22,8 +22,11 @@ export interface FreshSignInProps {
   readonly why: string;
   /** What the cover says while the action goes. */
   readonly waiting: WaitWords;
-  /** The action, once signed in again: none when it is done, else what it came to. */
-  readonly act: () => Promise<Failure | undefined>;
+  /**
+   * The action, once signed in again, with Google's access token where the window gave one: none
+   * when it is done, else what it came to.
+   */
+  readonly act: (accessToken: string | undefined) => Promise<Failure | undefined>;
   /** The action is done. */
   readonly onDone: () => void;
   readonly onClose: () => void;
@@ -86,7 +89,7 @@ export function FreshSignIn({ why, waiting, act, onDone, onClose }: FreshSignInP
       return;
     }
     setWait(waiting);
-    const failure = await act();
+    const failure = await act(result.accessToken);
     if (!mounted.current) return;
     setWait(undefined);
     if (failure === undefined) {

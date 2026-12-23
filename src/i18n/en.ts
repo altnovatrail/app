@@ -269,6 +269,15 @@ export const en = {
     "A mouse wheel, a trackpad and the arrow keys move the sheet across and down once it has the focus, and the arrow keys move a task from paper by its grip",
   "accessibility.moving-when":
     "There is no date: buttons that move the sheet come back only if the platform decides so",
+  /** The buttons of a task's options on the tracing paper, which canvas declares; Fit is its word. */
+  "accessibility.options": "The size of a task's options",
+  "accessibility.options-criteria":
+    "2.5.5 Target Size (Enhanced), level AAA; 2.5.8 Target Size (Minimum), level AA",
+  "accessibility.options-why":
+    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
+  "accessibility.options-instead":
+    "Larger and Fit on the task, and Zoom in, make the options bigger, and the keyboard reaches each of them at any size",
+  "accessibility.options-when": "There is no date: the options stay the size of the task's text",
   /** Check and Not yet are the words of the task screen, Can't read this its reading's. */
   "accessibility.check": "Sending an answer with Check",
   "accessibility.check-criteria": "3.3.4 Error Prevention (Legal, Financial, Data), level AA",
@@ -392,6 +401,8 @@ export const en = {
   "pin.forgot": "Forgot the PIN? Sign in again",
   "pin.reset-why":
     "To set a new PIN, sign in with Google once more: it shows that the account’s grown-up is here",
+  /** An account that holds a child and has no PIN: why the fresh sign-in comes before one is set. */
+  "pin.none": "No PIN is set yet. Sign in with Google to set one: it shows that a grown-up is here",
   "pin.new-step": "A new PIN",
   "pin.new": "Set a new PIN",
   "pin.new-line":
@@ -514,6 +525,12 @@ export const en = {
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
+  /**
+   * After the account's deletion, on the sign-in screen, when Google did not say that its link was
+   * taken back. "Linked apps" is the name of Google's own page, as its help has it.
+   */
+  "account.link-left":
+    "Account deleted. The link with Google may still be there: you can remove it in your Google Account, on the “Linked apps” page",
   "common.cancel": "Cancel",
   /** A button that shows its icon alone, ×, and its tooltip: closes a pop-over or a panel. */
   "common.close": "Close",
@@ -791,6 +808,8 @@ export const en = {
   /** A module connected that has no current version for the learner. */
   "subjects.unavailable": "Not available now",
   "subjects.connect": "Connect",
+  /** The cover while a module is being connected. */
+  "subjects.connecting": "Connecting the module…",
   /** On a module's card: its skill graph is a chain, so its lessons go one after another. */
   "subjects.sequential": "In order",
   /** The second card at the top: "Tasks from my paper", the tasks of a page of the learner's book. */
@@ -2136,17 +2155,15 @@ export const en = {
   "paper.question-placeholder": "Ask about this task…",
   /**
    * Grown-up mode of the tutor on a task from paper, behind the grown-ups' PIN: the key in the
-   * panel's head, its name; the PIN's dialog — its line, the same in red after a wrong PIN, the
-   * dots of the digits entered for a screen reader, Cancel and the delete key, and the line under
-   * it while the PIN is the same for everyone.
+   * panel's head, its name; the PIN's dialog — its line, the line where the account's first PIN is
+   * set, the dots of the digits entered for a screen reader, Cancel and the delete key.
    */
   "grown.mode": "Grown-up mode",
   "grown.pin-line": "Enter your PIN to lift the tutor's limits on this task.",
-  "grown.pin-wrong": "Wrong PIN. Try again.",
+  "grown.set-line": "From now on, grown-up mode opens with this PIN.",
   "grown.pin-dots": "{n} of 4 digits",
   "grown.pin-cancel": "Cancel",
   "grown.pin-delete": "Delete",
-  "grown.pin-note": "The PIN is 5555 for now.",
   /** The band under the panel's head while the mode is on, and its button. */
   "grown.band-line": "No limits, up to the full solution. Turn it off before the child goes on.",
   "grown.off": "Turn off",

@@ -93,6 +93,23 @@ import {
   profileOf,
 } from "./settings.ts";
 
+/** The grown-ups' PIN of the account, as the screen that asks it needs to know. */
+export interface GrownUpsPin {
+  /**
+   * `set`, and it is asked; `none`, and the grown-up who asks sets it; `sign-in`, none though the
+   * account holds a child: only a fresh sign-in shows that a grown-up sets it.
+   */
+  readonly state: "set" | "none" | "sign-in";
+  /** The PIN was set, by this screen or on another device. */
+  readonly onSet: () => void;
+}
+
+/** The PIN of an account as it stands. */
+function pinState(account: Account): GrownUpsPin["state"] {
+  if (account.pinSet) return "set";
+  return account.profiles.some((profile) => !profile.owner) ? "sign-in" : "none";
+}
+
 /** The learner chosen, and what the bar above the learner's screens does. */
 export interface Learner {
   readonly learner: Profile;
@@ -117,8 +134,10 @@ export interface Learner {
   readonly takeAccount?: () => boolean;
   /** A profile of the account keeps its works on the server: the bell says it can be turned off. */
   readonly storing?: boolean;
-  /** Settings is behind the grown-ups' PIN on this profile: a child's, once the PIN is set. */
+  /** Settings is behind the grown-ups' PIN on this profile: a child's. */
   readonly settingsLocked?: boolean;
+  /** The account's PIN, for what asks it on a learner's screen. None in a screen's own test. */
+  readonly grownUpsPin?: GrownUpsPin;
   /** Opens Settings, its PIN passed where it has one. None in a screen's own test. */
   readonly openSettings?: () => void;
   /**
@@ -167,6 +186,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     else void holder.open(owner);
   }, [holder, owner]);
   const [left, setLeft] = useState(false);
+  // The account deleted here, whose link with Google may have stayed: the sign-in screen says so.
+  const [linked, setLinked] = useState(false);
   const { language, words } = useLanguage();
   const route = useRoute();
   // Where the legal pages' close goes back to: home, unless the section opened them. Memory alone,
@@ -199,6 +220,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     | undefined
   >(undefined);
   const [sectionPin, setSectionPin] = useState(false);
+  // The section's PIN where the account holds a child and has none: signed in again, it is set.
+  const [sectionSigned, setSectionSigned] = useState(false);
   // Whom the section was opened for past the PIN, or with none asked — the choice, "", or a learner —,
   // until it is left or its account closes: it asks the PIN again at each opening, and of no one else.
   const [unlockedFor, setUnlockedFor] = useState<string | undefined>(undefined);
@@ -226,7 +249,6 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   // with none, a child added in it asks none until the section is left.
   const guarded =
     open &&
-    state.account.pinSet &&
     state.account.profiles.some((profile) => !profile.owner) &&
     (state.step === "choose" || !state.learner.owner);
   // The learner's own profile deactivated or shut in the section opened from it sends the session to
@@ -238,7 +260,10 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   }
   const unlocked = sectionFor !== undefined && unlockedFor === sectionFor;
   useEffect(() => {
-    if (sectionFor === undefined) setUnlockedFor(undefined);
+    if (sectionFor === undefined) {
+      setUnlockedFor(undefined);
+      setSectionSigned(false);
+    }
   }, [sectionFor]);
   useEffect(() => {
     if (sectionFor !== undefined && !guarded) setUnlockedFor(sectionFor);
@@ -330,12 +355,14 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   const leaveDeleted = useRef(() => {});
   leaveDeleted.current = () => {
     setLeft(false);
+    setLinked(false);
     navigate(HOME);
     void session.accountDeleted();
   };
-  const onAccountDeleted = useCallback(() => {
+  const onAccountDeleted = useCallback((linkLeft: boolean) => {
     channel.current?.postMessage(accountMessage("deleted"));
     leaveDeleted.current();
+    setLinked(linkLeft);
   }, []);
   // The screen they close to is Home while a learner is chosen, in their language.
   if (route.screen === MODULE_LICENSE.screen || route.screen === TUTOR.screen) {
@@ -369,6 +396,50 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   if (open && route.screen === ADULTS.screen) {
     const { account } = state;
     const owner = account.profiles.find((profile) => profile.owner);
+    const startAdding = () => {
+      addFlow.current = undefined;
+      setAdding("settings");
+    };
+    // The PIN's place where there is none though a child is: a fresh sign-in, then the PIN set.
+    const firstPin = (opened: () => void, closed: () => void) =>
+      sectionSigned ? (
+        <NewPin
+          first
+          onSet={() => {
+            setSectionSigned(false);
+            session.pinWasSet();
+            opened();
+          }}
+          onSignInAgain={() => setSectionSigned(false)}
+          onClose={() => {
+            setSectionSigned(false);
+            closed();
+          }}
+        />
+      ) : (
+        <FreshSignIn
+          why={words.text("pin.none")}
+          waiting="signin.signing"
+          act={async () => undefined}
+          onDone={() => setSectionSigned(true)}
+          onClose={closed}
+        />
+      );
+    const unset = pinState(account) === "sign-in";
+    if (guarded && !unlocked && unset) {
+      const pin = firstPin(
+        () => setUnlockedFor(sectionFor),
+        () => navigate(HOME),
+      );
+      return sectionSigned ? (
+        pin
+      ) : (
+        <>
+          <Waiting ground="page" />
+          {pin}
+        </>
+      );
+    }
     if (guarded && !unlocked) {
       return (
         <>
@@ -424,10 +495,17 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         />
       );
     }
-    const startAdding = () => {
-      addFlow.current = undefined;
-      setAdding("settings");
-    };
+    const addingPin =
+      sectionPin && unset
+        ? firstPin(
+            () => {
+              setSectionPin(false);
+              startAdding();
+            },
+            () => setSectionPin(false),
+          )
+        : undefined;
+    if (addingPin !== undefined && sectionSigned) return addingPin;
     return (
       <KeyHolderProvider holder={holder}>
         <AdultSection
@@ -455,7 +533,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           onAdd={() => {
             setAdded(undefined);
             // Asked at this opening already where the section is guarded.
-            if (account.pinSet && !guarded) setSectionPin(true);
+            if (unset || (account.pinSet && !guarded)) setSectionPin(true);
             else startAdding();
           }}
           onDeleted={onDeleted}
@@ -466,7 +544,9 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             setRestating({ profileId: profile.profileId, from: "settings" });
           }}
         />
-        {sectionPin ? (
+        {addingPin !== undefined ? (
+          addingPin
+        ) : sectionPin ? (
           <PinSheet
             why={words.text("pin.add")}
             onRight={() => {
@@ -489,10 +569,12 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         <SignInScreen
           onSignIn={async () => {
             setLeft(false);
+            setLinked(false);
             return session.signIn();
           }}
           {...(state.result === undefined ? {} : { result: state.result })}
           left={left}
+          linked={linked}
           onLegal={(page) => openLegal(HOME, page)}
         />
       );
@@ -534,11 +616,14 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     case "choose": {
       const { account } = state;
       const locked = account.profiles.some((profile) => !profile.owner);
+      // A child is there and no PIN: whatever asks the PIN begins with the fresh sign-in that sets it.
+      const unset = pinState(account) === "sign-in";
       if (forgot?.step === "new") {
         const then = forgot.for;
         const shutId = forgot.profileId;
         return (
           <NewPin
+            first={!account.pinSet}
             onSet={() => {
               setForgot(undefined);
               session.pinWasSet();
@@ -608,14 +693,22 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
             first={state.first}
             onChoose={(profile) => {
               if (profileOff(profile)) {
-                const step = agreedSelf(profile) ? "own" : "pin";
-                setOffFor({ profileId: profile.profileId, step });
-              } else if (profile.owner && locked) setPinFor("owner");
-              else if (!profile.owner && ageShut(profile)) setAgePin(profile.profileId);
-              else session.choose(profile.profileId);
+                const { profileId } = profile;
+                if (agreedSelf(profile)) setOffFor({ profileId, step: "own" });
+                else if (unset) setForgot({ step: "sign-in", for: "off", profileId });
+                else setOffFor({ profileId, step: "pin" });
+              } else if (profile.owner && locked) {
+                if (unset) setForgot({ step: "sign-in", for: "owner" });
+                else setPinFor("owner");
+              } else if (!profile.owner && ageShut(profile)) {
+                const { profileId } = profile;
+                if (unset) setForgot({ step: "sign-in", for: "age", profileId });
+                else setAgePin(profileId);
+              } else session.choose(profile.profileId);
             }}
             onAdd={() => {
-              if (account.pinSet) setPinFor("add");
+              if (unset) setForgot({ step: "sign-in", for: "add" });
+              else if (account.pinSet) setPinFor("add");
               else setAdding("who");
             }}
             onSignOut={() => void session.signOut()}
@@ -682,13 +775,19 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 onDeleted(profileId);
               }}
               onFailed={onFailed}
-              onGrownUp={() => setOffFor({ profileId: offOne.profileId, step: "pin" })}
+              onGrownUp={() => {
+                const { profileId } = offOne;
+                if (unset) {
+                  setOffFor(undefined);
+                  setForgot({ step: "sign-in", for: "off", profileId });
+                } else setOffFor({ profileId, step: "pin" });
+              }}
               onClose={() => setOffFor(undefined)}
             />
           )}
           {forgot?.step === "sign-in" ? (
             <FreshSignIn
-              why={words.text("pin.reset-why")}
+              why={words.text(unset ? "pin.none" : "pin.reset-why")}
               waiting="signin.signing"
               act={async () => undefined}
               onDone={() => setForgot({ ...forgot, step: "new" })}
@@ -732,9 +831,16 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                 takeAccount,
                 storing: state.account.profiles.some((each) => each.workStorage),
                 device,
-                settingsLocked: state.account.pinSet && !state.learner.owner,
+                settingsLocked: !state.learner.owner,
+                grownUpsPin: {
+                  state: pinState(state.account),
+                  onSet: () => session.pinWasSet(),
+                },
                 openSettings: () => {
-                  setUnlockedFor(state.learner.profileId);
+                  // Past the menu's PIN; where there is none to ask, the section has it set first.
+                  if (pinState(state.account) !== "sign-in") {
+                    setUnlockedFor(state.learner.profileId);
+                  }
                   navigate(ADULTS);
                 },
               }}

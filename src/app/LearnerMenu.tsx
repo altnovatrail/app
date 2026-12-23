@@ -4,7 +4,8 @@
 // it, as a pop-over, who is learning now and "Switch learner"; "Settings", the section for adults,
 // where each profile's hints are set — on a child's profile behind the grown-ups' PIN, which opens in
 // the menu's own place, "For grown-ups", and is asked at each opening, as the mockup's
-// `later-switch` and `later-grownups` —; "Help", open to every learner outside the PIN, a child's
+// `later-switch` and `later-grownups`, and on an account with none yet is set past a fresh sign-in,
+// where Settings opens —; "Help", open to every learner outside the PIN, a child's
 // own under 18, in the menu's place too, each with a way back; for a learner who gave the profile's
 // consent themselves, "Withdraw my consent" in red, with no PIN, whose question stands over the
 // screen once the menu has closed; and "Sign out" last. The pill stands on each of those screens, so that an adult who hands the tablet over finds
@@ -25,7 +26,7 @@ import { BELOW_BAR } from "./hang.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconValue } from "./icons.ts";
 import { PopOver } from "./PopOver.tsx";
-import { ADULTS, navigate } from "./router.ts";
+import { ADULTS, navigate, TUTOR } from "./router.ts";
 import { OpeningWindow } from "./TaskOpening.tsx";
 
 /** A row of a menu: its icon and its words, a target of the menu's whole width. */
@@ -180,6 +181,10 @@ function MenuBody({
               if (isPageText(page)) onSheet(page);
               else chosen.openLegal(legalPage(page));
             }}
+            onTutor={() => {
+              close();
+              navigate(TUTOR);
+            }}
           />
         )}
       </>
@@ -215,7 +220,11 @@ function MenuBody({
         {...(chosen.settingsLocked === true
           ? { locked: words.text("learner.settings-locked") }
           : {})}
-        onPress={() => (chosen.settingsLocked === true ? show("pin") : settings())}
+        onPress={() =>
+          chosen.settingsLocked === true && chosen.grownUpsPin?.state !== "sign-in"
+            ? show("pin")
+            : settings()
+        }
       />
       <MenuRow
         ref={helpRow}

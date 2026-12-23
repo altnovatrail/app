@@ -6,7 +6,8 @@
 // among the module's tasks, as Solve on its card on Home, going to what the engine gives; the skill
 // holds until the learner gives the choice back to the tutor on the card. The press is taken at
 // once by the cover of a task's opening, its window after 0.3 s, held till the task's sheet and
-// gone where nothing comes or the choice fails. Choosing closes the attempt open outside a lesson
+// gone where nothing comes or the choice fails; each Connect is taken so too, till api answers it.
+// Choosing closes the attempt open outside a lesson
 // for good. Beside an anchor skill whose holding is unknown, the
 // modules of the catalog that teach it are offered with Connect, `ConnectModule`, above the map, as
 // the element shows no `teaching_modules`; once one is connected, the map's state is read again in
@@ -263,6 +264,7 @@ function Offered({
     [views, profileId, moduleIds],
   );
   const cards = useRequest(read);
+  const opening = useTaskOpening();
   const [connected, setConnected] = useState<ReadonlySet<string>>(new Set());
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
@@ -278,6 +280,7 @@ function Offered({
     (moduleId: string) => {
       setPending(true);
       setFailure(undefined);
+      const wait = opening.begin(SKILL_MAP.screen, { words: "subjects.connecting" });
       api.module
         .connectModule({ profileId, moduleId })
         .then(
@@ -288,9 +291,12 @@ function Offered({
           },
           (reason: unknown) => setFailure(parseFailure(reason)),
         )
-        .finally(() => setPending(false));
+        .finally(() => {
+          setPending(false);
+          opening.end(wait);
+        });
     },
-    [api, profileId, onConnected],
+    [api, profileId, onConnected, opening],
   );
   let shown = <ModuleCardsLoading />;
   if (cards.status === "failed") {
@@ -533,12 +539,16 @@ function MapOfModule({
     (id: string) => {
       setPending(true);
       setFailure(undefined);
+      const wait = opening.begin(SKILL_MAP.screen, { words: "subjects.connecting" });
       api.module
         .connectModule({ profileId, moduleId: id })
         .then(retry, (reason: unknown) => setFailure(parseFailure(reason)))
-        .finally(() => setPending(false));
+        .finally(() => {
+          setPending(false);
+          opening.end(wait);
+        });
     },
-    [api, profileId, retry],
+    [api, profileId, retry, opening],
   );
 
   const map = read.status === "done" ? read.map : read.status === "off" ? read.off.map : undefined;

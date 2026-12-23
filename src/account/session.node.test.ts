@@ -12,7 +12,7 @@ import {
 import { Cause, RefusalSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@connectrpc/connect";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createApi } from "../api/client.ts";
 import { parseFailure } from "../api/failure.ts";
 import type { PackageChecks } from "../packages/checks.ts";
@@ -25,7 +25,7 @@ import { FIREBASE_HEARTBEAT, profileDatabase, SETTINGS } from "../storage/schema
 import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
 import { fakeSignIn } from "../test/signin.ts";
-import { marksFollow, pseudonymOf, Session, type SessionState } from "./session.ts";
+import { marksFollow, pseudonymOf, READING_MS, Session, type SessionState } from "./session.ts";
 
 const PROJECT = { projectId: "example-project", apiKey: "synthetic-web-api-key" };
 
@@ -399,6 +399,15 @@ describe("the session", () => {
     expect(session.takeReading()).toBe(false);
     await session.load();
     expect(session.takeReading()).toBe(true);
+  });
+
+  it("gives away no answer older than a minute: a goal may have ended since", async () => {
+    const { session } = harness({});
+    session.start();
+    await settled(session, "choose");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + READING_MS);
+    onTestFinished(() => now.mockRestore());
+    expect(session.takeReading()).toBe(false);
   });
 
   it("signs out of the sign-in service alone, and the account's data wait for its next sign-in", async () => {

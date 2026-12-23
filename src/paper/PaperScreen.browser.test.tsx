@@ -274,11 +274,10 @@ async function renderCamera(setup: Setup = {}) {
           }),
     });
     const quota = setup.quota;
-    if (quota !== undefined) {
-      router.service(AccountService, {
-        getQuota: () => ({ share: { profilePercent: quota } }),
-      });
-    }
+    router.service(AccountService, {
+      ...(quota === undefined ? {} : { getQuota: () => ({ share: { profilePercent: quota } }) }),
+      verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
+    });
     if (setup.debug === true) {
       router.service(DebugService, {
         getDebug: () => setup.debugAnswer ?? {},
@@ -2603,7 +2602,7 @@ it("turns grown-up mode on behind the grown-ups' PIN, for this task alone, and o
   const dialog = await screen.findByRole("dialog", { name: "Grown-up mode" });
   const pad = within(dialog);
   expect(pad.getByText("Enter your PIN to lift the tutor's limits on this task.")).toBeVisible();
-  expect(pad.getByText("The PIN is 5555 for now.")).toBeVisible();
+
   expect(pad.getByRole("img", { name: "0 of 4 digits" })).toBeVisible();
   expect(
     pad
@@ -2616,7 +2615,7 @@ it("turns grown-up mode on behind the grown-ups' PIN, for this task alone, and o
   await userEvent.click(pad.getByRole("button", { name: "Delete" }));
   expect(pad.getByRole("img", { name: "2 of 4 digits" })).toBeVisible();
   for (const digit of "34") await userEvent.click(pad.getByRole("button", { name: digit }));
-  expect(pad.getByRole("alert")).toHaveTextContent("Wrong PIN. Try again.");
+  expect(await pad.findByRole("alert")).toHaveTextContent("Wrong PIN. 2 more tries");
   expect(pad.getByRole("img", { name: "0 of 4 digits" })).toBeVisible();
   // Cancel leaves the mode off, and so does Escape.
   await userEvent.click(pad.getByRole("button", { name: "Cancel" }));

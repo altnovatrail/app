@@ -84,6 +84,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { App } from "../app/App.tsx";
 import { Boot } from "../boot/Boot.tsx";
+import { en } from "../i18n/en.ts";
 import { ru } from "../i18n/ru.ts";
 import { OWN_KEY_CHANNEL } from "../ownkey/OwnKeyContext.tsx";
 import { addProfile, openProfile } from "../storage/profile.ts";
@@ -115,6 +116,11 @@ const FILE = {
 };
 
 const OWNER = { profileId: "p1", owner: true, pseudonym: "Ёжик", ageCategory: "adult" };
+
+/** The words of the fresh sign-in where a child is there and no PIN. */
+const NO_PIN = en["pin.none"];
+/** The sign-in screen's line past a deletion that could not end the link with Google. */
+const LINK_LEFT = en["account.link-left"];
 
 /**
  * A button of the profile's header, in the menu of the learner's pill: the pill is pressed,
@@ -672,16 +678,22 @@ describe("the way in", () => {
     await vi.waitFor(() => expect(accountsAsked(asked)).toBe(2));
   });
 
-  it("goes home from the task screen when the learner has no attempt open", async () => {
+  it("goes home from the task screen when the learner has no attempt open, the account read once", async () => {
     window.location.hash = "#/task";
     const entries = window.history.length;
     const service = fakeSignIn("uid-1");
     const account = { accountId: "account-1", profiles: [OWNER] };
-    renderApp({ getAccount: () => message(GetAccountResponseSchema, { account }) }, service);
+    const { asked } = renderApp(
+      { getAccount: () => message(GetAccountResponseSchema, { account }) },
+      service,
+    );
     await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
     expect(window.location.hash).toBe("#/home");
     expect(window.history.length).toBe(entries);
+    // No task was shown, so the bell takes the account the session read.
+    await vi.waitFor(() => expect(asked).toContain("GetLegalTexts"));
+    expect(accountsAsked(asked)).toBe(1);
     window.location.hash = "";
   });
 
@@ -902,6 +914,7 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
           version: "1.0.0",
           title: "Choices",
           languages: { explanation: "en" },
+          license: "Apache-2.0",
         }),
         moduleFormatVersion: "0.6",
       },
@@ -2241,10 +2254,190 @@ describe("the children's profiles", () => {
     expect(asked).toEqual(["withdraw c3", "on", "delete"]);
     expect(service.calls.signOut).toBe(1);
     expect(heard).toContainEqual(accountMessage("deleted"));
+    // The sign-in gave no token to end the link with Google by: the screen says that it may remain.
+    expect(screen.getByRole("status")).toHaveTextContent(LINK_LEFT);
     await vi.waitFor(async () =>
       expect((await readRegistry(device))?.databases.has(profileDatabase("c1"))).toBeFalsy(),
     );
   });
+
+  it("ends the link with Google past the account's deletion by the token of the fresh sign-in", async () => {
+    const service = fakeSignIn("uid-1");
+    service.again = { kind: "done", accessToken: "synthetic-access-token" };
+    const google = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 200 }));
+    const { asked } = renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              deactivation: OFF,
+              profiles: [OWNER],
+            },
+          }),
+        deleteAccount: () => {
+          // Google is asked once api has deleted the account, never before.
+          expect(google).not.toHaveBeenCalled();
+          return message(DeleteAccountResponseSchema, {});
+        },
+      },
+      service,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Delete the account" }));
+    const question = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(question.getByRole("button", { name: /^Delete/ }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog", { name: "Sign in again" })).getByRole(
+        "button",
+        { name: "Sign in with Google" },
+      ),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();
+    expect(asked).toContain("DeleteAccount");
+    expect(google).toHaveBeenCalledOnce();
+    expect(screen.queryByText(LINK_LEFT)).toBeNull();
+  });
+
+  it("begins with a fresh sign-in whatever asks the PIN of an account that has a child and none", async () => {
+    const service = fakeSignIn("uid-1");
+    const reset: string[] = [];
+    let pinSet = false;
+    const { asked } = renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              pinSet,
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+        resetPin: (body) => {
+          pinSet = true;
+          reset.push(fromBinary(ResetPinRequestSchema, body).newPin);
+          return message(ResetPinResponseSchema, {});
+        },
+      },
+      service,
+    );
+    // The grown-up's own card: the words of the fresh sign-in, no pad of a PIN that is not there.
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    const signIn = await noPin();
+    expect(screen.queryByRole("dialog", { name: "Enter your PIN" })).toBeNull();
+    await userEvent.click(signIn.getByRole("button", { name: "Cancel" }));
+    // A new learner too: were it to set the PIN, a child would.
+    await userEvent.click(screen.getByRole("button", { name: /^Add a learner/ }));
+    await userEvent.click((await noPin()).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Who is learning?" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Ёжик" }));
+    await userEvent.click((await noPin()).getByRole("button", { name: "Sign in with Google" }));
+    await firstPin();
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    expect(screen.getByRole("banner").textContent).toContain("Ёжик");
+    expect(reset).toEqual(["2580"]);
+    // The PIN was never set by the call that asks no fresh sign-in.
+    expect(asked).not.toContain("SetPin");
+    expect(asked).not.toContain("VerifyPin");
+  });
+
+  it("sets the PIN past a fresh sign-in before Settings from a child's profile and by its address", async () => {
+    const service = fakeSignIn("uid-1");
+    let fresh = false;
+    const { asked } = renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+        resetPin: () =>
+          fresh
+            ? message(ResetPinResponseSchema, {})
+            : refusal("unauthenticated", Cause.FRESH_SIGN_IN_NEEDED),
+      },
+      service,
+    );
+    await page.viewport(1194, 834);
+    await userEvent.click(await screen.findByRole("button", { name: "Comet" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Comet, profile menu" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Settings, behind the PIN",
+      }),
+    );
+    // No Settings before it, and the way out leads home.
+    let signIn = await noPin();
+    expect(screen.queryByRole("navigation", { name: "Settings" })).toBeNull();
+    await userEvent.click(signIn.getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
+    window.location.hash = "#/adults";
+    signIn = await noPin();
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await firstPin();
+    // api found the sign-in too old: it is asked again, and Settings is still shut.
+    signIn = await noPin();
+    expect(screen.queryByRole("navigation", { name: "Settings" })).toBeNull();
+    fresh = true;
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await firstPin();
+    await settingsList();
+    expect(asked).not.toContain("SetPin");
+    window.location.hash = "#/home";
+    await screen.findByRole("button", { name: "Comet, profile menu" });
+  });
+
+  it("closes the first PIN of Settings with nothing opened, and asks the sign-in again", async () => {
+    renderApp(
+      {
+        getAccount: () =>
+          message(GetAccountResponseSchema, {
+            account: {
+              accountId: "account-1",
+              profiles: [
+                { ...OWNER, country: "US" },
+                { profileId: "c1", pseudonym: "Comet", ageCategory: "under_13", country: "US" },
+              ],
+            },
+          }),
+      },
+      fakeSignIn("uid-1"),
+    );
+    window.location.hash = "#/adults";
+    const signIn = await noPin();
+    await userEvent.click(signIn.getByRole("button", { name: "Sign in with Google" }));
+    await screen.findByRole("heading", { level: 1, name: "Set a PIN for grown-ups" });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await vi.waitFor(() => expect(window.location.hash).toBe("#/home"));
+    window.location.hash = "#/adults";
+    await noPin();
+    window.location.hash = "";
+  });
+
+  /** The fresh sign-in in the PIN's place, on an account with a child and no PIN. */
+  async function noPin() {
+    const window = within(await screen.findByRole("alertdialog", { name: "Sign in again" }));
+    expect(window.getByText(NO_PIN)).toBeTruthy();
+    return window;
+  }
+
+  /** The first PIN of the account, twice. */
+  async function firstPin() {
+    await screen.findByRole("heading", { level: 1, name: "Set a PIN for grown-ups" });
+    await digits("2580");
+    await screen.findByRole("heading", { level: 1, name: "Enter the PIN again" });
+    await digits("2580");
+  }
+
   /** The fresh sign-in of a forgotten PIN, then the new PIN twice. */
   async function newPin() {
     await userEvent.click(
@@ -2742,19 +2935,25 @@ describe("the section for adults", () => {
           if (refused) asked += 1;
           const profiles = refused ? [OWNER] : [OWNER, { ...owner, owner: false }];
           return message(GetAccountResponseSchema, {
-            account: { accountId: "account-1", profiles },
+            account: { accountId: "account-1", pinSet: true, profiles },
           });
         },
         updateProfile: () => {
           refused = true;
           return refusal("failed_precondition", Cause.NO_PROFILE);
         },
+        verifyPin: () => message(VerifyPinResponseSchema, { check: { matches: true } }),
       },
       service,
     );
-    // The owner's card asks the PIN while the account holds a child: the child's opens at once.
+    // The owner's card asks the PIN while the account holds a child: the child's opens at once, and
+    // Settings from it asks the PIN.
+    await page.viewport(1194, 834);
     await userEvent.click(await screen.findByRole("button", { name: "Белка" }));
-    await grownUps();
+    await userEvent.click(await screen.findByRole("button", { name: "Белка, profile menu" }));
+    const menu = within(await screen.findByRole("dialog"));
+    await userEvent.click(menu.getByRole("button", { name: "Settings, behind the PIN" }));
+    await userEvent.keyboard("2580");
     await userEvent.click(await screen.findByRole("button", { name: /^Белка / }));
     expect(await screen.findByRole("heading", { level: 1, name: "Profile: Белка" })).toBeTruthy();
     await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
@@ -3078,6 +3277,23 @@ describe("the license of a module", () => {
     expect(asked).toContain("device NOTICE");
     await userEvent.click(screen.getByRole("button", { name: "Закрыть" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Главная" })).toBeTruthy();
+  });
+
+  it("opens from the module's page by its name in Information, and closes back to that page", async () => {
+    renderApp(routes(OWNER), fakeSignIn("uid-1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Ёжик" }));
+    await screen.findByRole("heading", { level: 1, name: "Home" });
+    window.location.hash = `#/subjects/${encodeURIComponent("example/choices")}`;
+    const info = within(await screen.findByRole("region", { name: "Information" }));
+    await userEvent.click(info.getByRole("button", { name: "Apache-2.0" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: en["license.title"] }),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe(`#/license/${encodeURIComponent(D1)}`);
+    await vi.waitFor(() => expect(document.querySelector("pre")?.textContent).toBe(LICENSE));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("region", { name: "Information" })).toBeTruthy();
+    expect(window.location.hash).toBe(`#/subjects/${encodeURIComponent("example/choices")}`);
   });
 });
 

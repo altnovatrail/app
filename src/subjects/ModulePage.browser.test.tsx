@@ -247,6 +247,17 @@ describe("the module page", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(go));
   });
 
+  it("leads from the license's name to its text, and names it alone with none to open", async () => {
+    const onLicense = vi.fn();
+    const { page: shown } = draw({ onLicense });
+    await userEvent.click(within(shown).getByRole("button", { name: MANIFEST.license }));
+    expect(onLicense).toHaveBeenCalledOnce();
+    cleanup();
+    const { page: plain } = draw();
+    expect(within(plain).queryByRole("button", { name: MANIFEST.license })).toBeNull();
+    expect(within(plain).getByText(MANIFEST.license)).toBeVisible();
+  });
+
   it("does not press Connect or Disconnect again while one is under way", async () => {
     // Pressed by the DOM: the browser's driver waits for a button marked disabled.
     const { on, page } = draw({ own: false, pending: true });

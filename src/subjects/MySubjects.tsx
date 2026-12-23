@@ -111,8 +111,9 @@ export function HomeScreen({
       if (grade === undefined || shown === undefined) return [];
       const offered = all
         .filter((each) => !each.connected)
-        .map(({ grade, card }) => ({
+        .map(({ grade, moduleId, card }) => ({
           grade,
+          moduleId,
           ...(card?.icon === undefined ? {} : { icon: card.icon }),
         }));
       return [

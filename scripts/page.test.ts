@@ -1,7 +1,7 @@
 // The test of the built page: `vite preview` serves build/ — ci-test builds it first — with app's
 // own plugin, and Chrome Headless Shell, WebKit and Firefox, from the image the toolchain stage
 // takes them from, open it, each in turn. A violation of either layer of the CSP fails the
-// test — but in WebKit the header's refusal of gapi's ping, which the site check expects there too
+// test — but in WebKit the header's refusal of gapi's ping, which the site check lets by in every engine
 // —, and so does any request before /deployment.json. The sign-in window goes under the header too,
 // with what Google would answer stubbed, and a request to a host but those of the sign-in fails it.
 // So do a module's license and its files from api, and the skill map's element. No file
@@ -90,7 +90,8 @@ async function open(locale = "en-US"): Promise<{
 }> {
   const context = await browser.newContext({ locale });
   const page = await context.newPage();
-  const violations = await recordViolations(page, browser.browserType().name());
+  // Google's own gapi runs in WebKit alone: the other two get a stub in its place, with no ping.
+  const violations = await recordViolations(page, browser.browserType().name() === "webkit");
   const requests: string[] = [];
   const others: string[] = [];
   page.on("request", (request) => {

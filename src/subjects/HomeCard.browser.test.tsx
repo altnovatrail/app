@@ -35,6 +35,7 @@ import "../theme/theme.css";
 import type { CourseInfo } from "./courses.ts";
 import { type CourseFrame, HomeCard, type HomeCardProps, SkillDots } from "./HomeCard.tsx";
 import type { LessonTile, ModuleCard, SkillPicks } from "./modules.ts";
+import { connectAsked } from "./pageRoute.ts";
 import type { SkillCounts } from "./states.ts";
 import { countsOfModule } from "./useSkillCounts.ts";
 
@@ -1431,7 +1432,7 @@ function course(frame: Partial<CourseFrame> = {}) {
       { grade: 1, card: ONE },
       { grade: 3, card: THREE },
     ],
-    offered: [{ grade: 2 }],
+    offered: [{ grade: 2, moduleId: "novatrail/olympiad-tasks/grade-2" }],
     onGrade,
     ...frame,
   };
@@ -1513,7 +1514,13 @@ describe("a course's card on Home", () => {
         { grade: 1, card: ONE },
         { grade: 3, card: { ...THREE, icon: { glyph: "clock", colour: "green" } } },
       ],
-      offered: [{ grade: 2, icon: { glyph: "die", colour: "orange" } }],
+      offered: [
+        {
+          grade: 2,
+          moduleId: "novatrail/olympiad-tasks/grade-2",
+          icon: { glyph: "die", colour: "orange" },
+        },
+      ],
     });
     await userEvent.click(
       within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
@@ -1531,9 +1538,12 @@ describe("a course's card on Home", () => {
     expect(getComputedStyle(two).borderTopColor).toBe("rgb(179, 95, 0)");
   });
 
-  it("leads from a grade not connected and from its link to Subjects", async () => {
+  it("leads from a grade not connected to its Connect in Subjects, and from its link to Subjects", async () => {
     const { article } = course();
-    for (const name of [/Grade 2/, "Connect grades in Subjects"]) {
+    for (const [name, asked] of [
+      [/Grade 2/, "novatrail/olympiad-tasks/grade-2"],
+      ["Connect grades in Subjects", undefined],
+    ] as const) {
       window.location.hash = "";
       await userEvent.click(
         within(article).getByRole("button", { name: "Grade 3: choose the grade" }),
@@ -1542,6 +1552,7 @@ describe("a course's card on Home", () => {
       await userEvent.click(within(grades).getByRole("button", { name }));
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(window.location.hash).toBe("#/subjects");
+      expect(connectAsked()).toBe(asked);
     }
     cleanup();
     course({ offered: [] });

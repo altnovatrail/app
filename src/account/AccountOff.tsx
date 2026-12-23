@@ -24,7 +24,7 @@ export interface AccountOffProps {
   /** api returned the account: the account as its answer gives it. */
   readonly onReactivated: (account: Account) => void;
   /** api deleted the account. */
-  readonly onDeleted: () => void;
+  readonly onDeleted: (linked: boolean) => void;
   /** api deleted a teen's profile by their withdrawal. */
   readonly onWithdrawn: (profileId: string) => void;
   /** A failure of a request, for the session: one that is its own moves it. */

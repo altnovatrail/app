@@ -22,11 +22,11 @@ import {
   authorizes,
   check,
   expectedHeader,
-  expectedRefusal,
   fetchAsk,
   hostsAtStart,
   newContext,
   originProblem,
+  pingRefused,
   releaseFiles,
   run,
   siteProblems,
@@ -250,16 +250,19 @@ describe("the rules of the site check", () => {
     ]);
   });
 
-  it("expects only connect-src refusing gapi's ping, and only in WebKit", () => {
-    // The two lines WebKit gave for it in CI, the event's and the console's.
+  it("takes only connect-src refusing gapi's ping for no violation", () => {
+    // The lines the engines gave for it: the event's, WebKit's console's and the two of Chromium's.
     const ping = "https://apis.google.com/js/gen_204?c=50%3A1";
     const event = `connect-src ${ping}`;
     const logged = `Refused to connect to ${ping} because it does not appear in the connect-src directive of the Content Security Policy.`;
-    for (const line of [event, logged, "connect-src https://apis.google.com/js/gen_204"]) {
-      expect(expectedRefusal("webkit", line)).toBe(true);
-      expect(expectedRefusal("chromium", line)).toBe(false);
-      expect(expectedRefusal("firefox", line)).toBe(false);
-      expect(expectedRefusal(undefined, line)).toBe(false);
+    for (const line of [
+      event,
+      logged,
+      `Connecting to '${ping}' violates the following Content Security Policy directive: "connect-src 'self' https://api.example.org". The action has been blocked.`,
+      `Fetch API cannot load ${ping}. Refused to connect because it violates the document's Content Security Policy.`,
+      "connect-src https://apis.google.com/js/gen_204",
+    ]) {
+      expect(pingRefused(line), line).toBe(true);
     }
     for (const line of [
       "connect-src https://apis.google.com/js/api.js",
@@ -275,7 +278,7 @@ describe("the rules of the site check", () => {
       "connect-src not a URL",
       "connect-src ",
     ]) {
-      expect(expectedRefusal("webkit", line), line).toBe(false);
+      expect(pingRefused(line), line).toBe(false);
     }
   });
 });
@@ -351,9 +354,9 @@ describe("the whole check", () => {
     const { lines, problems } = await check(ORIGIN, archive, browsers, { open });
     expect(problems).toEqual([]);
     expect(lines[0]).toBe(`/deployment.json: app reads it; api ${ORIGIN}, sign-in ${AUTH_DOMAIN}`);
-    // The page line names what WebKit is let by: what the SDK loads for Safari, and gapi's ping.
+    // The page line names what is let by: gapi's ping, and in WebKit what the SDK loads for Safari.
     expect(lines[3]).toContain(
-      "no violation of the CSP — in WebKit gapi's ping, if refused, is none —, only /deployment.json",
+      "no violation of the CSP — gapi's ping, if refused, is none —, only /deployment.json",
     );
     expect(lines[3]).toContain("— and in WebKit what the SDK loads for Safari —,");
   }, 120_000);

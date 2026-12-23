@@ -22,7 +22,8 @@ import { useNarrow } from "../app/narrow.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useDictation } from "../voice/dictation.ts";
 import { VoicingToggle } from "../voice/VoicingToggle.tsx";
-import { GrownBand, PinDialog } from "./GrownUp.tsx";
+import { GrownPin } from "./GrownPin.tsx";
+import { GrownBand } from "./GrownUp.tsx";
 
 /**
  * The tutor's button, the mockup's: 56 round, of glass, its sign in the tutor's gradient, at the
@@ -351,7 +352,7 @@ export function TutorPanel({
         {kit.ask === undefined ? null : <AskField ask={kit.ask} />}
       </div>
       {pad && grown !== undefined ? (
-        <PinDialog
+        <GrownPin
           onRight={() => {
             setPad(false);
             grown.onChange(true);

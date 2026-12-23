@@ -48,6 +48,7 @@ import { lessonsRoute } from "./LessonsScreen.tsx";
 import { nameOf, untranslated } from "./languages.ts";
 import { GradeSign, ModuleTile } from "./ModuleTile.tsx";
 import type { LessonSquare, LessonTile, ModuleCard } from "./modules.ts";
+import { openConnect } from "./pageRoute.ts";
 import {
   Cell,
   LessonCells,
@@ -1190,7 +1191,11 @@ export interface CourseFrame {
   /** The grades connected, each with its module's card, from the lowest. */
   readonly connected: readonly { readonly grade: number; readonly card: ModuleCard }[];
   /** The grades not connected, from the lowest, each with its module's icon: Subjects connects them. */
-  readonly offered: readonly { readonly grade: number; readonly icon?: open.Icon }[];
+  readonly offered: readonly {
+    readonly grade: number;
+    readonly moduleId: string;
+    readonly icon?: open.Icon;
+  }[];
   /** The profile's own grade, which its row names. */
   readonly profileGrade?: number;
   /** Another grade chosen to be shown. */
@@ -1208,7 +1213,7 @@ export function masteredOf(counts: SkillCounts): {
 /**
  * The pill of the grade a course's card shows, and its pop-over: the grades connected, each with
  * how much of it is mastered and the profile's own named, the one shown ticked; the others, which
- * lead to Subjects, where they connect; and the way to Subjects.
+ * lead to Subjects, each to its own Connect there; and the way to Subjects.
  */
 function GradePill({ frame }: { readonly frame: CourseFrame }) {
   const { words } = useLanguage();
@@ -1216,10 +1221,6 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
   const name = words.text("subjects.grade", { grade: frame.grade });
   // A grade not connected is described by where it leads: Subjects, which connects it.
   const linkId = useId();
-  const toSubjects = (close: () => void) => {
-    close();
-    navigate(SUBJECTS);
-  };
   return (
     <PopOver
       label={words.text("home.grades", { course: frame.course.title })}
@@ -1276,13 +1277,16 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             <>
               <hr className="nt-grades-sep" />
               <div className="nt-grades-list">
-                {frame.offered.map(({ grade, icon }) => (
+                {frame.offered.map(({ grade, moduleId, icon }) => (
                   <button
                     key={grade}
                     type="button"
                     className="nt-grade-opt"
                     aria-describedby={linkId}
-                    onClick={() => toSubjects(close)}
+                    onClick={() => {
+                      close();
+                      openConnect(moduleId);
+                    }}
                   >
                     <GradeSign className="nt-grade-num" grade={grade} icon={icon} off />
                     <span className="nt-grade-words">
@@ -1301,7 +1305,10 @@ function GradePill({ frame }: { readonly frame: CourseFrame }) {
             id={linkId}
             type="button"
             className="nt-grades-link"
-            onClick={() => toSubjects(close)}
+            onClick={() => {
+              close();
+              navigate(SUBJECTS);
+            }}
           >
             {words.text("home.grades-link")}
             <span className="nt-grades-chev">

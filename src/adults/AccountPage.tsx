@@ -22,8 +22,8 @@ export function AccountPage({
 }: {
   /** api deactivated the account: the account as its answer gives it. */
   readonly onDeactivated: (account: Account) => void;
-  /** api deleted the account. */
-  readonly onDeleted: () => void;
+  /** api deleted the account; `linked`, and its link with Google may have stayed. */
+  readonly onDeleted: (linked: boolean) => void;
   /** A failure of a request, for the session: one that is its own moves it. */
   readonly onFailed: (failure: Failure) => void;
 }) {

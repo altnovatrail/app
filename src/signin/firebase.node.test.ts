@@ -24,7 +24,10 @@ const custom = vi.hoisted(() => ({
   error: undefined as unknown,
   uid: undefined as string | undefined,
 }));
-const reauth = vi.hoisted(() => ({ error: undefined as unknown }));
+const reauth = vi.hoisted(() => ({
+  error: undefined as unknown,
+  signed: undefined as { accessToken?: string } | undefined,
+}));
 
 vi.mock("@firebase/app", () => ({
   initializeApp: (options: unknown) => {
@@ -37,6 +40,9 @@ vi.mock("@firebase/auth", () => ({
   browserPopupRedirectResolver: { resolver: true },
   GoogleAuthProvider: class {
     readonly providerId = "google.com";
+    static credentialFromResult(signed: { accessToken?: string } | undefined) {
+      return signed === undefined ? null : { accessToken: signed.accessToken };
+    }
   },
   initializeAuth: (_app: unknown, deps: unknown) => {
     calls.auth.push(deps);
@@ -55,6 +61,7 @@ vi.mock("@firebase/auth", () => ({
     calls.reauth.push(user);
     expect(provider.providerId).toBe("google.com");
     if (reauth.error !== undefined) throw reauth.error;
+    return reauth.signed;
   },
   signInWithCustomToken: async (_auth: unknown, token: string) => {
     calls.custom.push(token);
@@ -95,6 +102,7 @@ beforeEach(() => {
   custom.error = undefined;
   custom.uid = undefined;
   reauth.error = undefined;
+  reauth.signed = undefined;
   server.token = undefined;
   auth.currentUser = null;
 });
@@ -188,6 +196,13 @@ describe("firebaseSignIn", () => {
     expect(await service.reauthenticate()).toEqual({ kind: "done" });
     expect(calls.reauth).toEqual([user]);
     expect(refreshed).toEqual([true]);
+    // Google's own token, which ends the account's link with Google, comes with the answer alone.
+    reauth.signed = { accessToken: "synthetic-access-token" };
+    expect(await service.reauthenticate()).toEqual({
+      kind: "done",
+      accessToken: "synthetic-access-token",
+    });
+    refreshed.length = 1;
     reauth.error = { code: "auth/user-mismatch" };
     expect(await service.reauthenticate()).toEqual({ kind: "mismatch" });
     reauth.error = { code: "auth/popup-closed-by-user" };

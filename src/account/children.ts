@@ -91,6 +91,8 @@ export type PinResult =
   | { readonly kind: "locked"; readonly until: Date | undefined }
   /** `SetPin` found a PIN set already, on another device: it is checked instead. */
   | { readonly kind: "set-already" }
+  /** The account has no PIN to check. */
+  | { readonly kind: "none" }
   | { readonly kind: "failed"; readonly failure: Failure };
 
 /** `SetPin`, at the first child. */
@@ -117,6 +119,7 @@ export async function verifyPin(api: Api, pin: string, key: string): Promise<Pin
     return { kind: "wrong", left: check.attemptsLeft };
   } catch (reason) {
     const failure = parseFailure(reason);
+    if (refusedWith(failure, Cause.NO_PIN)) return { kind: "none" };
     if (refusedWith(failure, Cause.PIN_LOCKED)) {
       const data = failure.kind === "refused" ? failure.data : undefined;
       return {
