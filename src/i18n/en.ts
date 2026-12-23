@@ -1901,7 +1901,7 @@ export const en = {
   "device.erase-profile": "Erase the profile's data on this device",
   /** The question before the profile's data goes: the pseudonym is not declined. */
   "device.erase-profile-confirm":
-    "Profile: {pseudonym}. Its unfinished work on this device is lost, and nothing changes on the server",
+    "Profile: {pseudonym}. Its unfinished work on this device is lost. So are its pages from paper, with their photos: they are kept only here and can’t be brought back. Nothing changes on the server",
   /** The button that answers the question yes. */
   "device.erase": "Erase",
   "device.erased": "Erased",
@@ -1927,7 +1927,7 @@ export const en = {
   "device.erase-all": "Erase everything on this device",
   /** The question before everything goes: the work, the device's language, and the sign-in. */
   "device.erase-all-confirm":
-    "Everything the app keeps on this device is lost: the work of every profile and the language of the device. The app signs out, and nothing changes on the server",
+    "Everything the app keeps on this device is lost: the work of every profile and the language of the device. Pages from paper, with their photos, are kept only here and can’t be brought back. The app signs out, and nothing changes on the server",
   "device.erase-all-failed": "The sign-out didn't go through, so nothing was erased. Try again",
   /** The speaker button beside a text: reads it by the device's voice, not "listen". */
   "voice.read": "Read aloud",
