@@ -1382,7 +1382,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
     told(["blue"]);
     expect(
-      await panel().findByText("Let’s keep your choice, and come back to it at the end."),
+      await panel().findByText("Now let’s find out together."),
     ).toBeVisible();
     expect(panel().queryByText(/blue/)).toBeNull();
     // Key begins on a scene with a move made: its sheet is not empty.
