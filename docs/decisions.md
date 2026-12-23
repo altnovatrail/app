@@ -139,7 +139,7 @@
 ## No solving steps
 
 **R05. `app` leads no solving steps and has no solving mode: there is no "by steps" and no "On my own", no strip of steps and no "Step done", no chips "givens and unknown", no "Show the solution" and no adult's setting "ask before showing", and no default mode in the section for adults. Every task of a module, the check board's too, is solved on the sheet of a task from paper, with its row of Ask, Hint and Check and the tutor's one panel; its Check is the sheet's, and nothing on the row blinks on a pause.** How `#/task` opens an attempt on the sheet is in [architecture.md](architecture.md).
-- **The open view of the steps** of a module's package is read by no screen, and no step start is told to `api`: the sheet asks no technique of a step. The techniques a task has reach the learner by the sheet's hints alone.
+- **No view of steps** is asked of `api`, since the module format has held none from its version 0.11, and no step start is told to it: the sheet asks no technique of a step. The techniques a task has reach the learner by the sheet's hints alone.
 - **The profile's default mode**, the field `default_mode` of the learner's profile, is neither sent nor read: the contract marks it no longer used, and the profile's page in the section for adults has no group "Learning".
 - **The solution.** No call of `app` asks for a task's solution, and an attempt never ends "Solution shown" by `app`. An adult who wants a task solved turns on the grown-up mode on the sheet, behind the PIN, where the tutor may solve it.
 - **The attempt's record** in the profile's database holds no state of steps — no mode, no step's place, no ticks and no techniques received.
@@ -153,7 +153,7 @@
 - the default mode kept on the profile's page with nothing that reads it — a setting that changes nothing;
 - the blink of Check after a pause on the sheet: the blink belonged to the old screen's row, and the sheet's row stays the task from paper's, the same for both.
 
-— *Does not decide:* whether the module format keeps solving steps — `spec`; how a remade lesson holds its practice — the lessons remade.
+— *Does not decide:* how a remade lesson holds its practice — the lessons remade.
 
 — *Consequence:* `src/task/TaskRoute.tsx`; `src/paper/`; `src/adults/ProfilePage.tsx`; `src/storage/profile.ts`; `src/i18n/en.ts`, `src/i18n/ru.ts`; [architecture.md](architecture.md).
 
@@ -362,7 +362,7 @@
   - a frame drawn by hand round a task the AI missed, and solving a task from paper — 2.1.1, with no date.
 - **3.1.2 is not `app`'s.** `canvas` declares it for an element without the attribute `lang`: the name of the sheet's region then sounds in the page's language. `app` always sets the attribute, the screen's language, and the type holds it: in `CanvasProps`, `lang` is required and of type `Language`, the build's languages, so an element without it, or with a language not in the canvas's table of labels, does not compile.
 - **The page "Accessibility"** is among the legal pages of `app`: the standard, the five places and what replaces them, how it is checked and whom to contact. Its words are the dictionaries'. The EAA expects such information "in the general terms and conditions, or equivalent document" (sources 8.1).
-- **What a package declares is held on the element**, not taken from its documents: `src/canvas/canvas.browser.test.tsx` holds that «Крупнее» on the bar grows the print to twice the page's fit and «Мельче» takes it back (1.4.4, met), that the bar has the hand and no button that scrolls (2.5.7), that the print keeps its widths under 1.4.12's spacing while the statement takes it, and that the region's name is in the attribute's language (3.1.2). A canvas that changes any of it fails there, and the page's places are read again. `src/legal/LegalPages.browser.test.tsx` holds the five places, their criteria, and no 3.1.2.
+- **What a package declares is held on the element**, not taken from its documents: `src/canvas/canvas.browser.test.tsx` holds that «Крупнее» on the bar grows the page to twice its fit and «Мельче» takes it back (1.4.4, met), that the bar has the hand and no button that scrolls (2.5.7), and that the region's name is in the attribute's language (3.1.2). A canvas that changes any of it fails there, and the page's places are read again. `src/legal/LegalPages.browser.test.tsx` holds the five places, their criteria, and no 3.1.2.
 - **The rules of `app`**, in [architecture.md](architecture.md): a visible label on each button, with the icon beside it, but for the closed list of buttons that `spec` lets show their icon alone, its caption its accessible name, with a tooltip of the same words that Escape dismisses; a PIN field with paste and without `autocomplete` hints; the time after which the owner profile closes is set by the adult; what is irreversible is confirmed; status messages are `role="status"`; a heading and focus for each screen; zoom is not forbidden, orientation is not locked; the fonts are the system ones.
 - **CI:** Biome's `a11y` rules by default; the screen tests search by role and name; its own checks in Chromium, WebKit and Firefox — targets, but for one not drawn and one inline in a sentence, 2.5.5's exception Inline, the `lang` of parts, forced colors in Chromium and Firefox, since WebKit has no such mode, reduced motion, layout at 320 px; the contrast of the theme's colors in Node; axe-core on each screen once every finite animation is over, except the subtree of the canvas element, which `canvas` checks in its own CI. axe-core is under MPL-2.0, a named exception `dev` in `licenses.json`, as `lightningcss` is: it does not ship and puts none of its own code into what ships.
 - **A person** — on the slice's devices: VoiceOver on iPad and Mac, TalkBack on Android, NVDA on Windows, Switch Control and Voice Control, keyboard only, zoom 200 %, width 320 px, text spacing — Д10 in [run/DEBT.md](../run/DEBT.md).
@@ -1546,7 +1546,7 @@
 
 ## No workbook
 
-**R54. `app` opens no task on a workbook: there is no screen that sends a workbook's boxes, no list of lines with each box's verdict, and no tutor's mark on a box. The workbook's module is gone from the platform and `api` refuses `Work.workbook`. A worked example with lines of boxes stays the lesson player's: the canvas draws it, and the voicing reads its lines.**
+**R54. `app` opens no task on a workbook: there is no screen that sends a workbook's boxes, no list of lines with each box's verdict, and no tutor's mark on a box. The module format has held no workbook since its version 0.11, nor the lines of a worked example: neither the canvas draws them nor the voicing reads them.**
 - **What a task of a module sends** is the sheet's work, the strokes without the tracing paper, and an option tapped: no crops of boxes, no `WorkbookWork`.
 - **Beside it.** The stand-ins for Google of the page and site tests, `scripts/google-stub.ts`, take an answer that the closing of its context cut off, Playwright's `TargetClosedError`, as none, not as an unhandled rejection (`scripts/google-stub.test.ts`): a run of CI on `main` had failed on it now and then.
 
@@ -1554,9 +1554,8 @@
 
 — *Rejected:*
 - the workbook's boxes on the sheet, with the list of lines under it — a second kind of work and of verdict on the one canvas;
-- keeping the old task screen for the workbook alone — two screens of solving to keep alike.
-
-— *Does not decide:* whether the module format keeps the workbook — `spec`.
+- keeping the old task screen for the workbook alone — two screens of solving to keep alike;
+- reading the lines of an older format's workbook while the build's window holds that format — no module was released with a workbook in any format of the window, and the canvas would refuse its task.
 
 — *Consequence:* `src/i18n/en.ts`, `src/i18n/ru.ts`; `scripts/google-stub.ts` and `scripts/google-stub.test.ts`; [architecture.md](architecture.md).
 
@@ -1789,7 +1788,7 @@
 
 ## No workbook by the mockup
 
-**R66. The mockup draws no workbook, and `app` none: there is no list of lines under the canvas with each line's and each box's verdict. A worked example with lines of boxes in a lesson is canvas's page, with no verdict, as the lesson player draws it.**
+**R66. The mockup draws no workbook, and `app` none: there is no list of lines under the canvas with each line's and each box's verdict.**
 
 — *Why:* the workbook went with its module and with the old task screen that took it, and the sheet of a task from paper has no boxes.
 

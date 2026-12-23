@@ -94,10 +94,8 @@ export function triesOf(
 
 /** Whether the task asks for writing too: an answer slot not bound `choice`. */
 export function writesOn(task: open.Task): boolean {
-  return task.items.some(
-    (item) =>
-      (item.line ?? []).length > 0 ||
-      (item.answer_slots ?? []).some((slot) => slot.binding !== "choice"),
+  return task.items.some((item) =>
+    (item.answer_slots ?? []).some((slot) => slot.binding !== "choice"),
   );
 }
 
@@ -176,19 +174,10 @@ export async function sheetWorkOf(
   return crop === undefined ? undefined : { surface: { case: "sheet", value: { crop } } };
 }
 
-/** The words of a box to write in, in a line of a workbook's item drawn as text. */
-const BOX = "____";
-
-/** An item's own words: its question, and its line with a gap for each box. */
-function itemWords(item: open.Item): string[] {
-  const line = (item.line ?? []).map((part) => part.text?.trim() ?? BOX).join(" ");
-  return [item.text?.trim() ?? "", line].filter((text) => text !== "");
-}
-
 /**
  * The statement's pieces, in its order: each paragraph, and each picture from the module's media
  * with its width, a picture that does not come the words of what it shows, or nothing; then each
- * item's question and line, numbered when there are more than one.
+ * item's question, numbered when there are more than one.
  */
 export async function statementPiecesOf(
   task: open.Task,
@@ -208,8 +197,9 @@ export async function statementPiecesOf(
     }),
   );
   const many = task.items.length > 1;
-  const items = task.items.flatMap((item, i) =>
-    itemWords(item).map((text, n) => ({ text: many && n === 0 ? `${i + 1}. ${text}` : text })),
-  );
+  const items = task.items.flatMap((item, i) => {
+    const text = item.text?.trim() ?? "";
+    return text === "" ? [] : [{ text: many ? `${i + 1}. ${text}` : text }];
+  });
   return [...pieces.filter((piece) => piece !== undefined), ...items];
 }

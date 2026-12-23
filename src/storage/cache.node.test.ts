@@ -66,7 +66,7 @@ describe("the shared cache", () => {
     const { cache, state } = await setUp();
     await cache.put("d1", "manifest", bytes("1"));
     await cache.put("d1", "skill-graph", bytes("2"));
-    await cache.put("d2", "solving-steps", bytes("3"));
+    await cache.put("d2", "techniques", bytes("3"));
     await cache.withdraw(["d1"]);
     expect(await cache.get("d1", "manifest")).toBeUndefined();
     expect(await cache.get("d1", "skill-graph")).toBeUndefined();
@@ -74,7 +74,7 @@ describe("the shared cache", () => {
     state.time += DAY;
     await cache.put("d3", "manifest", bytes("4"));
     await cache.expire(old);
-    expect(await cache.get("d2", "solving-steps")).toBeUndefined();
+    expect(await cache.get("d2", "techniques")).toBeUndefined();
     expect(await cache.get("d3", "manifest")).toEqual(bytes("4"));
   });
 });

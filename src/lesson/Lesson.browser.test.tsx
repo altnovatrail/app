@@ -55,7 +55,7 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.10",
+  module_format_version: "0.11",
   id: "example/with-lessons",
   version: "1.0.0",
   title: "With lessons",
@@ -102,7 +102,7 @@ const GAPS: open.Lesson = {
   ],
 };
 
-/** The lesson of remainders-on-a-workbook.yaml: a worked example on a workbook, then its task. */
+/** A lesson of a worked example, then its task, its last segment. */
 const REMAINDERS: open.Lesson = {
   id: "remainders",
   title: "Remainders",
@@ -110,22 +110,8 @@ const REMAINDERS: open.Lesson = {
     {
       worked_example: {
         statement: [{ text: "Share 23 sweets among 4 children." }],
-        canvas: { kind: "workbook" },
-        lines: [
-          {
-            line: [
-              { text: "23 ÷ 4 =" },
-              { binding: "box", value: "5" },
-              { text: "r" },
-              { binding: "box", value: "3" },
-            ],
-          },
-        ],
-        demo: [
-          { text: "4 × 5 = 20." },
-          { fill: { line: 1, box: 1 } },
-          { fill: { line: 1, box: 2 } },
-        ],
+        canvas: { kind: "handwriting_sheet" },
+        demo: [{ text: "4 × 5 = 20." }, { text: "3 sweets are left over." }],
       },
     },
     { task: "remainders-1" },
@@ -159,6 +145,8 @@ interface Setup {
   readonly open?: LessonOpen;
   /** The package has no manifest api gives. */
   readonly noManifest?: boolean;
+  /** The version of the module format the package is in; the newest when left out. */
+  readonly format?: string;
   /** "Lesson done" answers with no end. */
   readonly noEnd?: boolean;
   /** The engine's choice the end of the run gives. */
@@ -211,11 +199,12 @@ async function renderLesson(setup: Setup = {}) {
   const providers: string[] = [];
   const begun: BeginAttemptRequest[] = [];
   let reads = 0;
+  const format = setup.format ?? "0.11";
   const runOf = () => ({
     lessonRunId: "r1",
     ...(setup.noLesson === true
       ? {}
-      : { lesson: { json: encode(lesson), moduleFormatVersion: "0.10" } }),
+      : { lesson: { json: encode(lesson), moduleFormatVersion: format } }),
     packageDigest: D1,
     endedSegments: [...ended],
   });
@@ -268,7 +257,12 @@ async function renderLesson(setup: Setup = {}) {
       getManifest: () =>
         setup.noManifest === true
           ? {}
-          : { manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.10" } },
+          : {
+              manifest: {
+                json: encode({ ...MANIFEST, module_format_version: format }),
+                moduleFormatVersion: format,
+              },
+            },
     });
   };
   const api = createApi({
@@ -496,9 +490,9 @@ describe("the lesson player", () => {
     expect(canvas().demoState).toEqual({ opened: 0, hidden: false });
   });
 
-  it("plays a worked example on a workbook, and stops at its task being remade", async () => {
+  it("plays a worked example, and stops at its task being remade", async () => {
     const { kept, begun } = await renderLesson({ lesson: REMAINDERS });
-    await waitFor(() => expect(canvas().workedExample?.canvas.kind).toBe("workbook"));
+    await waitFor(() => expect(canvas().workedExample).toBeDefined());
     await userEvent.click(await canvasButton("Next"));
     await userEvent.click(await canvasButton("Next"));
     await waitFor(async () =>
@@ -510,6 +504,15 @@ describe("the lesson player", () => {
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
     expect(begun).toEqual([]);
   });
+
+  it("plays a worked example of a module of the format before, with no manifest for the canvas", async () => {
+    await renderLesson({ lesson: REMAINDERS, format: "0.10" });
+    await waitFor(() => expect(canvas().workedExample).toBeDefined());
+    expect(canvas().manifest).toBeUndefined();
+    await userEvent.click(await canvasButton("Next"));
+    await waitFor(() => expect(canvas().demoState).toEqual({ opened: 1, hidden: false }));
+  });
+
   it("names the own key's provider with every request of the run that may give a choice", async () => {
     for (const ownKey of [false, true]) {
       const { providers, unmount } = await renderLesson({

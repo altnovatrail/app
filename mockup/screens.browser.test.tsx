@@ -7101,7 +7101,6 @@ function moduleApi({
           moduleFormatVersion: "0.6",
         },
       }),
-      getSolvingSteps: () => ({}),
       getTechniques: () => ({}),
       getSkillGraph: () => ({
         skillGraph: { json: encode({ skills }), moduleFormatVersion: "0.6" },

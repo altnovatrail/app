@@ -56,8 +56,6 @@ export async function workOf(
   work: ExportedWork,
   instruction?: Blob,
 ): Promise<MessageInitShape<typeof WorkSchema>> {
-  // The sheet of a task from paper gives no work of cells.
-  if ("cells" in work) throw new Error("app: a work of cells, which no sheet gives");
   const bytes = async (png: Blob) => new Uint8Array(await png.arrayBuffer());
   if (work.statement === undefined) {
     return { surface: { case: "sheet", value: { crop: await bytes(work.png) } } };

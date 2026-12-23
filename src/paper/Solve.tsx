@@ -1534,10 +1534,7 @@ export function Solve({
             : chose;
         const came =
           chose.kind === "correct" ? "correct" : chose.kind === "not-yet" ? "not_yet" : null;
-        const context =
-          work === null || "cells" in work || work.statement === undefined
-            ? undefined
-            : work.submission;
+        const context = work === null || work.statement === undefined ? undefined : work.submission;
         const first = !kept.current.has(key);
         kept.current.add(key);
         onKeep(taskId, (was) => ({

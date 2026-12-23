@@ -68,7 +68,6 @@ import { ListConnectedModulesResponseSchema } from "@altnovatrail/contracts/nova
 import {
   CheckPackagesResponseSchema,
   GetManifestResponseSchema,
-  GetSolvingStepsResponseSchema,
   GetTechniquesResponseSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import {
@@ -916,13 +915,6 @@ const ATTEMPT_ROUTES: Record<string, Route> = {
           languages: { explanation: "en" },
           license: "Apache-2.0",
         }),
-        moduleFormatVersion: "0.6",
-      },
-    }),
-  getSolvingSteps: () =>
-    message(GetSolvingStepsResponseSchema, {
-      solvingSteps: {
-        json: encode({ steps: [{ title: "Solve it", exit_condition: "answer_slots_filled" }] }),
         moduleFormatVersion: "0.6",
       },
     }),

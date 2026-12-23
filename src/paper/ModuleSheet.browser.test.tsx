@@ -94,7 +94,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.10",
+  module_format_version: "0.11",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -128,12 +128,12 @@ const COUNT: open.Task = {
   items: [{ answer_slots: [{ binding: "anywhere" }] }],
 };
 
-/** A task of a workbook, whose answer is written. */
+/** A task whose answer is written, with a question of its own. */
 const WRITTEN: open.Task = {
   id: "sum",
   statement: [{ text: "Fill in the missing number." }],
-  canvas: { kind: "workbook" },
-  items: [{ line: [{ text: "14 + 28 =" }, { binding: "box" }] }],
+  canvas: { kind: "handwriting_sheet" },
+  items: [{ text: "14 + 28 =", answer_slots: [{ binding: "anywhere" }] }],
 };
 
 const SKILLS = {
@@ -256,7 +256,7 @@ async function renderSheet(setup: Setup = {}) {
             attemptId: request.attemptId,
             task: {
               json: encode(task),
-              moduleFormatVersion: "0.10",
+              moduleFormatVersion: "0.11",
               ...(setup.textLanguage === undefined ? {} : { textLanguage: setup.textLanguage }),
             },
             packageDigest: D1,
@@ -381,18 +381,17 @@ async function renderSheet(setup: Setup = {}) {
       }),
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.10" } }),
-      getSolvingSteps: () => ({}),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.11" } }),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.10",
+          moduleFormatVersion: "0.11",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.10" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.11" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });
@@ -1050,6 +1049,8 @@ it("gives the simpler case on More hint where no model may word a hint, sends no
   // The strokes are for a model to read: none goes, and nobody looks for the place of the mistake.
   expect(rungs[0]?.work).toBeUndefined();
   expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  // The card of the verdict, with a Hint of its own, has come: it does not come amid the press.
+  await expect.poll(() => screen.getAllByRole("button", { name: "Hint" })).toHaveLength(2);
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
   expect(await panel().findByText("Count the months from January.")).toBeVisible();
   expect(panel().queryByRole("button", { name: "Explain differently" })).toBeNull();
@@ -1077,6 +1078,8 @@ it("sends no strokes with the words of a hint where a model may read the work bu
   expect(submitted[0]?.work?.surface.case).toBe("sheet");
   expect(rungs[0]?.work).toBeUndefined();
   expect(screen.queryByText(/The tutor is finding the place of the mistake/)).toBeNull();
+  // The card of the verdict, with a Hint of its own, has come: it does not come amid the press.
+  await expect.poll(() => screen.getAllByRole("button", { name: "Hint" })).toHaveLength(2);
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
   await userEvent.click(await panel().findByRole("button", { name: "More hint" }));
   await expect.poll(() => raises.length).toBe(1);
