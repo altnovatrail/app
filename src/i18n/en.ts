@@ -571,18 +571,7 @@ export const en = {
   "help.child-ai-text":
     "An AI — a computer program, not a person. The AI checks a task from your paper, a program the rest",
   "help.child-sad": "If something makes you sad or scared",
-  "help.child-turn": "Tell a grown-up you trust. You can also call. It’s free, day and night:",
-  /** In a country with no record of a helpline: no number at all. */
-  "help.child-turn-none": "Tell a grown-up you trust. They can help you find a helpline",
-  /** On a screen in another language, the helpline whose own site promises an interpreter. */
-  "help.child-interpreter":
-    "If you don’t speak English, call {number}: they have interpreters. Say “interpreter, please” and your language",
-  /** The same as it is read aloud: a phrase in another language in the letters of this one. */
-  "help.child-interpreter-said":
-    "If you don’t speak English, call {number}: they have interpreters. Say “interpreter, please” and your language",
-  "help.child-danger": "In danger right now? Tell a grown-up near you, or call {number}",
-  "help.child-danger-none":
-    "In danger right now? Tell a grown-up near you, or call the emergency number",
+  "help.child-turn": "Tell a grown-up you trust right away",
   "help.child-name": "Your name stays yours",
   "help.child-name-text": "Here you have a made-up name. Don’t write your real one on your work",
   "signout.button": "Sign out",

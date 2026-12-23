@@ -142,7 +142,7 @@ describe("the profile's menu", () => {
     expect(menu.getByText("Learner")).toBeVisible();
     await userEvent.click(menu.getByRole("button", { name: "Help" }));
     expect(menu.getByRole("heading", { level: 2, name: "Help" })).toHaveFocus();
-    expect(menu.getByText(/^Tell a grown-up you trust\./)).toBeVisible();
+    expect(menu.getByText("Tell a grown-up you trust right away")).toBeVisible();
     expect(menu.queryByRole("button", { name: "Privacy Policy" })).toBeNull();
     await userEvent.click(menu.getByRole("button", { name: "Profile" }));
     const settings = menu.getByRole("button", { name: "Settings, behind the PIN" });

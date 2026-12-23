@@ -1385,7 +1385,7 @@ describe("the children's profiles", () => {
     await userEvent.click(help.getByRole("button", { name: "Help" }));
     expect(await help.findByRole("heading", { name: "Help" })).toHaveFocus();
     expect(help.getByText("If something makes you sad or scared")).toBeTruthy();
-    expect(help.getByText("1-800-448-3000")).toBeTruthy();
+    expect(help.getByText("Tell a grown-up you trust right away")).toBeTruthy();
     expect(help.getByText("Who is the tutor?")).toBeTruthy();
     expect(help.queryByRole("button", { name: "Privacy Policy" })).toBeNull();
     await userEvent.click(help.getByRole("button", { name: "Profile" }));

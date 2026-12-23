@@ -2,7 +2,7 @@
 // the olympiad maths of modules v0.2.5, whose explanation language is `en` — and, for
 // `ru`, on texts of the same kinds written for the test.
 import { describe, expect, it } from "vitest";
-import { sentencesOf, spokenNumber, spokenText } from "./spoken.ts";
+import { sentencesOf, spokenText } from "./spoken.ts";
 
 describe("a module's text in English", () => {
   it.each([
@@ -122,29 +122,5 @@ describe("the sentences of a text", () => {
     } finally {
       Object.defineProperty(Intl, "Segmenter", { value: segmenter, configurable: true });
     }
-  });
-});
-
-describe("a telephone number", () => {
-  it.each([
-    ["988", "en", "nine, eight, eight"],
-    [
-      "1-800-448-3000",
-      "en-US",
-      "one; eight, zero, zero; four, four, eight; three, zero, zero, zero",
-    ],
-    ["988", "ru", "девять, восемь, восемь"],
-    [
-      "1-800-448-3000",
-      "ru",
-      "один; восемь, ноль, ноль; четыре, четыре, восемь; три, ноль, ноль, ноль",
-    ],
-    ["267-1", "en", "two, six, seven; one"],
-    ["267-5", "ru", "два, шесть, семь; пять"],
-    // No table: the digits, still one by one.
-    ["112", "de", "1, 1, 2"],
-  ])("%s in %s is said digit by digit", (number, language, said) => {
-    expect(spokenNumber(number, language)).toBe(said);
-    expect(spokenText(said, language)).toBe(said);
   });
 });

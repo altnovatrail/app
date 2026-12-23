@@ -2828,12 +2828,12 @@ function childHome() {
 /** A device with a voice for each language of the screens, as the mockup's: no line on its lack. */
 const VOICED = fakeSpeech([voice("English", "en-GB"), voice("Milena", "ru-RU")]).speech;
 
-/** Comet's Home, their screens in this language and their profile of this country. */
-function helpHome(language: Language, country: string) {
-  const learner = create(ProfileSchema, { ...COMET_CHILD, country });
+/** Comet's Home, their screens in this language. */
+function helpHome(language: Language) {
+  const child = { ...SAM, learner: COMET_CHILD, settingsLocked: true };
   return (
     <SpeechProvider value={VOICED}>
-      {framed("home", <OwnHome />, LEGAL_API, { ...SAM, learner, settingsLocked: true }, language)}
+      {framed("home", <OwnHome />, LEGAL_API, child, language)}
     </SpeechProvider>
   );
 }
@@ -2904,8 +2904,8 @@ const HELP_WORDS = {
     back: "Profile",
     who: "Who is the tutor?",
     sad: "If something makes you sad or scared",
+    turn: "Tell a grown-up you trust right away",
     read: "Read aloud",
-    danger: "In danger right now?",
     name: "Your name stays yours",
     safely: "How to use the AI tutor safely",
   },
@@ -2915,15 +2915,15 @@ const HELP_WORDS = {
     back: "Профиль",
     who: "Кто такой наставник?",
     sad: "Если тебе грустно или страшно",
+    turn: "Сразу расскажи взрослому, которому доверяешь",
     read: "Озвучить",
-    danger: "Опасность прямо сейчас?",
     name: "Твоё имя — только твоё",
     safely: "Как безопасно пользоваться ИИ-наставником",
   },
 } as const;
 
 /** A child's Help in the menu's place: who the tutor is, where to turn, the made-up name. */
-function childHelp(language: Language, numbers: readonly string[]): Region[] {
+function childHelp(language: Language): Region[] {
   const words = HELP_WORDS[language];
   const moved = `${OVER_INERT}; ${AI_CHECKS}; ${TWO_LINES}`;
   const text = (name: string, mockup: string, app: string): Region => ({
@@ -2959,10 +2959,7 @@ function childHelp(language: Language, numbers: readonly string[]): Region[] {
         by: `${moved}; ${ICON_BUTTON}`,
       },
     },
-    ...numbers.map((number) =>
-      text(number, `span:text-is("${number}")`, `.nt-help-number:text-is("${number}")`),
-    ),
-    text("the line on danger", `span:text("${words.danger}")`, ".nt-help-danger"),
+    text("whom to tell", `span:text("${words.turn}")`, ".nt-help-turn > span"),
     text(words.name, `span:text-is("${words.name}")`, `b:text-is("${words.name}")`),
     {
       ...SAFELY,
@@ -8944,21 +8941,15 @@ const SCREENS: readonly Compared[] = [
   },
   {
     state: "later-help",
-    draw: () => helpHome("en", "US"),
+    draw: () => helpHome("en"),
     settle: () => childHelpOpen("en"),
-    regions: childHelp("en", ["988", "1-800-448-3000"]),
+    regions: childHelp("en"),
   },
   {
     state: "later-help-ru",
-    draw: () => helpHome("ru", "US"),
+    draw: () => helpHome("ru"),
     settle: () => childHelpOpen("ru"),
-    regions: childHelp("ru", ["988", "1-800-448-3000"]),
-  },
-  {
-    state: "later-help-none",
-    draw: () => helpHome("en", "FR"),
-    settle: () => childHelpOpen("en"),
-    regions: childHelp("en", []),
+    regions: childHelp("ru"),
   },
   {
     state: "later-grownups",

@@ -225,14 +225,14 @@ function homeWith(...buttons: string[]): [() => ReactNode, () => Promise<void>] 
   ];
 }
 
-/** Home of a child of this country, their Help opened from the menu. */
-function childHelp(country: string): [() => ReactNode, () => Promise<void>] {
+/** Home of a child, their Help opened from the menu. */
+function childHelp(): [() => ReactNode, () => Promise<void>] {
   const learner = create(ProfileSchema, {
     profileId: "c1",
     pseudonym: "Comet",
     avatar: "rocket",
     ageCategory: "under_13",
-    country,
+    country: "US",
   });
   const [, press] = homeWith(
     "button.nt-learner-pill",
@@ -1313,8 +1313,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     ),
   ],
   ["Home with the profile's menu open", ...homeWith("button.nt-learner-pill")],
-  ["Home with a child's Help open, the helplines of their country in it", ...childHelp("US")],
-  ["Home with a child's Help open in a country with no helpline recorded", ...childHelp("FR")],
+  ["Home with a child's Help open", ...childHelp()],
   [
     "Home with the bell open on the goal's ends, a goal's earlier ones unfolded and the bar of a removal",
     () => (

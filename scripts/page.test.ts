@@ -112,6 +112,12 @@ describe("the build", () => {
     );
   });
 
+  it("makes no telephone link of a long number in a task, as Safari on an iPhone would", () => {
+    expect(readFileSync("build/index.html", "utf8")).toContain(
+      '<meta name="format-detection" content="telephone=no" />',
+    );
+  });
+
   it("holds nothing of the local build's sign-in by the development token", () => {
     const files = readdirSync("build", { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
