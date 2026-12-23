@@ -48,8 +48,6 @@ export interface First {
   readonly button: AskAction;
   /** The question's line: `first`, the words that ask to export, only while there is no copy. */
   readonly line: (line: string, first?: string) => string;
-  /** The copy handed to the downloads, for a question that follows this one. */
-  readonly copy: string | undefined;
 }
 
 /** A question with "Export first" among its buttons; the export's window stands in its place. */
@@ -57,7 +55,6 @@ export function ExportFirst({
   of,
   label,
   tone = "link",
-  copy: before,
   onFailed,
   children,
 }: {
@@ -65,14 +62,12 @@ export function ExportFirst({
   /** The button's words where it is no "Export first". */
   readonly label?: string;
   readonly tone?: AskAction["tone"];
-  /** The copy a question before this one was given. */
-  readonly copy?: string | undefined;
   readonly onFailed: (failure: Failure) => void;
   readonly children: (first: First) => ReactNode;
 }) {
   const { words } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [copy, setCopy] = useState(before);
+  const [copy, setCopy] = useState<string | undefined>(undefined);
   if (open) {
     return (
       <ExportWindow
@@ -97,6 +92,5 @@ export function ExportFirst({
       if (copy !== undefined) return `${words.text("export.copy", { file: copy })} ${line}`;
       return first === undefined ? line : `${line} ${first}`;
     },
-    copy,
   });
 }

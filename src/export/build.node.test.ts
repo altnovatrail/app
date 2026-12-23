@@ -33,7 +33,7 @@ interface WorkFile {
 }
 const KEPT = STORED.files["works/p-1/attempt-1.json"] as WorkFile;
 const AT = "2026-11-10T10:45:00Z";
-const OWN: Ordered = { what: "profile", profileId: "p-1", own: true };
+const COMET: Ordered = { what: "profile", profileId: "p-1" };
 
 /** api's part: the files a vector has under api/, as api packs them. */
 async function partOf(files: Files): Promise<Uint8Array<ArrayBuffer>> {
@@ -110,7 +110,7 @@ function setUp(given: Given) {
     buildExport({
       api,
       device: given.device ?? memoryDevice().device,
-      ordered: given.ordered ?? OWN,
+      ordered: given.ordered ?? COMET,
       appVersion: "v0.1.0",
       copied: given.copied ?? new Map(),
       onProgress,
@@ -278,10 +278,10 @@ describe("the file of an export", () => {
       submissions: [{ context: { groups: [] }, history_length: 1 }],
       picture: KEPT.picture,
     });
-    // The learner's own requests, each by the action of learning.
+    // An adult's requests, each.
     expect(asked).toEqual([
-      { method: "profile", action: Action.LEARNING },
-      { method: "attempt-1", action: Action.LEARNING },
+      { method: "profile", action: Action.ADULT },
+      { method: "attempt-1", action: Action.ADULT },
     ]);
     expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual([
       { done: 0, total: 1, again: false },
@@ -289,7 +289,7 @@ describe("the file of an export", () => {
     ]);
   });
 
-  it("is of the account and of a profile by an adult's action, with no file of a device that holds nothing", async () => {
+  it("is of the account too, with no file of a device that holds nothing", async () => {
     const account = setUp({ files: () => ACCOUNT.files, ordered: { what: "account" } });
     const made = await account.build();
     if (made.kind !== "ready") throw new Error(JSON.stringify(made));
@@ -298,9 +298,6 @@ describe("the file of an export", () => {
     expect(names).toEqual(["manifest.json", "api.zip"]);
     expect(files["manifest.json"]).toMatchObject({ scope: "account" });
     expect(account.asked).toEqual([{ method: "account" }]);
-    const adult = setUp({ files: () => PLAIN.files, ordered: { ...OWN, own: false } });
-    expect(await adult.build()).toMatchObject({ kind: "ready" });
-    expect(adult.asked).toEqual([{ method: "profile", action: Action.ADULT }]);
   });
 
   it("holds a work that ends in another tab while the export is made", async () => {
@@ -318,7 +315,7 @@ describe("the file of an export", () => {
       if (made.kind !== "ready") throw new Error(JSON.stringify(made));
       return (await opened(made.file)).files;
     };
-    expect((await files(OWN, PLAIN.files))["device/p-1.json"]).toMatchObject({
+    expect((await files(COMET, PLAIN.files))["device/p-1.json"]).toMatchObject({
       attempts: [{ attempt_id: "attempt-8" }, { attempt_id: "attempt-9" }],
     });
     // Of the account, the profiles api names: one deleted on another device is in no file.
@@ -432,9 +429,9 @@ describe("the file of an export", () => {
     );
     const { "api/proto/novatrail/learnermodel/v1/state.proto": _, ...bare } = PLAIN.files;
     expect(await why({ files: () => bare })).toContain("export.proto");
-    expect(await why({ files: () => PLAIN.files, ordered: { ...OWN, profileId: "p-7" } })).toBe(
-      "another profile than the one asked for",
-    );
+    expect(
+      await why({ files: () => PLAIN.files, ordered: { what: "profile", profileId: "p-7" } }),
+    ).toBe("another profile than the one asked for");
     expect(await why({ files: () => STORED.files, work: () => undefined })).toBe(
       "works/p-1/attempt-1.json",
     );

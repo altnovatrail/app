@@ -7717,7 +7717,7 @@ const AGE_AGAIN: readonly Compared[] = [
     regions: [
       askWindow("Withdraw your consent, Pebble?"),
       askButton("its Withdraw", 1, "danger"),
-      askButton("its Export first", 2, "link"),
+      askCancel(),
     ],
   },
 ];

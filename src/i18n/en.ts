@@ -484,7 +484,8 @@ export const en = {
   /** The profile's menu of a learner who agreed themselves: the withdrawal, its question and its wait. */
   "own.withdraw": "Withdraw my consent",
   "own.withdraw-title": "Withdraw your consent, {name}?",
-  "own.withdraw-line": "Your profile and everything of it are deleted on every device.",
+  "own.withdraw-line":
+    "Your profile and everything of it are deleted on every device. An adult of the account can save a copy first, in Settings.",
   "own.withdraw-yes": "Withdraw",
   "own.withdrawing": "Withdrawing the consent…",
   /** A teen whose parent's consent stands, asked for their own. */
@@ -507,22 +508,22 @@ export const en = {
   "renew.go": "Continue",
   "renew.sending": "Sending your answer…",
   "renew.terms-title": "New terms and privacy policy",
-  "renew.terms-lede": "Here are the main things that are new",
+  "renew.terms-lede":
+    "The terms, the policy and keeping your works need your yes. Here is what is new",
   "renew.terms-yes": "I accept the terms of use and the privacy policy",
   "renew.terms-no": "I don’t accept",
   "renew.terms-foot": "Until you answer, children learn on without what is new",
   "renew.child-title": "{name}: your consent again",
   "renew.child-lede":
-    "Photos of pages and questions in their own words need your yes. Until then they are off",
+    "Photos of pages, questions in their own words and keeping works need your yes. Until then photos and questions are off",
   "renew.child-yes": "I am {name}’s parent or legal guardian and I agree",
   "renew.child-no": "No: pause {name}’s profile",
   "renew.child-foot":
     "After a no {name} can’t learn. We keep everything for 12 months, then delete it. A yes within that time brings the profile back",
   "renew.own-title": "Your consent again",
   "renew.own-lede":
-    "{name}, photos of pages and questions in your own words need your yes. Until then they are off",
+    "{name}, photos of pages, questions in your own words and keeping works need your yes. Until then photos and questions are off",
   "renew.own-no": "No: delete my profile",
-  "renew.export-own": "Export my profile first",
   "renew.own-foot":
     "A no withdraws your whole consent, and your profile is deleted with everything in it. We ask once more first",
   "renew.out-title": "You don’t accept the new terms",
@@ -1853,7 +1854,6 @@ export const en = {
   "export.first": "Export first",
   "export.again": "Export again",
   "export.first-work": "Export it first to keep the work.",
-  "export.first-own": "Export it first to keep your work.",
   "export.copy": "You saved a copy: {file}. Check that it is there and opens.",
   /** A task begun on another device: its work on its way to this one, here, or not come. */
   "carry.loading": "Bringing what you wrote on your other device…",

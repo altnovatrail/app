@@ -22,12 +22,12 @@ export const NEWS: Readonly<Record<string, readonly (readonly [string, string])[
       "AI can be the one that checks",
       "A program checks the tasks of a module by their key. A task from paper an AI checks itself, and it can be wrong.",
     ],
+  ],
+  "privacy-policy": [
     [
       "Works kept on our server",
       "Works in modules are now always kept on our server, until the profile is deleted. A work may tell something about health: for your own profile, your yes here covers that too. Nobody at NovaTrail reads them. Work on tasks from paper stays on the device.",
     ],
-  ],
-  "privacy-policy": [
     [
       "Tasks from paper",
       "A photo of a page goes to OpenAI or Anthropic, with no name. An AI finds the tasks and checks them itself. It can be wrong, and its verdict does not count in the map. We keep no copy of the photo.",
@@ -52,6 +52,10 @@ export const NEWS: Readonly<Record<string, readonly (readonly [string, string])[
   ],
   "parent-consent": [
     [
+      "Works kept on our server",
+      "Your child's works in modules are now always kept on our server, so that they are not lost and go on on another device. A work may tell something about health: your yes covers that too. Nobody at NovaTrail reads them. Work on tasks from paper stays on the device.",
+    ],
+    [
       "Photos of pages",
       "Your child takes a photo of a page of their own book. It goes to OpenAI or Anthropic, with no name, and an AI finds and checks the tasks. It can be wrong. We keep no copy: the photo stays on the device.",
     ],
@@ -61,12 +65,12 @@ export const NEWS: Readonly<Record<string, readonly (readonly [string, string])[
     ],
     ["The language of a task", "We keep in which language your child read each task."],
     ["Your part", "We keep when you used the grown-up mode in your child's task."],
-    [
-      "Works kept on our server",
-      "Your child's works in modules are now always kept on our server, so that they are not lost and go on on another device. A work may tell something about health: your yes covers that too. Nobody at NovaTrail reads them. Work on tasks from paper stays on the device.",
-    ],
   ],
   "teen-consent": [
+    [
+      "Works kept on our server",
+      "Your works in modules are now always kept on our server, so that they are not lost and go on on another device. A work may tell something about your health: your yes covers that too. Nobody at NovaTrail reads them. Work on tasks from paper stays on your device.",
+    ],
     [
       "Photos of pages",
       "You take a photo of a page of your own book. It goes to OpenAI or Anthropic, with no name, and an AI finds and checks the tasks. It can be wrong. We keep no copy: the photo stays on your device.",
@@ -76,9 +80,5 @@ export const NEWS: Readonly<Record<string, readonly (readonly [string, string])[
       "What you type to the tutor goes to the same AI as you typed it. We keep none of it.",
     ],
     ["The language of a task", "We keep in which language you read each task."],
-    [
-      "Works kept on our server",
-      "Your works in modules are now always kept on our server, so that they are not lost and go on on another device. A work may tell something about your health: your yes covers that too. Nobody at NovaTrail reads them. Work on tasks from paper stays on your device.",
-    ],
   ],
 };

@@ -38,11 +38,10 @@ const FORMAT = PAPER_FORMAT;
 /** How many times in a row an export begins again for works that change. */
 const AGAIN_AT_MOST = 3;
 
-/** Whose data an export holds, and whose request it is. */
+/** Whose data an export holds: the request is an adult's. */
 export type Ordered =
   | { readonly what: "account" }
-  /** `own`: the learner's own request, of a learner who agreed themselves; else an adult's. */
-  | { readonly what: "profile"; readonly profileId: string; readonly own: boolean };
+  | { readonly what: "profile"; readonly profileId: string };
 
 /** How far the works are copied; `again`, begun again since one of them changed. */
 export interface Progress {
@@ -218,7 +217,6 @@ async function profilesHere(device: Device): Promise<string[]> {
 async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "changed"> {
   const { api, device, ordered, appVersion, copied, onProgress, signal } = options;
   const account = ordered.what === "account";
-  const action = ordered.what === "profile" && ordered.own ? Action.LEARNING : Action.ADULT;
   // The device before api: a work that ends in another tab meanwhile leaves the device for api's
   // list, so that read in this order it is in both at the worst, and never in neither.
   const kept = new Map<string, Record<string, Part>>();
@@ -227,7 +225,10 @@ async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "
   }
   const { part, exportFormatVersion } = account
     ? await api.account.exportAccount({}, { signal })
-    : await api.account.exportProfile({ profileId: ordered.profileId, action }, { signal });
+    : await api.account.exportProfile(
+        { profileId: ordered.profileId, action: Action.ADULT },
+        { signal },
+      );
   if (exportFormatVersion !== String(FORMAT)) return { kind: "old" };
   const bytes = new Uint8Array(part);
   const files = await filesOf(bytes);
@@ -254,7 +255,10 @@ async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "
     if (copied.has(path)) continue;
     let work: GetWorkResponse["work"];
     try {
-      ({ work } = await api.work.getWork({ profileId, attemptId, action }, { signal }));
+      ({ work } = await api.work.getWork(
+        { profileId, attemptId, action: Action.ADULT },
+        { signal },
+      ));
     } catch (reason) {
       if (refusedWith(parseFailure(reason), Cause.NOT_FOUND)) return "changed";
       throw reason;

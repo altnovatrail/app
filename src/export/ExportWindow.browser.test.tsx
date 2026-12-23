@@ -1,7 +1,7 @@
 // The window of the export against api on connect-es's router and a device in memory: the works
 // counted, what stops it and the way on, the file handed to the downloads by a press, and the ways
-// into it — a page's row, a question's "Export first", which names the copy on the way back, a
-// deactivated account's screen and a teen's own profile.
+// into it — a page's row, a question's "Export first", which names the copy on the way back, and a
+// deactivated account's screen —, and that a teen's own question offers none.
 import {
   AccountSchema,
   AccountService,
@@ -327,24 +327,26 @@ describe("the ways into it", () => {
     expect(await button("Export first")).toBeTruthy();
   });
 
-  it("a teen's own, by their own request, before the withdrawal, one whose parent agreed too", async () => {
-    const withdrawing = { onWithdrawn: () => {}, onFailed: () => {}, onClose: () => {} };
-    shown(<WithdrawOwn learner={PEBBLE} {...withdrawing} />);
-    await press("Export first");
-    await screen.findByText(/^It holds your work/);
-    expect(at.asked).toEqual([Action.LEARNING]);
-    await press("Save the file");
-    await press("Back to the question");
+  it("none in a teen's question before the withdrawal, which says who can save a copy", async () => {
+    shown(
+      <WithdrawOwn
+        learner={PEBBLE}
+        onWithdrawn={() => {}}
+        onFailed={() => {}}
+        onClose={() => {}}
+      />,
+    );
     const asked = await screen.findByRole("alertdialog", {
       name: "Withdraw your consent, Pebble?",
     });
     expect(asked).toHaveAccessibleDescription(
-      /^You saved a copy: novatrail-Pebble-2026-12-07\.zip/,
+      "Your profile and everything of it are deleted on every device. An adult of the account can save a copy first, in Settings.",
     );
-    cleanup();
-    shown(<WithdrawOwn learner={COMET} {...withdrawing} />);
-    await screen.findByRole("alertdialog", { name: "Withdraw your consent, Comet?" });
-    expect(await button("Export first")).toBeTruthy();
+    expect(
+      within(asked)
+        .getAllByRole("button")
+        .map((each) => each.textContent),
+    ).toEqual(["Withdraw", "Cancel"]);
   });
 
   it("a deactivated account's screen: the account's alone", async () => {

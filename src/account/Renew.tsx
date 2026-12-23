@@ -6,8 +6,9 @@
 // deactivation and the deletion, and Cancel goes back to the text. A parent answers for one child: a
 // no pauses the profile. A learner who consents themselves answers for theirs: a no is the withdrawal
 // of their consent, whose own question deletes the profile. "Export first" stands beside "Not now",
-// which leaves the question open. A version no longer current is read again and shown before the
-// answer goes once more; a failure the session's own moves it, and the rest the screen says.
+// which leaves the question open; a learner has "Not now" alone. A version no longer current is read
+// again and shown before the answer goes once more; a failure the session's own moves it, and the
+// rest the screen says.
 import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { type FormEvent, type ReactNode, useCallback, useId, useRef, useState } from "react";
 import { AskDialog } from "../adults/AskDialog.tsx";
@@ -155,10 +156,7 @@ export function Renew({
       <News news={newsSince(shown, accepted)} texts={shown} caption={words.text("renew.caption")} />
     );
   }
-  const of: Exported =
-    kind === "terms"
-      ? { what: "account" }
-      : { what: "profile", profile, ...(kind === "own" ? { own: true } : {}) };
+  const of: Exported = kind === "terms" ? { what: "account" } : { what: "profile", profile };
   return (
     <OwnCard
       learner={profile}
@@ -217,9 +215,11 @@ export function Renew({
           {words.text("renew.go")}
         </button>
         <div className="nt-renew-links">
-          <button type="button" className="nt-link" onClick={() => setOpen("export")}>
-            {words.text(kind === "own" ? "renew.export-own" : "export.first")}
-          </button>
+          {kind === "own" ? null : (
+            <button type="button" className="nt-link" onClick={() => setOpen("export")}>
+              {words.text("export.first")}
+            </button>
+          )}
           <button type="button" className="nt-link" onClick={onNotNow}>
             {words.text("own.not-now")}
           </button>

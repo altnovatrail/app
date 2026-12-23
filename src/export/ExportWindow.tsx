@@ -28,10 +28,10 @@ import type { Words } from "../i18n/words.ts";
 import type { Copied, Ordered, Outcome } from "./build.ts";
 import { exportName } from "./name.ts";
 
-/** What is exported: the account, or a profile, by an adult or, `own`, by its learner themselves. */
+/** What is exported, by an adult: the account or a profile. */
 export type Exported =
   | { readonly what: "account" }
-  | { readonly what: "profile"; readonly profile: Profile; readonly own?: boolean };
+  | { readonly what: "profile"; readonly profile: Profile };
 
 /** The version of this build, as the release's build gives it; one made otherwise has none. */
 const APP_VERSION: string = import.meta.env.VITE_APP_VERSION || "dev";
@@ -71,7 +71,7 @@ function wordsOf(of: Exported, words: Words): { readonly title: string; readonly
   if (of.what === "account") {
     return { title: words.text("export.account"), holds: words.text("export.holds-account") };
   }
-  if (of.own === true || of.profile.owner) {
+  if (of.profile.owner) {
     return { title: words.text("export.own"), holds: words.text("export.holds-own") };
   }
   const name = of.profile.pseudonym;
@@ -109,9 +109,7 @@ export function ExportWindow({
   failed.current = onFailed;
   // What is exported stays what the window opened on: the session may give the profile anew.
   const [ordered] = useState<Ordered>(() =>
-    of.what === "account"
-      ? of
-      : { what: "profile", profileId: of.profile.profileId, own: of.own === true },
+    of.what === "account" ? of : { what: "profile", profileId: of.profile.profileId },
   );
   const [pseudonym] = useState(of.what === "account" ? undefined : of.profile.pseudonym);
 
