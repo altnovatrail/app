@@ -81,6 +81,8 @@ import { OffCard, OwnOff } from "../src/account/OffWindows.tsx";
 import { OwnConsent } from "../src/account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../src/account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../src/account/PinSheet.tsx";
+import { Renew } from "../src/account/Renew.tsx";
+import type { RenewKind } from "../src/account/renewal.ts";
 import { AdultSection } from "../src/adults/AdultSection.tsx";
 import { ApiProvider } from "../src/api/ApiContext.tsx";
 import "@altnovatrail/skill-map/week";
@@ -156,7 +158,7 @@ import {
   FRESH_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
-import { LEARNER_GISTS } from "./notices.ts";
+import { LEARNER_GISTS, NEWS } from "./notices.ts";
 import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
@@ -9802,6 +9804,129 @@ function offCardOn(device: Device): Region[] {
   ];
 }
 
+/** api for a text asked anew: the next versions in force, with what is new in each. */
+const RENEW_API = routedApi((router) =>
+  router.service(LegalService, {
+    getLegalTexts: () => ({
+      texts: Object.entries(NEWS).map(([id, news]) => {
+        const version = id === "privacy-policy" ? 7 : 3;
+        return create(LegalTextSchema, {
+          id,
+          version,
+          inForceSince: "2026-12-24",
+          body: "# A text\n",
+          summary: "The gist.",
+          summaryLanguage: "en",
+          news: news.map(([title, text]) => ({ version, title, text })),
+        });
+      }),
+    }),
+  }),
+);
+
+/** A text asked anew of the profile given, one of the questions in a row or alone. */
+function renew(kind: RenewKind, profile: Profile, api: Api = RENEW_API, at?: number) {
+  return () =>
+    inLanguage(
+      <ApiProvider value={api}>
+        <Renew
+          kind={kind}
+          profile={profile}
+          accepted={
+            new Map([
+              ["privacy-policy", 6],
+              ["terms-of-use", 2],
+              ["parent-consent", 2],
+              ["teen-consent", 2],
+            ])
+          }
+          {...(at === undefined ? {} : { step: { at, of: 3 } })}
+          done={{
+            onAccount: () => {},
+            onProfile: () => {},
+            onWithdrawn: () => {},
+            onAccountDeleted: () => {},
+          }}
+          onFailed={() => {}}
+          onNotNow={() => {}}
+          onWhole={() => {}}
+        />
+      </ApiProvider>,
+    );
+}
+
+/** The card of a text asked anew: its heading, its avatar and the two answers. */
+function renewCard(heading: string, yes: string, no: string): readonly Region[] {
+  return [
+    {
+      name: "the card",
+      mockup: { css: ".ph-owncol" },
+      app: { css: ".nt-profiles-top ~ .nt-column" },
+      differs: {
+        what: ["height"],
+        by: "a card higher than the window scrolls with app's page, in the mockup inside itself",
+      },
+    },
+    addHeading(heading),
+    {
+      name: "the avatar",
+      mockup: { css: ".ph-owncol > span:first-child" },
+      app: { css: ".nt-avatar-profile" },
+    },
+    ...[yes, no].map(
+      (name): Region => ({
+        name,
+        mockup: { role: "radio", name },
+        app: { css: `.nt-renew-answer:has(span:text-is("${name}"))` },
+        differs: { what: ["y"], by: SHIFTED },
+      }),
+    ),
+    {
+      name: "Continue",
+      mockup: { role: "button", name: "Continue" },
+      app: { role: "button", name: "Continue" },
+      differs: { what: ["y"], by: SHIFTED },
+    },
+  ];
+}
+
+const TERMS_ASKED = renewCard(
+  "New terms and privacy policy",
+  "I accept the terms of use and the privacy policy",
+  "I don’t accept",
+);
+
+/** The legal texts asked anew: the owner's, a parent's for a child, a learner's own. */
+const ASKED_ANEW: readonly Compared[] = [
+  {
+    state: "renew-terms",
+    draw: renew("terms", SAM.learner, RENEW_API, 1),
+    settle: () => screen.findByText("Tasks from paper."),
+    regions: TERMS_ASKED,
+  },
+  {
+    state: "renew-terms-loading",
+    draw: renew("terms", SAM.learner, TEEN_READING, 1),
+    regions: TERMS_ASKED,
+  },
+  {
+    state: "renew-child",
+    draw: renew("parent", KIDS[0] ?? create(ProfileSchema), RENEW_API, 2),
+    settle: () => screen.findByText("Photos of pages."),
+    regions: renewCard(
+      "Comet: your consent again",
+      "I am Comet’s parent or legal guardian and I agree",
+      "No: pause Comet’s profile",
+    ),
+  },
+  {
+    state: "renew-teen",
+    draw: renew("own", pebble(ConsentNeed.NONE)),
+    settle: () => screen.findByText("Photos of pages."),
+    regions: renewCard("Your consent again", "I agree", "No: delete my profile"),
+  },
+];
+
 const SCREENS: readonly Compared[] = [
   ...WAY_IN,
   ...LEGAL_TEXTS,
@@ -9810,6 +9935,7 @@ const SCREENS: readonly Compared[] = [
   ...EXPORT,
   ...WORKS,
   ...OWN_CONSENT,
+  ...ASKED_ANEW,
   ...LEARNERS_WORD,
   ...AGE_AGAIN,
   ...OWN_KEY,

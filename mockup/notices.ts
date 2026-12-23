@@ -19,3 +19,59 @@ export const LEARNER_GISTS: Readonly<
     ru: "Включение — это согласие на то, что NovaTrail хранит работы этого профиля — рисунки, рукописные решения — на своём сервере, в том виде, в каком их держит устройство, без прочитанного текста; задача с бумаги там не хранится никогда. Согласие даёт тот, кто решает о данных профиля: взрослый — за себя или за своего ребёнка, или сам ученик — с возраста, в котором закон его страны даёт ему решать. В работе может оказаться личное, в том числе о здоровье: это явное согласие и на то, что мы это храним. ALT EdTech LLC хранит работы на сервере в США, чтобы они не пропали. Хранимых работ никто не читает, и к поставщику ИИ они оттуда не уходят. Выключить хранение можно в один шаг, и это стирает копии на сервере.",
   },
 };
+
+/** What is new in the version asked of each text, title and text, in the mockup's English. */
+export const NEWS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  "terms-of-use": [
+    [
+      "AI can be the one that checks",
+      "A program checks the tasks of a module by their key. A task from paper an AI checks itself, and it can be wrong.",
+    ],
+  ],
+  "privacy-policy": [
+    [
+      "Tasks from paper",
+      "A photo of a page goes to OpenAI or Anthropic, with no name. An AI finds the tasks and checks them itself. It can be wrong, and its verdict does not count in the map. We keep no copy of the photo.",
+    ],
+    [
+      "Questions to the tutor",
+      "What is typed to the tutor goes to the same AI as it was typed. We keep none of it.",
+    ],
+    ["The language of a task", "We keep in which language each task was read."],
+    [
+      "The grown-up mode",
+      "Behind the PIN an adult can ask the tutor for the whole solution or to write on the sheet. We keep only when it took part in a task.",
+    ],
+    [
+      "Speaking to the tutor",
+      "In an adult's own profile the browser can turn speech into text. We never get the sound.",
+    ],
+    [
+      "Answers by a tap",
+      "An adult can let a learner tap an answer instead of writing it. We never ask why.",
+    ],
+  ],
+  "parent-consent": [
+    [
+      "Photos of pages",
+      "Your child takes a photo of a page of their own book. It goes to OpenAI or Anthropic, with no name, and an AI finds and checks the tasks. It can be wrong. We keep no copy: the photo stays on the device.",
+    ],
+    [
+      "Questions in their own words",
+      "What your child types to the tutor goes to the same AI as it was typed. We keep none of it.",
+    ],
+    ["The language of a task", "We keep in which language your child read each task."],
+    ["Your part", "We keep when you used the grown-up mode in your child's task."],
+  ],
+  "teen-consent": [
+    [
+      "Photos of pages",
+      "You take a photo of a page of your own book. It goes to OpenAI or Anthropic, with no name, and an AI finds and checks the tasks. It can be wrong. We keep no copy: the photo stays on your device.",
+    ],
+    [
+      "Questions in your own words",
+      "What you type to the tutor goes to the same AI as you typed it. We keep none of it.",
+    ],
+    ["The language of a task", "We keep in which language you read each task."],
+  ],
+};

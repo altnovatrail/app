@@ -12,10 +12,13 @@ import { Stars } from "./Stars.tsx";
 export function OwnCard({
   learner,
   title,
+  step,
   children,
 }: {
   readonly learner: Profile;
   readonly title: string;
+  /** Which step this is, over the title. */
+  readonly step?: string | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -31,9 +34,12 @@ export function OwnCard({
         </>
       }
       lead={
-        <span className="nt-own-avatar">
-          <Avatar code={learner.avatar} size="profile" />
-        </span>
+        <>
+          <span className="nt-own-avatar">
+            <Avatar code={learner.avatar} size="profile" />
+          </span>
+          {step === undefined ? null : <p className="nt-own-step">{step}</p>}
+        </>
       }
     >
       {children}

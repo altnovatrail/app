@@ -9253,14 +9253,31 @@ main.nt-own :is(.nt-own-text, .nt-keep) > button.nt-main:not([aria-disabled="tru
  * what is new in the gist's frame, taller, each thing a paragraph; the two answers rows of glass with
  * a dot each, none chosen, ringed when one is; and under them what a no does.
  */
-main.nt-profiles.nt-own .nt-column > p.nt-renew-step {
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) .nt-avatar-profile {
+  inline-size: 3rem;
+  block-size: 3rem;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.08);
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) .nt-avatar-profile > svg {
+  inline-size: 1.4375rem;
+  block-size: 1.4375rem;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) > h1 {
+  margin-block-start: 0.5rem;
+}
+main.nt-profiles.nt-own .nt-column:has(> .nt-renew) > p.nt-lead {
+  margin-block-start: 0.375rem;
+}
+main.nt-profiles.nt-own .nt-column > p.nt-own-step {
   margin: 0.625rem 0 0;
+  line-height: normal;
   color: rgba(255, 255, 255, 0.6);
   font-size: 0.8125rem;
   font-weight: var(--nt-weight-bold);
 }
-.nt-renew > .nt-gist {
-  max-block-size: 13rem;
+.nt-keep.nt-renew > .nt-gist {
+  block-size: 13rem;
+  max-block-size: none;
   margin-block-start: 0.625rem;
 }
 .nt-news > p:not(.nt-gist-caption) {
@@ -9291,7 +9308,7 @@ main.nt-profiles.nt-own .nt-column > p.nt-renew-step {
   padding: 0.5rem 0.875rem;
   border-radius: 1.125rem;
   background: var(--nt-own-rows);
-  box-shadow: inset 0 0 0 0.0625rem var(--nt-own-ring);
+  box-shadow: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.3);
   color: var(--nt-on-fill);
   font-size: 0.9375rem;
   font-weight: var(--nt-weight-bold);
@@ -9322,7 +9339,7 @@ main.nt-profiles.nt-own .nt-column > p.nt-renew-step {
   box-sizing: border-box;
   inline-size: 1.5rem;
   block-size: 1.5rem;
-  border: 0.125rem solid rgba(255, 255, 255, 0.55);
+  border: 0.125rem solid rgba(255, 255, 255, 0.7);
   border-radius: 50%;
 }
 input:checked + .nt-renew-dot {
@@ -9333,6 +9350,12 @@ main.nt-profiles.nt-own .nt-renew > p.nt-hint {
   color: rgba(255, 255, 255, 0.7);
   font-size: 0.875rem;
   line-height: 1.45;
+}
+.nt-renew > .nt-keep-links {
+  margin-block-start: 0;
+}
+main.nt-profiles.nt-own .nt-profiles-top ~ .nt-column:has(> .nt-renew) {
+  padding-block-end: 1rem;
 }
 .nt-renew > .nt-keep-links > button.nt-link {
   min-block-size: var(--nt-target);
@@ -9416,6 +9439,9 @@ main.nt-own :is(.nt-own-text, .nt-keep) > .nt-hint {
   }
   .nt-keep > .nt-gist {
     max-block-size: 5.25rem;
+  }
+  .nt-keep.nt-renew > .nt-gist {
+    block-size: 12.25rem;
   }
 }
 /* The switch of keeping the works in the profile's menu, smaller than Settings', in its row of 44. */

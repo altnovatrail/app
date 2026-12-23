@@ -152,19 +152,7 @@ export function Renew({
     news = <p className="nt-hint">{words.text("legal.none")}</p>;
   } else {
     news = (
-      <News
-        news={newsSince(shown, accepted)}
-        texts={shown}
-        caption={words.text("renew.caption")}
-        whole={(text) =>
-          kind === "terms"
-            ? words.text(
-                text.id === "privacy-policy" ? "legal.privacy-policy" : "legal.terms-of-use",
-              )
-            : words.text("add.read-whole")
-        }
-        onWhole={onWhole}
-      />
+      <News news={newsSince(shown, accepted)} texts={shown} caption={words.text("renew.caption")} />
     );
   }
   const of: Exported =
@@ -172,15 +160,31 @@ export function Renew({
       ? { what: "account" }
       : { what: "profile", profile, ...(kind === "own" ? { own: true } : {}) };
   return (
-    <OwnCard learner={profile} title={words.text(asked.title, { name })}>
-      {step === undefined || step.of < 2 ? null : (
-        <p className="nt-renew-step">
-          {words.text("renew.step", { step: String(step.at), count: String(step.of) })}
-        </p>
-      )}
+    <OwnCard
+      learner={profile}
+      title={words.text(asked.title, { name })}
+      step={
+        step === undefined || step.of < 2
+          ? undefined
+          : words.text("renew.step", { step: String(step.at), count: String(step.of) })
+      }
+    >
       <p className="nt-lead">{words.text(asked.lede, { name })}</p>
       <form className="nt-keep nt-renew" noValidate onSubmit={go}>
         {news}
+        <div className="nt-keep-links">
+          {textsAsked(kind).map((text) => (
+            <button key={text} type="button" className="nt-link" onClick={() => onWhole(text)}>
+              {words.text(
+                kind !== "terms"
+                  ? "add.read-whole"
+                  : text === "privacy-policy"
+                    ? "legal.privacy-policy"
+                    : "legal.terms-of-use",
+              )}
+            </button>
+          ))}
+        </div>
         <fieldset className="nt-renew-answers" disabled={!ready}>
           <legend className="nt-hidden-label">{words.text("renew.answer")}</legend>
           {(["yes", "no"] as const).map((each) => (

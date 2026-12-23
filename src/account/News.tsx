@@ -10,42 +10,28 @@ export function News({
   news,
   texts,
   caption,
-  whole,
-  onWhole,
 }: {
   readonly news: readonly LegalNews[];
   readonly texts: readonly LegalText[];
   readonly caption: string;
-  /** The words of the way to a text whole. */
-  readonly whole: (text: LegalText) => string;
-  readonly onWhole: (id: string) => void;
 }) {
   const frame = useRef<HTMLElement>(null);
   useScrollStop(frame);
   const language = texts[0]?.summaryLanguage || "en";
   return (
-    <>
-      <section ref={frame} className="nt-gist nt-news" aria-label={caption}>
-        <p className="nt-gist-caption">{caption}</p>
-        {news.length > 0
-          ? news.map((each) => (
-              <p key={`${each.version} ${each.title}`} lang={language}>
-                <strong>{each.title}.</strong> {each.text}
-              </p>
-            ))
-          : texts.map((text) => (
-              <p key={text.id} lang={language}>
-                {text.summary}
-              </p>
-            ))}
-      </section>
-      <div className="nt-keep-links">
-        {texts.map((text) => (
-          <button key={text.id} type="button" className="nt-link" onClick={() => onWhole(text.id)}>
-            {whole(text)}
-          </button>
-        ))}
-      </div>
-    </>
+    <section ref={frame} className="nt-gist nt-news" aria-label={caption}>
+      <p className="nt-gist-caption">{caption}</p>
+      {news.length > 0
+        ? news.map((each) => (
+            <p key={`${each.version} ${each.title}`} lang={language}>
+              <strong>{each.title}.</strong> {each.text}
+            </p>
+          ))
+        : texts.map((text) => (
+            <p key={text.id} lang={language}>
+              {text.summary}
+            </p>
+          ))}
+    </section>
   );
 }
