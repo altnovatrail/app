@@ -159,6 +159,36 @@ describe("the legal pages", () => {
     expect(screen.getByRole("button", { name: "Назад к списку" })).toBeTruthy();
   });
 
+  it.each([
+    ["child-notice", "Для тебя"],
+    ["teen-notice", "Для тебя"],
+    ["teen-consent", "Согласие подростка"],
+    ["storage-consent", "Согласие на хранение работ на сервере"],
+  ] as const)(
+    "show a learner's %s in Russian on a Russian screen, before the text in force",
+    async (id, name) => {
+      renderPages(
+        legal(id),
+        () => [
+          {
+            ...POLICY,
+            id,
+            body: "# For you\n\nWe keep your work.\n",
+            translation: "# Для тебя\n\nМы храним твою работу.\n",
+          },
+        ],
+        "ru",
+      );
+      expect(screen.getByRole("heading", { level: 1, name })).toBeTruthy();
+      const translation = await screen.findByRole("region", { name: "Перевод, только для чтения" });
+      expect(within(translation).getByText("Мы храним твою работу.")).toBeVisible();
+      const original = screen.getByRole("region", { name: "Текст в силе, на английском" });
+      expect(
+        translation.compareDocumentPosition(original) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
   it("stand with the shapes of a text while it is read, under its heading, busy", async () => {
     const { given, give } = held();
     renderPages(legal("privacy-policy"), async () => {

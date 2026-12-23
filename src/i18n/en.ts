@@ -558,7 +558,8 @@ export const en = {
     "{name}, a grown-up switched this on before. Now you decide. Learning is the same either way.",
   "keep.menu-no":
     "No: your works stay on your device alone, as now. The browser may erase them by itself.",
-  "keep.confirm-no": "No: the copies on our server are erased. What is on this device stays.",
+  "keep.confirm-no":
+    "No: the copies on our server are erased. Finished works are only there: if you want them, export your profile first.",
   "keep.yes-line":
     "Yes: a copy of each work is on our server too, so that it isn’t lost with the device.",
   "keep.gist": "The gist of the consent to keeping works",
@@ -574,7 +575,7 @@ export const en = {
   "keep.signal-lede":
     "{name}, a grown-up had switched on keeping your works on our server. This browser tells sites to leave out what isn’t needed, so we take that as your no.",
   "keep.signal-no":
-    "Press OK, and the copies on our server are erased. What is on this device stays, and learning is the same.",
+    "Press OK, and the copies on our server are erased. Finished works are only there: if you want them, export your profile first. Learning is the same.",
   "keep.signal-ok": "OK",
   "keep.signal-after": "You can switch it on yourself in your menu any time.",
   /** Switches to the choice of the learner. */
@@ -1913,7 +1914,7 @@ export const en = {
   /** The storage's switch: off, it opens the consent in place; on, it switches off at once, with no question. */
   "storage.keep": "Keep works on the server",
   "storage.off-hint":
-    "It stops at once, and the copies of this profile's works on the server are erased. The works on this device stay",
+    "It stops at once, and the copies of this profile's works on the server are erased. Finished works are only there: if you want them, export the profile first",
   /** In place of the switch, at the profile of a learner who decides about their own data. */
   "storage.learner-decides": "{name} decides about keeping works",
   "storage.learner-on": "Kept on the server as well, by {name}’s own consent.",

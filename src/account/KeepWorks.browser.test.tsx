@@ -147,7 +147,7 @@ describe("keeping the works on the server, asked of the learner", () => {
     const { sent, on } = asked("confirm", { version: () => undefined });
     expect(
       await screen.findByText(
-        "No: the copies on our server are erased. What is on this device stays.",
+        "No: the copies on our server are erased. Finished works are only there: if you want them, export your profile first.",
       ),
     ).toBeVisible();
     expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();

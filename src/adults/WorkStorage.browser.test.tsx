@@ -379,7 +379,7 @@ describe("the storage of works on the server", () => {
     expect(screen.queryByText(NOT_YET)).toBeNull();
     const off = screen.getByRole("switch", { name: "Keep works on the server", checked: true });
     expect(off).toHaveAccessibleDescription(
-      "It stops at once, and the copies of this profile's works on the server are erased. The works on this device stay",
+      "It stops at once, and the copies of this profile's works on the server are erased. Finished works are only there: if you want them, export the profile first",
     );
     await userEvent.click(off);
     await vi.waitFor(() => expect(screen.getByRole("status").textContent).toBe(OFF));
