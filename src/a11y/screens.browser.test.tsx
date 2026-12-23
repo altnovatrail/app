@@ -293,7 +293,9 @@ function report() {
 }
 
 /** Presses the button with the words of a key, in whichever language of the test the screen is. */
-async function press(key: "report.button" | "report.send" | "task.check"): Promise<void> {
+async function press(
+  key: "report.button" | "report.send" | "task.check" | "task.hint",
+): Promise<void> {
   // None found is a failure, not a skip.
   const names = [WORDS.en, WORDS.ru, wordsOf(PSEUDO, "en")].map((each) => each.text(key));
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find((each) =>
@@ -1457,6 +1459,14 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
+    "the sheet of a task of a module where nobody answers a question, the tutor's panel by Hint",
+    () => moduleSheet({}, { wordless: true }),
+    async () => {
+      await press("task.hint");
+      await vi.waitFor(() => expect(document.querySelector(".nt-tutor-head")).toBeTruthy());
+    },
+  ],
+  [
     "the sheet of a task of a module solved, with Next task",
     () =>
       moduleSheet(
@@ -2133,7 +2143,8 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
         for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
         expect(await settledViolations(), `axe at ${width} px`).toEqual([]);
         expect(smallTargets(), `targets at ${width} px`).toEqual([]);
-        expect(overflows(), `layout at ${width} px`).toEqual([]);
+        // The sheet comes to its place beside the tutor over several frames, more on a busy machine.
+        await expect.poll(() => overflows(), { message: `layout at ${width} px` }).toEqual([]);
       }
       await expect.element(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(captionlessOffList(words), "buttons without a caption").toEqual([]);

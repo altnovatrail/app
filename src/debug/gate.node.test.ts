@@ -9,7 +9,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiError, type Failure } from "../api/failure.ts";
-import { ask, reset, signedIn, snapshot } from "./gate.ts";
+import { ask, chose, reset, signedIn, snapshot } from "./gate.ts";
 
 type DebugClient = Parameters<typeof ask>[0];
 
@@ -43,6 +43,20 @@ describe("the gate of the debug mode", () => {
     await expect(ask(c as unknown as DebugClient)).resolves.toBe(answer);
     expect(snapshot()).toMatchObject({ status: "on", answer });
     expect(c.asked).toBe(1);
+  });
+
+  it("tells whether api holds a model chosen, through its changes, for the account alone", async () => {
+    chose(true);
+    expect(snapshot().chosen).toBe(false);
+    const answer = create(GetDebugResponseSchema, { choice: { first: { model: "m" } } });
+    await ask(client(async () => answer) as unknown as DebugClient);
+    expect(snapshot().chosen).toBe(true);
+    chose(false);
+    expect(snapshot().chosen).toBe(false);
+    chose(true);
+    expect(snapshot().chosen).toBe(true);
+    signedIn("another");
+    expect(snapshot().chosen).toBe(false);
   });
 
   it.each<[string, Failure]>([

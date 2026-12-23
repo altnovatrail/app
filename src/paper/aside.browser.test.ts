@@ -169,8 +169,7 @@ describe("the sheet beside the tutor's window", () => {
     const { host, viewport, at } = sheetWith({ left: 378, top: 500, width: 800 });
     viewport.scrollTop = 200;
     const aside = room(host);
-    await frames();
-    expect(host.zoom).toBe(0.857);
+    await expect.poll(() => host.zoom).toBe(0.857);
     expect(at().left).toBeGreaterThanOrEqual(79);
     expect(at().right).toBeLessThanOrEqual(767);
     expect(Math.abs(at().top - 300)).toBeLessThanOrEqual(1);
@@ -208,6 +207,7 @@ describe("the sheet beside the tutor's window", () => {
     host.zoom = 1;
     viewport.scrollTo({ left: 0, top: 0, behavior: "instant" });
     aside = room(host);
+    await expect.poll(() => host.zoom).toBe(0.857);
     await frames();
     viewport.scrollTo({ left: aside.to.left, top: 857, behavior: "instant" });
     giveBack(host, aside);
@@ -231,6 +231,7 @@ describe("the sheet beside the tutor's window", () => {
     await page.viewport(1194, 834);
     const { host, viewport } = sheetWith({ left: 378, width: 800 });
     const first = room(host);
+    await expect.poll(() => host.zoom).toBe(0.857);
     await frames();
     viewport.scrollTo({ left: first.to.left, top: 60, behavior: "instant" });
     const then = makeRoom(host, "beside", first);
@@ -244,8 +245,7 @@ describe("the sheet beside the tutor's window", () => {
     await page.viewport(1024, 600);
     const { host } = sheetWith({ left: 90, width: 700 });
     const first = makeRoom(host, "beside");
-    await frames();
-    expect(host.zoom).toBe(0.85);
+    await expect.poll(() => host.zoom).toBe(0.85);
     const then = makeRoom(host, "beside", first);
     await frames();
     expect(host.zoom).toBe(0.85);

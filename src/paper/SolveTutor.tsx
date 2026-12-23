@@ -12,7 +12,9 @@
 // here. After them the learner's
 // questions about the task and the tutor's answers, each answer with "Report a problem" below it
 // for a learner of the category adult, and under the conversation the panel's field
-// of a question, with its microphone for a learner of the category adult. In the head, before the
+// of a question, with its microphone for a learner of the category adult; where nobody answers one,
+// `unanswered`, no field, no grown-up mode, which lives in it, and a first line that offers the hints
+// alone. In the head, before the
 // switch of voicing, grown-up mode's key, while the task takes work: behind the grown-ups' PIN the
 // field takes a request for anything, up to the full solution, the band under the head says so,
 // and the conversation has a line as the mode is turned on and off; the tutor's words on what it
@@ -61,6 +63,7 @@ export function SolveTutor({
   onClose,
   headingRef,
   turns,
+  unanswered = false,
   asking,
   askNote,
   askOff,
@@ -117,6 +120,8 @@ export function SolveTutor({
   readonly headingRef?: Ref<HTMLHeadingElement>;
   /** The conversation on the task, of which the questions and their answers are drawn as lines. */
   readonly turns: readonly Turn[];
+  /** Nobody answers a question here: no field, no key of grown-up mode, and a line of hints alone. */
+  readonly unanswered?: boolean;
   /** A question about this task is on its way. */
   readonly asking: boolean;
   /** What the last question came to when no answer came, or why platform AI gave none of its own. */
@@ -183,25 +188,29 @@ export function SolveTutor({
       onClose={onClose}
       kit={{
         voicing: { language },
-        ...(grown === undefined || onGrown === undefined
+        ...(unanswered || grown === undefined || onGrown === undefined
           ? {}
           : { grown: { on: grown, onChange: onGrown } }),
-        ask: {
-          label: words.text("paper.question-label"),
-          placeholder: words.text(
-            grown === true ? "grown.placeholder" : "paper.question-placeholder",
-          ),
-          max: MAX_QUESTION,
-          ready: questionOf,
-          off: askOff,
-          microphone: adult,
-          language: screen,
-          onSend: onAsk,
-          ...(again === undefined ? {} : { again }),
-          ...(onStop === undefined ? {} : { onStop }),
-        },
+        ...(unanswered
+          ? {}
+          : {
+              ask: {
+                label: words.text("paper.question-label"),
+                placeholder: words.text(
+                  grown === true ? "grown.placeholder" : "paper.question-placeholder",
+                ),
+                max: MAX_QUESTION,
+                ready: questionOf,
+                off: askOff,
+                microphone: adult,
+                language: screen,
+                onSend: onAsk,
+                ...(again === undefined ? {} : { again }),
+                ...(onStop === undefined ? {} : { onStop }),
+              },
+            }),
       }}
-      greeting={words.text("paper.solve-hello")}
+      greeting={words.text(unanswered ? "paper.hints-hello" : "paper.solve-hello")}
       talk={
         <>
           {/* Drawn alone, as the card: the screen's status line tells the verdict. */}

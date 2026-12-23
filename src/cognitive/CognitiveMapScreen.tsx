@@ -761,6 +761,7 @@ export function CognitiveMapScreen({
               {words.text(`cognitive.goal-${choice}`)}
             </button>
           ),
+          ...(choice === "remove" ? {} : { note: words.text("cognitive.goal-expect") }),
         };
 
   // Next: on the phone the goal card's row, else a button of the head.

@@ -679,9 +679,9 @@ export const en = {
   "home.evolving": "Evolving",
   "home.evolving-what": "{kind}: AI runs this course. What it means",
   "home.evolving-sub": "AI runs this course, and it changes over time",
-  "home.evolving-tasks": "AI writes the tasks from the idea of each topic, so they do not repeat",
+  "home.evolving-tasks": "AI writes the tasks from the idea of each topic",
   "home.evolving-improves":
-    "The course improves itself: from how learners solve, AI fixes unclear statements and adds new kinds of tasks",
+    "The course changes: its author and AI fix unclear tasks and add new topics",
   "home.evolving-check": "Whether a solution is right, a program checks, not AI",
   /**
    * The hint of a skill, opened from its cell on a card: its name, the skill and its state; what the
@@ -1383,11 +1383,14 @@ export const en = {
   "cognitive.goal-none": "No goal — the tutor leads every subject evenly",
   "cognitive.goal-remove": "Remove the goal",
   /**
-   * An ability's window: its ability made the goal, with none or in place of another; or why it
-   * cannot be, the goal on it ending at once.
+   * An ability's window: its ability made the goal, with none or in place of another, and under it
+   * what to expect of a goal's month, so that its end is no failure; or why it cannot be, the goal
+   * on it ending at once.
    */
   "cognitive.goal-set": "★ Make it the goal",
   "cognitive.goal-instead": "★ Make it the goal instead",
+  "cognitive.goal-expect":
+    "Few master an area in a month. When the month ends, the goal can be set again",
   "cognitive.goal-mastery": "At “Mastery” already: a goal here would be reached at once",
   "cognitive.goal-none-left": "Nothing left to learn here: a goal here would be reached at once",
   "cognitive.next": "Next:",
@@ -2236,6 +2239,9 @@ export const en = {
   /** The tutor's first line on the screen of solving, and its field of a question about the task. */
   "paper.solve-hello":
     "Ask about this task by text or voice, or take a hint: the tutor answers with a question, never with the answer. A program checks every answer.",
+  /** The same line where nobody answers a question: no model may word a hint for the learner. */
+  "paper.hints-hello":
+    "Take a hint: it helps with a question, never with the answer. A program checks every answer.",
   "paper.question-label": "Your question about the task",
   "paper.question-placeholder": "Ask about this task…",
   /**

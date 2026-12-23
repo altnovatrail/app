@@ -1614,8 +1614,8 @@ describe("a course's card on Home", () => {
     expect(getComputedStyle(mark).boxShadow).toBe("none");
     for (const line of [
       "AI runs this course, and it changes over time",
-      "AI writes the tasks from the idea of each topic, so they do not repeat",
-      /^The course improves itself: from how learners solve/,
+      "AI writes the tasks from the idea of each topic",
+      "The course changes: its author and AI fix unclear tasks and add new topics",
       "Whether a solution is right, a program checks, not AI",
     ]) {
       expect(within(shown).getByText(line)).toBeVisible();

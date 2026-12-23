@@ -131,14 +131,7 @@ import {
   FRESH_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
-import {
-  type BoxNumber,
-  DEVICES,
-  type Device,
-  type Difference,
-  type Region,
-  SIZES,
-} from "./regions.ts";
+import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -4545,10 +4538,11 @@ function cogProfile(
 
 /**
  * An ability's window: its frame, title and line, its modules, its shares, its skills, its buttons
- * — the goal's, then Skills —, and the row pressed under it, unless `row` is false. Where the
- * ability is confident already, no goal's button: Skills alone, and under it why.
+ * — the goal's, then Skills —, and the row pressed under it, unless `row` is false. Under them,
+ * where the button sets a goal, what a goal is; where the ability is confident already, no goal's
+ * button, and why.
  */
-function abilityWindow(goal: "button" | "note", row = true): Region[] {
+function abilityWindow(goal: "set" | "remove" | "note", row = true): Region[] {
   return [
     ...(row
       ? [
@@ -4575,7 +4569,7 @@ function abilityWindow(goal: "button" | "note", row = true): Region[] {
     { name: "by module", mockup: { css: ".cm-ap-mods" }, app: { css: ".nt-cog-ap-mods" } },
     { name: "the shares", mockup: { css: ".cm-ap-tiles" }, app: { css: ".nt-cog-ap-tiles" } },
     { name: "the skills named", mockup: { css: ".cm-ap-sk" }, app: { css: ".nt-cog-ap-sk" } },
-    ...(goal === "button"
+    ...(goal !== "note"
       ? [
           {
             name: "the goal's button",
@@ -4589,10 +4583,10 @@ function abilityWindow(goal: "button" | "note", row = true): Region[] {
       mockup: { css: ".cm-ap-acts > button >> nth=-1" },
       app: { css: ".nt-cog-ap-acts > button >> nth=-1" },
     },
-    ...(goal === "note"
+    ...(goal !== "remove"
       ? [
           {
-            name: "why no goal",
+            name: goal === "set" ? "what a goal is" : "why no goal",
             mockup: { css: ".cm-abpop .cm-fine" },
             app: { css: ".nt-cog-ap-note" },
             followsText: "start" as const,
@@ -4740,15 +4734,6 @@ const NEXT_SHAPES: readonly Region[] = [
   },
 ];
 
-/** Why Next's failure looks otherwise. */
-const SHARED_FAILURE =
-  "app's one failure of a part of a screen, ReadFailure, its Try again filled and as tall as a target; Д82 of app's debt";
-
-/** The failure's height moves what stands under it, and on the phone's sheet from the bottom all. */
-function besideFailure(region: Region, what: readonly BoxNumber[]): Region {
-  return what.length === 0 ? region : { ...region, differs: { what, by: SHARED_FAILURE } };
-}
-
 /** What stands in the place of Next's list where its read failed: why, and Try again. */
 const NEXT_FAILURE: readonly Region[] = [
   {
@@ -4756,31 +4741,14 @@ const NEXT_FAILURE: readonly Region[] = [
     mockup: { css: ".cm-queue .cm-err" },
     app: { css: ".nt-cog-queue [role='alert']" },
     followsText: "start",
-    differs: { what: ["y", "colour"], by: SHARED_FAILURE },
   },
   {
     name: "Try again",
     mockup: { css: '.cm-queue button:text-is("Try again")' },
     app: { css: '.nt-cog-queue button:text-is("Try again")' },
     followsText: "start",
-    differs: {
-      what: ["y", "height", "background", "colour", "radius", "font-size"],
-      by: SHARED_FAILURE,
-    },
   },
 ];
-
-/** Next's pop-over over a preview that failed. */
-function nextFailed(device: Device): Region[] {
-  const phone = device === "phone";
-  return nextPop("error").map((region) => {
-    if (region.name === "Next's pop-over")
-      return besideFailure(region, phone ? ["y", "height"] : ["height"]);
-    if (region.name === "Start") return besideFailure(region, phone ? [] : ["y"]);
-    if (NEXT_FAILURE.includes(region)) return region;
-    return besideFailure(region, phone ? ["y"] : []);
-  });
-}
 
 /** The shape in the place of the first skill, on the phone's row of Next. */
 const NEXT_ROW_SHAPE: Region = {
@@ -5089,9 +5057,7 @@ function portrait(busy = false): Region[] {
 }
 
 /** The card in place of the indicators not read: as large as their rows, its words and Try again. */
-function portraitFailed(device: Device): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function portraitFailed(): Region[] {
   return [
     { name: "the card", mockup: { css: ".cm-kpi-fail" }, app: { css: ".nt-port-fail" } },
     {
@@ -5099,22 +5065,14 @@ function portraitFailed(device: Device): Region[] {
       mockup: { css: ".cm-kpi-fail .cm-err" },
       app: { css: ".nt-port-fail .nt-error" },
       followsText: "centre",
-      ...shrunk,
     },
     {
       name: "Try again",
       mockup: { css: ".cm-kpi-fail button" },
       app: { css: ".nt-port-fail button" },
-      ...shrunk,
     },
   ];
 }
-
-/**
- * The mockup's Try again on the phone is a button of a row, flex 1 1 0, in the column of its card's
- * failure, which shrinks it to 24 high: app keeps it a target of 48, and its words over it rise.
- */
-const TRY_SHRUNK = "the mockup's Try again shrunk to 24 high in its column on the phone";
 
 /** The letter's card drawn: its words stand. */
 async function letterDrawn() {
@@ -5284,9 +5242,7 @@ function portraitLetter(busy: boolean, bottom?: "why" | "fail", books = true): R
 }
 
 /** A card in the letter's place: its title and Open Skills, or the failure and Try again. */
-function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function letterCardInPlace(failed: boolean): Region[] {
   return [
     { name: "the card", mockup: { css: ".cm-port-empty" }, app: { css: ".nt-letter-empty" } },
     ...(failed
@@ -5296,14 +5252,12 @@ function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
             mockup: { css: ".cm-port-empty .cm-err" },
             app: { css: ".nt-letter-empty .nt-error" },
             followsText: "centre" as const,
-            ...shrunk,
           },
           {
             name: "Try again",
             mockup: { css: ".cm-port-empty button" },
             app: { css: ".nt-letter-empty button" },
             followsText: "centre" as const,
-            ...shrunk,
           },
         ]
       : [
@@ -5324,9 +5278,7 @@ function letterCardInPlace(failed: boolean, device: Device = "ipad"): Region[] {
 }
 
 /** The card in place of Progress — no history yet, or not read — its words and its button. */
-function progressCard(device: Device, failed: boolean): Region[] {
-  const shrunk =
-    device === "phone" ? { differs: { what: ["y", "height"] as const, by: TRY_SHRUNK } } : {};
+function progressCard(failed: boolean): Region[] {
   return failed
     ? [
         { name: "the card", mockup: { css: ".cm-prog-fail" }, app: { css: ".nt-prog-fail" } },
@@ -5335,13 +5287,11 @@ function progressCard(device: Device, failed: boolean): Region[] {
           mockup: { css: ".cm-prog-fail .cm-err" },
           app: { css: ".nt-prog-fail .nt-error" },
           followsText: "centre",
-          ...shrunk,
         },
         {
           name: "Try again",
           mockup: { css: ".cm-prog-fail button" },
           app: { css: ".nt-prog-fail button" },
-          ...shrunk,
         },
       ]
     : [
@@ -5476,7 +5426,7 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
         write: "failed",
       }),
       settle: letterOpen(".nt-letter-empty .nt-error"),
-      regions: letterCardInPlace(true, device),
+      regions: letterCardInPlace(true),
     },
     {
       state: "cog-portrait-letter-empty",
@@ -5564,7 +5514,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     devices: [device],
     draw: cognitiveMap(4),
     settle: () => abilityOpen("Logic and reasoning"),
-    regions: abilityWindow("button"),
+    regions: abilityWindow("set"),
   },
   {
     state: "cog-ability-goal",
@@ -5572,7 +5522,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     draw: cognitiveMap(4),
     settle: () => abilityOpen("Strategy"),
     // The last row on the phone: the tap scrolls it up to the sheet, the mockup's stands below it.
-    regions: abilityWindow("button", device !== "phone"),
+    regions: abilityWindow("remove", device !== "phone"),
   },
   {
     state: "cog-ability-confident",
@@ -5725,7 +5675,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     devices: [device],
     draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "failed"),
     settle: () => nextOpen(".nt-cog-queue [role='alert']"),
-    regions: [...nextFailed(device), ...(device === "phone" ? [NEXT_ROW] : [])],
+    regions: [...nextPop("error"), ...(device === "phone" ? [NEXT_ROW] : [])],
   },
   {
     state: "cog-next-empty",
@@ -5811,7 +5761,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
       await screen.findByRole("alert");
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progressCard(device, true)],
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...progressCard(true)],
   },
   {
     state: "cog-progress-empty",
@@ -5822,7 +5772,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Progress" }));
       await screen.findByRole("heading", { name: "No history yet" });
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(device, false)],
+    regions: [...cogHead(device, true), ...cogGoal(device, false), ...progressCard(false)],
   },
   {
     state: "cog-portrait",
@@ -5865,7 +5815,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       await userEvent.click(screen.getByRole("tab", { name: "Portrait" }));
       await screen.findByRole("alert");
     },
-    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portraitFailed(device)],
+    regions: [...cogHead(device, true), ...cogGoal(device, true), ...portraitFailed()],
   },
   {
     state: "cog-fresh",
@@ -7188,6 +7138,12 @@ interface ModuleDrawn {
   /** The words of a rung, and of More hint, never come: the tutor is finding, or writing. */
   readonly finding?: boolean;
   readonly writing?: boolean;
+  /** Of a child's profile. */
+  readonly child?: boolean;
+  /** The wrong answer is the task's fourth, its rung the ladder's last. */
+  readonly fourth?: boolean;
+  /** No model is admitted to word a hint or to answer a question for the profile. */
+  readonly wordless?: boolean;
 }
 
 /**
@@ -7253,6 +7209,8 @@ function moduleApi({
   closer = false,
   finding = false,
   writing = false,
+  fourth = false,
+  wordless = false,
 }: ModuleDrawn) {
   const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
   const { skills, tiers, stated } = olympiadSkills();
@@ -7279,6 +7237,7 @@ function moduleApi({
             task: { json: encode(task), moduleFormatVersion: "0.6" },
             packageDigest: MODULE_DIGEST,
             answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
+            wordsNotAdmitted: wordless,
           },
         },
       }),
@@ -7292,7 +7251,7 @@ function moduleApi({
         }
         return {
           items: [{ verdict, answerSlots: [{ answerSlot: { item: 1, slot: 1 }, verdict, value }] }],
-          wrongAnswers: answer === "correct" ? 0 : 1,
+          wrongAnswers: answer === "correct" ? 0 : fourth ? 4 : 1,
           ...(answer === "correct" ? { solved: {} } : {}),
         };
       },
@@ -7301,7 +7260,8 @@ function moduleApi({
         finding
           ? new Promise<never>(() => {})
           : {
-              rung: 1,
+              rung: fourth ? 3 : 1,
+              lastRung: 3,
               words: DOTS_RUNG,
               ...(request.work === undefined ? {} : { marks: DOTS_MARKER }),
             },
@@ -7373,7 +7333,13 @@ function aModule(drawn: ModuleDrawn = {}) {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <LearnerProvider value={SAM}>
-            <Task profileId="p1" attemptId="a1" device={device} adult onAttempt={() => {}} />
+            <Task
+              profileId="p1"
+              attemptId="a1"
+              device={device}
+              adult={drawn.child !== true}
+              onAttempt={() => {}}
+            />
           </LearnerProvider>
         </PackagesProvider>
       </ApiProvider>,
@@ -7436,18 +7402,10 @@ function optionTapped(option: number) {
     );
 }
 
-/** The work written, then Check pressed, or with `choose` that option tapped: the card that comes. */
-async function checked(choose?: number) {
+/** The work written, then Check pressed. */
+async function checkPressed() {
   await moduleDrawn();
-  const element = await paperLaid();
-  if (choose !== undefined) {
-    // An option tapped is the answer at once, with no Check; the screen's effects run first.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    optionTapped(choose);
-    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
-    return;
-  }
-  strokeOn(element);
+  strokeOn(await paperLaid());
   await waitFor(() =>
     expect(document.querySelector("button.nt-check-button")).toHaveAttribute(
       "aria-disabled",
@@ -7455,6 +7413,20 @@ async function checked(choose?: number) {
     ),
   );
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
+}
+
+/** Check pressed on the work written, or with `choose` that option tapped: the card that comes. */
+async function checked(choose?: number) {
+  if (choose !== undefined) {
+    await moduleDrawn();
+    await paperLaid();
+    // An option tapped is the answer at once, with no Check; the screen's effects run first.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    optionTapped(choose);
+    await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
+    return;
+  }
+  await checkPressed();
   await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
 }
 
@@ -7485,11 +7457,6 @@ async function markerOpened(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: /^Tutor's hint/ });
 }
 
-/** Why the pop-over's buttons are taller and rounder than the mockup's. */
-const MARKER_BUTTONS = "a target is 44 high, the mockup's buttons are 40";
-/** Why nothing of the pop-over stands where the mockup's does on a phone. */
-const MARKER_SHEET = "below 600 every pop-over of app is a sheet from the bottom";
-
 /**
  * The line marker's pop-over on a device: its frame, the flag of a report and the close in its head,
  * "Explain differently" — `off` once it was asked, or while words come — and "More hint". While
@@ -7498,31 +7465,14 @@ const MARKER_SHEET = "below 600 every pop-over of app is a sheet from the bottom
 function markerPop(device: Device, { off = false, writing = false } = {}): readonly Region[] {
   const phone = device === "phone";
   const inside = 'div.nt-in[role="dialog"]';
-  const place = phone ? (["x", "y"] as const) : [];
-  const button = {
-    followsText: "start",
-    differs: {
-      what: [...place, "height", "radius"],
-      by: phone ? `${MARKER_BUTTONS}; ${MARKER_SHEET}` : MARKER_BUTTONS,
-    },
-  } as const;
-  const head = {
-    differs: {
-      what: [...place, "font-size", "font-weight"],
-      by: phone ? `${ICON_ALONE}; ${MARKER_SHEET}` : ICON_ALONE,
-    },
-  } as const;
+  const button = { followsText: "start" } as const;
+  const head = { differs: { what: ["font-size", "font-weight"], by: ICON_ALONE } } as const;
   return [
     {
       name: "the line marker's pop-over",
       mockup: { css: inside },
       app: { css: "dialog.nt-pop-marker" },
-      differs: phone
-        ? {
-            what: ["box", "x", "y", "width", "height", "border", "radius", "font-size"],
-            by: `${MARKER_SHEET}; ${NO_TEXT}`,
-          }
-        : { what: ["font-size"], by: NO_TEXT },
+      differs: { what: ["font-size"], by: NO_TEXT },
     },
     ...(phone
       ? []
@@ -7619,6 +7569,17 @@ const SHEET_ROW: readonly Region[] = [
     differs: { what: ["x"], by: ROW_APART },
   },
 ];
+
+/** Why the offer stands at another height on the phone, where the conversation is longer than its room. */
+const TALK_ROLLED =
+  "app rolls the conversation to the first words of the hint, the mockup keeps it at its end";
+
+/** The offer to call a grown-up, under the last hint of a child's fourth wrong answer. */
+const CALL_OFFER: Region = {
+  name: "the offer to call a grown-up",
+  mockup: { css: ".ph-tutor .ph-call" },
+  app: { css: ".nt-call-grown-up" },
+};
 
 /** The pill of the task skill at the top right, in place of a page's counter. */
 const SKILL_PILL: Region = {
@@ -7728,6 +7689,43 @@ const MODULE_TASKS: readonly Compared[] = [
             name: "Hint",
           }),
         );
+        await screen.findByText(DOTS_HINT.question ?? "");
+      },
+      regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),
+    }),
+  ),
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-task-call",
+      devices: [device],
+      draw: aModule({ answer: "not-yet", child: true, fourth: true }),
+      settle: async () => {
+        // The panel it opens holds the verdict, in place of the card.
+        await checkPressed();
+        await screen.findByText(DOTS_RUNG, {}, { timeout: 10_000 });
+      },
+      regions: sheetPanelOf(
+        device,
+        PANEL_HEAD,
+        device === "phone" ? differing(CALL_OFFER, ["y"], TALK_ROLLED) : CALL_OFFER,
+        HINT_ACT,
+      ),
+    }),
+  ),
+  {
+    state: "later-task-no-ai",
+    draw: aModule({ child: true, wordless: true }),
+    settle: moduleDrawn,
+    regions: SHEET_ROW.filter((region) => region.name !== "Ask"),
+  },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "later-task-no-ai-hint",
+      devices: [device],
+      draw: aModule({ child: true, wordless: true }),
+      settle: async () => {
+        await moduleDrawn();
+        await userEvent.click(screen.getByRole("button", { name: "Hint" }));
         await screen.findByText(DOTS_HINT.question ?? "");
       },
       regions: sheetPanelOf(device, PANEL_HEAD, HINT_ACT),

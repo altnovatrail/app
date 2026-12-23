@@ -13,7 +13,11 @@
 // Next task across the modules and the goal's area on its heading — with api on connect-es's
 // router and the storage on the device's memory.
 import "@altnovatrail/canvas";
-import { AccountService, HintMode } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  AccountService,
+  HintMode,
+  ProfileSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   type AskGrownUpRequest,
   type AskTutorRequest,
@@ -33,6 +37,7 @@ import {
   LimitCause,
   RefusalSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import { GetDebugResponseSchema } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
 import {
   type BeginAttemptRequest,
   type ChooseNextRequest,
@@ -49,8 +54,8 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect, useState } from "react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { type ReactNode, useEffect, useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
@@ -58,6 +63,7 @@ import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
 import { COGNITIVE_MAP } from "../app/router.ts";
 import { TaskOpeningProvider, useTaskOpening } from "../app/TaskOpening.tsx";
+import * as gate from "../debug/gate.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import { WORDS } from "../i18n/words.ts";
@@ -76,6 +82,9 @@ import { Task } from "../task/TaskRoute.tsx";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
+import { fakeSpeech, voice } from "../test/speech.ts";
+import type { Speech } from "../voice/speech.ts";
+import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
 import { PROGRESS_FIRST_MS } from "./progress.ts";
 import {
   PAPER_LETTERS,
@@ -184,6 +193,8 @@ interface Setup {
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
   readonly questionsOnly?: true;
+  /** The synthesis of a profile whose voicing is on. */
+  readonly speech?: Speech;
   /** The ladder ends: past its third rung api gives no words, and Hint gives the third's. */
   readonly ladder?: true;
   /** How the task's answer goes, as api says with the attempt. */
@@ -245,6 +256,36 @@ async function calendarPng(): Promise<Blob> {
   return canvas.convertToBlob({ type: "image/png" });
 }
 
+/** The profile's voicing on, by the synthesis given; none, and the screen is silent. */
+function Voiced({
+  speech,
+  device,
+  children,
+}: {
+  readonly speech: Speech | undefined;
+  readonly device: Device;
+  readonly children: ReactNode;
+}) {
+  if (speech === undefined) return children;
+  const profile = create(ProfileSchema, {
+    profileId: "p1",
+    presentationStyle: { voicing: { enabled: true } },
+  });
+  return (
+    <SpeechProvider value={speech}>
+      <VoicingProvider
+        profile={profile}
+        device={device}
+        place="task"
+        onSaved={() => {}}
+        onFailed={() => {}}
+      >
+        {children}
+      </VoicingProvider>
+    </SpeechProvider>
+  );
+}
+
 async function renderSheet(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
@@ -264,6 +305,7 @@ async function renderSheet(setup: Setup = {}) {
   const grown: AskGrownUpRequest[] = [];
   const asked: AskTutorRequest[] = [];
   const progress: GetCheckProgressRequest[] = [];
+  const hints: string[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
@@ -398,8 +440,8 @@ async function renderSheet(setup: Setup = {}) {
         corrects.push(request);
         return { words: "Well done: December closes the year." };
       },
-      getHint: () =>
-        setup.ladder
+      getHint: ({ attemptId }) =>
+        hints.push(attemptId) > 0 && setup.ladder
           ? {
               hint: { case: "rung", value: { rung: 3, words: "Start from October.", lastRung: 3 } },
             }
@@ -488,7 +530,9 @@ async function renderSheet(setup: Setup = {}) {
   const opening = () => (
     <TaskOpeningProvider>
       {setup.undrawn ? <Pressed /> : null}
-      <Shown device={device} adult={setup.adult ?? false} attempts={attempts} />
+      <Voiced speech={setup.speech} device={device}>
+        <Shown device={device} adult={setup.adult ?? false} attempts={attempts} />
+      </Voiced>
     </TaskOpeningProvider>
   );
   const screenOf = () =>
@@ -531,6 +575,7 @@ async function renderSheet(setup: Setup = {}) {
     raises,
     grown,
     asked,
+    hints,
     skills,
     fetched,
     attempts,
@@ -1116,6 +1161,137 @@ it("gives the simpler case on More hint where no model may word a hint, sends no
   // It is the last rung, and it is no failure: nothing says the tutor is not available.
   expect(panel().queryByRole("button", { name: "More hint" })).toBeNull();
   expect(panel().queryByText(/not available|isn't available|unavailable/i)).toBeNull();
+});
+
+it("has no Ask, no field and no grown-up mode where nobody answers a question, and Hint opens the panel again", async () => {
+  let give: () => void = () => {};
+  const { rungs, hints, submitted } = await renderSheet({
+    options: [...MONTHS, "April"],
+    questionsOnly: true,
+    goes: { wordsNotAdmitted: true },
+    wordsHeld: new Promise((done) => (give = done)),
+  });
+  const hint = () => row().getByRole("button", { name: "Hint" });
+  const closePanel = async () => {
+    await userEvent.click(panel().getByRole("button", { name: "Close" }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Tutor" })).toBeNull(),
+    );
+    // With no Ask the focus goes back to Hint.
+    expect(hint()).toHaveFocus();
+  };
+  expect(row().queryByRole("button", { name: "Ask" })).toBeNull();
+  await userEvent.click(hint());
+  expect(panel().getByText(/^Take a hint: it helps with a question/)).toBeVisible();
+  expect(panel().queryByText(/Ask about this task/)).toBeNull();
+  expect(panel().queryByRole("textbox")).toBeNull();
+  expect(panel().queryByRole("button", { name: "Grown-up mode" })).toBeNull();
+  expect(await panel().findByText("Which month is the last one?")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  // Opened again it holds the hint given, and asks for none.
+  await closePanel();
+  await userEvent.click(hint());
+  expect(panel().getByText("Which month is the last one?")).toBeVisible();
+  expect(hints).toHaveLength(1);
+  // While the words of a wrong answer are on their way too.
+  tap(0);
+  await expect.poll(() => rungs.length).toBe(1);
+  await closePanel();
+  await userEvent.click(hint());
+  give();
+  expect(await panel().findByText("Count the months from January.")).toBeVisible();
+  await closePanel();
+  for (let wrong = 2; wrong <= 4; wrong++) {
+    await expect.poll(() => submitted.length).toBe(wrong - 1);
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  // The fourth opens it by itself; closed, the last hint and the offer are a press of Hint away.
+  const offer = "Call a grown-up — solve this task together.";
+  expect(await panel().findByText(offer)).toBeInTheDocument();
+  expect(await panel().findByText("Count the months from January.")).toBeInTheDocument();
+  const asked = rungs.length;
+  await closePanel();
+  await userEvent.click(hint());
+  expect(panel().getByText("Count the months from January.")).toBeInTheDocument();
+  expect(panel().getByText(offer)).toBeInTheDocument();
+  expect([hints.length, rungs.length]).toEqual([1, asked]);
+  // Solved, neither Ask nor Hint stands: the focus of the panel closed goes to Next task.
+  tap(1);
+  expect(await panel().findByText("Correct")).toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await vi.waitFor(() => expect(row().getByRole("button", { name: "Next task" })).toHaveFocus());
+  expect(row().queryByRole("button", { name: "Hint" })).toBeNull();
+});
+
+it("says what a closed panel holds as Hint opens it again, where nobody answers a question", async () => {
+  const { speech, texts } = fakeSpeech([voice("Daniel", "en-GB")]);
+  await renderSheet({ questionsOnly: true, goes: { wordsNotAdmitted: true }, speech });
+  const hint = () => row().getByRole("button", { name: "Hint" });
+  const closePanel = () => userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await userEvent.click(hint());
+  await expect.poll(() => texts().join(" ")).toContain("Which month is the last one?");
+  await closePanel();
+  let before = texts().length;
+  await userEvent.click(hint());
+  expect(texts().slice(before).join(" ")).toContain("Which month is the last one?");
+  await closePanel();
+  // The words of a wrong answer came while the panel was closed: they are said as it opens.
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  await userEvent.click(hint());
+  await expect.poll(() => texts().at(-1)).toBe("Count the months from January.");
+  await closePanel();
+  before = texts().length;
+  await userEvent.click(hint());
+  expect(texts().slice(before)).toEqual(["Count the months from January."]);
+});
+
+it("gives the focus of the panel closed to the card's Next task, the answers used up and no Ask", async () => {
+  await renderSheet({ answer: lastAnswered(), goes: { wordsNotAdmitted: true } });
+  tap(0);
+  expect(await screen.findByText("Answer removed")).toBeVisible();
+  await waitFor(() => expect(sheet().paper?.options).toEqual(["January", "December"]));
+  await userEvent.click(row().getByRole("button", { name: "Hint" }));
+  tap(0);
+  expect(await panel().findByText("Not this time")).toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await vi.waitFor(() =>
+    expect(document.querySelector(".nt-card-verdict .nt-card-button")).toHaveFocus(),
+  );
+});
+
+it("keeps Ask, the field and grown-up mode where a model chosen in the debug mode answers", async () => {
+  onTestFinished(() => {
+    cleanup();
+    gate.reset();
+  });
+  // The sheets before asked an api with no debug mode, which turns it off for the account.
+  gate.reset();
+  await gate.ask({
+    getDebug: async () =>
+      create(GetDebugResponseSchema, { choice: { first: { model: "claude-opus-5-5" } } }),
+  } as unknown as Parameters<typeof gate.ask>[0]);
+  const { asked } = await renderSheet({ goes: { wordsNotAdmitted: true } });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().getByText(/^Ask about this task by text or voice/)).toBeVisible();
+  expect(panel().getByRole("button", { name: "Grown-up mode" })).toBeVisible();
+  await userEvent.type(panel().getByRole("textbox"), "Which one is last?{Enter}");
+  expect(await panel().findByText("Which month comes after November?")).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await userEvent.click(panel().getByRole("button", { name: "Grown-up mode" }));
+  const pad = within(await screen.findByRole("dialog", { name: "Grown-up mode" }));
+  for (const digit of "5555") await userEvent.click(pad.getByRole("button", { name: digit }));
+  expect(await panel().findByRole("button", { name: "Turn off" })).toBeVisible();
+  // The choice taken back, nobody answers any more.
+  act(() => gate.chose(false));
+  expect(panel().queryByRole("textbox")).toBeNull();
+  expect(panel().queryByRole("button", { name: "Grown-up mode" })).toBeNull();
+  // A choice again brings the field, and grown-up mode by the PIN alone.
+  act(() => gate.chose(true));
+  expect(panel().getByRole("textbox")).toBeVisible();
+  expect(panel().queryByRole("button", { name: "Turn off" })).toBeNull();
 });
 
 it("sends no strokes with the words of a hint where a model may read the work but word none", async () => {

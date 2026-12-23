@@ -328,10 +328,15 @@ describe("the goal's bar", () => {
   });
 });
 
+/** What to expect of a goal's month. */
+const EXPECT = "Few master an area in a month. When the month ends, the goal can be set again";
+
 describe("an ability's window", () => {
   it("makes its ability the goal with none, closing at the press", async () => {
     const log = await renderGoal();
     const window = await windowOf("Space and shapes");
+    // What to expect of the month, before the choice.
+    expect(window.querySelector(".nt-cog-ap-note")).toHaveTextContent(EXPECT);
     await userEvent.click(within(window).getByRole("button", { name: "★ Make it the goal" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() =>
@@ -346,12 +351,14 @@ describe("an ability's window", () => {
   it("makes it the goal in place of another, and removes the goal on the goal's own", async () => {
     const log = await renderGoal({ goal: goalOn("logic") });
     let window = await windowOf("Space and shapes");
+    expect(window.querySelector(".nt-cog-ap-note")).toHaveTextContent(EXPECT);
     await userEvent.click(
       within(window).getByRole("button", { name: "★ Make it the goal instead" }),
     );
     await waitFor(() => expect(sent(log)).toEqual([["space"]]));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
     window = await windowOf("Space and shapes");
+    expect(window.querySelector(".nt-cog-ap-note")).toBeNull();
     expect(within(window).queryByRole("button", { name: /★/ })).toBeNull();
     await userEvent.click(within(window).getByRole("button", { name: "Remove the goal" }));
     await waitFor(() => expect(sent(log)).toEqual([["space"], []]));

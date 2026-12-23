@@ -108,7 +108,7 @@ import { LearnerMenu } from "../app/LearnerMenu.tsx";
 import { PopOver } from "../app/PopOver.tsx";
 import { Screen } from "../app/Screen.tsx";
 import { usePens } from "../canvas/pens.ts";
-import { DebugSlot } from "../debug/slot.tsx";
+import { DebugSlot, useDebugChosen } from "../debug/slot.tsx";
 import { watched } from "../debug/watched.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key, Words } from "../i18n/words.ts";
@@ -294,7 +294,8 @@ export interface ModuleSide {
   readonly tapAlone?: () => boolean;
   /**
    * No model may word a hint on it for the profile: no "Explain differently", no work sent for the
-   * words of a rung, and "More hint" gives the simpler case with no AI.
+   * words of a rung, and "More hint" gives the simpler case with no AI. Nor does one answer a
+   * question or draw in grown-up mode, but by the debug mode's choice: no Ask and no field.
    */
   readonly wordless?: boolean;
   /** Its answer is written: a slot not bound `choice`, which Check reads from its strokes. */
@@ -499,6 +500,9 @@ export function Solve({
   const isOpen = useRef(open);
   isOpen.current = open;
   const { heading, call } = usePanelFocus(open);
+  // One provider's row of the admission table admits the hint, the answer to a question and the
+  // drawing of grown-up mode: where it admits no hint, none of them answers.
+  const unanswered = !useDebugChosen() && module?.wordless === true;
   const row = useRef<HTMLDivElement>(null);
   // Each answer to a call of AI reads the share of the quota again.
   const [spent, setSpent] = useState(0);
@@ -589,6 +593,11 @@ export function Solve({
     setGrown(undefined);
     setWritten(element.current?.filled?.[0]?.[0] === true);
   }, [taskId]);
+
+  // Where nobody answers any more, grown-up mode is off, not out of sight: the way back is the PIN.
+  useEffect(() => {
+    if (unanswered) setGrown(undefined);
+  }, [unanswered]);
 
   const onHistoryChange = useCallback(
     (event: HistoryChangeEvent) => {
@@ -935,6 +944,23 @@ export function Solve({
   };
 
   const hint = () => {
+    // With no Ask, Hint opens the closed panel anew on what it holds or waits for, asking nothing.
+    if (unanswered && !open && (busy || said !== undefined || hinted !== undefined)) {
+      prime();
+      setOpen(true);
+      // What it waits for is said as it comes, and what it holds now: it came to a closed panel.
+      if (busy) return;
+      if (said !== undefined) {
+        auto([
+          { text: said.text, language: wordsLanguage },
+          ...(callGrownUp ? [{ text: words.text("task.call-grown-up"), language }] : []),
+        ]);
+      } else if (hinted !== undefined && module !== undefined) {
+        const { techniques, question } = hinted;
+        auto(hintPhrases(module.task, techniques, question, module.catalog, module.language));
+      }
+      return;
+    }
     // The rung's words on their way are the hint: a Hint meanwhile would show the fallback text.
     if (pending || wordsWaiting) return;
     // Within the press: the words that come may be said (WebKit).
@@ -1965,6 +1991,8 @@ export function Solve({
                 type="button"
                 className="nt-card-button"
                 data-main
+                // The row has no Next task beside it: with no Ask the panel closed gives it the focus.
+                {...(unanswered && usedUpCard ? { ref: call } : {})}
                 aria-disabled={pending || module?.nexting === true}
                 onClick={() => {
                   if (!pending && module?.nexting !== true) onward?.();
@@ -2013,25 +2041,32 @@ export function Solve({
           {open ? null : (
             <>
               <DebugSlot line />
-              <BarButton
-                icon="tutor"
-                caption={words.text("paper.ask")}
-                className="nt-icon-button nt-ask"
-                expanded={false}
-                buttonRef={call}
-                onClick={() => {
-                  setOpen(true);
-                  const ask = unasked.current;
-                  if (ask?.attemptId !== attemptId) return;
-                  // Within the press: the words that come may be said (WebKit).
-                  prime();
-                  askWords(ask);
-                }}
-              />
+              {unanswered ? null : (
+                <BarButton
+                  icon="tutor"
+                  caption={words.text("paper.ask")}
+                  className="nt-icon-button nt-ask"
+                  expanded={false}
+                  buttonRef={call}
+                  onClick={() => {
+                    setOpen(true);
+                    const ask = unasked.current;
+                    if (ask?.attemptId !== attemptId) return;
+                    // Within the press: the words that come may be said (WebKit).
+                    prime();
+                    askWords(ask);
+                  }}
+                />
+              )}
             </>
           )}
-          {acts.hint ? <HintButton parts={{ pending: busy, onHint: hint }} /> : null}
-          {acts.hint || !open ? <RowLine /> : null}
+          {acts.hint ? (
+            <HintButton
+              parts={{ pending: busy && (open || !unanswered), onHint: hint }}
+              {...(unanswered ? { buttonRef: call } : {})}
+            />
+          ) : null}
+          {acts.hint || !(open || unanswered) ? <RowLine /> : null}
           {/* Not disabled while nothing is written: a disabled button would drop the focus. */}
           <button
             type="button"
@@ -2052,6 +2087,8 @@ export function Solve({
               icon="continue"
               iconLast
               caption={words.text(module?.nextCaption ?? "next.task")}
+              // With no Ask and no Hint the panel closed gives the focus to it.
+              {...(unanswered && !acts.hint ? { buttonRef: call } : {})}
               className="nt-check-button nt-row-next"
               disabled={pending || module?.nexting === true}
               onClick={rowOnward}
@@ -2121,6 +2158,7 @@ export function Solve({
           onClose={close}
           headingRef={heading}
           turns={talks.get(taskId) ?? []}
+          unanswered={unanswered}
           asking={asking === taskId}
           askNote={askNote}
           askOff={asking !== undefined || task.usedUp === true}

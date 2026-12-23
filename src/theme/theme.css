@@ -11814,7 +11814,7 @@ button.nt-cog-ap-btn.nt-cog-ap-goal {
   background: #e8f1fd;
   color: #0066cc;
 }
-/* Under the buttons, why an ability has no star: the goal on it would end at once. */
+/* Under the buttons, what to expect of a goal's month, or why an ability has no star: its goal would end at once. */
 .nt-cog-ap-note {
   margin: 0.625rem 0 0;
   color: var(--nt-text-muted);
@@ -12960,7 +12960,7 @@ button.nt-prog-step[aria-disabled="true"] {
   padding: clamp(1.5rem, 0.995vw + 20.12px, 2rem) clamp(1rem, 0.995vw + 12.12px, 1.5rem);
   text-align: center;
 }
-/* The failure of Progress or Portrait: "No connection." in the map's red, 5.38:1 on the card, and Try again. */
+/* The failure of Progress or Portrait, in the look every failure has, its line and Try again in the card's middle. */
 .nt-prog-fail > .nt-field {
   display: flex;
   flex-direction: column;
@@ -12970,19 +12970,6 @@ button.nt-prog-step[aria-disabled="true"] {
 }
 .nt-prog-fail .nt-error {
   margin: 0;
-  color: #d70015;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-.nt-prog-fail button {
-  block-size: clamp(2.75rem, -0.4975vw + 49.94px, 3rem);
-  padding: 0 1.125rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: #f2f2f7;
-  color: var(--nt-text);
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
-  font-weight: var(--nt-weight-bold);
 }
 /* The rows' shapes, as the map of a week draws its rows: a card each below 34rem, a line from it. */
 .nt-prog-rows {
@@ -13546,20 +13533,10 @@ button.nt-letter-wrong::after {
 }
 .nt-letter-fail > .nt-error {
   margin: 0;
-  color: #d70015;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
 }
 .nt-letter-fail > button {
   position: relative;
   flex: none;
-  block-size: 2.75rem;
-  padding: 0 1.125rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: #f2f2f7;
-  color: var(--nt-text);
-  font-size: clamp(0.9375rem, -0.1244vw + 16.49px, 1rem);
 }
 /* A card in the letter's place, as large as "No portrait yet". */
 .nt-letter-empty {

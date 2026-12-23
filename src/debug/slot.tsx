@@ -7,6 +7,11 @@ import { ask, snapshot, subscribe } from "./gate.ts";
 
 const Debug = lazy(() => import("./DebugButton.tsx"));
 
+/** A model chosen in the debug mode answers for the account, past the admission list. */
+export function useDebugChosen(): boolean {
+  return useSyncExternalStore(subscribe, snapshot).chosen;
+}
+
 /** The debug button in a bar, with a line after it where `line` says so: none, and no line. */
 export function DebugSlot({ line = false }: { readonly line?: boolean }) {
   const api = useApi();

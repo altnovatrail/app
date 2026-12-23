@@ -1,7 +1,7 @@
 // The parts of the screen of solving, the sheet of a task from paper, that stand apart from it:
 // the verdict's card above the row and its line in the open panel, the room a card takes there, a
 // reading's track of models, "Hint" and the line of the row.
-import { Fragment, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, type Ref, type RefObject, useLayoutEffect, useRef } from "react";
 import { Icon } from "../app/Icon.tsx";
 import type { IconValue } from "../app/icons.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
@@ -17,6 +17,7 @@ export interface HintParts {
 export function HintButton({
   parts,
   className = "nt-row-button",
+  buttonRef,
 }: {
   readonly parts: HintParts;
   /**
@@ -24,10 +25,12 @@ export function HintButton({
    * stands there on a phone alone.
    */
   readonly className?: string;
+  readonly buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const { words } = useLanguage();
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`nt-icon-button ${className}`}
       aria-disabled={parts.pending}
