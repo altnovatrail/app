@@ -221,6 +221,7 @@ export function AdultSection({
   onAdd,
   onDeleted,
   onRestate,
+  onRenew,
   onOpenOwner,
   onAccountChanged,
   onAccountDeleted,
@@ -246,6 +247,8 @@ export function AdultSection({
   readonly onDeleted?: (profileId: string) => void;
   /** Opens the steps of a child's age given again, in place of the section. */
   readonly onRestate?: (profile: Profile) => void;
+  /** Opens the consent asked anew for a child, in place of the section. */
+  readonly onRenew?: (profile: Profile) => void;
   /** Opens the owner profile as the learner, for its own key, while no learner is chosen. */
   readonly onOpenOwner?: () => void;
   /** api deactivated the account on the page Account; none, and the section has no such page. */
@@ -322,6 +325,7 @@ export function AdultSection({
         profile={profile}
         onSaved={onSaved}
         onFailed={onFailed}
+        {...(onRenew === undefined ? {} : { onRenew })}
         {...(deleted === undefined ? {} : { onDeleted: deleted })}
       />
     );
@@ -334,6 +338,7 @@ export function AdultSection({
         onSaved={onSaved}
         onFailed={onFailed}
         {...(onRestate === undefined ? {} : { onRestate })}
+        {...(onRenew === undefined ? {} : { onRenew })}
         {...(deleted === undefined ? {} : { onDeleted: deleted })}
       />
     );

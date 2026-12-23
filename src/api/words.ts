@@ -47,6 +47,7 @@ export const CAUSE_KEYS = {
   [Cause.TEXT_NOT_CURRENT]: "api.text-not-current",
   [Cause.LEARNER_DECIDES]: "api.learner-decides",
   [Cause.DEACTIVATED]: "api.deactivated",
+  [Cause.NOT_IN_CONSENT]: "api.not-in-consent",
   // The checks of an own key beyond the account's, the calls its provider refused among them: with
   // when the next one opens, below.
   [Cause.KEY_CHECKS_EXHAUSTED]: "api.key-checks",

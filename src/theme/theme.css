@@ -9248,6 +9248,126 @@ main.nt-own .nt-keep > button.nt-main {
 main.nt-own :is(.nt-own-text, .nt-keep) > button.nt-main:not([aria-disabled="true"]) {
   background: var(--nt-who-start);
 }
+/*
+ * A legal text asked anew (the mockup's `renew-terms`, `renew-child` and `renew-teen`): the same card;
+ * what is new in the gist's frame, taller, each thing a paragraph; the two answers rows of glass with
+ * a dot each, none chosen, ringed when one is; and under them what a no does.
+ */
+main.nt-profiles.nt-own .nt-column > p.nt-renew-step {
+  margin: 0.625rem 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.8125rem;
+  font-weight: var(--nt-weight-bold);
+}
+.nt-renew > .nt-gist {
+  max-block-size: 13rem;
+  margin-block-start: 0.625rem;
+}
+.nt-news > p:not(.nt-gist-caption) {
+  margin-block-start: 0.625rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.nt-news strong {
+  color: var(--nt-on-fill);
+}
+.nt-renew-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nt-renew-answer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-block-size: 3.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 1.125rem;
+  background: var(--nt-own-rows);
+  box-shadow: inset 0 0 0 0.0625rem var(--nt-own-ring);
+  color: var(--nt-on-fill);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+  line-height: 1.3;
+  text-align: start;
+}
+.nt-renew-answers:disabled > .nt-renew-answer {
+  color: rgba(255, 255, 255, 0.5);
+}
+.nt-renew-answer:has(input:checked) {
+  box-shadow: inset 0 0 0 0.125rem var(--nt-own-link);
+}
+.nt-renew-answer:has(input:focus-visible) {
+  outline: 0.1875rem solid var(--nt-on-fill);
+  outline-offset: 0.125rem;
+}
+/* The input itself covers its row, so that a press anywhere on it answers. */
+.nt-renew-answer > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.nt-renew-dot {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 0.125rem solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+input:checked + .nt-renew-dot {
+  border: 0.4375rem solid var(--nt-own-link);
+}
+main.nt-profiles.nt-own .nt-renew > p.nt-hint {
+  margin-block-start: 0.625rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.nt-renew > .nt-keep-links > button.nt-link {
+  min-block-size: var(--nt-target);
+  border: 0;
+  color: var(--nt-own-link);
+  font-size: 0.9375rem;
+  font-weight: var(--nt-weight-bold);
+}
+/* The owner's card on the choice while a text waits for their answer: its line brighter. */
+.nt-who li[data-asked] > .nt-learner-line {
+  color: var(--nt-on-fill);
+  font-weight: var(--nt-weight-bold);
+}
+/* In the place of the tutor's field while questions in own words are closed: who opens them. */
+.nt-tutor-panel :is(button, p).nt-ask-closed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  min-block-size: 3.25rem;
+  margin: 0 0.625rem 0.625rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 1.625rem;
+  background: var(--nt-grey-12);
+  color: var(--nt-text);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: start;
+}
+.nt-tutor-panel button.nt-ask-closed > svg {
+  flex: none;
+  font-size: 1.125rem;
+}
 main.nt-own .nt-keep > button.nt-keep-yes {
   min-block-size: 3.375rem;
   margin-block-start: 0.5rem;

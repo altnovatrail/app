@@ -514,6 +514,14 @@ export class Session {
   }
 
   /**
+   * The owner accepted the texts asked anew: the account as api gave it, the step and the learner
+   * chosen kept, since nothing of the learning changed.
+   */
+  textsAccepted(account: Account): void {
+    this.renewed(account);
+  }
+
+  /**
    * `GetAccount` again for another tab's change of the account, with no wait shown: an answer of
    * another account, or a failure, leaves the step as it stands.
    */

@@ -81,6 +81,8 @@ export const en = {
   "api.too-many-consents": "No more consents can be given on this account for now",
   /** The learner's country raised its age of digital consent: an adult gives the age again. */
   "api.age-needed": "The learner's age needs to be given again",
+  /** The version consented to does not name what the request sends: a photo of a page, a question in own words. */
+  "api.not-in-consent": "This opens with a yes to the new consent",
   /** The profile or its account is deactivated by the owner: no learning and no tutor. */
   "api.deactivated": "This profile or its account is deactivated",
   /** The legal text shown is not the current one: the screen shows the current one. */
@@ -346,6 +348,8 @@ export const en = {
   "choose.intro": "Choose a profile",
   /** Below a profile's name: whose it is. */
   "choose.owner": "You · grown-up",
+  /** On the owner's card while a legal text asked anew waits for their answer. */
+  "choose.asked": "New terms to read",
   "choose.learner": "Learner",
   /** On a profile's card: the look of the card's one button, not a button of its own. */
   "choose.start": "Start",
@@ -370,6 +374,8 @@ export const en = {
   "choose.open": "Open",
   /** The window of a deactivated child's profile, past the PIN on its card. */
   "off.title": "{name}’s profile is deactivated",
+  "off.line-consent":
+    "{name}’s profile is paused since {since}: you did not agree to the new consent. A yes brings it back. On {due} it is deleted",
   "off.line":
     "Since {since}, {name} doesn’t learn and the tutor is off. Nothing is lost. Unless you reactivate it, it is deleted on {due}",
   "off.reactivate": "Reactivate",
@@ -500,6 +506,46 @@ export const en = {
   "notice.ok": "Got it",
   "notice.again": "You can find it again in your menu, any time.",
   "notice.row": "What we keep about you",
+  /** A legal text asked anew: whose question it is, what is new, the answers, and what a no does. */
+  "renew.step": "{step} of {count}",
+  "renew.caption": "What is new",
+  "renew.answer": "Your answer",
+  "renew.go": "Continue",
+  "renew.sending": "Sending your answer…",
+  "renew.terms-title": "New terms and privacy policy",
+  "renew.terms-lede": "Here are the main things that are new",
+  "renew.terms-yes": "I accept the terms of use and the privacy policy",
+  "renew.terms-no": "I don’t accept",
+  "renew.terms-foot": "Until you answer, children learn on without what is new",
+  "renew.child-title": "{name}: your consent again",
+  "renew.child-lede":
+    "Photos of pages and questions in their own words need your yes. Until then they are off",
+  "renew.child-yes": "I am {name}’s parent or legal guardian and I agree",
+  "renew.child-no": "No: pause {name}’s profile",
+  "renew.child-foot":
+    "After a no {name} can’t learn. We keep everything for 12 months, then delete it. A yes within that time brings the profile back",
+  "renew.own-title": "Your consent again",
+  "renew.own-lede":
+    "{name}, photos of pages and questions in your own words need your yes. Until then they are off",
+  "renew.own-no": "No: delete my profile",
+  "renew.own-foot":
+    "A no withdraws your whole consent, and your profile is deleted with everything in it. We ask once more first",
+  "renew.out-title": "You don’t accept the new terms",
+  "renew.out-line":
+    "Then the account can’t go on. Take a copy of everything, then deactivate the account or delete it. Nothing happens until you choose",
+  /** In the place of what waits for a yes: who gives it, or that they are asked soon. */
+  "closed.photos": "Photos open when your grown-up says yes",
+  "closed.photos-own": "Photos open when you say yes",
+  "closed.photos-soon": "Photos are closed for now. The question about them comes soon",
+  "closed.questions": "Your own questions open when your grown-up says yes",
+  "closed.questions-own": "Your own questions open when you say yes",
+  "closed.questions-soon": "Your own questions are closed for now. Hints work as always",
+  "closed.ask": "Ask a grown-up",
+  "closed.answer": "Read and answer",
+  "closed.title": "Your grown-up says yes first",
+  "closed.line":
+    "Photos of pages and your own questions open after that. Everything else works as always.",
+  "closed.grown-up": "I’m the grown-up: answer",
   /**
    * Keeping their works on the server, asked of a learner who decides about their own data: from the
    * switch of their menu, or, once they confirmed a parent's consent, of what a grown-up had switched
@@ -1719,6 +1765,12 @@ export const en = {
   "adults.unsaved-drop": "Don't Save",
   /** A child's profile in the list, while it waits for the learner's own consent. */
   "adults.learner-waits": "Learner · waits for their own consent",
+  /** A child's page: the consent asked anew, not answered yet. */
+  "adults.renew": "Photos of pages and own questions",
+  "adults.renew-open": "Your answer is needed",
+  "adults.renew-note": "They are off until you say yes to the new consent",
+  "adults.reactivate-consent":
+    "You did not agree to the new consent. A yes brings {pseudonym}’s profile back",
   /** A child's page: the age and the country given again, and why. */
   "adults.age": "Age and country",
   "adults.age-note":

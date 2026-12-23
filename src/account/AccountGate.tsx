@@ -20,7 +20,9 @@
 // again opens with the PIN on the steps of the age, in the choice's place, and a child's page in the
 // section opens the same steps in the section's, which end back on the page. A deactivated account
 // opens on its own screen in place of the choice, at every sign-in, and goes back to the choice once
-// returned; a deactivated child's card opens its own window, past the PIN but for a teen who agreed
+// returned; a legal text asked anew stands in place of the owner's screens, the terms first and then
+// each child's consent, and in place of a teen's who agreed themselves, until it is answered or put
+// off, and the card of the owner's profile says so; a deactivated child's card opens its own window, past the PIN but for a teen who agreed
 // themselves, and Settings deactivates, returns and deletes a child's profile and the account, which
 // the other tabs hear of. The legal pages show at any step, before signing in too, from the sign-in
 // screen, from the section's first page and from the steps of adding a learner, and their bar goes
@@ -29,7 +31,11 @@
 // the language of the learner's screens while a learner is chosen, and closed home; and so does the
 // page on the AI tutor, opened from Home too, which opens the page of who runs this copy, whose bar
 // comes back to it.
-import type { Account, Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
+import {
+  type Account,
+  ConsentGiver,
+  type Profile,
+} from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
   createContext,
   type ReactNode,
@@ -65,6 +71,7 @@ import {
   accountTexts,
   type Legal,
   PARENT_TEXT,
+  type PageText,
   readLegal,
   STORAGE_TEXT,
   TEEN_TEXT,
@@ -94,6 +101,8 @@ import { OffCard, OwnOff } from "./OffWindows.tsx";
 import { OwnConsent } from "./OwnConsent.tsx";
 import { OwnerProfileScreen } from "./OwnerProfileScreen.tsx";
 import { PinSheet } from "./PinSheet.tsx";
+import { Renew, type RenewDone } from "./Renew.tsx";
+import { asksOwn, asksTerms, childrenAsked, ownerAsked } from "./renewal.ts";
 import { Session } from "./session.ts";
 import {
   accountIn,
@@ -164,6 +173,14 @@ export interface Learner {
   readonly followStorage?: (changed: Profile) => void;
   /** Opens Settings, its PIN passed where it has one. None in a screen's own test. */
   readonly openSettings?: () => void;
+  /**
+   * Opens the consent asked anew: a learner's own in place of this screen, or for a child the
+   * section, whose PIN comes first and whose first page is then the question. None in a screen's own
+   * test.
+   */
+  readonly answerRenewal?: () => void;
+  /** The text of the consent given here, whose next version the bell tells: a parent's, for a child, or the learner's own. */
+  readonly consentGiven?: typeof PARENT_TEXT | typeof TEEN_TEXT;
   /**
    * The device, whose profile database keeps the goal's ends the bell has shown; none in a screen's
    * own test.
@@ -272,6 +289,18 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     if (keepingFor !== undefined && keepingFor !== learning) setKeepingFor(undefined);
   }, [keepingFor, learning]);
+  // The texts asked anew. Which of the questions in a row stands is what api still asks; how many were
+  // answered in this row is for its count alone. "Not now" at a child's puts the rest off till the
+  // owner's profile or the section is opened again, and a learner's own till theirs is, unless they
+  // open it from what is closed; one child's is opened from its page or its card on the choice.
+  const [renewed, setRenewed] = useState(0);
+  const [renewLater, setRenewLater] = useState(false);
+  const [ownLater, setOwnLater] = useState<string | undefined>(undefined);
+  const [renewing, setRenewing] = useState<
+    { readonly profileId: string; readonly from: "who" | "settings" } | undefined
+  >(undefined);
+  // The section was opened from a child's screen for its question alone: past it, that screen again.
+  const [renewBack, setRenewBack] = useState<"going" | "there" | undefined>(undefined);
   // The learner who has just given their own consent in this tab: it says the same as their own text.
   const [agreedFor, setAgreedFor] = useState<string | undefined>(undefined);
   const open = state.step === "choose" || state.step === "learning";
@@ -308,6 +337,12 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       setAgePin(undefined);
       setOffFor(undefined);
     }
+    if (
+      renewing !== undefined &&
+      (renewing.from === "who" ? state.step !== "choose" : !inSection)
+    ) {
+      setRenewing(undefined);
+    }
     const over = restating?.from === "who" ? state.step !== "choose" : !open || !inSection;
     if (restating !== undefined && over) {
       setRestating(undefined);
@@ -318,7 +353,29 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       setAdding(undefined);
       addFlow.current = undefined;
     }
-  }, [state.step, open, inSection, adding, restating]);
+  }, [state.step, open, inSection, adding, restating, renewing]);
+  // The owner's screens left: the questions put off are asked at the next opening.
+  const ownersOpen =
+    (state.step === "learning" && state.learner.owner) || (open && inSection && unlocked);
+  useEffect(() => {
+    if (!ownersOpen) {
+      setRenewLater(false);
+      setRenewed(0);
+    }
+  }, [ownersOpen]);
+  useEffect(() => {
+    if (ownLater !== undefined && ownLater !== learning) setOwnLater(undefined);
+  }, [ownLater, learning]);
+  const answered = open && (renewLater || !ownerAsked(state.account));
+  useEffect(() => {
+    if (renewBack === undefined) return;
+    if (!inSection) {
+      if (renewBack === "there") setRenewBack(undefined);
+    } else if (answered) {
+      setRenewBack(undefined);
+      navigate(HOME);
+    } else setRenewBack("there");
+  }, [renewBack, inSection, answered]);
   // A deactivated account has no section: once returned, the choice comes, not Settings.
   const off = state.step === "off";
   useEffect(() => {
@@ -429,6 +486,68 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
     leaveDeleted.current();
     setLinked(linkLeft);
   }, []);
+  // A question asked anew, in place of the screen: what its answer did goes where the change itself
+  // would, and the next of the questions follows by what api still asks.
+  const renewDone: RenewDone = {
+    onAccount: (account) => {
+      setRenewed((count) => count + 1);
+      // Deactivated from the ways out, or accepted: the session keeps the step where it may.
+      if (account.deactivation === undefined) session.textsAccepted(account);
+      else void session.accountChanged(account);
+      channel.current?.postMessage(accountMessage());
+    },
+    onProfile: (changed) => {
+      setRenewed((count) => count + 1);
+      setRenewing(undefined);
+      onSaved(changed);
+    },
+    onWithdrawn: onDeleted,
+    onAccountDeleted,
+  };
+  /** The owner's questions in a row: the terms, then each child; none left, or the rest put off. */
+  const ownersQuestion = (account: Account, back: Route, onLeave: () => void) => {
+    const owner = account.profiles.find((profile) => profile.owner);
+    const children = childrenAsked(account);
+    const terms = asksTerms(account);
+    const [child] = children;
+    if (owner === undefined || (!terms && (renewLater || child === undefined))) return undefined;
+    const kind = terms ? "terms" : "parent";
+    const of = renewed + (terms ? 1 : 0) + children.length;
+    return (
+      <Renew
+        key={terms || child === undefined ? "terms" : child.profileId}
+        kind={kind}
+        profile={terms || child === undefined ? owner : child}
+        accepted={acceptedBefore(account, terms ? undefined : child)}
+        step={{ at: renewed + 1, of }}
+        done={renewDone}
+        onFailed={onFailed}
+        // The terms hold the owner's own screens shut; a child's question does not.
+        onNotNow={() => (terms ? onLeave() : setRenewLater(true))}
+        onWhole={(id) => openLegal(back, legalPage(id as PageText))}
+      />
+    );
+  };
+  /** One child's question, opened from its page or its card. */
+  const childsQuestion = (account: Account, from: "who" | "settings") => {
+    const child =
+      renewing?.from === from
+        ? account.profiles.find((profile) => profile.profileId === renewing.profileId)
+        : undefined;
+    if (child?.consent?.renewalDue !== true) return undefined;
+    return (
+      <Renew
+        key={child.profileId}
+        kind="parent"
+        profile={child}
+        accepted={acceptedBefore(account, child)}
+        done={renewDone}
+        onFailed={onFailed}
+        onNotNow={() => setRenewing(undefined)}
+        onWhole={(id) => openLegal(from === "who" ? HOME : ADULTS, legalPage(id as PageText))}
+      />
+    );
+  };
   // The screen they close to is Home while a learner is chosen, in their language.
   if (route.screen === MODULE_LICENSE.screen || route.screen === TUTOR.screen) {
     const pages =
@@ -517,6 +636,9 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
         </>
       );
     }
+    const question =
+      childsQuestion(account, "settings") ?? ownersQuestion(account, ADULTS, () => navigate(HOME));
+    if (question !== undefined) return question;
     if (adding === "settings" && owner !== undefined) {
       return (
         <AddLearner
@@ -607,6 +729,11 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           onRestate={(profile) => {
             ageHeld.current = undefined;
             setRestating({ profileId: profile.profileId, from: "settings" });
+          }}
+          onRenew={({ profileId }) => {
+            // Past the question the section opens on the page it was asked from.
+            setAdded(profileId);
+            setRenewing({ profileId, from: "settings" });
           }}
         />
         {addingPin !== undefined ? (
@@ -733,6 +860,8 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           : account.profiles.find(
               (profile) => profile.profileId === offFor.profileId && profileOff(profile),
             );
+      const question = childsQuestion(account, "who");
+      if (question !== undefined) return question;
       if (adding === "who") {
         return (
           <AddLearner
@@ -756,6 +885,7 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           <ChooseScreen
             profiles={account.profiles}
             first={state.first}
+            asked={ownerAsked(account)}
             onChoose={(profile) => {
               if (profileOff(profile)) {
                 const { profileId } = profile;
@@ -821,6 +951,10 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           ) : offFor.step === "card" ? (
             <OffCard
               profile={offOne}
+              onRenew={() => {
+                setOffFor(undefined);
+                setRenewing({ profileId: offOne.profileId, from: "who" });
+              }}
               onReactivated={(profile) => {
                 setOffFor(undefined);
                 onSaved(profile);
@@ -885,6 +1019,27 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
           </LearnerLanguage>
         );
       }
+      if (state.learner.owner) {
+        const question = ownersQuestion(state.account, HOME, () => session.switchLearner());
+        if (question !== undefined) return question;
+      }
+      if (asksOwn(state.learner) && ownLater !== state.learner.profileId) {
+        const { learner } = state;
+        return (
+          <LearnerLanguage key={learner.profileId} profile={learner} route={route}>
+            <Renew
+              key={learner.profileId}
+              kind="own"
+              profile={learner}
+              accepted={acceptedBefore(state.account, learner)}
+              done={renewDone}
+              onFailed={onFailed}
+              onNotNow={() => setOwnLater(learner.profileId)}
+              onWhole={(id) => openLegal(HOME, legalPage(id as PageText), true)}
+            />
+          </LearnerLanguage>
+        );
+      }
       if (asked || keepingFor === state.learner.profileId) {
         const { learner } = state;
         const confirm = optsOut() ? "signal" : "confirm";
@@ -942,6 +1097,16 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
                   setKeepingFor(state.learner.profileId);
                   navigate(HOME);
                 },
+                answerRenewal: () => {
+                  if (learnerDecides(state.learner)) {
+                    setOwnLater(undefined);
+                    navigate(HOME);
+                  } else {
+                    setRenewBack("going");
+                    navigate(ADULTS);
+                  }
+                },
+                ...consentGiven(state.learner, state.account),
                 openSettings: () => {
                   // Past the menu's PIN; where there is none to ask, the section has it set first.
                   if (pinState(state.account) !== "sign-in") {
@@ -968,6 +1133,21 @@ export function AccountGate({ children }: { readonly children: ReactNode }) {
       );
     }
   }
+}
+
+/** The versions accepted before a question: of the terms and the policy, or of a consent's one text. */
+function acceptedBefore(account: Account, profile?: Profile): ReadonlyMap<string, number> {
+  const refs = profile === undefined ? account.acceptedTexts : [profile.consent?.text];
+  return new Map(refs.flatMap((ref) => (ref === undefined ? [] : [[ref.id, ref.version]])));
+}
+
+/** The text of the consent given at this profile, whose next version its bell tells. */
+function consentGiven(learner: Profile, account: Account): Pick<Learner, "consentGiven"> {
+  if (learnerDecides(learner)) return { consentGiven: TEEN_TEXT };
+  const parents = account.profiles.some(
+    (profile) => profile.consent?.giver === ConsentGiver.PARENT,
+  );
+  return learner.owner && parents ? { consentGiven: PARENT_TEXT } : {};
 }
 
 /**

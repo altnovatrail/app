@@ -20,6 +20,7 @@
 // tab is open, and a closed task is begun anew on it as a page's is.
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useClosed } from "../account/Closed.tsx";
 import { useApi } from "../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../api/failure.ts";
 import { PAPER_TIMEOUT_MS } from "../api/interceptors.ts";
@@ -27,7 +28,7 @@ import { idempotencyKey } from "../api/keys.ts";
 import { closesAI, outcomeOf } from "../api/outcome.ts";
 import { failureText, outcomeText } from "../api/words.ts";
 import { IconButton } from "../app/IconButton.tsx";
-import { HOME, navigate, useRoute } from "../app/router.ts";
+import { HOME, navigate, redirect, useRoute } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { ReadFailed } from "../boot/Screens.tsx";
@@ -104,6 +105,13 @@ export function PaperScreen({
   // beginning it came to when it failed, and each try again, each a page and a key of its own,
   // kept for the try, so that a second run of the effect repeats it.
   const moduleId = moduleOfRoute(useRoute());
+  // The camera of a page of the learner's own is closed until the consent names it: its address
+  // leads home, whose card says who opens it.
+  const noPhotos = useClosed("photos") !== undefined && moduleId === undefined;
+  const shut = noPhotos && paper !== undefined && paper.page === undefined;
+  useEffect(() => {
+    if (shut) redirect(HOME);
+  }, [shut]);
   const [moduleFailure, setModuleFailure] = useState<Failure | undefined>(undefined);
   const [moduleTry, setModuleTry] = useState(0);
   const moduleBegun = useRef<{
@@ -360,6 +368,7 @@ export function PaperScreen({
       />
     );
   }
+  if (page === undefined && noPhotos) return null;
   if (page === undefined) {
     return (
       <Camera

@@ -24,6 +24,7 @@ import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
 import { ageShut, learnerDecides, waitsForOwn } from "../account/children.ts";
 import { countryNames } from "../account/countries.ts";
+import { awaitsParent } from "../account/renewal.ts";
 import { pseudonymOf } from "../account/session.ts";
 import { changes, formOf, type ProfileForm } from "../account/settings.ts";
 import { useApi } from "../api/ApiContext.tsx";
@@ -63,6 +64,7 @@ export function ProfilePage({
   onFailed,
   onDeleted,
   onRestate,
+  onRenew,
 }: {
   readonly profile: Profile;
   /** The device whose works of the profile its storage on the server sends. */
@@ -75,6 +77,8 @@ export function ProfilePage({
   readonly onDeleted?: (profileId: string) => void;
   /** Opens the steps of a child's age given again; none, and the page has no such row. */
   readonly onRestate?: (profile: Profile) => void;
+  /** Opens the consent asked anew for this child, in place of the section. */
+  readonly onRenew?: (profile: Profile) => void;
 }) {
   const api = useApi();
   // The section's language, the device's: a profile with no language of its own has its screens so.
@@ -211,6 +215,15 @@ export function ProfilePage({
             />
           </div>
         </Group>
+        {onRenew === undefined || !awaitsParent(profile) ? null : (
+          <Group note={<p>{words.text("adults.renew-note")}</p>}>
+            <LinkRow
+              label={words.text("adults.renew")}
+              value={words.text("adults.renew-open")}
+              onPress={() => leave(() => onRenew(profile))}
+            />
+          </Group>
+        )}
         {profile.owner ? null : (
           <Group
             title={words.text("adults.learning")}

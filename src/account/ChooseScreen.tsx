@@ -11,7 +11,8 @@
 // any other, and the adult gives the age in Settings. A child's card deactivated by the owner is
 // muted in its place — its edge dashed, its avatar greyed, "Deactivated" under the name and "Open" a
 // pill of glass —, with the lock but for a teen who agreed themselves: the gate opens its window,
-// past the PIN where it has the lock. Above, the name, and the sign-out a pill of glass; the section for
+// past the PIN where it has the lock. The owner's card says "New terms to read" while a legal text
+// waits for their answer, which their profile then opens with. Above, the name, and the sign-out a pill of glass; the section for
 // adults opens from the profile's menu once a learner is chosen. On the first sign-in it asks the
 // browser to keep the site's data, with no line of its own: the adult who just signed in is the one
 // who sees Firefox's prompt.
@@ -28,6 +29,8 @@ import { agreedSelf, profileOff } from "./deactivation.ts";
 import { Stars } from "./Stars.tsx";
 
 export interface ChooseScreenProps {
+  /** The owner has a text to read and answer: the card of their profile says so. */
+  readonly asked?: boolean;
   /** The account's profiles: the owner's, and the children's. */
   readonly profiles: readonly Profile[];
   readonly first: boolean;
@@ -37,7 +40,14 @@ export interface ChooseScreenProps {
   readonly onSignOut: () => void;
 }
 
-export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: ChooseScreenProps) {
+export function ChooseScreen({
+  profiles,
+  first,
+  asked = false,
+  onChoose,
+  onAdd,
+  onSignOut,
+}: ChooseScreenProps) {
   const { words } = useLanguage();
   const id = useId();
   useEffect(() => {
@@ -74,7 +84,9 @@ export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: Ch
           const off = profileOff(profile);
           const shut = !profile.owner && !off && ageShut(profile);
           const line = profile.owner
-            ? "choose.owner"
+            ? asked
+              ? "choose.asked"
+              : "choose.owner"
             : off
               ? "choose.off"
               : shut
@@ -88,7 +100,11 @@ export function ChooseScreen({ profiles, first, onChoose, onAdd, onSignOut }: Ch
                     : "choose.learner";
           const pinned = (profile.owner && locked) || shut || (off && !agreedSelf(profile));
           return (
-            <li key={profile.profileId} data-off={off || undefined}>
+            <li
+              key={profile.profileId}
+              data-off={off || undefined}
+              data-asked={(profile.owner && asked) || undefined}
+            >
               {/* Named by the pseudonym alone, whose profile it is its description; the button
                   covers the whole card, and "Start" is the card's look, not a second button. */}
               <button

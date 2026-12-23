@@ -24,6 +24,7 @@
 // and its words in the module's language.
 import { TutorReply } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
+import { QuestionsClosed, useClosed } from "../account/Closed.tsx";
 import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
@@ -157,6 +158,7 @@ export function SolveTutor({
   const { language: screen, words } = useLanguage();
   const language = module?.language ?? screen;
   const pin = useReportPin(adult);
+  const closed = useClosed("questions");
   // Other words are another report: the form begins anew with them.
   const report = (shown: Said | undefined) =>
     shown !== undefined && shown.text !== ""
@@ -197,24 +199,28 @@ export function SolveTutor({
         ...(unanswered || grown === undefined || onGrown === undefined
           ? {}
           : { grown: { on: grown, onChange: onGrown } }),
+        // Until the consent names them, questions in the learner's own words are closed: a grown-up
+        // with their mode on types as before, since the words are theirs.
         ...(unanswered
           ? {}
-          : {
-              ask: {
-                label: words.text("paper.question-label"),
-                placeholder: words.text(
-                  grown === true ? "grown.placeholder" : "paper.question-placeholder",
-                ),
-                max: MAX_QUESTION,
-                ready: questionOf,
-                off: askOff,
-                microphone: adult,
-                language: screen,
-                onSend: onAsk,
-                ...(again === undefined ? {} : { again }),
-                ...(onStop === undefined ? {} : { onStop }),
-              },
-            }),
+          : closed !== undefined && grown !== true
+            ? { closed: <QuestionsClosed closed={closed} /> }
+            : {
+                ask: {
+                  label: words.text("paper.question-label"),
+                  placeholder: words.text(
+                    grown === true ? "grown.placeholder" : "paper.question-placeholder",
+                  ),
+                  max: MAX_QUESTION,
+                  ready: questionOf,
+                  off: askOff,
+                  microphone: adult,
+                  language: screen,
+                  onSend: onAsk,
+                  ...(again === undefined ? {} : { again }),
+                  ...(onStop === undefined ? {} : { onStop }),
+                },
+              }),
       }}
       greeting={words.text(unanswered ? "paper.hints-hello" : "paper.solve-hello")}
       talk={

@@ -138,6 +138,8 @@ export interface TutorKit {
   readonly voicing?: { readonly language: string | undefined };
   /** The field, with its microphone. */
   readonly ask?: AskKit;
+  /** What stands in the field's place while the learner's questions are closed: who opens them. */
+  readonly closed?: ReactNode;
   /**
    * Grown-up mode's key in the head, before the switch of voicing, on a task from paper: pressed
    * while it is off, it asks the grown-ups' PIN, and the right one turns the mode on; pressed
@@ -358,7 +360,7 @@ export function TutorPanel({
             )}
           </div>
         </section>
-        {kit.ask === undefined ? null : <AskField ask={kit.ask} />}
+        {kit.ask === undefined ? kit.closed : <AskField ask={kit.ask} />}
       </div>
       {pad && grown !== undefined ? (
         <GrownPin

@@ -1,7 +1,8 @@
 // The windows of a deactivated child's card on "Who is learning?", as the mockup's `who-off-card`
 // and `who-off-own`: over the sky dimmed, the profile's avatar greyed, that it is deactivated, since
 // when and until when. Past the grown-ups' PIN, "Reactivate" sends `ReactivateProfile` under the
-// cover in the window, "Export the profile" opens the export, which comes back to the window, and
+// cover in the window — or, where the parent's no to the consent asked anew paused the profile, "Read
+// and answer" opens that question again —, "Export the profile" opens the export, which comes back to the window, and
 // "Delete the profile" asks a fresh sign-in, then `DeleteProfile`. A teen who agreed themselves
 // opens theirs with no PIN: "Export my profile", "Withdraw my consent", its question as from their
 // profile's menu, and "A grown-up: reactivate or delete", which the gate opens past the PIN. Cancel in a question past the window goes back to
@@ -18,6 +19,7 @@ import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { FreshSignIn } from "../signin/FreshSignIn.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { offDays, reactivateProfile } from "./deactivation.ts";
+import { pausedByNo } from "./renewal.ts";
 import { WithdrawOwn } from "./WithdrawOwn.tsx";
 
 /** The profile's avatar greyed, above the window's question. */
@@ -32,12 +34,15 @@ function Greyed({ profile }: { readonly profile: Profile }) {
 /** A deactivated child's own window past the PIN: its return, or its deletion. */
 export function OffCard({
   profile,
+  onRenew,
   onReactivated,
   onDeleted,
   onFailed,
   onClose,
 }: {
   readonly profile: Profile;
+  /** Opens the consent asked anew: a profile the parent's no paused returns by a yes to it alone. */
+  readonly onRenew?: () => void;
   /** api returned the profile: the profile as its answer gives it. */
   readonly onReactivated: (profile: Profile) => void;
   /** api deleted the profile, or had already. */
@@ -59,6 +64,7 @@ export function OffCard({
   }, []);
   const name = profile.pseudonym;
   const { since, due } = offDays(profile.deactivation, language);
+  const refused = onRenew !== undefined && pausedByNo(profile);
   const reactivate = async () => {
     setSaid(undefined);
     setWaiting(true);
@@ -102,9 +108,15 @@ export function OffCard({
         <AskDialog
           lead={<Greyed profile={profile} />}
           title={words.text("off.title", { name })}
-          line={first.line(words.text("off.line", { name, since, due }))}
+          line={first.line(
+            words.text(refused ? "off.line-consent" : "off.line", { name, since, due }),
+          )}
           actions={[
-            { label: words.text("off.reactivate"), tone: "main", onPress: () => void reactivate() },
+            {
+              label: words.text(refused ? "closed.answer" : "off.reactivate"),
+              tone: "main",
+              onPress: () => (refused ? onRenew() : void reactivate()),
+            },
             first.button,
             { label: words.text("off.delete"), tone: "caution", onPress: () => setSignIn(true) },
           ]}

@@ -61,8 +61,8 @@ export const PARENT_TEXT = "parent-consent";
 export const TEEN_TEXT = "teen-consent";
 
 /**
- * The texts whose next version the bell tells of: the account's two and the consent to the
- * storage of works, which every account has. A parent's consent is only an account's with a child.
+ * The texts whose next version the bell tells of to everyone: the account's two and the consent to
+ * the storage of works, which every account has. A consent is told to whoever gave it.
  */
 const TOLD_TEXTS = [...ACCOUNT_TEXTS, STORAGE_TEXT] as const;
 
@@ -88,9 +88,18 @@ export type PageText = (typeof PAGE_TEXTS)[number] | NoticeText;
 /** A text that is a legal page, by its ID. */
 export type PageLegalText = LegalText & { readonly id: PageText };
 
-/** The next versions of the texts the bell tells of, in the order of TOLD_TEXTS. */
-export function pageNext(next: readonly LegalText[]): PageLegalText[] {
-  return TOLD_TEXTS.flatMap((id) => next.filter((text): text is PageLegalText => text.id === id));
+/**
+ * The next versions of the texts the bell tells of: those everyone hears of, in the order of
+ * TOLD_TEXTS, and the consent the learner chosen gave, a parent's at the owner's profile or a
+ * learner's own at theirs.
+ */
+export function pageNext(
+  next: readonly LegalText[],
+  consent?: typeof PARENT_TEXT | typeof TEEN_TEXT,
+): PageLegalText[] {
+  return [...TOLD_TEXTS, ...(consent === undefined ? [] : [consent])].flatMap((id) =>
+    next.filter((text): text is PageLegalText => text.id === id),
+  );
 }
 
 /** Whether a part of the hash names a text that is a legal page. */

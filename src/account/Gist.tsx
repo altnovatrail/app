@@ -1,24 +1,13 @@
 // The gist of a consent's text on the dark card of adding a learner, as the mockup's `add-consent`
 // and `teen-consent`: its caption, then the summary in its own language, in a frame no taller than
 // the mockup's, which scrolls past it.
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 /**
- * A gist under its caption. The frame takes the keys that scroll it, a stop of Tab, only while its
- * text runs past its height: a frame that does not scroll would be a stop with nothing to do.
+ * A frame of a text takes the keys that scroll it, a stop of Tab, only while its text runs past its
+ * height: a frame that does not scroll would be a stop with nothing to do.
  */
-export function Gist({
-  label,
-  caption,
-  language,
-  summary,
-}: {
-  readonly label: string;
-  readonly caption: string;
-  readonly language: string;
-  readonly summary: string;
-}) {
-  const frame = useRef<HTMLElement>(null);
+export function useScrollStop(frame: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const element = frame.current;
     if (element === null) return;
@@ -33,7 +22,23 @@ export function Gist({
     watch.observe(element);
     for (const child of element.children) watch.observe(child);
     return () => watch.disconnect();
-  }, []);
+  }, [frame]);
+}
+
+/** A gist under its caption. */
+export function Gist({
+  label,
+  caption,
+  language,
+  summary,
+}: {
+  readonly label: string;
+  readonly caption: string;
+  readonly language: string;
+  readonly summary: string;
+}) {
+  const frame = useRef<HTMLElement>(null);
+  useScrollStop(frame);
   return (
     <section ref={frame} className="nt-gist" aria-label={label}>
       <p className="nt-gist-caption">{caption}</p>

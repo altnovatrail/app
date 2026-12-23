@@ -441,15 +441,16 @@ export function Bell() {
   const { language, words } = useLanguage();
   const chosen = useLearner();
   const id = useId();
+  const consent = chosen?.consentGiven;
   const read = useCallback(
     async (api: Api) => {
       const legal = await readLegal(api, language);
-      return pageNext(legal.next).map((next) => ({
+      return pageNext(legal.next, consent).map((next) => ({
         next,
         current: versionsOf(legal, next.id).current,
       }));
     },
-    [language],
+    [language, consent],
   );
   const answer = useRequest(read);
   // The profile as api holds it now, read as the frame opens: api ends a goal after an answer and

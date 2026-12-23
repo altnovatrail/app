@@ -3,7 +3,8 @@
 // orange above its deletion, with what it does; its question, then the grown-ups' PIN, then
 // `DeactivateProfile` under the cover. A deactivated child's page has no form and no Save: the day
 // it was deactivated and the day api deletes it unless it is returned, "Reactivate profile" behind
-// the PIN, `ReactivateProfile` under the cover, its export and its deletion. The question of a
+// the PIN, `ReactivateProfile` under the cover — or, where the parent's no to the consent asked anew
+// paused the profile, that question again —, its export and its deletion. The question of a
 // deactivation offers the export first too: the profile is deleted once its days are over. The profile api gave goes to the session, which the other tabs hear of; what
 // failed the page says under the row, and the session hears of it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -16,6 +17,7 @@ import {
   reactivateProfile,
 } from "../account/deactivation.ts";
 import { PinSheet } from "../account/PinSheet.tsx";
+import { pausedByNo } from "../account/renewal.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
@@ -147,12 +149,18 @@ export function ProfileOffPage({
   profile,
   onSaved,
   onFailed,
+  onRenew,
   onDeleted,
 }: {
   readonly profile: Profile;
   /** api returned the profile: the profile as its answer gives it. */
   readonly onSaved: (profile: Profile) => void;
   readonly onFailed: (failure: Failure) => void;
+  /**
+   * Opens the consent asked anew, in place of the section: a profile the parent's no paused returns
+   * by a yes to it alone.
+   */
+  readonly onRenew?: (profile: Profile) => void;
   /** api deleted the profile; none, and the page offers no deletion. */
   readonly onDeleted?: (profileId: string) => void;
 }) {
@@ -160,6 +168,7 @@ export function ProfileOffPage({
   const [pin, setPin] = useState(false);
   const pseudonym = profile.pseudonym;
   const { since, due } = offDays(profile.deactivation, language);
+  const refused = onRenew !== undefined && pausedByNo(profile);
   const { waiting, failure, go } = usePinned(
     (api) => reactivateProfile(api, profile.profileId),
     onSaved,
@@ -180,7 +189,15 @@ export function ProfileOffPage({
           sub={words.text("adults.off-line", { pseudonym, due })}
         />
       </Group>
-      <Group note={<p>{words.text("adults.reactivate-note", { pseudonym })}</p>}>
+      <Group
+        note={
+          <p>
+            {words.text(refused ? "adults.reactivate-consent" : "adults.reactivate-note", {
+              pseudonym,
+            })}
+          </p>
+        }
+      >
         <ActionRow label={words.text("adults.reactivate")} onPress={() => setPin(true)} />
       </Group>
       <Said failure={failure} />
@@ -193,7 +210,8 @@ export function ProfileOffPage({
           why={words.text("pin.reactivate", { name: pseudonym })}
           onRight={() => {
             setPin(false);
-            void go();
+            if (refused) onRenew(profile);
+            else void go();
           }}
           onClose={() => setPin(false)}
         />
