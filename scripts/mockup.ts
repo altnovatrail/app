@@ -32,8 +32,16 @@ export const THRESHOLDS = { box: 4, colour: 2, length: 0.5, engines: 2, style: 0
 /** The fontconfig file the browsers of the comparison draw by: system-ui is FreeSans. */
 export const FONTS = fileURLToPath(new URL("../mockup/fonts.conf", import.meta.url));
 
-/** Where a run writes its snapshots and reports: an artifact of the run, never committed. */
-export const OUT = fileURLToPath(new URL("../mockup/out", import.meta.url));
+/**
+ * Where a run writes its snapshots and reports: an artifact of the run, never committed. A part of
+ * the comparison run alone has a folder of its own in it, so that parts run side by side.
+ */
+export const OUT = outOf(process.env.NOVATRAIL_MOCKUP_PART);
+
+/** The folder of a run's output: mockup/out/, or a part's in it. */
+export function outOf(part = ""): string {
+  return join(fileURLToPath(new URL("../mockup/out", import.meta.url)), part);
+}
 
 export interface Box {
   readonly x: number;

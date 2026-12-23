@@ -165,10 +165,14 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       // The storage started without making a database of its own: nobody has signed in. The two
       // there are Firebase's: Auth's persistence, which it opens to see that it can, and the
       // heartbeats of @firebase/app — its versions and the day, sent in X-Firebase-Client with the
-      // requests to Firebase Auth.
-      expect(
-        await page.evaluate("indexedDB.databases().then((all) => all.map((db) => db.name).sort())"),
-      ).toEqual(["firebase-heartbeat-database", "firebaseLocalStorageDb"]);
+      // requests to Firebase Auth. The SDK opens each in its own time.
+      await expect
+        .poll(
+          () =>
+            page.evaluate("indexedDB.databases().then((all) => all.map((db) => db.name).sort())"),
+          { timeout: 10_000 },
+        )
+        .toEqual(["firebase-heartbeat-database", "firebaseLocalStorageDb"]);
       expect(violations).toEqual([]);
       await page.context().close();
     }, 60_000);

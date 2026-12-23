@@ -125,7 +125,14 @@ import {
   FRESH_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
-import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
+import {
+  type BoxNumber,
+  DEVICES,
+  type Device,
+  type Difference,
+  type Region,
+  SIZES,
+} from "./regions.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -151,12 +158,12 @@ interface Compared {
 }
 
 /**
- * The mockup draws Ask in the bottom row of a module's task and of a lesson, as app does on a task
- * from paper, with no round button of the tutor at the right edge; app still draws that button there
- * (Д58).
+ * The mockup draws Ask in the bottom row of a lesson; app's lesson has no tutor — its explanations
+ * and examples begin no attempt, of which the tutor is asked —, so its row holds no Ask and stands
+ * narrower round its middle (Д58).
  */
-const TUTOR_IN_ROW =
-  "Ask in the bottom row of a task and a lesson, in place of the tutor's round button (Д58)";
+const NO_ASK =
+  "a lesson of app has no tutor to ask yet: Ask is not in its row, which is narrower (Д58)";
 
 const noMedia = () => Promise.reject(new Error("no file in this test"));
 
@@ -182,8 +189,7 @@ const DOTS_HINT: HintGiven = {
 
 /** The mockup's first rung on its first task, after "32", and the same in other words. */
 const DOTS_RUNG = "Count the steps again: from row 1 to row 10, how many times are 3 dots added?";
-const DOTS_ALT =
-  "Write rows 1 to 4 and their dots in a table. By row 4, how many 3s have been added?";
+const DOTS_ALT = "Write rows 1 to 4 in a table. How many 3s come by row 4?";
 
 /**
  * What a screen says aloud by, as a learner's: a voice for English on this device, so that Read
@@ -308,9 +314,6 @@ function lessonEnd() {
  * that its cards did not load, and the children's tutor, "my pick" and "Call a grown-up" are still to come (Д65).
  */
 const SIGNS_UNTIL = "the lesson by stages without its widget and the children's tutor (Д65)";
-
-const MARKER_UNTIL =
-  "the line marker's pop-over and the form of the report, where the fixture lays the marker (Д67)";
 
 /** The synthetic lesson on signs at its first stop, or where `setup` opens it. */
 function signs(setup: WalkSetup = {}) {
@@ -4029,7 +4032,7 @@ function cognitiveMap(
   letter?: LetterAnswers,
   saving: "answered" | "held" = "answered",
   learner: Learner = SAM,
-  preview: "brief" | "empty" = "brief",
+  preview: "brief" | "empty" | "held" | "failed" = "brief",
 ) {
   const { api, map } = cognitiveParts(answer, goal, history, indicators, letter, saving, preview);
   return () => framed("cognitive", map, api, learner);
@@ -4043,7 +4046,7 @@ function cognitiveParts(
   indicators: "brief" | "held" | "failed",
   letter: LetterAnswers | undefined,
   saving: "answered" | "held",
-  preview: "brief" | "empty" = "brief",
+  preview: "brief" | "empty" | "held" | "failed" = "brief",
 ) {
   const api = routedApi((router) => {
     legalRoutes(router);
@@ -4107,9 +4110,11 @@ function cognitiveParts(
       }),
     });
     router.service(LearningService, {
-      previewGoal: () => ({
-        skills: goal === null || preview === "empty" ? [] : briefPreview(),
-      }),
+      previewGoal: () => {
+        if (preview === "failed") throw new ConnectError("down", Code.Unavailable);
+        if (preview === "held") return new Promise<never>(() => {});
+        return { skills: goal === null || preview === "empty" ? [] : briefPreview() };
+      },
     });
     router.service(AccountService, {
       getQuota: () => quotaAnswer(),
@@ -4574,15 +4579,24 @@ async function filterChosen(...modules: string[]) {
   }
 }
 
-/** Next pressed, once the map is drawn, and its pop-over's preview read. */
-async function nextOpen() {
-  await goalDrawn();
+/**
+ * Next pressed, once the map is drawn, and its pop-over's preview read; or, where the preview is held
+ * or fails, `until` there: its shapes, or its failure.
+ */
+async function nextOpen(until?: string) {
+  if (until === undefined) await goalDrawn();
+  else await profileDrawn();
   const next = document.querySelector<HTMLButtonElement>("button.nt-cog-next, button.nt-goal-next");
   if (next === null) throw new Error("no Next");
   await userEvent.click(next);
   await waitFor(
     () => {
       const pop = document.querySelector("dialog.nt-cog-queue[open]");
+      if (until !== undefined) {
+        expect(document.querySelector(until)).toBeTruthy();
+        expect(pop).toBeTruthy();
+        return;
+      }
       expect(pop?.querySelector(".nt-sk")).toBeNull();
       expect(pop?.querySelector(".nt-goal-qi, .nt-goal-empty")).toBeTruthy();
     },
@@ -4616,11 +4630,92 @@ function noList(name: string): Region {
   };
 }
 
+/** The shapes of Next's list while it is read: its first row and its last, and the three of a row. */
+const NEXT_SHAPES: readonly Region[] = [
+  ...(["first", "last"] as const).map((which) => ({
+    name: `the ${which} row of shapes`,
+    mockup: { css: `.cm-queue .cm-qi-sk >> nth=${which === "first" ? 0 : 4}` },
+    app: { css: `.nt-cog-queue .nt-goal-qi >> nth=${which === "first" ? 0 : 4}` },
+  })),
+  {
+    name: "the swatch's shape",
+    mockup: { css: ".cm-queue .cm-sk.cm-qi-sw >> nth=0" },
+    app: { css: ".nt-cog-queue .nt-sk.nt-goal-qi-sw >> nth=0" },
+  },
+  {
+    name: "the name's shape",
+    mockup: { css: ".cm-queue .cm-qi-w > .cm-sk >> nth=0" },
+    app: { css: ".nt-cog-queue .nt-goal-qi-w > .nt-sk >> nth=0" },
+  },
+  {
+    name: "the module's shape",
+    mockup: { css: ".cm-queue .cm-qi-w > .cm-sk >> nth=1" },
+    app: { css: ".nt-cog-queue .nt-goal-qi-w > .nt-sk >> nth=1" },
+  },
+];
+
+/** Why Next's failure looks otherwise. */
+const SHARED_FAILURE =
+  "app's one failure of a part of a screen, ReadFailure, its Try again filled and as tall as a target; Д82 of app's debt";
+
+/** The failure's height moves what stands under it, and on the phone's sheet from the bottom all. */
+function besideFailure(region: Region, what: readonly BoxNumber[]): Region {
+  return what.length === 0 ? region : { ...region, differs: { what, by: SHARED_FAILURE } };
+}
+
+/** What stands in the place of Next's list where its read failed: why, and Try again. */
+const NEXT_FAILURE: readonly Region[] = [
+  {
+    name: "why the list is not there",
+    mockup: { css: ".cm-queue .cm-err" },
+    app: { css: ".nt-cog-queue [role='alert']" },
+    followsText: "start",
+    differs: { what: ["y", "colour"], by: SHARED_FAILURE },
+  },
+  {
+    name: "Try again",
+    mockup: { css: '.cm-queue button:text-is("Try again")' },
+    app: { css: '.nt-cog-queue button:text-is("Try again")' },
+    followsText: "start",
+    differs: {
+      what: ["y", "height", "background", "colour", "radius", "font-size"],
+      by: SHARED_FAILURE,
+    },
+  },
+];
+
+/** Next's pop-over over a preview that failed. */
+function nextFailed(device: Device): Region[] {
+  const phone = device === "phone";
+  return nextPop("error").map((region) => {
+    if (region.name === "Next's pop-over")
+      return besideFailure(region, phone ? ["y", "height"] : ["height"]);
+    if (region.name === "Start") return besideFailure(region, phone ? [] : ["y"]);
+    if (NEXT_FAILURE.includes(region)) return region;
+    return besideFailure(region, phone ? ["y"] : []);
+  });
+}
+
+/** The shape in the place of the first skill, on the phone's row of Next. */
+const NEXT_ROW_SHAPE: Region = {
+  name: "the first skill's shape",
+  mockup: { css: ".cm-next-row .cm-sk" },
+  app: { css: ".nt-goal-next .nt-sk" },
+};
+
+/** The line under Next's list, there while it is read too. */
+const NEXT_TURNS: Region = {
+  name: "the line under the list",
+  mockup: { css: ".cm-queue .cm-fine >> nth=0" },
+  app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
+  followsText: "start",
+};
+
 /**
  * Next's pop-over: its frame and title, then what it is by and its first skill and the line under
  * the list, or what it is by and that no skill leads to the goal now, or no goal, and Start.
  */
-function nextPop(kind: "list" | "empty" | "none"): Region[] {
+function nextPop(kind: "list" | "empty" | "none" | "loading" | "error"): Region[] {
   return [
     { name: "Next's pop-over", mockup: { css: ".cm-queue" }, app: { css: "dialog.nt-cog-queue" } },
     {
@@ -4633,20 +4728,19 @@ function nextPop(kind: "list" | "empty" | "none"): Region[] {
       ? [noList("no goal")]
       : kind === "empty"
         ? [NEXT_BY_ALONE, noList("no skill toward the goal")]
-        : [
-            NEXT_BY,
-            {
-              name: "the first skill",
-              mockup: { css: ".cm-qi >> nth=0" },
-              app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
-            },
-            {
-              name: "the line under the list",
-              mockup: { css: ".cm-queue .cm-fine >> nth=0" },
-              app: { css: ".nt-cog-queue .nt-goal-fine >> nth=0" },
-              followsText: "start" as const,
-            },
-          ]),
+        : kind === "loading"
+          ? [NEXT_BY, ...NEXT_SHAPES, NEXT_TURNS]
+          : kind === "error"
+            ? [NEXT_BY, ...NEXT_FAILURE]
+            : [
+                NEXT_BY,
+                {
+                  name: "the first skill",
+                  mockup: { css: ".cm-qi >> nth=0" },
+                  app: { css: ".nt-cog-queue .nt-goal-qi >> nth=0" },
+                },
+                NEXT_TURNS,
+              ]),
     {
       name: "Start",
       mockup: { css: ".cm-q-acts .cm-go >> nth=0" },
@@ -5534,6 +5628,20 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     regions: nextPop("list"),
   },
   {
+    state: "cog-next-loading",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "held"),
+    settle: () => nextOpen(".nt-goal-qs .nt-sk"),
+    regions: [...nextPop("loading"), ...(device === "phone" ? [NEXT_ROW, NEXT_ROW_SHAPE] : [])],
+  },
+  {
+    state: "cog-next-error",
+    devices: [device],
+    draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "failed"),
+    settle: () => nextOpen(".nt-cog-queue [role='alert']"),
+    regions: [...nextFailed(device), ...(device === "phone" ? [NEXT_ROW] : [])],
+  },
+  {
     state: "cog-next-empty",
     devices: [device],
     draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", undefined, "answered", SAM, "empty"),
@@ -5782,6 +5890,14 @@ const LESSON_BAR: readonly Region[] = [
   },
 ];
 
+/** Ask in a lesson's row: the mockup's alone. */
+const ASK_IN_LESSON: Region = {
+  name: "Ask",
+  mockup: { css: 'button:text-is("Ask")' },
+  app: { css: 'button:text-is("Ask")' },
+  differs: { what: ["missing"], by: NO_ASK },
+};
+
 /** The row of glass at the bottom, and its Continue. */
 const LESSON_ROW: readonly Region[] = [
   {
@@ -5796,7 +5912,9 @@ const LESSON_ROW: readonly Region[] = [
     mockup: { role: "button", name: "Continue" },
     app: { role: "button", name: "Continue" },
     followsText: "centre",
+    differs: { what: ["x"], by: NO_ASK },
   },
+  ASK_IN_LESSON,
 ];
 
 /** The format gives a segment no title of its own: the caption is its kind. */
@@ -5863,9 +5981,9 @@ function exampleRow(device: Device, open = false): readonly Region[] {
   return EXAMPLE_ROW.map((region) => {
     const what: ("x" | "colour")[] = [];
     const by: string[] = [];
-    if (phone && region.name !== EXAMPLE_ROW[0]?.name) {
+    if (region.name === "Next" || region.name === "Continue") {
       what.push("x");
-      by.push(ROW_LINE);
+      by.push(NO_ASK, ...(phone ? [ROW_LINE] : []));
     }
     if (open && region.name === "Next") {
       what.push("colour");
@@ -5897,6 +6015,7 @@ const EXAMPLE_ROW: readonly Region[] = [
     app: { role: "button", name: "Continue" },
     followsText: "end",
   },
+  ASK_IN_LESSON,
 ];
 
 /** The end of the lesson: its card, the tile, the title, the line and the two ways on. */
@@ -6820,11 +6939,14 @@ interface ModuleDrawn {
   readonly writing?: boolean;
 }
 
-/** The line marker of "Show where" under the first line of the strokes sent, the upper half. */
+/**
+ * The line marker of "Show where": on the crop of the strokes `strokeOn` gives, the box that stands
+ * on the iPad where the mockup draws its marker, 363 from the left with its foot at 400.5.
+ */
 const DOTS_MARKER = [
   {
     kind: MarkKind.LINE_MARKER,
-    place: { case: "cropBox" as const, value: { ymin: 0, xmin: 0, ymax: 500, xmax: 1000 } },
+    place: { case: "cropBox" as const, value: { ymin: 28, xmin: 55, ymax: 111, xmax: 441 } },
   },
 ];
 /** The second rung's words, which More hint brings. */
@@ -7017,10 +7139,26 @@ async function moduleDrawn() {
   });
 }
 
+/** The sheets that have laid a new task's paper by the window and told where. */
+const laid = new WeakSet<EventTarget>();
+document.addEventListener("tracingchange", (event) => {
+  if (event.target !== null) laid.add(event.target);
+});
+
+/**
+ * The sheet, once it has told where the paper lies. No learner answers before: a task with work or
+ * an answer and no place of its paper takes the one of tasks kept before canvas told it, elsewhere.
+ */
+async function paperLaid(): Promise<CanvasElement> {
+  return waitFor(() => {
+    const element = document.querySelector<CanvasElement>("novatrail-canvas");
+    if (element === null || !laid.has(element)) throw new Error("the paper is not laid yet");
+    return element;
+  });
+}
+
 /** A stroke on the sheet, given to it and told as the element tells one. */
-function strokeOn() {
-  const element = document.querySelector<CanvasElement>("novatrail-canvas");
-  if (element === null) throw new Error("no sheet");
+function strokeOn(element: CanvasElement) {
   const write: HistoryEvent = {
     kind: "write",
     t: 30,
@@ -7028,8 +7166,8 @@ function strokeOn() {
       id: 1,
       kind: "pen",
       points: [
-        { x: 300, y: 300, t: 10, p: 0.5 },
-        { x: 340, y: 360, t: 30, p: 0.5 },
+        { x: 500, y: 700, t: 10, p: 0.5 },
+        { x: 900, y: 800, t: 30, p: 0.5 },
       ],
     },
   };
@@ -7051,6 +7189,7 @@ function optionTapped(option: number) {
 /** The work written, then Check pressed, or with `choose` that option tapped: the card that comes. */
 async function checked(choose?: number) {
   await moduleDrawn();
+  const element = await paperLaid();
   if (choose !== undefined) {
     // An option tapped is the answer at once, with no Check; the screen's effects run first.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -7058,7 +7197,7 @@ async function checked(choose?: number) {
     await waitFor(() => expect(document.querySelector(VERDICT_CARD)).toBeTruthy());
     return;
   }
-  strokeOn();
+  strokeOn(element);
   await waitFor(() =>
     expect(document.querySelector("button.nt-check-button")).toHaveAttribute(
       "aria-disabled",
@@ -7096,29 +7235,89 @@ async function markerOpened(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: /^Tutor's hint/ });
 }
 
-/** The line marker's pop-over. */
-const MARKER_POP: Region = {
-  name: "the line marker's pop-over",
-  mockup: { css: 'div.nt-in[role="dialog"]' },
-  app: { css: "dialog.nt-pop-marker" },
-  differs: { what: ["font-size"], by: NO_TEXT },
-};
+/** Why the pop-over's buttons are taller and rounder than the mockup's. */
+const MARKER_BUTTONS = "a target is 44 high, the mockup's buttons are 40";
+/** Why nothing of the pop-over stands where the mockup's does on a phone. */
+const MARKER_SHEET = "below 600 every pop-over of app is a sheet from the bottom";
 
-/** "More hint" in it. */
-const MORE_HINT: Region = {
-  name: "More hint",
-  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("More hint")' },
-  app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
-  followsText: "start",
-};
-
-/** "Explain differently" in it. */
-const MARKER_EXPLAIN: Region = {
-  name: "Explain differently, in the pop-over",
-  mockup: { css: 'div.nt-in[role="dialog"] button:text-is("Explain differently")' },
-  app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
-  followsText: "start",
-};
+/**
+ * The line marker's pop-over on a device: its frame, the flag of a report and the close in its head,
+ * "Explain differently" — `off` once it was asked, or while words come — and "More hint". While
+ * words come, `writing`, app takes the flag off the head: the words it reports are being replaced.
+ */
+function markerPop(device: Device, { off = false, writing = false } = {}): readonly Region[] {
+  const phone = device === "phone";
+  const inside = 'div.nt-in[role="dialog"]';
+  const place = phone ? (["x", "y"] as const) : [];
+  const button = {
+    followsText: "start",
+    differs: {
+      what: [...place, "height", "radius"],
+      by: phone ? `${MARKER_BUTTONS}; ${MARKER_SHEET}` : MARKER_BUTTONS,
+    },
+  } as const;
+  const head = {
+    differs: {
+      what: [...place, "font-size", "font-weight"],
+      by: phone ? `${ICON_ALONE}; ${MARKER_SHEET}` : ICON_ALONE,
+    },
+  } as const;
+  return [
+    {
+      name: "the line marker's pop-over",
+      mockup: { css: inside },
+      app: { css: "dialog.nt-pop-marker" },
+      differs: phone
+        ? {
+            what: ["box", "x", "y", "width", "height", "border", "radius", "font-size"],
+            by: `${MARKER_SHEET}; ${NO_TEXT}`,
+          }
+        : { what: ["font-size"], by: NO_TEXT },
+    },
+    ...(phone
+      ? []
+      : [
+          {
+            name: "its arrow at the marker",
+            mockup: { css: `${inside} > span[aria-hidden="true"]` },
+            app: { css: "dialog.nt-pop-marker > .nt-marker-arrow" },
+            differs: { what: ["font-size"] as const, by: NO_TEXT },
+          },
+        ]),
+    {
+      name: "the flag of a report",
+      mockup: { css: `${inside} button[aria-label="Report a problem with these words"]` },
+      app: { css: 'dialog.nt-pop-marker button[aria-label="Report a problem"]' },
+      ...(writing
+        ? {
+            differs: {
+              what: ["missing"] as const,
+              by: "app takes the flag off the head while the words it reports are being replaced",
+            },
+          }
+        : head),
+    },
+    {
+      name: "the close",
+      mockup: { css: `${inside} button[aria-label="Close the hint"]` },
+      app: { css: "dialog.nt-pop-marker button.nt-marker-close" },
+      ...head,
+    },
+    {
+      name: "Explain differently, in the pop-over",
+      mockup: { css: `${inside} button:text-is("Explain differently")` },
+      app: { css: 'dialog.nt-pop-marker button:text-is("Explain differently")' },
+      ...button,
+      ...(off ? {} : { contrast: ACCENT_TEXT }),
+    },
+    {
+      name: "More hint",
+      mockup: { css: `${inside} button:text-is("More hint")` },
+      app: { css: 'dialog.nt-pop-marker button:text-is("More hint")' },
+      ...button,
+    },
+  ];
+}
 
 /** A region of the tutor's panel, not of the debug window, which the mockup draws beside it. */
 function inTutor(region: Region): Region {
@@ -7330,40 +7529,37 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-marker",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         await markerOpened();
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device),
     }),
   ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-more-writing",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet", writing: true }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
         await within(pop).findByText("The tutor is writing…");
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device, { off: true, writing: true }),
     }),
   ),
   ...DEVICES.map(
     (device): Compared => ({
       state: "module-task-marker-2",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "More hint" }));
         await screen.findByText(DOTS_RUNG_2);
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device),
     }),
   ),
   ...DEVICES.map(
@@ -7382,36 +7578,42 @@ const MODULE_TASKS: readonly Compared[] = [
     (device): Compared => ({
       state: "module-task-alt",
       devices: [device],
-      until: MARKER_UNTIL,
       draw: aModule({ answer: "not-yet" }),
       settle: async () => {
         const pop = await markerOpened();
         await userEvent.click(within(pop).getByRole("button", { name: "Explain differently" }));
         await within(pop).findByText(DOTS_ALT);
       },
-      regions: [MARKER_POP, MARKER_EXPLAIN, MORE_HINT],
+      regions: markerPop(device, { off: true }),
     }),
   ),
-  {
-    state: "module-task-report",
-    until: MARKER_UNTIL,
-    draw: aModule({ answer: "not-yet" }),
-    settle: async () => {
-      const pop = await markerOpened();
-      await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
-    },
-    regions: [
-      {
-        name: "the form of the report",
-        mockup: { css: ".ph-report" },
-        app: { css: ".nt-pop-report" },
-        differs: {
-          what: ["y", "height", "font-size"],
-          by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20: the form is taller, and on a phone its sheet rises higher; ${NO_TEXT}`,
-        },
+  ...DEVICES.map(
+    (device): Compared => ({
+      state: "module-task-report",
+      devices: [device],
+      draw: aModule({ answer: "not-yet" }),
+      settle: async () => {
+        const pop = await markerOpened();
+        await userEvent.click(within(pop).getByRole("button", { name: "Report a problem" }));
       },
-    ],
-  },
+      regions: [
+        {
+          name: "the form of the report",
+          mockup: { css: ".ph-report" },
+          app: { css: ".nt-pop-report" },
+          differs: {
+            what: [
+              "y",
+              "height",
+              "font-size",
+              ...(device === "ipad" ? (["background", "border"] as const) : []),
+            ],
+            by: `its options are app's radio buttons of 44, where the mockup's are rows of 44 with a circle of 20: the form is taller, and on a phone its sheet rises higher; on the iPad the marker's yellow shows through the glass at the middle of the mockup's form, the white pop-over at the middle of app's; ${NO_TEXT}`,
+          },
+        },
+      ],
+    }),
+  ),
   {
     state: "module-task-full",
     devices: ["phone"],
@@ -8317,7 +8519,6 @@ const SCREENS: readonly Compared[] = [
   ...MODULE_TASKS,
   {
     state: "lesson",
-    until: TUTOR_IN_ROW,
     draw: explanation,
     settle: readAloudOn,
     regions: [...LESSON_BAR, ...EXPLANATION, ...LESSON_ROW],
@@ -8335,7 +8536,6 @@ const SCREENS: readonly Compared[] = [
   },
   ...DEVICES.map((device) => ({
     state: "example",
-    until: TUTOR_IN_ROW,
     devices: [device],
     draw: workedExample(),
     settle: canvasDrawn,
@@ -8343,7 +8543,6 @@ const SCREENS: readonly Compared[] = [
   })),
   ...DEVICES.map((device) => ({
     state: "example-demo",
-    until: TUTOR_IN_ROW,
     devices: [device],
     draw: workedExample(4),
     settle: canvasDrawn,

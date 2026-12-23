@@ -2064,6 +2064,7 @@ export function Solve({
             adult ? (
               <ReportProblem
                 key={`${said.reply} ${said.rung} ${said.text}`}
+                flag
                 profileId={profileId}
                 attemptId={attemptId}
                 said={said}

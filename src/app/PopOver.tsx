@@ -287,6 +287,9 @@ export function PopOver({
     onKeyDown: () => setTapped(false),
     onClick: (event: { readonly detail: number }) => {
       setTapped(event.detail > 0);
+      // A click before the hover opened it leaves the hover nothing to open: its timer would turn the
+      // modal back into a hover's, or open again what a key has closed since.
+      pointer.stay?.();
       // A click on a pop-over opened on hover keeps it, modal now.
       if (open && hovered) setHovered(false);
       else {

@@ -194,6 +194,8 @@ export const TABLE: Readonly<Record<string, Value>> = {
   // lesson at the foot of its stages, two people.
   techniques: { base: "inventory-2", filled: false, mirrored: false },
   "for-adult": { base: "group", filled: false, mirrored: false },
+  // "Report a problem" in the head of the line marker's pop-over, the mockup's flag.
+  report: { base: "flag", filled: false, mirrored: false },
 };
 
 /** An icon as the app draws it: its view box, and the paths it fills in the text's colour. */

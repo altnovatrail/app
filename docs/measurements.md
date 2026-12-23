@@ -119,3 +119,9 @@ What the page asks at Google on `https://novatrail.web.app`, `app` v0.1.50, afte
 - **WebKit.** The same request from the same iframe, at the start, as measurements 3 saw.
 - **Chromium.** The iframe loads `iframe.js` and was not seen asking `www.googleapis.com`, neither by the page's requests nor the context's; only the window does.
 - **The check.** It closes the window once the iframe is in the page and lists the hosts then, so the iframe's request is caught only when it comes before that; with `www.googleapis.com` allowed in Firefox, `just site-check https://novatrail.web.app v0.1.50` passed in the three engines, and without it failed again in Firefox with the same line.
+
+## 12. The parts of the comparison with the mockup, 2026-12-23
+
+How long `just mockup-compare` takes by its four projects, before and after each became a job of its own.
+- **One job, in CI**, by the API of the job Mockup of pull requests: run 51044308684, 1948 tests — 43.5 minutes of a limit of 50, of them 13.5 the image of `toolchain`, built on a miss of the cache, and 29.6 the comparison. From its start on, the projects side by side on one runner ended at 17.3 minutes, Chromium, 26.8, WebKit, 28.5, Firefox, and 29.4, the engines' agreement. Eleven other runs took 21 to 30 minutes, their comparison 19.6 to 28.7, the image from the cache about one.
+- **Parts, in the devcontainer**, each on 4 cores of 20 by `taskset`, two at a time, the host shared with other work: Chromium 9.3 minutes, WebKit 23.3, at a load of 16 to 28; Firefox 23.5, and the engines' agreement 42.4, at 16 to over 100, far over the host's cores, so these minutes bound nothing on a runner. The time of a part alone on a runner of CI is not measured: a push of a branch runs no CI, and the pull request that brings the split is the first to show it.

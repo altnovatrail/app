@@ -76,6 +76,8 @@ interface Setup {
   readonly goal?: string;
   /** The skills of the preview, or its failure thrown; none, Thirds and Halves. */
   readonly preview?: () => { skill: string }[];
+  /** What the preview waits for. */
+  readonly previewHold?: Promise<void>;
   /** The language of the screen; none, English. */
   readonly language?: Language;
   /** The attempt the learner has open outside a lesson. */
@@ -126,8 +128,9 @@ function routesOf(setup: Setup, log: Log) {
       getSkillGraph: () => ({ skillGraph: view(GRAPH), skillTiers: TIERS, skillAreas: AREAS }),
     });
     router.service(LearningService, {
-      previewGoal(request) {
+      async previewGoal(request) {
         log.previews.push(request);
+        await setup.previewHold;
         return {
           skills: (setup.preview ?? PREVIEW)().map((each) => ({ ...each, moduleId: SHARES })),
         };
@@ -326,6 +329,36 @@ describe("Next on the cognitive map", () => {
     expect(within(none).queryByText(/^Two tasks of three/)).toBeNull();
     expect(within(none).getByRole("button", { name: "Start" })).toBeVisible();
   });
+
+  it.each([
+    ["the iPad", 1194, 834],
+    ["the iPad upright", 834, 1194],
+    ["the phone", 390, 844],
+    ["a narrow phone", 320, 568],
+  ])(
+    "keeps its height on %s as the list comes in the place of its shapes",
+    async (_, width, height) => {
+      await page.viewport(width, height);
+      let come = () => {};
+      await renderNext({
+        goal: "logic",
+        preview: () =>
+          ["thirds", "halves", "counting", "quarters", "fifths"].map((id) => ({ skill: full(id) })),
+        previewHold: new Promise((resolve) => {
+          come = resolve;
+        }),
+      });
+      await userEvent.click(await next());
+      const pop = await screen.findByRole("dialog", { name: "Next from the tutor" });
+      expect(pop.querySelectorAll(".nt-goal-qi .nt-goal-qi-sw.nt-sk")).toHaveLength(5);
+      const heights = () =>
+        [pop, pop.querySelector<HTMLElement>(".nt-goal-qs")].map((each) => each?.offsetHeight);
+      const before = heights();
+      come();
+      await waitFor(() => expect(pop.querySelector(".nt-sk")).toBeNull());
+      expect(heights()).toEqual(before);
+    },
+  );
 
   it("keeps the words of a list over a preview that failed, which Try again may still bring", async () => {
     let down = true;

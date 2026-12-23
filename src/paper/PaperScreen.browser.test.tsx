@@ -476,7 +476,10 @@ async function solving(given: Setup = {}) {
   const setup = await renderPaper(given);
   await screen.findByRole("button", { name: "Deselect task 1" });
   await userEvent.click(screen.getByRole("button", { name: "Start" }));
-  await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  const heading = await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  // A new screen gives its heading the focus in an effect, which a loaded engine runs a moment
+  // after the heading is drawn: a focus a test gives before that would be taken from it.
+  await waitFor(() => expect(document.activeElement).toBe(heading));
   return setup;
 }
 
@@ -1186,6 +1189,7 @@ it("shows no bubble for a Check that has no words", async () => {
 });
 
 it("brings the rung's words at once with the line marker, whose press opens them with More hint", async () => {
+  await page.viewport(640, 1600);
   const marks = [
     {
       kind: MarkKind.LINE_MARKER,
@@ -1220,16 +1224,18 @@ it("brings the rung's words at once with the line marker, whose press opens them
         composed: true,
       }),
     );
+  // A marker is pressed where it is drawn: the sheet draws it a frame after it is given.
+  const drawn = () =>
+    sheet().shadowRoot?.querySelector("g.marker")?.getBoundingClientRect() ?? new DOMRect();
+  await waitFor(() => expect(drawn().width).toBeGreaterThan(0));
   press();
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Look at the tens.")).toBeVisible();
   // The marker is darker while its pop-over is open.
   expect(sheet().style.getPropertyValue("--novatrail-canvas-line-marker")).toBe("#ffe066");
-  // From 600 px it hangs under the marker: the one the sheet draws, once it has drawn it, else
-  // where it was pressed.
-  const drawn = sheet().shadowRoot?.querySelector("g.marker")?.getBoundingClientRect();
-  const under = drawn === undefined || drawn.width === 0 ? 344 : drawn.bottom;
-  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(under);
+  // From 600 px it hangs 10 under the marker the sheet draws, its arrow at it.
+  await waitFor(() => expect(hint.getBoundingClientRect().top).toBeCloseTo(drawn().bottom + 10, 0));
+  expect(hint.dataset.side).toBe("below");
   await userEvent.click(within(hint).getByRole("button", { name: "Explain differently" }));
   expect(await within(hint).findByText("Say the tens aloud.")).toBeVisible();
   expect(within(hint).getByText("In other words ·")).toBeVisible();

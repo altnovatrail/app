@@ -136,10 +136,26 @@ walk *engines="chromium webkit firefox": _install
 # engines, and app's screens against their states, region by region —, with the snapshots and the
 # reports in mockup/out/, which it empties first. It opens the mockup of the spec folder given:
 # spec/, the submodule, unless a clone of a newer spec is named, e.g. just mockup-compare /tmp/spec.
-# CI runs it as the job Mockup of ci.yml, the one job with the submodule beside the licenses'.
-mockup-compare spec="spec": _install
-    rm -rf mockup/out
-    NOVATRAIL_MOCKUP_SPEC={{ quote(spec) }} {{ bin }}/vitest run --config mockup/vitest.config.ts
+# A part named after it runs alone, into a folder of its own, mockup/out/<part>/, the only one it
+# empties, so that parts run side by side: chromium, webkit or firefox, the screens in that engine,
+# or engines, the mockup's states across the three. CI runs each part as a job of ci.yml,
+# Mockup / <part>, the one job with the submodule beside the licenses'.
+mockup-compare spec="spec" part="": _install
+    #!/usr/bin/env bash
+    set -euo pipefail
+    part={{ quote(part) }}
+    case "$part" in
+        "") only=() ;;
+        chromium | webkit | firefox) only=(--project "mockup ($part)") ;;
+        engines) only=(--project "mockup engines") ;;
+        *)
+            echo "mockup-compare: no part \"$part\": chromium, webkit, firefox or engines" >&2
+            exit 1
+            ;;
+    esac
+    rm -rf "mockup/out/$part"
+    NOVATRAIL_MOCKUP_SPEC={{ quote(spec) }} NOVATRAIL_MOCKUP_PART="$part" \
+        {{ bin }}/vitest run --config mockup/vitest.config.ts "${only[@]}"
 
 # Write src/app/icons.ts again from the set of icons package-lock.json pins.
 icons: _install

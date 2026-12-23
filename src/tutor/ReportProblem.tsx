@@ -39,6 +39,8 @@ export interface ReportProblemProps {
   readonly lines?: boolean;
   /** The button's own words and class, in place of "Report a problem": the letter's link. */
   readonly opener?: { readonly caption: string; readonly className: string } | undefined;
+  /** The button is the flag of the closed list, its icon alone: in the head of the line marker's pop-over. */
+  readonly flag?: boolean;
   /** Told once the report is sent, where the screen says so in its own place, not this. */
   readonly onSent?: (() => void) | undefined;
 }
@@ -54,6 +56,7 @@ export function ReportProblem({
   language: of,
   lines = false,
   opener,
+  flag = false,
   onSent,
 }: ReportProblemProps) {
   const api = useApi();
@@ -142,7 +145,8 @@ export function ReportProblem({
     <PopOver
       label={words.text("report.button")}
       {...(opener === undefined ? {} : { caption: opener.caption })}
-      className={opener?.className ?? "nt-report-open"}
+      {...(flag ? { icon: "report" as const } : {})}
+      className={opener?.className ?? (flag ? "nt-report-flag" : "nt-report-open")}
       popClassName="nt-pop-report"
       holds={pending}
       onClosed={() => {

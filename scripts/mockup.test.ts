@@ -20,6 +20,7 @@ import {
   OUT,
   openState,
   outName,
+  outOf,
   over,
   type PageElement,
   parseColour,
@@ -366,6 +367,21 @@ describe("the engines", () => {
 });
 
 describe("the files of a run", () => {
+  it("lie in mockup/out/, those of a part run alone in its folder there", () => {
+    expect(outOf().endsWith("/mockup/out")).toBe(true);
+    expect(outOf("")).toBe(outOf());
+    expect(outOf("webkit")).toBe(join(outOf(), "webkit"));
+  });
+
+  it("belong to parts that ci.yml runs as jobs and the recipe knows, all of them", () => {
+    const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+    const listed = /^ {8}part: \[(.+)\]$/m.exec(read(".github/workflows/ci.yml"))?.[1]?.split(", ");
+    expect(listed).toEqual(["chromium", "webkit", "firefox", "engines"]);
+    const recipe = read("justfile");
+    expect(recipe).toContain('chromium | webkit | firefox) only=(--project "mockup ($part)")');
+    expect(recipe).toContain('engines) only=(--project "mockup engines")');
+  });
+
   it("are named by state, device and engine in mockup/out/", () => {
     expect(outName("home", "phone", "webkit", "app.png")).toBe(
       join(OUT, "home.phone.webkit.app.png"),
@@ -539,7 +555,8 @@ const PAGES: Record<string, string> = {
   "/noisy": `<html><body><script>console.error("broken"); setTimeout(() => { throw new Error("late") }); setTimeout(() => { document.documentElement.dataset.ready = "true" }, 50)</script></body></html>`,
 };
 
-describe("in a browser", () => {
+// Each opens pages in a browser, which on a loaded host takes longer than the 5 s of a test in Node.
+describe("in a browser", { timeout: 30_000 }, () => {
   let browser: Browser;
   let server: Server;
   let origin = "";

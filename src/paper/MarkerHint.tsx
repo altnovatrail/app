@@ -1,13 +1,14 @@
 // The pop-over of the line marker of "Show where", as the mockup's `module-task-marker`: the rung's
 // words at the marker the learner pressed. In its head "Tutor", the ladder's dots and "Hint 1 of 3",
-// and the close; then the words — "In other words ·" before those "Explain differently" gave —, or
-// while words come the tutor's sign of writing, with no skeleton and no cover; under them
-// "Explain differently", off once it was asked on the rung, and "More hint", none on the last rung;
-// and "Report a problem" for a learner of the category adult, as below the panel's words. From
-// 600 CSS px it hangs under the marker, or above it where below has no room, 300 px wide, and
-// follows the marker as the sheet scrolls under it; below 600 it is a sheet from the bottom, as
-// every pop-over. It is a modal dialog: Escape, the close and a tap outside it — on the marker too
-// — close it, and the focus goes back to where it was.
+// the flag of "Report a problem" for a learner of the category adult, off the head while words come,
+// and the close; what a report sent came to stands under the head; then the words — "In other words
+// ·" before those "Explain differently" gave —, or while words come the tutor's sign of writing,
+// with no skeleton and no cover; under them "Explain differently", off once it was asked on the
+// rung, and "More hint", none on the last rung. From 600 CSS px it hangs under the marker, or above
+// it where below has no room, 300 px wide, its arrow at the marker, and follows the marker as the
+// sheet scrolls under it; below 600 it is a sheet from the bottom, as every pop-over. It is a modal
+// dialog: Escape, the close and a tap outside it — on the marker too — close it, and the focus goes
+// back to where it was.
 import type { CanvasElement, PictureBox } from "@altnovatrail/spec/canvas";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { hang } from "../app/hang.ts";
@@ -37,7 +38,7 @@ export interface MarkerHintProps {
   readonly onExplain?: (() => void) | undefined;
   /** "More hint"; none on the last rung, and its button is not drawn. */
   readonly onMore?: (() => void) | undefined;
-  /** "Report a problem" with the words, for a learner of the category adult. */
+  /** The flag of "Report a problem" with the words, for a learner of the category adult. */
   readonly report?: ReactNode;
   readonly onClose: () => void;
 }
@@ -46,6 +47,8 @@ export interface MarkerHintProps {
 const WIDTH = 300;
 /** Between the marker and the pop-over, CSS px: the mockup's 10. */
 const GAP = 10;
+/** The arrow's side, how far past the marker's start it stands, and the least it keeps from either end. */
+const ARROW = { size: 12, at: 28, inset: 16 };
 
 export function MarkerHint({
   at,
@@ -88,9 +91,10 @@ export function MarkerHint({
         width: document.documentElement.clientWidth,
         height: document.documentElement.clientHeight,
       };
+      const wide = Math.min(WIDTH, shown.offsetWidth);
       const hung = hang(
         { left: x, top: y, right: x + width, bottom: y + height },
-        Math.min(WIDTH, shown.offsetWidth),
+        wide,
         shown.offsetHeight,
         view,
         false,
@@ -99,6 +103,9 @@ export function MarkerHint({
       shown.style.setProperty("--nt-pop-left", `${hung.left}px`);
       shown.style.setProperty("--nt-pop-top", `${hung.top}px`);
       shown.style.setProperty("--nt-pop-origin", hung.origin);
+      const arrow = Math.min(x + ARROW.at - hung.left, wide - ARROW.inset - ARROW.size);
+      shown.style.setProperty("--nt-pop-arrow", `${Math.max(ARROW.inset, arrow)}px`);
+      shown.dataset.side = hung.origin.startsWith("top") ? "below" : "above";
     };
     place();
     const grown = new ResizeObserver(place);
@@ -160,17 +167,21 @@ export function MarkerHint({
         if (shown.isConnected && !shown.open) closed.current();
       }}
     >
+      <span className="nt-marker-arrow" aria-hidden="true" />
       <div ref={body} className="nt-marker" tabIndex={-1}>
         <div className="nt-marker-head">
-          <span className="nt-marker-who">{words.text("task.marker-tutor")}</span>
-          <span className="nt-marker-dots" role="img" aria-label={step}>
-            {Array.from({ length: of }, (_, n) => n).map((n) => (
-              <i key={n} className="nt-marker-dot" data-on={n < rung ? "" : undefined} />
-            ))}
-          </span>
-          <span className="nt-marker-step" aria-hidden="true">
-            {step}
-          </span>
+          <div className="nt-marker-rung">
+            <span className="nt-marker-who">{words.text("task.marker-tutor")}</span>
+            <span className="nt-marker-dots" role="img" aria-label={step}>
+              {Array.from({ length: of }, (_, n) => n).map((n) => (
+                <i key={n} className="nt-marker-dot" data-on={n < rung ? "" : undefined} />
+              ))}
+            </span>
+            <span className="nt-marker-step" aria-hidden="true">
+              {step}
+            </span>
+          </div>
+          {writing || text === undefined ? null : report}
           <IconButton value="close" className="nt-marker-close" onClick={onClose} />
         </div>
         {writing ? (
@@ -217,7 +228,6 @@ export function MarkerHint({
             </button>
           )}
         </div>
-        {writing || text === undefined ? null : report}
       </div>
     </dialog>
   );
