@@ -4,7 +4,7 @@
 // thumbnails' URLs revoked when the list goes.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { addProfile, type KeptPhoto, Profile } from "../storage/profile.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
@@ -172,4 +172,30 @@ it("shows a blank sheet, not a broken picture, where the photo cannot be shown",
       expect(row.querySelector(".nt-sk")).toBeNull();
     }
   }, SLOW);
+});
+
+it("keeps Close in the sheet's corner on a phone, clear of the heading, in the card's row", async () => {
+  await page.viewport(390, 844);
+  try {
+    const device = await keptPages();
+    render(
+      inLanguage(
+        <PaperProvider profileId="p1" device={device}>
+          <div className="nt-paper-acts">
+            <YourPages profileId="p1" device={device} />
+          </div>
+        </PaperProvider>,
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Solving history" }));
+    const heading = (await screen.findByRole("heading", { name: "Solving history" })).parentElement;
+    const sheet = screen.getByRole("dialog").getBoundingClientRect();
+    const close = screen.getByRole("button", { name: "Close" }).getBoundingClientRect();
+    // 8 from the sheet's edges, and the edge's own line.
+    expect(sheet.right - close.right).toBeLessThan(10);
+    expect(close.top - sheet.top).toBeLessThan(10);
+    expect(heading?.getBoundingClientRect().top).toBeGreaterThanOrEqual(close.bottom);
+  } finally {
+    await page.viewport(414, 896);
+  }
 });

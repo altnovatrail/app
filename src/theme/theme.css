@@ -1973,7 +1973,8 @@ main .nt-paper-words > p.nt-paper-sub {
   padding-inline: 1rem 1.25rem;
   font-size: 0.9375rem;
 }
-.nt-paper-acts button.nt-icon-only {
+/* Not the "Close" of their pop-overs, which sit in the row too and hold it by a place of their own. */
+.nt-paper-acts button.nt-icon-only:not(.nt-pop-close) {
   position: relative;
   background: #e5f0ff;
   color: var(--nt-accent-text);
