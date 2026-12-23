@@ -3,12 +3,14 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { canvasCopy } from "./scripts/canvas-dev.ts";
 import { deployment } from "./scripts/deployment-plugin.ts";
-import { localToken } from "./scripts/local-token.ts";
+import { LOCAL_PORT, localToken, tokenFile } from "./scripts/local-token.ts";
 import { widgets } from "./scripts/widgets-dev.ts";
 
 // One port for the development server and for `vite preview`, which neither moves off quietly:
-// the local deployment configuration names the origin.
-const port = 5173;
+// the local deployment configuration names the origin. NOVATRAIL_PORT names another, for a second
+// server in one container, whose widgets' domain is on the port after it.
+const port = Number(process.env.NOVATRAIL_PORT || LOCAL_PORT);
+const widgetsPort = port + 1;
 
 // The paths of api — its services and the files of packages' device parts — which a local run sends
 // to a local api: in deployment.local.json api is app's own origin, so that both layers of the CSP
@@ -29,7 +31,12 @@ export default defineConfig(({ command, isPreview }) => {
   const copy = command === "serve" && isPreview !== true && folder ? canvasCopy(folder) : undefined;
   return {
     // The route to api's development token and the widgets' domain, on the development server alone.
-    plugins: [react(), deployment(), localToken(), widgets(apiTarget)],
+    plugins: [
+      react(),
+      deployment({ widgetsPort }),
+      localToken(tokenFile()),
+      widgets(apiTarget, widgetsPort),
+    ],
     resolve: { alias: copy?.aliases ?? [] },
     // No fallback to index.html for a path that is not there, as on a hosting with no rules: the
     // screens live in the hash, and a missing /deployment.json answers 404, not the page.

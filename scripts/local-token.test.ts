@@ -4,13 +4,26 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, preview } from "vite";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOCAL_TOKEN_PATH } from "../src/signin/token-path.ts";
-import { localToken, TOKEN_FILE } from "./local-token.ts";
+import { localToken, TOKEN_FILE, tokenFile } from "./local-token.ts";
 
 /** A port of its own, beside the 5173 of `just dev` and those of the other tests. */
 const PORT = 5185;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+describe("tokenFile", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is the file of api's just dev-app, or the one NOVATRAIL_TOKEN_FILE names", () => {
+    vi.stubEnv("NOVATRAIL_TOKEN_FILE", "");
+    expect(tokenFile()).toBe(TOKEN_FILE);
+    vi.stubEnv("NOVATRAIL_TOKEN_FILE", "/tmp/another/custom-token");
+    expect(tokenFile()).toBe("/tmp/another/custom-token");
+  });
+});
 
 describe("localToken", () => {
   it("reads the file of api's just dev-app by default", () => {

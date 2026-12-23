@@ -163,4 +163,29 @@ describe("deployment", () => {
       rmSync(folder, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it("takes the widgets' domain on the port it is given, and no other", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "plugin-"));
+    const local = join(folder, "deployment.local.json");
+    const port = 5183;
+    const origin = `http://127.0.0.1:${port}`;
+    const server = await createServer({
+      configFile: false,
+      logLevel: "silent",
+      appType: "mpa",
+      plugins: [deployment({ local, widgetsPort: 5928 })],
+      server: { host: "127.0.0.1", port, strictPort: true },
+    });
+    try {
+      await server.listen();
+      const file = { api: origin, widgets: "http://127.0.0.1:5928" };
+      writeFileSync(local, JSON.stringify(file));
+      expect((await fetch(`${origin}/deployment.json`)).status).toBe(200);
+      writeFileSync(local, JSON.stringify({ ...file, widgets: "http://127.0.0.1:5174" }));
+      expect((await fetch(`${origin}/deployment.json`)).status).toBe(404);
+    } finally {
+      await server.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

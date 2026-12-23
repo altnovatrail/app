@@ -24,6 +24,8 @@ export interface Options {
   readonly local?: string;
   /** Whether `vite preview` sends the header; a test turns it off, as a hosting without headers. */
   readonly previewHeader?: boolean;
+  /** The port of the widgets' domain beside the server, WIDGETS_PORT unless given. */
+  readonly widgetsPort?: number;
 }
 
 const CHARSET = /^(\s*<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta charset="UTF-8"\s*\/?>)/i;
@@ -92,9 +94,9 @@ function originOf(server: Server, preview: boolean): string {
 }
 
 /** The origin of the widgets' domain beside a server: its host, the widgets' port. */
-function widgetsOf(server: Server, preview: boolean): string {
+function widgetsOf(server: Server, preview: boolean, port: number): string {
   const options = preview ? server.config.preview : server.config.server;
-  return `http://${String(options.host)}:${WIDGETS_PORT}`;
+  return `http://${String(options.host)}:${port}`;
 }
 
 /** The plugin, reading its files from the paths given. */
@@ -112,12 +114,12 @@ export function deployment(options: Options = {}): Plugin {
   /** Answers /deployment.json from the local file, if there is one; otherwise the 404 of mpa. */
   const serve = (server: Server, preview: boolean) => {
     const origin = originOf(server, preview);
+    const widgetsAt = widgetsOf(server, preview, options.widgetsPort ?? WIDGETS_PORT);
     const template = preview ? readTemplate() : undefined;
     return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
       // The local file, read once a request: it may change while the server runs.
       const text = existsSync(localPath) ? readFileSync(localPath, "utf8") : undefined;
-      const problem =
-        text === undefined ? undefined : localProblem(text, origin, widgetsOf(server, preview));
+      const problem = text === undefined ? undefined : localProblem(text, origin, widgetsAt);
       if (template !== undefined && options.previewHeader !== false && text !== undefined) {
         // The header the rollout would build, only from a file it would take.
         const places = problem === undefined ? placesOf(text) : undefined;
