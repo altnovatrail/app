@@ -16,6 +16,7 @@ import "@altnovatrail/canvas";
 import {
   AccountService,
   ConsentGiver,
+  ConsentScope,
   HintMode,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -206,6 +207,8 @@ interface Setup {
   readonly undrawn?: true;
   /** The profile's hint mode is "Questions only"; none, "Show where", every profile's own. */
   readonly questionsOnly?: true;
+  /** The consent does not name the learner's own questions, and its giver is asked anew. */
+  readonly questionsClosed?: () => void;
   /** The synthesis of a profile whose voicing is on. */
   readonly speech?: Speech;
   /** The ladder ends: past its third rung api gives no words, and Hint gives the third's. */
@@ -555,7 +558,17 @@ async function renderSheet(setup: Setup = {}) {
       answerByTap: setup.answersByTap === true,
       workStorage: setup.works !== undefined,
       workStorageGiver: ConsentGiver.PARENT,
+      ...(setup.questionsClosed === undefined
+        ? {}
+        : {
+            consent: {
+              giver: ConsentGiver.PARENT,
+              renewalDue: true,
+              closed: [ConsentScope.OWN_QUESTIONS],
+            },
+          }),
     },
+    ...(setup.questionsClosed === undefined ? {} : { answerRenewal: setup.questionsClosed }),
   } as unknown as Learner;
   const holder = noKeyHolder();
   if (setup.ownKey !== undefined) {
@@ -574,7 +587,7 @@ async function renderSheet(setup: Setup = {}) {
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <KeyHolderProvider holder={holder}>
-            {setup.questionsOnly || setup.answersByTap || setup.works ? (
+            {setup.questionsOnly || setup.answersByTap || setup.works || setup.questionsClosed ? (
               <LearnerProvider value={learner}>{opening()}</LearnerProvider>
             ) : (
               opening()
@@ -2166,6 +2179,29 @@ it("has the panel of a task from paper, whose field asks on the module's attempt
   expect(asked[0]?.attemptId).toBe("a1");
   expect(asked[0]?.question).toBe("Where do I start?");
   expect(asked[0]?.work).toBeUndefined();
+});
+
+it("holds who opens the learner's own questions in the field's place, and the field in grown-up mode", async () => {
+  const answer = vi.fn();
+  await renderSheet({ questionsClosed: answer });
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  expect(panel().queryByRole("textbox")).toBeNull();
+  await userEvent.click(
+    panel().getByRole("button", { name: "Your own questions open when your grown-up says yes" }),
+  );
+  const window = within(
+    await screen.findByRole("alertdialog", { name: "Your grown-up says yes first" }),
+  );
+  await userEvent.click(window.getByRole("button", { name: "I’m the grown-up: answer" }));
+  expect(answer).toHaveBeenCalledOnce();
+  // A grown-up's own request is no question of the learner's.
+  await userEvent.click(panel().getByRole("button", { name: "Grown-up mode" }));
+  const pad = within(await screen.findByRole("dialog", { name: "Grown-up mode" }));
+  for (const digit of "5555") await userEvent.click(pad.getByRole("button", { name: digit }));
+  expect(
+    await panel().findByRole("textbox", { name: "Your question about the task" }),
+  ).toBeVisible();
 });
 
 it("asks in grown-up mode on the module's attempt with the paper's work", async () => {

@@ -255,7 +255,7 @@ export function Renew({
                 first.button,
                 {
                   label: words.text("adults.account-deactivate"),
-                  tone: "pause",
+                  tone: "caution",
                   onPress: () => setAsking({ what: "deactivate", step: "ask" }),
                 },
                 {

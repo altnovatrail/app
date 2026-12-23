@@ -8,6 +8,7 @@ import {
   AccountService,
   ConsentGiver,
   ConsentNeed,
+  ConsentScope,
   type Profile,
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -10029,6 +10030,24 @@ const TERMS_ASKED = renewCard(
   "I don’t accept",
 );
 
+/** A child whose parent has not answered the consent asked anew: photos of pages closed. */
+const COMET_ASKED: Learner = {
+  ...SAM,
+  learner: create(ProfileSchema, {
+    profileId: "c1",
+    pseudonym: "Comet",
+    avatar: "rocket",
+    ageCategory: "under_13",
+    consent: {
+      giver: ConsentGiver.PARENT,
+      need: ConsentNeed.NONE,
+      renewalDue: true,
+      closed: [ConsentScope.PAGE_PHOTOS, ConsentScope.OWN_QUESTIONS],
+    },
+  }),
+  answerRenewal: () => {},
+};
+
 /** The legal texts asked anew: the owner's, a parent's for a child, a learner's own. */
 const ASKED_ANEW: readonly Compared[] = [
   {
@@ -10057,6 +10076,23 @@ const ASKED_ANEW: readonly Compared[] = [
     draw: renew("own", pebble(ConsentNeed.NONE)),
     settle: () => screen.findByText("Photos of pages."),
     regions: renewCard("Your consent again", "I agree", "No: delete my profile"),
+  },
+  {
+    state: "renew-less-home",
+    draw: () => framed("home", <OwnHome />, LEGAL_API, COMET_ASKED),
+    regions: [
+      {
+        name: "A task from my paper",
+        mockup: { css: ".nt-paper" },
+        app: { css: ".nt-paper" },
+        differs: { what: ["font-size"], by: NO_TEXT },
+      },
+      {
+        name: "Ask a grown-up",
+        mockup: { role: "button", name: "Ask a grown-up" },
+        app: { role: "button", name: "Ask a grown-up" },
+      },
+    ],
   },
 ];
 

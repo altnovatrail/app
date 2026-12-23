@@ -56,6 +56,8 @@ import { LearnerText } from "../account/LearnerText.tsx";
 import { OwnConsent } from "../account/OwnConsent.tsx";
 import { OwnerProfileScreen } from "../account/OwnerProfileScreen.tsx";
 import { PinSheet } from "../account/PinSheet.tsx";
+import { Renew } from "../account/Renew.tsx";
+import type { RenewKind } from "../account/renewal.ts";
 import { AdultSection } from "../adults/AdultSection.tsx";
 import { DevicePage } from "../adults/DevicePage.tsx";
 import { ProfilePage } from "../adults/ProfilePage.tsx";
@@ -1071,6 +1073,51 @@ function ownConsent() {
   );
 }
 
+/** A text asked anew, one of three questions in a row, with what is new in its next version. */
+function renew(kind: RenewKind) {
+  return (
+    <ApiProvider
+      value={routedApi((router) =>
+        router.service(LegalService, {
+          getLegalTexts: () => ({
+            texts: ["privacy-policy", "terms-of-use", "parent-consent", "teen-consent"].map(
+              (id) => ({
+                id,
+                version: 3,
+                inForceSince: "2026-12-24",
+                body: "# A text\n",
+                summary: "The gist.",
+                summaryLanguage: "en",
+                news: Array.from({ length: 6 }, (_, at) => ({
+                  version: 3,
+                  title: `Photos of pages ${at}`,
+                  text: "NovaTrail sends a photo of a page to an AI, with no name. It can be wrong.",
+                })),
+              }),
+            ),
+          }),
+        }),
+      )}
+    >
+      <Renew
+        kind={kind}
+        profile={pebble(ConsentNeed.NONE)}
+        accepted={new Map()}
+        step={{ at: 1, of: 3 }}
+        done={{
+          onAccount: () => {},
+          onProfile: () => {},
+          onWithdrawn: () => {},
+          onAccountDeleted: () => {},
+        }}
+        onFailed={() => {}}
+        onNotNow={() => {}}
+        onWhole={() => {}}
+      />
+    </ApiProvider>
+  );
+}
+
 /** What a learner is told and asked of their own data: api with the consent to keeping works. */
 function keeping(from: KeepFrom) {
   return (
@@ -1256,6 +1303,9 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
   ["adding a learner: the name", () => adding("name")],
   ["adding a learner: the owner's mark", () => adding("consent"), () => gistShown()],
   ["a teen's own consent", () => ownConsent(), () => gistShown()],
+  ["the terms asked anew", () => renew("terms"), () => gistShown()],
+  ["a parent's consent asked anew", () => renew("parent"), () => gistShown()],
+  ["a teen's own consent asked anew", () => renew("own"), () => gistShown()],
   [
     "a learner's own text as their profile opens",
     () => (
