@@ -73,7 +73,7 @@ const LESSON: LessonTile = {
   lesson: `${M}/lesson/patterns`,
   title: "Patterns that grow",
   step: 2,
-  segments: 5,
+  steps: 5,
   open: true,
   passed: 3,
   lessons: 30,
@@ -260,10 +260,10 @@ const FOUR: ModuleCard = {
     passed: 1,
     lessons: 4,
     squares: [
-      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, segments: 3 },
-      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, segments: 4 },
-      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, segments: 5 },
-      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, segments: 2 },
+      { lesson: "m/lesson/a", title: "Alpha", state: "passed", tier: 1, step: 1, steps: 3 },
+      { lesson: "m/lesson/b", title: "Bravo", state: "begun", tier: 1, step: 2, steps: 4 },
+      { lesson: "m/lesson/c", title: "Charlie", state: "new", tier: 2, step: 1, steps: 5 },
+      { lesson: "m/lesson/d", title: "Delta", state: "new", tier: 0, step: 1, steps: 2 },
     ],
   },
 };

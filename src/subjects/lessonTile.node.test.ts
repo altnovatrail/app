@@ -1,10 +1,11 @@
 import {
   LessonState,
   ListLessonsResponseSchema,
+  ModuleLessonSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { tileOf } from "./lessonTile.ts";
+import { stepsOf, tileOf } from "./lessonTile.ts";
 
 const A = "m/lesson/a";
 const B = "m/lesson/b";
@@ -49,5 +50,27 @@ describe("the lesson of a module's tile", () => {
       }),
     );
     expect(tile).toMatchObject({ lesson: B, open: false, done: false, passed: 1 });
+  });
+});
+
+describe("the steps of a lesson", () => {
+  const steps = (lesson: MessageInitShape<typeof ModuleLessonSchema>) =>
+    stepsOf(create(ModuleLessonSchema, lesson));
+
+  it("are the stages of a lesson that goes by them, from the one its run goes on at", () => {
+    const signs = { segments: 7, stages: 6 };
+    expect(steps({ ...signs, state: LessonState.NEW })).toEqual({ step: 1, steps: 6 });
+    expect(
+      steps({ ...signs, state: LessonState.OPEN, stage: 5, endedSegments: [2, 3, 4, 5] }),
+    ).toEqual({ step: 5, steps: 6 });
+  });
+
+  it("are the segments of a lesson that goes by them, and with a server that names no stages", () => {
+    expect(steps({ segments: 7, state: LessonState.NEW })).toEqual({ step: 1, steps: 7 });
+    expect(steps({ segments: 7, state: LessonState.OPEN, endedSegments: [2, 3] })).toEqual({
+      step: 4,
+      steps: 7,
+    });
+    expect(steps({ segments: 3, state: LessonState.OPEN, endedSegments: [3] }).step).toBe(3);
   });
 });

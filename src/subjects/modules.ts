@@ -110,9 +110,9 @@ export interface LessonTile {
   /** Its full ID, by which `OpenLesson` opens it. */
   readonly lesson: string;
   readonly title: string;
-  /** The step to go on with, from 1: after the last task segment of its open run that ended. */
+  /** The step to go on with, from 1, and how many it has, by `stepsOf`. */
   readonly step: number;
-  readonly segments: number;
+  readonly steps: number;
   /** A run of it is open: Continue goes on with that run. */
   readonly open: boolean;
   /** The open run repeats it, passed before. */
@@ -136,7 +136,7 @@ export interface LessonSquare {
   /** Its tier in the skill graph, from 1; 0 when no skill of it has a tier. */
   readonly tier: number;
   readonly step: number;
-  readonly segments: number;
+  readonly steps: number;
 }
 
 /** The facts of a module's manifest that Subjects shows, as the manifest writes them. */

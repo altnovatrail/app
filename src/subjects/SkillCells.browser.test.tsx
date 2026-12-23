@@ -140,7 +140,7 @@ const lessons = (
       state: i < passed ? "passed" : i === passed ? "begun" : "new",
       tier,
       step: 1,
-      segments: 4,
+      steps: 4,
     },
   })),
 });

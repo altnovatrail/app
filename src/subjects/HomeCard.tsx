@@ -521,9 +521,9 @@ function lessonLine(square: LessonSquare, next: boolean, words: Words): string {
  * before the step it goes on with; none of a new one.
  */
 function stepsPassed(square: LessonSquare): number {
-  if (square.repeat === true) return Math.min(Math.max(square.step - 1, 0), square.segments);
-  if (square.state === "passed") return square.segments;
-  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.segments);
+  if (square.repeat === true) return Math.min(Math.max(square.step - 1, 0), square.steps);
+  if (square.state === "passed") return square.steps;
+  if (square.state === "begun") return Math.min(Math.max(square.step - 1, 0), square.steps);
   return 0;
 }
 
@@ -601,16 +601,16 @@ function LessonHint({ card, lesson }: { readonly card: ModuleCard; readonly less
               </div>
             </div>
             <p className="nt-hint-line">{lessonLine(square, n === next, words)}</p>
-            {square.segments > 0 ? (
+            {square.steps > 0 ? (
               <>
                 <div className="nt-hint-count">
                   <span>{words.text("home.lesson-steps-passed")}</span>
                   <b className="nt-hint-done">
-                    {words.text("home.dots-done-count", { done, all: square.segments })}
+                    {words.text("home.dots-done-count", { done, all: square.steps })}
                   </b>
                 </div>
                 <div className="nt-hint-bar nt-hint-steps" aria-hidden="true">
-                  {Array.from({ length: square.segments }, (_, i) => i + 1).map((step) => (
+                  {Array.from({ length: square.steps }, (_, i) => i + 1).map((step) => (
                     <i
                       key={step}
                       className="nt-hint-step"
@@ -956,8 +956,8 @@ function LessonRing({ lesson }: { readonly lesson: LessonTile }) {
         lesson.done
           ? words.text("home.lessons-done-line")
           : lesson.open
-            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.segments })
-            : words.text("home.lesson-steps", { count: lesson.segments })
+            ? words.text("home.lesson-step-of", { step: lesson.step, steps: lesson.steps })
+            : words.text("home.lesson-steps", { count: lesson.steps })
       }
     />
   );

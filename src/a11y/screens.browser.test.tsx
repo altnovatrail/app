@@ -1377,7 +1377,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
                     lesson: "example/number-puzzles/lesson/gaps",
                     title: "Gaps and posts",
                     step: 2,
-                    segments: 6,
+                    steps: 6,
                     open: true,
                     passed: 1,
                     lessons: 8,

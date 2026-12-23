@@ -22,8 +22,7 @@ export function tileOf(answer: ListLessonsResponse): LessonTile | null {
   return {
     lesson: lesson.lesson,
     title: lesson.title,
-    step: stepOf(lesson),
-    segments: lesson.segments,
+    ...stepsOf(lesson),
     open,
     repeat: open && passedOf(lesson),
     done:
@@ -37,14 +36,28 @@ export function tileOf(answer: ListLessonsResponse): LessonTile | null {
       state: passedOf(each) ? "passed" : each.state === LessonState.OPEN ? "begun" : "new",
       ...(each.state === LessonState.OPEN && passedOf(each) ? { repeat: true as const } : {}),
       tier: each.tier,
-      step: stepOf(each),
-      segments: each.segments,
+      ...stepsOf(each),
     })),
   };
 }
 
-/** The step a lesson goes on with: after the last task segment of its open run that ended. */
-function stepOf(lesson: ListLessonsResponse["lessons"][number]): number {
-  const last = lesson.state === LessonState.OPEN ? Math.max(0, ...lesson.endedSegments) : 0;
-  return Math.max(1, Math.min(last + 1, lesson.segments));
+/**
+ * How many steps a lesson has and the one to go on with, from 1, as every list counts them: the
+ * stages of a lesson by stages, which the learner counts inside it under its title, and the
+ * segments of a lesson that goes by them. A server that knows of no stages gives none, and then the
+ * segments are counted, the step after the last that ended.
+ */
+export function stepsOf(lesson: ListLessonsResponse["lessons"][number]): {
+  readonly step: number;
+  readonly steps: number;
+} {
+  const open = lesson.state === LessonState.OPEN;
+  if (lesson.stages > 0) {
+    return {
+      step: open ? Math.max(1, Math.min(lesson.stage, lesson.stages)) : 1,
+      steps: lesson.stages,
+    };
+  }
+  const last = open ? Math.max(0, ...lesson.endedSegments) : 0;
+  return { step: Math.max(1, Math.min(last + 1, lesson.segments)), steps: lesson.segments };
 }

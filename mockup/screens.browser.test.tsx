@@ -54,12 +54,7 @@ import {
   WorkKind,
   WorkService,
 } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
-import type {
-  CanvasElement,
-  HistoryEvent,
-  MarksVerdict,
-  SheetSubmission,
-} from "@altnovatrail/spec/canvas";
+import type { CanvasElement, HistoryEvent, SheetSubmission } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -2142,11 +2137,11 @@ function square(
   title: string,
   state: LessonSquare["state"],
   tier: number,
-  segments: number,
+  steps: number,
   step = 1,
 ): LessonSquare {
   const lesson = `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`;
-  return { lesson, title, state, tier, step, segments };
+  return { lesson, title, state, tier, step, steps };
 }
 
 /**
@@ -2165,7 +2160,7 @@ const MODULES: readonly ModuleCard[] = [
       lesson: `${OLYMPIAD}/lesson/number-patterns`,
       title: "Number patterns",
       step: 2,
-      segments: 4,
+      steps: 4,
       open: true,
       passed: 3,
       lessons: 8,
@@ -2189,17 +2184,11 @@ const MODULES: readonly ModuleCard[] = [
 }));
 
 /** A lesson of the mockup's list: its title, its state, its steps, its group and its technique. */
-function listed(
-  title: string,
-  state: LessonState,
-  segments: number,
-  group: number,
-  technique = "",
-) {
+function listed(title: string, state: LessonState, steps: number, group: number, technique = "") {
   return {
     lesson: `${OLYMPIAD}/lesson/${title.toLowerCase().replaceAll(" ", "-")}`,
     title,
-    segments,
+    steps,
     group,
     state,
     technique,
@@ -3661,7 +3650,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
               lesson: `${moduleId}/lesson/attributes`,
               title: lesson,
               step: 1,
-              segments: 6,
+              steps: 6,
               open: false,
               passed: 0,
               lessons: 1,
@@ -3672,7 +3661,7 @@ const COURSE_MODULES: readonly ModuleCard[] = COURSE_GRADES.map(
                   state: "new",
                   tier: 1,
                   step: 1,
-                  segments: 6,
+                  steps: 6,
                 },
               ],
             },
