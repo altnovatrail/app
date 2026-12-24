@@ -1401,9 +1401,16 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     const element = canvas() as CanvasElement;
     if (element.tracing !== undefined) element.tracing = { ...element.tracing };
     dispatchEvent(new PointerEvent("pointerdown"));
-    const { offsetWidth, offsetHeight } = part(".widget-panel");
-    const share = Math.max(offsetHeight, 740) / offsetWidth;
-    tall.textContent = `.widget-panel { block-size: auto !important; aspect-ratio: 1 / ${share} }`;
+    // 700 high on the screen: the element scales the panel from the width it first had, small where
+    // the frames came late, and one taller than the room under the bar would end below the window
+    // however far it is brought.
+    await frames();
+    await waitFor(() => {
+      const { width, height } = part(".widget-panel").getBoundingClientRect();
+      const by = width / part(".widget-panel").offsetWidth;
+      tall.textContent = `.widget-panel { block-size: ${700 / by}px !important }`;
+      expect(Math.abs(height - 700)).toBeLessThanOrEqual(1);
+    });
     await frames();
     part(".viewport").scrollTop = 0;
     await frames();
@@ -1419,10 +1426,18 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await frames();
     // The learner scrolls as the scene played again is answered: the sheet stays theirs.
     const play = await primary("Play it");
-    play.click();
+    const press = () => {
+      play.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      play.click();
+    };
+    press();
     part(".viewport").scrollTop = 5;
     await frames();
-    expect(part(".viewport").scrollTop).toBe(5);
+    expect(Math.abs(part(".viewport").scrollTop - 5)).toBeLessThan(1);
+    // A scroll right before the act, told of only after it, is none since: the panel comes.
+    part(".viewport").scrollTop = 0;
+    press();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
   });
 
   it("on a phone, opens a new stage at its statement, and leaves room to scroll the panel clear of a verdict", async () => {

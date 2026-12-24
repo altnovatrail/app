@@ -892,9 +892,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     let resized = false;
     let panelResized = false;
     let answered = false;
+    // Where the sheet stood as the learner last pressed: their act, once it is answered.
+    let stood = 0;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
+    const scrolledTo = () => root?.querySelector(".viewport")?.scrollTop ?? 0;
     const settle = () => {
       if (plaque.current !== null) {
         placePlaque(plaque.current, sheet.current);
@@ -957,8 +960,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
     const onScroll = () => {
       if (lag > 0) lag = 1;
-      // No scroll of a round's own: the learner's, which an answer leaves as it is.
-      else answered = false;
+      // No scroll of a round's own: the learner's, which an answer leaves as it is. Within a pixel,
+      // as a browser keeps a scroll to its own fraction.
+      else if (Math.abs(scrolledTo() - stood) > 1) answered = false;
+      // One they made before the act, told of only after it, as where frames come late: the answer
+      // stands, and is measured once the element has laid its parts by that scroll.
+      else if (answered) lag = 1;
       again();
     };
     round.current = moved;
@@ -969,6 +976,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       again();
     };
     const touch = () => {
+      stood = scrolledTo();
       if (laying.current !== undefined) laying.current.touched = true;
     };
     const observer = new ResizeObserver((entries) => {
