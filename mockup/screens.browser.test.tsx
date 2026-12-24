@@ -8486,6 +8486,9 @@ function sheetPanelOf(device: Device, ...regions: readonly Region[]): readonly R
   );
 }
 
+/** Why the panel's talk stands lower than the mockup's, which holds it at its foot. */
+const HINT_READ_FIRST = "app keeps the first words of the hint in sight, a few pixels off the foot";
+
 /** Ask again, which the mockup draws over the unseen words of the button whose place it takes. */
 function askAgain(place: "panel" | "pop", off = false): Region {
   const button = wordsOver("Ask again");
@@ -8497,6 +8500,7 @@ function askAgain(place: "panel" | "pop", off = false): Region {
     app: { css: `${place === "panel" ? ".nt-tutor-acts" : "dialog.nt-pop-marker"} ${button}` },
     followsText: "start",
     ...(off ? {} : { contrast: ACCENT_TEXT }),
+    ...(off && place === "panel" ? { differs: { what: ["y"], by: HINT_READ_FIRST } } : {}),
   };
 }
 
