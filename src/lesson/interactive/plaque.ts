@@ -6,7 +6,14 @@
 // a new task's paper above it, as much smaller as it must, and the sheet scrolls past it.
 
 import { isNarrow } from "../../app/narrow.ts";
-import { type Aside, barOf, type Drawing, standWhole, standWidget } from "../../paper/aside.ts";
+import {
+  type Aside,
+  barOf,
+  type Drawing,
+  type Sheet,
+  standWhole,
+  standWidget,
+} from "../../paper/aside.ts";
 
 /** Between the plaque and what it must clear, and between it and the bar of tools, CSS px. */
 const GAP = 12;
@@ -79,6 +86,17 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
   plaque.style.setProperty("--nt-plaque-size", `${Math.min(room, MOST * rem)}px`);
 }
 
+/** Where a plaque in the middle would begin, client px, as the round that placed it told the element. */
+function middleOf(sheet: HTMLElement): number {
+  const pad = Number.parseFloat(sheet.style.getPropertyValue("--novatrail-canvas-pad-bottom")) || 0;
+  return document.documentElement.clientHeight - pad + GAP;
+}
+
+/** Where the sheet in sight ends with no plaque over it, client px. */
+function footOf(viewport: Element): number {
+  return Math.min(viewport.getBoundingClientRect().bottom, document.documentElement.clientHeight);
+}
+
 /** The parts of the sheet its scroll goes by, client px; none without the element's viewport. */
 function sightOf(plaque: HTMLElement, sheet: Element | null) {
   const root = sheet?.shadowRoot;
@@ -96,10 +114,7 @@ function sightOf(plaque: HTMLElement, sheet: Element | null) {
     paper: boxOf(".tracing-cover"),
     // The rail sticks under the consumer's bar; the bar of buttons in it stands in its middle.
     top: boxOf(".rail")?.top ?? Math.max(port.top, barOf(sheet) + RAIL),
-    foot:
-      plaque.dataset.at === "middle"
-        ? plaque.offsetTop
-        : Math.min(port.bottom, document.documentElement.clientHeight),
+    foot: plaque.dataset.at === "middle" ? plaque.offsetTop : footOf(viewport),
   };
 }
 
@@ -112,9 +127,9 @@ function heldBy(viewport: Element): number {
   return last?.at === viewport.scrollTop ? last.by : 0;
 }
 
-/** Scrolls a viewport, up where `by` is negative; whether it moved. */
+/** Scrolls a viewport, up where `by` is negative; whether it moved. A pixel is no reason to. */
 function scrollBy(viewport: Element, by: number): boolean {
-  if (by === 0) return false;
+  if (Math.abs(by) < 1) return false;
   const held = heldBy(viewport);
   const from = viewport.scrollTop;
   viewport.scrollTop += by;
@@ -202,7 +217,9 @@ export function clearPanel(
 }
 
 /** How a step's card was drawn back before a round, and what the round answers. */
-export interface CardRound extends Drawing {
+export interface CardRound extends Pick<Drawing, "tapped"> {
+  /** The step opens: the learner has not touched it yet. */
+  readonly opening?: boolean;
   /** The room made for it already. */
   readonly was?: Aside | undefined;
   /** An act of the learner's is answered. */
@@ -215,8 +232,11 @@ export interface CardRound extends Drawing {
  * Stands the step's card whole — its paper and the widget's panel — between the bar at the top and a
  * plaque in the middle that would cover its foot, or as the step opens the foot of the window, drawn
  * back from the learner's zoom as little as fits it, so that neither the panel nor the statement is
- * hidden: as the step opens, and on a phone, or where it was drawn back so, as a verdict grows the
- * plaque; one drawn back already, `was`, stays so as the plaque shrinks. An act `answered` brings back a statement an answer too long before it
+ * hidden: as the step opens and as an act is `answered`, by the learner's zoom whatever a round before
+ * left, and as the plaque grows with no act; one drawn back already, `was`, stays so as the plaque
+ * shrinks. A plaque that has its room beside the card as the step opens keeps it: over it in the
+ * middle the card would have less to stand in than it gained, so it is drawn back past that room only
+ * where it stands whole then. An act `answered` brings back a statement an answer too long before it
  * pushed under the bar, and a panel the plaque covers whole. A card too tall for it is drawn back as
  * far as it may be, and shows its panel, or as it opens a statement `unread` from the top. None
  * where nothing asks for it: the plaque covers nothing, or the child has scrolled the panel away.
@@ -224,12 +244,10 @@ export interface CardRound extends Drawing {
 export function clearCard(
   plaque: HTMLElement,
   sheet: HTMLElement | null,
-  { was, answered = false, unread = false, ...step }: CardRound,
+  { was, answered = false, unread = false, tapped, opening = false }: CardRound,
 ): Aside | undefined {
-  const { opening = false } = step;
   if (sheet === null) return undefined;
   if (!opening && plaque.dataset.at !== "middle") return undefined;
-  if (!opening && !isNarrow() && was === undefined) return undefined;
   const sight = sightOf(plaque, sheet);
   if (sight?.panel === undefined) return undefined;
   if (sight.panel.top >= sight.foot && !answered && !opening) return undefined;
@@ -238,16 +256,44 @@ export function clearCard(
     sight.paper !== undefined &&
     sight.paper.top < sight.top &&
     heldBy(sight.viewport) > 0;
-  const covered = opening
+  const anew = opening || answered;
+  const covered = anew
     ? was !== undefined || !fitsWhole(plaque, sheet)
     : sight.panel.bottom + GAP > sight.foot;
   if (!covered && !pushed) return undefined;
-  const card = standWhole(sheet, sight.foot, was, step);
+  let { foot } = sight;
+  const least = opening && !isNarrow() ? leastBeside(sheet, was) : undefined;
+  if (least !== undefined) foot = footOf(sight.viewport);
+  const step = { tapped, anew };
+  const beside = least === undefined ? step : { ...step, least };
+  const card =
+    standWhole(sheet, foot, was, beside) ??
+    (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, step));
   if (card !== undefined || !covered) return card;
-  const part = standWidget(sheet, sight.foot, was, step, opening && unread);
+  const part = standWidget(sheet, foot, was, beside, opening && unread);
   // The statement gave way: the next answer brings it back if it has the room.
   if (part !== undefined) brought.set(sight.viewport, { at: part.to.top, by: part.to.top });
   return part;
+}
+
+/**
+ * How far back the card may be drawn, of the learner's zoom, for a plaque beside it to have its room
+ * still: drawn back, the card comes nearer the sheet's start. None where the plaque has no such room
+ * at the learner's zoom either.
+ */
+function leastBeside(sheet: Sheet, was: Aside | undefined): number | undefined {
+  const viewport = sheet.shadowRoot?.querySelector(".viewport");
+  const column = columnOf(sheet);
+  const own = sheet.zoom;
+  if (!viewport || column === undefined || own === undefined) return undefined;
+  const learner = was?.from.zoom ?? own;
+  const from = viewport.getBoundingClientRect().left;
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const need = startOf(sheet) + LEAST * rem + GAP - from;
+  const left = ((column.left - from + viewport.scrollLeft) * learner) / own;
+  if (left - (was?.from.left ?? viewport.scrollLeft) < need - 0.5) return undefined;
+  // The zoom is kept to the thousandth: a hair more, so that it is not cut under what the plaque needs.
+  return Math.min(1, need / left + 0.002);
 }
 
 /** Where each sheet's tools ended across, client px, while they were in sight. */

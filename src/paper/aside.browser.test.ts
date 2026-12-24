@@ -89,7 +89,21 @@ const room = (host: Host, was?: Aside): Aside => {
   if (aside === undefined) throw new Error("no room made");
   return aside;
 };
-const frames = () => new Promise((done) => setTimeout(done, 350));
+/** Till the sheet is at rest: it stands the same through a pause and a few frames after it. */
+const frames = async () => {
+  const stands = () =>
+    [...document.querySelectorAll<Host>("main > div")]
+      .map(({ zoom, shadowRoot }) => {
+        const viewport = shadowRoot?.querySelector(".viewport");
+        return [zoom, viewport?.scrollLeft, viewport?.scrollTop].join();
+      })
+      .join();
+  for (let was: string | undefined; was !== stands(); ) {
+    was = stands();
+    await new Promise((done) => setTimeout(done, 120));
+    for (let i = 0; i < 6; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  }
+};
 
 /** The screen's hold of the sheet, its tutor's window `open` or not. */
 const held = (host: Host, open = true) => {
@@ -616,10 +630,10 @@ describe("the sheet over a lesson's plaque", () => {
     const seen = standWhole(host, 560, undefined, { tapped: false }) as Aside;
     expect(host.zoom).toBe(0.68);
     expect(standWhole(host, 660, seen, { tapped: false })?.to.zoom).toBe(0.68);
-    const more = standWhole(host, 660, seen, { tapped: false, opening: true }) as Aside;
+    const more = standWhole(host, 660, seen, { tapped: false, anew: true }) as Aside;
     expect(host.zoom).toBeCloseTo(576 / 700, 2);
     expect(at().bottom).toBeLessThanOrEqual(649);
-    const own = standWhole(host, 840, more, { tapped: false, opening: true }) as Aside;
+    const own = standWhole(host, 840, more, { tapped: false, anew: true }) as Aside;
     expect([host.zoom, viewport.scrollLeft]).toEqual([1, 0]);
     expect(own.from).toEqual(seen.from);
   });

@@ -18,8 +18,19 @@ import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
 
+/** How long the canvas gives a widget's page to say that it is ready, ms, before it takes it down. */
+const READY_WITHIN = 10_000;
+
 beforeEach(async () => {
   await page.viewport(1194, 834);
+  // No page stands behind the widgets of these tests, and none ever says so: on a loaded machine a
+  // test that is right would outlast that time, and its widget would go from under it.
+  const clock = window.setTimeout.bind(window) as (act: () => void, ms?: number) => number;
+  const kept = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((act: () => void, ms?: number) =>
+      ms === READY_WITHIN ? 0 : clock(act, ms)) as typeof setTimeout);
+  return () => kept.mockRestore();
 });
 
 async function renderWalk(setup: WalkSetup = {}) {
@@ -61,9 +72,57 @@ async function tallPanel(at: "side" | "middle" = "side", share = at === "side" ?
   return tall;
 }
 
-/** A few frames, in which the sheet's scroll is settled. */
+/**
+ * The panel of the step just laid as tall as ends it right over the plaque, on the screen: the element
+ * scales it from the width it first had, smaller than its paper's where the frames came late, and may
+ * lay the paper anew under it.
+ */
+async function panelToPlaque(plaque: HTMLElement) {
+  await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+  await waitFor(() => expect(plaque.dataset.at).toBe("middle"));
+  const tall = document.createElement("style");
+  canvas()?.shadowRoot?.append(tall);
+  const off = () => {
+    const panel = part(".widget-panel").getBoundingClientRect();
+    const paper = part(".tracing-cover").getBoundingClientRect();
+    // Not scrolled: the card as tall as the room under the bar.
+    const down = part(".viewport").scrollTop;
+    const share = (plaque.offsetTop - 12 - paper.bottom - down) / panel.width;
+    tall.textContent = `.widget-panel { block-size: auto !important; aspect-ratio: 1 / ${share} }`;
+    return paper.height > 0 && panel.width > 0
+      ? Math.abs(
+          part(".widget-panel").getBoundingClientRect().bottom + down - (plaque.offsetTop - 12),
+        )
+      : Number.POSITIVE_INFINITY;
+  };
+  await waitFor(() => expect(off()).toBeLessThanOrEqual(1));
+  await frames();
+  await waitFor(() => expect(off()).toBeLessThanOrEqual(1));
+}
+
+/** How the sheet stands: its scroll, its zoom, its parts and the plaque. */
+const stands = () =>
+  JSON.stringify([
+    canvas()?.zoom,
+    ...[".viewport", ".tracing-cover", ".widget-panel"].map((name) => {
+      const found = part(name);
+      if (!found) return undefined;
+      const { top, width, height } = found.getBoundingClientRect();
+      return [found.scrollTop, top, width, height];
+    }),
+    document.querySelector<HTMLElement>("[data-at]")?.offsetTop,
+  ]);
+
+/**
+ * Frames till the sheet stands still through a few of them, and for longer than app lets the card of a
+ * step that opens stand before it lays it: its scroll is settled.
+ */
 async function frames() {
-  for (let i = 0; i < 6; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  for (let was: string | undefined; was !== stands(); ) {
+    was = stands();
+    await new Promise((done) => setTimeout(done, 150));
+    for (let i = 0; i < 6; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  }
 }
 
 const canvas = () => document.querySelector("novatrail-canvas") as CanvasElement | null;
@@ -1334,7 +1393,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
-    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(1));
+    await tallPanel();
+    expect(underBar()).toBeLessThanOrEqual(1);
     // Its marks are on the words: its verdict leaves them in sight.
     const marks = await judged({ verdict: "right" });
     await waitFor(async () =>
@@ -1391,7 +1451,9 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     told(["th1"]);
     expect(await panel().findByText("Correct")).toBeVisible();
     await frames();
-    expect(viewport.scrollTop).toBe(10);
+    // The card, shorter now, has the learner's zoom again, and lies where they left it, to a pixel.
+    expect(canvas()?.zoom).toBe(1);
+    expect(Math.abs(viewport.scrollTop - 10)).toBeLessThanOrEqual(1);
   });
 
   it("brings the panel into sight at a fork's choice that plays its scene, and at no other", async () => {
@@ -1449,7 +1511,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
-    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(1));
+    await tallPanel("middle");
+    expect(underBar()).toBeLessThanOrEqual(1);
     // A verdict grows the plaque over the panel's foot: the sheet scrolls until it is clear.
     const marks = await judged({ verdict: "not_yet", text: "Mark that word too.", trap: false });
     await waitFor(async () =>
@@ -1493,11 +1556,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
     const plaque = screen.getByRole("complementary", { name: "Tutor" });
     // The panel ends right over the plaque of the step, before its verdict.
-    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
-    await frames();
-    const share =
-      (plaque.offsetTop - 12 - foot(".tracing-cover")) / part(".widget-panel").offsetWidth;
-    await tallPanel("middle", share);
+    await panelToPlaque(plaque);
     const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
     const wholly = () => {
       expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar) + 11);
@@ -1520,12 +1579,50 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await userEvent.click(await primary("Check"));
     expect(await panel().findByText("Correct")).toBeVisible();
     await waitFor(wholly);
-    // The next step lays its paper by the learner's own zoom.
+    await frames();
+    const last = element.zoom;
+    // The next step's card has the learner's own zoom, and takes it once: the one before stands as it
+    // stood till then.
+    const zooms: (number | undefined)[] = [];
+    let watching = true;
+    const watch = () => {
+      if (zooms.at(-1) !== element.zoom) zooms.push(element.zoom);
+      if (watching) setTimeout(watch);
+    };
+    watch();
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    expect(element.zoom).toBe(1);
+    // A tap too many on the button, before the card is laid: it is laid all the same.
+    dispatchEvent(new PointerEvent("pointerdown"));
+    await waitFor(() => expect(element.zoom).toBe(1));
+    await frames();
+    watching = false;
+    expect(zooms).toEqual([last, 1]);
     await waitFor(() => expect(underBar()).toBeLessThanOrEqual(40));
     expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar));
+  });
+
+  it("gives the stage after a card drawn back a sheet of its own, its paper laid as on any new one", async () => {
+    await page.viewport(390, 844);
+    const laid = async (drawn: boolean) => {
+      await renderWalk({ files: CARDS, lesson: STATE });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      const riddle = canvas();
+      if (drawn) await tallPanel("middle");
+      expect((riddle?.zoom ?? 1) < 1).toBe(drawn);
+      told(["c"]);
+      await userEvent.click(await primary("Next"));
+      expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      await waitFor(() => expect(foot(".widget-panel")).toBeGreaterThan(0));
+      await frames();
+      expect(canvas() === riddle).toBe(!drawn);
+      const { left, width } = part(".tracing-cover").getBoundingClientRect();
+      const stood = [canvas()?.zoom, Math.round(left), Math.round(width)];
+      cleanup();
+      return stood;
+    };
+    expect(await laid(true)).toEqual(await laid(false));
   });
 
   it("on a phone, gives the bar of tools back to the learner who zooms a step drawn back", async () => {
@@ -1535,12 +1632,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     told(["c"]);
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
-    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
-    await frames();
-    const plaque = screen.getByRole("complementary", { name: "Tutor" });
-    const share =
-      (plaque.offsetTop - 12 - foot(".tracing-cover")) / part(".widget-panel").offsetWidth;
-    await tallPanel("middle", share);
+    await panelToPlaque(screen.getByRole("complementary", { name: "Tutor" }));
     // So wide that it reaches under the card.
     part(".tools").style.paddingRight = "60px";
     told(["A"]);

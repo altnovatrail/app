@@ -225,7 +225,10 @@ export async function stepPicture(
       context.fillText(line, PAD + PEN + 12, laid.instructionTop + (i + 0.5) * INSTRUCTION_LINE);
     }
   }
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  if (blob === null) throw new Error("the step was not drawn");
-  return { statement: blob, words: laid.words };
+  // At once: Chromium puts `toBlob` off to the page's idle time, for up to seven seconds where there
+  // is none, and the sheet would stand empty with no widget on it till then.
+  const [, data = ""] = canvas.toDataURL("image/png").split(",");
+  if (data === "") throw new Error("the step was not drawn");
+  const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+  return { statement: new Blob([bytes], { type: "image/png" }), words: laid.words };
 }

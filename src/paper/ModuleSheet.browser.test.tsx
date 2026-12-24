@@ -656,15 +656,35 @@ async function paperLaid(): Promise<void> {
   let was: string | undefined;
   await expect
     .poll(
-      () => {
+      async () => {
+        // The element hears of the window's new size with a frame, and lays the paper anew by it.
+        for (let n = 0; n < 2; n += 1) await new Promise((done) => requestAnimationFrame(done));
         const now = JSON.stringify(sheet().tracing);
-        const still = now === was;
+        // A picture not read yet leaves the paper at the place it is given before it is laid.
+        const still = now === was && laidOut().box(".tracing-cover").height > 0;
         was = now;
         return still;
       },
       { interval: 250 },
     )
     .toBe(true);
+}
+
+/**
+ * Turns the window with the sheet laid on it, the page hearing of its new size before the canvas
+ * does, as in a window of any browser. The tests' frame is sized by a style of the runner's page, and
+ * in Firefox its canvas would hear first, its own `resize` coming a frame late: it is told here, as
+ * soon as the frame has its size.
+ */
+async function turn(width: number, height: number): Promise<void> {
+  const sized = new MutationObserver(() => {
+    // The runner's page laid, and the frame in it.
+    window.frameElement?.getBoundingClientRect();
+    if (innerWidth === width) window.dispatchEvent(new Event("resize"));
+  });
+  sized.observe(window.parent.document.body, { attributeFilter: ["style"] });
+  await page.viewport(width, height);
+  sized.disconnect();
 }
 
 /** A tap on an option of the tracing paper, as the element tells one. */
@@ -2208,8 +2228,8 @@ it("draws the sheet back and moves it out from under the tutor's panel beside it
   await renderSheet({ task: COUNT });
   await paperLaid();
   const { box, at } = laidOut();
+  await expect.poll(() => Math.round(box(".tracing-cover").width)).toBe(800);
   expect(at()).toEqual([1, 0, 0]);
-  expect(Math.round(box(".tracing-cover").width)).toBe(800);
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
   // Between the bar of tools and the panel, 12 from either: a card of 800 in a room of 686.
   await expect.poll(() => Math.round(box(".tracing-cover").right)).toBe(766);
@@ -2296,16 +2316,20 @@ for (const [width, height, words] of [
     await paperLaid();
     const { box, at } = laidOut();
     sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+    // The sheet stands still once it has brought the options opened over the room of the cards.
     await waitFor(() => expect(box(".tracing-choices .options").height).toBeGreaterThan(0));
-    await new Promise((done) => setTimeout(done, 100));
+    await waitFor(() =>
+      expect(box(".tracing-choices .options").bottom).toBeLessThanOrEqual(paperFloor() + 0.5),
+    );
     const stood = box(".tracing-choices .options").bottom;
     const [, , from = 0] = at();
     tap(0);
     await screen.findByText("Answer removed");
     await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+    // The band grows after the card has come: nothing is hidden till then.
+    await waitFor(() => expect(at()[2]).toBeGreaterThan(from));
     await waitFor(() => expect(hidden(".nt-task-foot > .nt-card-verdict")).toBeLessThanOrEqual(1));
     // By no more than the band has grown.
-    expect(at()[2]).toBeGreaterThan(from);
     expect(box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(stood - 2);
     // A scroll of the learner's stays theirs, the card still there.
     const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
@@ -2324,11 +2348,11 @@ it("opens a task whole over the row where the button of its options would lie un
   const over = () =>
     (document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0) -
     box(".tracing-choices .reveal").bottom;
+  await expect.poll(() => at()[0]).toBeLessThan(1);
   await expect.poll(over).toBeGreaterThanOrEqual(0);
-  expect(at()[0]).toBeLessThan(1);
   expect(at()[0]).toBeGreaterThanOrEqual(0.85);
   const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
-  expect(box(".tracing-cover").top).toBeGreaterThanOrEqual(bar);
+  await expect.poll(() => box(".tracing-cover").top).toBeGreaterThanOrEqual(bar);
   cleanup();
   expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
 });
@@ -2345,7 +2369,7 @@ for (const [width, height] of [
     });
     await paperLaid();
     await expect.poll(() => sheet().zoom).toBeLessThan(1);
-    await page.viewport(width, height);
+    await turn(width, height);
     await expect.poll(() => sheet().zoom).toBe(1);
     await new Promise((done) => setTimeout(done, 300));
     expect(sheet().zoom).toBe(1);
@@ -2360,17 +2384,20 @@ it("opens the options of a task drawn back so no smaller than a finger's target,
   await userEvent.click(reveal);
   const { box } = laidOut();
   await expect.poll(() => box(".tracing-choices .options").height).toBeGreaterThan(0);
-  await new Promise((done) => setTimeout(done, 300));
+  await expect.poll(() => sheet().zoom).toBe(1);
+  // Once the element has drawn its parts by that zoom, and brought them into its room.
+  await waitFor(() => {
+    const options = [
+      ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
+    ].map((option) => option.getBoundingClientRect());
+    expect(options).toHaveLength(3);
+    const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
+    for (const { width, height, bottom } of options) {
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
+      expect(bottom).toBeLessThanOrEqual(foot);
+    }
+  });
   expect(sheet().zoom).toBe(1);
-  const options = [
-    ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
-  ].map((option) => option.getBoundingClientRect());
-  expect(options).toHaveLength(3);
-  const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
-  for (const { width, height, bottom } of options) {
-    expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
-    expect(bottom).toBeLessThanOrEqual(foot);
-  }
 });
 
 it("leaves the sheet as it stands where the card hides no option", async () => {
@@ -2395,13 +2422,14 @@ it("keeps the options left clear of the open panel from below too", async () => 
   await expect
     .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
     .toBeGreaterThanOrEqual(11);
+  const band = laidOut().box(".tracing-choices").height;
   tap(0);
   await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+  // By the line of the last answer.
+  await expect.poll(() => laidOut().box(".tracing-choices").height).toBeGreaterThan(band + 1);
   await expect
     .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
     .toBeGreaterThanOrEqual(11);
-  await new Promise((done) => setTimeout(done, 400));
-  expect(844 * 0.49 - laidOut().box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(11);
 });
 
 it("goes on in the same panel as the window is turned, its question half written kept", async () => {
@@ -2410,9 +2438,10 @@ it("goes on in the same panel as the window is turned, its question half written
   await paperLaid();
   await userEvent.click(row().getByRole("button", { name: "Ask" }));
   await waitFor(() => expect(place()).toBe("beside"));
+  await expect.poll(() => sheet().zoom).toBe(0.857);
   const aside = screen.getByRole("complementary", { name: "Tutor" });
   await userEvent.type(panel().getByRole("textbox"), "Where do I");
-  await page.viewport(834, 1194);
+  await turn(834, 1194);
   await waitFor(() => expect(place()).toBe("below"));
   expect(screen.getByRole("complementary", { name: "Tutor" })).toBe(aside);
   expect(panel().getByRole("textbox")).toHaveValue("Where do I");
@@ -2420,7 +2449,7 @@ it("goes on in the same panel as the window is turned, its question half written
   const { box, at } = laidOut();
   await expect.poll(at).toEqual([1, 0, 0]);
   await expect.poll(() => box(".tracing-cover").right).toBeLessThanOrEqual(834);
-  await page.viewport(1194, 834);
+  await turn(1194, 834);
   await waitFor(() => expect(place()).toBe("beside"));
   await expect.poll(() => Math.round(box(".tracing-cover").right)).toBeLessThanOrEqual(766);
   expect(panel().getByRole("textbox")).toHaveValue("Where do I");

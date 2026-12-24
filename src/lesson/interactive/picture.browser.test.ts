@@ -1,7 +1,7 @@
 // A step's picture laid out: its statement in tokens, a place's piece whole; lines no wider than
 // the room; the boxes of its words where they are drawn; and one height for every step of a stage.
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { SIGNS } from "../../test/lesson.ts";
 import { flowed, lay, type Measure, stepPicture, tokensOf } from "./picture.ts";
 
@@ -82,5 +82,16 @@ describe("a step's picture", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(900);
       expect(box.y + box.height).toBeLessThanOrEqual(image.height);
     }
+  });
+
+  it("draws a step at once, on a page with no idle time to encode it in", async () => {
+    const [notice] = key;
+    if (notice === undefined) throw new Error("no steps of Key");
+    // As in Chromium where the page has no idle time: it comes seconds later.
+    const late = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(() => {});
+    onTestFinished(() => late.mockRestore());
+    const chip = { text: "Key", colours: ["#E5F0FF", "#0058B8"] as const };
+    const { statement } = await stepPicture(notice, key, chip, 900);
+    expect((await createImageBitmap(statement)).width).toBe(900);
   });
 });

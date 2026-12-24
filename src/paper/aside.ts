@@ -49,7 +49,7 @@ const LEAST_ZOOM = 0.5;
 const GOING = 260;
 
 /** The sheet, with the page's zoom where its canvas has it. */
-type Sheet = HTMLElement &
+export type Sheet = HTMLElement &
   Partial<Pick<CanvasElement, "tracing" | "optionTries">> & { zoom?: number };
 
 /** How the sheet stands: its zoom, and how far it is scrolled. */
@@ -243,20 +243,25 @@ export const barOf = (sheet: Element) =>
 export interface Drawing {
   /** Its taps are the widget's, not the plaque's: drawn back less, for a finger. */
   readonly tapped: boolean;
-  /** The step opens: nothing is under a finger yet, so the card may grow again to the learner's zoom. */
-  readonly opening?: boolean;
+  /**
+   * The step opens, or an act is answered: the card is laid from the learner's zoom, not from where a
+   * round before left it, so it may grow again; else it goes no larger, as a finger may be on it.
+   */
+  readonly anew?: boolean;
+  /** No further back than this, of the learner's zoom, whatever its letters allow. */
+  readonly least?: number;
 }
 
 /** How far a step's card is drawn back at most, of the `learner`'s zoom. */
-function leastOfStep(sheet: Sheet, learner: number, { tapped }: Drawing): number {
+function leastOfStep(sheet: Sheet, learner: number, { tapped, least: kept = 0 }: Drawing): number {
   const letters = Number.parseFloat(getComputedStyle(sheet).getPropertyValue(PAPER_LETTERS));
   const paper = boxOf(sheet, PAPER);
   if (!(letters > 0) || paper === undefined || sheet.zoom === undefined) {
-    return tapped ? LEAST : LEAST_SEEN;
+    return Math.max(kept, tapped ? LEAST : LEAST_SEEN);
   }
   const size = (((paper.right - paper.left) * letters) / 400) * (learner / sheet.zoom);
   const [least, read] = tapped ? [LEAST_TAPPED, READ_LETTERS] : [LEAST_SEEN, SEEN_LETTERS];
-  return Math.min(LEAST, Math.max(least, read / size));
+  return Math.max(kept, Math.min(LEAST, Math.max(least, read / size)));
 }
 
 /**
@@ -299,7 +304,7 @@ function standOver(
         ) / own;
   // A hundredth more is no reason to move it.
   const most =
-    step?.opening === true && own !== undefined && (learner ?? own) > own * 1.01
+    step?.anew === true && own !== undefined && (learner ?? own) > own * 1.01
       ? (learner ?? own) / own
       : 1;
   let by = 1;
@@ -330,10 +335,11 @@ function standOver(
   const under = Math.max(0, fromTop(shown.bottom) * by - top - (floor - port.top));
   const over = fromTop(shown.top) * by - top - (ceiling - port.top);
   const middle = (card.left + card.right) / 2 - port.left;
+  const to = top + Math.min(under, over);
   viewport.scrollTo({
     left: (middle + scrollLeft) * by - middle,
-    // Whole: a browser that keeps whole pixels cuts the rest.
-    top: Math.ceil(top + Math.min(under, over)),
+    // Whole: a browser that keeps whole pixels cuts the rest. A pixel alone is no reason to move it.
+    top: by === 1 && Math.abs(to - scrollTop) <= 1 ? scrollTop : Math.ceil(to),
     behavior: "instant",
   });
   return whole;
@@ -431,11 +437,11 @@ export function standWhole(
 }
 
 /**
- * Where the card is too tall for `standWhole`: draws the sheet back till the module's widget stands
- * whole over the `foot`, or as far as the step allows, and ends it a gap above the foot — what the
- * tutor speaks of is there, as often the button at its top as the row at its foot —, or, its
- * statement not read yet, `first`, begins the card under the bar at the top. None where it needs no
- * drawing back, or the learner has zoomed since: the sheet stays as it stood.
+ * Where the card is too tall for `standWhole`: draws the sheet back as far as the step allows, so that
+ * as little of the statement as may be gives way, and ends the module's widget a gap above the `foot` —
+ * what the tutor speaks of is there, as often the button at its top as the row at its foot —, or, its
+ * statement not read yet, `first`, begins the card under the bar at the top. None where it is drawn
+ * back so already, or the learner has zoomed since: the sheet stays as it stood.
  */
 export function standWidget(
   sheet: Sheet,
@@ -456,23 +462,23 @@ export function standWidget(
   const learner = from.zoom ?? own;
   const least = Math.max(LEAST_ZOOM, learner * leastOfStep(sheet, learner, step)) / own;
   const ceiling = barOf(sheet) + GAP;
-  const part = first ? card : widget;
-  const fits = (floor - ceiling) / (part.bottom - part.top);
-  const most = step.opening === true ? learner / own : 1;
-  // As it opens, with as much of what the step says over its panel as there is room for.
-  const to = step.opening === true && !first ? least : Math.max(fits, least);
-  const by = to >= most ? most : Math.floor(to * 1000) / 1000;
-  if (Math.abs(by - 1) < 0.01) return undefined;
+  const most = step.anew === true ? learner / own : 1;
+  const to = least >= most ? most : Math.floor(least * 1000) / 1000;
+  const by = Math.abs(to - 1) < 0.01 ? 1 : to;
+  if (by === 1 && step.least !== undefined) return undefined;
   const port = viewport.getBoundingClientRect();
   const middle = (widget.left + widget.right) / 2 - port.left;
   const { scrollLeft, scrollTop } = viewport;
-  holdPaper(sheet);
-  sheet.zoom = own * by;
+  if (by !== 1) {
+    holdPaper(sheet);
+    sheet.zoom = own * by;
+  }
+  const top = first
+    ? Math.floor((card.top - port.top + scrollTop) * by - (ceiling - port.top))
+    : Math.ceil((widget.bottom - port.top + scrollTop) * by - (floor - port.top));
   viewport.scrollTo({
     left: by === learner / own ? from.left : (middle + scrollLeft) * by - middle,
-    top: first
-      ? Math.floor((card.top - port.top + scrollTop) * by - (ceiling - port.top))
-      : Math.ceil((widget.bottom - port.top + scrollTop) * by - (floor - port.top)),
+    top: by === 1 && Math.abs(top - scrollTop) <= 1 ? scrollTop : top,
     behavior: "instant",
   });
   return { from, to: standOf(sheet, viewport) };
