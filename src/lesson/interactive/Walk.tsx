@@ -121,7 +121,7 @@ interface StepState {
   /** A fork's options picked, and the words of the last. */
   readonly picked: readonly number[];
   readonly said?: string;
-  /** The last option picked whose move the widget lays. */
+  /** The option picked last, where it has a move: the widget lays it, else the step's own view. */
   readonly option?: number;
   /** A guess with no score: what the widget's state says is chosen. */
   readonly pick?: string;
@@ -700,6 +700,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       if (chosen?.move !== undefined && !state.right) answer();
       change(at, (was) => {
         if (was.right) return was;
+        // The scene and the words are the last pick's alone: what an earlier option left of either
+        // would contradict the other.
+        const { option: _, said: __, ...rest } = was;
         const picked = forkPick(fork, was.picked, option);
         // The pick that ends a fork of all says the step's praise, as the right ones may be picked
         // in any order and an option's words can say only what it is, not that it was the last.
@@ -707,7 +710,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
         // A trap's pick lights the chip alone: the fork still counts it for nothing.
         return {
-          ...was,
+          ...rest,
           picked: picked.picked,
           right: picked.done,
           trap: chosen?.trap === true,

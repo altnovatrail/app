@@ -448,6 +448,60 @@ describe("a lesson that goes by stages", () => {
     expect(putIn).toHaveAttribute("aria-disabled", "false");
   });
 
+  // Each pick with the option whose move the widget then lays, none where it lays the step's own view.
+  it.each([
+    ["a wrong move, then the right words", PLAYED, [["Play it", 1], ["End it"]]],
+    [
+      "a wrong move, wrong words, the move again",
+      PLAYED,
+      [["Play it", 1], ["Say it"], ["Play it", 1]],
+    ],
+    [
+      "wrong words, a wrong move, the right words",
+      PLAYED,
+      [["Say it"], ["Play it", 1], ["End it"]],
+    ],
+    ["of all, a right move, then the right words", PLAYED_ALL, [["Play it", 0], ["End it"]]],
+    [
+      "of all, right words, wrong words, the right move",
+      PLAYED_ALL,
+      [["End it"], ["Say it"], ["Play it", 0]],
+    ],
+  ] as const)("lays the scene of the option picked last alone: %s", async (_, lesson, picks) => {
+    await renderWalk({ files: CARDS, lesson });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    for (const [name, option] of picks) {
+      await userEvent.click(await primary(name));
+      const view = option === undefined ? { step: 0 } : { step: 0, option };
+      await waitFor(() => expect(canvas()?.widgetView).toEqual(view));
+    }
+  });
+
+  it("leaves no words of an option picked before under one that has none", async () => {
+    const silent = structuredClone(PLAYED);
+    const first = silent.segments[0]?.interactive?.walkthrough.steps[0] as unknown as {
+      fork: { options: { feedback?: string }[] };
+    };
+    delete first.fork.options[2]?.feedback;
+    await renderWalk({ files: CARDS, lesson: silent });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    await userEvent.click(await primary("Play it"));
+    expect(await panel().findByText("Played.")).toBeVisible();
+    await userEvent.click(await primary("End it"));
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    expect(panel().queryByText("Played.")).toBeNull();
+  });
+
+  it("opens a fork's stage afresh on the step's own scene, with no option's move", async () => {
+    await renderWalk({ files: CARDS, lesson: PLAYED });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    await userEvent.click(await primary("Play it"));
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0, option: 1 }));
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    expect(await primary("Play it")).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
     // Fork's step of marks: the wrong mark's trap.
     await renderWalk({ kept: 5, lesson: TRAPS, files: CARDS });
@@ -1091,6 +1145,20 @@ const PLAYED: open.Lesson = structuredClone(SIGNS);
     options: [
       { text: "Say it", feedback: "Said." },
       { text: "Play it", feedback: "Played.", move: { choose: "A" } },
+      { text: "End it", feedback: "Ended.", right: true },
+    ],
+  };
+}
+
+/** The lesson on signs, its first step a fork of two right options and a wrong one, all to be picked. */
+const PLAYED_ALL: open.Lesson = structuredClone(SIGNS);
+{
+  const first = PLAYED_ALL.segments[0]?.interactive?.walkthrough.steps[0] as { fork?: unknown };
+  first.fork = {
+    pick: "all",
+    options: [
+      { text: "Play it", feedback: "Played.", move: { choose: "A" }, right: true },
+      { text: "Say it", feedback: "Said." },
       { text: "End it", feedback: "Ended.", right: true },
     ],
   };
