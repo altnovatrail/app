@@ -72,7 +72,11 @@ export function newWriting(occasion: LetterOccasion): Writing {
 
 /** What a writing came to: api's answer, or the call's failure. */
 export type Written =
-  | { readonly answer: WritePortraitLetterResponse }
+  | {
+      readonly answer: WritePortraitLetterResponse;
+      /** The fields of AI it was sent with. */
+      readonly sent?: ReturnType<KeyHolder["aiFields"]>;
+    }
   | { readonly failure: Failure };
 
 /** Runs `ask` while no other tab of the device writes this profile's letter, where the browser can tell. */
@@ -104,8 +108,8 @@ export async function writeLetter(
         ...sent,
       }),
     );
-    holder.noteOutcome(profileId, outcomeOf(answer.outcome), sent);
-    return { answer };
+    holder.noteOutcome(profileId, outcomeOf(answer.outcome, sent), sent);
+    return { answer, sent };
   } catch (reason) {
     return { failure: parseFailure(reason) };
   }
@@ -182,7 +186,7 @@ export function afterWriting(was: LetterState, writing: Writing, written: Writte
   const { answer } = written;
   const letter = answer.letter ?? state.letter;
   const kept = { ...state, ...(letter === undefined ? {} : { letter }) };
-  const outcome = outcomeOf(answer.outcome);
+  const outcome = outcomeOf(answer.outcome, written.sent);
   // A letter written, or the month's there already: the profile's last, with no task after it.
   if (outcome === undefined) {
     if (answer.letter === undefined) {
@@ -212,7 +216,9 @@ export function afterWriting(was: LetterState, writing: Writing, written: Writte
       outcome,
       // The repeat of a key api answered would give the same outcome: a new writing. An own key that
       // gave none is not tried again: the adult acts beside the key, or waits for its time.
-      ...(keyClosed(outcome) ? {} : { retry: newWriting(writing.occasion) }),
+      ...(keyClosed(outcome) && outcome.platform !== true
+        ? {}
+        : { retry: newWriting(writing.occasion) }),
     },
   };
 }

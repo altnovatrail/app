@@ -1,6 +1,6 @@
 // Where the tutor's open window stands over a sheet of its own parts, by the room for the card, and
-// how the sheet makes room for it: moved sideways, drawn back in scale, or scrolled up over a window
-// from below; and the way back, but for what the learner has changed since.
+// how the sheet makes room for it: moved sideways, drawn back in scale, or set whole over a window
+// from below, or by its beginning; and the way back, but for what the learner has changed since.
 
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { cleanup, renderHook } from "@testing-library/react";
@@ -329,14 +329,150 @@ describe("the sheet beside the tutor's window", () => {
 });
 
 describe("the sheet over a window from below", () => {
-  it("raises the options clear of the window, and gives the scroll back", async () => {
+  it("raises the whole card clear of the window, and gives the scroll back", async () => {
     await page.viewport(834, 1194);
-    const { host, viewport, at } = sheetWith({ left: 84, width: 734, height: 570, options: 126 });
+    const { host, viewport, at } = sheetWith({ left: 84, width: 734, height: 366, options: 126 });
     const aside = room(host);
     // The window begins at 49 % of the height.
     await expect.poll(() => Math.abs(at(".options").bottom - (1194 * 0.49 - 12))).toBeLessThan(1);
+    expect(host.zoom).toBe(1);
+    expect(at().top).toBeGreaterThanOrEqual(72);
     giveBack(host, aside);
     await settled(viewport, 0);
+  });
+
+  it("draws a wide card back as little as fits it whole between the bar and the window, and gives the scale back", async () => {
+    await page.viewport(1180, 820);
+    const { host, viewport, at } = sheetWith({ left: 364, width: 800, height: 230, options: 138 });
+    host.style.setProperty(PAPER_LETTERS, "14.67");
+    const aside = room(host);
+    // 72 to 389.8, for 368 of the card.
+    await expect.poll(() => host.zoom).toBe(0.863);
+    await frames();
+    expect(Math.abs(at().top - 72)).toBeLessThanOrEqual(1);
+    expect(at(".options").bottom).toBeLessThanOrEqual(820 * 0.49 - 12);
+    giveBack(host, aside);
+    await settled(viewport, 0);
+    await expect.poll(() => host.zoom).toBe(1);
+  });
+
+  it("draws large letters back to a phone's, and no further: a card too tall keeps its scale and its beginning", async () => {
+    await page.viewport(1180, 820);
+    // Letters of 29 px go back to 16, 0.545 of it: 317.8 of 583 fits, of 620 does not.
+    for (const [height, zoom] of [
+      [582, 0.546],
+      [620, 1],
+    ] as const) {
+      const { host, at } = sheetWith({ left: 364, width: 800, height });
+      host.style.setProperty(PAPER_LETTERS, "14.67");
+      room(host);
+      await expect.poll(() => host.zoom).toBe(zoom);
+      await frames();
+      // At 0.546 the whole of the sheet above the card is too little to stand it lower.
+      expect(Math.round(at().top)).toBe(zoom === 1 ? 72 : 55);
+      cleanup();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("draws options back no smaller than a finger's target", async () => {
+    await page.viewport(1180, 820);
+    // Of 72 px they go back to 44, 0.611 of it: 317.8 of 515 fits, of 530 does not.
+    for (const [height, zoom] of [
+      [415, 0.617],
+      [430, 1],
+    ] as const) {
+      const { host, at } = sheetWith({ left: 364, width: 800, height, options: 100 });
+      host.style.setProperty(PAPER_LETTERS, "14.67");
+      const option = document.createElement("button");
+      option.style.cssText = "box-sizing: border-box; width: 9%; height: 72%";
+      host.shadowRoot?.querySelector(".options")?.append(option);
+      room(host);
+      await expect.poll(() => host.zoom).toBe(zoom);
+      await frames();
+      expect(at(".options button").bottom - at(".options button").top).toBeGreaterThanOrEqual(44);
+      cleanup();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("asks the canvas for no zoom it does not take", async () => {
+    await page.viewport(1180, 820);
+    // A paper the learner made larger, its letters of 59 px: 317.8 of 640 is under a half.
+    const { host, at } = sheetWith({ left: 364, width: 800, height: 640 });
+    host.style.setProperty(PAPER_LETTERS, "29.34");
+    room(host);
+    await frames();
+    expect(host.zoom).toBe(1);
+    expect(Math.round(at().top)).toBe(72);
+    cleanup();
+    document.body.replaceChildren();
+    // The learner's own zoom is the least: 317.8 of 350 stays as it is.
+    const least = sheetWith({ left: 728, width: 1600, height: 700 });
+    least.host.zoom = 0.5;
+    room(least.host);
+    await frames();
+    expect(least.host.zoom).toBe(0.5);
+  });
+
+  it("gives the learner's scale back to a card its options make too tall", async () => {
+    await page.viewport(1180, 820);
+    const { host, viewport, at } = sheetWith({ left: 364, width: 800, height: 560 });
+    host.style.setProperty(PAPER_LETTERS, "14.67");
+    const first = room(host);
+    await expect.poll(() => host.zoom).toBe(0.567);
+    await frames();
+    sized(host, ".tracing-choices", 800 * 0.567, 138 * 0.567);
+    sized(host, ".options", 800 * 0.567, 138 * 0.567);
+    const then = makeRoom(host, "below", first, true) as Aside;
+    expect(then.to.zoom).toBe(1);
+    await expect.poll(() => host.zoom).toBe(1);
+    await frames();
+    // The element of this test lays its options anew by the zoom: they had no height before.
+    expect(Math.abs(at().bottom + 138 - (820 * 0.49 - 12))).toBeLessThan(1.5);
+    giveBack(host, then, true);
+    expect([host.zoom, viewport.scrollTop]).toEqual([1, 0]);
+  });
+
+  it("calls back a card scrolled half away, and leaves one scrolled out of sight", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport, at } = sheetWith({ left: 87, width: 287, height: 600, options: 100 });
+    viewport.scrollTop = 400;
+    giveBack(host, room(host), true);
+    expect(viewport.scrollTop).toBe(400);
+    room(host);
+    await expect.poll(() => Math.round(at().top)).toBe(72);
+    viewport.scrollTo({ top: 1500, behavior: "instant" });
+    room(host);
+    await frames();
+    expect(viewport.scrollTop).toBe(1500);
+  });
+
+  it("raises the options a learner opens over the window, and not those that come with the paper", async () => {
+    await page.viewport(390, 844);
+    const { host, at } = sheetWith({ left: 87, width: 287, height: 600 });
+    const reveal = document.createElement("div");
+    reveal.className = "reveal";
+    reveal.style.cssText = "width: 40px; height: 40px";
+    host.shadowRoot?.querySelector(".tracing-choices")?.append(reveal);
+    held(host);
+    await expect.poll(() => Math.round(at().top)).toBe(72);
+    await frames();
+    reveal.style.display = "none";
+    sized(host, ".options", 287, 100);
+    sized(host, ".tracing-choices", 287, 100);
+    await expect.poll(() => Math.abs(at(".options").bottom - (844 * 0.49 - 12))).toBeLessThan(1);
+    cleanup();
+    document.body.replaceChildren();
+    const came = sheetWith({ left: 87, width: 287, height: 600 });
+    held(came.host);
+    await expect.poll(() => Math.round(came.at().top)).toBe(72);
+    await frames();
+    sized(came.host, ".options", 287, 100);
+    sized(came.host, ".tracing-choices", 287, 100);
+    await frames();
+    await frames();
+    expect(Math.round(came.at().top)).toBe(72);
   });
 
   it("keeps the card's first words in sight where no options stand open, and raises them as they open", async () => {
@@ -349,7 +485,7 @@ describe("the sheet over a window from below", () => {
     (options.parentElement as HTMLElement).style.height = "70px";
     options.style.height = "70px";
     options.style.width = "277px";
-    const then = room(host, first);
+    const then = makeRoom(host, "below", first, true) as Aside;
     expect(then.from).toEqual(first.from);
     await expect.poll(() => Math.abs(at(".options").bottom - (664 * 0.49 - 12))).toBeLessThan(1);
     giveBack(host, then, true);

@@ -156,6 +156,28 @@ describe("a task of a module on the sheet", () => {
       { picture: calendar },
       { text: "1. Write it." },
     ]);
+    // A picture whose words name the options of the one slot in their order shows them.
+    const showing = (alt: string, slots: number): open.Task => ({
+      ...MONTHS,
+      statement: [{ picture: "calendar.png", alt }],
+      items: Array.from({ length: slots }, () => ({
+        answer_slots: [{ binding: "choice" as const, options: ["A", "B", "C"] }],
+      })),
+    });
+    const shows = async (alt: string, slots = 1) =>
+      (await statementPiecesOf(showing(alt, slots), async () => calendar))[0];
+    expect(await shows("(A) A cat. (B) A dog. (C) A cow.")).toEqual({
+      picture: calendar,
+      options: 3,
+    });
+    for (const [alt, slots] of [
+      ["(A) A cat. (B) A dog.", 1],
+      ["(B) A dog. (A) A cat. (C) A cow.", 1],
+      ["A row of boxes, (A), (B) and (C).", 1],
+      ["(A) A cat. (B) A dog. (C) A cow.", 2],
+    ] as const) {
+      expect(await shows(alt, slots)).toEqual({ picture: calendar });
+    }
     // One item alone goes without a number, and one with no words of its own is no piece.
     const asking = (...texts: (string | undefined)[]): open.Task => ({
       ...MONTHS,

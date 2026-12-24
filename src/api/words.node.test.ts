@@ -62,6 +62,23 @@ describe("outcomeOf", () => {
     });
   });
 
+  it("tells the platform's key refused from the learner's own by what the call was sent with", () => {
+    const refused = create(OutcomeSchema, { cause: Cause.KEY_REFUSED });
+    const own = { ownKey: create(OwnKeySchema, { provider: "p", key: "k" }) };
+    expect(outcomeOf(refused, own)).toEqual({ cause: Cause.KEY_REFUSED });
+    expect(outcomeOf(refused)).toEqual({ cause: Cause.KEY_REFUSED });
+    const platform = outcomeOf(refused, { clockOffsetMinutes: 0 });
+    expect(platform).toEqual({ cause: Cause.KEY_REFUSED, platform: true });
+    expect(
+      outcomeOf(create(OutcomeSchema, { cause: Cause.QUOTA }), { clockOffsetMinutes: 0 }),
+    ).toEqual({ cause: Cause.QUOTA });
+    // A learner with no key of their own hears that AI does not answer now, not of a key.
+    if (platform === undefined) throw new Error("no outcome");
+    expect(closesAI(platform)).toBe(true);
+    expect(outcomeText(platform, WORDS.en)).toBe("The tutor can't answer right now");
+    expect(outcomeText(platform, WORDS.ru)).toBe("Наставник сейчас не может ответить");
+  });
+
   it("tells the quota and the limits, and the key refused, apart from a moment's failure and no admission", () => {
     expect(closesAI({ cause: Cause.QUOTA, nextFamilyDay: DAY })).toBe(true);
     expect(closesAI({ cause: Cause.PLATFORM_LIMIT })).toBe(true);

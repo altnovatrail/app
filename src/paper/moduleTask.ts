@@ -14,12 +14,16 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Words } from "../i18n/words.ts";
 import type { Tapped } from "../solving/attempt.ts";
+import { namesOptions } from "./options.ts";
 import type { LastTry, PaperVerdict } from "./solve.ts";
 
-/** A piece of a statement: a paragraph, or a picture of the module with its width in CSS px. */
+/**
+ * A piece of a statement: a paragraph, or a picture of the module with its width in CSS px, and how
+ * many options of the answer it shows, each under its letter.
+ */
 export type StatementPiece =
   | { readonly text: string }
-  | { readonly picture: Blob; readonly width?: number };
+  | { readonly picture: Blob; readonly width?: number; readonly options?: number };
 
 /**
  * The one answer slot of a task and the options of its answer, which stand behind "Answer options"
@@ -183,6 +187,8 @@ export async function statementPiecesOf(
   task: open.Task,
   media: Media,
 ): Promise<readonly StatementPiece[]> {
+  const slots = task.items.flatMap((item) => item.answer_slots ?? []);
+  const options = (slots.length === 1 ? slots[0]?.options : undefined) ?? [];
   const pieces = await Promise.all(
     task.statement.map(async (part): Promise<StatementPiece | undefined> => {
       if (part.text !== undefined && part.text.trim() !== "") return { text: part.text.trim() };
@@ -190,7 +196,11 @@ export async function statementPiecesOf(
       const alt = part.alt?.trim() ?? "";
       try {
         const picture = await media(part.picture);
-        return { picture, ...(part.width === undefined ? {} : { width: part.width }) };
+        return {
+          picture,
+          ...(part.width === undefined ? {} : { width: part.width }),
+          ...(namesOptions(alt, options) ? { options: options.length } : {}),
+        };
       } catch {
         return alt === "" ? undefined : { text: alt };
       }

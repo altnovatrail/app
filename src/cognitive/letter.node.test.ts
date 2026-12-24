@@ -141,6 +141,15 @@ describe("what stands once a writing came to something", () => {
     expect(failedText(refused.failed ?? { occasion: REFRESH.occasion }, en)).toBe(
       "The AI service didn't accept your key",
     );
+    // The platform's key refused is nobody's here to mend: a failure of AI, to try again.
+    const platform = afterWriting(STANDING, REFRESH, {
+      ...answer({ outcome: { cause: Cause.KEY_REFUSED } }),
+      sent: { clockOffsetMinutes: 0 },
+    } as Written);
+    expect(platform.failed?.retry?.occasion).toBe(REFRESH.occasion);
+    expect(failedText(platform.failed ?? { occasion: REFRESH.occasion }, en)).toBe(
+      "The tutor can't answer right now",
+    );
     const spent = afterWriting(
       STANDING,
       REFRESH,

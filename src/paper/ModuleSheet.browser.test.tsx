@@ -739,6 +739,62 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
   expect(wide.height).toBeGreaterThan(alone.height);
 });
 
+/** Five options in one row, 163 CSS px each, a letter's mark over a square, at two pixels a px. */
+async function optionsPng(): Promise<Blob> {
+  const canvas = new OffscreenCanvas(1628, 348);
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("no 2D context");
+  for (let n = 0; n < 5; n++) {
+    context.fillRect(24 + n * 320 + 130, 30, 40, 30);
+    context.fillRect(24 + n * 320 + 40, 90, 220, 220);
+  }
+  return canvas.convertToBlob({ type: "image/png" });
+}
+
+/** The inked runs of a row of a picture, by the share of its height the row lies at. */
+async function runsAt(picture: Blob, share: number): Promise<number[]> {
+  const bitmap = await createImageBitmap(picture);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, Math.round(bitmap.height * share), bitmap.width, 1);
+  const runs: number[] = [];
+  for (let x = 0, run = 0; x < bitmap.width; x++) {
+    if ((data[x * 4] ?? 255) < 128) run++;
+    else if (run > 0) {
+      runs.push(run);
+      run = 0;
+    }
+  }
+  return runs;
+}
+
+it("draws a row of picture options in two rows on a phone's paper, and as the module drew it on a wide one", async () => {
+  const picture = await optionsPng();
+  const piece = { picture, width: 814 };
+  const drawn = (options: number | undefined, width: number) =>
+    statementPictureOf([options === undefined ? piece : { ...piece, options }], width);
+  // 702 px across the five of them: three of 220 of the picture's pixels, 21 apart.
+  const phone = await drawn(5, 798);
+  const above = await runsAt(phone, 0.35);
+  expect(above).toHaveLength(3);
+  // On the screen of a phone 390 wide a px of it is 16 / 44 CSS px.
+  for (const run of above) expect((run * 16) / 44).toBeGreaterThan(75);
+  expect(await runsAt(phone, 0.8)).toHaveLength(2);
+  // Its words name no options, or more than it shows, or the paper is wide: one row, as it was.
+  for (const [options, width] of [
+    [undefined, 798],
+    [4, 798],
+    [5, 1200],
+  ] as const) {
+    const same = await drawn(options, width);
+    expect(await runsAt(same, 0.5)).toHaveLength(5);
+    expect(new Uint8Array(await same.arrayBuffer())).toEqual(
+      new Uint8Array(await (await drawn(undefined, width)).arrayBuffer()),
+    );
+  }
+});
+
 /** The device's screen, `width` × `height` CSS px, till the test ends. */
 function onScreen(width: number, height: number): void {
   const across = vi.spyOn(window.screen, "width", "get").mockReturnValue(width);
@@ -2120,7 +2176,7 @@ it("gives the page's zoom back at once as the task goes on the sheet's way back"
   expect(element.zoom).toBe(1);
 });
 
-it("opens the panel from below where the card has no room beside it, the options raised over it as they open", async () => {
+it("opens the panel from below where the card has no room beside it, the whole of it over the panel as its options open", async () => {
   await page.viewport(834, 1194);
   await renderSheet({ task: { ...COUNT, statement: LONG }, options: ["12", "9", "10"] });
   await paperLaid();
@@ -2135,8 +2191,10 @@ it("opens the panel from below where the card has no room beside it, the options
     .poll(() => 1194 * 0.49 - box(".tracing-choices .options").bottom)
     .toBeGreaterThanOrEqual(11);
   expect(box(".tracing-choices .options").top).toBeGreaterThan(60);
-  expect(at()[2]).toBeGreaterThan(0);
-  expect(sheet().zoom).toBe(1);
+  // The whole card goes over the panel, its beginning under the bar, a little back in scale.
+  expect(box(".tracing-cover").top).toBeGreaterThan(62);
+  await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  expect(sheet().zoom).toBeGreaterThan(0.85);
   await userEvent.click(panel().getByRole("button", { name: "Close" }));
   expect(sheet().hasAttribute("tools-hidden")).toBe(false);
   await expect.poll(() => at()[0]).toBe(1);
