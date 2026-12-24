@@ -6,7 +6,15 @@ import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
-import { type Aside, giveBack, makeRoom, placeOver, standWhole, useTutorPlace } from "./aside.ts";
+import {
+  type Aside,
+  giveBack,
+  makeRoom,
+  placeOver,
+  standWhole,
+  useOptionsInSight,
+  useTutorPlace,
+} from "./aside.ts";
 import { PAPER_LETTERS } from "./statement.ts";
 
 interface Card {
@@ -490,6 +498,108 @@ describe("the sheet over a window from below", () => {
     await expect.poll(() => Math.abs(at(".options").bottom - (664 * 0.49 - 12))).toBeLessThan(1);
     giveBack(host, then, true);
     expect(viewport.scrollTop).toBe(0);
+  });
+});
+
+describe("the sheet of a task whose options' button opens under the row", () => {
+  /** A card wider than the room beside the window and taller than the row leaves, both holds on it. */
+  const both = async (open: boolean) => {
+    await page.viewport(1194, 834);
+    const made = sheetWith({ left: 90, width: 720, height: 720, options: 40 });
+    const reveal = document.createElement("div");
+    reveal.className = "reveal";
+    reveal.style.cssText = "position: absolute; inset: 0";
+    const band = made.host.shadowRoot?.querySelector(".tracing-choices") as HTMLElement;
+    band.append(reveal);
+    (band.querySelector(".options") as HTMLElement).style.display = "none";
+    const row = document.createElement("div");
+    row.style.cssText = "position: fixed; top: 760px; height: 60px";
+    document.body.append(row);
+    const element = { current: made.host as unknown as CanvasElement };
+    const rowRef = { current: row };
+    const hook = renderHook(
+      ({ shown }) => {
+        const at = useTutorPlace(element, "t", shown);
+        useOptionsInSight(element, rowRef, "t");
+        return at;
+      },
+      { initialProps: { shown: open } },
+    );
+    const over = () => 760 - made.at(".tracing-choices").bottom;
+    return { ...made, ...hook, over, reveal, band };
+  };
+
+  it("gives the learner's zoom back where the window was open as the task came, and where it opened after", async () => {
+    const first = await both(true);
+    // Its options come once the window has its room.
+    first.reveal.style.display = "none";
+    await expect.poll(() => first.host.zoom).toBeLessThan(1);
+    await frames();
+    first.reveal.style.display = "";
+    first.host.dispatchEvent(new Event("tracingchange"));
+    const beside = first.host.zoom ?? 1;
+    await expect.poll(first.over).toBeGreaterThan(0);
+    await frames();
+    expect(first.host.zoom).toBeLessThan(beside);
+    expect(first.host.zoom).toBeGreaterThanOrEqual(0.8);
+    first.unmount();
+    expect(first.host.zoom).toBe(1);
+    document.body.replaceChildren();
+    const then = await both(false);
+    await expect.poll(then.over).toBeGreaterThan(0);
+    const alone = then.host.zoom;
+    then.rerender({ shown: true });
+    await frames();
+    // No further than from the learner's own zoom.
+    expect(then.host.zoom).toBeGreaterThanOrEqual(0.8);
+    then.unmount();
+    expect(then.host.zoom).toBe(1);
+    expect(alone).toBeLessThan(1);
+  });
+
+  it("keeps the button in sight as the window closes over it", async () => {
+    const { host, over, rerender, unmount } = await both(false);
+    await expect.poll(over).toBeGreaterThan(0);
+    const alone = host.zoom;
+    rerender({ shown: true });
+    await frames();
+    rerender({ shown: false });
+    await frames();
+    expect(host.zoom).toBe(alone);
+    expect(over()).toBeGreaterThan(0);
+    unmount();
+    expect(host.zoom).toBe(1);
+  });
+
+  it("leaves a zoom of the learner's since", async () => {
+    const { host, over, rerender, unmount } = await both(false);
+    await expect.poll(over).toBeGreaterThan(0);
+    host.zoom = 1.25;
+    rerender({ shown: true });
+    await frames();
+    rerender({ shown: false });
+    await frames();
+    expect(host.zoom).toBe(1.25);
+    unmount();
+    expect(host.zoom).toBe(1.25);
+  });
+
+  it("gives the zoom back as the window is turned or the options open, under the open window too", async () => {
+    const { host, over, reveal, band } = await both(true);
+    await expect.poll(over).toBeGreaterThan(0);
+    await frames();
+    await page.viewport(834, 1194);
+    await frames();
+    // The window from below has the room, from the learner's own zoom.
+    expect(host.zoom).toBeGreaterThanOrEqual(0.8);
+    await page.viewport(1194, 834);
+    await expect.poll(over).toBeGreaterThan(0);
+    await frames();
+    reveal.style.display = "none";
+    (band.querySelector(".options") as HTMLElement).style.display = "";
+    band.classList.add("open");
+    await Promise.resolve();
+    expect(host.zoom).toBe(1);
   });
 });
 

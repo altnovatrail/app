@@ -1513,6 +1513,35 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar));
   });
 
+  it("on a phone, gives the bar of tools back to the learner who zooms a step drawn back", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
+    await frames();
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    const share =
+      (plaque.offsetTop - 12 - foot(".tracing-cover")) / part(".widget-panel").offsetWidth;
+    await tallPanel("middle", share);
+    // So wide that it reaches under the card.
+    part(".tools").style.paddingRight = "60px";
+    told(["A"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    const element = canvas() as CanvasElement;
+    await waitFor(() => expect(element).toHaveAttribute("tools-hidden"));
+    expect(element.zoom).toBeLessThan(1);
+    element.zoom = 1.25;
+    await waitFor(() => expect(element).not.toHaveAttribute("tools-hidden"));
+    await frames();
+    expect(element).not.toHaveAttribute("tools-hidden");
+    // The zoom is the page's: the next test starts at the fit.
+    element.zoom = 1;
+  });
+
   it("opens each step at the top of its statement where its card fits, read before or not", async () => {
     await page.viewport(390, 844);
     await renderWalk({ files: CARDS, lesson: STATE });

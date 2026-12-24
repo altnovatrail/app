@@ -200,21 +200,28 @@ export function SolveTutor({
   const hint = useRef<HTMLDivElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const text = said?.text;
-  const shown = useRef<string>(undefined);
+  const last = useRef({ text: undefined as string | undefined, writes: false, offered: false });
   const writes = wordsWaiting || explaining;
   const under = [wordsNote, askNote, failure, nextNote, readNote];
   // Once the tutor has written: its bubble that says so goes with the scroll of the words under it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each that comes moves the lines.
   useLayoutEffect(() => {
-    const came = !writes && shown.current !== text;
-    if (came) shown.current = text;
-    if (came || callGrownUp) toNewest(talk.current, hint.current);
-    else if (writes || under.some((line) => line !== undefined)) toNewest(talk.current);
+    const was = last.current;
+    last.current = writes ? { ...was, writes } : { text, writes, offered: callGrownUp };
+    const noted = under.some((line) => line !== undefined);
+    // The same words again at another wrong answer come as others do.
+    const came = was.text !== text || (was.writes && !noted) || (callGrownUp && !was.offered);
+    if (!writes && came) toNewest(talk.current, hint.current);
+    else if (writes || noted) toNewest(talk.current);
   }, [writes, callGrownUp, text, ...under]);
   // The turns drawn alone: the words of a hint are a turn too, kept for the tutor and not shown.
   const newest = turns.reduce((last, turn, i) => (turn.line ? i : last), -1);
+  const heard = useRef(-1);
   useLayoutEffect(() => {
-    if (asking || newest >= 0) toNewest(talk.current, asking ? null : answer.current);
+    if (asking) return toNewest(talk.current);
+    // A question that failed leaves the turns as they were, and says so at the foot.
+    if (newest > heard.current) toNewest(talk.current, answer.current);
+    heard.current = newest;
   }, [newest, asking]);
   return (
     <TutorPanel

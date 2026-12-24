@@ -196,17 +196,21 @@ function leastOf(sheet: Sheet, own = sheet.zoom, place: Place = "beside"): numbe
  * Where the window goes over the sheet as it stands; none while its card is not laid yet. A sheet
  * whose paper the learner has hidden has the window beside it where what is left of it is as wide as
  * the window. A window too low for one from below, as a phone's on its side, has it beside unless it is
- * narrow too: from below, neither the words nor the task would have a line to themselves.
+ * narrow too: from below, neither the words nor the task would have a line to themselves. By the
+ * `learner`'s zoom, though the sheet is drawn back from it.
  */
-export function placeOver(sheet: Sheet): Place | undefined {
+export function placeOver(sheet: Sheet, learner = sheet.zoom): Place | undefined {
   const viewport = viewportOf(sheet);
   if (viewport === undefined) return undefined;
   const card = cardOf(sheet);
   if (card === undefined && sheet.tracing?.hidden !== true) return undefined;
   if (!isNarrow() && innerWidth > innerHeight && innerHeight * HALF < LOW * rem()) return "beside";
   const { start, end } = roomBeside(viewport);
+  const by = learner === undefined || sheet.zoom === undefined ? 1 : learner / sheet.zoom;
   const least =
-    card === undefined ? WIDE * rem() : Math.floor((card.right - card.left) * leastOf(sheet));
+    card === undefined
+      ? WIDE * rem()
+      : Math.floor((card.right - card.left) * by * leastOf(sheet, learner));
   return least <= end - start ? "beside" : "below";
 }
 
@@ -496,6 +500,62 @@ export function giveBack(sheet: Sheet, aside: Aside, atOnce = false): void {
   if (atOnce) viewport.dispatchEvent(new Event("scroll"));
 }
 
+/**
+ * The room made on a task's sheet, one for all that make it, so that what gives it back gives back
+ * the learner's own zoom, whichever of them made it first and whichever goes first.
+ */
+interface Room extends Aside {
+  /** Where the tutor's window stands, while it is open. */
+  readonly place?: Place;
+  /** How the sheet stands again as that window closes, where its options' button needs a room too. */
+  readonly under?: Stand | undefined;
+}
+
+const rooms = new WeakMap<Sheet, Room>();
+
+/** The room the sheet stands in; none once the learner has zoomed out of one with no window over it. */
+function roomOf(sheet: Sheet): Room | undefined {
+  const room = rooms.get(sheet);
+  if (room === undefined || room.place !== undefined || going.has(sheet)) return room;
+  if (sheet.zoom === room.to.zoom) return room;
+  rooms.delete(sheet);
+  return undefined;
+}
+
+/** Gives the sheet back to the learner at once, whatever room was made on it. */
+function leaveRoom(sheet: Sheet): void {
+  const room = rooms.get(sheet);
+  rooms.delete(sheet);
+  if (room !== undefined) giveBack(sheet, room, true);
+}
+
+/** Gives back the room of the tutor's window as it closes, down to the one its options' button needs. */
+function closeRoom(sheet: Sheet, atOnce = false): void {
+  const room = rooms.get(sheet);
+  if (room?.place === undefined) return;
+  const { from, to, under } = room;
+  if (under === undefined) rooms.delete(sheet);
+  else rooms.set(sheet, { from, to: under });
+  giveBack(sheet, { from: under ?? from, to }, atOnce);
+}
+
+/**
+ * Does `act` once the canvas has drawn its paper where a new size or a scroll puts it: it does so
+ * from a timer of its own and in the frame after it. What it gives back calls it off.
+ */
+function onceDrawn(act: () => void): () => void {
+  let frame = 0;
+  const timer = setTimeout(() => {
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(act);
+    });
+  });
+  return () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  };
+}
+
 /** What waits for the learner's hand to leave each sheet: a sheet does not move under a pen. */
 const hands = new WeakMap<
   Sheet,
@@ -600,9 +660,11 @@ export function useClearOptions(
 }
 
 /**
- * Stands a task's card whole over the `row` at the foot of the screen as it opens, where the button
- * of its options would lie under the row, and a child would not know it has any: drawn back as a
- * step of a lesson is, till the learner's first touch, and given back as another task comes.
+ * Stands a task's card whole over the `row` at the foot of the screen as it opens, and as a window
+ * turned lays it anew, where the button of its options would lie under the row, and a child would not
+ * know it has any: drawn back as a step of a lesson is, till the learner's first touch. The options
+ * open at the learner's own zoom, no smaller than a finger's target, and another task has it too.
+ * Under the tutor's window from below, the window's room is the card's.
  */
 export function useOptionsInSight(
   element: RefObject<CanvasElement | null>,
@@ -613,36 +675,77 @@ export function useOptionsInSight(
   useLayoutEffect(() => {
     const sheet: Sheet | null = element.current;
     const root = sheet?.shadowRoot;
-    if (sheet === null || !root) return;
-    let aside: Aside | undefined;
+    const choices = root?.querySelector(".tracing-choices");
+    if (sheet === null || !root || !choices) return;
+    let touched = false;
+    let stood = false;
     let frame = 0;
+    let waits: (() => void) | undefined;
+    let { innerWidth: width } = window;
     const stand = () => {
       const button = boxOf(sheet, REVEAL);
       const foot = row.current?.getBoundingClientRect().top;
-      if (button === undefined || foot === undefined || going.has(sheet)) return;
-      if (aside !== undefined || button.bottom <= foot) return;
-      aside = standWhole(sheet, foot, undefined, { tapped: true });
+      if (touched || stood || waits !== undefined) return;
+      if (button === undefined || foot === undefined) return;
+      // On its way for the window, it is measured where it rests.
+      if (going.has(sheet)) return again();
+      const was = roomOf(sheet);
+      if (button.bottom <= foot || was?.place === "below") return;
+      const aside = standWhole(sheet, foot, was, { tapped: true });
+      if (aside === undefined) return;
+      stood = true;
+      // As the window beside it closes, it goes back across alone.
+      const under = { ...aside.to, left: aside.from.left };
+      rooms.set(sheet, was?.place === undefined ? aside : { ...aside, place: was.place, under });
     };
     const again = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(stand);
     };
-    const observer = new ResizeObserver(again);
-    const end = () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      sheet.removeEventListener("tracingchange", again);
+    const touch = () => {
+      touched = true;
     };
+    // Before the canvas fits the paper its options have grown.
+    const opened = new MutationObserver(() => {
+      if (!stood || !choices.classList.contains("open")) return;
+      stood = false;
+      touched = true;
+      leaveRoom(sheet);
+    });
+    // Before the canvas hears of the new size; one of another height alone, as a phone's browser folds
+    // its bars, lays no paper anew.
+    const turned = () => {
+      if (innerWidth === width) return;
+      width = innerWidth;
+      if (stood) {
+        whenFree(sheet, () => leaveRoom(sheet));
+        touched = false;
+      }
+      stood = false;
+      waits?.();
+      waits = onceDrawn(() => {
+        waits = undefined;
+        stand();
+      });
+    };
+    const observer = new ResizeObserver(again);
     for (const part of [PAPER, WIDGET, ".tracing-choices"]) {
       const laid = root.querySelector(part);
       if (laid !== null) observer.observe(laid);
     }
+    opened.observe(choices, { attributes: true, attributeFilter: ["class"] });
     sheet.addEventListener("tracingchange", again);
-    addEventListener("pointerdown", end, { capture: true, once: true });
+    addEventListener("pointerdown", touch, true);
+    addEventListener("resize", turned, true);
     return () => {
-      end();
-      removeEventListener("pointerdown", end, { capture: true });
-      if (aside !== undefined) giveBack(sheet, aside, true);
+      cancelAnimationFrame(frame);
+      waits?.();
+      observer.disconnect();
+      opened.disconnect();
+      sheet.removeEventListener("tracingchange", again);
+      removeEventListener("pointerdown", touch, true);
+      removeEventListener("resize", turned, true);
+      leaveRoom(sheet);
     };
   }, [element, row, taskId]);
 }
@@ -665,7 +768,6 @@ export function useTutorPlace(
     const paper = sheet?.shadowRoot?.querySelector(PAPER);
     if (taskId === undefined || !open || sheet === null || !(paper instanceof Element)) return;
     let at: Place | undefined;
-    let aside: Aside | undefined;
     // Of the card as it was measured last: whether it was laid, and its options stood open.
     let laid = false;
     let answered = false;
@@ -674,24 +776,14 @@ export function useTutorPlace(
     // How the band of its options stood on the last answer: the line it says so in makes the band taller.
     let tries: string | undefined;
     let gone = false;
-    // What the sheet waits for after a new size or a scroll: a timer, and then two frames.
+    // What the sheet waits for after a new size or a scroll.
     let waits: (() => void) | undefined;
-    /** Does `act` once the canvas has drawn its paper where the size and the scroll put it. */
-    const onceDrawn = (act: () => void) => {
+    const afterDrawn = (act: () => void) => {
       waits?.();
-      let frame = 0;
-      const timer = setTimeout(() => {
-        frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(() => {
-            waits = undefined;
-            act();
-          });
-        });
+      waits = onceDrawn(() => {
+        waits = undefined;
+        act();
       });
-      waits = () => {
-        clearTimeout(timer);
-        cancelAnimationFrame(frame);
-      };
     };
     const measure = (drawn = false) => {
       if (gone || waits !== undefined) return;
@@ -707,31 +799,33 @@ export function useTutorPlace(
       const way = going.get(sheet);
       if (!drawn && (way !== undefined || opened)) {
         way?.arrive();
-        onceDrawn(() => whenFree(sheet, () => measure(true)));
+        afterDrawn(() => whenFree(sheet, () => measure(true)));
         return;
       }
       // A place chosen over a hidden paper is chosen anew by the card, as it is shown.
-      if (at === undefined || (card && aside === undefined)) at = placeOver(sheet);
+      const was = roomOf(sheet);
+      if (at === undefined || (card && was?.place === undefined)) {
+        at = placeOver(sheet, was?.from.zoom);
+      }
       if (at === undefined) return;
       shut = boxOf(sheet, REVEAL) !== undefined;
       laid = card;
       answered = answers;
       tries = last;
       setPlace(at);
-      aside = makeRoom(sheet, at, aside, opened);
+      const viewport = viewportOf(sheet);
+      if (viewport === undefined) return;
+      const under = was?.place === undefined ? was && standOf(sheet, viewport) : was.under;
+      const aside = makeRoom(sheet, at, was, opened);
+      if (aside !== undefined) rooms.set(sheet, { ...aside, place: at, under });
     };
     const lay = () => whenFree(sheet, () => measure());
-    const release = (atOnce: boolean) => {
-      if (aside !== undefined) giveBack(sheet, aside, atOnce);
-      aside = undefined;
-    };
     // Before the canvas hears of the new size and lays its paper by it: by the learner's own zoom.
     const anew = () => {
       if (gone) return;
-      release(true);
+      closeRoom(sheet, true);
       at = undefined;
-      // The canvas lays its paper by the new size from a timer of its own and in the frame after it.
-      onceDrawn(lay);
+      afterDrawn(lay);
     };
     const resized = () => whenFree(sheet, anew);
     const observer = new ResizeObserver(lay);
@@ -745,7 +839,7 @@ export function useTutorPlace(
       observer.disconnect();
       window.removeEventListener("resize", resized, true);
       gone = true;
-      whenFree(sheet, () => release(false));
+      whenFree(sheet, () => closeRoom(sheet));
     };
   }, [element, taskId, open]);
   // A sheet that leaves on its way back is there at once: the zoom is the page's, and the sheet of

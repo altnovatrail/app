@@ -932,7 +932,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
         if (scrolled) lag = 4;
         // Where its parts are drawn already: a round of a new zoom is measured by the next.
-        else if (whole.current !== undefined) clearTools(whole.current.element, true);
+        // One the learner has zoomed since is theirs, and has its tools.
+        else if (whole.current !== undefined) {
+          const { element, room } = whole.current;
+          clearTools(element, element.zoom === room.to.zoom);
+        }
       }
       relaid = false;
       resized = false;

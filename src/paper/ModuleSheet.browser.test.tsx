@@ -228,6 +228,8 @@ interface Setup {
   readonly marker?: readonly [number, number, number, number];
   /** What a request for the words of a rung comes to, by how many came before; none, its words. */
   readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | ConnectError;
+  /** What a question comes to, by how many came before; none, its words. */
+  readonly told?: (n: number) => string | ConnectError;
   /** What "More hint" comes with beside its words. */
   readonly raised?: MessageInitShape<typeof RaiseRungResponseSchema>;
 }
@@ -488,7 +490,9 @@ async function renderSheet(setup: Setup = {}) {
       explainDifferently: () => ({ words: "Start from October." }),
       askTutor(request) {
         asked.push(request);
-        return { words: "Which month comes after November?" };
+        const told = setup.told?.(asked.length - 1);
+        if (told instanceof ConnectError) throw told;
+        return { words: told ?? "Which month comes after November?" };
       },
       async askGrownUp(request) {
         grown.push(request);
@@ -1635,6 +1639,56 @@ it("shows a hint and an answer from their first words in a low panel, and the qu
   expect(from(answer)).toBeLessThan(talk.getBoundingClientRect().height);
 });
 
+/** Words longer than a phone's half of the window. */
+const LONG_WORDS = Array.from({ length: 150 }, () => "months").join(" ");
+/** Whether the note under the conversation stands whole in its room. */
+const noteInSight = () => {
+  const note = document.querySelector(".nt-talk .nt-talk-note")?.getBoundingClientRect();
+  const talk = document.querySelector(".nt-talk")?.getBoundingClientRect();
+  if (note === undefined || talk === undefined) return false;
+  return note.top >= talk.top && note.bottom <= talk.bottom + 1;
+};
+
+it("says at the foot that a question failed, under a long answer to the one before", async () => {
+  await page.viewport(390, 844);
+  const { asked } = await renderSheet({
+    questionsOnly: true,
+    told: (n) => (n === 0 ? LONG_WORDS : new ConnectError("a refusal", Code.InvalidArgument)),
+  });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  for (const [n, question] of ["Which one?", "And now?"].entries()) {
+    await userEvent.type(panel().getByRole("textbox"), question);
+    await userEvent.click(panel().getByRole("button", { name: "Send" }));
+    await expect.poll(() => asked.length).toBe(n + 1);
+    if (n === 0) await panel().findByText(LONG_WORDS);
+  }
+  await waitFor(() => expect(document.querySelector(".nt-talk .nt-talk-note")).not.toBeNull());
+  await expect.poll(noteInSight).toBe(true);
+});
+
+it("says a failure at the foot under a child's long last hint too", async () => {
+  await page.viewport(390, 844);
+  const { rungs, submitted } = await renderSheet({
+    questionsOnly: true,
+    rung: () => ({ words: LONG_WORDS }),
+    told: () => new ConnectError("a refusal", Code.InvalidArgument),
+  });
+  for (let wrong = 1; wrong <= 4; wrong++) {
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  await expect.poll(() => rungs.length).toBe(1);
+  const said = await panel().findByText(LONG_WORDS);
+  const talk = said.closest(".nt-talk") as HTMLElement;
+  const from = () => said.getBoundingClientRect().top - talk.getBoundingClientRect().top;
+  await expect.poll(from).toBeGreaterThanOrEqual(-1);
+  await userEvent.type(panel().getByRole("textbox"), "Which one?");
+  await userEvent.click(panel().getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(document.querySelector(".nt-talk .nt-talk-note")).not.toBeNull());
+  await expect.poll(noteInSight).toBe(true);
+});
+
 it("shows the last rung's words again at a wrong answer past it, their other words spent", async () => {
   const { rungs } = await renderSheet({ questionsOnly: true, ladder: true, adult: true });
   await userEvent.click(row().getByRole("button", { name: "Ask" }));
@@ -2277,6 +2331,46 @@ it("opens a task whole over the row where the button of its options would lie un
   expect(box(".tracing-cover").top).toBeGreaterThanOrEqual(bar);
   cleanup();
   expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
+});
+
+for (const [width, height] of [
+  [844, 390],
+  [820, 1180],
+] as const)
+  it(`gives the learner's zoom back to a task drawn back so as the window is turned to ${width} × ${height}`, async () => {
+    await page.viewport(390, 844);
+    await renderSheet({
+      task: { ...CHOICE, statement: full(160) },
+      options: ["May", "June", "July"],
+    });
+    await paperLaid();
+    await expect.poll(() => sheet().zoom).toBeLessThan(1);
+    await page.viewport(width, height);
+    await expect.poll(() => sheet().zoom).toBe(1);
+    await new Promise((done) => setTimeout(done, 300));
+    expect(sheet().zoom).toBe(1);
+  });
+
+it("opens the options of a task drawn back so no smaller than a finger's target, in sight", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...CHOICE, statement: full(160) }, options: ["5", "6", "7"] });
+  await paperLaid();
+  await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  const reveal = sheet().shadowRoot?.querySelector(".tracing-choices .reveal") as HTMLElement;
+  await userEvent.click(reveal);
+  const { box } = laidOut();
+  await expect.poll(() => box(".tracing-choices .options").height).toBeGreaterThan(0);
+  await new Promise((done) => setTimeout(done, 300));
+  expect(sheet().zoom).toBe(1);
+  const options = [
+    ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
+  ].map((option) => option.getBoundingClientRect());
+  expect(options).toHaveLength(3);
+  const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
+  for (const { width, height, bottom } of options) {
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
+    expect(bottom).toBeLessThanOrEqual(foot);
+  }
 });
 
 it("leaves the sheet as it stands where the card hides no option", async () => {
