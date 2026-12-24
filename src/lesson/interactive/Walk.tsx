@@ -228,7 +228,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       opened.kept?.walk?.stop,
       opened.ended,
       opened.openAttempt?.segment,
-      (at) => stepOf(lesson, stops[at])?.marks !== undefined,
+      (at) => stepOf(lesson, stops[at])?.marks,
     ),
   );
   const [reached, setReached] = useState(at);

@@ -589,16 +589,16 @@ export const MINUTES: Readonly<Record<StageKey, number>> = {
 /**
  * The stop a lesson opens at: the latest of the one the device kept, the task whose attempt is
  * open, and the one after the last task that ended; the first where none is. A step the device
- * kept that checks marks, after an earlier step of its stage that did, opens at its stage's first
- * step: the marks of the stage's earlier steps live only on the page, and the step expects them
- * again, so it could not be passed without them. `marked` says whether a stop's step checks marks.
+ * kept opens at its stage's first step where it, or a later step of the stage, expects a mark on a
+ * place that a step before it marked or laid: those marks live only on the page, so the stage could
+ * not be passed without them. `marksOf` gives the marks a stop's step checks.
  */
 export function openingStop(
   stops: readonly Stop[],
   kept: number | undefined,
   ended: readonly number[],
   open: number | undefined,
-  marked: (stop: number) => boolean,
+  marksOf: (stop: number) => open.WalkthroughStep["marks"],
 ): number {
   const last = stops.length - 1;
   const atTask = (segment: number | undefined) =>
@@ -607,18 +607,20 @@ export function openingStop(
   const held = open === undefined ? -1 : atTask(open);
   const stageStart = (at: number): number => {
     const stop = stops[at];
-    if (stop?.kind !== "step" || !marked(at)) return at;
+    if (stop?.kind !== "step") return at;
+    const inStage = (other: number) =>
+      stops[other]?.kind === "step" && stops[other]?.stage === stop.stage;
+    const lost = new Set<string>();
     let first = at;
-    let before = false;
-    while (
-      first > 0 &&
-      stops[first - 1]?.kind === "step" &&
-      stops[first - 1]?.stage === stop.stage
-    ) {
+    while (inStage(first - 1)) {
       first -= 1;
-      before ||= marked(first);
+      const marks = marksOf(first);
+      for (const { place } of [...(marks?.places ?? []), ...(marks?.lays ?? [])]) lost.add(place);
     }
-    return before ? first : at;
+    for (let next = at; inStage(next); next += 1) {
+      if (marksOf(next)?.places.some(({ place }) => lost.has(place))) return first;
+    }
+    return at;
   };
   const keptAt =
     kept === undefined ? 0 : stageStart(Math.min(Math.max(kept, 0), Math.max(last, 0)));
