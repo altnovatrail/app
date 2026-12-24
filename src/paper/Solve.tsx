@@ -130,7 +130,7 @@ import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import type { Carry } from "../works/useCarry.ts";
-import { useTutorPlace } from "./aside.ts";
+import { useClearOptions, useOptionsInSight, useTutorPlace } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { CarryLines, CarryNote } from "./CarryNote.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
@@ -593,6 +593,13 @@ export function Solve({
   const reportPin = useReportPin(adult);
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
+  useOptionsInSight(element, row, taskId);
+  // The verdict's card stands over the row while the window does not, and hides no option.
+  useClearOptions(
+    element,
+    row,
+    open || checking || missing !== undefined ? undefined : task?.verdict,
+  );
 
   // Another task: what the one before came to is none of its.
   // biome-ignore lint/correctness/useExhaustiveDependencies: it runs on the task's change alone.

@@ -13,6 +13,7 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
@@ -33,7 +34,11 @@ const part = (name: string) => canvas()?.shadowRoot?.querySelector(name) as HTML
 const top = (name: string) => Math.round(part(name).getBoundingClientRect().top);
 const foot = (name: string) => Math.round(part(name).getBoundingClientRect().bottom);
 /** How far the top of the statement is from the top of the rail of tools, to a pixel's rounding. */
-const underBar = () => Math.abs(top(".tracing-cover") - top(".rail"));
+const underBar = () => {
+  const by = top(".tracing-cover") - top(".rail");
+  // A card drawn back to stand whole begins a gap under the bar.
+  return by > 0 && by <= 12 ? 0 : Math.abs(by);
+};
 
 /** How far the panel's foot is from where it clears the window's, to a pixel's rounding. */
 const offFoot = () => Math.abs(foot(".widget-panel") - (834 - 12));
@@ -1053,6 +1058,13 @@ const PICK: open.Lesson = structuredClone(SIGNS);
   };
 }
 
+/** The Box with its choice twice, the first in place of its marks. */
+const TWO_WHYS: open.Lesson = structuredClone(SIGNS);
+{
+  const steps = TWO_WHYS.segments.at(-1)?.interactive?.walkthrough.steps as unknown as unknown[];
+  steps[steps.length - 2] = structuredClone(steps.at(-1));
+}
+
 /**
  * The lesson on signs, the options of its Box's why short words, as a fork's counts are, every
  * right one to be picked, and the step's praise.
@@ -1333,12 +1345,14 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await frames();
     expect(underBar()).toBeLessThanOrEqual(1);
     marks.mockRestore();
-    // The next step waits on the panel, on the statement read: the panel ends above the foot.
+    // The next step waits on the panel, on the statement read: both stand whole in sight.
+    part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    await waitFor(() =>
-      expect(Math.abs(foot(".widget-panel") - (834 - 12))).toBeLessThanOrEqual(1),
-    );
+    await waitFor(() => {
+      expect(foot(".widget-panel")).toBeLessThanOrEqual(834 - 11);
+      expect(underBar()).toBeLessThanOrEqual(1);
+    });
   });
 
   it("beside the column, brings the panel into sight at an answer, its height unchanged, once an act", async () => {
@@ -1382,7 +1396,17 @@ describe("a lesson that goes by stages, with its widget's files", () => {
 
   it("brings the panel into sight at a fork's choice that plays its scene, and at no other", async () => {
     await renderWalk({ files: CARDS, lesson: PLAYED });
-    await tallPanel("side", 1.1);
+    const tall = await tallPanel("side", 1.1);
+    // The learner has moved the paper, its panel grows, and they scroll its foot out of sight.
+    const element = canvas() as CanvasElement;
+    if (element.tracing !== undefined) element.tracing = { ...element.tracing };
+    dispatchEvent(new PointerEvent("pointerdown"));
+    const { offsetWidth, offsetHeight } = part(".widget-panel");
+    const share = Math.max(offsetHeight, 740) / offsetWidth;
+    tall.textContent = `.widget-panel { block-size: auto !important; aspect-ratio: 1 / ${share} }`;
+    await frames();
+    part(".viewport").scrollTop = 0;
+    await frames();
     expect(foot(".widget-panel")).toBeGreaterThan(834);
     const at = part(".viewport").scrollTop;
     await userEvent.click(await primary("Say it"));
@@ -1487,6 +1511,75 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(element.zoom).toBe(1);
     await waitFor(() => expect(underBar()).toBeLessThanOrEqual(40));
     expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar));
+  });
+
+  it("opens each step at the top of its statement where its card fits, read before or not", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
+    await tallPanel("middle", 0.3);
+    // The learner has moved the paper, or written on it: the element lays it anew no more.
+    const element = canvas() as CanvasElement;
+    if (element.tracing !== undefined) element.tracing = { ...element.tracing };
+    told(["A", "B"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await frames();
+    part(".viewport").scrollTop = 200;
+    await frames();
+    expect(underBar()).toBeGreaterThan(1);
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    await waitFor(() => expect(top(".tracing-cover")).toBeGreaterThanOrEqual(top(".rail") - 1));
+  });
+
+  it("tells the sheet how large it draws a step's statement, as a task's", async () => {
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(
+      String(statementLetters(statementWidth())),
+    );
+  });
+
+  it("tells no letters on a step with no words, so that its picture stands whole", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe("");
+  });
+
+  it("says how a tap goes round ✓, ✗ and none at Check with nothing done, where the step marks so", async () => {
+    const lesson = structuredClone(SIGNS);
+    const steps = lesson.segments[0]?.interactive?.walkthrough.steps as unknown as unknown[];
+    steps[1] = structuredClone(steps[4]);
+    await renderWalk({ files: CARDS, lesson });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.tapMark).toBe("tick"));
+    const marks = await judged({ verdict: "empty" });
+    await waitFor(async () =>
+      expect(await primary("Check")).toHaveAttribute("aria-disabled", "false"),
+    );
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText(/one tap puts ✓ on a part, a second makes it ✗/)).toBeVisible();
+    marks.mockRestore();
+  });
+
+  it("puts the technique in the box at the Box's last choice alone", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByRole("group", { name: "Choose" })).toBeVisible();
+    expect(await primary("Next")).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Put it in the box" })).toBeNull();
+    const right = "It has stripes and two eyes, like every Bip";
+    await userEvent.click(await primary(right));
+    await userEvent.click(await primary("Next"));
+    expect(await primary("Put it in the box")).toBeVisible();
   });
 
   it("keeps a guess with no name without its ID, and says nothing is done yet over work laid", async () => {

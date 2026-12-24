@@ -1616,6 +1616,25 @@ it("holds the first words of a child's last hint in sight on a small phone, the 
   expect(panel().getByText("Call a grown-up — solve this task together.")).toBeInTheDocument();
 });
 
+it("shows a hint and an answer from their first words in a low panel, and the question at its foot", async () => {
+  await page.viewport(390, 500);
+  await renderSheet({ questionsOnly: true });
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  const said = await panel().findByText("Count the months from January.");
+  const talk = said.closest(".nt-talk") as HTMLElement;
+  /** How far the bubble's first line is under the conversation's top, or a line's end over its foot. */
+  const from = (line: Element | null) =>
+    (line as Element).getBoundingClientRect().top - talk.getBoundingClientRect().top;
+  await expect.poll(() => from(said.closest(".nt-bubble"))).toBeGreaterThanOrEqual(-1);
+  await userEvent.type(panel().getByRole("textbox"), "Which one?");
+  await userEvent.click(panel().getByRole("button", { name: "Send" }));
+  const answer = await panel().findByText("Which month comes after November?");
+  await expect.poll(() => from(answer.closest(".nt-bubble"))).toBeGreaterThanOrEqual(-1);
+  expect(from(answer)).toBeLessThan(talk.getBoundingClientRect().height);
+});
+
 it("shows the last rung's words again at a wrong answer past it, their other words spent", async () => {
   const { rungs } = await renderSheet({ questionsOnly: true, ladder: true, adult: true });
   await userEvent.click(row().getByRole("button", { name: "Ask" }));
@@ -2198,6 +2217,97 @@ it("opens the panel from below where the card has no room beside it, the whole o
   await userEvent.click(panel().getByRole("button", { name: "Close" }));
   expect(sheet().hasAttribute("tools-hidden")).toBe(false);
   await expect.poll(() => at()[0]).toBe(1);
+});
+
+/** How far the options reach under what stands at the foot, px: the verdict's card, or the panel. */
+const hidden = (over: string) => {
+  const card = document.querySelector(over)?.getBoundingClientRect();
+  if (card === undefined) throw new Error(`no ${over}`);
+  return laidOut().box(".tracing-choices .options").bottom - card.top;
+};
+/** A statement whose paper the element lays as tall as the room over the cards' own. */
+const full = (words: number) => [
+  { text: Array.from({ length: words }, () => "matches").join(" ") },
+];
+
+for (const [width, height, words] of [
+  [1194, 834, 70],
+  [390, 844, 90],
+] as const)
+  it(`keeps the options left clear of the card that says one was taken out, where they stood, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    const task = { ...CHOICE, statement: full(words) };
+    // As many rows of options before the wrong one is taken out as after.
+    await renderSheet({ task, options: ["May", "June", "July"], answer: lastAnswered() });
+    await paperLaid();
+    const { box, at } = laidOut();
+    sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+    await waitFor(() => expect(box(".tracing-choices .options").height).toBeGreaterThan(0));
+    await new Promise((done) => setTimeout(done, 100));
+    const stood = box(".tracing-choices .options").bottom;
+    const [, , from = 0] = at();
+    tap(0);
+    await screen.findByText("Answer removed");
+    await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+    await waitFor(() => expect(hidden(".nt-task-foot > .nt-card-verdict")).toBeLessThanOrEqual(1));
+    // By no more than the band has grown.
+    expect(at()[2]).toBeGreaterThan(from);
+    expect(box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(stood - 2);
+    // A scroll of the learner's stays theirs, the card still there.
+    const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+    sheet().dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    viewport.scrollTop = from;
+    await new Promise((done) => setTimeout(done, 100));
+    expect(at()[2]).toBe(from);
+  });
+
+it("opens a task whole over the row where the button of its options would lie under it, till a touch", async () => {
+  await page.viewport(390, 844);
+  const task = { ...CHOICE, statement: full(160) };
+  await renderSheet({ task, options: ["May", "June", "July"] });
+  await paperLaid();
+  const { box, at } = laidOut();
+  const over = () =>
+    (document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0) -
+    box(".tracing-choices .reveal").bottom;
+  await expect.poll(over).toBeGreaterThanOrEqual(0);
+  expect(at()[0]).toBeLessThan(1);
+  expect(at()[0]).toBeGreaterThanOrEqual(0.85);
+  const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+  expect(box(".tracing-cover").top).toBeGreaterThanOrEqual(bar);
+  cleanup();
+  expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
+});
+
+it("leaves the sheet as it stands where the card hides no option", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ answer: lastAnswered() });
+  await paperLaid();
+  tap(0);
+  await screen.findByText("Answer removed");
+  await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+  await new Promise((done) => setTimeout(done, 100));
+  expect(laidOut().at()).toEqual([1, 0, 0]);
+});
+
+it("keeps the options left clear of the open panel from below too", async () => {
+  await page.viewport(390, 844);
+  const task = { ...CHOICE, statement: full(70) };
+  await renderSheet({ task, options: ["May", "June", "July"], answer: lastAnswered() });
+  await paperLaid();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("below"));
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await expect
+    .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  tap(0);
+  await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+  await expect
+    .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  await new Promise((done) => setTimeout(done, 400));
+  expect(844 * 0.49 - laidOut().box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(11);
 });
 
 it("goes on in the same panel as the window is turned, its question half written kept", async () => {

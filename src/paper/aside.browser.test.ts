@@ -495,14 +495,37 @@ describe("the sheet over a window from below", () => {
 
 describe("the sheet over a lesson's plaque", () => {
   const card = { left: 87, width: 287, height: 140, widget: { left: 87, width: 287 } };
+  const TAPPED = { tapped: true };
+
+  it("draws a card with nothing to tap back further, and one that opens larger again for more room", async () => {
+    await page.viewport(390, 844);
+    // 72 to 548, for 700 of the card.
+    const { host, viewport, at } = sheetWith({ ...card, height: 700 });
+    viewport.scrollLeft = 0;
+    expect(standWhole(host, 560, undefined, TAPPED)).toBeUndefined();
+    const seen = standWhole(host, 560, undefined, { tapped: false }) as Aside;
+    expect(host.zoom).toBe(0.68);
+    expect(standWhole(host, 660, seen, { tapped: false })?.to.zoom).toBe(0.68);
+    const more = standWhole(host, 660, seen, { tapped: false, opening: true }) as Aside;
+    expect(host.zoom).toBeCloseTo(576 / 700, 2);
+    expect(at().bottom).toBeLessThanOrEqual(649);
+    const own = standWhole(host, 840, more, { tapped: false, opening: true }) as Aside;
+    expect([host.zoom, viewport.scrollLeft]).toEqual([1, 0]);
+    expect(own.from).toEqual(seen.from);
+  });
 
   it("stands the card whole at once, drawn back as little as fits it, and gives the sheet back", async () => {
     await page.viewport(390, 844);
     // 72 to 548, for 540 of the card.
     const { host, viewport, at } = sheetWith({ ...card, height: 540 });
     viewport.scrollTop = 20;
-    const aside = standWhole(host, 560) as Aside;
+    // The canvas would lay a paper of its own anew by the zoom: it is given the place it has.
+    const place = { at: [0, 0], hidden: false } as const;
+    Object.assign(host, { tracing: place });
+    const aside = standWhole(host, 560, undefined, TAPPED) as Aside;
     expect(host.zoom).toBe(0.881);
+    expect((host as { tracing?: unknown }).tracing).toEqual(place);
+    expect((host as { tracing?: unknown }).tracing).not.toBe(place);
     expect(Math.abs(at().top - 72)).toBeLessThanOrEqual(1);
     expect(at().bottom).toBeLessThanOrEqual(548);
     giveBack(host, aside, true);
@@ -512,18 +535,18 @@ describe("the sheet over a lesson's plaque", () => {
   it("only scrolls a card that fits at the learner's own zoom", async () => {
     await page.viewport(390, 844);
     const { host, viewport, at } = sheetWith({ ...card, height: 460 });
-    expect(standWhole(host, 560)?.to).toMatchObject({ zoom: 1, top: 12 });
+    expect(standWhole(host, 560, undefined, TAPPED)?.to).toMatchObject({ zoom: 1, top: 12 });
     expect([host.zoom, viewport.scrollTop, at().bottom]).toEqual([1, 12, 548]);
   });
 
   it("draws a card drawn back no larger for more room, further for less, and back to the learner's zoom", async () => {
     await page.viewport(390, 844);
     const { host, viewport } = sheetWith({ ...card, height: 540 });
-    const first = standWhole(host, 580) as Aside;
+    const first = standWhole(host, 580, undefined, TAPPED) as Aside;
     expect(host.zoom).toBe(0.918);
-    const same = standWhole(host, 700, first) as Aside;
+    const same = standWhole(host, 700, first, TAPPED) as Aside;
     expect(host.zoom).toBe(0.918);
-    const less = standWhole(host, 560, same) as Aside;
+    const less = standWhole(host, 560, same, TAPPED) as Aside;
     expect(host.zoom).toBeCloseTo(0.881, 2);
     giveBack(host, less, true);
     expect([host.zoom, viewport.scrollTop]).toEqual([1, 0]);
@@ -534,13 +557,13 @@ describe("the sheet over a lesson's plaque", () => {
     const { host, viewport } = sheetWith({ ...card, height: 580 });
     viewport.scrollTop = 30;
     // 476 of 580 is under 0.85 of it.
-    expect(standWhole(host, 560)).toBeUndefined();
+    expect(standWhole(host, 560, undefined, TAPPED)).toBeUndefined();
     expect([host.zoom, viewport.scrollTop]).toEqual([1, 30]);
     const fits = sheetWith({ ...card, height: 540 });
-    const aside = standWhole(fits.host, 560) as Aside;
+    const aside = standWhole(fits.host, 560, undefined, TAPPED) as Aside;
     fits.host.zoom = 1.2;
-    expect(standWhole(fits.host, 560, aside)).toBeUndefined();
+    expect(standWhole(fits.host, 560, aside, TAPPED)).toBeUndefined();
     expect(fits.host.zoom).toBe(1.2);
-    expect(standWhole(document.createElement("div"), 560)).toBeUndefined();
+    expect(standWhole(document.createElement("div"), 560, undefined, TAPPED)).toBeUndefined();
   });
 });

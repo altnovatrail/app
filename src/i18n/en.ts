@@ -1232,6 +1232,8 @@ export const en = {
   "walk.empty-line": "First mark the words of the question: underline or circle them.",
   "walk.empty-tap-line":
     "First tap the picture: a tap puts a mark on a part, and a second takes it off.",
+  "walk.empty-tick-line":
+    "First tap the picture: one tap puts ✓ on a part, a second makes it ✗, and a third takes it off.",
   "walk.empty-state-line": "First change the picture by taps, as the step asks.",
   "walk.kept": "Kept",
   "walk.kept-line": "You chose {pick}. Now let’s find out together.",

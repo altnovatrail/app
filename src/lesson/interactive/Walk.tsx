@@ -43,6 +43,7 @@ import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
 import { type Aside, giveBack } from "../../paper/aside.ts";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -53,6 +54,8 @@ import { stepPicture } from "./picture.ts";
 import {
   clearCard,
   clearPanel,
+  clearTools,
+  fitsWhole,
   heightChanged,
   placePlaque,
   type Resized,
@@ -640,8 +643,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       return unjudged();
     }
     // The pen's strokes on the parts are scratch on every step: the pen marks words, a tap parts.
+    const { tap } = step.marks;
     const line = words.text(
-      step.marks.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
+      tap === undefined
+        ? "walk.empty-line"
+        : tap === "tick"
+          ? "walk.empty-tick-line"
+          : "walk.empty-tap-line",
     );
     change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
     answer();
@@ -824,8 +832,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The tutor's plaque is placed anew after each render, as what it says may have changed, before
   // it is painted; and in the next frame as the window, the sheet's scroll, the paper, the widget's
   // panel or the plaque itself change — the element tells of none but the paper's place, and
-  // placing it at once as it resizes would resize it again within the observer's own round. A change
-  // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
+  // placing it at once as it resizes would resize it again within the observer's own round.
+  // As a step opens its card is stood whole over the plaque, drawn back if it must be, till the
+  // learner's first touch, and on a phone as an answer grows the plaque; what follows is for a card
+  // that needs none of it or is too tall for it. A change of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
   // the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
   // scroll, the window or a zoom does not. But a step whose statement or stage is new, the learner
   // has not read: the sheet keeps the top of its paper in sight as its parts are laid, till the
@@ -859,7 +869,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     undefined,
   );
   const giveWhole = useCallback(() => {
-    if (whole.current !== undefined) giveBack(whole.current.element, whole.current.room, true);
+    if (whole.current !== undefined) {
+      giveBack(whole.current.element, whole.current.room, true);
+      clearTools(whole.current.element, false);
+    }
     whole.current = undefined;
   }, []);
   /** Asks for a round of the plaque and the scroll in the next frame. */
@@ -895,20 +908,31 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         // The element may lay the step's paper anew where the sheet stands, its panel as tall.
         const laid = settling && relaid && !now.onWords && !isNarrow();
         let scrolled = false;
-        if (settling && now.unread) {
-          if (relaid) scrolled = showStatement(plaque.current, sheet.current);
+        const element = sheet.current;
+        const { tapped = false, unread = false } = now ?? {};
+        const was = whole.current?.room;
+        const room =
+          (settling ? relaid : resized || answered) && element !== null
+            ? clearCard(plaque.current, element, {
+                was,
+                tapped,
+                opening: settling,
+                answered,
+                unread,
+              })
+            : undefined;
+        if (room !== undefined && element !== null) {
+          whole.current = { element, room };
+          scrolled = !settling || was?.to.zoom !== room.to.zoom || was?.to.top !== room.to.top;
+        } else if (settling && (unread || fitsWhole(plaque.current, element))) {
+          if (relaid) scrolled = showStatement(plaque.current, element);
         } else if (resized || laid || answered) {
           const changed = panelResized || laid || answered;
-          const element = sheet.current;
-          const room = settling
-            ? undefined
-            : clearCard(plaque.current, element, whole.current?.room, answered);
-          if (room !== undefined && element !== null) whole.current = { element, room };
-          scrolled =
-            room !== undefined ||
-            clearPanel(plaque.current, element, changed, settling, now?.tapped === true);
+          scrolled = clearPanel(plaque.current, element, changed, settling, tapped, answered);
         }
         if (scrolled) lag = 4;
+        // Where its parts are drawn already: a round of a new zoom is measured by the next.
+        else if (whole.current !== undefined) clearTools(whole.current.element, true);
       }
       relaid = false;
       resized = false;
@@ -981,7 +1005,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const last = laying.current;
     if (last?.at === at && last.stage === opening) return;
     const own = statementOf(step);
-    const unread = opening !== last?.stage || (own !== "" && own !== last.statement);
+    const unread = own !== "" && (opening !== last?.stage || own !== last.statement);
     laying.current = {
       at,
       statement: own === "" ? (last?.statement ?? "") : own,
@@ -1208,7 +1232,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const lastOfStage = stage !== undefined && at === stage.last;
   const primary: "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = checking
     ? "walk.check"
-    : phase === "walk" && stage?.key === "box" && step?.fork !== undefined
+    : phase === "walk" && stage?.key === "box" && lastOfStage && step?.fork !== undefined
       ? "walk.to-box"
       : phase === "walk" && stage?.key === "key" && !lastOfStage
         ? "walk.next-step"
@@ -1236,6 +1260,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         : undefined,
     );
   const role = step?.role;
+  // How large the step's words are drawn on its paper, so that the element lays none too small to
+  // read; a paper with none, as the Box's why, is as small as shows its picture whole.
+  const worded = statementOf(step) !== "" || step?.instruction !== undefined;
+  const letters = worded
+    ? { [PAPER_LETTERS]: String(statementLetters(statementWidth())) }
+    : undefined;
 
   return (
     <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
@@ -1245,6 +1275,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             <novatrail-canvas
               ref={sheet}
               lang={screenLanguage}
+              {...(letters === undefined ? {} : { style: letters })}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
               // The manifest, its text language where its explanation language is, before the widget:

@@ -11,7 +11,7 @@
 // the sheet's foot: the sign, the lines, the switch of voicing and the buttons in one row, and what
 // stands over the row while the step holds it.
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode, Ref, RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readQuota, shareText } from "../account/quota.ts";
 import { useApi } from "../api/ApiContext.tsx";
@@ -233,6 +233,7 @@ export function TutorPanel({
   above,
   greeting,
   talk,
+  talkRef,
   acts,
 }: {
   /** The panel is open; closed, the button at the side stands, if the kit has it. */
@@ -264,6 +265,8 @@ export function TutorPanel({
   readonly greeting?: string | undefined;
   /** The conversation after its first line. */
   readonly talk: ReactNode;
+  /** The conversation, for a screen that says what of it stands in sight. */
+  readonly talkRef?: RefObject<HTMLElement | null>;
   /** The buttons at the conversation's foot. */
   readonly acts?: ReactNode;
 }) {
@@ -274,7 +277,7 @@ export function TutorPanel({
   // screen; each opening begins at half.
   const [full, setFull] = useState(false);
   const grab = useGrabber(".nt-tutor-panel", full, setFull);
-  const talkBox = useKeptWords(at);
+  const talkBox = useKeptWords(at, talkRef);
   // The dialog of the grown-ups' PIN, which grown-up mode's key opens.
   const [pad, setPad] = useState(false);
   useEffect(() => {
@@ -380,8 +383,9 @@ export function TutorPanel({
  * foot and back, and its lines wrap anew: the line there, and how much of it has gone past the top.
  * One held at its foot, where the newest words stand, is held there.
  */
-function useKeptWords(at: string) {
-  const box = useRef<HTMLElement>(null);
+function useKeptWords(at: string, given?: RefObject<HTMLElement | null>) {
+  const own = useRef<HTMLElement>(null);
+  const box = given ?? own;
   const kept = useRef<{ readonly line: Element; readonly gone: number } | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the panel's new place wraps the lines.
   useLayoutEffect(() => {

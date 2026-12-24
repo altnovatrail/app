@@ -16,6 +16,8 @@ import { walkFixture } from "../../test/walk.tsx";
 import {
   clearCard,
   clearPanel,
+  clearTools,
+  fitsWhole,
   heightChanged,
   placePlaque,
   type Resized,
@@ -302,6 +304,21 @@ describe("the sheet as a step is laid", () => {
     expect(boxIn(host, ".tracing-cover").top).toBe(68);
   });
 
+  it("gives back no more than to where the element lays a new paper", async () => {
+    await page.viewport(390, 844);
+    const paper = { x: 90, y: 180, w: 284, h: 100 };
+    const { host, viewport } = scrollingSheet({ x: 90, y: 280, w: 284, h: 700 }, paper);
+    const plaque = plaqueOf(0);
+    placePlaque(plaque, host);
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68);
+    // The next step's panel is low, and leaves room under it.
+    resize(host, 60);
+    showStatement(plaque, host);
+    expect(boxIn(host, ".tracing-cover").top).toBe(68 + 34);
+    expect(viewport.scrollTop).toBe(180 - 68 - 34);
+  });
+
   it("keeps it there over a plaque in the middle, and with no panel laid", async () => {
     await page.viewport(820, 1180);
     const paper = { x: 10, y: 102, w: 800, h: 200 };
@@ -343,8 +360,29 @@ describe("the sheet as a step is laid", () => {
   });
 });
 
+describe("whether a step's card fits whole", () => {
+  it("goes by the room between the rail's top and what covers its foot, wherever the sheet is scrolled", async () => {
+    await page.viewport(390, 844);
+    const paper = { x: 90, y: 102, w: 284, h: 150 };
+    const { host, viewport } = scrollingSheet({ x: 90, y: 252, w: 284, h: 100 }, paper);
+    const plaque = plaqueOf(0);
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("middle");
+    const panel = host.shadowRoot?.querySelector(".widget-panel") as HTMLElement;
+    const room = plaque.offsetTop - 68 - 12;
+    panel.style.height = `${room - 150}px`;
+    viewport.scrollTop = 200;
+    expect(fitsWhole(plaque, host)).toBe(true);
+    panel.style.height = `${room - 149}px`;
+    expect(fitsWhole(plaque, host)).toBe(false);
+    panel.style.height = "0px";
+    expect(fitsWhole(plaque, host)).toBe(false);
+  });
+});
+
 describe("the step's whole card over a plaque in the middle, on a phone", () => {
   const PAPER = { x: 87, y: 102, w: 287, h: 140 };
+  const TAPPED = { tapped: true };
   /** The sheet under the top bar of its screen, which ends at 60. */
   const sheetOf = (h: number) => {
     const sheet = scrollingSheet({ x: 87, y: 242, w: 287, h }, PAPER);
@@ -353,6 +391,17 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     document.body.append(main);
     main.append(sheet.host);
     return sheet;
+  };
+  /** Such a sheet with the page's zoom, as the element draws it. */
+  const zooming = ({ host, viewport }: ReturnType<typeof sheetOf>) => {
+    const page = viewport.firstElementChild as HTMLElement;
+    Object.defineProperty(host, "zoom", {
+      get: () => Number(page.style.zoom || 1),
+      set: (value: number) => {
+        page.style.zoom = String(value);
+      },
+    });
+    return { host: host as HTMLElement & { zoom: number }, viewport };
   };
   const cardOf = (host: HTMLElement) => ({
     top: host.shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect().top,
@@ -364,17 +413,21 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     const plaque = plaqueOf(100);
     const { host, viewport } = sheetOf(1);
     placePlaque(plaque, host);
-    expect(clearCard(plaque, null)).toBeUndefined();
-    expect(clearCard(plaque, host)).toBeUndefined();
+    expect(clearCard(plaque, null, TAPPED)).toBeUndefined();
+    expect(clearCard(plaque, host, TAPPED)).toBeUndefined();
     // The panel ends 30 under where it is clear of the plaque.
     const panel = host.shadowRoot?.querySelector(".widget-panel") as HTMLElement;
     panel.style.height = `${plaque.offsetTop - 12 - 242 + 30}px`;
-    expect(clearCard(plaque, host)?.from.top).toBe(0);
+    expect(clearCard(plaque, host, TAPPED)?.from.top).toBe(0);
     expect(viewport.scrollTop).toBe(30);
     expect(cardOf(host)).toEqual({ top: 72, foot: plaque.offsetTop - 12 });
-    // One the child has scrolled wholly under the plaque stays there.
+    // One the child has scrolled wholly under the plaque stays there, till an act of theirs is answered.
     panel.style.top = "1000px";
-    expect(clearCard(plaque, host)).toBeUndefined();
+    panel.style.height = "100px";
+    expect(clearCard(plaque, host, TAPPED)).toBeUndefined();
+    expect(clearPanel(plaque, host, true, false, true)).toBe(false);
+    expect(clearPanel(plaque, host, true, false, true, true)).toBe(true);
+    expect(cardOf(host).foot).toBe(plaque.offsetTop - 12);
   });
 
   it("brings back at an answer a statement a longer one before it pushed under the bar, not the child's scroll", async () => {
@@ -382,19 +435,104 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     const plaque = plaqueOf(300);
     const { host, viewport } = sheetOf(340);
     placePlaque(plaque, host);
-    expect(clearCard(plaque, host)).toBeUndefined();
+    expect(clearCard(plaque, host, TAPPED)).toBeUndefined();
     expect(clearPanel(plaque, host, true, false, true)).toBe(true);
     const pushed = viewport.scrollTop;
     expect(cardOf(host).top).toBeLessThan(60);
     plaque.querySelector(".nt-plaque-over")?.remove();
     placePlaque(plaque, host);
     // The plaque shrinks under the child's taps: the sheet stays.
-    expect(clearCard(plaque, host)).toBeUndefined();
+    expect(clearCard(plaque, host, TAPPED)).toBeUndefined();
     expect(viewport.scrollTop).toBe(pushed);
-    expect(clearCard(plaque, host, undefined, true)).toBeDefined();
+    expect(clearCard(plaque, host, { ...TAPPED, answered: true })).toBeDefined();
     expect(cardOf(host).top).toBe(72);
     viewport.scrollTop = 90;
-    expect(clearCard(plaque, host, undefined, true)).toBeUndefined();
+    expect(clearCard(plaque, host, { ...TAPPED, answered: true })).toBeUndefined();
+  });
+
+  it("draws a panel of taps too tall for its room back to stand whole over the plaque, to 0.85 at most", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(300);
+    for (const [spare, zoom] of [
+      [30, "fits"],
+      [400, 0.85],
+    ] as const) {
+      const room = plaque.offsetTop - 12 - 72;
+      const sheet = zooming(sheetOf(room + spare));
+      const { host } = sheet;
+      placePlaque(plaque, host);
+      const aside = clearCard(plaque, host, { ...TAPPED, answered: true });
+      expect(aside?.from).toMatchObject({ zoom: 1, top: 0 });
+      expect(sheet.host.zoom).toBeCloseTo(zoom === "fits" ? room / (room + spare) : zoom, 2);
+      expect(Math.abs((cardOf(host).foot ?? 0) - (plaque.offsetTop - 12))).toBeLessThan(2);
+      // Drawn back as far as it may be, the next answer draws it no further.
+      const drawn = host.zoom;
+      expect(
+        clearCard(plaque, host, { ...TAPPED, was: aside, answered: true })?.to.zoom ?? drawn,
+      ).toBe(drawn);
+      host.closest("main")?.remove();
+    }
+  });
+
+  it("stands a step's card whole as it opens, at every width, and larger again as its parts settle", async () => {
+    await page.viewport(820, 1180);
+    const plaque = plaqueOf(300);
+    const { host } = zooming(sheetOf(plaque.offsetTop - 242 + 100));
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("middle");
+    expect(clearCard(plaque, host, TAPPED)).toBeUndefined();
+    const was = clearCard(plaque, host, { ...TAPPED, opening: true });
+    expect(host.zoom).toBeLessThan(1);
+    expect(cardOf(host).top).toBeGreaterThanOrEqual(71);
+    expect(cardOf(host).foot).toBeLessThanOrEqual(plaque.offsetTop - 11);
+    // A verdict after it goes by the same rule, though the window is wide.
+    plaque
+      .querySelector<HTMLElement>(".nt-plaque-over > div")
+      ?.style.setProperty("height", "315px");
+    placePlaque(plaque, host);
+    const drawn = host.zoom;
+    const less = clearCard(plaque, host, { ...TAPPED, was, answered: true });
+    expect(host.zoom).toBeLessThan(drawn);
+    plaque.querySelector(".nt-plaque-over")?.remove();
+    placePlaque(plaque, host);
+    clearCard(plaque, host, { ...TAPPED, was: less, opening: true });
+    expect(host.zoom).toBe(1);
+  });
+
+  it("opens a card too tall even so at its statement, or at its picture where that was read", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(300);
+    const opening = { ...TAPPED, opening: true };
+    const first = zooming(sheetOf(500)).host;
+    placePlaque(plaque, first);
+    expect(clearCard(plaque, first, { ...opening, unread: true })).toBeDefined();
+    expect(first.zoom).toBe(0.85);
+    expect(Math.abs((cardOf(first).top ?? 0) - 72)).toBeLessThan(2);
+    first.closest("main")?.remove();
+    const next = zooming(sheetOf(500)).host;
+    placePlaque(plaque, next);
+    expect(clearCard(plaque, next, opening)).toBeDefined();
+    expect(Math.abs((cardOf(next).foot ?? 0) - (plaque.offsetTop - 12))).toBeLessThan(2);
+  });
+
+  it("hides the sheet's tools while a card drawn back runs under them, on a phone alone", async () => {
+    await page.viewport(390, 844);
+    const { host } = sheetOf(100);
+    clearTools(host, true);
+    expect(host).not.toHaveAttribute("tools-hidden");
+    const part = (name: string) => host.shadowRoot?.querySelector(name) as HTMLElement;
+    for (const name of [".tracing-cover", ".widget-panel"]) part(name).style.left = "50px";
+    clearTools(host, true);
+    expect(host).toHaveAttribute("tools-hidden");
+    part(".tools").style.display = "none";
+    clearTools(host, true);
+    expect(host).toHaveAttribute("tools-hidden");
+    clearTools(host, false);
+    expect(host).not.toHaveAttribute("tools-hidden");
+    await page.viewport(820, 1180);
+    part(".tools").style.display = "";
+    clearTools(host, true);
+    expect(host).not.toHaveAttribute("tools-hidden");
   });
 
   it("leaves a card too tall for it, and every card wider than a phone", async () => {
@@ -402,13 +540,13 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     const plaque = plaqueOf(100);
     const tall = sheetOf(700);
     placePlaque(plaque, tall.host);
-    expect(clearCard(plaque, tall.host)).toBeUndefined();
+    expect(clearCard(plaque, tall.host, TAPPED)).toBeUndefined();
     expect(tall.viewport.scrollTop).toBe(0);
     await page.viewport(820, 1180);
     const wide = sheetOf(plaque.offsetTop - 12 - 242 + 30);
     placePlaque(plaque, wide.host);
     expect(plaque.dataset.at).toBe("middle");
-    expect(clearCard(plaque, wide.host)).toBeUndefined();
+    expect(clearCard(plaque, wide.host, TAPPED)).toBeUndefined();
   });
 });
 

@@ -11,7 +11,7 @@
 // adult. "Explain differently", once on a rung, is the panel's, at
 // its foot, and in its place "Ask again" while the rung's words came without the learner's own key:
 // ExplainButton, the line marker's pop-over's too.
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { ReadAloud } from "../voice/ReadAloud.tsx";
@@ -38,6 +38,8 @@ export interface TutorWordsProps {
   readonly note?: string;
   /** "Report a problem" with the words shown, below them; none for a learner it is not offered. */
   readonly report?: ReactNode;
+  /** The bubble of the words. */
+  readonly bubble?: Ref<HTMLDivElement>;
 }
 
 export function TutorWords({
@@ -50,12 +52,13 @@ export function TutorWords({
   explaining = false,
   note,
   report,
+  bubble,
 }: TutorWordsProps) {
   const { words } = useLanguage();
   return (
     <>
       {text === undefined ? null : (
-        <div className="nt-bubble nt-bubble-words" data-rung={rung} data-grown={grown}>
+        <div ref={bubble} className="nt-bubble nt-bubble-words" data-rung={rung} data-grown={grown}>
           {grown ? (
             <span className="nt-bubble-label">
               <Icon value="grown-up" />
