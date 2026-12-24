@@ -872,6 +872,8 @@ export const en = {
   /** The heading of the modules the profile may connect. */
   "subjects.catalog": "Catalog",
   "subjects.catalog-empty": "The catalog has no modules for this profile yet",
+  /** In its place once the profile has modules: a new profile starts with those the server names. */
+  "subjects.catalog-rest-empty": "The catalog has nothing else for this profile yet",
   /** On a module's card when its explanation language is not the screen's; {language} is its name. */
   "subjects.explanation-language": "Explanation language: {language}",
   /** A module connected that has no current version for the learner. */
@@ -2112,7 +2114,7 @@ export const en = {
   /** On a child's page in Settings: what the grown-up reads of the child's learning. */
   "adults.learning": "Learning",
   "adults.learning-note":
-    "Too easy or too hard? Each grade is a subject of its own: connect another one on the page Subjects of {pseudonym}'s profile.",
+    "Too easy or too hard? Choose another grade on the course's card, on Home of {pseudonym}'s profile.",
   /** The page of a child's attempts and of the mistakes that repeat in them, for the grown-up alone. */
   "progress.title": "Tasks and mistakes",
   "progress.none": "Nothing solved yet",

@@ -660,6 +660,7 @@ export const ru = {
   "subjects.unnamed": "Названия некоторых модулей не пришли",
   "subjects.catalog": "Каталог",
   "subjects.catalog-empty": "В каталоге пока нет модулей для этого профиля",
+  "subjects.catalog-rest-empty": "Больше в каталоге для этого профиля пока ничего нет",
   "subjects.explanation-language": "Язык объяснений: {language}",
   "subjects.unavailable": "Сейчас недоступен",
   "subjects.connect": "Подключить",
@@ -1640,7 +1641,7 @@ export const ru = {
   "tutor.operator": "Кто ведёт приложение",
   "adults.learning": "Учёба",
   "adults.learning-note":
-    "Слишком легко или трудно? Каждый класс — отдельный предмет: подключите другой на странице «Предметы» в профиле {pseudonym}.",
+    "Слишком легко или трудно? Выберите другой класс на карточке курса, на главной в профиле {pseudonym}.",
   "progress.title": "Задачи и ошибки",
   "progress.none": "Решённых задач пока нет",
   "progress.none-line": "Здесь будет то, что решает {pseudonym}, и почему дана каждая задача.",

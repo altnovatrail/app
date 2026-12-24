@@ -848,7 +848,9 @@ describe("Subjects", () => {
     // No map for a module with no current version.
     expect(maths.queryByRole("button", { name: "Карта навыков" })).toBeNull();
     expect((await card("novatrail/gone")).getByText("Сейчас недоступен")).toBeTruthy();
-    expect(await screen.findByText("В каталоге пока нет модулей для этого профиля")).toBeTruthy();
+    expect(
+      await screen.findByText("Больше в каталоге для этого профиля пока ничего нет"),
+    ).toBeTruthy();
     // Its page says so, and disconnects it: nothing else can be read of it.
     await userEvent.click((await card("novatrail/gone")).getByRole("button", { name: "О модуле" }));
     const page = within(await screen.findByRole("region", { name: "novatrail/gone" }));
@@ -1451,6 +1453,19 @@ describe("Subjects while its lists are read", () => {
       "Explanation language: Russian · no English translation",
     ]);
     expect(notes[0]?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("says that the catalog has nothing else once its modules are connected, as a new profile's are", async () => {
+    const setup = { page: "subjects" as const, catalog: [{ moduleId: MATH, packageDigest: D1 }] };
+    await renderSubjects({ ...setup, connected: [{ moduleId: MATH, packageDigest: D1 }] });
+    expect(
+      await screen.findByText("The catalog has nothing else for this profile yet"),
+    ).toBeVisible();
+    cleanup();
+    await renderSubjects({ ...setup, catalog: [] });
+    expect(
+      await screen.findByText("The catalog has no modules for this profile yet"),
+    ).toBeVisible();
   });
 
   it("stands with the shapes of the cards and of the count under their headings", () => {
