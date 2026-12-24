@@ -28,6 +28,7 @@ import type {
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useApi } from "../../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../../api/failure.ts";
 import { failureText } from "../../api/words.ts";
@@ -37,19 +38,31 @@ import { isNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
 import { useWidgets } from "../../boot/Boot.tsx";
+import { usePens } from "../../canvas/pens.ts";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
+import { type Aside, giveBack } from "../../paper/aside.ts";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
-import { stepPicture } from "./picture.ts";
-import { clearPanel, heightChanged, placePlaque, type Resized, showStatement } from "./plaque.ts";
+import { type StepPicture, stepPicture } from "./picture.ts";
+import {
+  clearCard,
+  clearPanel,
+  clearTools,
+  fitsWhole,
+  heightChanged,
+  placePlaque,
+  type Resized,
+  showStatement,
+} from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
@@ -121,7 +134,7 @@ interface StepState {
   /** A fork's options picked, and the words of the last. */
   readonly picked: readonly number[];
   readonly said?: string;
-  /** The last option picked whose move the widget lays. */
+  /** The option picked last, where it has a move: the widget lays it, else the step's own view. */
   readonly option?: number;
   /** A guess with no score: what the widget's state says is chosen. */
   readonly pick?: string;
@@ -210,6 +223,11 @@ type Phase = "walk" | "end";
 
 /** What a learner touches the screen by: from then on the sheet's scroll is theirs. */
 const TOUCHES = ["pointerdown", "keydown", "wheel"] as const;
+/**
+ * How long an opening step's card stands the same before it is laid, ms: its picture and its widget
+ * tell their sizes one after the other, and each would move the sheet.
+ */
+const STANDS = 100;
 
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
@@ -228,7 +246,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       opened.kept?.walk?.stop,
       opened.ended,
       opened.openAttempt?.segment,
-      (at) => stepOf(lesson, stops[at])?.marks !== undefined,
+      (at) => stepOf(lesson, stops[at])?.marks,
     ),
   );
   const [reached, setReached] = useState(at);
@@ -254,6 +272,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     readonly memo?: open.Memo;
   }>({});
   const sheet = useRef<CanvasElement>(null);
+  const pens = usePens();
   const plaque = useRef<HTMLElement>(null);
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
@@ -341,11 +360,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return made;
   }, [origin, lesson, kinds, digest, seed]);
 
-  const segmentKind =
-    stop?.kind === "step"
-      ? kinds[lesson.segments[stop.segment - 1]?.interactive?.kind ?? ""]
-      : undefined;
+  const kindName =
+    stop?.kind === "step" ? lesson.segments[stop.segment - 1]?.interactive?.kind : undefined;
+  const segmentKind = kindName === undefined ? undefined : kinds[kindName];
   const widget = stop?.kind === "step" ? widgets[stop.segment] : undefined;
+  // The step's paper comes to the sheet with its widget, once the widget's kind is read: the element
+  // fits the two together, and a paper laid alone before would give the widget another width. Till
+  // then the sheet keeps the paper it has: the strokes on it stand on no other.
+  const kindAwaited = kindName !== undefined && segmentKind === undefined;
   // The widget cannot serve the step — its kind unread, or it failed — and the
   // step needs it: it waits on the widget, or its marks name a part of it.
   const down =
@@ -354,46 +376,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     (origin === undefined || segmentKind === "failed" || failed.has(stop.segment)) &&
     (widgetWaits(step) || (step.marks !== undefined && !marksOnWords(step)));
 
-  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn.
-  useEffect(() => {
-    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
-      return;
-    }
-    let current = true;
-    const own = stops.flatMap((each, i) =>
-      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
-        ? [stepOf(lesson, each)].filter((found) => found !== undefined)
-        : [],
-    );
-    void stepPicture(step, own, {
-      text: words.text(STAGE_KEYS[stage.key]),
-      colours: CHIPS[stage.key],
-    }).then(
-      (picture) => {
-        if (current) {
-          setPaper({
-            stop: at,
-            paper: { statement: picture.statement, source: "lesson", words: picture.words },
-          });
-        }
-      },
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [phase, at, stop, step, stage, stops, lesson, words]);
-
   // Each stage has its own strokes: a new stage gives the sheet the ones it left there. A stage
   // opened from the stages' pop-over opens afresh, at its first step with none of its marks: its
   // steps expect the marks of their earlier steps of the stage again, and a mark that stays from a
   // pass before is fixed, takes no tap, and is no mark of the first step's own.
   const stageKey = stage?.key;
   const [afresh, setAfresh] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a stage opened afresh gives a new, empty history.
+  /** Which sheet it is, one after another. */
+  const [nth, setNth] = useState(0);
+  // Another sheet of the same stage has the strokes made on the one before too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a stage opened afresh gives a new, empty history, and another sheet the one kept by then.
   const history = useMemo(
     () => (stageKey === undefined ? [] : (histories.current[stageKey] ?? [])),
-    [stageKey, afresh],
+    [stageKey, afresh, nth],
   );
 
   /** The state of the lesson on the device, written as the learner gets further. */
@@ -632,8 +627,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       return unjudged();
     }
     // The pen's strokes on the parts are scratch on every step: the pen marks words, a tap parts.
+    const { tap } = step.marks;
     const line = words.text(
-      step.marks.tap === undefined ? "walk.empty-line" : "walk.empty-tap-line",
+      tap === undefined
+        ? "walk.empty-line"
+        : tap === "tick"
+          ? "walk.empty-tick-line"
+          : "walk.empty-tap-line",
     );
     change(at, (was) => judged(was, verdict, step.praise, line, workLaid(step)));
     answer();
@@ -700,6 +700,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       if (chosen?.move !== undefined && !state.right) answer();
       change(at, (was) => {
         if (was.right) return was;
+        // The scene and the words are the last pick's alone: what an earlier option left of either
+        // would contradict the other.
+        const { option: _, said: __, ...rest } = was;
         const picked = forkPick(fork, was.picked, option);
         // The pick that ends a fork of all says the step's praise, as the right ones may be picked
         // in any order and an option's words can say only what it is, not that it was the last.
@@ -707,7 +710,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           picked.done && fork.pick === "all" && praise !== undefined ? praise : chosen?.feedback;
         // A trap's pick lights the chip alone: the fork still counts it for nothing.
         return {
-          ...was,
+          ...rest,
           picked: picked.picked,
           right: picked.done,
           trap: chosen?.trap === true,
@@ -813,9 +816,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The tutor's plaque is placed anew after each render, as what it says may have changed, before
   // it is painted; and in the next frame as the window, the sheet's scroll, the paper, the widget's
   // panel or the plaque itself change — the element tells of none but the paper's place, and
-  // placing it at once as it resizes would resize it again within the observer's own round. A change
-  // of height of the panel or the plaque at its width also scrolls the sheet so that the panel clears
-  // the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
+  // placing it at once as it resizes would resize it again within the observer's own round.
+  // As a step opens its card is stood whole over the plaque, drawn back if it must be, once its
+  // parts have stood the same a while, and again as a plaque in the middle grows or an act is
+  // answered; what follows is for a card that needs none of it. A change of height of the panel or
+  // the plaque at its width also scrolls the sheet so that the panel clears the plaque, or, beside it, a change of the panel's alone so that it clears the window's foot; a
   // scroll, the window or a zoom does not. But a step whose statement or stage is new, the learner
   // has not read: the sheet keeps the top of its paper in sight as its parts are laid, till the
   // learner's first touch. The next step on that statement brings the panel into sight, wider than a
@@ -836,6 +841,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         /** Its statement or its stage is new. */
         readonly unread: boolean;
         touched: boolean;
+        /** Its picture is on the paper: till then the sheet shows the step before. */
+        drawn: boolean;
         /** It is read and marked on its statement: only a new height of its panel scrolls it, no answer. */
         readonly onWords: boolean;
         /** Its taps are the widget's, on its panel, and no choice of the plaque's. */
@@ -843,64 +850,139 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       }
     | undefined
   >(undefined);
+  /** The sheet a round has made room on for the whole card, and that room. */
+  const whole = useRef<{ readonly element: CanvasElement; readonly room: Aside } | undefined>(
+    undefined,
+  );
+  /**
+   * The sheet whose paper a round has held where it lay, its element laying it by itself no more, and
+   * the stage and the widget it was held on.
+   */
+  const held = useRef<{ readonly element: CanvasElement; readonly on: string } | undefined>(
+    undefined,
+  );
+  /** The step's stage and its widget, which one sheet is laid for. */
+  const on = `${stageKey} ${stop?.segment}`;
+  // The paper held for another stage or widget would keep its place and its size: the step gets a
+  // sheet of its own as its picture is drawn, and its widget is laid on that one alone.
+  const turns =
+    held.current !== undefined && held.current.element === sheet.current && held.current.on !== on;
+  /** The same of the step whose paper the sheet was given last. */
+  const laidOn = useRef(on);
+  const giveWhole = useCallback(() => {
+    if (whole.current !== undefined) {
+      giveBack(whole.current.element, whole.current.room, true);
+      clearTools(whole.current.element, false);
+    }
+    whole.current = undefined;
+  }, []);
   /** Asks for a round of the plaque and the scroll in the next frame. */
   const round = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
   const answerRound = useRef<(() => void) | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each sheet has parts of its own to watch.
   useEffect(() => {
     if (!onSheet) return;
     const element = sheet.current;
     const root = element?.shadowRoot;
     let frame = 0;
     let relaid = false;
+    // It was laid anew before the learner's first touch.
+    let opens = false;
     // The frames till the element has laid its parts by a round's own scroll, or by a new place of its
     // paper: it does so in the frame of the event, after this round's, and a few frames are enough
     // for an event never sent.
     let lag = 0;
     let resized = false;
+    // When the card of a step that opens has stood the same long enough to be laid, and that it has.
+    let stands = 0;
+    let waited = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let panelResized = false;
     let answered = false;
+    // Where the sheet stood as the learner last pressed: their act, once it is answered.
+    let stood = 0;
     const seen = new WeakMap<Element, Resized["contentRect"]>();
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
+    const scrolledTo = () => root?.querySelector(".viewport")?.scrollTop ?? 0;
     const settle = () => {
       if (plaque.current !== null) {
         placePlaque(plaque.current, sheet.current);
         if (lag > 0) {
           lag -= 1;
-          frame = requestAnimationFrame(settle);
+          again();
           return;
         }
         const now = laying.current;
-        const settling = now?.touched === false;
+        // A touch that comes before the opening card is laid does not leave it as it came, unless it
+        // has scrolled the sheet.
+        const settling =
+          now !== undefined &&
+          !answered &&
+          (!now.touched || (opens && Math.abs(scrolledTo() - stood) <= 1));
+        if (settling && relaid && waited !== stands) {
+          if (now.drawn) {
+            timer = setTimeout(() => {
+              waited = stands;
+              settle();
+            }, stands - performance.now());
+          }
+          return;
+        }
         // The element may lay the step's paper anew where the sheet stands, its panel as tall.
         const laid = settling && relaid && !now.onWords && !isNarrow();
         let scrolled = false;
-        if (settling && now.unread) {
-          if (relaid) scrolled = showStatement(plaque.current, sheet.current);
+        const element = sheet.current;
+        const { tapped = false, unread = false } = now ?? {};
+        const was = whole.current?.room;
+        const room =
+          (settling ? relaid : resized || answered) && element !== null
+            ? clearCard(plaque.current, element, {
+                was,
+                tapped,
+                opening: settling,
+                answered,
+                unread,
+              })
+            : undefined;
+        if (room !== undefined && element !== null) {
+          whole.current = { element, room };
+          held.current = { element, on: laidOn.current };
+          scrolled = !settling || was?.to.zoom !== room.to.zoom || was?.to.top !== room.to.top;
+        } else if (settling && (unread || fitsWhole(plaque.current, element))) {
+          if (relaid) scrolled = showStatement(plaque.current, element);
         } else if (resized || laid || answered) {
           const changed = panelResized || laid || answered;
-          scrolled = clearPanel(
-            plaque.current,
-            sheet.current,
-            changed,
-            settling,
-            now?.tapped === true,
-          );
+          scrolled = clearPanel(plaque.current, element, changed, settling, tapped, answered);
         }
         if (scrolled) lag = 4;
+        // Where its parts are drawn already: a round of a new zoom is measured by the next.
+        // One the learner has zoomed since is theirs, and has its tools.
+        else if (whole.current !== undefined) {
+          const { element, room } = whole.current;
+          clearTools(element, element.zoom === room.to.zoom);
+        }
       }
       relaid = false;
+      opens = false;
       resized = false;
       panelResized = false;
       answered = false;
     };
+    // Between two frames, so that the element draws its parts by a new zoom and its scroll in one:
+    // asked within a frame, it would draw the zoom in it and the scroll in the next.
     const again = () => {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(settle);
+      frame = requestAnimationFrame(() => {
+        timer = setTimeout(settle);
+      });
     };
     const moved = () => {
       relaid = true;
+      if (laying.current?.touched === false) opens = true;
+      stands = performance.now() + STANDS;
       again();
     };
     const replaced = () => {
@@ -909,8 +991,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
     const onScroll = () => {
       if (lag > 0) lag = 1;
-      // No scroll of a round's own: the learner's, which an answer leaves as it is.
-      else answered = false;
+      // No scroll of a round's own: the learner's, which an answer leaves as it is. Within a pixel,
+      // as a browser keeps a scroll to its own fraction.
+      else if (Math.abs(scrolledTo() - stood) > 1) answered = false;
+      // One they made before the act, told of only after it, as where frames come late: the answer
+      // stands, and is measured once the element has laid its parts by that scroll.
+      else if (answered) lag = 1;
       again();
     };
     round.current = moved;
@@ -921,6 +1007,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       again();
     };
     const touch = () => {
+      stood = scrolledTo();
       if (laying.current !== undefined) laying.current.touched = true;
     };
     const observer = new ResizeObserver((entries) => {
@@ -939,6 +1026,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     root?.addEventListener("scroll", onScroll, { capture: true, passive: true });
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(frame);
       round.current = undefined;
       answerRound.current = undefined;
@@ -948,7 +1036,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       element?.removeEventListener("tracingchange", replaced);
       root?.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [onSheet]);
+  }, [onSheet, nth]);
   // Another step on the sheet: its statement is new unless it is the one shown last; a step with
   // none, as the Box's why, leaves that one the last.
   const onWords = step !== undefined && marksOnWords(step);
@@ -961,29 +1049,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const last = laying.current;
     if (last?.at === at && last.stage === opening) return;
     const own = statementOf(step);
-    const unread = opening !== last?.stage || (own !== "" && own !== last.statement);
+    const unread = own !== "" && (opening !== last?.stage || own !== last.statement);
     laying.current = {
       at,
       statement: own === "" ? (last?.statement ?? "") : own,
       stage: opening,
       unread,
       touched: false,
+      drawn: false,
       onWords,
       tapped: step?.fork === undefined,
     };
   }, [onSheet, at, step, onWords, opening]);
-  // The step's picture on the sheet, which may resize nothing.
-  const drawn = paper?.stop === at;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
-  useEffect(() => {
-    if (onSheet && drawn) round.current?.();
-  }, [onSheet, drawn, at, opening]);
-  // An act answered, once what it says is laid.
-  useEffect(() => {
-    if (answers > 0) answerRound.current?.();
-  }, [answers]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
-  const laid = paper !== undefined && widget !== undefined && !down && stop?.kind === "step";
+  const laid =
+    paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A
   // widget is told from another by its segment, bundle and seed, not by the object that gives it.
   const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
@@ -991,6 +1071,86 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   useEffect(() => {
     lastTold.current = undefined;
   }, [standing]);
+  // The next step of the same widget keeps the room till its own card is laid, so that the sheet
+  // moves once; but a sheet the learner has zoomed since is theirs, and the step's room begins there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step looks at the sheet it is given.
+  useLayoutEffect(() => {
+    if (whole.current?.element.zoom !== whole.current?.room.to.zoom) giveWhole();
+  }, [at, opening, giveWhole]);
+  // Another widget or a task has the sheet at the learner's zoom before it is laid by it: the zoom is
+  // the page's, and a widget keeps the width it is first placed at. So has a window of another width,
+  // which lays the paper anew; one of another height alone, as a phone's browser folds its bars, lays
+  // none.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each widget gives back what it was given.
+  useLayoutEffect(() => {
+    let { innerWidth: width } = window;
+    const turned = () => {
+      if (innerWidth !== width) giveWhole();
+      width = innerWidth;
+    };
+    addEventListener("resize", turned, true);
+    return () => {
+      removeEventListener("resize", turned, true);
+      giveWhole();
+    };
+  }, [onSheet, standing, giveWhole]);
+  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn, and
+  // where it could not be. It is asked for before the screen is painted and comes in the same task,
+  // so that the step's words, its paper and a sheet of its own are one change to the eye.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
+  useLayoutEffect(() => {
+    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
+      return;
+    }
+    if (kindAwaited) return;
+    let current = true;
+    const own = stops.flatMap((each, i) =>
+      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
+        ? [stepOf(lesson, each)].filter((found) => found !== undefined)
+        : [],
+    );
+    const lay = (picture?: StepPicture) => {
+      if (!current) return;
+      const old = sheet.current;
+      const another = old !== null && held.current?.element === old && held.current.on !== on;
+      if (another) {
+        held.current = undefined;
+        // The zoom is the page's: the new sheet is laid by the learner's.
+        giveWhole();
+      }
+      laidOn.current = on;
+      flushSync(() => {
+        if (picture !== undefined) {
+          const { statement, words: places } = picture;
+          setPaper({ stop: at, paper: { statement, source: "lesson", words: places } });
+        }
+        if (another) setNth((was) => was + 1);
+      });
+      if (!another || sheet.current === null) return;
+      // The learner's, which no property of app's holds: the new sheet goes on with them.
+      sheet.current.tool = old.tool;
+      sheet.current.grid = old.grid;
+    };
+    void stepPicture(step, own, {
+      text: words.text(STAGE_KEYS[stage.key]),
+      colours: CHIPS[stage.key],
+    }).then(lay, () => lay());
+    return () => {
+      current = false;
+    };
+  }, [phase, at, stop, step, stage, stops, lesson, words, kindAwaited]);
+  // The step's picture on the sheet, which may resize nothing.
+  const drawn = paper?.stop === at;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
+  useEffect(() => {
+    if (!onSheet || !drawn) return;
+    if (laying.current !== undefined) laying.current.drawn = true;
+    round.current?.();
+  }, [onSheet, drawn, at, opening]);
+  // An act answered, once what it says is laid.
+  useEffect(() => {
+    if (answers > 0) answerRound.current?.();
+  }, [answers]);
   const done = phase === "end";
   const passed = done ? stages.length : stageAt(stages, reached);
   const kind = lesson.class === undefined ? undefined : catalogs.classes?.classes[lesson.class];
@@ -1172,7 +1332,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const lastOfStage = stage !== undefined && at === stage.last;
   const primary: "walk.check" | "walk.to-box" | "walk.next-step" | "walk.next" = checking
     ? "walk.check"
-    : phase === "walk" && stage?.key === "box" && step?.fork !== undefined
+    : phase === "walk" && stage?.key === "box" && lastOfStage && step?.fork !== undefined
       ? "walk.to-box"
       : phase === "walk" && stage?.key === "key" && !lastOfStage
         ? "walk.next-step"
@@ -1200,6 +1360,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         : undefined,
     );
   const role = step?.role;
+  // How large the step's words are drawn on its paper, so that the element lays none too small to
+  // read; a paper with none, as the Box's why, is as small as shows its picture whole.
+  const worded = statementOf(step) !== "" || step?.instruction !== undefined;
+  const letters = worded
+    ? { [PAPER_LETTERS]: String(statementLetters(statementWidth())) }
+    : undefined;
 
   return (
     <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
@@ -1207,10 +1373,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         <div className="nt-task-work">
           {phase === "walk" && stop?.kind === "step" ? (
             <novatrail-canvas
+              key={nth}
               ref={sheet}
               lang={screenLanguage}
+              {...(letters === undefined ? {} : { style: letters })}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
+              {...pens}
               // The manifest, its text language where its explanation language is, before the widget:
               // its init tells the widget the language of its own words.
               manifest={canvasManifest(manifest)}

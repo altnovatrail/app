@@ -11,14 +11,28 @@ import { RunEndReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.
 import type { CanvasElement, HistoryEvent, MarksVerdict } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { DeviceFiles } from "../../packages/files.ts";
+import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
+import { changePens } from "../../test/pens.ts";
 import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
+
+/** How long the canvas gives a widget's page to say that it is ready, ms, before it takes it down. */
+const READY_WITHIN = 10_000;
 
 beforeEach(async () => {
   await page.viewport(1194, 834);
+  // No page stands behind the widgets of these tests, and none ever says so: on a loaded machine a
+  // test that is right would outlast that time, and its widget would go from under it.
+  const clock = window.setTimeout.bind(window) as (act: () => void, ms?: number) => number;
+  const kept = vi
+    .spyOn(window, "setTimeout")
+    .mockImplementation(((act: () => void, ms?: number) =>
+      ms === READY_WITHIN ? 0 : clock(act, ms)) as typeof setTimeout);
+  return () => kept.mockRestore();
 });
 
 async function renderWalk(setup: WalkSetup = {}) {
@@ -33,7 +47,11 @@ const part = (name: string) => canvas()?.shadowRoot?.querySelector(name) as HTML
 const top = (name: string) => Math.round(part(name).getBoundingClientRect().top);
 const foot = (name: string) => Math.round(part(name).getBoundingClientRect().bottom);
 /** How far the top of the statement is from the top of the rail of tools, to a pixel's rounding. */
-const underBar = () => Math.abs(top(".tracing-cover") - top(".rail"));
+const underBar = () => {
+  const by = top(".tracing-cover") - top(".rail");
+  // A card drawn back to stand whole begins a gap under the bar.
+  return by > 0 && by <= 12 ? 0 : Math.abs(by);
+};
 
 /** How far the panel's foot is from where it clears the window's, to a pixel's rounding. */
 const offFoot = () => Math.abs(foot(".widget-panel") - (834 - 12));
@@ -56,9 +74,64 @@ async function tallPanel(at: "side" | "middle" = "side", share = at === "side" ?
   return tall;
 }
 
-/** A few frames, in which the sheet's scroll is settled. */
+/**
+ * The panel of the step just laid as tall as ends it right over the plaque, on the screen: the element
+ * scales it from the width it first had, smaller than its paper's where the frames came late, and may
+ * lay the paper anew under it.
+ */
+async function panelToPlaque(plaque: HTMLElement) {
+  await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+  await waitFor(() => expect(plaque.dataset.at).toBe("middle"));
+  const tall = document.createElement("style");
+  canvas()?.shadowRoot?.append(tall);
+  const off = () => {
+    const panel = part(".widget-panel").getBoundingClientRect();
+    const paper = part(".tracing-cover").getBoundingClientRect();
+    // Not scrolled: the card as tall as the room under the bar.
+    const down = part(".viewport").scrollTop;
+    const share = (plaque.offsetTop - 12 - paper.bottom - down) / panel.width;
+    tall.textContent = `.widget-panel { block-size: auto !important; aspect-ratio: 1 / ${share} }`;
+    return paper.height > 0 && panel.width > 0
+      ? Math.abs(
+          part(".widget-panel").getBoundingClientRect().bottom + down - (plaque.offsetTop - 12),
+        )
+      : Number.POSITIVE_INFINITY;
+  };
+  await waitFor(() => expect(off()).toBeLessThanOrEqual(1));
+  await frames();
+  await waitFor(() => expect(off()).toBeLessThanOrEqual(1));
+}
+
+/** How the sheet stands: its scroll, its zoom, its parts and the plaque. */
+const stands = () =>
+  JSON.stringify([
+    canvas()?.zoom,
+    ...[".viewport", ".tracing-cover", ".widget-panel"].map((name) => {
+      const found = part(name);
+      if (!found) return undefined;
+      const { top, width, height } = found.getBoundingClientRect();
+      return [found.scrollTop, top, width, height];
+    }),
+    document.querySelector<HTMLElement>("[data-at]")?.offsetTop,
+  ]);
+
+/**
+ * Frames till the sheet stands still through a few of them, and for longer than app lets the card of a
+ * step that opens stand before it lays it: its scroll is settled.
+ */
 async function frames() {
-  for (let i = 0; i < 6; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  for (let was: string | undefined; was !== stands(); ) {
+    was = stands();
+    await new Promise((done) => setTimeout(done, 150));
+    for (let i = 0; i < 6; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  }
+}
+
+/** The step's card laid with the beginning of its statement under the bar, however late, and left so. */
+async function opensInSight() {
+  await waitFor(() => expect(underBar()).toBeLessThanOrEqual(1));
+  await frames();
+  expect(underBar()).toBeLessThanOrEqual(1);
 }
 
 const canvas = () => document.querySelector("novatrail-canvas") as CanvasElement | null;
@@ -448,6 +521,60 @@ describe("a lesson that goes by stages", () => {
     expect(putIn).toHaveAttribute("aria-disabled", "false");
   });
 
+  // Each pick with the option whose move the widget then lays, none where it lays the step's own view.
+  it.each([
+    ["a wrong move, then the right words", PLAYED, [["Play it", 1], ["End it"]]],
+    [
+      "a wrong move, wrong words, the move again",
+      PLAYED,
+      [["Play it", 1], ["Say it"], ["Play it", 1]],
+    ],
+    [
+      "wrong words, a wrong move, the right words",
+      PLAYED,
+      [["Say it"], ["Play it", 1], ["End it"]],
+    ],
+    ["of all, a right move, then the right words", PLAYED_ALL, [["Play it", 0], ["End it"]]],
+    [
+      "of all, right words, wrong words, the right move",
+      PLAYED_ALL,
+      [["End it"], ["Say it"], ["Play it", 0]],
+    ],
+  ] as const)("lays the scene of the option picked last alone: %s", async (_, lesson, picks) => {
+    await renderWalk({ files: CARDS, lesson });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    for (const [name, option] of picks) {
+      await userEvent.click(await primary(name));
+      const view = option === undefined ? { step: 0 } : { step: 0, option };
+      await waitFor(() => expect(canvas()?.widgetView).toEqual(view));
+    }
+  });
+
+  it("leaves no words of an option picked before under one that has none", async () => {
+    const silent = structuredClone(PLAYED);
+    const first = silent.segments[0]?.interactive?.walkthrough.steps[0] as unknown as {
+      fork: { options: { feedback?: string }[] };
+    };
+    delete first.fork.options[2]?.feedback;
+    await renderWalk({ files: CARDS, lesson: silent });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    await userEvent.click(await primary("Play it"));
+    expect(await panel().findByText("Played.")).toBeVisible();
+    await userEvent.click(await primary("End it"));
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    expect(panel().queryByText("Played.")).toBeNull();
+  });
+
+  it("opens a fork's stage afresh on the step's own scene, with no option's move", async () => {
+    await renderWalk({ files: CARDS, lesson: PLAYED });
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    await userEvent.click(await primary("Play it"));
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0, option: 1 }));
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
+    expect(await primary("Play it")).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
     // Fork's step of marks: the wrong mark's trap.
     await renderWalk({ kept: 5, lesson: TRAPS, files: CARDS });
@@ -719,6 +846,26 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Check"));
     expect(await panel().findByText("Correct")).toBeVisible();
     expect(panel().queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
+  it("gives the canvas the first paper together with the widget, for the element to fit the two at once", async () => {
+    const element = customElements.get("novatrail-canvas")?.prototype as unknown as {
+      paper: unknown;
+    };
+    const { set } = Object.getOwnPropertyDescriptor(element, "paper") as PropertyDescriptor;
+    const hosted: boolean[] = [];
+    const given = vi.spyOn(element, "paper", "set").mockImplementation(function (
+      this: CanvasElement,
+      paper: unknown,
+    ) {
+      set?.call(this, paper);
+      // Once the properties of the same change are all given.
+      if (paper !== undefined) queueMicrotask(() => hosted.push(this.widget !== undefined));
+    });
+    onTestFinished(() => given.mockRestore());
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    expect(hosted[0]).toBe(true);
   });
 
   it("tells the canvas who takes the pointers and the manifest before it gives the widget, whose init says them", async () => {
@@ -999,6 +1146,13 @@ const PICK: open.Lesson = structuredClone(SIGNS);
   };
 }
 
+/** The Box with its choice twice, the first in place of its marks. */
+const TWO_WHYS: open.Lesson = structuredClone(SIGNS);
+{
+  const steps = TWO_WHYS.segments.at(-1)?.interactive?.walkthrough.steps as unknown as unknown[];
+  steps[steps.length - 2] = structuredClone(steps.at(-1));
+}
+
 /**
  * The lesson on signs, the options of its Box's why short words, as a fork's counts are, every
  * right one to be picked, and the step's praise.
@@ -1072,6 +1226,32 @@ const STATE: open.Lesson = structuredClone(SIGNS);
   };
 }
 
+/** That lesson, the second step of its Key one of words, which needs no widget. */
+const WORDS_NEXT: open.Lesson = structuredClone(STATE);
+{
+  const steps = WORDS_NEXT.segments[0]?.interactive?.walkthrough.steps as unknown as unknown[];
+  steps[2] = structuredClone(SIGNS.segments[0]?.interactive?.walkthrough.steps[1]);
+}
+
+/** That lesson, its Key from the second step on over another segment, of a widget of another kind. */
+const TWO_KINDS: open.Lesson = structuredClone(STATE);
+{
+  const [first, ...rest] = TWO_KINDS.segments;
+  const second = structuredClone(first);
+  const steps = (segment: typeof first) => segment?.interactive?.walkthrough.steps as unknown[];
+  steps(first).splice(2);
+  steps(second).splice(0, 2);
+  Object.assign(second?.interactive as object, { kind: "scales" });
+  Object.assign(TWO_KINDS, { segments: [first, second, ...rest] });
+}
+
+/** The files of both kinds. */
+const TWO_FILES = {
+  ...CARDS,
+  "widgets/scales.bundle.json": CARDS["widgets/cards.bundle.json"].replace('"cards"', '"scales"'),
+  "widgets/scales.handles.json": CARDS["widgets/cards.handles.json"],
+};
+
 /** The lesson on signs, the second step of its Key one that expects the widget's state. */
 const STATE_NEXT: open.Lesson = structuredClone(SIGNS);
 {
@@ -1091,6 +1271,20 @@ const PLAYED: open.Lesson = structuredClone(SIGNS);
     options: [
       { text: "Say it", feedback: "Said." },
       { text: "Play it", feedback: "Played.", move: { choose: "A" } },
+      { text: "End it", feedback: "Ended.", right: true },
+    ],
+  };
+}
+
+/** The lesson on signs, its first step a fork of two right options and a wrong one, all to be picked. */
+const PLAYED_ALL: open.Lesson = structuredClone(SIGNS);
+{
+  const first = PLAYED_ALL.segments[0]?.interactive?.walkthrough.steps[0] as { fork?: unknown };
+  first.fork = {
+    pick: "all",
+    options: [
+      { text: "Play it", feedback: "Played.", move: { choose: "A" }, right: true },
+      { text: "Say it", feedback: "Said." },
       { text: "End it", feedback: "Ended.", right: true },
     ],
   };
@@ -1245,7 +1439,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     // "Not sure yet" makes the plaque wide, and the column beside it narrow: a panel taller still.
     const taller = await tallPanel("side", 1.1);
     // The first stop: the statement is new, and stays under the bar.
-    expect(underBar()).toBeLessThanOrEqual(1);
+    await opensInSight();
     taller.remove();
     await tallPanel();
 
@@ -1254,7 +1448,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
-    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(1));
+    await tallPanel();
+    await opensInSight();
     // Its marks are on the words: its verdict leaves them in sight.
     const marks = await judged({ verdict: "right" });
     await waitFor(async () =>
@@ -1265,18 +1460,20 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await frames();
     expect(underBar()).toBeLessThanOrEqual(1);
     marks.mockRestore();
-    // The next step waits on the panel, on the statement read: the panel ends above the foot.
+    // The next step waits on the panel, on the statement read: both stand whole in sight.
+    part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next step"));
     expect(await panel().findByText("Step 2 of 4")).toBeVisible();
-    await waitFor(() =>
-      expect(Math.abs(foot(".widget-panel") - (834 - 12))).toBeLessThanOrEqual(1),
-    );
+    await waitFor(() => {
+      expect(foot(".widget-panel")).toBeLessThanOrEqual(834 - 11);
+      expect(underBar()).toBeLessThanOrEqual(1);
+    });
   });
 
   it("beside the column, brings the panel into sight at an answer, its height unchanged, once an act", async () => {
     await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
     await tallPanel();
-    expect(underBar()).toBeLessThanOrEqual(1);
+    await opensInSight();
     const height = part(".widget-panel").offsetHeight;
     told(["th0"]);
     expect(await panel().findByText("Not yet")).toBeVisible();
@@ -1309,12 +1506,31 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     told(["th1"]);
     expect(await panel().findByText("Correct")).toBeVisible();
     await frames();
-    expect(viewport.scrollTop).toBe(10);
+    // The card, shorter now, has the learner's zoom again, and lies where they left it, to a pixel.
+    expect(canvas()?.zoom).toBe(1);
+    expect(Math.abs(viewport.scrollTop - 10)).toBeLessThanOrEqual(1);
   });
 
   it("brings the panel into sight at a fork's choice that plays its scene, and at no other", async () => {
     await renderWalk({ files: CARDS, lesson: PLAYED });
-    await tallPanel("side", 1.1);
+    const tall = await tallPanel("side", 1.1);
+    // The learner has moved the paper, its panel grows, and they scroll its foot out of sight.
+    const element = canvas() as CanvasElement;
+    if (element.tracing !== undefined) element.tracing = { ...element.tracing };
+    dispatchEvent(new PointerEvent("pointerdown"));
+    // 700 high on the screen: the element scales the panel from the width it first had, small where
+    // the frames came late, and one taller than the room under the bar would end below the window
+    // however far it is brought.
+    await frames();
+    await waitFor(() => {
+      const { width, height } = part(".widget-panel").getBoundingClientRect();
+      const by = width / part(".widget-panel").offsetWidth;
+      tall.textContent = `.widget-panel { block-size: ${700 / by}px !important }`;
+      expect(Math.abs(height - 700)).toBeLessThanOrEqual(1);
+    });
+    await frames();
+    part(".viewport").scrollTop = 0;
+    await frames();
     expect(foot(".widget-panel")).toBeGreaterThan(834);
     const at = part(".viewport").scrollTop;
     await userEvent.click(await primary("Say it"));
@@ -1327,10 +1543,18 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await frames();
     // The learner scrolls as the scene played again is answered: the sheet stays theirs.
     const play = await primary("Play it");
-    play.click();
+    const press = () => {
+      play.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      play.click();
+    };
+    press();
     part(".viewport").scrollTop = 5;
     await frames();
-    expect(part(".viewport").scrollTop).toBe(5);
+    expect(Math.abs(part(".viewport").scrollTop - 5)).toBeLessThan(1);
+    // A scroll right before the act, told of only after it, is none since: the panel comes.
+    part(".viewport").scrollTop = 0;
+    press();
+    await waitFor(() => expect(offFoot()).toBeLessThanOrEqual(1));
   });
 
   it("on a phone, opens a new stage at its statement, and leaves room to scroll the panel clear of a verdict", async () => {
@@ -1342,7 +1566,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     part(".viewport").scrollTop = 200;
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
-    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(1));
+    await tallPanel("middle");
+    await opensInSight();
     // A verdict grows the plaque over the panel's foot: the sheet scrolls until it is clear.
     const marks = await judged({ verdict: "not_yet", text: "Mark that word too.", trap: false });
     await waitFor(async () =>
@@ -1374,6 +1599,342 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       foot(".widget-panel") <= plaque.offsetTop - 11 ||
         Math.abs(top(".widget-panel") - top(".rail")) <= 1,
     ).toBe(true);
+  });
+
+  it("on a phone, stands the whole card over a verdict's plaque, drawn back, and gives the next step the learner's zoom", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    // The panel ends right over the plaque of the step, before its verdict.
+    await panelToPlaque(plaque);
+    const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+    const wholly = () => {
+      expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar) + 11);
+      expect(foot(".widget-panel")).toBeLessThanOrEqual(plaque.offsetTop - 11);
+    };
+    const element = canvas() as CanvasElement;
+    told(["A"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(wholly);
+    await frames();
+    const drawn = element.zoom;
+    expect(drawn).toBeLessThan(1);
+    expect(drawn).toBeGreaterThanOrEqual(0.85);
+    // The next tap takes the verdict off, and the sheet stays still under the finger.
+    told(["A", "B"]);
+    await waitFor(() => expect(panel().queryByText("Not yet")).toBeNull());
+    await frames();
+    expect(element.zoom).toBe(drawn);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await waitFor(wholly);
+    await frames();
+    const last = element.zoom;
+    // The next step's card has the learner's own zoom, and takes it once: the one before stands as it
+    // stood till then.
+    const zooms: (number | undefined)[] = [];
+    let watching = true;
+    const watch = () => {
+      if (zooms.at(-1) !== element.zoom) zooms.push(element.zoom);
+      if (watching) setTimeout(watch);
+    };
+    watch();
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    // A tap too many on the button, before the card is laid: it is laid all the same.
+    dispatchEvent(new PointerEvent("pointerdown"));
+    await waitFor(() => expect(element.zoom).toBe(1));
+    await frames();
+    watching = false;
+    expect(zooms).toEqual([last, 1]);
+    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(40));
+    expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar));
+  });
+
+  it("gives the stage after a card drawn back a sheet of its own, its paper laid as on any new one", async () => {
+    await page.viewport(390, 844);
+    const laid = async (drawn: boolean) => {
+      await renderWalk({ files: CARDS, lesson: STATE });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      const riddle = canvas();
+      if (drawn) await tallPanel("middle");
+      expect((riddle?.zoom ?? 1) < 1).toBe(drawn);
+      told(["c"]);
+      await userEvent.click(await primary("Next"));
+      expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      await waitFor(() => expect(foot(".widget-panel")).toBeGreaterThan(0));
+      await frames();
+      expect(canvas() === riddle).toBe(!drawn);
+      const { left, width } = part(".tracing-cover").getBoundingClientRect();
+      const stood = [canvas()?.zoom, Math.round(left), Math.round(width)];
+      cleanup();
+      return stood;
+    };
+    expect(await laid(true)).toEqual(await laid(false));
+  });
+
+  /** A mark of the learner's on the paper of the step, given to its element and told as it tells one. */
+  const ring = (
+    mark: HistoryEvent = { kind: "mark", t: 40, place: "horns", mark: "loop", on: true },
+  ) => {
+    const element = canvas() as CanvasElement;
+    element.history = [...element.history, mark];
+    element.dispatchEvent(new CustomEvent("historychange", { detail: { events: [mark] } }));
+    return element.history;
+  };
+
+  it("goes on from a card drawn back to a stage marked before, its marks and the learner's tools kept", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    const marks = ring();
+    await stage("Riddle");
+    await tallPanel("middle");
+    const riddle = canvas() as CanvasElement;
+    expect(riddle.zoom).toBeLessThan(1);
+    const pens = changePens(riddle);
+    riddle.tool = "eraser";
+    riddle.grid = "lines";
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    const key = canvas() as CanvasElement;
+    expect(key).not.toBe(riddle);
+    expect(key.history).toEqual(marks);
+    expect([key.pens, key.tool, key.grid]).toEqual([pens, "eraser", "lines"]);
+  });
+
+  it("gives a sheet of its own with its paper on it at once, and loads its widget there alone", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await tallPanel("middle");
+    const riddle = canvas() as CanvasElement;
+    told(["c"]);
+    const bare: boolean[] = [];
+    const views: unknown[] = [];
+    const seen = new MutationObserver(() => {
+      const element = canvas();
+      if (element !== null && element !== riddle) bare.push(element.paper === undefined);
+    });
+    seen.observe(document.querySelector(".nt-task-work") as HTMLElement, { childList: true });
+    const hosted = vi.spyOn(riddle, "widget", "set").mockImplementation((widget) => {
+      views.push(widget);
+    });
+    await userEvent.click(await primary("Next"));
+    await waitFor(() => expect(canvas()).not.toBe(riddle));
+    seen.disconnect();
+    hosted.mockRestore();
+    expect(bare).toEqual([false]);
+    expect(views.filter((widget) => widget !== undefined)).toEqual([]);
+  });
+
+  it("keeps the marks of a step drawn back where its widget fails and the next step has it again", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, kept: 1, lesson: WORDS_NEXT });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await tallPanel("middle");
+    expect(canvas()?.zoom).toBeLessThan(1);
+    const marks = ring();
+    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { reason: "timeout" } }));
+    expect(await panel().findByText(/^The cards didn’t load/)).toBeVisible();
+    expect(canvas()?.widget).toBeUndefined();
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    await frames();
+    expect(canvas()?.history.slice(0, marks.length)).toEqual(marks);
+  });
+
+  it.each([
+    ["", false],
+    [", from a card drawn back too", true],
+  ])(
+    "keeps the sheet with its strokes while the next widget's kind is read, then gives the paper and the widget at once%s",
+    async (_, back) => {
+      if (back) await page.viewport(390, 844);
+      let read = () => {};
+      const late = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      const { text } = DeviceFiles.prototype;
+      const files = vi.spyOn(DeviceFiles.prototype, "text").mockImplementation(async function (
+        this: DeviceFiles,
+        ...asked
+      ) {
+        if (asked[1].includes("scales")) await late;
+        return text.apply(this, asked);
+      });
+      onTestFinished(() => files.mockRestore());
+      await renderWalk({ files: TWO_FILES, kept: 1, lesson: TWO_KINDS });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      if (back) {
+        await tallPanel("middle", 2);
+        expect(canvas()?.zoom).toBeLessThan(1);
+      }
+      const points = [0, 1, 2].map((i) => ({ x: 300 + i * 20, y: 300, t: i, p: 0.5 }));
+      const marks = ring({
+        kind: "write",
+        t: 41,
+        on: "tracing",
+        stroke: { id: 1, kind: "pen", points },
+      });
+      const stood = canvas();
+      const paper = stood?.paper;
+      told(["A", "B"]);
+      await userEvent.click(await primary("Check"));
+      await userEvent.click(await primary("Next step"));
+      expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+      await frames();
+      expect(canvas()).toBe(stood);
+      expect(canvas()?.paper).toBe(paper);
+      expect(canvas()?.widget).toBeUndefined();
+      expect(canvas()?.history.slice(0, marks.length)).toEqual(marks);
+      // A touch meanwhile, and an answer to nothing: the sheet is still the step's before.
+      dispatchEvent(new Event("pointerdown"));
+      dispatchEvent(new Event("resize"));
+      await frames();
+
+      // What each frame shows once the kind has come: never the one without the other.
+      const shown = new Set<string>();
+      let looks = true;
+      const look = () => {
+        const now = canvas();
+        shown.add(`${now?.paper === paper ? "old" : "new"} ${now?.widget !== undefined}`);
+        if (looks) requestAnimationFrame(look);
+      };
+      look();
+      read();
+      await waitFor(() => expect(canvas()?.widget?.src).toContain("scales"));
+      await frames();
+      looks = false;
+      expect([...shown]).toEqual(["old false", "new true"]);
+      expect(canvas() === stood).toBe(!back);
+      expect(canvas()?.history.slice(0, marks.length)).toEqual(marks);
+    },
+  );
+
+  it("keeps the picture that stood where the next step's could not be drawn, after a card drawn back too", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await tallPanel("middle");
+    const stood = canvas()?.paper?.statement;
+    told(["c"]);
+    const undrawn = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,");
+    onTestFinished(() => undrawn.mockRestore());
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    await frames();
+    expect(stood).toBeDefined();
+    expect(canvas()?.paper?.statement).toBe(stood);
+  });
+
+  it("on a phone, gives the bar of tools back to the learner who zooms a step drawn back", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await panelToPlaque(screen.getByRole("complementary", { name: "Tutor" }));
+    // So wide that it reaches under the card.
+    part(".tools").style.paddingRight = "60px";
+    told(["A"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    const element = canvas() as CanvasElement;
+    await waitFor(() => expect(element).toHaveAttribute("tools-hidden"));
+    expect(element.zoom).toBeLessThan(1);
+    element.zoom = 1.25;
+    await waitFor(() => expect(element).not.toHaveAttribute("tools-hidden"));
+    await frames();
+    expect(element).not.toHaveAttribute("tools-hidden");
+    // The zoom is the page's: the next test starts at the fit.
+    element.zoom = 1;
+  });
+
+  it("opens each step at the top of its statement where its card fits, read before or not", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
+    await tallPanel("middle", 0.3);
+    // The learner has moved the paper, or written on it: the element lays it anew no more.
+    const element = canvas() as CanvasElement;
+    if (element.tracing !== undefined) element.tracing = { ...element.tracing };
+    told(["A", "B"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await frames();
+    part(".viewport").scrollTop = 200;
+    await frames();
+    expect(underBar()).toBeGreaterThan(1);
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    await waitFor(() => expect(top(".tracing-cover")).toBeGreaterThanOrEqual(top(".rail") - 1));
+  });
+
+  it("tells the sheet how large it draws a step's statement, as a task's", async () => {
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(
+      String(statementLetters(statementWidth())),
+    );
+  });
+
+  it("tells no letters on a step with no words, so that its picture stands whole", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
+    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe("");
+  });
+
+  it("says how a tap goes round ✓, ✗ and none at Check with nothing done, where the step marks so", async () => {
+    const lesson = structuredClone(SIGNS);
+    const steps = lesson.segments[0]?.interactive?.walkthrough.steps as unknown as unknown[];
+    steps[1] = structuredClone(steps[4]);
+    await renderWalk({ files: CARDS, lesson });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.tapMark).toBe("tick"));
+    const marks = await judged({ verdict: "empty" });
+    await waitFor(async () =>
+      expect(await primary("Check")).toHaveAttribute("aria-disabled", "false"),
+    );
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText(/one tap puts ✓ on a part, a second makes it ✗/)).toBeVisible();
+    marks.mockRestore();
+  });
+
+  it("puts the technique in the box at the Box's last choice alone", async () => {
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect(await panel().findByRole("group", { name: "Choose" })).toBeVisible();
+    expect(await primary("Next")).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Put it in the box" })).toBeNull();
+    const right = "It has stripes and two eyes, like every Bip";
+    await userEvent.click(await primary(right));
+    await userEvent.click(await primary("Next"));
+    expect(await primary("Put it in the box")).toBeVisible();
   });
 
   it("keeps a guess with no name without its ID, and says nothing is done yet over work laid", async () => {

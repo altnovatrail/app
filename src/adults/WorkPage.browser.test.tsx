@@ -192,7 +192,7 @@ it("opens from the child's page, not the owner's, and goes back to it", async ()
   const { asked } = settings(() => WORK);
   expect(await screen.findByRole("heading", { level: 1, name: "Profile: Comet" })).toBeVisible();
   expect(
-    screen.getByText(/connect another one on the page Subjects of Comet's profile/),
+    screen.getByText(/Choose another grade on the course's card, on Home of Comet's profile/),
   ).toBeVisible();
   expect(asked).toHaveLength(0);
   await userEvent.click(main().getByRole("button", { name: "Tasks and mistakes" }));

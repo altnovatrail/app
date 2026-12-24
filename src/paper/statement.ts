@@ -3,10 +3,12 @@
 // the paper as wide as its screen shows letters a child reads —, as the tracing paper shows it and the
 // Check takes it — the same picture on the screen and for the model, so neither reads another
 // text —, with the module's pictures of the task under the paragraphs they follow, each centred
-// across. The open view's statement is the module format's: its parts of text are the statement,
+// across; a row of the answer's options that a phone's paper would leave too small is drawn larger,
+// in two rows. The open view's statement is the module format's: its parts of text are the statement,
 // in their order, and an engine's task adds its items' text and lines, a box drawn as a blank.
 
 import type { StatementPiece } from "./moduleTask.ts";
+import { layOptions, type OptionsLaid, optionsIn } from "./options.ts";
 
 /**
  * The picture's width, px, at most and at least, and its padding: a statement of a line or two on a
@@ -102,10 +104,61 @@ async function decoded(picture: Blob): Promise<HTMLImageElement | undefined> {
   }
 }
 
-/** A piece laid out: its lines of text, or its picture at the size it is drawn. */
+/** A piece laid out: its lines of text, or its picture at the size it is drawn, its options apart. */
 type Laid =
   | { readonly lines: readonly string[] }
-  | { readonly image: HTMLImageElement; readonly width: number; readonly height: number };
+  | {
+      readonly image: HTMLImageElement;
+      readonly width: number;
+      readonly height: number;
+      readonly options?: OptionsLaid;
+    };
+
+/**
+ * The room an option of a picture has at least before its row is drawn as it is, px: some 72 CSS px
+ * of a phone, of which an option fills two thirds.
+ */
+const OPTION = 4.5 * SIZE;
+
+/**
+ * The `count` options a picture shows in one row, laid out larger, at `most` of its pixel, where the
+ * row squeezed into the `room` would leave each too little: none where it does not, or the picture is
+ * no such row.
+ */
+function optionsLaid(
+  image: HTMLImageElement,
+  count: number,
+  room: number,
+  most: number,
+): OptionsLaid | undefined {
+  if (image.naturalWidth * most <= room || room / count >= OPTION) return undefined;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return undefined;
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const cuts = optionsIn(context.getImageData(0, 0, canvas.width, canvas.height), count);
+  return cuts === undefined ? undefined : layOptions(cuts, room, most, GAP);
+}
+
+/** Draws a picture at its place: whole, or its options each at its own. */
+function drawn(
+  context: CanvasRenderingContext2D,
+  { image, width, height, options }: Exclude<Laid, { readonly lines: readonly string[] }>,
+  left: number,
+  top: number,
+): void {
+  if (options === undefined) {
+    context.drawImage(image, left, top, width, height);
+    return;
+  }
+  for (const { cut, x, y } of options.options) {
+    const [across, down] = [cut.right - cut.left, cut.bottom - cut.top];
+    const to = [left + x, top + y, across * options.scale, down * options.scale] as const;
+    context.drawImage(image, cut.left, cut.top, across, down, ...to);
+  }
+}
 
 /**
  * The statement's pieces drawn as one PNG `width` px wide, the device's by default, each under the
@@ -127,7 +180,13 @@ export async function statementPictureOf(
       const image = await decoded(piece.picture);
       if (image === undefined || image.naturalWidth === 0 || image.naturalHeight === 0)
         return undefined;
-      const across = Math.min(room, (piece.width ?? image.naturalWidth) * PX);
+      const own = (piece.width ?? image.naturalWidth) * PX;
+      const across = Math.min(room, own);
+      const options =
+        piece.options === undefined
+          ? undefined
+          : optionsLaid(image, piece.options, room, own / image.naturalWidth);
+      if (options !== undefined) return { image, width: room, height: options.height, options };
       return { image, width: across, height: (across * image.naturalHeight) / image.naturalWidth };
     }),
   );
@@ -148,13 +207,7 @@ export async function statementPictureOf(
       for (const [i, line] of piece.lines.entries())
         context.fillText(line, PAD, top + (i + 0.5) * LINE);
     } else {
-      context.drawImage(
-        piece.image,
-        (width - piece.width) / 2,
-        top + GAP,
-        piece.width,
-        piece.height,
-      );
+      drawn(context, piece, (width - piece.width) / 2, top + GAP);
       URL.revokeObjectURL(piece.image.src);
     }
     top += heightOf(piece);

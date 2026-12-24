@@ -505,7 +505,9 @@ export function CatalogScreen({
         {more === undefined ? (
           <CardsLoading />
         ) : more.length === 0 && moreCourses.length === 0 ? (
-          <p>{words.text("subjects.catalog-empty")}</p>
+          <p>
+            {words.text(own.size > 0 ? "subjects.catalog-rest-empty" : "subjects.catalog-empty")}
+          </p>
         ) : (
           <ul className="nt-cards nt-catalog">
             {courseItems(moreCourses)}

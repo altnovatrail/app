@@ -38,6 +38,18 @@ import type { Said } from "../tutor/report.ts";
 import type { Place } from "./aside.ts";
 import { MAX_QUESTION, type PaperVerdict, paperCard, questionOf, type Turn } from "./solve.ts";
 
+/**
+ * Scrolls the conversation to its foot, where its newest words stand, and up from it to the first
+ * words of a `bubble` taller than its room.
+ */
+function toNewest(talk: HTMLElement | null, bubble: HTMLElement | null = null): void {
+  if (talk === null) return;
+  talk.scrollTop = 0;
+  if (bubble === null) return;
+  const gone = talk.getBoundingClientRect().top - bubble.getBoundingClientRect().top;
+  if (gone > 0) talk.scrollTop -= gone;
+}
+
 export function SolveTutor({
   place,
   quota,
@@ -180,21 +192,41 @@ export function SolveTutor({
           ),
         }
       : {};
-  // The conversation is held at its foot, and with the offer there a small phone would hide the
-  // first words of the hint above it: they are read first, so they are brought back into sight.
-  const offer = useRef<HTMLParagraphElement>(null);
-  const hint = said?.text;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the words that come move the lines.
+  // The conversation is held at its foot, and a phone's half of the window would show the end alone of
+  // a hint or an answer, or its button of voicing: the first words are read first, so they are
+  // brought into sight as they come. What comes under them after — a question, the tutor writing, a
+  // note, a failure — is at the foot again.
+  const talk = useRef<HTMLElement>(null);
+  const hint = useRef<HTMLDivElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
+  const text = said?.text;
+  const last = useRef({ text: undefined as string | undefined, writes: false, offered: false });
+  const writes = wordsWaiting || explaining;
+  const under = [wordsNote, askNote, failure, nextNote, readNote];
+  // Once the tutor has written: its bubble that says so goes with the scroll of the words under it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each that comes moves the lines.
   useLayoutEffect(() => {
-    const talk = offer.current?.closest(".nt-talk");
-    const words = talk?.querySelector('.nt-bubble-words[data-rung="true"]');
-    if (!talk || !words) return;
-    const gone = talk.getBoundingClientRect().top - words.getBoundingClientRect().top;
-    if (gone > 0) talk.scrollTop -= gone;
-  }, [callGrownUp, hint]);
+    const was = last.current;
+    last.current = writes ? { ...was, writes } : { text, writes, offered: callGrownUp };
+    const noted = under.some((line) => line !== undefined);
+    // The same words again at another wrong answer come as others do.
+    const came = was.text !== text || (was.writes && !noted) || (callGrownUp && !was.offered);
+    if (!writes && came) toNewest(talk.current, hint.current);
+    else if (writes || noted) toNewest(talk.current);
+  }, [writes, callGrownUp, text, ...under]);
+  // The turns drawn alone: the words of a hint are a turn too, kept for the tutor and not shown.
+  const newest = turns.reduce((last, turn, i) => (turn.line ? i : last), -1);
+  const heard = useRef(-1);
+  useLayoutEffect(() => {
+    if (asking) return toNewest(talk.current);
+    // A question that failed leaves the turns as they were, and says so at the foot.
+    if (newest > heard.current) toNewest(talk.current, answer.current);
+    heard.current = newest;
+  }, [newest, asking]);
   return (
     <TutorPanel
       place={place}
+      talkRef={talk}
       headingRef={headingRef}
       status={writing ? words.text("grown.writing") : quota}
       acting={writing}
@@ -245,6 +277,7 @@ export function SolveTutor({
           )}
           {module?.hint}
           <TutorWords
+            bubble={hint}
             words={said?.text}
             rung={said?.reply !== TutorReply.CORRECT_ANSWER}
             language={language}
@@ -254,7 +287,7 @@ export function SolveTutor({
             {...report(said)}
           />
           {callGrownUp ? (
-            <p ref={offer} className="nt-call-grown-up">
+            <p className="nt-call-grown-up">
               <Icon value="for-adult" />
               {words.text("task.call-grown-up")}
             </p>
@@ -275,6 +308,7 @@ export function SolveTutor({
               <TutorWords
                 // biome-ignore lint/suspicious/noArrayIndexKey: the conversation only grows.
                 key={i}
+                {...(i === newest ? { bubble: answer } : {})}
                 words={turn.text}
                 grown={turn.grown === true}
                 language={screen}

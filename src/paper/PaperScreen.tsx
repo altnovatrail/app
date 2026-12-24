@@ -211,7 +211,7 @@ export function PaperScreen({
       ).then(
         (answer) => {
           past();
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           // A repeat holds no frames: api keeps none, and a new try asks again.
           if (answer.repeated) {

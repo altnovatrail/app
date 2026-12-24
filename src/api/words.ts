@@ -150,6 +150,8 @@ function limitText(outcome: ReadOutcome, words: Words, now: Date): string {
 /** The words of an outcome of AI, as of `now`. */
 export function outcomeText(outcome: ReadOutcome, words: Words, now: Date = new Date()): string {
   if (outcome.cause === Cause.LIMIT_REACHED) return limitText(outcome, words, now);
+  // Nobody at this screen has a key to mend: AI does not answer now, and that is all it means here.
+  if (outcome.platform === true) return words.text("api.ai-failure");
   if (outcome.cause === Cause.KEY_CHECKS_EXHAUSTED && outcome.nextKeyCheck !== undefined) {
     return dayText(KEY_CHECK_PHRASES, outcome.nextKeyCheck, words, now);
   }

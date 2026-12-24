@@ -130,7 +130,7 @@ import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import type { Carry } from "../works/useCarry.ts";
-import { useTutorPlace } from "./aside.ts";
+import { useClearOptions, useOptionsInSight, useTutorPlace } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { CarryLines, CarryNote } from "./CarryNote.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
@@ -593,6 +593,13 @@ export function Solve({
   const reportPin = useReportPin(adult);
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
+  useOptionsInSight(element, row, taskId);
+  // The verdict's card stands over the row while the window does not, and hides no option.
+  useClearOptions(
+    element,
+    row,
+    open || checking || missing !== undefined ? undefined : task?.verdict,
+  );
 
   // Another task: what the one before came to is none of its.
   // biome-ignore lint/correctness/useExhaustiveDependencies: it runs on the task's change alone.
@@ -851,7 +858,7 @@ export function Solve({
     )
       .then(
         (answer) => {
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           if (answer.lastRung > 0) setLastRung(answer.lastRung);
@@ -912,7 +919,7 @@ export function Solve({
     )
       .then(
         (answer) => {
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           const text = answer.words ?? "";
@@ -966,7 +973,7 @@ export function Solve({
       ),
     );
     openingKey.current = undefined;
-    const read = outcomeOf(answer.outcome);
+    const read = outcomeOf(answer.outcome, ai);
     holder.noteOutcome(profileId, read, ai);
     setSpent((n) => n + 1);
     if (asked !== epoch.current) return;
@@ -1005,7 +1012,7 @@ export function Solve({
       .then(
         (answer) => {
           readKey.current = undefined;
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           const got = answer.statements.length > 0;
           keep(got ? { state: "done", statements: answer.statements } : READY);
@@ -1178,7 +1185,7 @@ export function Solve({
         });
         stopping.past();
         askKey.current = undefined;
-        const read = outcomeOf(answer.outcome);
+        const read = outcomeOf(answer.outcome, ai);
         holder.noteOutcome(profileId, read, ai);
         // A repeat holds no words: api keeps none, and the question sent again is a new one.
         if (answer.repeated || answer.words === "") {
@@ -1276,7 +1283,7 @@ export function Solve({
         // The act comes: what is drawn now is past Stop.
         stopping.past();
         askKey.current = undefined;
-        const read = outcomeOf(answer.outcome);
+        const read = outcomeOf(answer.outcome, ai);
         holder.noteOutcome(profileId, read, ai);
         if (answer.repeated) return back();
         const act = {
@@ -1351,7 +1358,7 @@ export function Solve({
       .then(
         (answer) => {
           explainKey.current = undefined;
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           if (read !== undefined) setWordsNote(outcomeText(read, words));
@@ -1428,7 +1435,7 @@ export function Solve({
       .then(
         (answer) => {
           raiseKey.current = undefined;
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           setRaised(answer.rung);
@@ -1501,7 +1508,7 @@ export function Solve({
     )
       .then(
         (answer) => {
-          const read = outcomeOf(answer.outcome);
+          const read = outcomeOf(answer.outcome, ai);
           holder.noteOutcome(profileId, read, ai);
           if (asked !== epoch.current) return;
           againKey.current = undefined;
@@ -1734,7 +1741,7 @@ export function Solve({
           return;
         }
         const { answer, key, now } = got;
-        const read = outcomeOf(answer.outcome);
+        const read = outcomeOf(answer.outcome, ai);
         if (module === undefined || sheetWork !== undefined)
           holder.noteOutcome(profileId, read, ai);
         // A failure of AI is a moment's: api keeps it under the key, so a press again with the same

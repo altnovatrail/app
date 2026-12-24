@@ -228,6 +228,8 @@ interface Setup {
   readonly marker?: readonly [number, number, number, number];
   /** What a request for the words of a rung comes to, by how many came before; none, its words. */
   readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | ConnectError;
+  /** What a question comes to, by how many came before; none, its words. */
+  readonly told?: (n: number) => string | ConnectError;
   /** What "More hint" comes with beside its words. */
   readonly raised?: MessageInitShape<typeof RaiseRungResponseSchema>;
 }
@@ -488,7 +490,9 @@ async function renderSheet(setup: Setup = {}) {
       explainDifferently: () => ({ words: "Start from October." }),
       askTutor(request) {
         asked.push(request);
-        return { words: "Which month comes after November?" };
+        const told = setup.told?.(asked.length - 1);
+        if (told instanceof ConnectError) throw told;
+        return { words: told ?? "Which month comes after November?" };
       },
       async askGrownUp(request) {
         grown.push(request);
@@ -652,15 +656,49 @@ async function paperLaid(): Promise<void> {
   let was: string | undefined;
   await expect
     .poll(
-      () => {
+      async () => {
+        // The element hears of the window's new size with a frame, and lays the paper anew by it.
+        for (let n = 0; n < 2; n += 1) await new Promise((done) => requestAnimationFrame(done));
         const now = JSON.stringify(sheet().tracing);
-        const still = now === was;
+        // A picture not read yet leaves the paper at the place it is given before it is laid.
+        const still = now === was && laidOut().box(".tracing-cover").height > 0;
         was = now;
         return still;
       },
       { interval: 250 },
     )
     .toBe(true);
+}
+
+/** The sheet and its options at rest: the same through frames that outlast its way, of 260 ms. */
+async function sheetRests(): Promise<void> {
+  const stands = () => {
+    const { box, at } = laidOut();
+    const { top, bottom } = box(".tracing-choices .options");
+    return JSON.stringify([at(), top, bottom]);
+  };
+  for (let was: string | undefined; was !== stands(); ) {
+    was = stands();
+    await new Promise((done) => setTimeout(done, 400));
+    for (let n = 0; n < 6; n += 1) await new Promise((done) => requestAnimationFrame(done));
+  }
+}
+
+/**
+ * Turns the window with the sheet laid on it, the page hearing of its new size before the canvas
+ * does, as in a window of any browser. The tests' frame is sized by a style of the runner's page, and
+ * in Firefox its canvas would hear first, its own `resize` coming a frame late: it is told here, as
+ * soon as the frame has its size.
+ */
+async function turn(width: number, height: number): Promise<void> {
+  const sized = new MutationObserver(() => {
+    // The runner's page laid, and the frame in it.
+    window.frameElement?.getBoundingClientRect();
+    if (innerWidth === width) window.dispatchEvent(new Event("resize"));
+  });
+  sized.observe(window.parent.document.body, { attributeFilter: ["style"] });
+  await page.viewport(width, height);
+  sized.disconnect();
 }
 
 /** A tap on an option of the tracing paper, as the element tells one. */
@@ -737,6 +775,62 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
     await statementPictureOf([{ text: TEXT }, { picture: await calendarPng() }]),
   );
   expect(wide.height).toBeGreaterThan(alone.height);
+});
+
+/** Five options in one row, 163 CSS px each, a letter's mark over a square, at two pixels a px. */
+async function optionsPng(): Promise<Blob> {
+  const canvas = new OffscreenCanvas(1628, 348);
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("no 2D context");
+  for (let n = 0; n < 5; n++) {
+    context.fillRect(24 + n * 320 + 130, 30, 40, 30);
+    context.fillRect(24 + n * 320 + 40, 90, 220, 220);
+  }
+  return canvas.convertToBlob({ type: "image/png" });
+}
+
+/** The inked runs of a row of a picture, by the share of its height the row lies at. */
+async function runsAt(picture: Blob, share: number): Promise<number[]> {
+  const bitmap = await createImageBitmap(picture);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, Math.round(bitmap.height * share), bitmap.width, 1);
+  const runs: number[] = [];
+  for (let x = 0, run = 0; x < bitmap.width; x++) {
+    if ((data[x * 4] ?? 255) < 128) run++;
+    else if (run > 0) {
+      runs.push(run);
+      run = 0;
+    }
+  }
+  return runs;
+}
+
+it("draws a row of picture options in two rows on a phone's paper, and as the module drew it on a wide one", async () => {
+  const picture = await optionsPng();
+  const piece = { picture, width: 814 };
+  const drawn = (options: number | undefined, width: number) =>
+    statementPictureOf([options === undefined ? piece : { ...piece, options }], width);
+  // 702 px across the five of them: three of 220 of the picture's pixels, 21 apart.
+  const phone = await drawn(5, 798);
+  const above = await runsAt(phone, 0.35);
+  expect(above).toHaveLength(3);
+  // On the screen of a phone 390 wide a px of it is 16 / 44 CSS px.
+  for (const run of above) expect((run * 16) / 44).toBeGreaterThan(75);
+  expect(await runsAt(phone, 0.8)).toHaveLength(2);
+  // Its words name no options, or more than it shows, or the paper is wide: one row, as it was.
+  for (const [options, width] of [
+    [undefined, 798],
+    [4, 798],
+    [5, 1200],
+  ] as const) {
+    const same = await drawn(options, width);
+    expect(await runsAt(same, 0.5)).toHaveLength(5);
+    expect(new Uint8Array(await same.arrayBuffer())).toEqual(
+      new Uint8Array(await (await drawn(undefined, width)).arrayBuffer()),
+    );
+  }
 });
 
 /** The device's screen, `width` × `height` CSS px, till the test ends. */
@@ -1560,6 +1654,75 @@ it("holds the first words of a child's last hint in sight on a small phone, the 
   expect(panel().getByText("Call a grown-up — solve this task together.")).toBeInTheDocument();
 });
 
+it("shows a hint and an answer from their first words in a low panel, and the question at its foot", async () => {
+  await page.viewport(390, 500);
+  await renderSheet({ questionsOnly: true });
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  const said = await panel().findByText("Count the months from January.");
+  const talk = said.closest(".nt-talk") as HTMLElement;
+  /** How far the bubble's first line is under the conversation's top, or a line's end over its foot. */
+  const from = (line: Element | null) =>
+    (line as Element).getBoundingClientRect().top - talk.getBoundingClientRect().top;
+  await expect.poll(() => from(said.closest(".nt-bubble"))).toBeGreaterThanOrEqual(-1);
+  await userEvent.type(panel().getByRole("textbox"), "Which one?");
+  await userEvent.click(panel().getByRole("button", { name: "Send" }));
+  const answer = await panel().findByText("Which month comes after November?");
+  await expect.poll(() => from(answer.closest(".nt-bubble"))).toBeGreaterThanOrEqual(-1);
+  expect(from(answer)).toBeLessThan(talk.getBoundingClientRect().height);
+});
+
+/** Words longer than a phone's half of the window. */
+const LONG_WORDS = Array.from({ length: 150 }, () => "months").join(" ");
+/** Whether the note under the conversation stands whole in its room. */
+const noteInSight = () => {
+  const note = document.querySelector(".nt-talk .nt-talk-note")?.getBoundingClientRect();
+  const talk = document.querySelector(".nt-talk")?.getBoundingClientRect();
+  if (note === undefined || talk === undefined) return false;
+  return note.top >= talk.top && note.bottom <= talk.bottom + 1;
+};
+
+it("says at the foot that a question failed, under a long answer to the one before", async () => {
+  await page.viewport(390, 844);
+  const { asked } = await renderSheet({
+    questionsOnly: true,
+    told: (n) => (n === 0 ? LONG_WORDS : new ConnectError("a refusal", Code.InvalidArgument)),
+  });
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  for (const [n, question] of ["Which one?", "And now?"].entries()) {
+    await userEvent.type(panel().getByRole("textbox"), question);
+    await userEvent.click(panel().getByRole("button", { name: "Send" }));
+    await expect.poll(() => asked.length).toBe(n + 1);
+    if (n === 0) await panel().findByText(LONG_WORDS);
+  }
+  await waitFor(() => expect(document.querySelector(".nt-talk .nt-talk-note")).not.toBeNull());
+  await expect.poll(noteInSight).toBe(true);
+});
+
+it("says a failure at the foot under a child's long last hint too", async () => {
+  await page.viewport(390, 844);
+  const { rungs, submitted } = await renderSheet({
+    questionsOnly: true,
+    rung: () => ({ words: LONG_WORDS }),
+    told: () => new ConnectError("a refusal", Code.InvalidArgument),
+  });
+  for (let wrong = 1; wrong <= 4; wrong++) {
+    tap(0);
+    await expect.poll(() => submitted.length).toBe(wrong);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+  }
+  await expect.poll(() => rungs.length).toBe(1);
+  const said = await panel().findByText(LONG_WORDS);
+  const talk = said.closest(".nt-talk") as HTMLElement;
+  const from = () => said.getBoundingClientRect().top - talk.getBoundingClientRect().top;
+  await expect.poll(from).toBeGreaterThanOrEqual(-1);
+  await userEvent.type(panel().getByRole("textbox"), "Which one?");
+  await userEvent.click(panel().getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(document.querySelector(".nt-talk .nt-talk-note")).not.toBeNull());
+  await expect.poll(noteInSight).toBe(true);
+});
+
 it("shows the last rung's words again at a wrong answer past it, their other words spent", async () => {
   const { rungs } = await renderSheet({ questionsOnly: true, ladder: true, adult: true });
   await userEvent.click(row().getByRole("button", { name: "Ask" }));
@@ -2079,8 +2242,8 @@ it("draws the sheet back and moves it out from under the tutor's panel beside it
   await renderSheet({ task: COUNT });
   await paperLaid();
   const { box, at } = laidOut();
+  await expect.poll(() => Math.round(box(".tracing-cover").width)).toBe(800);
   expect(at()).toEqual([1, 0, 0]);
-  expect(Math.round(box(".tracing-cover").width)).toBe(800);
   await userEvent.click(row().getByRole("button", { name: "Hint" }));
   // Between the bar of tools and the panel, 12 from either: a card of 800 in a room of 686.
   await expect.poll(() => Math.round(box(".tracing-cover").right)).toBe(766);
@@ -2120,7 +2283,7 @@ it("gives the page's zoom back at once as the task goes on the sheet's way back"
   expect(element.zoom).toBe(1);
 });
 
-it("opens the panel from below where the card has no room beside it, the options raised over it as they open", async () => {
+it("opens the panel from below where the card has no room beside it, the whole of it over the panel as its options open", async () => {
   await page.viewport(834, 1194);
   await renderSheet({ task: { ...COUNT, statement: LONG }, options: ["12", "9", "10"] });
   await paperLaid();
@@ -2135,11 +2298,155 @@ it("opens the panel from below where the card has no room beside it, the options
     .poll(() => 1194 * 0.49 - box(".tracing-choices .options").bottom)
     .toBeGreaterThanOrEqual(11);
   expect(box(".tracing-choices .options").top).toBeGreaterThan(60);
-  expect(at()[2]).toBeGreaterThan(0);
-  expect(sheet().zoom).toBe(1);
+  // The whole card goes over the panel, its beginning under the bar, a little back in scale.
+  expect(box(".tracing-cover").top).toBeGreaterThan(62);
+  await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  expect(sheet().zoom).toBeGreaterThan(0.85);
   await userEvent.click(panel().getByRole("button", { name: "Close" }));
   expect(sheet().hasAttribute("tools-hidden")).toBe(false);
   await expect.poll(() => at()[0]).toBe(1);
+});
+
+/** How far the options reach under what stands at the foot, px: the verdict's card, or the panel. */
+const hidden = (over: string) => {
+  const card = document.querySelector(over)?.getBoundingClientRect();
+  if (card === undefined) throw new Error(`no ${over}`);
+  return laidOut().box(".tracing-choices .options").bottom - card.top;
+};
+/** A statement whose paper the element lays as tall as the room over the cards' own. */
+const full = (words: number) => [
+  { text: Array.from({ length: words }, () => "matches").join(" ") },
+];
+
+for (const [width, height, words] of [
+  [1194, 834, 70],
+  [390, 844, 90],
+] as const)
+  it(`keeps the options left clear of the card that says one was taken out, where they stood, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    const task = { ...CHOICE, statement: full(words) };
+    // As many rows of options before the wrong one is taken out as after.
+    await renderSheet({ task, options: ["May", "June", "July"], answer: lastAnswered() });
+    await paperLaid();
+    const { box, at } = laidOut();
+    sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+    // The sheet stands still once it has brought the options opened over the room of the cards.
+    await waitFor(() => expect(box(".tracing-choices .options").height).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(box(".tracing-choices .options").bottom).toBeLessThanOrEqual(paperFloor() + 0.5),
+    );
+    const stood = box(".tracing-choices .options").bottom;
+    const [, , from = 0] = at();
+    tap(0);
+    await screen.findByText("Answer removed");
+    await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+    // The band grows after the card has come: nothing is hidden till then.
+    await waitFor(() => expect(at()[2]).toBeGreaterThan(from));
+    await waitFor(() => expect(hidden(".nt-task-foot > .nt-card-verdict")).toBeLessThanOrEqual(1));
+    // By no more than the band has grown.
+    expect(box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(stood - 2);
+    // A scroll of the learner's stays theirs, the card still there.
+    const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+    sheet().dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    viewport.scrollTop = from;
+    await new Promise((done) => setTimeout(done, 100));
+    expect(at()[2]).toBe(from);
+  });
+
+it("opens a task whole over the row where the button of its options would lie under it, till a touch", async () => {
+  await page.viewport(390, 844);
+  const task = { ...CHOICE, statement: full(160) };
+  await renderSheet({ task, options: ["May", "June", "July"] });
+  await paperLaid();
+  const { box, at } = laidOut();
+  const over = () =>
+    (document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0) -
+    box(".tracing-choices .reveal").bottom;
+  await expect.poll(() => at()[0]).toBeLessThan(1);
+  await expect.poll(over).toBeGreaterThanOrEqual(0);
+  expect(at()[0]).toBeGreaterThanOrEqual(0.85);
+  const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+  await expect.poll(() => box(".tracing-cover").top).toBeGreaterThanOrEqual(bar);
+  cleanup();
+  expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
+});
+
+for (const [width, height] of [
+  [844, 390],
+  [820, 1180],
+] as const)
+  it(`gives the learner's zoom back to a task drawn back so as the window is turned to ${width} × ${height}`, async () => {
+    await page.viewport(390, 844);
+    await renderSheet({
+      task: { ...CHOICE, statement: full(160) },
+      options: ["May", "June", "July"],
+    });
+    await paperLaid();
+    await expect.poll(() => sheet().zoom).toBeLessThan(1);
+    await turn(width, height);
+    await expect.poll(() => sheet().zoom).toBe(1);
+    await new Promise((done) => setTimeout(done, 300));
+    expect(sheet().zoom).toBe(1);
+  });
+
+it("opens the options of a task drawn back so no smaller than a finger's target, in sight", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...CHOICE, statement: full(160) }, options: ["5", "6", "7"] });
+  await paperLaid();
+  await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  const reveal = sheet().shadowRoot?.querySelector(".tracing-choices .reveal") as HTMLElement;
+  await userEvent.click(reveal);
+  const { box } = laidOut();
+  await expect.poll(() => box(".tracing-choices .options").height).toBeGreaterThan(0);
+  await expect.poll(() => sheet().zoom).toBe(1);
+  // Once the element has drawn its parts by that zoom, and brought them into its room.
+  await waitFor(() => {
+    const options = [
+      ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
+    ].map((option) => option.getBoundingClientRect());
+    expect(options).toHaveLength(3);
+    const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
+    for (const { width, height, bottom } of options) {
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
+      expect(bottom).toBeLessThanOrEqual(foot);
+    }
+  });
+  expect(sheet().zoom).toBe(1);
+});
+
+it("leaves the sheet as it stands where the card hides no option", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ answer: lastAnswered() });
+  await paperLaid();
+  tap(0);
+  await screen.findByText("Answer removed");
+  await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+  await new Promise((done) => setTimeout(done, 100));
+  expect(laidOut().at()).toEqual([1, 0, 0]);
+});
+
+it("keeps the options left clear of the open panel from below too", async () => {
+  await page.viewport(390, 844);
+  const task = { ...CHOICE, statement: full(70) };
+  await renderSheet({ task, options: ["May", "June", "July"], answer: lastAnswered() });
+  await paperLaid();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await waitFor(() => expect(place()).toBe("below"));
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await expect
+    .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  const band = laidOut().box(".tracing-choices").height;
+  tap(0);
+  await waitFor(() => expect(sheet().paper?.options).toHaveLength(2));
+  // By the line of the last answer.
+  await expect.poll(() => laidOut().box(".tracing-choices").height).toBeGreaterThan(band + 1);
+  await expect
+    .poll(() => 844 * 0.49 - laidOut().box(".tracing-choices .options").bottom)
+    .toBeGreaterThanOrEqual(11);
+  // And stay so once the sheet has come to rest, whatever moved it.
+  await sheetRests();
+  expect(844 * 0.49 - laidOut().box(".tracing-choices .options").bottom).toBeGreaterThanOrEqual(11);
 });
 
 it("goes on in the same panel as the window is turned, its question half written kept", async () => {
@@ -2148,17 +2455,18 @@ it("goes on in the same panel as the window is turned, its question half written
   await paperLaid();
   await userEvent.click(row().getByRole("button", { name: "Ask" }));
   await waitFor(() => expect(place()).toBe("beside"));
+  await expect.poll(() => sheet().zoom).toBe(0.857);
   const aside = screen.getByRole("complementary", { name: "Tutor" });
   await userEvent.type(panel().getByRole("textbox"), "Where do I");
-  await page.viewport(834, 1194);
+  await turn(834, 1194);
   await waitFor(() => expect(place()).toBe("below"));
   expect(screen.getByRole("complementary", { name: "Tutor" })).toBe(aside);
   expect(panel().getByRole("textbox")).toHaveValue("Where do I");
   // The sheet stands by the learner's own zoom, the card whole in the window.
   const { box, at } = laidOut();
   await expect.poll(at).toEqual([1, 0, 0]);
-  expect(box(".tracing-cover").right).toBeLessThanOrEqual(834);
-  await page.viewport(1194, 834);
+  await expect.poll(() => box(".tracing-cover").right).toBeLessThanOrEqual(834);
+  await turn(1194, 834);
   await waitFor(() => expect(place()).toBe("beside"));
   await expect.poll(() => Math.round(box(".tracing-cover").right)).toBeLessThanOrEqual(766);
   expect(panel().getByRole("textbox")).toHaveValue("Where do I");
@@ -2401,6 +2709,14 @@ function inkAt(id: number, y: number): HistoryEvent {
   return { kind: "write", t: id * 5, stroke: { id, kind: "pen", points } };
 }
 
+/**
+ * How long a work may take to reach the server: its picture is drawn first, two PNGs one after the
+ * other, and Chromium puts each off to the page's idle time, up to seven seconds where it has none.
+ */
+const SENT = { timeout: 20_000 };
+/** And a test that waits for that, ms. */
+const LATE = 40_000;
+
 describe("a task begun on another device", () => {
   const down = () => new ConnectError("the network failed", Code.Unavailable);
   const CONTEXT = { digest: "x", tracing: { at: [120, 40], scale: 1, hidden: false } };
@@ -2411,93 +2727,105 @@ describe("a task begun on another device", () => {
       statementWidth,
     });
 
-  it("brings its work, taking no writing meanwhile, and goes on from it", async () => {
-    const server = new WorksServer();
-    taken(server);
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    server.before = (call) => (call === "get" ? held : undefined);
-    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
-    const loading = await screen.findByText("Bringing what you wrote on your other device…");
-    expect(loading.getAttribute("role")).toBe("status");
-    expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
-    // The sheet takes nothing, and neither do Check, Hint and Ask.
-    expect(sheet().closest("[inert]")).not.toBeNull();
-    for (const name of ["Check", "Hint", "Ask"]) {
-      const button = screen.getByRole("button", { name });
-      expect(button.getAttribute("aria-disabled")).toBe("true");
-      button.click();
-    }
-    expect(submitted).toEqual([]);
-    expect(screen.queryByText("Write your answer first")).toBeNull();
-    const row = document.querySelector(".nt-task-row") as HTMLElement;
-    const before = row.getBoundingClientRect();
-    expect(await settledViolations()).toEqual([]);
-    release();
-    await screen.findByText("Here is what you wrote on your other device. Go on!");
-    expect(sheet().history).toHaveLength(2);
-    expect(sheet().tracing).toEqual(CONTEXT.tracing);
-    expect(sheet().closest("[inert]")).toBeNull();
-    expect(document.querySelector(".nt-carry-lines")).toBeNull();
-    // The words are drawn as wide as they were there: the strokes lie on them.
-    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
-    expect(picture.width).toBe(864);
-    // Nothing of the row moved.
-    expect(row.getBoundingClientRect().top).toBe(before.top);
-    // The device holds it now, and the next Check sends all of it, over the one it came from.
-    const profile = await openProfile(device, "p1");
-    expect((await profile?.work("a1"))?.history).toHaveLength(2);
-    writeOn(sheet());
-    await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Check" }));
-    await vi.waitFor(() => expect(submitted).toHaveLength(1));
-    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3));
-    expect(server.works.get("a1")?.submissions).toHaveLength(2);
-  });
+  it(
+    "brings its work, taking no writing meanwhile, and goes on from it",
+    async () => {
+      const server = new WorksServer();
+      taken(server);
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.before = (call) => (call === "get" ? held : undefined);
+      const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+      const loading = await screen.findByText("Bringing what you wrote on your other device…");
+      expect(loading.getAttribute("role")).toBe("status");
+      expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
+      // The sheet takes nothing, and neither do Check, Hint and Ask.
+      expect(sheet().closest("[inert]")).not.toBeNull();
+      for (const name of ["Check", "Hint", "Ask"]) {
+        const button = screen.getByRole("button", { name });
+        expect(button.getAttribute("aria-disabled")).toBe("true");
+        button.click();
+      }
+      expect(submitted).toEqual([]);
+      expect(screen.queryByText("Write your answer first")).toBeNull();
+      const row = document.querySelector(".nt-task-row") as HTMLElement;
+      const before = row.getBoundingClientRect();
+      expect(await settledViolations()).toEqual([]);
+      release();
+      await screen.findByText("Here is what you wrote on your other device. Go on!");
+      expect(sheet().history).toHaveLength(2);
+      expect(sheet().tracing).toEqual(CONTEXT.tracing);
+      expect(sheet().closest("[inert]")).toBeNull();
+      expect(document.querySelector(".nt-carry-lines")).toBeNull();
+      // The words are drawn as wide as they were there: the strokes lie on them.
+      const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+      expect(picture.width).toBe(864);
+      // Nothing of the row moved.
+      expect(row.getBoundingClientRect().top).toBe(before.top);
+      // The device holds it now, and the next Check sends all of it, over the one it came from.
+      const profile = await openProfile(device, "p1");
+      expect((await profile?.work("a1"))?.history).toHaveLength(2);
+      writeOn(sheet());
+      await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
+      await userEvent.click(screen.getByRole("button", { name: "Check" }));
+      await vi.waitFor(() => expect(submitted).toHaveLength(1));
+      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3), SENT);
+      expect(server.works.get("a1")?.submissions).toHaveLength(2);
+    },
+    LATE,
+  );
 
-  it("goes to the server with an option tapped too, which another device goes on from", async () => {
-    const server = new WorksServer();
-    await renderSheet({ works: { server } });
-    writeOn(sheet());
-    tap(0);
-    expect(await screen.findByText("Not yet")).toBeVisible();
-    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
-    expect(server.works.get("a1")?.submissions).toHaveLength(0);
-  });
+  it(
+    "goes to the server with an option tapped too, which another device goes on from",
+    async () => {
+      const server = new WorksServer();
+      await renderSheet({ works: { server } });
+      writeOn(sheet());
+      tap(0);
+      expect(await screen.findByText("Not yet")).toBeVisible();
+      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1), SENT);
+      expect(server.works.get("a1")?.submissions).toHaveLength(0);
+    },
+    LATE,
+  );
 
-  it("not come, tries again, or begins a clean sheet, whose work takes the place of that one", async () => {
-    const server = new WorksServer();
-    taken(server);
-    server.before = (call) => {
-      server.failing = call === "get" ? down() : undefined;
-    };
-    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
-    const note = await screen.findByRole("alert");
-    expect(note.textContent).toBe(
-      "No connection. What you wrote on your other device has not come. It is safe on the server.",
-    );
-    expect(sheet().closest("[inert]")).not.toBeNull();
-    expect(await settledViolations()).toEqual([]);
-    expect(smallTargets()).toEqual([]);
-    // The client repeats a read by itself a few times before it is a failure.
-    const asked = server.asked.length;
-    screen.getByRole("button", { name: "Try again" }).click();
-    await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
-    (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
-    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
-    expect(screen.queryByText(/your other device/)).toBeNull();
-    expect(sheet().history).toEqual([]);
-    const profile = await openProfile(device, "p1");
-    await vi.waitFor(async () =>
-      expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
-    );
-    writeOn(sheet());
-    await userEvent.click(screen.getByRole("button", { name: "Check" }));
-    await vi.waitFor(() => expect(submitted).toHaveLength(1));
-    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
-  });
+  it(
+    "not come, tries again, or begins a clean sheet, whose work takes the place of that one",
+    async () => {
+      const server = new WorksServer();
+      taken(server);
+      server.before = (call) => {
+        server.failing = call === "get" ? down() : undefined;
+      };
+      const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+      const note = await screen.findByRole("alert");
+      expect(note.textContent).toBe(
+        "No connection. What you wrote on your other device has not come. It is safe on the server.",
+      );
+      expect(sheet().closest("[inert]")).not.toBeNull();
+      expect(await settledViolations()).toEqual([]);
+      expect(smallTargets()).toEqual([]);
+      // The client repeats a read by itself a few times before it is a failure.
+      const asked = server.asked.length;
+      screen.getByRole("button", { name: "Try again" }).click();
+      await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
+      (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
+      await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+      expect(screen.queryByText(/your other device/)).toBeNull();
+      expect(sheet().history).toEqual([]);
+      const profile = await openProfile(device, "p1");
+      await vi.waitFor(async () =>
+        expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
+      );
+      writeOn(sheet());
+      await userEvent.click(screen.getByRole("button", { name: "Check" }));
+      await vi.waitFor(() => expect(submitted).toHaveLength(1));
+      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1), SENT);
+    },
+    LATE,
+  );
 
   it("goes on with the older part here when the rest does not come, and never on a clean sheet then", async () => {
     const server = new WorksServer();
