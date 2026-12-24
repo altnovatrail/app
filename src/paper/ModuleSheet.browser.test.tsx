@@ -2215,7 +2215,7 @@ it("goes on in the same panel as the window is turned, its question half written
   // The sheet stands by the learner's own zoom, the card whole in the window.
   const { box, at } = laidOut();
   await expect.poll(at).toEqual([1, 0, 0]);
-  expect(box(".tracing-cover").right).toBeLessThanOrEqual(834);
+  await expect.poll(() => box(".tracing-cover").right).toBeLessThanOrEqual(834);
   await page.viewport(1194, 834);
   await waitFor(() => expect(place()).toBe("beside"));
   await expect.poll(() => Math.round(box(".tracing-cover").right)).toBeLessThanOrEqual(766);
