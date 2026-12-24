@@ -28,6 +28,7 @@ import type {
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useApi } from "../../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../../api/failure.ts";
 import { failureText } from "../../api/words.ts";
@@ -37,6 +38,7 @@ import { isNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
 import { useWidgets } from "../../boot/Boot.tsx";
+import { usePens } from "../../canvas/pens.ts";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
@@ -50,7 +52,7 @@ import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
-import { stepPicture } from "./picture.ts";
+import { type StepPicture, stepPicture } from "./picture.ts";
 import {
   clearCard,
   clearPanel,
@@ -270,6 +272,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     readonly memo?: open.Memo;
   }>({});
   const sheet = useRef<CanvasElement>(null);
+  const pens = usePens();
   const plaque = useRef<HTMLElement>(null);
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
@@ -357,11 +360,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return made;
   }, [origin, lesson, kinds, digest, seed]);
 
-  const segmentKind =
-    stop?.kind === "step"
-      ? kinds[lesson.segments[stop.segment - 1]?.interactive?.kind ?? ""]
-      : undefined;
+  const kindName =
+    stop?.kind === "step" ? lesson.segments[stop.segment - 1]?.interactive?.kind : undefined;
+  const segmentKind = kindName === undefined ? undefined : kinds[kindName];
   const widget = stop?.kind === "step" ? widgets[stop.segment] : undefined;
+  // The step's paper comes to the sheet with its widget, once the widget's kind is read: the element
+  // fits the two together, and a paper laid alone before would give the widget another width. Till
+  // then the sheet keeps the paper it has: the strokes on it stand on no other.
+  const kindAwaited = kindName !== undefined && segmentKind === undefined;
   // The widget cannot serve the step — its kind unread, or it failed — and the
   // step needs it: it waits on the widget, or its marks name a part of it.
   const down =
@@ -370,46 +376,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     (origin === undefined || segmentKind === "failed" || failed.has(stop.segment)) &&
     (widgetWaits(step) || (step.marks !== undefined && !marksOnWords(step)));
 
-  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn.
-  useEffect(() => {
-    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
-      return;
-    }
-    let current = true;
-    const own = stops.flatMap((each, i) =>
-      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
-        ? [stepOf(lesson, each)].filter((found) => found !== undefined)
-        : [],
-    );
-    void stepPicture(step, own, {
-      text: words.text(STAGE_KEYS[stage.key]),
-      colours: CHIPS[stage.key],
-    }).then(
-      (picture) => {
-        if (current) {
-          setPaper({
-            stop: at,
-            paper: { statement: picture.statement, source: "lesson", words: picture.words },
-          });
-        }
-      },
-      () => {},
-    );
-    return () => {
-      current = false;
-    };
-  }, [phase, at, stop, step, stage, stops, lesson, words]);
-
   // Each stage has its own strokes: a new stage gives the sheet the ones it left there. A stage
   // opened from the stages' pop-over opens afresh, at its first step with none of its marks: its
   // steps expect the marks of their earlier steps of the stage again, and a mark that stays from a
   // pass before is fixed, takes no tap, and is no mark of the first step's own.
   const stageKey = stage?.key;
   const [afresh, setAfresh] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a stage opened afresh gives a new, empty history.
+  /** Which sheet it is, one after another. */
+  const [nth, setNth] = useState(0);
+  // Another sheet of the same stage has the strokes made on the one before too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a stage opened afresh gives a new, empty history, and another sheet the one kept by then.
   const history = useMemo(
     () => (stageKey === undefined ? [] : (histories.current[stageKey] ?? [])),
-    [stageKey, afresh],
+    [stageKey, afresh, nth],
   );
 
   /** The state of the lesson on the device, written as the learner gets further. */
@@ -875,13 +854,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const whole = useRef<{ readonly element: CanvasElement; readonly room: Aside } | undefined>(
     undefined,
   );
-  /** The sheet whose paper a round has held where it lay: its element lays it by itself no more. */
-  const held = useRef<CanvasElement>(undefined);
-  /** Which sheet it is, one after another, and the paper of the one before, which it does not take. */
-  const [sheets, setSheets] = useState<{ readonly nth: number; readonly stale?: typeof paper }>({
-    nth: 0,
-  });
-  const given = paper === sheets.stale ? undefined : paper;
+  /**
+   * The sheet whose paper a round has held where it lay, its element laying it by itself no more, and
+   * the stage and the widget it was held on.
+   */
+  const held = useRef<{ readonly element: CanvasElement; readonly on: string } | undefined>(
+    undefined,
+  );
+  /** The step's stage and its widget, which one sheet is laid for. */
+  const on = `${stageKey} ${stop?.segment}`;
+  // The paper held for another stage or widget would keep its place and its size: the step gets a
+  // sheet of its own as its picture is drawn, and its widget is laid on that one alone.
+  const turns =
+    held.current !== undefined && held.current.element === sheet.current && held.current.on !== on;
+  /** The same of the step whose paper the sheet was given last. */
+  const laidOn = useRef(on);
   const giveWhole = useCallback(() => {
     if (whole.current !== undefined) {
       giveBack(whole.current.element, whole.current.room, true);
@@ -961,7 +948,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             : undefined;
         if (room !== undefined && element !== null) {
           whole.current = { element, room };
-          held.current = element;
+          held.current = { element, on: laidOn.current };
           scrolled = !settling || was?.to.zoom !== room.to.zoom || was?.to.top !== room.to.top;
         } else if (settling && (unread || fitsWhole(plaque.current, element))) {
           if (relaid) scrolled = showStatement(plaque.current, element);
@@ -1049,7 +1036,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       element?.removeEventListener("tracingchange", replaced);
       root?.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [onSheet, sheets.nth]);
+  }, [onSheet, nth]);
   // Another step on the sheet: its statement is new unless it is the one shown last; a step with
   // none, as the Box's why, leaves that one the last.
   const onWords = step !== undefined && marksOnWords(step);
@@ -1075,7 +1062,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
   }, [onSheet, at, step, onWords, opening]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
-  const laid = given !== undefined && widget !== undefined && !down && stop?.kind === "step";
+  const laid =
+    paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A
   // widget is told from another by its segment, bundle and seed, not by the object that gives it.
   const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
@@ -1106,16 +1094,51 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
-  // Another stage or widget after a card drawn back has a sheet of its own: the paper held for that
-  // would keep its place and its size, and the element lays the paper of a new one as fits it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each stage and widget looks at its sheet.
+  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn, and
+  // where it could not be. It is asked for before the screen is painted and comes in the same task,
+  // so that the step's words, its paper and a sheet of its own are one change to the eye.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
-    if (standing === undefined || held.current === undefined) return;
-    if (held.current !== sheet.current) return;
-    held.current = undefined;
-    giveWhole();
-    setSheets(({ nth }) => ({ nth: nth + 1, ...(paper?.stop === at ? {} : { stale: paper }) }));
-  }, [opening, standing]);
+    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
+      return;
+    }
+    if (kindAwaited) return;
+    let current = true;
+    const own = stops.flatMap((each, i) =>
+      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
+        ? [stepOf(lesson, each)].filter((found) => found !== undefined)
+        : [],
+    );
+    const lay = (picture?: StepPicture) => {
+      if (!current) return;
+      const old = sheet.current;
+      const another = old !== null && held.current?.element === old && held.current.on !== on;
+      if (another) {
+        held.current = undefined;
+        // The zoom is the page's: the new sheet is laid by the learner's.
+        giveWhole();
+      }
+      laidOn.current = on;
+      flushSync(() => {
+        if (picture !== undefined) {
+          const { statement, words: places } = picture;
+          setPaper({ stop: at, paper: { statement, source: "lesson", words: places } });
+        }
+        if (another) setNth((was) => was + 1);
+      });
+      if (!another || sheet.current === null) return;
+      // The learner's, which no property of app's holds: the new sheet goes on with them.
+      sheet.current.tool = old.tool;
+      sheet.current.grid = old.grid;
+    };
+    void stepPicture(step, own, {
+      text: words.text(STAGE_KEYS[stage.key]),
+      colours: CHIPS[stage.key],
+    }).then(lay, () => lay());
+    return () => {
+      current = false;
+    };
+  }, [phase, at, stop, step, stage, stops, lesson, words, kindAwaited]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
@@ -1350,12 +1373,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         <div className="nt-task-work">
           {phase === "walk" && stop?.kind === "step" ? (
             <novatrail-canvas
-              key={sheets.nth}
+              key={nth}
               ref={sheet}
               lang={screenLanguage}
               {...(letters === undefined ? {} : { style: letters })}
-              {...(given === undefined ? {} : { paper: given.paper })}
+              {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
+              {...pens}
               // The manifest, its text language where its explanation language is, before the widget:
               // its init tells the widget the language of its own words.
               manifest={canvasManifest(manifest)}
