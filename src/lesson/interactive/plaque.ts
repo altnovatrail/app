@@ -5,6 +5,9 @@
 // The element is told the plaque in the middle is its consumer's bar over its foot, so that it lays
 // a new task's paper above it, as much smaller as it must, and the sheet scrolls past it.
 
+import { isNarrow } from "../../app/narrow.ts";
+import { type Aside, standWhole } from "../../paper/aside.ts";
+
 /** Between the plaque and what it must clear, and between it and the bar of tools, CSS px. */
 const GAP = 12;
 /**
@@ -176,6 +179,33 @@ export function clearPanel(
         ? Math.max(over, -heldBy(viewport))
         : 0;
   return scrollBy(viewport, by);
+}
+
+/**
+ * On a phone, stands the step's card whole — its paper and the widget's panel — between the bar at
+ * the top and a plaque in the middle that would cover its foot, drawn back from the learner's zoom as
+ * little as fits it, so that a verdict hides neither the panel nor the statement; one drawn back
+ * already, `was`, stays so as the plaque shrinks. An act `answered` brings back a statement an
+ * answer too long before it pushed under the bar. None where nothing asks for it — the plaque covers
+ * nothing, or the child has scrolled the panel away — or the card is too tall for it: `clearPanel`
+ * says what gives way then.
+ */
+export function clearCard(
+  plaque: HTMLElement,
+  sheet: HTMLElement | null,
+  was?: Aside,
+  answered = false,
+): Aside | undefined {
+  if (sheet === null || !isNarrow() || plaque.dataset.at !== "middle") return undefined;
+  const sight = sightOf(plaque, sheet);
+  if (sight?.panel === undefined || sight.panel.top >= sight.foot) return undefined;
+  const pushed =
+    answered &&
+    sight.paper !== undefined &&
+    sight.paper.top < sight.top &&
+    heldBy(sight.viewport) > 0;
+  if (sight.panel.bottom + GAP <= sight.foot && !pushed) return undefined;
+  return standWhole(sheet, sight.foot, was);
 }
 
 /** A part's size as a round of a ResizeObserver tells it. */

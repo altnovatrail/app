@@ -1444,6 +1444,51 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     ).toBe(true);
   });
 
+  it("on a phone, stands the whole card over a verdict's plaque, drawn back, and gives the next step the learner's zoom", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    // The panel ends right over the plaque of the step, before its verdict.
+    await waitFor(() => expect(part(".tracing-cover").offsetWidth).toBeGreaterThan(0));
+    await frames();
+    const share =
+      (plaque.offsetTop - 12 - foot(".tracing-cover")) / part(".widget-panel").offsetWidth;
+    await tallPanel("middle", share);
+    const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+    const wholly = () => {
+      expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar) + 11);
+      expect(foot(".widget-panel")).toBeLessThanOrEqual(plaque.offsetTop - 11);
+    };
+    const element = canvas() as CanvasElement;
+    told(["A"]);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(wholly);
+    await frames();
+    const drawn = element.zoom;
+    expect(drawn).toBeLessThan(1);
+    expect(drawn).toBeGreaterThanOrEqual(0.85);
+    // The next tap takes the verdict off, and the sheet stays still under the finger.
+    told(["A", "B"]);
+    await waitFor(() => expect(panel().queryByText("Not yet")).toBeNull());
+    await frames();
+    expect(element.zoom).toBe(drawn);
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await waitFor(wholly);
+    // The next step lays its paper by the learner's own zoom.
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    expect(element.zoom).toBe(1);
+    await waitFor(() => expect(underBar()).toBeLessThanOrEqual(40));
+    expect(top(".tracing-cover")).toBeGreaterThanOrEqual(Math.floor(bar));
+  });
+
   it("keeps a guess with no name without its ID, and says nothing is done yet over work laid", async () => {
     const files = {
       "widgets/line.bundle.json": CARDS["widgets/cards.bundle.json"].replace('"cards"', '"line"'),

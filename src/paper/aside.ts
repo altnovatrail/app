@@ -220,29 +220,37 @@ function standBeside(sheet: Sheet, viewport: HTMLElement, card: Box, own?: numbe
   });
 }
 
+/** Where the bar at the top of the screen ends, client px. */
+const barOf = (sheet: Sheet) =>
+  sheet.closest("main")?.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+
 /**
- * Stands the sheet for the window from below: the card whole between the bar at the top and the
- * window, drawn back from the `learner`'s zoom if it must be; one too tall for that keeps their
- * scale and has its beginning in sight, or its options where the learner has just `opened` them. A
- * card scrolled away above the bar is not called back.
+ * Stands the card whole between the bar at the top and the `floor`, client px, a gap from either,
+ * drawn back from the `learner`'s zoom if it must be. One too tall for that keeps their scale and
+ * has its beginning in sight, or its `options` where they are given; `orNone`, it leaves the sheet
+ * as it stood. Says whether the card is whole.
  */
-function standAbove(
+function standOver(
   sheet: Sheet,
   viewport: HTMLElement,
   card: Box,
   learner: number | undefined,
-  opened: boolean,
-): void {
-  const bar = sheet.closest("main")?.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
-  if (card.bottom <= bar) return;
-  const ceiling = bar + GAP;
-  const floor = innerHeight * (1 - HALF) - GAP;
+  {
+    floor,
+    options,
+    orNone = false,
+  }: {
+    readonly floor: number;
+    readonly options?: Box | undefined;
+    readonly orNone?: boolean;
+  },
+): boolean {
+  const ceiling = barOf(sheet) + GAP;
   const own = sheet.zoom;
   // Worked out, not measured: the canvas draws its parts where a new zoom and a scroll put them only
   // in its next frame. How far below the sheet's own top the card begins and ends, not scrolled.
   const port = viewport.getBoundingClientRect();
   const { scrollLeft, scrollTop } = viewport;
-  const options = opened ? optionsOf(sheet) : undefined;
   const fromTop = (y: number) => y - port.top + scrollTop;
   const least =
     own === undefined
@@ -260,6 +268,11 @@ function standAbove(
     if (whole) break;
     next = Math.min((by * reach) / end, by - 0.001);
   }
+  if (!whole && orNone) {
+    if (own !== undefined && sheet.zoom !== own) sheet.zoom = own;
+    viewport.scrollTo({ left: scrollLeft, top: scrollTop, behavior: "instant" });
+    return false;
+  }
   if (!whole) {
     // Drawn back for the window before its options opened, it has the learner's scale again.
     if (learner !== undefined && sheet.zoom !== learner) sheet.zoom = learner;
@@ -276,6 +289,24 @@ function standAbove(
     top: Math.ceil(top + Math.min(under, over)),
     behavior: "instant",
   });
+  return whole;
+}
+
+/**
+ * Stands the sheet for the window from below, its options in sight where the learner has just
+ * `opened` them. A card scrolled away above the bar is not called back.
+ */
+function standAbove(
+  sheet: Sheet,
+  viewport: HTMLElement,
+  card: Box,
+  learner: number | undefined,
+  opened: boolean,
+): void {
+  if (card.bottom <= barOf(sheet)) return;
+  const floor = innerHeight * (1 - HALF) - GAP;
+  const options = opened ? optionsOf(sheet) : undefined;
+  standOver(sheet, viewport, card, learner, { floor, options });
 }
 
 /**
@@ -316,6 +347,24 @@ export function makeRoom(
   stand(sheet, viewport, now);
   go(sheet, viewport, to);
   return { from, to };
+}
+
+/**
+ * Stands the card whole, at once, above what covers the sheet from `foot` down, client px, as a
+ * lesson's plaque does, by the rule of the window from below; drawn back for it already, `was`, it
+ * goes no larger under the learner's finger, and goes back to where they had it. None where the card
+ * is too tall for that, or the learner has zoomed since: the sheet stays as it stood.
+ */
+export function standWhole(sheet: Sheet, foot: number, was?: Aside): Aside | undefined {
+  const viewport = viewportOf(sheet);
+  const card = cardOf(sheet);
+  if (viewport === undefined || card === undefined) return undefined;
+  const now = standOf(sheet, viewport);
+  if (was !== undefined && !sameZoom(now, was.to)) return undefined;
+  const from = was === undefined ? now : backOf(now, was);
+  const room = { floor: foot - GAP, orNone: true };
+  if (!standOver(sheet, viewport, card, from.zoom, room)) return undefined;
+  return { from, to: standOf(sheet, viewport) };
 }
 
 /**

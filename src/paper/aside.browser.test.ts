@@ -1,12 +1,12 @@
 // Where the tutor's open window stands over a sheet of its own parts, by the room for the card, and
 // how the sheet makes room for it: moved sideways, drawn back in scale, or set whole over a window
-// from below, or by its beginning; and the way back, but for what the learner has changed since.
+// from below or a lesson's plaque, or by its beginning; and the way back, but for what the learner has changed since.
 
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
-import { type Aside, giveBack, makeRoom, placeOver, useTutorPlace } from "./aside.ts";
+import { type Aside, giveBack, makeRoom, placeOver, standWhole, useTutorPlace } from "./aside.ts";
 import { PAPER_LETTERS } from "./statement.ts";
 
 interface Card {
@@ -490,5 +490,57 @@ describe("the sheet over a window from below", () => {
     await expect.poll(() => Math.abs(at(".options").bottom - (664 * 0.49 - 12))).toBeLessThan(1);
     giveBack(host, then, true);
     expect(viewport.scrollTop).toBe(0);
+  });
+});
+
+describe("the sheet over a lesson's plaque", () => {
+  const card = { left: 87, width: 287, height: 140, widget: { left: 87, width: 287 } };
+
+  it("stands the card whole at once, drawn back as little as fits it, and gives the sheet back", async () => {
+    await page.viewport(390, 844);
+    // 72 to 548, for 540 of the card.
+    const { host, viewport, at } = sheetWith({ ...card, height: 540 });
+    viewport.scrollTop = 20;
+    const aside = standWhole(host, 560) as Aside;
+    expect(host.zoom).toBe(0.881);
+    expect(Math.abs(at().top - 72)).toBeLessThanOrEqual(1);
+    expect(at().bottom).toBeLessThanOrEqual(548);
+    giveBack(host, aside, true);
+    expect([host.zoom, viewport.scrollTop]).toEqual([1, 20]);
+  });
+
+  it("only scrolls a card that fits at the learner's own zoom", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport, at } = sheetWith({ ...card, height: 460 });
+    expect(standWhole(host, 560)?.to).toMatchObject({ zoom: 1, top: 12 });
+    expect([host.zoom, viewport.scrollTop, at().bottom]).toEqual([1, 12, 548]);
+  });
+
+  it("draws a card drawn back no larger for more room, further for less, and back to the learner's zoom", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport } = sheetWith({ ...card, height: 540 });
+    const first = standWhole(host, 580) as Aside;
+    expect(host.zoom).toBe(0.918);
+    const same = standWhole(host, 700, first) as Aside;
+    expect(host.zoom).toBe(0.918);
+    const less = standWhole(host, 560, same) as Aside;
+    expect(host.zoom).toBeCloseTo(0.881, 2);
+    giveBack(host, less, true);
+    expect([host.zoom, viewport.scrollTop]).toEqual([1, 0]);
+  });
+
+  it("leaves the sheet as it stood under a card too tall, or zoomed by the learner since", async () => {
+    await page.viewport(390, 844);
+    const { host, viewport } = sheetWith({ ...card, height: 580 });
+    viewport.scrollTop = 30;
+    // 476 of 580 is under 0.85 of it.
+    expect(standWhole(host, 560)).toBeUndefined();
+    expect([host.zoom, viewport.scrollTop]).toEqual([1, 30]);
+    const fits = sheetWith({ ...card, height: 540 });
+    const aside = standWhole(fits.host, 560) as Aside;
+    fits.host.zoom = 1.2;
+    expect(standWhole(fits.host, 560, aside)).toBeUndefined();
+    expect(fits.host.zoom).toBe(1.2);
+    expect(standWhole(document.createElement("div"), 560)).toBeUndefined();
   });
 });

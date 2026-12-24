@@ -42,6 +42,7 @@ import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
+import { type Aside, giveBack } from "../../paper/aside.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -49,7 +50,14 @@ import { LessonNext } from "../LessonNext.tsx";
 import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { stepPicture } from "./picture.ts";
-import { clearPanel, heightChanged, placePlaque, type Resized, showStatement } from "./plaque.ts";
+import {
+  clearCard,
+  clearPanel,
+  heightChanged,
+  placePlaque,
+  type Resized,
+  showStatement,
+} from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
 import {
@@ -846,6 +854,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       }
     | undefined
   >(undefined);
+  /** The sheet a phone's round has made room on for the whole card, and that room. */
+  const whole = useRef<{ readonly element: CanvasElement; readonly room: Aside } | undefined>(
+    undefined,
+  );
+  const giveWhole = useCallback(() => {
+    if (whole.current !== undefined) giveBack(whole.current.element, whole.current.room, true);
+    whole.current = undefined;
+  }, []);
   /** Asks for a round of the plaque and the scroll in the next frame. */
   const round = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
@@ -883,13 +899,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           if (relaid) scrolled = showStatement(plaque.current, sheet.current);
         } else if (resized || laid || answered) {
           const changed = panelResized || laid || answered;
-          scrolled = clearPanel(
-            plaque.current,
-            sheet.current,
-            changed,
-            settling,
-            now?.tapped === true,
-          );
+          const element = sheet.current;
+          const room = settling
+            ? undefined
+            : clearCard(plaque.current, element, whole.current?.room, answered);
+          if (room !== undefined && element !== null) whole.current = { element, room };
+          scrolled =
+            room !== undefined ||
+            clearPanel(plaque.current, element, changed, settling, now?.tapped === true);
         }
         if (scrolled) lag = 4;
       }
@@ -975,6 +992,22 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       tapped: step?.fork === undefined,
     };
   }, [onSheet, at, step, onWords, opening]);
+  // The next step, task or stage has the sheet at the learner's zoom before it lays its paper by it:
+  // the zoom is the page's. So has a window of another width, which lays the paper anew; one of
+  // another height alone, as a phone's browser folds its bars, lays none.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step gives back what it was given.
+  useLayoutEffect(() => {
+    let { innerWidth: width } = window;
+    const turned = () => {
+      if (innerWidth !== width) giveWhole();
+      width = innerWidth;
+    };
+    addEventListener("resize", turned, true);
+    return () => {
+      removeEventListener("resize", turned, true);
+      giveWhole();
+    };
+  }, [onSheet, at, opening, giveWhole]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
