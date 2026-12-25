@@ -22,6 +22,8 @@ import { type WalkSetup, walkFixture } from "../../test/walk.tsx";
 
 /** How long the canvas gives a widget's page to say that it is ready, ms, before it takes it down. */
 const READY_WITHIN = 10_000;
+/** The longest a new sheet's card is out of sight, ms. */
+const UNSEEN_WITHIN = 400;
 
 beforeEach(async () => {
   await page.viewport(1194, 834);
@@ -1831,6 +1833,123 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await userEvent.click(await primary("Check"));
     expect(await panel().findByText("Now the one with no horns.")).toBeVisible();
     expect(panel().queryByText("Not yet")).toBeNull();
+  });
+
+  describe("the card of a new sheet, or of another widget", () => {
+    /** The widget's status told by hand, and the longest wait for its size ended by hand. */
+    const byHand = () => {
+      let status = "loading";
+      const waits: (() => void)[] = [];
+      const element = customElements.get("novatrail-canvas")?.prototype as CanvasElement;
+      const told = vi
+        .spyOn(element, "widgetStatus", "get")
+        .mockImplementation(() => status as never);
+      onTestFinished(() => told.mockRestore());
+      const clock = vi.mocked(window.setTimeout);
+      const kept = clock.getMockImplementation() as (act: () => void, ms?: number) => number;
+      clock.mockImplementation(((act: () => void, ms?: number) =>
+        ms === UNSEEN_WITHIN ? waits.push(act) : kept(act, ms)) as typeof setTimeout);
+      return {
+        says: (now: string) => {
+          status = now;
+        },
+        late: () => waits.at(-1)?.(),
+      };
+    };
+    const unseen = () => canvas()?.hasAttribute("paper-hidden");
+
+    it("stays out of sight till the widget has said its size, and a step of the same widget never goes", async () => {
+      await page.viewport(390, 844);
+      const widget = byHand();
+      await renderWalk({ files: CARDS, lesson: STATE });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+      await frames();
+      expect(unseen()).toBe(true);
+      widget.says("ready");
+      await waitFor(() => expect(unseen()).toBe(false));
+
+      await tallPanel("middle");
+      const riddle = canvas();
+      told(["c"]);
+      widget.says("loading");
+      await userEvent.click(await primary("Next"));
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+      expect(canvas()).not.toBe(riddle);
+      await frames();
+      expect(unseen()).toBe(true);
+      // The panel takes its size in the frames after the widget says it, and is laid by it unseen.
+      const tall = await tallPanel("middle", 2);
+      expect(unseen()).toBe(true);
+      widget.says("ready");
+      await waitFor(() => expect(unseen()).toBe(false));
+      const zoom = canvas()?.zoom;
+      expect(zoom).toBeLessThan(1);
+      await frames();
+      expect(canvas()?.zoom).toBe(zoom);
+      tall.remove();
+
+      const seen: unknown[] = [];
+      const watch = new MutationObserver(() => seen.push(unseen()));
+      watch.observe(canvas() as Element, { attributeFilter: ["paper-hidden"] });
+      told(["A", "B"]);
+      await userEvent.click(await primary("Check"));
+      await userEvent.click(await primary("Next step"));
+      expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBe(2));
+      await frames();
+      watch.disconnect();
+      expect(seen).toEqual([]);
+    });
+
+    it("comes in sight with the widget still loading once it has waited its longest", async () => {
+      const widget = byHand();
+      await renderWalk({ files: CARDS, lesson: STATE });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+      await frames();
+      expect(unseen()).toBe(true);
+      widget.late();
+      expect(unseen()).toBe(false);
+      // Said later, the size hides nothing again.
+      widget.says("ready");
+      await frames();
+      expect(unseen()).toBe(false);
+    });
+
+    it("goes out of sight as another widget comes to the same sheet", async () => {
+      const widget = byHand();
+      widget.says("ready");
+      await renderWalk({ files: TWO_FILES, kept: 1, lesson: TWO_KINDS });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      await waitFor(() => expect(unseen()).toBe(false));
+      const sheet = canvas();
+      told(["A", "B"]);
+      await userEvent.click(await primary("Check"));
+      widget.says("loading");
+      await userEvent.click(await primary("Next step"));
+      await waitFor(() => expect(canvas()?.widget?.src).toContain("scales"));
+      expect(canvas()).toBe(sheet);
+      expect(unseen()).toBe(true);
+      await frames();
+      expect(unseen()).toBe(true);
+      widget.says("ready");
+      await waitFor(() => expect(unseen()).toBe(false));
+    });
+
+    it("shows a step whose picture could not be drawn at once", async () => {
+      await page.viewport(390, 844);
+      const widget = byHand();
+      widget.says("ready");
+      await renderWalk({ files: CARDS, lesson: STATE });
+      await tallPanel("middle");
+      const riddle = canvas();
+      told(["c"]);
+      widget.says("loading");
+      const undrawn = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:,");
+      onTestFinished(() => undrawn.mockRestore());
+      await userEvent.click(await primary("Next"));
+      await waitFor(() => expect(canvas()).not.toBe(riddle));
+      await waitFor(() => expect(unseen()).toBe(false));
+    });
   });
 
   it("gives a sheet of its own with its paper on it at once, and loads its widget there alone", async () => {

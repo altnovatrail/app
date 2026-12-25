@@ -231,6 +231,8 @@ const TOUCHES = ["pointerdown", "keydown", "wheel"] as const;
  * tell their sizes one after the other, and each would move the sheet.
  */
 const STANDS = 100;
+/** The longest a new sheet's paper is kept out of sight for its widget's size, ms: its skeleton then shows. */
+const UNSEEN = 400;
 
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
@@ -903,6 +905,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, []);
   /** Asks for a round of the plaque and the scroll in the next frame. */
   const round = useRef<(() => void) | undefined>(undefined);
+  /** Takes the card of the sheet out of sight till another widget is laid on it. */
+  const cover = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
   const answerRound = useRef<(() => void) | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each sheet has parts of its own to watch.
@@ -931,6 +935,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
     const scrolledTo = () => root?.querySelector(".viewport")?.scrollTop ?? 0;
+    // A new sheet, or one another widget comes to, shows its paper once its card is laid by the size
+    // the widget said, so that it stands in its place at once.
+    const unseen = () => element?.hasAttribute("paper-hidden") === true;
+    const show = () => element?.removeAttribute("paper-hidden");
+    const loads = () => element?.widgetStatus === "loading";
+    let late: ReturnType<typeof setTimeout> | undefined;
+    let told = false;
+    let ready = false;
     const settle = () => {
       if (plaque.current !== null) {
         placePlaque(plaque.current, sheet.current);
@@ -939,7 +951,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           again();
           return;
         }
+        if (ready) show();
         const now = laying.current;
+        if (unseen() && !told && now?.drawn && !loads()) {
+          // The element lays the paper by that size in the next frame.
+          told = true;
+          lag = 1;
+          again();
+          return;
+        }
         // A touch that comes before the opening card is laid does not leave it as it came, unless it
         // has scrolled the sheet.
         const settling =
@@ -988,6 +1008,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           const { element, room } = whole.current;
           clearTools(element, element.zoom === room.to.zoom);
         }
+        if (unseen() && now?.drawn) {
+          if (told && !scrolled) show();
+          else {
+            ready = told;
+            again();
+          }
+        }
       }
       relaid = false;
       opens = false;
@@ -1007,7 +1034,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const moved = () => {
       relaid = true;
       if (laying.current?.touched === false) opens = true;
-      stands = performance.now() + STANDS;
+      // Out of sight, with both sizes told, there is nothing more to wait for.
+      stands = performance.now() + (told && unseen() ? 0 : STANDS);
       again();
     };
     const replaced = () => {
@@ -1024,7 +1052,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       else if (answered) lag = 1;
       again();
     };
-    round.current = moved;
+    const wait = () => {
+      if (unseen()) late ??= setTimeout(show, UNSEEN);
+    };
+    round.current = () => {
+      wait();
+      moved();
+    };
+    cover.current = () => {
+      element?.toggleAttribute("paper-hidden", true);
+      clearTimeout(late);
+      late = undefined;
+      told = false;
+      ready = false;
+      wait();
+    };
     answerRound.current = () => {
       if (laying.current === undefined || laying.current.onWords) return;
       laying.current.touched = true;
@@ -1052,8 +1094,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
     return () => {
       clearTimeout(timer);
+      clearTimeout(late);
       cancelAnimationFrame(frame);
       round.current = undefined;
+      cover.current = undefined;
       answerRound.current = undefined;
       for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
@@ -1108,6 +1152,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       resume === undefined
         ? undefined
         : { from: sheet.current, version: resume.version, state: resume.state };
+  }, [standing]);
+  // Before the browser paints the new widget's panel under the paper of the step before.
+  useLayoutEffect(() => {
+    if (standing !== undefined) cover.current?.();
   }, [standing]);
   // The next step of the same widget keeps the room till its own card is laid, so that the sheet
   // moves once; but a sheet the learner has zoomed since is theirs, and the step's room begins there.
@@ -1179,6 +1227,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         if (another) setNth((was) => was + 1);
         if (returns) setResumed({ ...resumed, laid: true });
       });
+      // Its picture failed: nothing is waited for.
+      if (picture === undefined) sheet.current?.removeAttribute("paper-hidden");
       if (!another || sheet.current === null) return;
       // The learner's, which no property of app's holds: the new sheet goes on with them.
       sheet.current.tool = old.tool;
@@ -1199,7 +1249,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     if (!onSheet || !drawn) return;
     if (laying.current !== undefined) laying.current.drawn = true;
     round.current?.();
-  }, [onSheet, drawn, at, opening]);
+  }, [onSheet, drawn, at, opening, nth]);
   // An act answered, once what it says is laid.
   useEffect(() => {
     if (answers > 0) answerRound.current?.();
@@ -1443,6 +1493,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               key={nth}
               ref={sheet}
               lang={screenLanguage}
+              // As the sheet comes: the rounds take it off by hand, and no render puts it back.
+              paper-hidden=""
               {...(letters === undefined ? {} : { style: letters })}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}

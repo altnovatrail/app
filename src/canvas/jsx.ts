@@ -78,6 +78,8 @@ export interface CanvasProps
   /** The language of the element's own buttons: the screen's. */
   readonly lang: Language;
   readonly className?: string;
+  /** The sheet's grid alone in sight, its paper, widget and strokes laid under it unseen. */
+  readonly "paper-hidden"?: "";
   /** The element's style: the properties `--novatrail-canvas-*` it reads from its consumer. */
   readonly style?: { readonly [property: `--novatrail-canvas-${string}`]: string };
   /** A worked example's buttons of app, each `slot="actions"`, in the element's row. */
