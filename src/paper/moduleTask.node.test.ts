@@ -233,5 +233,9 @@ describe("the last answer of a task with options", () => {
       tries: 1,
       line: "Попытки закончились",
     });
+    // Taken away: closed as calmly, though a last answer stood, and solved before too.
+    const away = { state: "spent", tries: 1, line: "This task is closed" };
+    expect(triesOf({ stopped: true }, en)).toEqual(away);
+    expect(triesOf({ lastAnswer: last, stopped: true }, en)).toEqual(away);
   });
 });

@@ -70,24 +70,26 @@ function Routed() {
   );
 }
 
-/** A refusal of an attempt closed solved, as by another tab. */
-function closedSolved() {
+/** A refusal of an attempt closed: solved, as by another tab, or as its task was taken away. */
+function closedFor(reason: CloseReason) {
   return new ConnectError("closed", Code.FailedPrecondition, undefined, [
     {
       desc: RefusalSchema,
       value: create(RefusalSchema, {
         cause: Cause.ATTEMPT_CLOSED,
-        data: { case: "closeReason", value: CloseReason.CORRECT },
+        data: { case: "closeReason", value: reason },
       }),
     },
   ]);
 }
 
+const closedSolved = () => closedFor(CloseReason.CORRECT);
+
 /**
  * The screen on the module's route, or Home with `home`; `fail` refuses each beginning under the
- * first key.
+ * first key; `away` closes these attempts' tasks as taken away.
  */
-function renderModule({ fail = false, home = false } = {}) {
+function renderModule({ fail = false, home = false, away = [] as readonly string[] } = {}) {
   const begins: BeginPaperAttemptsRequest[] = [];
   const submits: SubmitWorkRequest[] = [];
   const hinted: string[] = [];
@@ -111,6 +113,7 @@ function renderModule({ fail = false, home = false } = {}) {
       // attempt begun anew is closed too, by another page, with no reason told.
       getHint(request) {
         hinted.push(request.attemptId);
+        if (away.includes(request.attemptId)) throw closedFor(CloseReason.TASK_STOPPED);
         if (request.attemptId === "a1") throw closedSolved();
         if (request.attemptId === "renewed-0")
           throw new ConnectError("closed", Code.FailedPrecondition, undefined, [
@@ -121,6 +124,7 @@ function renderModule({ fail = false, home = false } = {}) {
       // The first attempt's Check solves its task; any other is refused as solved elsewhere.
       submitWork(request) {
         submits.push(request);
+        if (away.includes(request.attemptId)) throw closedFor(CloseReason.TASK_STOPPED);
         if (request.attemptId !== "a1") throw closedSolved();
         return {
           solved: {},
@@ -194,6 +198,8 @@ it("begins the module's tasks by its ID, each a sheet under its text, with no Re
   const paper = sheet().paper;
   expect(paper?.source).toBe("module");
   expect(sheet().reading).toBeUndefined();
+  // No flag: api takes no report of a task a model judges by no key.
+  expect(screen.queryByRole("button", { name: /^Report this task/ })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Tasks, 1 / 2" }));
   expect(await screen.findByText("0 of 2 done")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
@@ -237,6 +243,53 @@ it("begins a task api closed anew on the same page, with no module, naming the a
   // The attempt renewed, so that api counts a solution of the new one for the module's task.
   expect(begins[1]?.renews).toBe("a1");
   await expect.poll(() => hinted).toEqual(["a1", "renewed-0"]);
+});
+
+/** The card above the row, not the panel's line. */
+const card = () => within(document.querySelector<HTMLElement>(".nt-card-verdict") as HTMLElement);
+
+it("closes a task of the page taken away calmly and goes on to the page's next", async () => {
+  const { begins } = renderModule({ away: ["a1"] });
+  await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  writeOn(sheet());
+  await userEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("This task is closed", undefined, SLOW)).toBeVisible();
+  expect(sheet().history).toHaveLength(1);
+  // The task is not begun anew, and is no task of the page to count.
+  expect(begins).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Tasks, 1 / 2" }));
+  expect(await screen.findByText("0 of 1 done")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(card().getByRole("button", { name: "Next task" }));
+  expect(await screen.findByRole("heading", { name: "Task 2" })).toBeVisible();
+});
+
+it("leads Home from the last task of the page, taken away", async () => {
+  const { submits } = renderModule({ away: ["a2"] });
+  navigate(paperModuleRoute(MODULE, 2));
+  await screen.findByRole("heading", { name: "Task 2" }, SLOW);
+  await userEvent.click(screen.getByRole("button", { name: "Hint" }));
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  expect(submits).toHaveLength(0);
+  // The panel, which the hint opened, says it in a line; the card with the way on is under it.
+  await userEvent.click(
+    within(screen.getByRole("complementary")).getByRole("button", { name: "Close" }),
+  );
+  // The row has no Ask to give the focus back to.
+  expect(card().getByRole("button", { name: "Back to Home" })).toHaveFocus();
+  await userEvent.click(card().getByRole("button", { name: "Back to Home" }));
+  expect(await screen.findByText("Home")).toBeVisible();
+});
+
+it("opens at the task Home counts, one taken away not among them", async () => {
+  renderModule({ away: ["a1"] });
+  await screen.findByRole("heading", { name: "Task 1" }, SLOW);
+  await userEvent.click(screen.getByRole("button", { name: "Hint" }));
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  navigate(HOME);
+  expect(await screen.findByText("Home")).toBeVisible();
+  navigate(paperModuleRoute(MODULE, 1));
+  expect(await screen.findByRole("heading", { name: "Task 2" })).toBeVisible();
 });
 
 it("stands the shapes of a sheet while it begins, says a failure, and tries again", async () => {

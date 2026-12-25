@@ -106,6 +106,7 @@ import { HomeScreen } from "../subjects/MySubjects.tsx";
 import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts";
 import { CatalogScreen } from "../subjects/SubjectsPage.tsx";
 import type { SkillCounts } from "../subjects/states.ts";
+import { StoppedTask } from "../task/StoppedTask.tsx";
 import {
   atRest,
   axeViolations,
@@ -1572,6 +1573,18 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         },
         { nextNote: "The tutor has no task for this skill yet" },
       ),
+  ],
+  [
+    "the sheet of a task of a module taken away while it was open",
+    () => moduleSheet({ chosen: 0, over: true, stopped: true, verdict: { kind: "stopped" } }),
+  ],
+  [
+    "a task taken away, opened again",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <StoppedTask profileId="p1" device={memoryDevice().device} />
+      </ApiProvider>
+    ),
   ],
   [
     "the sheet of a task of a module whose work could not be read",

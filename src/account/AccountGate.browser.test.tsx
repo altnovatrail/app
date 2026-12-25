@@ -3242,7 +3242,8 @@ describe("the page on the AI tutor", () => {
       await screen.findByRole("heading", { level: 1, name: "How to use the AI tutor safely" }),
     ).toBeTruthy();
     expect(window.location.hash).toBe("#/tutor");
-    expect(screen.getByText(/in a child's profile behind the PIN/)).toBeTruthy();
+    expect(screen.getByText(/Report a problem, in a child's profile behind the PIN/)).toBeTruthy();
+    expect(screen.getByText(/the flag Report this task at the top of the task/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/emergency/);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeTruthy();

@@ -18,6 +18,7 @@ import { LESSON, navigate, TASK } from "../app/router.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { useLessons } from "../lesson/LessonContext.tsx";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
+import { takenAway } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { attemptOver } from "../storage/profile.ts";
 import { useAttempt } from "../task/AttemptContext.tsx";
@@ -44,6 +45,15 @@ export interface Engine {
     leaving: string | undefined,
     origin?: AttemptOrigin,
   ) => Promise<void>;
+  /**
+   * Goes to what a choice kept since an answer gives, as `act`: false when its task is given to
+   * nobody any more, and the engine is to be asked anew, with nothing to tell the learner.
+   */
+  readonly actKept: (
+    kept: EngineChoice,
+    leaving: string | undefined,
+    origin?: AttemptOrigin,
+  ) => Promise<boolean>;
 }
 
 export function useEngine(profileId: string, device: Device | undefined): Engine {
@@ -145,5 +155,18 @@ export function useEngine(profileId: string, device: Device | undefined): Engine
     [lessons, begin],
   );
 
-  return { choose, act };
+  const actKept = useCallback(
+    async (kept: EngineChoice, leaving: string | undefined, origin?: AttemptOrigin) => {
+      try {
+        await act(kept, leaving, origin);
+        return true;
+      } catch (reason) {
+        if (takenAway(parseFailure(reason))) return false;
+        throw reason;
+      }
+    },
+    [act],
+  );
+
+  return { choose, act, actKept };
 }

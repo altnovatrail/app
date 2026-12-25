@@ -3,7 +3,7 @@
 // modules, so that Next task chooses so again; and the goal's area the choice led to
 // (`EngineChoice.goal_item`), the one reason the learner is shown. The tab keeps it from the
 // beginning of the attempt till its screen opens, and the device's attempt from then on. No DOM.
-import type { GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { EngineChoice, GoalItem } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { areaTitle } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
@@ -32,6 +32,19 @@ export function attemptGoalOf(item: GoalItem | undefined): AttemptGoal | undefin
   return named?.case === "area" && named.value !== ""
     ? { kind: "area", value: named.value }
     : undefined;
+}
+
+/**
+ * How the task a choice gives begins after another: from where that one did, across the modules
+ * while that one went so, and toward the goal's area the choice names.
+ */
+export function onwardOf(began: AttemptOrigin | undefined, given: EngineChoice): AttemptOrigin {
+  const goal = attemptGoalOf(given.goalItem);
+  return {
+    ...(began?.map === true ? { map: true } : {}),
+    ...(began?.across === true ? { across: true } : {}),
+    ...(goal === undefined ? {} : { goal }),
+  };
 }
 
 /**

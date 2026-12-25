@@ -574,7 +574,7 @@ export const en = {
   /** The adult's Help in the profile's menu: three things, and three pages. */
   "help.ai": "The tutor is an AI",
   "help.ai-text":
-    "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task",
+    "A computer program, not a person. The AI checks a task from paper, a program the rest. If the AI read your work wrongly, write it again, or tell the operator with Report a problem at the task. If the task itself is wrong, use its flag, Report this task",
   "help.name": "Your name is made up",
   "help.name-text": "Write no real names in the work",
   /** A learner's Help under 18: who the tutor is, where to turn, and the made-up name. */
@@ -585,6 +585,8 @@ export const en = {
   "help.child-turn": "Tell a grown-up you trust right away",
   "help.child-name": "Your name stays yours",
   "help.child-name-text": "Here you have a made-up name. Don’t write your real one on your work",
+  "help.child-wrong": "If a task seems wrong",
+  "help.child-wrong-text": "Show it to your grown-up: they can tell us",
   "signout.button": "Sign out",
   /** After "Erase everything on this device", whose erasure the browser did not finish. */
   "signout.left": "Not all of it was erased. The app finishes at the next start",
@@ -1097,6 +1099,14 @@ export const en = {
   /** The card of the answers used up: no key is shown, and the task comes back. */
   "task.used-up": "Not this time",
   "task.used-up-line": "This task will come back later — you’ll get it then",
+  /**
+   * The card of a task taken away while it was open, and the screen of one opened again: no verdict
+   * and no reason a child would take on themselves.
+   */
+  "task.stopped": "This task is closed",
+  "task.stopped-line": "It was taken away, and it doesn’t count. Take the next one",
+  /** The same card where a task solved or left before is begun anew and api gives it no more. */
+  "task.not-anew-line": "It is not given any more. Take the next one",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
   "task.words-waiting": "The tutor is writing…",
   /** Asks for a hint: what the task gives and asks, its technique and question, or the rung again. */
@@ -2101,7 +2111,10 @@ export const en = {
   /** Report a problem is the button beside each reply of the tutor. */
   "tutor.problem-1":
     "Beside each reply of the tutor, the adult of the account can press Report a problem, in a child's profile behind the PIN. The report goes to the operator of the app, who reviews it within 3 days",
+  /** Report this task is the flag at the end of the top bar of a module's task. */
   "tutor.problem-2":
+    "If the task itself is wrong, or the program judged a right answer wrong, the adult can press the flag Report this task at the top of the task, in a child's profile behind the PIN too. The task goes with the report, and nothing of the work or the answer",
+  "tutor.problem-3":
     "The report keeps the tutor's words and what is written in it as they are, so write no names in it",
   /** The button to the section Who we are of the privacy policy in force. */
   "tutor.operator": "Who runs the app",
@@ -2197,6 +2210,21 @@ export const en = {
   "report.sent-undated": "Thank you: the report is sent",
   /** The wait after Send, once it passes 0.3 s. */
   "report.sending": "Sending the report…",
+  /** The flag at the end of a module's task's bar, and the heading of its form. */
+  "report.task": "Report this task",
+  /** The flag's name in a child's profile, where it bears a lock and asks the grown-ups' PIN first. */
+  "report.task-pin": "Report this task, behind the PIN",
+  /** On that PIN, to the child who pressed the flag, over "Enter the PIN"; read aloud too. */
+  "report.task-call": "Only a grown-up can report a task. Call yours over",
+  /** At the head of the form, before anything is sent: what goes, and what does not. */
+  "report.task-goes": "The task goes with the report, and nothing of the work or the answer",
+  "report.task-kind": "What is wrong with the task?",
+  "report.task-kind-verdict": "The program judged the answer wrongly",
+  "report.task-kind-wrong": "There is a mistake in the task",
+  "report.task-kind-unclear": "The words or the picture are unclear",
+  /** Under "Thank you: the report is sent" in the form's place. */
+  "report.task-until": "It will be reviewed by {date}",
+  "report.done": "Done",
   /**
    * Under "Open camera" on the card of a task from paper and on the camera's screen: a name on the
    * page would go to the AI with its photo.

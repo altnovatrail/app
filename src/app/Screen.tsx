@@ -37,7 +37,8 @@ export type ScreenLayout =
   | "settings"
   | "settings-list"
   | "sheet"
-  | "failure";
+  | "failure"
+  | "over";
 
 const LAYOUT_CLASS: Readonly<Record<ScreenLayout, string | undefined>> = {
   column: undefined,
@@ -54,10 +55,11 @@ const LAYOUT_CLASS: Readonly<Record<ScreenLayout, string | undefined>> = {
   "settings-list": "nt-settings nt-settings-list",
   sheet: "nt-sheet",
   failure: "nt-failure",
+  over: "nt-failure nt-over",
 };
 
 /** The layouts whose column is a card on the page's colour: the screen is framed by it. */
-const CARDS: ReadonlySet<ScreenLayout> = new Set(["sheet", "failure"]);
+const CARDS: ReadonlySet<ScreenLayout> = new Set(["sheet", "failure", "over"]);
 
 /** The top bar of a screen: its way back, and what stands at its other end. */
 export interface TopBar {
@@ -96,7 +98,8 @@ export interface ScreenProps {
    * of glass; `settings` a page of Settings, the section for adults, its list beside it from 600,
    * and `settings-list` that list alone, its first page below 600; `sheet` a card of 35rem, its
    * top where the mockup's legal text has it, and the whole screen below 600, and `failure` a
-   * card of 28.75rem in the window's middle. Below 600 each is one column.
+   * card of 28.75rem in the window's middle, and `over` one of 25rem there, its sign above the
+   * heading: a task that is over. Below 600 each is one column.
    */
   readonly layout?: ScreenLayout;
   /** What stands in the frame before the heading's column: the sign-in's art, the app's name. */

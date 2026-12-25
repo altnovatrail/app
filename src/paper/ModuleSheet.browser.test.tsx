@@ -22,6 +22,7 @@ import {
   ProfileSchema,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
+  Action,
   type AskGrownUpRequest,
   type AskTutorRequest,
   AttemptService,
@@ -32,8 +33,10 @@ import {
   MarkKind,
   type RaiseRungRequest,
   type RaiseRungResponseSchema,
+  type ReportProblemRequest,
   type SubmitWorkRequest,
   type SubmitWorkResponseSchema,
+  TutorReply,
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
@@ -184,6 +187,10 @@ interface Setup {
   readonly skillHeld?: Promise<void>;
   /** ChooseNext gives a task of the module, not nothing. */
   readonly chooses?: boolean;
+  /** The calls api answers that the task was taken away while it was open. */
+  readonly away?: readonly ("work" | "hint" | "ask" | "grown" | "rung" | "raise" | "explain")[];
+  /** The beginnings api refuses, whose task is given to nobody any more: a choice's ID, or an attempt's. */
+  readonly gone?: readonly string[];
   /** The answer to a Check. */
   readonly answer?: (
     request: SubmitWorkRequest,
@@ -336,12 +343,16 @@ async function renderSheet(setup: Setup = {}) {
   const grown: AskGrownUpRequest[] = [];
   const asked: AskTutorRequest[] = [];
   const progress: GetCheckProgressRequest[] = [];
+  const reports: ReportProblemRequest[] = [];
   const hints: string[] = [];
   const skills: string[] = [];
   const fetched: string[] = [];
   let taskSkill = "";
   let wrong = 0;
   const refused = (call: "begin" | "skill") => setup.refuse?.includes(call) === true;
+  const unlessAway = (call: NonNullable<Setup["away"]>[number]) => {
+    if (setup.away?.includes(call)) throw closedFor(CloseReason.TASK_STOPPED);
+  };
   // The model places the first mistake only by the work sent.
   const marksOf = (worked: boolean) => {
     const box = setup.marker;
@@ -387,6 +398,10 @@ async function renderSheet(setup: Setup = {}) {
       beginAttempt(request) {
         begun.push(request);
         if (refused("begin")) throw new ConnectError("a refusal", Code.InvalidArgument);
+        const from = request.start.value;
+        if (typeof from === "string" && setup.gone?.includes(from)) {
+          throw refusalOf(Cause.NO_CURRENT_VERSION);
+        }
         return {
           attempt: {
             attemptId: `a${begun.length + 1}`,
@@ -408,6 +423,7 @@ async function renderSheet(setup: Setup = {}) {
       async submitWork(request) {
         submitted.push(request);
         await setup.held;
+        unlessAway("work");
         if (setup.answer !== undefined) {
           const given = setup.answer(request);
           wrong = given.wrongAnswers ?? wrong;
@@ -447,6 +463,7 @@ async function renderSheet(setup: Setup = {}) {
       async getRungWords(request) {
         rungs.push(request);
         await setup.wordsHeld;
+        unlessAway("rung");
         if (setup.ladder && (request.wrongAnswers ?? 0) > 3) throw refusalOf(Cause.NO_MORE_WORDS);
         const given = setup.rung?.(rungs.length - 1);
         if (given instanceof ConnectError) throw given;
@@ -459,6 +476,7 @@ async function renderSheet(setup: Setup = {}) {
       },
       raiseRung(request) {
         raises.push(request);
+        unlessAway("raise");
         if (request.rung >= 3) throw refusalOf(Cause.NO_MORE_WORDS);
         // With no words of a model: the simpler case at once, the last rung.
         if (setup.goes?.wordsNotAdmitted) {
@@ -479,24 +497,36 @@ async function renderSheet(setup: Setup = {}) {
         corrects.push(request);
         return { words: "Well done: December closes the year." };
       },
-      getHint: ({ attemptId }) =>
-        hints.push(attemptId) > 0 && setup.ladder
+      getHint({ attemptId }) {
+        hints.push(attemptId);
+        unlessAway("hint");
+        return setup.ladder
           ? {
               hint: { case: "rung", value: { rung: 3, words: "Start from October.", lastRung: 3 } },
             }
           : {
               hint: { case: "techniques", value: { techniqueIds: ["count-on"] } },
               leadingQuestion: "Which month is the last one?",
-            },
-      explainDifferently: () => ({ words: "Start from October." }),
+            };
+      },
+      explainDifferently() {
+        unlessAway("explain");
+        return { words: "Start from October." };
+      },
+      reportProblem(request) {
+        reports.push(request);
+        return { reportId: "r1" };
+      },
       askTutor(request) {
         asked.push(request);
+        unlessAway("ask");
         const told = setup.told?.(asked.length - 1);
         if (told instanceof ConnectError) throw told;
         return { words: told ?? "Which month comes after November?" };
       },
       async askGrownUp(request) {
         grown.push(request);
+        unlessAway("grown");
         return { words: "Done: the answer is circled.", strokes: [], erase: [] };
       },
     });
@@ -631,6 +661,8 @@ async function renderSheet(setup: Setup = {}) {
     fetched,
     attempts,
     progress,
+    reports,
+    checked: packages.checks.check as unknown as ReturnType<typeof vi.fn>,
   };
 }
 
@@ -638,6 +670,19 @@ async function renderSheet(setup: Setup = {}) {
 function refusalOf(cause: Cause): ConnectError {
   return new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
     { desc: RefusalSchema, value: create(RefusalSchema, { cause }) },
+  ]);
+}
+
+/** A refusal that the attempt has closed, with why, as api sends one. */
+function closedFor(reason: CloseReason): ConnectError {
+  return new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
+    {
+      desc: RefusalSchema,
+      value: create(RefusalSchema, {
+        cause: Cause.ATTEMPT_CLOSED,
+        data: { case: "closeReason", value: reason },
+      }),
+    },
   ]);
 }
 
@@ -1143,15 +1188,7 @@ it("uses the answers of a choice of two up at its first wrong option, under one 
 it("takes a refusal that the answers were used up for the close, and begins no attempt anew", async () => {
   const { submitted, begun, attempts } = await renderSheet({
     answer: () => {
-      throw new ConnectError("a refusal", Code.FailedPrecondition, undefined, [
-        {
-          desc: RefusalSchema,
-          value: create(RefusalSchema, {
-            cause: Cause.ATTEMPT_CLOSED,
-            data: { case: "closeReason", value: CloseReason.ANSWERS_USED_UP },
-          }),
-        },
-      ]);
+      throw closedFor(CloseReason.ANSWERS_USED_UP);
     },
   });
   tap(0);
@@ -1161,6 +1198,165 @@ it("takes a refusal that the answers were used up for the close, and begins no a
   expect(begun).toHaveLength(0);
   // Over on this device too.
   await waitFor(() => expect(attempts).toEqual([undefined]));
+});
+
+/** The card of a task taken away, with no verdict, no hint and nothing more to ask. */
+async function takenAwayShown(opened: Awaited<ReturnType<typeof renderSheet>>) {
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  expect(
+    screen.getByText("It was taken away, and it doesn’t count. Take the next one"),
+  ).toBeVisible();
+  // The card above the row or, while it is open, the panel's line; the cards the room measures by are
+  // no card of the task, and grown-up mode's line says who asks.
+  const kinds = [
+    ...document.querySelectorAll(".nt-verdict-line, .nt-card-verdict:not(.nt-card-room *)"),
+  ].map((each) => each.getAttribute("data-kind"));
+  expect(kinds.filter((kind) => kind !== "grown")).toEqual(["stopped"]);
+  // Said to a screen reader too, once, and no failure of the request.
+  expect(
+    screen.getByText(
+      "This task is closed. It was taken away, and it doesn’t count. Take the next one",
+    ),
+  ).toHaveAttribute("role", "status");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText("Not yet")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
+  expect(row().queryByRole("button", { name: "Ask" })).toBeNull();
+  expect(row().getByRole("button", { name: "Check" })).toHaveAttribute("aria-disabled", "true");
+  // No attempt of the task begins anew, and it is over on this device too.
+  expect(opened.begun).toHaveLength(0);
+  await waitFor(() => expect(opened.attempts).toEqual([undefined]));
+  // What api gives no more may be of the package too.
+  expect(opened.checked).toHaveBeenCalledTimes(1);
+}
+
+/** What asks api in an open attempt, and how the learner comes to it. */
+const ASKING: readonly {
+  readonly call: NonNullable<Setup["away"]>[number];
+  readonly setup?: Setup;
+  readonly press: () => Promise<void>;
+}[] = [
+  { call: "work", press: async () => tap(0) },
+  {
+    call: "work",
+    setup: { task: WRITTEN },
+    press: async () => {
+      writeOn(sheet());
+      await userEvent.click(row().getByRole("button", { name: "Check" }));
+    },
+  },
+  {
+    call: "hint",
+    press: () => userEvent.click(row().getByRole("button", { name: "Hint" })),
+  },
+  {
+    call: "ask",
+    press: async () => {
+      await userEvent.click(row().getByRole("button", { name: "Ask" }));
+      await userEvent.type(panel().getByRole("textbox"), "Which one is last?{Enter}");
+    },
+  },
+  {
+    call: "grown",
+    setup: { adult: true },
+    press: async () => {
+      Object.assign(sheet(), { cropStrokes: vi.fn(() => []) });
+      await userEvent.click(row().getByRole("button", { name: "Ask" }));
+      await userEvent.click(panel().getByRole("button", { name: "Grown-up mode" }));
+      await screen.findByRole("dialog", { name: "Grown-up mode" });
+      await userEvent.keyboard("5555");
+      const field = await panel().findByRole("textbox", { name: "Your question about the task" });
+      await userEvent.type(field, "Circle{Enter}");
+    },
+  },
+  {
+    // The rung's words are asked for once the panel is open.
+    call: "rung",
+    setup: { questionsOnly: true },
+    press: async () => {
+      tap(0);
+      await screen.findByText("Not yet");
+      await userEvent.click(row().getByRole("button", { name: "Ask" }));
+    },
+  },
+];
+
+it.each(ASKING)("closes a task taken away calmly by the next request, $call", async (asking) => {
+  const opened = await renderSheet({ away: [asking.call], ...asking.setup });
+  await asking.press();
+  // The panel, where the question was asked, covers the card on no screen of this width.
+  await takenAwayShown(opened);
+});
+
+it("leaves the work of a task taken away and takes no option of it any more", async () => {
+  const { submitted, begun, chosen } = await renderSheet({ away: ["work"], chooses: true });
+  await paperLaid();
+  writeOn(sheet());
+  tap(0);
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  expect(sheet().history).toHaveLength(1);
+  expect(sheet().paper?.options).toEqual(MONTHS);
+  // No option is right, wrong or chosen: the answer sent was not judged.
+  expect(sheet().optionVerdicts).toEqual([null, null, null]);
+  expect(sheet().chosen).toBeUndefined();
+  expect(sheet().optionTries?.state).toBe("spent");
+  tap(1);
+  row().getByRole("button", { name: "Check" }).click();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(submitted).toHaveLength(1);
+  // The way on is on the card alone, and asks the engine: no answer named what comes next.
+  expect(row().queryByRole("button", { name: "Next task" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Next task" }));
+  expect(document.querySelector(".nt-opening")).not.toBeNull();
+  await expect.poll(() => begun.length).toBe(1);
+  expect(chosen.map((each) => each.moduleId)).toEqual([MODULE]);
+  expect(begun[0]?.start).toEqual({ case: "choiceId", value: "choice-3" });
+});
+
+it("closes the task calmly while its last words are on their way, in the panel too", async () => {
+  const opened = await renderSheet({
+    away: ["raise", "explain"],
+    questionsOnly: true,
+  });
+  tap(0);
+  expect(await screen.findByText("Not yet")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await panel().findByText("Count the months from January.");
+  await userEvent.click(panel().getByRole("button", { name: "More hint" }));
+  await takenAwayShown(opened);
+  expect(screen.queryByText("Count the months from January.")).toBeNull();
+});
+
+it("closes a solved task calmly once an attempt of it anew is refused, what it came to left", async () => {
+  const { begun, submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12", "December", "10"],
+    gone: ["a1"],
+  });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  // Not that it does not count: the attempt solved does.
+  expect(screen.getByText("It is not given any more. Take the next one")).toBeVisible();
+  expect(screen.queryByText(/doesn’t count/)).toBeNull();
+  expect(sheet().optionVerdicts).toEqual([null, "correct", null]);
+  expect(begun).toHaveLength(1);
+  expect(submitted).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("asks the engine again where the task the answer named was taken away meanwhile", async () => {
+  const { begun, chosen } = await renderSheet({ gone: ["choice-2"], chooses: true });
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(row().getByRole("button", { name: "Next task" }));
+  await expect.poll(() => begun.length).toBe(2);
+  expect(begun.map((each) => each.start.value)).toEqual(["choice-2", "choice-3"]);
+  expect(chosen).toHaveLength(1);
+  expect(screen.queryByText(REFUSED)).toBeNull();
 });
 
 it("tells a screen reader which option the last answer took out", async () => {
@@ -2186,6 +2382,38 @@ it("names the task skill in a pill that opens the choice of it", async () => {
   expect(pill.querySelector(".nt-skill-sign")).toHaveAttribute("data-own", "true");
 });
 
+it("has the flag of a report last in the bar, of this attempt, and keeps it once the task is over", async () => {
+  const { reports } = await renderSheet({ adult: true });
+  await screen.findByRole("button", { description: "Choose which tasks to solve" }, SLOW);
+  const bar = within(document.querySelector<HTMLElement>(".nt-solve-nav") as HTMLElement);
+  expect(bar.getAllByRole("button").at(-1)).toHaveAccessibleName("Report this task");
+  tap(1);
+  expect(await screen.findByText("Correct")).toBeVisible();
+  await userEvent.click(bar.getByRole("button", { name: "Report this task" }));
+  await userEvent.click(
+    await screen.findByRole("radio", { name: "The program judged the answer wrongly" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Thank you: the report is sent")).toBeVisible();
+  expect(reports).toHaveLength(1);
+  expect(reports[0]).toMatchObject({
+    attemptId: "a1",
+    action: Action.LEARNING,
+    reply: TutorReply.TASK,
+    words: "",
+  });
+});
+
+it("keeps the flag of a task taken away, behind the PIN in a child's profile", async () => {
+  await renderSheet({ away: ["work"] });
+  tap(0);
+  expect(await screen.findByText("This task is closed")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Report this task, behind the PIN" }));
+  const pad = within(await screen.findByRole("dialog", { name: "For grown-ups" }));
+  expect(pad.getByText("Only a grown-up can report a task. Call yours over")).toBeVisible();
+  expect(screen.queryByRole("form", { name: "Report this task" })).toBeNull();
+});
+
 it("says in the pill that the skill did not load, and reads it again", async () => {
   for (const down of ["lists", "map"] as const) {
     const skillsOf: Setup["skillsOf"] = { down };
@@ -2208,7 +2436,10 @@ it("says in the pill that the skill did not load, and reads it again", async () 
 it("has no pill, and waits for none, on a task of a module no longer connected", async () => {
   await renderSheet({ skillsOf: { down: "gone" } });
   await waitFor(() => expect(document.querySelector(".nt-skill-loading")).toBeNull());
-  expect(document.querySelector(".nt-solve-nav")).toBeNull();
+  expect(document.querySelector(".nt-skill-pill")).toBeNull();
+  const bar = within(document.querySelector<HTMLElement>(".nt-solve-nav") as HTMLElement);
+  expect(bar.getAllByRole("button")).toHaveLength(1);
+  expect(bar.getByRole("button", { name: "Report this task, behind the PIN" })).toBeVisible();
 });
 
 it("asks for a task of the skill just chosen once api has kept it, not for the one the answer named", async () => {

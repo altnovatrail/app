@@ -338,12 +338,15 @@ export function PaperScreen({
   if (moduleId !== undefined) {
     const module = paper.module;
     if (module?.moduleId === moduleId && paper.begun !== undefined) {
+      // The number of the route is Home's, which counts no task taken away: the page held still has it.
+      const away = new Set(paper.begun.flatMap((each) => (each.stopped ? [each.taskId] : [])));
+      const given = module.tasks.filter((each) => !away.has(each.id));
       return (
         <Solve
           profileId={profileId}
           adult={adult}
           tasks={module.tasks}
-          first={module.tasks[(moduleTaskOfRoute(route) ?? 1) - 1]?.id}
+          first={given[(moduleTaskOfRoute(route) ?? 1) - 1]?.id}
           begun={paper.begun}
           onKeep={paper.keep}
           onRenew={(task) => renew(module.pageId, task)}

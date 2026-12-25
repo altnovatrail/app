@@ -58,7 +58,8 @@ export type CardKind =
   | "reading"
   | "nokey"
   | "grown"
-  | "used-up";
+  | "used-up"
+  | "stopped";
 
 const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   correct: "ticked",
@@ -72,6 +73,8 @@ const CARD_SIGNS: Readonly<Record<Exclude<CardKind, "reading">, IconValue>> = {
   grown: "grown-up",
   // A task whose answers were used up: a calm sign of a task that comes back, not Not yet's.
   "used-up": "used-up",
+  // A task taken away: put in a box, neither right nor wrong.
+  stopped: "stopped",
 };
 
 /** A reading gone on to a later model: the place of the one that now reads, from 0, of models. */
@@ -245,7 +248,7 @@ export interface RoomCard {
   readonly buttons: readonly {
     readonly word: string;
     readonly link?: boolean;
-    /** A button in the accent itself, as Next task on the card of the answers used up. */
+    /** A button in the accent itself, as Next task on the card of a task over with no verdict. */
     readonly main?: boolean;
   }[];
 }

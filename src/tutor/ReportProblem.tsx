@@ -12,7 +12,10 @@
 // report…". The portrait's letter has the same form behind its own link, "something is wrong
 // here", with no attempt and whose action it is, and says it is sent in its own place. In a profile
 // of a learner under 18 a grown-up reports: the button bears a lock and the grown-ups' PIN stands
-// before the form, at each opening of it.
+// before the form, at each opening of it. "Report this task" at the end of a module's task's bar is
+// the same form of the task itself: no words quoted and none sent, which its line says, five kinds of
+// its own, and the thanks in the form's place once it is sent, since its flag stays: pressed again it
+// shows them.
 import type { Action, ProblemKind } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -26,23 +29,29 @@ import { useRoute } from "../app/router.ts";
 import { useTaskOpening } from "../app/TaskOpening.tsx";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
-import { KINDS, reportRequest, type Said, TEXT_LIMIT, unsendable } from "./report.ts";
+import { KINDS, reportRequest, type Said, TASK_KINDS, TEXT_LIMIT, unsendable } from "./report.ts";
 
 export interface ReportProblemProps {
   readonly profileId: string;
-  /** The attempt whose words they are; none beside the portrait's letter. */
+  /** The attempt whose words they are, or whose task; none beside the portrait's letter. */
   readonly attemptId?: string | undefined;
-  /** Whose action the report is, beside the portrait's letter; none beside an attempt. */
+  /** Whose action the report is, beside the letter and a task; none beside an attempt's words. */
   readonly action?: Action | undefined;
-  /** The words the report is about, as the screen shows them, and the reply that brought them. */
-  readonly said: Said;
+  /**
+   * The words the report is about, as the screen shows them, and the reply that brought them; none,
+   * and it is about the task.
+   */
+  readonly said?: Said | undefined;
   /** The module's text language, the words' `lang`. */
   readonly language?: string | undefined;
   /** The words stand in lines of their own, as paragraphs: the letter's. */
   readonly lines?: boolean;
   /** The button's own words and class, in place of "Report a problem": the letter's link. */
   readonly opener?: { readonly caption: ReactNode; readonly className: string } | undefined;
-  /** The button is the flag of the closed list, its icon alone: in the head of the line marker's pop-over. */
+  /**
+   * The button is a flag of the closed list, its icon alone: in the head of the line marker's
+   * pop-over, and at the end of a task's bar, where it bears a lock before the PIN.
+   */
   readonly flag?: boolean;
   /**
    * The grown-ups' PIN before the form, in a profile of a learner under 18: `onRight` opens the
@@ -84,11 +93,14 @@ export function ReportProblem({
   const [pending, setPending] = useState(false);
   // The form's opening, while the PIN before it is asked.
   const [asked, setAsked] = useState<(() => void) | undefined>(undefined);
+  // The attempt the form was opened on: a report of a task names it still when an attempt begins anew
+  // under the open form, whose words and thanks stay, and the next opening is of the new one.
+  const [about, setAbout] = useState(attemptId);
   // The key of the report as the form holds it: the same with every repeat, new with an edit.
   const key = useRef<string | undefined>(undefined);
   // The focus goes into the pop-over as it opens and back to its button as it closes, and to the
   // answer once the report is sent.
-  const answer = useRef<HTMLParagraphElement>(null);
+  const answer = useRef<HTMLParagraphElement & HTMLDivElement>(null);
   useEffect(() => {
     if (stage.is === "sent") answer.current?.focus();
   }, [stage]);
@@ -113,7 +125,15 @@ export function ReportProblem({
     });
     void api.attempt
       .reportProblem(
-        reportRequest({ profileId, attemptId, action, key: key.current, said, kind, text }),
+        reportRequest({
+          profileId,
+          attemptId: said === undefined ? about : attemptId,
+          action,
+          key: key.current,
+          said,
+          kind,
+          text,
+        }),
       )
       .then(
         (given) => {
@@ -142,21 +162,48 @@ export function ReportProblem({
       });
   };
 
-  if (stage.is === "sent") {
+  /** Before each opening of a task's form: another attempt since is another report. */
+  const anew = () => {
+    if (said !== undefined || about === attemptId) return;
+    edited();
+    setAbout(attemptId);
+    setStage({ is: "form" });
+    setKind(undefined);
+    setText("");
+  };
+
+  const reviewed = (sent: Date) => dateTimeFormat(language, { dateStyle: "long" }).format(sent);
+  if (stage.is === "sent" && said !== undefined) {
     return (
       <p ref={answer} role="status" tabIndex={-1} className="nt-report">
         {stage.reviewBy === undefined
           ? words.text("report.sent-undated")
-          : words.text("report.sent", {
-              date: dateTimeFormat(language, { dateStyle: "long" }).format(stage.reviewBy),
-            })}
+          : words.text("report.sent", { date: reviewed(stage.reviewBy) })}
       </p>
     );
   }
   const errorId = `${id}-error`;
+  const ofTask = said === undefined;
+  const icon = !ofTask ? "report" : pin === undefined ? "report-task" : "report-task-pin";
+  const thanks = (close: () => void, reviewBy: Date | undefined) => (
+    <div className="nt-report">
+      <div ref={answer} role="status" tabIndex={-1} className="nt-report-thanks">
+        <span className="nt-report-tick" aria-hidden="true">
+          <Icon value="ticked" />
+        </span>
+        <b>{words.text("report.sent-undated")}</b>
+        {reviewBy === undefined ? null : (
+          <span>{words.text("report.task-until", { date: reviewed(reviewBy) })}</span>
+        )}
+      </div>
+      <button type="button" className="nt-main" onClick={close}>
+        {words.text("report.done")}
+      </button>
+    </div>
+  );
   const shown = (
     <PopOver
-      label={words.text("report.button")}
+      label={words.text(ofTask ? "report.task" : "report.button")}
       {...(opener !== undefined
         ? { caption: opener.caption }
         : pin === undefined || flag
@@ -170,99 +217,123 @@ export function ReportProblem({
                 </>
               ),
             })}
-      {...(flag ? { icon: "report" as const } : {})}
-      {...(pin === undefined ? {} : { gate: (open: () => void) => setAsked(() => open) })}
+      {...(flag ? { icon } : {})}
+      {...(ofTask && pin !== undefined
+        ? {
+            mark: (
+              <span className="nt-flag-lock" aria-hidden="true">
+                <Icon value="pin-lock" />
+              </span>
+            ),
+          }
+        : {})}
+      gate={(open) => {
+        anew();
+        if (pin === undefined) open();
+        else setAsked(() => open);
+      }}
       className={opener?.className ?? (flag ? "nt-report-flag" : "nt-report-open")}
-      popClassName="nt-pop-report"
+      popClassName={ofTask ? "nt-pop-report nt-pop-report-task" : "nt-pop-report"}
       holds={pending}
       onClosed={() => {
         setInvalid(undefined);
         setFailure(undefined);
       }}
     >
-      {(close) => (
-        <form
-          ref={form}
-          aria-labelledby={`${id}-title`}
-          className="nt-report"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-        >
-          <h3 id={`${id}-title`}>{words.text("report.title")}</h3>
-          <blockquote
-            className="nt-report-said"
-            data-lines={lines ? "" : undefined}
-            {...(of === undefined ? {} : { lang: of })}
+      {(close) =>
+        stage.is === "sent" ? (
+          thanks(close, stage.reviewBy)
+        ) : (
+          <form
+            ref={form}
+            aria-labelledby={`${id}-title`}
+            className="nt-report"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              send();
+            }}
           >
-            {said.text}
-          </blockquote>
-          <p className="nt-hint">{words.text("report.words")}</p>
-          <fieldset
-            className="nt-choices"
-            {...(invalid === "report.no-kind" ? { "aria-describedby": errorId } : {})}
-          >
-            <legend>{words.text("report.kind")}</legend>
-            {KINDS.map(([value, word]) => (
-              <div key={value} className="nt-option">
-                <label>
-                  <input
-                    type="radio"
-                    name={`${id}-kind`}
-                    checked={kind === value}
-                    onChange={() => {
-                      setKind(value);
-                      edited();
-                    }}
-                  />
-                  {words.text(word)}
-                </label>
-              </div>
-            ))}
-          </fieldset>
-          <div className="nt-field">
-            <label htmlFor={`${id}-text`}>{words.text("report.text")}</label>
-            <textarea
-              id={`${id}-text`}
-              rows={4}
-              maxLength={TEXT_LIMIT}
-              value={text}
-              aria-describedby={
-                invalid === "report.no-text" ? `${id}-hint ${errorId}` : `${id}-hint`
-              }
-              onChange={(event) => {
-                setText(event.target.value);
-                edited();
-              }}
-            />
-            <p id={`${id}-hint`} className="nt-hint">
-              {words.text("report.text-hint")}
-            </p>
-          </div>
-          {invalid === undefined ? null : (
-            <p id={errorId} role="alert" className="nt-error">
-              {words.text(invalid)}
-            </p>
-          )}
-          {failure === undefined ? null : (
-            <p role="alert" className="nt-error">
-              {failureText(failure, words)}
-            </p>
-          )}
-          <div className="nt-buttons">
-            {/* Not disabled while it is under way: a disabled button would drop the focus. */}
-            <button type="submit" aria-disabled={pending}>
-              {words.text("report.send")}
-            </button>
-            {/* Not while it is under way, as nothing else closes it then: the report may reach api all the same. */}
-            <button type="button" className="nt-secondary" aria-disabled={pending} onClick={close}>
-              {words.text("common.cancel")}
-            </button>
-          </div>
-        </form>
-      )}
+            <h3 id={`${id}-title`}>{words.text(ofTask ? "report.task" : "report.title")}</h3>
+            {ofTask ? null : (
+              <blockquote
+                className="nt-report-said"
+                data-lines={lines ? "" : undefined}
+                {...(of === undefined ? {} : { lang: of })}
+              >
+                {said.text}
+              </blockquote>
+            )}
+            <p className="nt-hint">{words.text(ofTask ? "report.task-goes" : "report.words")}</p>
+            <fieldset
+              className="nt-choices"
+              {...(invalid === "report.no-kind" ? { "aria-describedby": errorId } : {})}
+            >
+              <legend>{words.text(ofTask ? "report.task-kind" : "report.kind")}</legend>
+              {(ofTask ? TASK_KINDS : KINDS).map(([value, word]) => (
+                <div key={value} className="nt-option">
+                  <label>
+                    <input
+                      type="radio"
+                      name={`${id}-kind`}
+                      checked={kind === value}
+                      onChange={() => {
+                        setKind(value);
+                        edited();
+                      }}
+                    />
+                    {words.text(word)}
+                  </label>
+                </div>
+              ))}
+            </fieldset>
+            <div className="nt-field">
+              <label htmlFor={`${id}-text`}>{words.text("report.text")}</label>
+              <textarea
+                id={`${id}-text`}
+                rows={4}
+                maxLength={TEXT_LIMIT}
+                value={text}
+                aria-describedby={
+                  invalid === "report.no-text" ? `${id}-hint ${errorId}` : `${id}-hint`
+                }
+                onChange={(event) => {
+                  setText(event.target.value);
+                  edited();
+                }}
+              />
+              <p id={`${id}-hint`} className="nt-hint">
+                {words.text("report.text-hint")}
+              </p>
+            </div>
+            {invalid === undefined ? null : (
+              <p id={errorId} role="alert" className="nt-error">
+                {words.text(invalid)}
+              </p>
+            )}
+            {failure === undefined ? null : (
+              <p role="alert" className="nt-error">
+                {failureText(failure, words)}
+              </p>
+            )}
+            <div className="nt-buttons">
+              {/* Not disabled while it is under way: a disabled button would drop the focus. */}
+              <button type="submit" aria-disabled={pending}>
+                {words.text("report.send")}
+              </button>
+              {/* Not while it is under way, as nothing else closes it then: the report may reach api all the same. */}
+              <button
+                type="button"
+                className="nt-secondary"
+                aria-disabled={pending}
+                onClick={close}
+              >
+                {words.text("common.cancel")}
+              </button>
+            </div>
+          </form>
+        )
+      }
     </PopOver>
   );
   if (pin === undefined) return shown;

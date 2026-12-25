@@ -21,11 +21,14 @@ import { IconButton } from "../app/IconButton.tsx";
 import { OpeningWindow, type WaitWords } from "../app/TaskOpening.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { FreshSignIn } from "../signin/FreshSignIn.tsx";
+import { ReadAloud } from "../voice/ReadAloud.tsx";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
 interface PadProps {
   readonly title: string;
+  /** Over the line, to the child who pressed what only an adult may: read aloud too. */
+  readonly call?: string | undefined;
   readonly line: string;
   /** In place of the line, in red: what was wrong. */
   readonly said: string | undefined;
@@ -40,6 +43,7 @@ interface PadProps {
 /** The dialog itself, with its keypad. */
 function Pad({
   title,
+  call,
   line,
   said,
   entered,
@@ -48,7 +52,7 @@ function Pad({
   onDelete,
   onCancel,
 }: PadProps): ReactNode {
-  const { words } = useLanguage();
+  const { language, words } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useLayoutEffect(() => {
@@ -80,6 +84,12 @@ function Pad({
       <h2 id={id} className="nt-pin-title">
         {title}
       </h2>
+      {call === undefined ? null : (
+        <div className="nt-pin-call">
+          <p>{call}</p>
+          <ReadAloud phrases={[{ text: `${call}.`, language }]} language={language} />
+        </div>
+      )}
       {said === undefined ? (
         <p className="nt-pin-line">{line}</p>
       ) : (
@@ -125,6 +135,7 @@ function Pad({
 /** What the PIN opens, over its line: grown-up mode, unless another part of the screen asks it. */
 export interface PinWords {
   readonly title: string;
+  readonly call?: string;
   readonly line: string;
 }
 
@@ -143,6 +154,7 @@ function AskPin({ of, onRight, onCancel }: PinProps) {
   return (
     <Pad
       title={of?.title ?? words.text("grown.mode")}
+      call={of?.call}
       line={of?.line ?? words.text("grown.pin-line")}
       said={said}
       entered={pin.length}

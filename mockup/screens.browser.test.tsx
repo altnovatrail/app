@@ -24,6 +24,7 @@ import {
   GoalSchema,
   LimitCause,
   ReasonCode,
+  RefusalSchema,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { DebugService } from "@altnovatrail/contracts/novatrail/api/v1/debug_pb.js";
@@ -8021,8 +8022,12 @@ interface ModuleDrawn {
   readonly task?: open.Task;
   /** The learner's own task skill: none while the tutor picks. */
   readonly own?: string;
-  /** The answer to a Check; none, and Check waits for ever. */
-  readonly answer?: "not-yet" | "correct" | "unchecked";
+  /** The answer to a Check, or the task taken away by then; none, and Check waits for ever. */
+  readonly answer?: "not-yet" | "correct" | "unchecked" | "stopped";
+  /** The device has a voice of each language. */
+  readonly voiced?: true;
+  /** The task was taken away before its screen opens. */
+  readonly over?: boolean;
   /** The Check goes on to a later model while it is read. */
   readonly closer?: boolean;
   /** How this tab began the attempt: from the map, across the modules, toward an item. */
@@ -8115,6 +8120,7 @@ function moduleApi({
   task = DOTS,
   own,
   answer,
+  over = false,
   closer = false,
   finding = false,
   writing = false,
@@ -8144,6 +8150,16 @@ function moduleApi({
       : {}),
   };
   let asked = 0;
+  const stopped = () =>
+    new ConnectError("the task was stopped", Code.FailedPrecondition, undefined, [
+      {
+        desc: RefusalSchema,
+        value: create(RefusalSchema, {
+          cause: Cause.ATTEMPT_CLOSED,
+          data: { case: "closeReason", value: CloseReason.TASK_STOPPED },
+        }),
+      },
+    ]);
   return routedApi((router) => {
     // Sam has the debug right, as the mockup draws its button at the row's start.
     router.service(DebugService, { getDebug: () => ({}) });
@@ -8153,22 +8169,27 @@ function moduleApi({
       verifyPin: ({ pin }) => ({ check: { matches: pin === "5555", attemptsLeft: 2 } }),
     });
     router.service(LearningService, {
-      getOpenAttempt: (request) => ({
-        attempt: {
-          start: {
-            attemptId: request.attemptId,
-            task: { json: encode(task), moduleFormatVersion: "0.6" },
-            packageDigest: MODULE_DIGEST,
-            answerOptions: task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS],
-            wordsNotAdmitted: wordless,
+      getOpenAttempt(request) {
+        if (over) throw stopped();
+        const options = task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS];
+        return {
+          attempt: {
+            start: {
+              attemptId: request.attemptId,
+              task: { json: encode(task), moduleFormatVersion: "0.6" },
+              packageDigest: MODULE_DIGEST,
+              answerOptions: options,
+              wordsNotAdmitted: wordless,
+            },
+            ...workStoredAt(works?.works.get(request.attemptId)),
           },
-          ...workStoredAt(works?.works.get(request.attemptId)),
-        },
-      }),
+        };
+      },
     });
     router.service(AttemptService, {
       async submitWork() {
         if (answer === undefined) return new Promise<never>(() => {});
+        if (answer === "stopped") throw stopped();
         if (answer === "unchecked") {
           const renews = new Date(Date.now() + 3 * 3_600_000);
           return { outcome: { cause: Cause.QUOTA, nextFamilyDay: timestampFromDate(renews) } };
@@ -8205,6 +8226,10 @@ function moduleApi({
             },
       getCorrectAnswerWords: () => ({ words: "That's it — well done. What helped you most here?" }),
       explainDifferently: () => ({ words: DOTS_ALT }),
+      reportProblem: () => ({
+        reportId: "r1",
+        reviewBy: timestampFromDate(new Date(2026, 11, 6, 12)),
+      }),
       getHint: () => ({
         hint: { case: "techniques", value: { techniqueIds: [] } },
         leadingQuestion: DOTS_HINT.question ?? "",
@@ -8259,7 +8284,7 @@ function aModule(drawn: ModuleDrawn = {}) {
         fetch: async () => new Response(null, { status: 404 }),
       }),
     } as unknown as Packages;
-    return inLanguage(
+    const shown = (
       <ApiProvider value={api}>
         <PackagesProvider value={packages}>
           <LearnerProvider
@@ -8284,7 +8309,10 @@ function aModule(drawn: ModuleDrawn = {}) {
             />
           </LearnerProvider>
         </PackagesProvider>
-      </ApiProvider>,
+      </ApiProvider>
+    );
+    return inLanguage(
+      drawn.voiced ? <SpeechProvider value={VOICED}>{shown}</SpeechProvider> : shown,
       drawn.language,
     );
   };
@@ -8571,6 +8599,17 @@ const SKILL_PILL: Region = {
   followsText: "end",
 };
 
+/** The flag of a report of the task, last in the bar, with a lock in a child's profile. */
+function flagOf(name = "Report this task"): Region {
+  return {
+    name: "the flag of a report of the task",
+    mockup: { role: "button", name },
+    app: { role: "button", name },
+    differs: { what: ["font-size", "font-weight"], by: "no text of its own, an icon alone" },
+  };
+}
+const FLAG = flagOf();
+
 /** Next task in the row, once the task is solved. */
 const ROW_NEXT: Region = {
   name: "Next task",
@@ -8702,13 +8741,151 @@ const CARRY: readonly Compared[] = [
   }),
 ];
 
+/** The parts of the mockup's card of a task that is over, opened again, by their words. */
+function overCard(language: Language): readonly Region[] {
+  const words = WORDS[language];
+  const at = 'main[style*="z-index: 40"]';
+  const app = "main.nt-over";
+  const button = (key: "next.task" | "task.home", more: Partial<Region> = {}): Region => ({
+    name: words.text(key),
+    mockup: { css: `${at} button:text-is("${words.text(key)}")` },
+    app: { css: `${app} button:text-is("${words.text(key)}")` },
+    ...more,
+  });
+  return [
+    {
+      name: "the card",
+      mockup: { css: `${at} > div:last-of-type` },
+      app: { css: `${app} > .nt-column` },
+      differs: { what: ["font-size"], by: NO_TEXT },
+    },
+    {
+      name: "the heading",
+      mockup: { css: `${at} h1` },
+      app: { css: `${app} h1` },
+      followsText: "centre",
+    },
+    button("next.task"),
+    button("task.home", { contrast: ACCENT_TEXT }),
+  ];
+}
+
+/** Check once the task is over: grey, of the weight it has beside Next task. */
+const CHECK_OVER: Region = {
+  name: "Check",
+  mockup: { css: '.ph-row button:text-is("Check")' },
+  app: { css: ".nt-task-row button:text-is('Check')" },
+  followsText: "end",
+  differs: { what: ["x", "font-weight"], by: ROW_APART },
+};
+
+/** A task taken away while it was open, by the answer that finds it out, and opened again. */
+const STOPPED: readonly Compared[] = (["en", "ru"] as const).flatMap((language): Compared[] => {
+  const tail = language === "en" ? "" : "-ru";
+  return [
+    {
+      state: `module-task-stopped${tail}`,
+      draw: aModule({ answer: "stopped", language }),
+      settle: () => checked(DOTS_OPTIONS.indexOf("32")),
+      regions: [card(), CARD_TITLE, ...(language === "en" ? [CHECK_OVER] : [])],
+    },
+    {
+      state: `task-over-stopped${tail}`,
+      draw: aModule({ over: true, language }),
+      settle: () =>
+        waitFor(() => expect(document.querySelector("main.nt-over h1")).toBeTruthy(), {
+          timeout: 10_000,
+        }),
+      regions: overCard(language),
+    },
+  ];
+});
+
+/** Why the form of a report stands apart from the mockup's. */
+const REPORT_FORM =
+  "its options are app's radio buttons, its field is of more lines and its buttons are app's";
+
+/** "Report this task": its form hung from the flag, the thanks in its place, and the PIN before it. */
+const REPORT_TASK: readonly Compared[] = (["en", "ru"] as const).flatMap((language): Compared[] => {
+  const tail = language === "en" ? "" : "-ru";
+  const words = WORDS[language];
+  const formOpen = async () => {
+    await moduleDrawn();
+    await userEvent.click(screen.getByRole("button", { name: words.text("report.task") }));
+    return within(await screen.findByRole("form", { name: words.text("report.task") }));
+  };
+  const ofForm = (what: "form" | "thanks"): Region => ({
+    name: `the ${what} of the report`,
+    mockup: { css: ".ph-report" },
+    app: { css: ".nt-pop-report-task" },
+    differs: {
+      what: ["y", "height", "font-size"],
+      by: `${what === "form" ? REPORT_FORM : "app's thanks stand under the sheet's close"}; ${NO_TEXT}`,
+    },
+  });
+  return [
+    {
+      state: `module-task-report-task${tail}`,
+      draw: aModule({ language }),
+      settle: async () => {
+        await formOpen();
+      },
+      regions: [ofForm("form")],
+    },
+    {
+      state: `module-task-report-task-sent${tail}`,
+      draw: aModule({ language }),
+      settle: async () => {
+        const form = await formOpen();
+        await userEvent.click(
+          form.getByRole("radio", { name: words.text("report.task-kind-verdict") }),
+        );
+        await userEvent.click(form.getByRole("button", { name: words.text("report.send") }));
+        await screen.findByText(words.text("report.sent-undated"));
+      },
+      regions: [
+        ofForm("thanks"),
+        {
+          name: words.text("report.done"),
+          mockup: { css: `.ph-report button:text-is("${words.text("report.done")}")` },
+          app: { css: ".nt-pop-report-task button.nt-main" },
+          differs: { what: ["y"], by: "app's thanks stand under the sheet's close" },
+        },
+      ],
+    },
+    {
+      state: `module-task-report-task-pin${tail}`,
+      draw: aModule({ child: true, language, voiced: true }),
+      settle: async () => {
+        await moduleDrawn();
+        await userEvent.click(screen.getByRole("button", { name: words.text("report.task-pin") }));
+        await screen.findByRole("dialog", { name: words.text("adults.title") });
+      },
+      regions: [
+        {
+          name: "the pad of the PIN",
+          mockup: { css: "[role=dialog]:has(button:text-is('5'))" },
+          app: { css: "dialog.nt-pin[open]" },
+          differs: { what: ["font-size"], by: NO_TEXT },
+        },
+        {
+          name: words.text("voice.read"),
+          mockup: { css: `[role=dialog] button[aria-label="${words.text("voice.read")}"]` },
+          app: { css: ".nt-pin-call button.nt-icon-only" },
+          differs: { what: ["font-size", "font-weight"], by: "no text of its own, an icon alone" },
+        },
+      ],
+    },
+  ];
+});
+
 /** The states of the mockup's task of a module, on the sheet of a task from paper. */
 const MODULE_TASKS: readonly Compared[] = [
   {
     state: "module-task",
     draw: aModule(),
     settle: moduleDrawn,
-    regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL],
+    regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL, FLAG],
   },
   {
     state: "goal-task",
@@ -9101,6 +9278,8 @@ const MODULE_TASKS: readonly Compared[] = [
     settle: moduleDrawn,
     regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL],
   },
+  ...STOPPED,
+  ...REPORT_TASK,
 ];
 
 /** Why a deactivated child's page has its rows higher: no avatar to change. */
