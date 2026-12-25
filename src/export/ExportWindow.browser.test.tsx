@@ -62,7 +62,7 @@ async function partOf(files: Files) {
     const text = typeof value === "string" ? value : JSON.stringify(value);
     packed.push(await pack({ name: file.slice(4), bytes: new TextEncoder().encode(text) }));
   }
-  return new Uint8Array(await writeZip(packed, new Date()).arrayBuffer());
+  return new Uint8Array(await writeZip(packed, new Date(2026, 10, 10, 13, 45)).arrayBuffer());
 }
 
 /** How api answers: what a test changes, and what it was asked. */

@@ -33,6 +33,8 @@ interface WorkFile {
 }
 const KEPT = STORED.files["works/p-1/attempt-1.json"] as WorkFile;
 const AT = "2026-11-10T10:45:00Z";
+/** When api packed its part: apart from the app's own packing, whose time would differ in the bytes. */
+const PACKED_AT = new Date(2026, 10, 10, 13, 45);
 const COMET: Ordered = { what: "profile", profileId: "p-1" };
 
 /** api's part: the files a vector has under api/, as api packs them. */
@@ -43,7 +45,7 @@ async function partOf(files: Files): Promise<Uint8Array<ArrayBuffer>> {
     const text = typeof value === "string" ? value : JSON.stringify(value);
     packed.push(await pack({ name: file.slice(4), bytes: new TextEncoder().encode(text) }));
   }
-  return new Uint8Array(await writeZip(packed, new Date()).arrayBuffer());
+  return new Uint8Array(await writeZip(packed, PACKED_AT).arrayBuffer());
 }
 
 /** The profile's file of the vector with its works named anew. */
