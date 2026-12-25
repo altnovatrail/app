@@ -14514,7 +14514,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   margin: 0;
 }
 /* The row: the lines take what the sign, the switch and the buttons leave, the buttons going under
-   them, across the row, where the lines would have less than 200. */
+   them, across the row, where the lines would have less than 196, what the narrowest plaque leaves. */
 .nt-plaque-row {
   display: flex;
   flex: none;
@@ -14527,7 +14527,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   flex: 100 1 0;
   flex-direction: column;
   gap: 0.25rem;
-  min-inline-size: 12.5rem;
+  min-inline-size: 12.25rem;
 }
 .nt-plaque-lines > p {
   margin: 0;
@@ -14556,10 +14556,11 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   flex: 1 1 auto;
   padding: 0;
 }
+/* In the narrowest plaque Hint and Check stand side by side still, a longer caption in two lines. */
 .nt-tutor-plaque button.nt-walk-primary {
-  flex: 1 0 auto;
-  min-inline-size: 8.75rem;
-  padding-inline: 1.125rem;
+  flex: 1 1 auto;
+  min-inline-size: min(8.75rem, var(--nt-plaque-size, 44rem) - 9.375rem);
+  padding: 0 1.125rem;
 }
 /*
  * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's

@@ -143,7 +143,30 @@ describe("the tutor's plaque of a lesson's step", () => {
     expect(box.bottom).toBe(834 - 16);
   });
 
-  it("is never wider than 704 beside the column, and stays in the middle where the room there is under 280", async () => {
+  it("goes beside that paper in a window of 1180 too, into a room of 272, its sign beside its lines", async () => {
+    await page.viewport(1180, 820);
+    const sheet = sheetWith({ x: 364, y: 100, w: 800, h: 650 }, { x: 364, y: 274, w: 800, h: 476 });
+    const plaque = plaqueOf(0);
+    placePlaque(plaque, sheet);
+    expect(plaque.dataset.at).toBe("side");
+    expect(boxOf(plaque).width).toBe(272);
+    const sign = plaque.querySelector(".nt-tutor-sign")?.getBoundingClientRect() as DOMRect;
+    const lines = plaque.querySelector(".nt-plaque-lines")?.getBoundingClientRect() as DOMRect;
+    expect(lines.left).toBeGreaterThan(sign.right);
+    expect(lines.top).toBeLessThan(sign.bottom);
+    // Its two buttons stand in one row within it, a longer caption in two lines.
+    const acts = plaque.querySelector(".nt-tutor-acts") as HTMLElement;
+    for (const caption of ["Проверить", "Следующий шаг"]) {
+      acts.innerHTML = `<button type="button" class="nt-walk-hint">Подсказка</button>
+        <button type="button" class="nt-walk-primary">${caption}</button>`;
+      const [hint, next] = [...acts.children] as [HTMLElement, HTMLElement];
+      expect(next.offsetLeft + next.offsetWidth).toBeLessThanOrEqual(272 - 12);
+      expect(next.offsetTop).toBe(hint.offsetTop);
+      expect(next.offsetHeight).toBe(52);
+    }
+  });
+
+  it("is never wider than 704 beside the column, and stays in the middle where the room there is under 272", async () => {
     await page.viewport(1600, 834);
     const wide = sheetWith({ x: 960, y: 80, w: 630, h: 140 }, { x: 960, y: 236, w: 630, h: 500 });
     const plaque = plaqueOf(160);
@@ -527,14 +550,14 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     placePlaque(plaque, host);
     expect(plaque.dataset.at).toBe("side");
     expect(host.zoom).toBeLessThan(0.95);
-    expect(host.zoom).toBeGreaterThan(0.9);
+    expect(host.zoom).toBeGreaterThan(0.88);
     // Its statement read already, the picture ends over the foot of the window.
     expect(Math.abs((cardOf(host).foot ?? 0) - (820 - 12))).toBeLessThan(2);
     clearCard(plaque, host, { ...opening, was });
     expect(host.zoom).toBe(was?.to.zoom);
     host.closest("main")?.remove();
     // With no room to spare beside it, it stays as it stands.
-    const wide = zooming(sheetOf(900, 372, 792)).host;
+    const wide = zooming(sheetOf(900, 364, 800)).host;
     placePlaque(plaque, wide);
     expect(plaque.dataset.at).toBe("side");
     expect(clearCard(plaque, wide, opening)).toBeUndefined();

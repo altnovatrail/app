@@ -19,9 +19,10 @@ import {
 const GAP = 12;
 /**
  * The least and the most a plaque beside the column is wide, in rem: at the least, its padding, the
- * sign and lines 200 wide, the switch and the buttons going under them.
+ * sign and lines some 200 wide, the switch and the buttons going under them, as an iPad of 1180 has
+ * beside a paper of its own width.
  */
-const LEAST = 17.5;
+const LEAST = 17;
 const MOST = 44;
 /** How far under the rail's top the element lays a new paper, for the room of its grip and its sign, CSS px. */
 const LAID = 34;
@@ -80,7 +81,7 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const start = startOf(sheet);
   const room = column.left - GAP - start;
-  if (room < LEAST * rem) return;
+  if (room < LEAST * rem - 0.5) return;
   plaque.dataset.at = "side";
   plaque.style.setProperty("--nt-plaque-start", `${start}px`);
   plaque.style.setProperty("--nt-plaque-size", `${Math.min(room, MOST * rem)}px`);

@@ -202,6 +202,23 @@ export function judgedAtMove(
 }
 
 /**
+ * Whether a phone's plaque, too small for both, says what the tutor answers, a hint's `question`, a
+ * verdict or a fork's words, `answered`, in the place of the step's own words. A step not right yet
+ * keeps them where its paper has no instruction, which says what to do too, and where a move takes
+ * the verdict off: come back then, they would grow the plaque and draw the card back under the finger.
+ */
+export function wordsGiveWay(
+  step: open.WalkthroughStep | undefined,
+  stage: StageKey | undefined,
+  say: { readonly question: boolean; readonly answered: boolean; readonly right: boolean },
+): boolean {
+  if (!say.question && !say.answered) return false;
+  if (say.right) return true;
+  if (step?.instruction === undefined) return false;
+  return say.question || step.state === undefined || judgedAtMove(step, stage);
+}
+
+/**
  * A pick of a fork's option, with the options picked before it: whether the option is right and
  * whether the step is now right — on a right option where one is picked, once every right option
  * is picked where all are.

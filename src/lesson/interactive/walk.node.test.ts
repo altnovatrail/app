@@ -37,6 +37,7 @@ import {
   walks,
   widgetWaits,
   wordStep,
+  wordsGiveWay,
   wordsKept,
   workLaid,
 } from "./walk.ts";
@@ -226,6 +227,31 @@ describe("a step judged on the device", () => {
     expect(judgedAtMove(step, "key")).toBe(false);
     expect(judgedAtMove(stepOf(SIGNS, stopsOf(SIGNS)[1]), "recognize")).toBe(false);
     expect(judgedAtMove(undefined, "recognize")).toBe(false);
+  });
+
+  it("lets the tutor's answer take the place of a step's words, but where they would be missed", () => {
+    const say = { question: false, answered: true, right: false };
+    const [marks, state] = [1, 2].map((i) => stepOf(SIGNS, stopsOf(SIGNS)[i]));
+    const told = {
+      ...interactive(5).walkthrough.steps[0],
+      instruction: "Tap the task.",
+    } as open.WalkthroughStep;
+    const { instruction: _, ...bare } = told;
+    expect(marks?.instruction).toBeDefined();
+    expect(state?.state).toBeUndefined();
+    expect(wordsGiveWay(marks, "key", say)).toBe(true);
+    expect(wordsGiveWay(marks, "key", { ...say, answered: false })).toBe(false);
+    expect(wordsGiveWay(told, "recognize", say)).toBe(true);
+    // A move takes this verdict off, and the words would come back under the finger.
+    expect(wordsGiveWay(told, "key", say)).toBe(false);
+    expect(wordsGiveWay(told, "key", { ...say, question: true })).toBe(true);
+    expect(wordsGiveWay(told, "key", { ...say, right: true })).toBe(true);
+    // Nothing else says what to do, till it is done and the tutor has said so.
+    expect(wordsGiveWay(bare, "box", { ...say, question: true })).toBe(false);
+    expect(wordsGiveWay(bare, "box", { ...say, right: true })).toBe(true);
+    expect(wordsGiveWay(bare, "box", { question: false, answered: false, right: true })).toBe(
+      false,
+    );
   });
 
   it("takes a fork's pick: one right option ends it, a wrong one leaves it open", () => {

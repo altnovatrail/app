@@ -1,9 +1,9 @@
 // The picture of a step of a lesson on the tracing paper, which app draws and canvas lays as the
 // paper of the source "lesson": the stage's chip at the top, the step's statement in the screen's
 // own bold sans-serif with each word that is a place at the box it is drawn in — the box canvas
-// reads a mark against —, and under it the instruction in blue after a pen. Every step of a stage
-// is drawn as tall as the stage's tallest, so that the widget's panel under the paper does not move
-// under the learner's strokes from step to step. The layout is apart from the drawing, so that it
+// reads a mark against —, and under it the instruction in blue after a pen. A step
+// is drawn as tall as the tallest of the steps it is given with, its stage's, so that the widget's
+// panel under the paper does not move under the learner's strokes from step to step. The layout is apart from the drawing, so that it
 // is held without a canvas.
 import type { StatementWord } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";

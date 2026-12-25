@@ -35,7 +35,7 @@ import { type Failure, parseFailure } from "../../api/failure.ts";
 import { failureText } from "../../api/words.ts";
 import { IconButton } from "../../app/IconButton.tsx";
 import { LearnerMenu } from "../../app/LearnerMenu.tsx";
-import { isNarrow } from "../../app/narrow.ts";
+import { isNarrow, useNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
 import { useWidgets } from "../../boot/Boot.tsx";
@@ -95,6 +95,7 @@ import {
   UNSURE,
   widgetWaits,
   wordStep,
+  wordsGiveWay,
   wordsKept,
   workLaid,
 } from "./walk.ts";
@@ -236,6 +237,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const holder = useKeyHolder();
   const { views, files, checks } = usePackages();
   const { words, language: screenLanguage } = useLanguage();
+  const narrow = useNarrow();
   const { lesson, digest, manifest, id, profile, runId } = opened;
   const language = opened.textLanguage;
   const lang = language === undefined ? {} : { lang: language };
@@ -1130,9 +1132,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
-  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn, and
-  // where it could not be. It is asked for before the screen is painted and comes in the same task,
-  // so that the step's words, its paper and a sheet of its own are one change to the eye.
+  // The step's picture, as tall as its stage's tallest, a last one with no statement as its own
+  // words; the paper shown stays till it is drawn, and where it could not be. It is asked for before
+  // the screen is painted and comes in the same task, so that the step's words, its paper and a
+  // sheet of its own are one change to the eye.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
     if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
@@ -1140,8 +1143,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     }
     if (kindAwaited) return;
     let current = true;
+    // A stage's last step keeps no room for a statement it has not, but where the pen has drawn on the
+    // stage's sheet: a drawing on the panel does not move with it.
+    const level =
+      statementOf(step) !== "" ||
+      at < stage.last ||
+      histories.current[stage.key]?.some(
+        (event) => event.kind === "write" && event.on === "tracing",
+      ) === true;
     const own = stops.flatMap((each, i) =>
-      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
+      level &&
+      i >= stage.first &&
+      i <= stage.last &&
+      each.kind === "step" &&
+      each.segment === stop.segment
         ? [stepOf(lesson, each)].filter((found) => found !== undefined)
         : [],
     );
@@ -1339,15 +1354,26 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   }
 
-  // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
+  // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words. On a
+  // phone what the tutor answers stands in the place of the step's words where it may: with both the
+  // plaque leaves the card too little room.
+  const question = state.hinted && !state.right ? step?.leading_question : undefined;
+  const replaced =
+    narrow &&
+    wordsGiveWay(step, stage?.key, {
+      question: question !== undefined,
+      answered: state.verdict !== undefined || state.said !== undefined,
+      right: state.right,
+    });
   const lines: { readonly text: string; readonly lesson: boolean }[] =
     stop?.kind === "task"
       ? [{ text: words.text("lesson.task-over"), lesson: false }]
       : [
-          ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
-          ...(state.hinted && !state.right && step?.leading_question !== undefined
-            ? [{ text: step.leading_question, lesson: true }]
-            : []),
+          ...(replaced ? [] : (step?.lines ?? [])).map((text) => ({
+            text,
+            lesson: true,
+          })),
+          ...(question === undefined ? [] : [{ text: question, lesson: true }]),
           ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
         ];
   const verdict: Verdict | undefined =

@@ -2042,6 +2042,87 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     marks.mockRestore();
   });
 
+  it.each([
+    ["on a phone", 390, 844, false],
+    ["on an iPad", 1194, 834, true],
+  ] as const)(
+    "%s, says Hint's question in the place of the step's words, or under them",
+    async (_, width, height, both) => {
+      await page.viewport(width, height);
+      await renderWalk({ files: CARDS });
+      const lines =
+        "These are Bips, and these are not. Which of the five is a Bip? Just try — there is no score for this one.";
+      expect(await screen.findByText(lines)).toBeVisible();
+      const plaque = screen.getByRole("complementary", { name: "Tutor" });
+      // The button of a guess of nothing comes with the widget, and stays.
+      expect(await primary("Not sure yet")).toBeVisible();
+      const tall = plaque.offsetHeight;
+      await userEvent.click(await primary("Hint"));
+      const asked = SIGNS.segments[0]?.interactive?.walkthrough.steps[0]?.leading_question ?? "";
+      expect(panel().getByText(asked)).toBeVisible();
+      expect(panel().queryAllByText(lines)).toHaveLength(both ? 1 : 0);
+      if (!both) expect(plaque.offsetHeight).toBeLessThanOrEqual(tall + 21);
+    },
+  );
+
+  it("on a phone gives a verdict the place of the step's words, and keeps a question asked in them alone", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], kept: 11 });
+    const plaque = await screen.findByRole("complementary", { name: "Tutor" });
+    const lines = plaque.querySelector(".nt-bubble")?.textContent ?? "no words";
+    expect(panel().getByText(lines)).toBeVisible();
+    const marks = await judged({ verdict: "not_yet", text: "Look.", trap: false });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    expect(panel().queryByText(lines)).toBeNull();
+    marks.mockReturnValue({ verdict: "right" });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    expect(panel().queryByText(lines)).toBeNull();
+    marks.mockRestore();
+    // Why, a step with no instruction on its paper: its words stay under a wrong option's.
+    await userEvent.click(await primary("Next"));
+    const reasons = await panel().findByRole("group", { name: "Choose" });
+    const why = plaque.querySelector(".nt-bubble")?.textContent ?? "no words";
+    const [wrong, right] = [false, true].map((held) => {
+      const steps = SIGNS.segments.flatMap((each) => each.interactive?.walkthrough.steps ?? []);
+      return steps.at(-1)?.fork?.options.find((each) => (each.right === true) === held)?.text ?? "";
+    });
+    await userEvent.click(within(reasons).getByRole("button", { name: wrong ?? "" }));
+    expect(panel().getByText(why)).toBeVisible();
+    await userEvent.click(within(reasons).getByRole("button", { name: right ?? "" }));
+    expect(panel().queryByText(why)).toBeNull();
+  });
+
+  it("keeps no room for a statement on a step with none, but where the pen has drawn on its stage", async () => {
+    const tall = async () => {
+      const { statement } = canvas()?.paper ?? {};
+      return statement === undefined ? 0 : (await createImageBitmap(statement)).height;
+    };
+    const heights = async (history: readonly HistoryEvent[]) => {
+      await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], kept: 11 });
+      await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
+      const cards = await tall();
+      for (const event of history) ring(event);
+      const marks = await judged({ verdict: "right" });
+      await userEvent.click(await primary("Check"));
+      await userEvent.click(await primary("Next"));
+      await panel().findByRole("group", { name: "Choose" });
+      marks.mockRestore();
+      await waitFor(() => expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(""));
+      await frames();
+      const why = await tall();
+      cleanup();
+      return [cards, why];
+    };
+    const [cards = 0, why = 0] = await heights([]);
+    expect(why).toBeGreaterThan(0);
+    expect(why).toBeLessThan(cards);
+    const points = [0, 10, 20].map((t) => ({ x: 400 + t, y: 700, t, p: 0.5 }));
+    const drawn = { kind: "write", t: 41, on: "tracing", stroke: { id: 1, kind: "pen", points } };
+    expect(await heights([drawn as HistoryEvent])).toEqual([cards, cards]);
+  });
+
   it("puts the technique in the box at the Box's last choice alone", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });

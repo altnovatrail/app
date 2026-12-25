@@ -633,7 +633,10 @@ function signsRegions(
     i < 3
       ? region
       : differing(region, beside ? ["box"] : ["x", "y"], beside ? SIGNS_COLUMN : SIGNS_CENTRE);
-  return (device) => (device === "ipad" ? regions.map(place) : regions);
+  // On the phone the verdict stands in the place of the tutor's words.
+  const said = more.some(({ name }) => name === "the verdict");
+  const phone = regions.filter(({ name }) => !(said && name === "the tutor's words"));
+  return (device) => (device === "ipad" ? regions.map(place) : phone);
 }
 
 /** The stages' pop-over, from the line under the lesson's title, and For the grown-up at its foot. */
