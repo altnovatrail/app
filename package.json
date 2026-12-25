@@ -10,7 +10,7 @@
   },
   "type": "module",
   "dependencies": {
-    "@altnovatrail/canvas": "0.10.2",
+    "@altnovatrail/canvas": "0.11.0",
     "@altnovatrail/contracts": "0.38.0",
     "@altnovatrail/skill-map": "0.1.38",
     "@bufbuild/protobuf": "2.17.0",
