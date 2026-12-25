@@ -228,7 +228,8 @@ Object.assign(window, { sweep });
 
 const asked = new URLSearchParams(location.search);
 const language = asked.get("language") === "ru" ? "ru" : "en";
-const setup = (await (await fetch(asked.get("setup") ?? "")).json()) as Setup;
+// The lesson lies beside the page, whose own address names which.
+const setup = (await (await fetch("setup.json")).json()) as Setup;
 const { element } = walkFixture({
   // By the ID the fixture's run names, whatever the lesson is.
   lesson: { ...(setup.lesson as open.Lesson), id: "attributes" },

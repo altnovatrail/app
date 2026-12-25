@@ -160,9 +160,9 @@ async function listening(listener: RequestListener): Promise<{ server: Server; o
   return { server, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
-/** Where the page asks for a lesson of the module at this place. */
-const setupPath = (at: number, topic: string, language: string) =>
-  `/setup/${at}/${topic}/${language}`;
+/** Where the page opens on a lesson of the module at this place, its `setup.json` beside it. */
+const lessonPath = (at: number, topic: string, language: string) =>
+  `/lesson/${at}/${topic}/${language}/`;
 
 async function hosted(
   folder: string,
@@ -172,12 +172,13 @@ async function hosted(
   const page = await listening((request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://127.0.0.1");
     try {
-      const setup = setups.get(pathname);
-      if (setup !== undefined) {
+      const setup = setups.get(pathname.replace(/setup\.json$/, ""));
+      const opens = pathname === "/" || setups.has(pathname);
+      if (setup !== undefined && !opens) {
         response.writeHead(200, { "Content-Type": "application/json" }).end(setup);
         return;
       }
-      const file = resolve(folder, `.${pathname === "/" ? "/index.html" : pathname}`);
+      const file = resolve(folder, `.${opens ? "/index.html" : pathname}`);
       if (!file.startsWith(folder + sep)) throw new Error("not a file of the page");
       const type = TYPES[extname(file)] ?? "application/octet-stream";
       response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
@@ -240,9 +241,9 @@ async function played(
     const sweep = <T>(call: string) => page.evaluate(`sweep.${call}`) as Promise<T>;
     /** The lesson opened at a stop, the tasks before it ended. */
     const open = async (stop: number) => {
+      const at = hosts.modules.indexOf(module);
       const asked = new URLSearchParams({
-        setup: setupPath(hosts.modules.indexOf(module), topic, language),
-        widgets: hosts.widgets[hosts.modules.indexOf(module)] ?? "",
+        widgets: hosts.widgets[at] ?? "",
         language,
         stop: String(stop),
         ended: stops
@@ -250,7 +251,7 @@ async function played(
           .flatMap(({ task }) => task ?? [])
           .join(),
       });
-      await page.goto(`${hosts.page}/?${asked}`);
+      await page.goto(`${hosts.page}${lessonPath(at, topic, language)}?${asked}`);
       await page.waitForFunction("globalThis.sweep !== undefined");
       return sweep<Stand>("still()");
     };
@@ -360,7 +361,7 @@ async function run(args: readonly string[]): Promise<number> {
   // All of them before the first is played: a widget whose files are not laid is told at once.
   const setups = new Map(
     jobs.map(({ module, topic, language }) => [
-      setupPath(all.indexOf(module), topic, language),
+      lessonPath(all.indexOf(module), topic, language),
       JSON.stringify(setupOf(module, topic, language)),
     ]),
   );
