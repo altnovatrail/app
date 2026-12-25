@@ -144,9 +144,9 @@ walk *engines="chromium webkit firefox": _install
 # Next, held to walk/sweep/known.txt, so that only what is new fails. A module is its folder, its
 # package as module-kit builds it, or a worktree of modules, all of its lessons then, each folder taken
 # from where the command is typed. One lesson takes under a minute, and twice that where something is
-# new: just sweep --lesson motion ../modules/modules/olympiad-tasks-3. --shots <folder> keeps a picture
-# of each moment, --write-known writes the list anew, and NOVATRAIL_CANVAS names a working copy of
-# canvas, built. Not in CI: the modules are another repository's.
+# new: just sweep --lesson motion ../modules/modules/olympiad-tasks-3. --shots keeps a picture of each
+# moment in walk/sweep/out/, --write-known writes the list anew, and NOVATRAIL_CANVAS names a working
+# copy of canvas, built. Not in CI: the modules are another repository's.
 [no-cd]
 [positional-arguments]
 sweep *args: _install

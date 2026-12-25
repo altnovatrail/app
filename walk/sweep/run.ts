@@ -41,6 +41,11 @@ import { handler } from "../../scripts/widgets-dev.ts";
 import type { Moment, Setup, Shown, Stand } from "./stand.ts";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
+const KNOWN = join(HERE, "known.txt");
+/** What a run keeps when asked, outside git: every measured step, and a picture of each moment. */
+const OUT = join(HERE, "out");
+const ROWS = join(OUT, "rows.json");
+const SHOTS = join(OUT, "shots");
 
 /** What the run was asked. */
 interface Asked {
@@ -50,11 +55,9 @@ interface Asked {
   readonly sizes: readonly string[];
   readonly browsers: number;
   readonly pages: number;
-  readonly known: string;
   readonly writeKnown: boolean;
-  /** The file every measured step is written to, and the folder of a picture of each moment. */
-  readonly rows: string | undefined;
-  readonly shots: string | undefined;
+  readonly rows: boolean;
+  readonly shots: boolean;
 }
 
 function askedOf(args: readonly string[]): Asked {
@@ -67,10 +70,9 @@ function askedOf(args: readonly string[]): Asked {
       size: { type: "string", multiple: true, default: [...SIZES] },
       browsers: { type: "string", default: "8" },
       pages: { type: "string", default: "4" },
-      known: { type: "string", default: join(HERE, "known.txt") },
       "write-known": { type: "boolean", default: false },
-      rows: { type: "string" },
-      shots: { type: "string" },
+      rows: { type: "boolean", default: false },
+      shots: { type: "boolean", default: false },
     },
   });
   const many = (name: "browsers" | "pages") => {
@@ -88,7 +90,6 @@ function askedOf(args: readonly string[]): Asked {
     sizes: values.size,
     browsers: many("browsers"),
     pages: many("pages"),
-    known: values.known,
     writeKnown: values["write-known"],
     rows: values.rows,
     shots: values.shots,
@@ -214,12 +215,7 @@ async function hosted(
 }
 
 /** One lesson played from its first stop to its last on a page of its own. */
-async function played(
-  browser: Browser,
-  job: Job,
-  hosts: Hosts,
-  shots: string | undefined,
-): Promise<Played[]> {
+async function played(browser: Browser, job: Job, hosts: Hosts, shots: boolean): Promise<Played[]> {
   const { module, topic, lesson, language, size } = job;
   const stops = stopsOf(module.lesson(topic, language));
   const [width, height] = sizeOf(size);
@@ -276,9 +272,9 @@ async function played(
       const see = async (at: Moment, stand: Stand) => {
         if (stand.step !== place) throw new Error(`the page stands at step ${stand.step}`);
         row.stands.push({ at, stand });
-        if (shots === undefined) return;
+        if (!shots) return;
         const file = [module.name, topic, language, size, name, row.stands.length, at].join("-");
-        await page.screenshot({ path: join(shots, `${file}.png`) });
+        await page.screenshot({ path: join(SHOTS, `${file}.png`) });
       };
       try {
         await see("opening", came ?? (await open(i)));
@@ -356,7 +352,7 @@ async function run(args: readonly string[]): Promise<number> {
   if (jobs.length === 0 || missing.length > 0) {
     throw new Error(`no such lesson: ${missing.join(", ") || `none in ${folders.join(", ")}`}`);
   }
-  const known = readFileSync(asked.known, "utf8");
+  const known = readFileSync(KNOWN, "utf8");
   const list = knownOf(known);
   // All of them before the first is played: a widget whose files are not laid is told at once.
   const setups = new Map(
@@ -365,7 +361,7 @@ async function run(args: readonly string[]): Promise<number> {
       JSON.stringify(setupOf(module, topic, language)),
     ]),
   );
-  if (asked.shots !== undefined) mkdirSync(asked.shots, { recursive: true });
+  if (asked.rows || asked.shots) mkdirSync(asked.shots ? SHOTS : OUT, { recursive: true });
 
   const from = performance.now();
   const seconds = () => Math.round((performance.now() - from) / 1000);
@@ -395,7 +391,7 @@ async function run(args: readonly string[]): Promise<number> {
     rmSync(folder, { recursive: true, force: true });
   }
 
-  if (asked.rows !== undefined) writeFileSync(asked.rows, JSON.stringify([...rows, ...again]));
+  if (asked.rows) writeFileSync(ROWS, JSON.stringify([...rows, ...again]));
   const outcome = outcomeOf(rows, again);
   const { failed } = outcome;
   for (const row of failed) {
@@ -403,8 +399,8 @@ async function run(args: readonly string[]): Promise<number> {
   }
   if (asked.writeKnown) {
     const text = rewritten(known, outcome);
-    writeFileSync(asked.known, text);
-    console.log(`${asked.known} is written: ${knownOf(text).size} lines`);
+    writeFileSync(KNOWN, text);
+    console.log(`${KNOWN} is written: ${knownOf(text).size} lines`);
     return failed.length === 0 ? 0 : 1;
   }
   const { fresh, gone } = against(list, outcome);

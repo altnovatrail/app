@@ -14,6 +14,8 @@ __screenshots__/
 # What `just mockup-compare` writes: the snapshots and the reports of the comparison with the
 # interface mockup, an artifact of the run.
 /mockup/out/
+# What `just sweep` keeps when asked: the pictures and the measured steps.
+/walk/sweep/out/
 # The deployment configuration of a local run: the parameters of a Firebase project of the
 # author's own, which stay on the machine.
 /deployment.local.json
