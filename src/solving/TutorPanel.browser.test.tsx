@@ -1,16 +1,20 @@
 // The tutor's panel, the one of every screen: on the sheet of a task of a module, over the canvas
 // on a tablet, a sheet over the canvas's bar of tools on a phone, its grabber, its ×, Ask that
 // opens it, and the field of a task from paper; alone with its field, Enter and Shift+Enter, its growing,
-// and its microphone by a fake of the browser's recognition.
+// and its microphone by a fake of the browser's recognition; and the plaque of a lesson's step with no
+// words in sight.
 import "@altnovatrail/canvas";
+import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { create } from "@bufbuild/protobuf";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { Solve } from "../paper/Solve.tsx";
+import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import {
   FakeRecognition,
@@ -21,7 +25,8 @@ import {
 } from "../test/recognition.ts";
 import { fakeSpeech, voice } from "../test/speech.ts";
 import { NO_AUDIO_MS, NO_WORDS_MS } from "../voice/dictation.ts";
-import { SpeechProvider } from "../voice/VoicingContext.tsx";
+import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
+import "../theme/theme.css";
 import { LearnerLine, TutorPanel } from "./TutorPanel.tsx";
 
 const TASK: open.Task = {
@@ -644,4 +649,80 @@ describe("the field of the tutor's panel", () => {
     expect(panel().getByRole("button", { name: "Send" })).toBeVisible();
     expect(panel().queryByRole("button", { name: "Dictate" })).toBeNull();
   });
+});
+
+describe("the plaque of a lesson's step", () => {
+  /** The plaque after an answer, its verdict over the row, with the step's words or with none in sight. */
+  const plaque = (language: "en" | "ru", words: boolean) =>
+    render(
+      inLanguage(
+        <ApiProvider value={{} as Api}>
+          <SpeechProvider value={fakeSpeech([]).speech}>
+            <VoicingProvider
+              profile={create(ProfileSchema, { profileId: "p1" })}
+              device={memoryDevice().device}
+              place="task"
+              onSaved={() => {}}
+              onFailed={() => {}}
+            >
+              <main>
+                <TutorPanel
+                  plaque={{}}
+                  kit={{ voicing: { language } }}
+                  over={<div role="status">Orange!</div>}
+                  talk={
+                    <>
+                      <p className="nt-hidden-label">Which ball does the fox's child have?</p>
+                      {words ? <p className="nt-bubble">Look at the row of Eva.</p> : null}
+                    </>
+                  }
+                  acts={
+                    <button type="button" className="nt-walk-primary">
+                      Next
+                    </button>
+                  }
+                />
+              </main>
+            </VoicingProvider>
+          </SpeechProvider>
+        </ApiProvider>,
+        language,
+      ),
+    );
+
+  it.each([
+    ["en", 390, 844],
+    ["ru", 390, 844],
+    ["en", 1180, 820],
+    ["ru", 1180, 820],
+  ] as const)(
+    "has the tutor's sign beside its words alone: with none, the switch and the button share the row: %s, %i by %i",
+    async (language, width, height) => {
+      await page.viewport(width, height);
+      const sign = () => document.querySelector(".nt-plaque-row > .nt-tutor-sign") as HTMLElement;
+      const boxOf = (part: string) =>
+        (document.querySelector(part) as HTMLElement).getBoundingClientRect();
+      plaque(language, true);
+      await settled();
+      expect(sign()).toBeVisible();
+      const tall = boxOf(".nt-tutor-plaque").height;
+      cleanup();
+
+      plaque(language, false);
+      await settled();
+      expect(sign()).not.toBeVisible();
+      const voicing = boxOf(".nt-voicing button");
+      const next = boxOf(".nt-walk-primary");
+      expect(
+        Math.abs(voicing.top + voicing.height / 2 - (next.top + next.height / 2)),
+      ).toBeLessThan(2);
+      // Nothing empty is left of the switch, which stands at the padding, nor between it and the button.
+      expect(voicing.left - boxOf(".nt-tutor-plaque").left).toBeLessThanOrEqual(13);
+      expect(next.left - voicing.right).toBeLessThanOrEqual(13);
+      expect(boxOf(".nt-tutor-plaque").height).toBeLessThanOrEqual(tall);
+      // What a screen reader alone reads is still there.
+      const said = within(document.querySelector(".nt-plaque-lines") as HTMLElement);
+      expect(said.getByText("Which ball does the fox's child have?")).toBeInTheDocument();
+    },
+  );
 });

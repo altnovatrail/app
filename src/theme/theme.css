@@ -2981,7 +2981,8 @@ div.nt-way-row {
 }
 /*
  * The foot wraps Continue under the ring only where the ring and its words would get less than
- * 7rem beside it, as on a 320 px phone with Russian's longer Continue.
+ * 9rem beside it, as on a phone with Russian's longer Continue: with less, the words' column is
+ * narrower than their longest word, which would break in its middle.
  */
 .nt-way-foot {
   display: flex;
@@ -3029,7 +3030,7 @@ div.nt-way-row {
 }
 .nt-way-prog {
   display: flex;
-  flex: 1 1 7rem;
+  flex: 1 1 9rem;
   align-items: center;
   gap: 0.75rem;
   min-inline-size: 0;
@@ -14735,6 +14736,15 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
 .nt-plaque-lines > p {
   margin: 0;
 }
+/* With no words in sight, as on a phone where the verdict over the row stands in their place, no
+   sign and no room of theirs: the switch and the buttons share the row. The words a screen reader
+   alone reads stay. */
+.nt-plaque-row:not(:has(> .nt-plaque-lines > :not(.nt-hidden-label))) > .nt-tutor-sign {
+  display: none;
+}
+.nt-plaque-row > .nt-plaque-lines:not(:has(> :not(.nt-hidden-label))) {
+  position: absolute;
+}
 .nt-tutor-plaque .nt-plaque-lines > p.nt-bubble {
   max-inline-size: none;
   padding: 0;
@@ -14813,7 +14823,10 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
  * the sky of the way in, its foot an arc, with "Lesson complete" and the stages ticked; the
  * technique's card rising out of the box, tilted, the box's lid behind it and its front over its
  * foot, with what the technique does; and Back to Home. Each size runs along a line from the
- * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes.
+ * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes. Back to Home
+ * is in sight at every height: where the window has less room, the gaps over the box, over the
+ * button and under it close first, then the technique's picture is drawn smaller, and where even
+ * that is too tall the screen scrolls under the button, which stays at its foot.
  */
 main.nt-task-screen:has(> .nt-walk-end) {
   position: relative;
@@ -14849,11 +14862,31 @@ main.nt-task-screen:has(> .nt-walk-end)
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 5rem;
+  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 0;
   overflow: hidden auto;
+  --nt-end-foot: 1rem;
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c7c7cc 1.1px, rgba(199, 199, 204, 0) 1.4px);
   background-size: 26px 26px;
+}
+/* A line at the screen's foot, that the lesson is not saved, stands under the button. */
+main.nt-task-screen:has(> .nt-task-foot > :not(:empty)) > .nt-walk-end {
+  --nt-end-foot: 5rem;
+}
+.nt-walk-end > :is(.nt-walk-end-title, .nt-walk-end-stages, .nt-walk-end-box) {
+  flex: none;
+}
+.nt-walk-end-gap {
+  flex: 0 1 clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
+  min-block-size: 2rem;
+}
+.nt-walk-end-gap[data-over="home"] {
+  flex-basis: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
+  min-block-size: 1.25rem;
+}
+.nt-walk-end-gap[data-over="foot"] {
+  flex-basis: 5rem;
+  min-block-size: var(--nt-end-foot);
 }
 .nt-walk-end-sky {
   position: absolute;
@@ -14917,7 +14950,6 @@ main.nt-task-screen:has(> .nt-walk-end)
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-block-start: clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
 }
 .nt-walk-end-box::before {
   position: absolute;
@@ -14962,11 +14994,16 @@ main.nt-task-screen:has(> .nt-walk-end)
   font-weight: var(--nt-weight-bold);
   line-height: 1rem;
 }
+/* No taller than what the window leaves once the gaps have closed, and never less than 7rem. */
 .nt-technique-pic.nt-walk-end-pic {
   inline-size: 100%;
+  max-block-size: max(7rem, 100dvh - clamp(35rem, 631.3px - 5.97vw, 38rem));
   margin-block-start: 0.625rem;
   border-radius: 0.5rem;
   box-shadow: none;
+}
+.nt-walk-end-pic > img {
+  object-fit: contain;
 }
 .nt-walk-end-front {
   position: relative;
@@ -15013,11 +15050,11 @@ main.nt-task-screen:has(> .nt-walk-end)
   line-height: 1.5rem;
 }
 button.nt-walk-end-home {
-  position: relative;
+  position: sticky;
+  inset-block-end: var(--nt-end-foot);
   flex: none;
   inline-size: clamp(17.5rem, 395.83px - 9.701vw, 22.375rem);
   max-inline-size: 100%;
-  margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
   border-radius: 1.625rem;
   box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
   font-size: 1.0625rem;

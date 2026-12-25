@@ -30,6 +30,5 @@ olympiad-tasks-3/pieces en 390x844 fork-1 hint statement 10
 olympiad-tasks-3/pieces en 390x844 fork-1 right statement 10
 olympiad-tasks-3/pieces ru 390x844 fork-1 hint statement 30
 olympiad-tasks-3/pieces ru 390x844 fork-1 right statement 30
-olympiad-tasks-3/posts-and-gaps ru 390x844 recognize-1 right statement 6
 olympiad-tasks-3/pouring ru 390x844 box-2 right picture 10
 olympiad-tasks-3/pouring ru 390x844 box-2 wrong picture 10

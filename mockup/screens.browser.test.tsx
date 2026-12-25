@@ -537,6 +537,10 @@ const SIGNS_WHY =
 const SIGNS_SIGNALS =
   "app says the signals of the class in the plaque, over the tutor's words: the widget's scene has no place for them, as the mockup's panel has";
 
+/** The phone's plaque with no words of the tutor in its row, its verdict over it. */
+const SIGNS_WORDLESS =
+  "with no words in its row app draws no tutor's sign beside nothing, and the switch of voicing shares the row of the buttons; the mockup keeps the sign and the switch on a row of their own";
+
 /** The regions of the lesson on signs: its bar, the sheet and the tutor's panel. */
 const SIGNS_REGIONS: readonly Region[] = [
   {
@@ -626,11 +630,12 @@ const SIGNS_STEP: readonly Region[] = [
 /**
  * The regions of a lesson's step: the bar, the sheet, the widget and the plaque, with `more` of
  * what the plaque holds. On the iPad the plaque's place is app's own; `beside` the column, its
- * width and the lines its words take too.
+ * width and the lines its words take too. `wordless`, the phone's plaque has no words in its row.
  */
 function signsRegions(
   more: readonly Region[],
   beside = false,
+  wordless = false,
 ): (device: Device) => readonly Region[] {
   const regions = [...SIGNS_REGIONS, ...more];
   // What the first three show stands outside the plaque.
@@ -640,7 +645,9 @@ function signsRegions(
       : differing(region, beside ? ["box"] : ["x", "y"], beside ? SIGNS_COLUMN : SIGNS_CENTRE);
   // On the phone the verdict stands in the place of the tutor's words.
   const said = more.some(({ name }) => name === "the verdict");
-  const phone = regions.filter(({ name }) => !(said && name === "the tutor's words"));
+  const phone = regions
+    .filter(({ name }) => !(said && name === "the tutor's words"))
+    .map((region, i) => (wordless && i >= 3 ? differing(region, ["box"], SIGNS_WORDLESS) : region));
   return (device) => (device === "ipad" ? regions.map(place) : phone);
 }
 
@@ -10422,7 +10429,7 @@ const SCREENS: readonly Compared[] = [
       await signsShown();
       await signsChoose("E", /^You chose E\./);
     },
-    regions: signsRegions([...SIGNS_VERDICT], true),
+    regions: signsRegions([...SIGNS_VERDICT], true, true),
   },
   {
     state: "signs-stages",
@@ -10560,7 +10567,7 @@ const SCREENS: readonly Compared[] = [
       await signsTap("A", "B");
       await signsCheck("Correct");
     },
-    regions: signsRegions([...SIGNS_VERDICT]),
+    regions: signsRegions([...SIGNS_VERDICT], false, true),
   },
   {
     state: "signs-recognize-wrong",
@@ -10569,7 +10576,7 @@ const SCREENS: readonly Compared[] = [
       await signsShown("apples");
       await signsChoose("tree", "Not yet");
     },
-    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT]),
+    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT], false, true),
   },
   {
     state: "signs-recognize-right",
@@ -10597,7 +10604,7 @@ const SCREENS: readonly Compared[] = [
       await signsTap("A", "B", "C");
       await signsCheck("Not yet");
     },
-    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT], true),
+    regions: signsRegions([...SIGNS_VERDICT, SIGNS_HINT], true, true),
   },
   {
     state: "signs-box-right",

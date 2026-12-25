@@ -275,6 +275,28 @@ describe("the module page", () => {
     expect(of(["teen_16_17"])).toEqual({ name: "For", value: WORDS.en.text("subjects.age-teen") });
   });
 
+  it("tells in Information whom it is for, its age groups parted by commas in both languages", () => {
+    const of = (words: Words, language: "en" | "ru") =>
+      pageOf(
+        {
+          card: CARD,
+          own: false,
+          manifest: manifest({
+            audience: {
+              age_categories: ["under_13", "teen_13_15", "teen_16_17", "adult"],
+              grades: [4],
+            } as open.Manifest["audience"],
+          }),
+          examples: [],
+        },
+        words,
+        language,
+        compare,
+      ).info.find((each) => each.name === words.text("subjects.about-for"))?.value;
+    expect(of(WORDS.en, "en")).toBe("Under 13, 13–17, Grown-ups · Grade 4");
+    expect(of(WORDS.ru, "ru")).toBe("До 13 лет, 13–17 лет, взрослые · 4 класс");
+  });
+
   it("names no anchor skill a module builds on, and a language tag Intl cannot read by itself", () => {
     const view = page({
       manifest: manifest({
