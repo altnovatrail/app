@@ -22,8 +22,8 @@ import type { Device } from "../storage/device.ts";
 export interface StoppedTaskProps {
   readonly profileId: string;
   readonly device: Device;
-  /** The module of the task; none when the device kept nothing of the attempt. */
-  readonly moduleId?: string;
+  /** Reads the module of the task; none when the device kept nothing of the attempt. */
+  readonly moduleOf?: () => Promise<string | undefined>;
   /** Where the attempt began. */
   readonly origin?: AttemptOrigin;
   /** The lesson whose task it is, which goes on past it. */
@@ -35,7 +35,7 @@ export interface StoppedTaskProps {
 export function StoppedTask({
   profileId,
   device,
-  moduleId,
+  moduleOf,
   origin,
   lesson,
   anew,
@@ -54,7 +54,8 @@ export function StoppedTask({
     const wait = begin();
     void (async () => {
       try {
-        const given = await choose(origin?.across === true ? "" : (moduleId ?? ""), undefined);
+        const moduleId = origin?.across === true ? undefined : await moduleOf?.();
+        const given = await choose(moduleId ?? "", undefined);
         if (given === undefined || givenOf(given) === "nothing") {
           end(wait);
           const outcome = given === undefined ? undefined : outcomeOf(given.outcome);
@@ -73,7 +74,7 @@ export function StoppedTask({
         setPending(false);
       }
     })();
-  }, [choose, act, begin, end, moduleId, origin, words]);
+  }, [choose, act, begin, end, moduleOf, origin, words]);
 
   const onNext = lesson?.onNext ?? next;
   return (

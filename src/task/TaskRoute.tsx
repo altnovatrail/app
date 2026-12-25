@@ -94,7 +94,9 @@ type Read =
       readonly status: "closed";
       readonly reason: CloseReason;
       readonly origin?: AttemptOrigin;
-      /** The task's module, by the package the device kept. */
+      /** The task's package, by what the device kept of the attempt. */
+      readonly digest?: string;
+      /** The module of a task taken away, by that package. */
       readonly moduleId?: string;
     }
   | { readonly status: "ready"; readonly opened: Opened };
@@ -146,6 +148,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
           const origin = was?.attempt.origin ?? originOf(attemptId);
           const stopped = closed === CloseReason.TASK_STOPPED;
           const digest = was?.attempt.digest;
+          // Read before the check below, which may put the package out of the cache.
           const manifest =
             stopped && digest !== undefined
               ? await views.get(digest, "manifest").catch(() => undefined)
@@ -158,6 +161,7 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
               status: "closed",
               reason: closed,
               ...(origin === undefined ? {} : { origin }),
+              ...(digest === undefined ? {} : { digest }),
               ...(manifest === undefined ? {} : { moduleId: manifest.view.id }),
             });
           }
@@ -294,12 +298,19 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
   // Taken away while it was open, or since it closed, which "Try it again" found out.
   const notAnew = again.failure !== undefined && takenAway(again.failure);
   if (read.status === "closed" && (read.reason === CloseReason.TASK_STOPPED || notAnew)) {
+    const { moduleId, digest } = read;
+    // Read at the press where it is not known yet: no other close needs the module.
+    const moduleOf = async () => {
+      if (moduleId !== undefined || digest === undefined) return moduleId;
+      const manifest = await views.get(digest, "manifest").catch(() => undefined);
+      return manifest?.view.id;
+    };
     return (
       <StoppedTask
         anew={notAnew}
         profileId={profileId}
         device={device}
-        moduleId={read.moduleId}
+        moduleOf={moduleOf}
         origin={read.origin}
         lesson={lesson}
       />

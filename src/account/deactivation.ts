@@ -81,7 +81,8 @@ export async function deactivateProfile(api: Api, profileId: string): Promise<Pr
 }
 
 /** `ReactivateProfile`, past the PIN: a profile not deactivated is the answer as it is. */
-export function reactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+export async function reactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+  await settingsSent(api, profileId);
   return onProfile(() => api.account.reactivateProfile({ profileId }));
 }
 

@@ -2022,14 +2022,12 @@ export function Solve({
   // A task solved, here or before, or taken away: "Next task" is the row's own button, beside Check.
   const ahead = taskState(task) === "solved" || stopped ? after : undefined;
   // On a task of a module, the engine's next task once it is solved.
-  const onward =
-    module === undefined
-      ? ahead === undefined
-        ? undefined
-        : () => go(ahead)
-      : taskState(task) === "solved" || overForGood(task) || module.ahead === true
-        ? module.onNext
-        : undefined;
+  let onward: (() => void) | undefined;
+  if (module === undefined) {
+    if (ahead !== undefined) onward = () => go(ahead);
+  } else if (taskState(task) === "solved" || overForGood(task) || module.ahead === true) {
+    onward = module.onNext;
+  }
   // The card of a task over for good has Next task itself: the row's stands while that card does not.
   const overCard =
     !open &&
@@ -2262,23 +2260,22 @@ export function Solve({
               </button>
             ) : null}
             {/* A task solved has "Next task" in the row. */}
-            {overForGood(task) ? null : acts.next &&
-              onward === undefined &&
-              module === undefined ? (
-              after === undefined ? null : (
-                <button type="button" className="nt-card-button" onClick={() => go(after)}>
-                  {words.text("next.task")}
+            {!overForGood(task) &&
+              (acts.next && onward === undefined && module === undefined ? (
+                after === undefined ? null : (
+                  <button type="button" className="nt-card-button" onClick={() => go(after)}>
+                    {words.text("next.task")}
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  className="nt-card-button"
+                  onClick={() => onKeep(taskId, withoutVerdict)}
+                >
+                  {words.text(task.verdict.kind === "not-yet" ? "task.try-again" : "common.ok")}
                 </button>
-              )
-            ) : (
-              <button
-                type="button"
-                className="nt-card-button"
-                onClick={() => onKeep(taskId, withoutVerdict)}
-              >
-                {words.text(task.verdict.kind === "not-yet" ? "task.try-again" : "common.ok")}
-              </button>
-            )}
+              ))}
           </VerdictCard>
         )}
         {missing === undefined ? null : (

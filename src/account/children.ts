@@ -318,6 +318,7 @@ export async function giveOwn(
   profileId: string,
   text: Pick<LegalText, "id" | "version"> | undefined,
 ): Promise<OwnResult> {
+  await settingsSent(api, profileId);
   try {
     const { profile } = await api.account.giveOwnConsent({
       profileId,

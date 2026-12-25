@@ -184,7 +184,8 @@ export function ReportProblem({
   }
   const errorId = `${id}-error`;
   const ofTask = said === undefined;
-  const icon = !ofTask ? "report" : pin === undefined ? "report-task" : "report-task-pin";
+  const taskIcon = pin === undefined ? "report-task" : "report-task-pin";
+  const icon = ofTask ? taskIcon : "report";
   const thanks = (close: () => void, reviewBy: Date | undefined) => (
     <div className="nt-report">
       <div ref={answer} role="status" tabIndex={-1} className="nt-report-thanks">

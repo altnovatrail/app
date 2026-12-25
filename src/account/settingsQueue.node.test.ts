@@ -8,9 +8,11 @@ import {
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
+import type { Api } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
 import { routedApi } from "../test/api.ts";
-import { deactivateProfile } from "./deactivation.ts";
+import { giveOwn } from "./children.ts";
+import { deactivateProfile, reactivateProfile } from "./deactivation.ts";
 import { settingsQueue, settingsSent } from "./settingsQueue.ts";
 
 const profile = (init: MessageInitShape<typeof ProfileSchema> = {}) =>
@@ -35,6 +37,14 @@ function world() {
       },
       deactivateProfile: () => {
         calls.push("deactivate");
+        return { profile: profile() };
+      },
+      reactivateProfile: () => {
+        calls.push("reactivate");
+        return { profile: profile() };
+      },
+      giveOwnConsent: () => {
+        calls.push("consent");
         return { profile: profile() };
       },
     }),
@@ -120,13 +130,17 @@ describe("the queue of a profile's settings", () => {
     expect(away).toEqual([true, false]);
   });
 
-  it("goes before the profile's deactivation, whose answer is the last", async () => {
+  it.each([
+    ["deactivate", "done", (api: Api) => deactivateProfile(api, "c1")],
+    ["reactivate", "done", (api: Api) => reactivateProfile(api, "c1")],
+    ["consent", "given", (api: Api) => giveOwn(api, "c1", undefined)],
+  ] as const)("goes before the profile's %s, whose answer is the last", async (call, kind, ask) => {
     const { api, queue, answer, calls, saved } = world();
     queue.edit(profile(), { answerByTap: true });
-    const off = deactivateProfile(api, "c1");
+    const asked = ask(api);
     await answer(0, profile({ answerByTap: true }));
-    expect(await off).toMatchObject({ kind: "done" });
-    expect(calls).toEqual(["update", "deactivate"]);
+    expect(await asked).toMatchObject({ kind });
+    expect(calls).toEqual(["update", call]);
     expect(saved).toHaveLength(1);
   });
 });

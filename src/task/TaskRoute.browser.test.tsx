@@ -106,11 +106,15 @@ async function renderTask(setup: Setup) {
       },
     });
   });
-  const get = async () => {
+  const viewsRead = vi.fn(async (_digest: string, _kind: string) => {
     if (setup.unkept) throw new Error("no manifest");
     return { view: { id: "example/olympiad" } };
-  };
-  const packages = { views: { get }, checks: { check }, files: {} } as unknown as Packages;
+  });
+  const packages = {
+    views: { get: viewsRead },
+    checks: { check },
+    files: {},
+  } as unknown as Packages;
   const attempts: (string | undefined)[] = [];
   render(
     inLanguage(
@@ -131,7 +135,7 @@ async function renderTask(setup: Setup) {
       setup.language ?? "en",
     ),
   );
-  return { begun, chosen, attempts, check };
+  return { begun, chosen, attempts, check, viewsRead };
 }
 
 describe("the attempt of the task screen", () => {
@@ -183,8 +187,8 @@ describe("the attempt of the task screen", () => {
     expect(await screen.findByText("Another task was begun")).toBeVisible();
   });
 
-  it("says the task is given no more where Try it again finds it stopped since", async () => {
-    await renderTask({
+  it("says the task is given no more where Try it again finds it stopped since, and goes on in its module", async () => {
+    const { chosen, viewsRead } = await renderTask({
       read: () => {
         throw closed(CloseReason.LEFT);
       },
@@ -196,11 +200,16 @@ describe("the attempt of the task screen", () => {
           },
         ]);
       },
+      origin: {},
     });
     await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
     expect(await screen.findByText("It is not given any more. Take the next one")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Try it again" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Next task" })).toBeVisible();
+    // The module is read only once it is needed.
+    expect(viewsRead).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Next task" }));
+    await waitFor(() => expect(chosen.map((each) => each.moduleId)).toEqual(["example/olympiad"]));
+    expect(viewsRead).toHaveBeenCalledExactlyOnceWith("d", "manifest");
   });
 
   describe("of a task taken away", () => {

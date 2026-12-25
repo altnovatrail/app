@@ -84,6 +84,12 @@ interface ServerPart {
 const yamlOf = (path: string): unknown =>
   existsSync(path) ? parse(readFileSync(path, "utf8")) : undefined;
 
+/** The order of code units, the same on every machine: a locale's would differ. */
+function byUnits(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** A module from its package, as `module-kit build` writes it, or from its own folder. */
 export function moduleAt(folder: string): Module {
   const lessonOf = (topic: string, base: unknown, over: unknown): open.Lesson => {
@@ -98,7 +104,7 @@ export function moduleAt(folder: string): Module {
     const into = (language: string) => part.translations?.[language];
     return {
       name: basename(part.manifest.id),
-      topics: Object.keys(part.lessons ?? {}).sort(),
+      topics: Object.keys(part.lessons ?? {}).sort(byUnits),
       lesson: (topic, language) =>
         lessonOf(topic, part.lessons?.[topic], into(language)?.lessons?.[topic]),
       classes: (language) => classesOf(part.classes, into(language)?.classes),
@@ -117,7 +123,7 @@ export function moduleAt(folder: string): Module {
       ? readdirSync(lessons)
           .filter((file) => file.endsWith(".yaml"))
           .map((file) => basename(file, ".yaml"))
-          .sort()
+          .sort(byUnits)
       : [],
     lesson: (topic, language) =>
       lessonOf(
@@ -136,7 +142,7 @@ export function modulesAt(folder: string): readonly Module[] {
   const inside = join(folder, "modules");
   if (!existsSync(inside)) return [moduleAt(folder)];
   return readdirSync(inside)
-    .sort()
+    .sort(byUnits)
     .filter((name) => existsSync(join(inside, name, "lessons")))
     .map((name) => moduleAt(join(inside, name)));
 }
@@ -327,7 +333,7 @@ export function findingsOf(played: readonly Played[]): readonly Finding[] {
   return [...found].map(([key, amount]) => ({ key, amount })).sort(byKey);
 }
 
-const byKey = (a: Finding, b: Finding) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+const byKey = (a: Finding, b: Finding) => byUnits(a.key, b.key);
 
 /** The width and the height a size names, as `390x844`. */
 export function sizeOf(size: string): readonly [width: number, height: number] {

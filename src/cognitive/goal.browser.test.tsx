@@ -28,6 +28,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { type Learner, LearnerProvider } from "../account/AccountGate.tsx";
+import { settingsQueue } from "../account/settingsQueue.ts";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import { LearnerMenu } from "../app/LearnerMenu.tsx";
@@ -105,12 +106,16 @@ interface Setup {
   readonly setFails?: readonly boolean[];
   /** SetGoal answers only once this is given. */
   readonly setHold?: Promise<void>;
+  /** A change of the profile's settings is on its way, answered only once this is given. */
+  readonly settingsHold?: Promise<void>;
   /** PreviewGoal gives no skill: nothing toward the goal now. */
   readonly previewEmpty?: boolean;
 }
 
 interface Log {
   readonly set: SetGoalRequest[];
+  /** The changes of the profile sent, in the order api got them. */
+  readonly calls: string[];
   readonly previews: PreviewGoalRequest[];
 }
 
@@ -170,8 +175,14 @@ function routesOf(setup: Setup, log: Log) {
       verifyPin: ({ pin }) => ({
         check: pin === "2580" ? { matches: true } : { matches: false, attemptsLeft: 2 },
       }),
+      async updateProfile({ profileId, settings }) {
+        log.calls.push("settings");
+        await setup.settingsHold;
+        return { profile: { profileId, pseudonym: settings?.pseudonym ?? "" } };
+      },
       async setGoal(request) {
         log.set.push(request);
+        log.calls.push("goal");
         await setup.setHold;
         if (nth(setup.setFails, log.set.length)) throw new ConnectError("down", Code.Internal);
         const items = request.goal?.items ?? [];
@@ -190,7 +201,7 @@ function routesOf(setup: Setup, log: Log) {
 async function renderGoal(setup: Setup = {}) {
   const { device } = memoryDevice();
   await setAccount(device, "account-1");
-  const log: Log = { set: [], previews: [] };
+  const log: Log = { set: [], calls: [], previews: [] };
   const api = createApi({
     baseUrl: "https://api.example.org",
     tokens: { token: async () => "t", signOut: async () => {} },
@@ -209,6 +220,9 @@ async function renderGoal(setup: Setup = {}) {
     owner: setup.child !== true,
     ...(setup.goal === undefined ? {} : { goal: setup.goal }),
   });
+  if (setup.settingsHold !== undefined) {
+    settingsQueue(api, "p1").edit(learner, { pseudonym: "Comet" });
+  }
   // The session a child's map stands in: its menu asks the PIN.
   const session: Learner | undefined =
     setup.child === true
@@ -424,6 +438,27 @@ describe("an ability's window", () => {
     expect(remove).toHaveAttribute("aria-disabled", "true");
     vi.useRealTimers();
     answer();
+    await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
+    expect(sent(log)).toEqual([["space"]]);
+  });
+
+  it("sends the goal only once a change of the settings on its way is answered", async () => {
+    let answer = () => {};
+    const log = await renderGoal({
+      settingsHold: new Promise<void>((done) => {
+        answer = done;
+      }),
+    });
+    const window = await windowOf("Space and shapes");
+    await waitFor(() => expect(log.calls).toEqual(["settings"]));
+    await userEvent.click(within(window).getByRole("button", { name: "★ Make it the goal" }));
+    // The press is taken at once all the same.
+    expect(document.querySelector(".nt-opening")).not.toBeNull();
+    // Long enough for a goal that does not wait to have reached api.
+    await new Promise((done) => setTimeout(done, 100));
+    expect(log.calls).toEqual(["settings"]);
+    answer();
+    await waitFor(() => expect(log.calls).toEqual(["settings", "goal"]));
     await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
     expect(sent(log)).toEqual([["space"]]);
   });
