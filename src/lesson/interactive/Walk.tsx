@@ -1204,10 +1204,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
-  // The step's picture, as tall as its stage's tallest, a last one with no statement as its own
-  // words; the paper shown stays till it is drawn, and where it could not be. It is asked for before
-  // the screen is painted and comes in the same task, so that the step's words, its paper and a
-  // sheet of its own are one change to the eye.
+  // The step's picture, as tall as its stage's tallest, whatever words the step has of its own: the
+  // strokes and the marks on the widget's parts stand on the paper from step to step, and do not move
+  // with the panel under it. The paper shown stays till the picture is drawn, and where it could not
+  // be. It is asked for before the screen is painted and comes in the same task, so that the step's
+  // words, its paper and a sheet of its own are one change to the eye.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
     if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
@@ -1215,20 +1216,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     }
     if (kindAwaited) return;
     let current = true;
-    // A stage's last step keeps no room for a statement it has not, but where the pen has drawn on the
-    // stage's sheet: a drawing on the panel does not move with it.
-    const level =
-      statementOf(step) !== "" ||
-      at < stage.last ||
-      histories.current[stage.key]?.some(
-        (event) => event.kind === "write" && event.on === "tracing",
-      ) === true;
     const own = stops.flatMap((each, i) =>
-      level &&
-      i >= stage.first &&
-      i <= stage.last &&
-      each.kind === "step" &&
-      each.segment === stop.segment
+      i >= stage.first && i <= stage.last && each.kind === "step" && each.segment === stop.segment
         ? [stepOf(lesson, each)].filter((found) => found !== undefined)
         : [],
     );

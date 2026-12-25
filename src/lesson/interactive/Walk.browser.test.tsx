@@ -2375,33 +2375,76 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(panel().queryByText(why)).toBeNull();
   });
 
-  it("keeps no room for a statement on a step with none, but where the pen has drawn on its stage", async () => {
-    const tall = async () => {
-      const { statement } = canvas()?.paper ?? {};
-      return statement === undefined ? 0 : (await createImageBitmap(statement)).height;
-    };
-    const heights = async (history: readonly HistoryEvent[]) => {
-      await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], kept: 11 });
+  /** The Box on signs with its question on its last step, and none on the first. */
+  const ASKED_LAST: open.Lesson = structuredClone(SIGNS);
+  {
+    const box = (ASKED_LAST.segments.at(-1)?.interactive?.walkthrough.steps ?? []) as unknown as {
+      statement?: unknown;
+    }[];
+    const [first, last] = [box.at(-2), box.at(-1)];
+    if (first === undefined || last === undefined) throw new Error("the Box has two steps");
+    last.statement = first.statement;
+    delete first.statement;
+  }
+
+  /** What a learner has done on the Box's first step: cards tapped out and the ring laid round the one left, or a stroke. */
+  const CROSSED: readonly HistoryEvent[] = [
+    ...["A", "B", "D", "E"].map(
+      (place, i) => ({ kind: "mark", t: 40 + i, place, mark: "cross_out", on: true }) as const,
+    ),
+    { kind: "mark", t: 50, place: "C", mark: "loop", on: true },
+  ];
+  const DRAWN: readonly HistoryEvent[] = [
+    {
+      kind: "write",
+      t: 60,
+      on: "tracing",
+      stroke: {
+        id: 1,
+        kind: "pen",
+        points: [0, 10, 20].map((t) => ({ x: 400 + t, y: 700, t, p: 0.5 })),
+      },
+    },
+  ];
+
+  describe.each([
+    ["a phone", 390, 844],
+    ["an iPad", 1194, 834],
+  ] as const)("on %s, holds the widget where the step before had it", (_, width, height) => {
+    it.each([
+      ["marks on its parts, as the statement leaves", CROSSED, SIGNS],
+      ["a stroke, as the statement leaves", DRAWN, SIGNS],
+      ["marks and a stroke, as a statement comes", [...CROSSED, ...DRAWN], ASKED_LAST],
+    ] as const)("under %s", async (_, made, lesson) => {
+      await page.viewport(width, height);
+      await renderWalk({ files: CARDS, ended: [2, 3, 4, 5], kept: 11, lesson });
       await waitFor(() => expect(canvas()?.widgetView?.step).toBeDefined());
-      const cards = await tall();
-      for (const event of history) ring(event);
-      const marks = await judged({ verdict: "right" });
+      await frames();
+      const sheet = canvas();
+      const picture = sheet?.paper?.statement;
+      // In widths of the paper, by which the marks and the strokes lie on it whatever the zoom.
+      const down = () => {
+        const paper = part(".tracing-cover").getBoundingClientRect();
+        return (part(".widget-panel").getBoundingClientRect().top - paper.top) / paper.width;
+      };
+      const stood = down();
+      expect(stood).toBeGreaterThan(0);
+      for (const event of made) ring(event);
+      const judge = await judged({ verdict: "right" });
       await userEvent.click(await primary("Check"));
+      judge.mockRestore();
       await userEvent.click(await primary("Next"));
       await panel().findByRole("group", { name: "Choose" });
-      marks.mockRestore();
-      await waitFor(() => expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(""));
+      await waitFor(() => expect(canvas()?.paper?.statement).not.toBe(picture));
       await frames();
-      const why = await tall();
-      cleanup();
-      return [cards, why];
-    };
-    const [cards = 0, why = 0] = await heights([]);
-    expect(why).toBeGreaterThan(0);
-    expect(why).toBeLessThan(cards);
-    const points = [0, 10, 20].map((t) => ({ x: 400 + t, y: 700, t, p: 0.5 }));
-    const drawn = { kind: "write", t: 41, on: "tracing", stroke: { id: 1, kind: "pen", points } };
-    expect(await heights([drawn as HistoryEvent])).toEqual([cards, cards]);
+      expect(canvas()).toBe(sheet);
+      expect(down()).toBeCloseTo(stood, 2);
+      // All of it stands: nothing is taken off as the step moves on.
+      const after = canvas()?.history ?? [];
+      expect(after.slice(0, made.length)).toEqual(made);
+      expect(after.slice(made.length).every((each) => each.kind === "keep")).toBe(true);
+      expect(after.flatMap((each) => (each.kind === "keep" ? each.ids : []))).toEqual([]);
+    });
   });
 
   it("puts the technique in the box at the Box's last choice alone", async () => {
