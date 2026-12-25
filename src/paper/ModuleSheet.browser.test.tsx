@@ -87,6 +87,7 @@ import { setAccount } from "../storage/registry.ts";
 import { Task } from "../task/TaskRoute.tsx";
 import { settledViolations, smallTargets } from "../test/a11y.ts";
 import { routedApi } from "../test/api.ts";
+import { busyPage } from "../test/busy.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import { fakeSpeech, voice } from "../test/speech.ts";
@@ -775,6 +776,21 @@ it("draws a picture that does not decode as nothing, and the text alone as befor
     await statementPictureOf([{ text: TEXT }, { picture: await calendarPng() }]),
   );
   expect(wide.height).toBeGreaterThan(alone.height);
+});
+
+it("draws a statement before a busy page's next task, and one with a picture as the picture is decoded", async () => {
+  const calendar = await calendarPng();
+  const busy = busyPage();
+  await expect.poll(() => busy.tasks()).toBeGreaterThan(2);
+  const before = busy.tasks();
+  const text = await statementPictureOf([{ text: TEXT }]);
+  expect(busy.tasks()).toBe(before);
+  // The encoding the page puts off till it is idle never comes here: the statement waits for none.
+  const late = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(() => {});
+  onTestFinished(() => late.mockRestore());
+  const whole = await statementPictureOf([{ text: TEXT }, { picture: calendar }]);
+  const heightOf = async (picture: Blob) => (await createImageBitmap(picture)).height;
+  expect(await heightOf(whole)).toBeGreaterThan(await heightOf(text));
 });
 
 /** Five options in one row, 163 CSS px each, a letter's mark over a square, at two pixels a px. */
@@ -2033,13 +2049,8 @@ it("says the tutor finds the place of a mistake while the words of an option tap
 });
 
 it("says a statement whose picture was not drawn, with no wait over it, and draws it on Try again", async () => {
-  const toBlob = HTMLCanvasElement.prototype.toBlob;
-  const drawn = vi
-    .spyOn(HTMLCanvasElement.prototype, "toBlob")
-    .mockImplementationOnce((done) => done(null));
-  onTestFinished(() => {
-    HTMLCanvasElement.prototype.toBlob = toBlob;
-  });
+  const drawn = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValueOnce("data:,");
+  onTestFinished(() => drawn.mockRestore());
   await renderSheet({ undrawn: true });
   expect(drawn).toHaveBeenCalled();
   await waitFor(() => expect(document.querySelector(".nt-opening")).toBeNull());
@@ -2709,14 +2720,6 @@ function inkAt(id: number, y: number): HistoryEvent {
   return { kind: "write", t: id * 5, stroke: { id, kind: "pen", points } };
 }
 
-/**
- * How long a work may take to reach the server: its picture is drawn first, two PNGs one after the
- * other, and Chromium puts each off to the page's idle time, up to seven seconds where it has none.
- */
-const SENT = { timeout: 20_000 };
-/** And a test that waits for that, ms. */
-const LATE = 40_000;
-
 describe("a task begun on another device", () => {
   const down = () => new ConnectError("the network failed", Code.Unavailable);
   const CONTEXT = { digest: "x", tracing: { at: [120, 40], scale: 1, hidden: false } };
@@ -2727,105 +2730,93 @@ describe("a task begun on another device", () => {
       statementWidth,
     });
 
-  it(
-    "brings its work, taking no writing meanwhile, and goes on from it",
-    async () => {
-      const server = new WorksServer();
-      taken(server);
-      let release: () => void = () => {};
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      server.before = (call) => (call === "get" ? held : undefined);
-      const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
-      const loading = await screen.findByText("Bringing what you wrote on your other device…");
-      expect(loading.getAttribute("role")).toBe("status");
-      expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
-      // The sheet takes nothing, and neither do Check, Hint and Ask.
-      expect(sheet().closest("[inert]")).not.toBeNull();
-      for (const name of ["Check", "Hint", "Ask"]) {
-        const button = screen.getByRole("button", { name });
-        expect(button.getAttribute("aria-disabled")).toBe("true");
-        button.click();
-      }
-      expect(submitted).toEqual([]);
-      expect(screen.queryByText("Write your answer first")).toBeNull();
-      const row = document.querySelector(".nt-task-row") as HTMLElement;
-      const before = row.getBoundingClientRect();
-      expect(await settledViolations()).toEqual([]);
-      release();
-      await screen.findByText("Here is what you wrote on your other device. Go on!");
-      expect(sheet().history).toHaveLength(2);
-      expect(sheet().tracing).toEqual(CONTEXT.tracing);
-      expect(sheet().closest("[inert]")).toBeNull();
-      expect(document.querySelector(".nt-carry-lines")).toBeNull();
-      // The words are drawn as wide as they were there: the strokes lie on them.
-      const picture = await createImageBitmap(sheet().paper?.statement as Blob);
-      expect(picture.width).toBe(864);
-      // Nothing of the row moved.
-      expect(row.getBoundingClientRect().top).toBe(before.top);
-      // The device holds it now, and the next Check sends all of it, over the one it came from.
-      const profile = await openProfile(device, "p1");
-      expect((await profile?.work("a1"))?.history).toHaveLength(2);
-      writeOn(sheet());
-      await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
-      await userEvent.click(screen.getByRole("button", { name: "Check" }));
-      await vi.waitFor(() => expect(submitted).toHaveLength(1));
-      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3), SENT);
-      expect(server.works.get("a1")?.submissions).toHaveLength(2);
-    },
-    LATE,
-  );
+  it("brings its work, taking no writing meanwhile, and goes on from it", async () => {
+    const server = new WorksServer();
+    taken(server);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.before = (call) => (call === "get" ? held : undefined);
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const loading = await screen.findByText("Bringing what you wrote on your other device…");
+    expect(loading.getAttribute("role")).toBe("status");
+    expect(document.querySelectorAll(".nt-carry-lines > .nt-sk")).toHaveLength(3);
+    // The sheet takes nothing, and neither do Check, Hint and Ask.
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    for (const name of ["Check", "Hint", "Ask"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.click();
+    }
+    expect(submitted).toEqual([]);
+    expect(screen.queryByText("Write your answer first")).toBeNull();
+    const row = document.querySelector(".nt-task-row") as HTMLElement;
+    const before = row.getBoundingClientRect();
+    expect(await settledViolations()).toEqual([]);
+    release();
+    await screen.findByText("Here is what you wrote on your other device. Go on!");
+    expect(sheet().history).toHaveLength(2);
+    expect(sheet().tracing).toEqual(CONTEXT.tracing);
+    expect(sheet().closest("[inert]")).toBeNull();
+    expect(document.querySelector(".nt-carry-lines")).toBeNull();
+    // The words are drawn as wide as they were there: the strokes lie on them.
+    const picture = await createImageBitmap(sheet().paper?.statement as Blob);
+    expect(picture.width).toBe(864);
+    // Nothing of the row moved.
+    expect(row.getBoundingClientRect().top).toBe(before.top);
+    // The device holds it now, and the next Check sends all of it, over the one it came from.
+    const profile = await openProfile(device, "p1");
+    expect((await profile?.work("a1"))?.history).toHaveLength(2);
+    writeOn(sheet());
+    await vi.waitFor(() => expect(screen.queryByText(/Go on!/)).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(3));
+    expect(server.works.get("a1")?.submissions).toHaveLength(2);
+  });
 
-  it(
-    "goes to the server with an option tapped too, which another device goes on from",
-    async () => {
-      const server = new WorksServer();
-      await renderSheet({ works: { server } });
-      writeOn(sheet());
-      tap(0);
-      expect(await screen.findByText("Not yet")).toBeVisible();
-      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1), SENT);
-      expect(server.works.get("a1")?.submissions).toHaveLength(0);
-    },
-    LATE,
-  );
+  it("goes to the server with an option tapped too, which another device goes on from", async () => {
+    const server = new WorksServer();
+    await renderSheet({ works: { server } });
+    writeOn(sheet());
+    tap(0);
+    expect(await screen.findByText("Not yet")).toBeVisible();
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+    expect(server.works.get("a1")?.submissions).toHaveLength(0);
+  });
 
-  it(
-    "not come, tries again, or begins a clean sheet, whose work takes the place of that one",
-    async () => {
-      const server = new WorksServer();
-      taken(server);
-      server.before = (call) => {
-        server.failing = call === "get" ? down() : undefined;
-      };
-      const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
-      const note = await screen.findByRole("alert");
-      expect(note.textContent).toBe(
-        "No connection. What you wrote on your other device has not come. It is safe on the server.",
-      );
-      expect(sheet().closest("[inert]")).not.toBeNull();
-      expect(await settledViolations()).toEqual([]);
-      expect(smallTargets()).toEqual([]);
-      // The client repeats a read by itself a few times before it is a failure.
-      const asked = server.asked.length;
-      screen.getByRole("button", { name: "Try again" }).click();
-      await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
-      (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
-      await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
-      expect(screen.queryByText(/your other device/)).toBeNull();
-      expect(sheet().history).toEqual([]);
-      const profile = await openProfile(device, "p1");
-      await vi.waitFor(async () =>
-        expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
-      );
-      writeOn(sheet());
-      await userEvent.click(screen.getByRole("button", { name: "Check" }));
-      await vi.waitFor(() => expect(submitted).toHaveLength(1));
-      await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1), SENT);
-    },
-    LATE,
-  );
+  it("not come, tries again, or begins a clean sheet, whose work takes the place of that one", async () => {
+    const server = new WorksServer();
+    taken(server);
+    server.before = (call) => {
+      server.failing = call === "get" ? down() : undefined;
+    };
+    const { device, submitted } = await renderSheet({ task: COUNT, works: { server } });
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toBe(
+      "No connection. What you wrote on your other device has not come. It is safe on the server.",
+    );
+    expect(sheet().closest("[inert]")).not.toBeNull();
+    expect(await settledViolations()).toEqual([]);
+    expect(smallTargets()).toEqual([]);
+    // The client repeats a read by itself a few times before it is a failure.
+    const asked = server.asked.length;
+    screen.getByRole("button", { name: "Try again" }).click();
+    await vi.waitFor(() => expect(server.asked.length).toBeGreaterThan(asked));
+    (await screen.findByRole("button", { name: "Start on a clean sheet" })).click();
+    await vi.waitFor(() => expect(sheet().closest("[inert]")).toBeNull());
+    expect(screen.queryByText(/your other device/)).toBeNull();
+    expect(sheet().history).toEqual([]);
+    const profile = await openProfile(device, "p1");
+    await vi.waitFor(async () =>
+      expect((await profile?.mark("a1"))?.stored?.at).toBe(server.at("a1")),
+    );
+    writeOn(sheet());
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await vi.waitFor(() => expect(submitted).toHaveLength(1));
+    await vi.waitFor(() => expect(server.history("a1")).toHaveLength(1));
+  });
 
   it("goes on with the older part here when the rest does not come, and never on a clean sheet then", async () => {
     const server = new WorksServer();

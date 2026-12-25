@@ -7,6 +7,7 @@
 // in two rows. The open view's statement is the module format's: its parts of text are the statement,
 // in their order, and an engine's task adds its items' text and lines, a box drawn as a blank.
 
+import { pngOf } from "../canvas/png.ts";
 import type { StatementPiece } from "./moduleTask.ts";
 import { layOptions, type OptionsLaid, optionsIn } from "./options.ts";
 
@@ -212,7 +213,5 @@ export async function statementPictureOf(
     }
     top += heightOf(piece);
   }
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  if (blob === null) throw new Error("the statement was not drawn");
-  return blob;
+  return pngOf(canvas);
 }

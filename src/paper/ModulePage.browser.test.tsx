@@ -21,7 +21,7 @@ import type { CanvasElement, HistoryEvent } from "@altnovatrail/spec/canvas";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { formatHash } from "../app/hash.ts";
@@ -314,6 +314,32 @@ it("draws the statement's text parts as one wrapped picture, wider than tall", a
   expect(wrapped("", () => true)).toEqual([""]);
   const picture = await createImageBitmap(await statementPicture(TEXTS[0] as string));
   expect(picture.width).toBeGreaterThan(picture.height);
+});
+
+it("gives the page a turn between the pictures of a module's tasks", async () => {
+  const texts = ["One and two.", "Two and three.", "Three and four."];
+  const answer = create(BeginPaperAttemptsResponseSchema, {
+    attemptIds: texts.map((_, n) => `a${n + 1}`),
+    tasks: texts.map((text, n) => viewOf(`t${n + 1}`, text)),
+  });
+  // What the page has to do as each picture is encoded, and how much of it was done by the next.
+  let done = 0;
+  const before: number[] = [];
+  const encode = HTMLCanvasElement.prototype.toDataURL;
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(function (
+    this: HTMLCanvasElement,
+    ...args
+  ) {
+    before.push(done);
+    setTimeout(() => {
+      done += 1;
+    });
+    return encode.apply(this, args);
+  });
+  onTestFinished(() => spy.mockRestore());
+  const { begun } = await modulePageOf(answer, "page", MODULE);
+  expect(begun.map((task) => task.crop.size > 0)).toEqual([true, true, true]);
+  expect(before).toEqual([0, 1, 2]);
 });
 
 it("refuses an answer that began another number of tasks than it gave", async () => {
