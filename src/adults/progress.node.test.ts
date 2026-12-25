@@ -76,6 +76,18 @@ describe("how an attempt came out", () => {
     expect(how(CloseReason.ANSWERS_USED_UP, 3)).toBe("the answers ran out, 3 mistakes");
   });
 
+  it("says of a task stopped that it doesn't count, open then or solved before, with no mistakes", () => {
+    const stopped = "the task was stopped: it doesn't count";
+    expect(how(CloseReason.TASK_STOPPED, 2)).toBe(stopped);
+    const solved = create(AttemptRecordSchema, {
+      closeReason: CloseReason.CORRECT,
+      wrongAnswers: 2,
+      taskStopped: true,
+    });
+    expect(howText(solved, WORDS.en)).toBe(stopped);
+    expect(howText(solved, WORDS.ru)).toBe("задачу убрали: она не считается");
+  });
+
   it("calls an end it does not know over", () => {
     expect(how(99 as CloseReason)).toBe("over");
   });

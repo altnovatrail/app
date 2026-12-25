@@ -1,10 +1,10 @@
 {
   "account.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/account.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/account.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "account_id": { "$ref": "common.schema.json#/$defs/id" },
       "adult_stated_at": { "$ref": "common.schema.json#/$defs/time" },
       "tariff": { "type": "string", "maxLength": 10000 },
@@ -42,7 +42,7 @@
   },
   "common.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/common.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/common.schema.json",
     "$defs": {
       "work_submission": {
         "type": "object",
@@ -151,10 +151,10 @@
   },
   "device.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/device.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/device.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "attempts": {
         "type": "array",
@@ -229,24 +229,24 @@
   },
   "manifest.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/manifest.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/manifest.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "scope": { "enum": ["profile", "account"] },
       "built_at": { "$ref": "common.schema.json#/$defs/time" },
       "app_version": { "type": "string", "minLength": 1, "maxLength": 200 },
-      "api_format": { "const": "14" }
+      "api_format": { "const": "15" }
     },
     "required": ["format", "scope", "built_at", "app_version", "api_format"],
     "unevaluatedProperties": false
   },
   "paper.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/paper.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/paper.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "page_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "taken_at": { "$ref": "common.schema.json#/$defs/time" },
@@ -303,10 +303,10 @@
   },
   "profile.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/profile.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/profile.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "owner": { "type": "boolean" },
       "pseudonym": { "type": "string", "maxLength": 10000 },
@@ -362,6 +362,10 @@
         "type": "array",
         "items": { "$ref": "#/$defs/sheet_attempt", "unevaluatedProperties": false }
       },
+      "stopped_tasks": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/stopped_task", "unevaluatedProperties": false }
+      },
       "choices": {
         "type": "array",
         "items": { "$ref": "#/$defs/choice", "unevaluatedProperties": false }
@@ -411,6 +415,7 @@
       "attempts",
       "paper_attempts",
       "sheet_attempts",
+      "stopped_tasks",
       "choices",
       "evidence",
       "state",
@@ -590,7 +595,8 @@
               "unchecked",
               "not_suitable",
               "done",
-              "answers_used_up"
+              "answers_used_up",
+              "task_stopped"
             ]
           },
           "closed_at": { "$ref": "common.schema.json#/$defs/time" },
@@ -643,10 +649,22 @@
           "module_id": { "type": "string", "maxLength": 10000 },
           "task": { "type": "string", "maxLength": 10000 },
           "begun_at": { "$ref": "common.schema.json#/$defs/time" },
-          "close_reason": { "enum": ["correct", "left", "abandoned", "unchecked"] },
+          "close_reason": { "enum": ["correct", "left", "abandoned", "unchecked", "task_stopped"] },
           "closed_at": { "$ref": "common.schema.json#/$defs/time" }
         },
         "required": ["attempt_id", "module_id", "task", "begun_at"]
+      },
+      "stopped_task": {
+        "type": "object",
+        "properties": {
+          "number": { "type": "integer", "minimum": 1 },
+          "module_id": { "type": "string", "maxLength": 10000 },
+          "module_version": { "type": "string", "maxLength": 10000 },
+          "task": { "type": "string", "maxLength": 10000 },
+          "reason": { "enum": ["wrong_key", "answer_leak", "unsuitable_content"] },
+          "stopped_at": { "$ref": "common.schema.json#/$defs/time" }
+        },
+        "required": ["number", "module_id", "module_version", "task", "reason", "stopped_at"]
       },
       "paper_attempt": {
         "type": "object",
@@ -795,6 +813,7 @@
           },
           "modules_release": { "type": "string", "maxLength": 10000 },
           "last_evidence_seq": { "type": "integer" },
+          "stops": { "type": "integer", "minimum": 0 },
           "grade": { "type": "integer" },
           "pool_without_ai": { "type": "boolean" },
           "skill": { "type": "string", "maxLength": 10000 },
@@ -865,6 +884,7 @@
           "modules_release": { "type": "string", "maxLength": 10000 },
           "format_window": { "type": "string", "maxLength": 10000 },
           "last_seq": { "type": "integer" },
+          "stops": { "type": "integer", "minimum": 0 },
           "modules": {
             "type": "array",
             "items": { "$ref": "#/$defs/state_entry_module", "unevaluatedProperties": false }
@@ -876,6 +896,7 @@
           "modules_release",
           "format_window",
           "last_seq",
+          "stops",
           "modules"
         ]
       },
@@ -933,30 +954,63 @@
               "opening",
               "answer",
               "check",
-              "portrait_letter"
+              "portrait_letter",
+              "task"
             ]
           },
           "rung": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "module_version": { "type": "string", "maxLength": 10000 },
+          "task": { "type": "string", "maxLength": 10000 },
           "words": { "type": "string", "minLength": 1, "maxLength": 8000 },
-          "kind": { "enum": ["wrong", "unclear", "not_for_age", "harmful", "personal", "other"] },
+          "kind": {
+            "enum": [
+              "wrong",
+              "unclear",
+              "not_for_age",
+              "harmful",
+              "personal",
+              "other",
+              "wrong_verdict"
+            ]
+          },
           "text": { "type": "string", "maxLength": 1000 },
           "reported_at": { "$ref": "common.schema.json#/$defs/time" },
           "review_by": { "$ref": "common.schema.json#/$defs/time" },
           "reviewed_at": { "$ref": "common.schema.json#/$defs/time" }
         },
-        "required": ["report_id", "reply", "words", "kind", "text", "reported_at", "review_by"],
-        "if": { "properties": { "reply": { "const": "portrait_letter" } }, "required": ["reply"] },
-        "then": { "not": { "anyOf": [{ "required": ["attempt_id"] }, { "required": ["rung"] }] } },
-        "else": { "required": ["attempt_id"], "properties": { "words": { "maxLength": 4000 } } }
+        "required": ["report_id", "reply", "kind", "text", "reported_at", "review_by"],
+        "if": { "properties": { "reply": { "const": "task" } }, "required": ["reply"] },
+        "then": {
+          "required": ["attempt_id", "module_version", "task"],
+          "not": { "anyOf": [{ "required": ["words"] }, { "required": ["rung"] }] }
+        },
+        "else": {
+          "required": ["words"],
+          "not": {
+            "anyOf": [
+              { "required": ["module_version"] },
+              { "required": ["task"] },
+              { "properties": { "kind": { "const": "wrong_verdict" } }, "required": ["kind"] }
+            ]
+          },
+          "if": {
+            "properties": { "reply": { "const": "portrait_letter" } },
+            "required": ["reply"]
+          },
+          "then": {
+            "not": { "anyOf": [{ "required": ["attempt_id"] }, { "required": ["rung"] }] }
+          },
+          "else": { "required": ["attempt_id"], "properties": { "words": { "maxLength": 4000 } } }
+        }
       }
     }
   },
   "work.schema.json": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://altnovatrail.github.io/spec/export/14/work.schema.json",
+    "$id": "https://altnovatrail.github.io/spec/export/15/work.schema.json",
     "type": "object",
     "properties": {
-      "format": { "const": 14 },
+      "format": { "const": 15 },
       "profile_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "attempt_id": { "$ref": "common.schema.json#/$defs/file_id" },
       "kind": { "$ref": "common.schema.json#/$defs/work_kind" },

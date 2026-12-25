@@ -17,7 +17,7 @@ import { type Cache, type CachedView, openCache, type ViewKind } from "../storag
 import type { Device } from "../storage/device.ts";
 
 /** The versions of the module format this build reads: the window of the build. */
-export const FORMATS: readonly string[] = ["0.6", "0.7", "0.8", "0.9", "0.10", "0.11"];
+export const FORMATS: readonly string[] = ["0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12"];
 
 /** The types of the open views, by their kind. */
 export interface Views {

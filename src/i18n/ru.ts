@@ -1675,6 +1675,7 @@ export const ru = {
   "progress.how-unchecked": "закрыта: эта версия предмета больше не выдаётся",
   "progress.how-not-suitable": "прекращена: её урок больше не подходит профилю",
   "progress.how-used-up": "ответы кончились",
+  "progress.how-stopped": "задачу убрали: она не считается",
   "progress.how-over": "закончена",
   "progress.grown-up": "Со взрослым режимом: не в счёт",
   "progress.why": "Почему: {reason}",

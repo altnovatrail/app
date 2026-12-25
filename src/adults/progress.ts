@@ -118,7 +118,7 @@ export function dayTitle(at: Date, words: Words, now: Date): string {
     : dayText(at, words.language, now);
 }
 
-/** How an attempt came out, by its close reason. */
+/** How an attempt came out, by its close reason; of a task stopped, `isStopped` says it first. */
 const HOW = {
   [CloseReason.UNSPECIFIED]: "progress.how-open",
   [CloseReason.CORRECT]: "progress.how-solved",
@@ -131,10 +131,20 @@ const HOW = {
 } as const;
 
 /**
- * How an attempt came out, with its mistakes counted; solved with none is solved at once. A close
- * reason this build does not know is an attempt that is over.
+ * Whether the attempt does not count since its task was stopped: one open then, and one that ended
+ * before where the key was wrong.
+ */
+export function isStopped(record: AttemptRecord): boolean {
+  return record.taskStopped || record.closeReason === CloseReason.TASK_STOPPED;
+}
+
+/**
+ * How an attempt came out, with its mistakes counted; solved with none is solved at once. Of a task
+ * stopped neither is said: its verdicts may be wrong. A close reason this build does not know is an
+ * attempt that is over.
  */
 export function howText(record: AttemptRecord, words: Words): string {
+  if (isStopped(record)) return words.text("progress.how-stopped");
   const count = record.wrongAnswers;
   if (record.closeReason === CloseReason.CORRECT && count === 0) {
     return words.text("progress.how-first");

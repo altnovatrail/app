@@ -1,8 +1,9 @@
 // A child's Tasks and mistakes in Settings, in the browser: the row on the child's page alone and its
 // way back; the mistakes in the author's words with their window; the attempts by day, one not solved
-// with no topic, why each was given and grown-up mode's mark; the module named where there are
-// several; the next page by "Show earlier", its failure and the focus; nothing solved yet; the shapes
-// while it is read and the failure with "Try again"; no jump of the page on a narrow window.
+// with no topic, one whose task was stopped with no result, why each was given and grown-up mode's
+// mark; the module named where there are several; the next page by "Show earlier", its failure and the
+// focus; nothing solved yet; the shapes while it is read and the failure with "Try again"; no jump of
+// the page on a narrow window.
 import {
   AccountService,
   type Profile,
@@ -233,6 +234,44 @@ it("says what was solved by day and why it was given, and names no topic of a ta
   expect(smallTargets()).toEqual([]);
 });
 
+it.each([
+  ["en", "the task was stopped: it doesn't count", "A task, not solved"],
+  ["ru", "задачу убрали: она не считается", "Задача, не решена"],
+] as const)(
+  "says in %s of a task stopped that it doesn't count, solved before or not",
+  async (language, stopped, unsolved) => {
+    const attempts = [
+      {
+        task: `${MATHS}/task/t9`,
+        begunAt: on(0, 16),
+        chosenAt: on(0, 16),
+        reasonCode: ReasonCode.CONSOLIDATION,
+        closeReason: CloseReason.TASK_STOPPED,
+        wrongAnswers: 1,
+        taskStopped: true,
+      },
+      solved({
+        begunAt: on(0, 15),
+        wrongAnswers: 2,
+        skillTitles: ["Сколько треугольников"],
+        taskStopped: true,
+      }),
+      solved({ begunAt: on(0, 14), skillTitles: ["Что тяжелее"] }),
+    ];
+    settings(() => ({ attempts }), { language });
+    await screen.findByText("Что тяжелее");
+    const [, open, before, counted] = rows();
+    // The row of the task solved keeps its skill; neither says a result nor counts the mistakes.
+    expect(open).toMatch(new RegExp(`^${unsolved} .* · ${stopped} `));
+    expect(before).toMatch(new RegExp(`^Сколько треугольников .* · ${stopped} `));
+    expect(counted).not.toContain(stopped);
+    const green = [...document.querySelectorAll(".nt-work-how[data-solved]")];
+    expect(green).toHaveLength(1);
+    expect(green[0]?.closest(".nt-work-row")?.textContent).toContain("Что тяжелее");
+    expect(await axeViolations()).toEqual([]);
+  },
+);
+
 it("opens a mistake whole with what helps, and gives the focus back", async () => {
   settings(() => WORK, { language: "ru" });
   const row = await screen.findByRole("button", { name: /^Считает только маленькие части/ });
@@ -324,7 +363,11 @@ it("stands as shapes while it is read, the captions in their places, and asks ag
 
 it.each([320, 390, 834])("keeps every row inside a window %s wide in Russian", async (width) => {
   await page.viewport(width, 844);
-  settings(() => WORK, { language: "ru", connected: [CHESS, MATHS] });
+  const [open, ...rest] = WORK.attempts ?? [];
+  settings(() => ({ ...WORK, attempts: [{ ...open, taskStopped: true }, ...rest] }), {
+    language: "ru",
+    connected: [CHESS, MATHS],
+  });
   await screen.findByText("Что тяжелее");
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   for (const row of document.querySelectorAll(".nt-work-row")) {

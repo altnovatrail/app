@@ -6627,7 +6627,7 @@ function exportApi(
   let given = 0;
   const answer = async (account: boolean, works: number, profileId?: string) => ({
     part: await exportPart(account, works, profileId),
-    exportFormatVersion: step === "old" ? "15" : "14",
+    exportFormatVersion: step === "old" ? "16" : "15",
   });
   let stopsAt = 3;
   return routedApi((router) => {
@@ -6824,8 +6824,14 @@ const CHILD_WORK = {
   },
 } as const;
 
-/** What GetProgress answers of Comet: the mockup's two mistakes and the attempts of two days, more behind them. */
-function childProgress(language: Language): MessageInitShape<typeof GetProgressResponseSchema> {
+/**
+ * What GetProgress answers of Comet: the mockup's two mistakes and the attempts of two days, more
+ * behind them; with two tasks of today stopped, the one still open and the one solved with mistakes.
+ */
+function childProgress(
+  language: Language,
+  stopped: boolean,
+): MessageInitShape<typeof GetProgressResponseSchema> {
   const said = CHILD_WORK[language];
   const solved = (skill: string, wrongAnswers = 0) => ({
     closeReason: CloseReason.CORRECT,
@@ -6841,8 +6847,16 @@ function childProgress(language: Language): MessageInitShape<typeof GetProgressR
       lastClosedAt: childAttempt(21 + 3 * i, 17, 0, {}).begunAt,
     })),
     attempts: [
-      childAttempt(0, 16, 20, { reasonCode: ReasonCode.CONSOLIDATION }),
-      childAttempt(0, 16, 5, { ...solved(said.figures, 2), reasonCode: ReasonCode.TO_GOAL }),
+      childAttempt(0, 16, 20, {
+        ...(stopped ? { closeReason: CloseReason.TASK_STOPPED } : {}),
+        reasonCode: ReasonCode.CONSOLIDATION,
+        taskStopped: stopped,
+      }),
+      childAttempt(0, 16, 5, {
+        ...solved(said.figures, 2),
+        reasonCode: ReasonCode.TO_GOAL,
+        taskStopped: stopped,
+      }),
       childAttempt(0, 15, 52, { ...solved(said.numbers), reasonCode: ReasonCode.NEW_SKILL }),
       childAttempt(21, 17, 31, {
         ...solved(said.heavier),
@@ -6865,9 +6879,9 @@ function childProgress(language: Language): MessageInitShape<typeof GetProgressR
   };
 }
 
-/** A child's page Tasks and mistakes: read, being read, not read, or with nothing solved. */
+/** A child's page Tasks and mistakes: read, with tasks stopped, being read, not read, or with nothing solved. */
 function childWork(
-  step: "read" | "loading" | "failed" | "none" = "read",
+  step: "read" | "stopped" | "loading" | "failed" | "none" = "read",
   language: Language = "en",
 ) {
   return () => {
@@ -6883,7 +6897,7 @@ function childWork(
         getProgress: async () => {
           if (step === "loading") await new Promise(() => {});
           if (step === "failed") throw new ConnectError("down", Code.Unavailable);
-          return step === "none" ? {} : childProgress(language);
+          return step === "none" ? {} : childProgress(language, step === "stopped");
         },
       });
     });
@@ -6958,6 +6972,28 @@ const WORK_REGIONS: readonly Region[] = [
     app: { css: ".nt-work-grown" },
     followsText: "start",
   },
+];
+/** What stands after an attempt's time begins where the time ends. */
+const TIME_WRITTEN =
+  "the time as the language writes it, 4:20 PM in English, where the mockup has 16:20";
+/** The page with two tasks stopped: their rows, and the words in place of how each came out. */
+const STOPPED_REGIONS: readonly Region[] = [
+  ...WORK_REGIONS.filter(({ name }) => name !== "a task solved with mistakes"),
+  workRow("a task stopped while it was open", 2, 1),
+  workRow("a task stopped after it was solved", 2, 2),
+  ...[1, 2].map(
+    (nth): Region => ({
+      name: `the words of the stopped task ${nth}`,
+      mockup: {
+        css: `.st-kid > .st-sec:nth-of-type(2) .st-row:nth-of-type(${nth}) .st-sub span`,
+      },
+      app: {
+        css: `${WORK_SEC(2)} > .nt-set-group > .nt-set-row:nth-of-type(${nth}) .nt-work-how`,
+      },
+      followsText: "start",
+      differs: { what: ["x"], by: TIME_WRITTEN },
+    }),
+  ),
 ];
 /** The window of a mistake. */
 const trapWindow = (name: string, done: string): readonly Region[] => [
@@ -7295,6 +7331,12 @@ const SETTINGS: readonly Compared[] = [
         draw: childWork("read", language),
         settle: () => workRead(language),
         regions: WORK_REGIONS,
+      },
+      {
+        state: `settings-work-stopped${ending}`,
+        draw: childWork("stopped", language),
+        settle: () => workRead(language),
+        regions: STOPPED_REGIONS,
       },
       {
         state: `settings-work-mistake${ending}`,

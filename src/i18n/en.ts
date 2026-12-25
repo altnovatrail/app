@@ -2148,6 +2148,8 @@ export const en = {
   "progress.how-unchecked": "closed: this version of the subject is no longer given",
   "progress.how-not-suitable": "stopped: its lesson no longer fits the profile",
   "progress.how-used-up": "the answers ran out",
+  /** The task was taken away, for a wrong key or another fault: no solved and no mistakes said. */
+  "progress.how-stopped": "the task was stopped: it doesn't count",
   "progress.how-over": "over",
   "progress.grown-up": "With grown-up mode: does not count",
   /** Why the program gave the task; {reason} is one of the words below. */

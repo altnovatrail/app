@@ -55,7 +55,7 @@ const D1 = `sha256:${"1".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.11",
+  module_format_version: "0.12",
   id: "example/with-lessons",
   version: "1.0.0",
   title: "With lessons",
@@ -199,7 +199,7 @@ async function renderLesson(setup: Setup = {}) {
   const providers: string[] = [];
   const begun: BeginAttemptRequest[] = [];
   let reads = 0;
-  const format = setup.format ?? "0.11";
+  const format = setup.format ?? "0.12";
   const runOf = () => ({
     lessonRunId: "r1",
     ...(setup.noLesson === true

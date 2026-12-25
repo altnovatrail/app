@@ -1015,6 +1015,7 @@
 - **A topic** is named once the task is solved; until then the row says "A task, not solved", and a note under the list says why.
 - **The skill chosen by hand** reads "the topic was chosen by hand": it is chosen on Home's tile as well as on a map.
 - **Mistakes** are counted on a task not solved too, not on a solved one alone.
+- **A task stopped** keeps its row, which says that it does not count in place of how it came out and of its mistakes. The child's bell says nothing of it.
 
 — *Why:*
 - an adult who answers for a child sees what the child did, why the program gave it and what goes wrong again: a choice by a program about a child is explained to somebody;
@@ -1028,7 +1029,8 @@
 - the module's map in the adult's view — the attempts and the mistakes answer what the adult asks;
 - the page shown to the learner — reasons such as "practice after a mistake" are no words for a child in the middle of learning;
 - the module's name on every row of a profile with one — the same words on each row;
-- the page empty when the list of modules is refused — the attempts are what it is for, and the names are kept on the device.
+- the page empty when the list of modules is refused — the attempts are what it is for, and the names are kept on the device;
+- the row of a task stopped taken away — the adult saw it the day before, and would look for it; its result left beside the mark — a wrong key makes it false, "solved" and the mistakes alike.
 
 — *Consequence:* `src/adults/progress.ts`, `WorkPage.tsx`, `ProfilePage.tsx`, `AdultSection.tsx` and their tests; `.nt-work-*` and `.nt-trap-*` in `src/theme/theme.css`; the keys `adults.learning*` and `progress.*`; `src/a11y/screens.browser.test.tsx`; `mockup/screens.browser.test.tsx`; [architecture.md](architecture.md).
 
