@@ -41,6 +41,7 @@ What moves together:
 - `playwright` in `package.json`, the tag and digest of `mcr.microsoft.com/playwright` in `.devcontainer/Dockerfile`, and `PLAYWRIGHT_HEADLESS_SHELL_REVISION`, `PLAYWRIGHT_WEBKIT_REVISION` and `PLAYWRIGHT_FIREFOX_REVISION` beside it, the revisions that version's `browsers.json` names. Until the container is rebuilt with a new revision, the browser tests run locally with that revision downloaded into a temporary folder named by `PLAYWRIGHT_BROWSERS_PATH`;
 - a new package or version in the lock file, and `NOTICE`, which `scripts/notice.ts` holds to it and `just pin-notice` writes for the packages of `@altnovatrail`; a package the build ships needs a license compatible with Apache-2.0;
 - `@altnovatrail/contracts` and `@altnovatrail/spec`, at the tag of the `spec` submodule, with `@bufbuild/protobuf` at the version the contracts name (`scripts/pins.ts`);
+- how a lesson's step is laid — `src/lesson/interactive/`, `src/paper/aside.ts`, the version of `@altnovatrail/canvas` — and `walk/sweep/known.txt`: `just sweep <a worktree of modules>`, by hand, finds nothing new, and what is gone leaves the list by its `--write-known`;
 - the words the screens show, in both `src/i18n/ru.ts` and `src/i18n/en.ts`.
 
 A change to what the code does changes the section of `docs/architecture.md` that describes it, and what it decides goes to the decision log.

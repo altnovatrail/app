@@ -65,7 +65,11 @@ const LESSONS = [
 ];
 const DIGEST = `sha256:${"2".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.11" });
+const view = (value: unknown, textLanguage = "") => ({
+  json: encode(value),
+  moduleFormatVersion: "0.11",
+  textLanguage,
+});
 
 const MANIFEST: open.Manifest = {
   module_format_version: "0.11",
@@ -125,6 +129,10 @@ export interface WalkSetup {
   readonly widgets?: string;
   /** The lesson in place of the one on signs, under its id. */
   readonly lesson?: open.Lesson;
+  /** The module's class catalog in place of the lesson on signs' own. */
+  readonly classes?: open.Classes;
+  /** The language api names the module's texts in: their explanation language unless given. */
+  readonly textLanguage?: string;
 }
 
 /** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers, unless a test names one. */
@@ -176,7 +184,7 @@ export function walkFixture(setup: WalkSetup = {}) {
   let reread = false;
   const runOf = () => ({
     lessonRunId: "r1",
-    lesson: view(setup.lesson ?? SIGNS),
+    lesson: view(setup.lesson ?? SIGNS, setup.textLanguage),
     packageDigest: DIGEST,
     endedSegments: [...ended],
     ...(setup.open === undefined
@@ -321,8 +329,9 @@ export function walkFixture(setup: WalkSetup = {}) {
       return value;
     };
     router.service(PackageService, {
-      getManifest: () => ({ manifest: view(MANIFEST) }),
-      getClasses: () => catalog({ classes: view(SIGNS_CLASSES) }),
+      getManifest: () => ({ manifest: view(MANIFEST, setup.textLanguage) }),
+      getClasses: () =>
+        catalog({ classes: view(setup.classes ?? SIGNS_CLASSES, setup.textLanguage) }),
       getTechniques: () => catalog({ techniques: view(SIGNS_TECHNIQUES) }),
       getMemo: () => catalog({ memo: view(SIGNS_MEMO) }),
     });
