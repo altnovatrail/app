@@ -17,7 +17,7 @@ function about(more: Partial<ModuleAbout>): ModuleAbout {
 
 describe("whom a module is for", () => {
   it("names one grade, a run of grades and grades apart, each once, from the lowest", () => {
-    const en = (grades: number[]) => gradesOf(about({ grades }), WORDS.en, "en");
+    const en = (grades: number[]) => gradesOf(about({ grades }), WORDS.en);
     expect(en([])).toBeUndefined();
     expect(en([3, 3])).toBe("Grade 3");
     expect(en([3, 1, 2])).toBe("Grades 1–3");
@@ -29,6 +29,13 @@ describe("whom a module is for", () => {
     expect(of(["under_13", "teen_13_15", "teen_16_17", "adult"])).toBe("Any age");
     expect(of(["adult", "teen_13_15"])).toBe("13–17, Grown-ups");
     expect(audienceOf(about({ grades: [2] }), WORDS.en, "en")).toBe("Grade 2");
+  });
+
+  it("parts its grades and age groups by commas in Russian too, a capital on the first alone", () => {
+    const of = (more: Partial<ModuleAbout>) => audienceOf(about(more), WORDS.ru, "ru");
+    expect(of({ grades: [5, 1, 3] })).toBe("Классы 1, 3, 5");
+    expect(of({ ageCategories: ["adult", "teen_13_15"] })).toBe("13–17 лет, взрослые");
+    expect(of({ ageCategories: ["adult"] })).toBe("Взрослые");
   });
 
   it("names the subjects it knows, and a code it does not by itself", () => {

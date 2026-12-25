@@ -1,33 +1,40 @@
 // A profile's page in Settings, the section for adults: what an adult sets of the profile — its
 // avatar, its pseudonym, the language of its screens and of a module's texts on them, its hint mode,
-// whether it answers by a tap, and its voicing — in one form of grouped lists, saved by
-// Save in the page's bar with `UpdateProfile` and only the fields that changed. A choice — a
-// tick, a switch, a segment, a value in its pop-over, the avatar in its own — changes nothing
-// until Save (WCAG 3.2.2), which waits for a change and says Saved once it has gone. What
-// another tab changed meanwhile shows in the fields not edited here; what is edited here stays
-// until it is saved — an edit made while the request was on its way among them. A failure that
-// is the session's own goes to it as well
-// (`onFailed`). Below the form, the share of today's tutor time the profile and the account have used (the contract's
-// quota); at a child's page, under its pseudonym, the group Learning with the row of its tasks and
-// mistakes, a page of its own, then the row of its age and country, which opens the
-// steps of the age given again — with a year past since it was given, its note says so —, its
-// deactivation behind the PIN, and its deletion last. While the form holds changes not saved, a press that would leave the page asks first:
-// Save sends them and goes on once they have gone, else stays with why; Don't Save drops them and
-// goes on; Cancel stays.
+// whether it answers by a tap, and its voicing — in grouped lists. Each change is saved by itself,
+// as a device's settings save theirs: a choice — a tick, a switch, a segment, the avatar in its
+// pop-over — at once, the pseudonym when its field is left or by Enter. The page shows the change
+// at once and sends `UpdateProfile` with only the fields that changed, by the queue of
+// `../account/settingsQueue.ts`. A change that does not go through goes back, and its group says
+// why; a failure that is the session's own goes to it as well (`onFailed`). What another tab changed
+// meanwhile shows in the fields with no change of their own under way. Below, the share of today's tutor time the
+// profile and the account have used (the contract's quota); at a child's page, under its
+// pseudonym, the group Learning with the row of its tasks and mistakes, a page of its own, then
+// the row of its age and country, which opens the steps of the age given again — with a year past
+// since it was given, its note says so —, its deactivation behind the PIN, and its deletion last.
 import {
   HintMode,
   type Profile,
   VoicingSpeed,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
-import { type FormEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { AvatarChoice } from "../account/AvatarChoice.tsx";
 import { ageShut, waitsForOwn } from "../account/children.ts";
 import { countryNames } from "../account/countries.ts";
 import { awaitsParent } from "../account/renewal.ts";
 import { pseudonymOf } from "../account/session.ts";
-import { changes, formOf, type ProfileForm } from "../account/settings.ts";
+import { formOf, type ProfileForm } from "../account/settings.ts";
+import { type Edits, settingsQueue } from "../account/settingsQueue.ts";
 import { useApi } from "../api/ApiContext.tsx";
-import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
+import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { described } from "../app/described.ts";
 import { navigate } from "../app/router.ts";
@@ -35,23 +42,12 @@ import { ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { LANGUAGES, NAMES } from "../i18n/language.ts";
 import { DeleteProfile } from "./DeleteProfile.tsx";
-import { useHold, useLeave } from "./leave.tsx";
+import { holdTab } from "./holdTab.ts";
 import { DeactivateProfile } from "./ProfileOff.tsx";
 import { WORK_PAGE } from "./progress.ts";
 import { QuotaSection } from "./QuotaSection.tsx";
 import { Group, LinkRow, SegmentsRow, SwitchRow, TickRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
-import { UnsavedDialog } from "./UnsavedDialog.tsx";
-
-/** What the adult changed on the page and has not saved: the pseudonym as typed. */
-type Edits = Partial<Omit<ProfileForm, "pseudonym">> & { readonly pseudonym?: string };
-
-/** The edits of `now` that are not the ones sent: those the adult made while the request was away. */
-function unsent(now: Edits, sent: Edits): Edits {
-  return Object.fromEntries(
-    Object.entries(now).filter(([key, value]) => sent[key as keyof Edits] !== value),
-  ) as Edits;
-}
 
 export function ProfilePage({
   profile,
@@ -77,90 +73,61 @@ export function ProfilePage({
   // The section's language, the device's: a profile with no language of its own has its screens so.
   const { language, words } = useLanguage();
   const id = useId();
-  const leave = useLeave();
   const countries = useMemo(() => countryNames(language), [language]);
-  const pseudonymField = useRef<HTMLInputElement>(null);
-  const [edits, setEdits] = useState<Edits>({});
+  /** The pseudonym as typed, until its field is left: none, and the field shows the profile's. */
+  const [typed, setTyped] = useState<string | undefined>(undefined);
   const [pseudonymError, setPseudonymError] = useState(false);
-  const [status, setStatus] = useState<"saved" | "unchanged" | undefined>(undefined);
-  const [failure, setFailure] = useState<Failure | undefined>(undefined);
-  const [pending, setPending] = useState(false);
-  /** Where a press would have gone, while the page asks whether to save first. */
-  const [leaving, setLeaving] = useState<(() => void) | undefined>(undefined);
-  const saved = formOf(profile);
-  const pseudonym = edits.pseudonym ?? profile.pseudonym;
-  const form: Omit<ProfileForm, "pseudonym"> = {
-    avatar: edits.avatar ?? saved.avatar,
-    voicing: edits.voicing ?? saved.voicing,
-    speed: edits.speed ?? saved.speed,
-    hintMode: edits.hintMode ?? saved.hintMode,
-    answerByTap: edits.answerByTap ?? saved.answerByTap,
-    language: edits.language ?? saved.language,
-  };
+  const queue = useMemo(() => settingsQueue(api, profile.profileId), [api, profile.profileId]);
+  const { edits, failures, saved } = useSyncExternalStore(queue.subscribe, queue.snapshot);
+  useLayoutEffect(
+    () => queue.hear({ onSaved, onFailed, onAway: holdTab }),
+    [queue, onSaved, onFailed],
+  );
+  const form: ProfileForm = { ...formOf(profile), ...edits };
+  const edit = (change: Edits) => queue.edit(profile, change);
 
-  function edit(change: Edits) {
-    setEdits((before) => ({ ...before, ...change }));
-    setStatus(undefined);
+  /** The pseudonym typed is done: sent, or, out of its bounds, left in the field with why. */
+  function finishPseudonym() {
+    if (typed === undefined) return;
+    const pseudonym = pseudonymOf(typed);
+    setPseudonymError(pseudonym === undefined);
+    if (pseudonym === undefined) return;
+    setTyped(undefined);
+    edit({ pseudonym });
+  }
+  // A page the browser's Back takes away gives its field no blur.
+  const finish = useRef(finishPseudonym);
+  finish.current = finishPseudonym;
+  useEffect(
+    () => () => {
+      finish.current();
+      queue.seen();
+    },
+    [queue],
+  );
+
+  const typing = typed !== undefined;
+  useEffect(() => {
+    if (!typing) return;
+    holdTab(true);
+    return () => holdTab(false);
+  }, [typing]);
+
+  /** Why a change of these fields went back, under their group. */
+  function said(...fields: readonly (keyof ProfileForm)[]): ReactNode {
+    const failure = fields.map((field) => failures[field]).find((each) => each !== undefined);
+    if (failure === undefined) return null;
+    return (
+      <p role="alert" className="nt-error nt-set-alert">
+        {failureText(failure, words)}
+      </p>
+    );
   }
 
-  /** Sends what changed: true once it has gone, or when nothing had changed. */
-  async function send(): Promise<boolean> {
-    const name = pseudonymOf(pseudonym);
-    if (pending) return false;
-    setPseudonymError(name === undefined);
-    setFailure(undefined);
-    setStatus(undefined);
-    if (name === undefined) {
-      pseudonymField.current?.focus();
-      return false;
-    }
-    const settings = changes(profile, { ...form, pseudonym: name });
-    if (settings === undefined) {
-      setStatus("unchanged");
-      return true;
-    }
-    const sent = edits;
-    setPending(true);
-    try {
-      const answer = await api.account.updateProfile({ profileId: profile.profileId, settings });
-      if (answer.profile === undefined) throw new ApiError({ kind: "invalid" });
-      // What was sent is the profile's now; an edit made since stays an edit.
-      setEdits((now) => unsent(now, sent));
-      onSaved(answer.profile);
-      setStatus("saved");
-      return true;
-    } catch (reason) {
-      const failed = parseFailure(reason);
-      setFailure(failed);
-      onFailed(failed);
-      return false;
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    await send();
-  }
-
-  // Save waits for a change, and says Saved once one has gone and none is new.
-  const name = pseudonymOf(pseudonym);
-  const dirty = name === undefined || changes(profile, { ...form, pseudonym: name }) !== undefined;
-  const off = pending || !dirty;
   const title = words.text("adults.profile", { pseudonym: profile.pseudonym });
-  useHold(dirty, (go) => setLeaving(() => go));
 
   return (
-    <SectionScreen
-      title={title}
-      action={
-        // Not disabled: a disabled button would drop the focus once the form has gone.
-        <button type="submit" form={`${id}-form`} className="nt-set-save" aria-disabled={off}>
-          {status === "saved" && !dirty ? words.text("adults.saved") : words.text("adults.save")}
-        </button>
-      }
-    >
+    <SectionScreen title={title}>
       <div className="nt-set-hero">
         <AvatarChoice code={form.avatar} onChoose={(avatar) => edit({ avatar })}>
           <p className="nt-set-hero-name">{profile.pseudonym}</p>
@@ -175,14 +142,21 @@ export function ProfilePage({
           </p>
         </AvatarChoice>
       </div>
-      <form id={`${id}-form`} noValidate onSubmit={(event) => void submit(event)}>
+      {said("avatar")}
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          finishPseudonym();
+        }}
+      >
         <Group
           label={words.text("profile.pseudonym")}
           note={
             <>
               <p id={`${id}-pseudonym-hint`}>{words.text("profile.pseudonym-hint")}</p>
               {pseudonymError ? (
-                <p id={`${id}-pseudonym-error`} className="nt-error">
+                <p id={`${id}-pseudonym-error`} role="alert" className="nt-error">
                   {words.text("profile.pseudonym-length")}
                 </p>
               ) : null}
@@ -194,26 +168,30 @@ export function ProfilePage({
               {words.text("profile.pseudonym")}
             </label>
             <input
-              ref={pseudonymField}
               id={`${id}-pseudonym`}
               type="text"
               autoComplete="off"
-              value={pseudonym}
+              value={typed ?? form.pseudonym}
               aria-invalid={pseudonymError}
               aria-describedby={described(
                 `${id}-pseudonym-hint`,
                 pseudonymError && `${id}-pseudonym-error`,
               )}
-              onChange={(event) => edit({ pseudonym: event.target.value })}
+              onChange={(event) => setTyped(event.target.value)}
+              onBlur={(event) => {
+                // A window left for another blurs the field too, which still has the focus in it.
+                if (document.activeElement !== event.currentTarget) finishPseudonym();
+              }}
             />
           </div>
         </Group>
+        {said("pseudonym")}
         {onRenew === undefined || !awaitsParent(profile) ? null : (
           <Group note={<p>{words.text("adults.renew-note")}</p>}>
             <LinkRow
               label={words.text("adults.renew")}
               value={words.text("adults.renew-open")}
-              onPress={() => leave(() => onRenew(profile))}
+              onPress={() => onRenew(profile)}
             />
           </Group>
         )}
@@ -222,10 +200,7 @@ export function ProfilePage({
             title={words.text("adults.learning")}
             note={<p>{words.text("adults.learning-note", { pseudonym: profile.pseudonym })}</p>}
           >
-            <LinkRow
-              label={words.text("progress.title")}
-              onPress={() => leave(() => navigate(WORK_PAGE))}
-            />
+            <LinkRow label={words.text("progress.title")} onPress={() => navigate(WORK_PAGE)} />
           </Group>
         )}
         {profile.owner || onRestate === undefined ? null : (
@@ -247,7 +222,7 @@ export function ProfilePage({
               value={
                 countries.find(({ code }) => code === profile.country)?.name ?? profile.country
               }
-              onPress={() => leave(() => onRestate(profile))}
+              onPress={() => onRestate(profile)}
             />
           </Group>
         )}
@@ -279,6 +254,7 @@ export function ProfilePage({
             ))}
           </fieldset>
         </Group>
+        {said("language")}
         <Group title={words.text("hints.title")}>
           <fieldset className="nt-set-choices">
             <legend className="nt-hidden-label">{words.text("hints.title")}</legend>
@@ -298,6 +274,7 @@ export function ProfilePage({
             />
           </fieldset>
         </Group>
+        {said("hintMode")}
         <Group
           title={words.text("answers.title")}
           note={
@@ -315,6 +292,7 @@ export function ProfilePage({
             onChange={(answerByTap) => edit({ answerByTap })}
           />
         </Group>
+        {said("answerByTap")}
         <Group
           title={words.text("adults.voicing")}
           note={
@@ -340,14 +318,10 @@ export function ProfilePage({
             onChange={(speed) => edit({ speed })}
           />
         </Group>
+        {said("voicing", "speed")}
         <p role="status" className="nt-hidden-label">
-          {status === undefined ? null : words.text(`adults.${status}`)}
+          {saved ? words.text("adults.saved") : null}
         </p>
-        {failure === undefined ? null : (
-          <p role="alert" className="nt-error nt-set-alert">
-            {failureText(failure, words)}
-          </p>
-        )}
       </form>
       <QuotaSection profile={profile} />
       <ExportRow of={{ what: "profile", profile }} onFailed={onFailed} />
@@ -356,27 +330,6 @@ export function ProfilePage({
       )}
       {profile.owner || onDeleted === undefined ? null : (
         <DeleteProfile profile={profile} onDeleted={onDeleted} onFailed={onFailed} />
-      )}
-      {leaving === undefined ? null : (
-        <UnsavedDialog
-          line={
-            profile.owner
-              ? words.text("adults.unsaved-own")
-              : words.text("adults.unsaved-line", { pseudonym: profile.pseudonym })
-          }
-          onSave={() => {
-            setLeaving(undefined);
-            void send().then((sent) => {
-              if (sent) leaving();
-            });
-          }}
-          onDrop={() => {
-            setLeaving(undefined);
-            setEdits({});
-            leaving();
-          }}
-          onCancel={() => setLeaving(undefined)}
-        />
       )}
     </SectionScreen>
   );

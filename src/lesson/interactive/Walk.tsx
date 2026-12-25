@@ -10,7 +10,8 @@
 // question once, and shows on the widget what its hint names. The strokes stay from step to step
 // within a stage, and each stage has its own; but those on the statement's words go as a step
 // moves on, the words it expects marked staying under the marker. A task of the stage of practice
-// is a task of a module on its own sheet (SelfTask.tsx). The run's last step is "lesson done",
+// is a task of a module on its own sheet (SelfTask.tsx); one whose task is stopped is gone past as
+// the learner comes to it. The run's last step is "lesson done",
 // `CompleteLesson`, sent by the main button of Box's last step; a task not ended takes the learner
 // to it.
 import {
@@ -24,6 +25,7 @@ import type {
   PaperTask,
   Widget,
   WidgetFailEvent,
+  WidgetResume,
   WidgetStateEvent,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -34,7 +36,7 @@ import { type Failure, parseFailure } from "../../api/failure.ts";
 import { failureText } from "../../api/words.ts";
 import { IconButton } from "../../app/IconButton.tsx";
 import { LearnerMenu } from "../../app/LearnerMenu.tsx";
-import { isNarrow } from "../../app/narrow.ts";
+import { isNarrow, useNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
 import { useWidgets } from "../../boot/Boot.tsx";
@@ -50,7 +52,7 @@ import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
-import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
+import { endChoiceOf, moduleOf, type Over, overOf, overSaid, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { type StepPicture, stepPicture } from "./picture.ts";
 import {
@@ -77,8 +79,10 @@ import {
   openingStop,
   optionsInRow,
   type PickWord,
+  pastStopped,
   picksAtTap,
   pickWords,
+  resumeOf,
   type Seen,
   type StepVerdict,
   type Stop,
@@ -93,6 +97,7 @@ import {
   UNSURE,
   widgetWaits,
   wordStep,
+  wordsGiveWay,
   wordsKept,
   workLaid,
 } from "./walk.ts";
@@ -219,6 +224,10 @@ const PICK_WORD_KEYS = {
   still: "walk.gears.still",
 } as const satisfies Record<PickWord, string>;
 
+/** Whether the lesson waits for a task segment no more: it ended, or its task is stopped. */
+const isOver = (over: Over, segment: number): boolean =>
+  over.ended.includes(segment) || over.stopped.includes(segment);
+
 type Phase = "walk" | "end";
 
 /** What a learner touches the screen by: from then on the sheet's scroll is theirs. */
@@ -228,23 +237,26 @@ const TOUCHES = ["pointerdown", "keydown", "wheel"] as const;
  * tell their sizes one after the other, and each would move the sheet.
  */
 const STANDS = 100;
+/** The longest a new sheet's paper is kept out of sight for its widget's size, ms: its skeleton then shows. */
+const UNSEEN = 400;
 
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
   const holder = useKeyHolder();
   const { views, files, checks } = usePackages();
   const { words, language: screenLanguage } = useLanguage();
+  const narrow = useNarrow();
   const { lesson, digest, manifest, id, profile, runId } = opened;
   const language = opened.textLanguage;
   const lang = language === undefined ? {} : { lang: language };
   const stops = useMemo(() => stopsOf(lesson), [lesson]);
   const stages = useMemo(() => stagesOf(stops), [stops]);
-  const [ended, setEnded] = useState<ReadonlySet<number>>(() => new Set(opened.ended));
+  const [over, setOver] = useState<Over>(opened.over);
   const [at, setAt] = useState(() =>
     openingStop(
       stops,
       opened.kept?.walk?.stop,
-      opened.ended,
+      opened.over,
       opened.openAttempt?.segment,
       (at) => stepOf(lesson, stops[at])?.marks,
     ),
@@ -277,6 +289,16 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
   const seen = useRef<Partial<Record<number, Seen>>>({});
+  /** What the widget goes on from at each step the learner made moves on, as they left it. */
+  const left = useRef<Partial<Record<number, WidgetResume>>>({});
+  /**
+   * The step come to again whose widget goes on from what the learner left, or begins anew where
+   * its own stage was opened over their moves, `laid` once it has the sheet of its own that takes it:
+   * a widget reads such a state only as it loads, and one that runs keeps its moves on the same view.
+   */
+  const [resumed, setResumed] = useState<
+    { readonly at: number; readonly resume?: WidgetResume; readonly laid: boolean } | undefined
+  >(undefined);
   /**
    * The state the widget that stands reported last, by its version, with the element it came from;
    * none since another widget came. The element keeps a widget given anew in a new object running,
@@ -460,6 +482,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       setFailure(undefined);
       setPhase("walk");
       setAt(to);
+      const resume = left.current[to];
+      setResumed(resume === undefined ? undefined : { at: to, resume, laid: false });
       if (to > reached) {
         setReached(to);
         persist(to);
@@ -480,21 +504,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     [id, profile, onEnded, runId, checks],
   );
 
-  /** The task segments that ended, as api says, and the first of them still open, if any. */
+  /** The task segments that are over, as api says, and the first task still to do, if any. */
   const learn = useCallback(
-    (places: readonly number[]) => {
-      const now = new Set(places);
-      setEnded(now);
-      return stops.findIndex((each) => each.kind === "task" && !now.has(each.segment));
+    (now: Over) => {
+      setOver(now);
+      return stops.findIndex((each) => each.kind === "task" && !isOver(now, each.segment));
     },
     [stops],
   );
 
   /**
-   * The task segments that ended, as api says now; "over" when the run has ended, which the end
+   * The task segments that are over, as api says now; "gone" when the run has ended, which the end
    * shows; none when the run could not be read.
    */
-  const endedNow = useCallback(async (): Promise<readonly number[] | "over" | undefined> => {
+  const overNow = useCallback(async (): Promise<Over | "gone" | undefined> => {
     try {
       const run = (
         await api.learning.getLessonRun({
@@ -504,12 +527,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ...holder.routeFields(profileId),
         })
       ).run;
-      return run?.endedSegments;
+      return run === undefined ? undefined : overOf(run);
     } catch (reason) {
       const runEnd = runEndOf(parseFailure(reason));
       if (runEnd === undefined) return undefined;
       void finish(runEnd, endChoiceOf(parseFailure(reason)));
-      return "over";
+      return "gone";
     }
   }, [api, holder, profileId, runId, screenLanguage, finish]);
 
@@ -523,18 +546,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         async (reason: unknown) => {
           const found = parseFailure(reason);
           const runEnd = runEndOf(found);
-          const said = endedOf(found);
+          const said = overSaid(found);
           if (runEnd !== undefined) void finish(runEnd, endChoiceOf(found));
           else if (said === undefined) setFailure(found);
           else {
-            // A refusal that names no segment: the run, read again, says which ended.
-            const places = said === "unsaid" ? await endedNow() : said;
-            if (places === "over") return;
-            if (places === undefined) {
+            // A refusal that names no segment: the run, read again, says which are over.
+            const now = said === "unsaid" ? await overNow() : said;
+            if (now === "gone") return;
+            if (now === undefined) {
               setFailure(found);
               return;
             }
-            const open = learn(places);
+            const open = learn(now);
             if (open >= 0) {
               go(open);
               setNote(words.text("lesson.task-left"));
@@ -543,51 +566,70 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         },
       )
       .finally(() => setPending(false));
-  }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
+  }, [api, holder, profileId, runId, finish, learn, go, words, overNow]);
 
   /** The acts of the learner's the lesson has answered, by a verdict or by a scene played. */
   const [answers, setAnswers] = useState(0);
   const answer = useCallback(() => setAnswers((n) => n + 1), []);
 
-  const next = useCallback(() => {
-    // The step moves on: the words it expects marked stay under the marker, every stroke on the
-    // statement leaves it, so that the next step's question reads clean, and the cards it tapped
-    // out stay out, taking no tap on the next; the history keeps all of it.
-    const element = sheet.current;
-    if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
-      try {
-        element.keepStep(wordsKept(step));
-      } catch {
-        // The element holds no step of a lesson now: the strokes stay, and the way goes on.
-      }
-    }
-    if (at < stops.length - 1) go(at + 1);
-    else complete();
-  }, [phase, at, stops.length, go, complete, step, paper]);
+  /** On to a stop, past the tasks that are stopped; past the last one, "lesson done". */
+  const onTo = useCallback(
+    (to: number, stopped: readonly number[]) => {
+      const past = pastStopped(stops, to, stopped);
+      if (past < stops.length) go(past);
+      else complete();
+    },
+    [stops, go, complete],
+  );
 
-  /** A task of the stage of practice done: what ended, as api says, and on. */
+  /** On from the stop shown, `stopped` as api said last. */
+  const next = useCallback(
+    (stopped: readonly number[]) => {
+      // The step moves on: the words it expects marked stay under the marker, every stroke on the
+      // statement leaves it, so that the next step's question reads clean, and the cards it tapped
+      // out stay out, taking no tap on the next; the history keeps all of it.
+      const element = sheet.current;
+      if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
+        try {
+          element.keepStep(wordsKept(step));
+        } catch {
+          // The element holds no step of a lesson now: the strokes stay, and the way goes on.
+        }
+      }
+      onTo(at + 1, stopped);
+    },
+    [phase, at, onTo, step, paper],
+  );
+
+  /** A task of the stage of practice done, or taken away: what is over, as api says, and on. */
   const taskDone = useCallback(async () => {
-    const places = await endedNow();
-    if (places === "over") return;
-    if (places !== undefined) learn(places);
-    next();
-  }, [endedNow, learn, next]);
+    const now = await overNow();
+    if (now === "gone") return;
+    if (now !== undefined) learn(now);
+    next((now ?? over).stopped);
+  }, [overNow, learn, next, over]);
 
   /**
-   * A task of the stage of practice is not to be begun, as api says with the task segments that
-   * ended: one that ended elsewhere, as on another device, says it is over, with the way on; else the
-   * lesson goes to the first task not ended. It stays where the run could not be read, or stands here.
+   * A task of the stage of practice is not to be begun, as api says with the task segments that are
+   * over: one that ended elsewhere, as on another device, says it is over, with the way on; one whose
+   * task is stopped the lesson goes past; else it goes to the first task still to do, one before a
+   * stopped task too. It stays where the run could not be read, or stands here; and on a task begun
+   * `again` that is stopped, whose screen, before the learner with their work, says so itself.
    */
   const taskUnavailable = useCallback(
-    async (said: readonly number[] | "unsaid") => {
-      const places = said === "unsaid" ? await endedNow() : said;
-      if (places === "over" || places === undefined) return;
-      const open = learn(places);
+    async (said: Over | "unsaid", again: boolean): Promise<"stopped" | undefined> => {
+      const now = said === "unsaid" ? await overNow() : said;
+      if (now === "gone" || now === undefined) return undefined;
       const here = stops[at]?.segment;
-      if (here === undefined || places.includes(here)) return;
-      if (open >= 0 && open !== at) go(open);
+      if (again && here !== undefined && now.stopped.includes(here)) return "stopped";
+      const open = learn(now);
+      if (here === undefined || now.ended.includes(here)) return undefined;
+      const before = open >= 0 && open < at;
+      if (now.stopped.includes(here) && !before) onTo(at + 1, now.stopped);
+      else if (open >= 0 && open !== at) go(open);
+      return undefined;
     },
-    [endedNow, learn, stops, at, go],
+    [overNow, learn, stops, at, go, onTo],
   );
 
   const check = useCallback(() => {
@@ -737,6 +779,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       lastTold.current = { from, version, state: told };
       const sight = seenAfter(seen.current[place], made, told, before);
       seen.current[place] = sight;
+      if (stopNow?.kind === "step") {
+        const view = sheet.current?.widgetView ?? { step: stopNow.step };
+        left.current[place] = resumeOf(sight, version, view);
+      }
       if (now === undefined || made.by !== "learner") return;
       // A tap on the widget's own frame is no event of this window.
       if (laying.current !== undefined) laying.current.touched = true;
@@ -865,8 +911,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const on = `${stageKey} ${stop?.segment}`;
   // The paper held for another stage or widget would keep its place and its size: the step gets a
   // sheet of its own as its picture is drawn, and its widget is laid on that one alone.
+  // So does a step come to again, whose widget loads anew from what the learner left on it.
+  const returns = resumed?.at === at && !resumed.laid;
   const turns =
-    held.current !== undefined && held.current.element === sheet.current && held.current.on !== on;
+    returns ||
+    (held.current !== undefined &&
+      held.current.element === sheet.current &&
+      held.current.on !== on);
   /** The same of the step whose paper the sheet was given last. */
   const laidOn = useRef(on);
   const giveWhole = useCallback(() => {
@@ -878,6 +929,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, []);
   /** Asks for a round of the plaque and the scroll in the next frame. */
   const round = useRef<(() => void) | undefined>(undefined);
+  /** Takes the card of the sheet out of sight till another widget is laid on it. */
+  const cover = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
   const answerRound = useRef<(() => void) | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each sheet has parts of its own to watch.
@@ -906,6 +959,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const seenPanel = new WeakMap<Element, Resized["contentRect"]>();
     const panel = root?.querySelector(".widget-panel");
     const scrolledTo = () => root?.querySelector(".viewport")?.scrollTop ?? 0;
+    // A new sheet, or one another widget comes to, shows its paper once its card is laid by the size
+    // the widget said, so that it stands in its place at once.
+    const unseen = () => element?.hasAttribute("paper-hidden") === true;
+    const show = () => element?.removeAttribute("paper-hidden");
+    const loads = () => element?.widgetStatus === "loading";
+    let late: ReturnType<typeof setTimeout> | undefined;
+    let told = false;
+    let ready = false;
     const settle = () => {
       if (plaque.current !== null) {
         placePlaque(plaque.current, sheet.current);
@@ -914,7 +975,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           again();
           return;
         }
+        if (ready) show();
         const now = laying.current;
+        if (unseen() && !told && now?.drawn && !loads()) {
+          // The element lays the paper by that size in the next frame.
+          told = true;
+          lag = 1;
+          again();
+          return;
+        }
         // A touch that comes before the opening card is laid does not leave it as it came, unless it
         // has scrolled the sheet.
         const settling =
@@ -963,6 +1032,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           const { element, room } = whole.current;
           clearTools(element, element.zoom === room.to.zoom);
         }
+        if (unseen() && now?.drawn) {
+          if (told && !scrolled) show();
+          else {
+            ready = told;
+            again();
+          }
+        }
       }
       relaid = false;
       opens = false;
@@ -982,7 +1058,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const moved = () => {
       relaid = true;
       if (laying.current?.touched === false) opens = true;
-      stands = performance.now() + STANDS;
+      // Out of sight, with both sizes told, there is nothing more to wait for.
+      stands = performance.now() + (told && unseen() ? 0 : STANDS);
       again();
     };
     const replaced = () => {
@@ -999,7 +1076,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       else if (answered) lag = 1;
       again();
     };
-    round.current = moved;
+    const wait = () => {
+      if (unseen()) late ??= setTimeout(show, UNSEEN);
+    };
+    round.current = () => {
+      wait();
+      moved();
+    };
+    cover.current = () => {
+      element?.toggleAttribute("paper-hidden", true);
+      clearTimeout(late);
+      late = undefined;
+      told = false;
+      ready = false;
+      wait();
+    };
     answerRound.current = () => {
       if (laying.current === undefined || laying.current.onWords) return;
       laying.current.touched = true;
@@ -1027,8 +1118,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
     return () => {
       clearTimeout(timer);
+      clearTimeout(late);
       cancelAnimationFrame(frame);
       round.current = undefined;
+      cover.current = undefined;
       answerRound.current = undefined;
       for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
@@ -1064,12 +1157,29 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid =
     paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
+  // The state to go on from makes it no other widget: one that runs already keeps running.
+  const hosted = useMemo(
+    () =>
+      widget !== undefined && resumed?.at === at && resumed.resume !== undefined
+        ? { ...widget, resume: resumed.resume }
+        : widget,
+    [widget, resumed, at],
+  );
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A
   // widget is told from another by its segment, bundle and seed, not by the object that gives it.
   const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the widget that stands changes with it.
   useEffect(() => {
-    lastTold.current = undefined;
+    // One that goes on from a state tells it no more: it is the state the next step may begin on.
+    const resume = standing === undefined ? undefined : hosted?.resume;
+    lastTold.current =
+      resume === undefined
+        ? undefined
+        : { from: sheet.current, version: resume.version, state: resume.state };
+  }, [standing]);
+  // Before the browser paints the new widget's panel under the paper of the step before.
+  useLayoutEffect(() => {
+    if (standing !== undefined) cover.current?.();
   }, [standing]);
   // The next step of the same widget keeps the room till its own card is laid, so that the sheet
   // moves once; but a sheet the learner has zoomed since is theirs, and the step's room begins there.
@@ -1094,9 +1204,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
-  // The step's picture, as tall as its stage's tallest; the paper shown stays till it is drawn, and
-  // where it could not be. It is asked for before the screen is painted and comes in the same task,
-  // so that the step's words, its paper and a sheet of its own are one change to the eye.
+  // The step's picture, as tall as its stage's tallest, whatever words the step has of its own: the
+  // strokes and the marks on the widget's parts stand on the paper from step to step, and do not move
+  // with the panel under it. The paper shown stays till the picture is drawn, and where it could not
+  // be. It is asked for before the screen is painted and comes in the same task, so that the step's
+  // words, its paper and a sheet of its own are one change to the eye.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
     if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
@@ -1112,7 +1224,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const lay = (picture?: StepPicture) => {
       if (!current) return;
       const old = sheet.current;
-      const another = old !== null && held.current?.element === old && held.current.on !== on;
+      const another =
+        old !== null && (returns || (held.current?.element === old && held.current.on !== on));
       if (another) {
         held.current = undefined;
         // The zoom is the page's: the new sheet is laid by the learner's.
@@ -1125,7 +1238,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           setPaper({ stop: at, paper: { statement, source: "lesson", words: places } });
         }
         if (another) setNth((was) => was + 1);
+        if (returns) setResumed({ ...resumed, laid: true });
       });
+      // Its picture failed: nothing is waited for.
+      if (picture === undefined) sheet.current?.removeAttribute("paper-hidden");
       if (!another || sheet.current === null) return;
       // The learner's, which no property of app's holds: the new sheet goes on with them.
       sheet.current.tool = old.tool;
@@ -1138,7 +1254,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return () => {
       current = false;
     };
-  }, [phase, at, stop, step, stage, stops, lesson, words, kindAwaited]);
+  }, [phase, at, afresh, stop, step, stage, stops, lesson, words, kindAwaited]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
@@ -1146,7 +1262,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     if (!onSheet || !drawn) return;
     if (laying.current !== undefined) laying.current.drawn = true;
     round.current?.();
-  }, [onSheet, drawn, at, opening]);
+  }, [onSheet, drawn, at, opening, nth]);
   // An act answered, once what it says is laid.
   useEffect(() => {
     if (answers > 0) answerRound.current?.();
@@ -1180,9 +1296,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               const opened = stages[i];
               if (opened === undefined) return;
               // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
+              const moved = opened.first === at && left.current[at] !== undefined;
               delete histories.current[opened.key];
               for (let place = opened.first; place <= opened.last; place++) {
                 delete seen.current[place];
+                delete left.current[place];
               }
               setSteps((was) => {
                 const next = { ...was };
@@ -1190,7 +1308,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                 return next;
               });
               setAfresh((n) => n + 1);
-              go(opened.first);
+              const to = pastStopped(stops, opened.first, over.stopped);
+              go(Math.min(to, stops.length - 1));
+              if (moved) setResumed({ at, laid: false });
             },
           })}
       onClosed={setNote}
@@ -1222,8 +1342,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   }
 
-  // A task of the stage of practice not ended is a task of a module, on its own sheet.
-  if (phase === "walk" && stop?.kind === "task" && !ended.has(stop.segment)) {
+  // A task of the stage of practice still to do is a task of a module, on its own sheet.
+  if (phase === "walk" && stop?.kind === "task" && !isOver(over, stop.segment)) {
     const held = opened.openAttempt;
     return (
       <SelfTask
@@ -1298,15 +1418,34 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   }
 
-  // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words.
+  // The lines of the panel: the step's, its leading question once Hint gave it, a fork's words. On a
+  // phone what the tutor answers stands in the place of the step's words where it may: with both the
+  // plaque leaves the card too little room.
+  const question = state.hinted && !state.right ? step?.leading_question : undefined;
+  const replaced =
+    narrow &&
+    wordsGiveWay(step, stage?.key, {
+      question: question !== undefined,
+      answered: state.verdict !== undefined || state.said !== undefined,
+      right: state.right,
+    });
   const lines: { readonly text: string; readonly lesson: boolean }[] =
     stop?.kind === "task"
-      ? [{ text: words.text("lesson.task-over"), lesson: false }]
+      ? [
+          {
+            // A stopped task is shown only as the lesson's last stop, with "lesson done" by Next.
+            text: words.text(
+              over.stopped.includes(stop.segment) ? "task.stopped" : "lesson.task-over",
+            ),
+            lesson: false,
+          },
+        ]
       : [
-          ...(step?.lines ?? []).map((text) => ({ text, lesson: true })),
-          ...(state.hinted && !state.right && step?.leading_question !== undefined
-            ? [{ text: step.leading_question, lesson: true }]
-            : []),
+          ...(replaced ? [] : (step?.lines ?? [])).map((text) => ({
+            text,
+            lesson: true,
+          })),
+          ...(question === undefined ? [] : [{ text: question, lesson: true }]),
           ...(state.said === undefined ? [] : [{ text: state.said, lesson: true }]),
         ];
   const verdict: Verdict | undefined =
@@ -1376,6 +1515,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               key={nth}
               ref={sheet}
               lang={screenLanguage}
+              // As the sheet comes: the rounds take it off by hand, and no render puts it back.
+              paper-hidden=""
               {...(letters === undefined ? {} : { style: letters })}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
@@ -1387,7 +1528,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.
               widgetActive={laid && step !== undefined && widgetWaits(step)}
-              widget={laid ? widget : undefined}
+              widget={laid ? hosted : undefined}
               widgetView={
                 laid
                   ? {
@@ -1545,7 +1686,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               onClick={() => {
                 if (primaryOff) return;
                 if (checking) check();
-                else next();
+                else next(over.stopped);
               }}
             >
               {words.text(primary)}

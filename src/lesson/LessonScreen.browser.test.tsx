@@ -51,7 +51,11 @@ function lesson(language: "en" | "ru" = "en") {
         title="Number patterns"
         language="en"
         module="Number puzzles"
-        course={{ kinds: ["explanation", "example", "task", "task"], ended: new Set() }}
+        course={{
+          kinds: ["explanation", "example", "task", "task"],
+          ended: new Set(),
+          stopped: new Set(),
+        }}
         place={2}
         shown={2}
         unsaved={false}

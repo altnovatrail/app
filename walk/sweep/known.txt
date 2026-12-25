@@ -1,0 +1,34 @@
+# What `just sweep` finds in the lessons of the modules and is known to be left: a run fails on what is
+# not here, or is worse. A line is the lesson, the language, the window, the step and the moment, then
+# what is hidden, px, of the statement down to its first line or of the picture; or, at Next, how many
+# times the card moves, where it is more than three. `just sweep --write-known <modules>` writes the
+# lines anew for the lessons it plays, and these words stay.
+olympiad-tasks-1/clocks ru 390x844 key-3 hint statement 25
+olympiad-tasks-1/enumeration ru 390x844 fork-1 hint statement 30
+olympiad-tasks-1/enumeration ru 390x844 fork-1 opening picture 18
+olympiad-tasks-2/attributes en 390x844 key-4 hint statement 26
+olympiad-tasks-2/attributes en 390x844 key-4 wrong statement 26
+olympiad-tasks-2/attributes ru 390x844 key-4 hint statement 64
+olympiad-tasks-2/attributes ru 390x844 key-4 wrong statement 64
+olympiad-tasks-3/attributes en 390x844 key-4 hint statement 7
+olympiad-tasks-3/attributes en 390x844 key-4 wrong statement 7
+olympiad-tasks-3/enumeration en 390x844 box-2 hint statement 7
+olympiad-tasks-3/legs-and-ears ru 390x844 fork-1 hint statement 54
+olympiad-tasks-3/legs-and-ears ru 390x844 fork-1 wrong statement 15
+olympiad-tasks-3/mirror-and-turn en 390x844 key-3 hint statement 68
+olympiad-tasks-3/mirror-and-turn en 390x844 key-5 hint statement 43
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-3 hint statement 83
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-3 right statement 16
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-3 wrong statement 16
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 hint statement 104
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 right statement 37
+olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 wrong statement 37
+olympiad-tasks-3/motion ru 390x844 box-3 hint statement 11
+olympiad-tasks-3/motion ru 390x844 box-3 right statement 11
+olympiad-tasks-3/paths ru 390x844 fork-1 hint statement 10
+olympiad-tasks-3/pieces en 390x844 fork-1 hint statement 10
+olympiad-tasks-3/pieces en 390x844 fork-1 right statement 10
+olympiad-tasks-3/pieces ru 390x844 fork-1 hint statement 30
+olympiad-tasks-3/pieces ru 390x844 fork-1 right statement 30
+olympiad-tasks-3/pouring ru 390x844 box-2 right picture 10
+olympiad-tasks-3/pouring ru 390x844 box-2 wrong picture 10

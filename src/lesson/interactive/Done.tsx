@@ -61,6 +61,7 @@ const STARS: readonly (readonly [string, string, number, number])[] = [
 export function WalkEnd({ stages, technique, reading, language, media, onHome }: WalkEndProps) {
   const { words } = useLanguage();
   const lang = langOf(language);
+  const boxed = reading || technique !== undefined;
   // The panel whose button ended the lesson is gone: the heading takes the focus and is read.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -88,6 +89,7 @@ export function WalkEnd({ stages, technique, reading, language, media, onHome }:
           </li>
         ))}
       </ul>
+      {boxed ? <Gap over="box" /> : null}
       {reading ? (
         <div className="nt-walk-end-box" aria-hidden="true">
           <div className="nt-walk-end-card">
@@ -123,11 +125,18 @@ export function WalkEnd({ stages, technique, reading, language, media, onHome }:
           </div>
         </div>
       )}
+      <Gap over="home" />
       <button type="button" className="nt-main nt-walk-end-home" onClick={onHome}>
         {words.text("walk.home")}
       </button>
+      <Gap over="foot" />
     </section>
   );
+}
+
+/** A gap of the end, over what it names: a part of its own, as a margin does not close by itself. */
+function Gap({ over }: { readonly over: "box" | "home" | "foot" }) {
+  return <span className="nt-walk-end-gap" data-over={over} aria-hidden="true" />;
 }
 
 /**

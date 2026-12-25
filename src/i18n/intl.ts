@@ -29,6 +29,14 @@ export function listFormat(language: Language, options?: Intl.ListFormatOptions)
 }
 
 /**
+ * Names in a row with no word between them, "A, B, C", as in a line of facts or a list of counts.
+ * Not Intl's list of the type `unit`: in Russian it puts no comma, only spaces.
+ */
+export function plainList(names: readonly string[]): string {
+  return names.join(", ");
+}
+
+/**
  * A share in whole percent, from 0 to 100, its sign against the number in every language: "40%",
  * «40%». Intl puts a space between them in Russian, which NovaTrail does not write.
  */

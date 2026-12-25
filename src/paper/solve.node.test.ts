@@ -24,8 +24,10 @@ import {
   coverOf,
   laidOn,
   lineMarkerOf,
+  notAnew,
   notBegun,
   onList,
+  overForGood,
   type PaperVerdict,
   paperCard,
   paperVerdictOf,
@@ -34,6 +36,7 @@ import {
   replacedBy,
   shownTask,
   type Turn,
+  takenOff,
   taskState,
   tracingOf,
   turnsOf,
@@ -145,12 +148,66 @@ describe("the list of the tasks begun", () => {
     expect(taskState({ over: true })).toBe("closed");
     expect(taskState({ over: true, solved: true })).toBe("solved");
     expect(taskState({ over: true, usedUp: true, verdict: { kind: "used-up" } })).toBe("closed");
+    expect(taskState({ over: true, stopped: true, verdict: { kind: "stopped" } })).toBe("closed");
   });
 
   it("has Next task alone once the answers are used up", () => {
     expect(tutorActs({ usedUp: true, verdict: { kind: "used-up" } })).toEqual({
       hint: false,
       next: true,
+    });
+  });
+
+  it("has the next task alone once the task was taken away, with no verdict and the work left", () => {
+    const history = [write(1)];
+    const was: BegunTask = {
+      ...begun(1),
+      history,
+      solved: true,
+      chosen: 1,
+      optionVerdicts: [null, "correct"],
+      verdict: { kind: "correct", read: "85", parts: [] },
+    };
+    const off = takenOff(was);
+    // Solved in an attempt before, it stays so.
+    expect(off).toEqual({
+      ...begun(1),
+      history,
+      solved: true,
+      over: true,
+      stopped: true,
+      verdict: { kind: "stopped" },
+    });
+    expect(taskState(off)).toBe("solved");
+    expect(taskState(takenOff(begun(1)))).toBe("closed");
+    expect(overForGood(off)).toBe(true);
+    expect(overForGood({ usedUp: true })).toBe(true);
+    expect(overForGood({})).toBe(false);
+    expect(tutorActs(off)).toEqual({ hint: false, next: true });
+  });
+
+  it("keeps what an attempt came to where no other of its task begins, and has the next task alone", () => {
+    const was: BegunTask = {
+      ...begun(1),
+      over: true,
+      solved: true,
+      chosen: 1,
+      optionVerdicts: [null, "correct"],
+    };
+    const off = notAnew(was);
+    expect(off).toEqual({ ...was, stopped: true, verdict: { kind: "stopped", anew: true } });
+    expect(taskState(off)).toBe("solved");
+    expect(tutorActs(off)).toEqual({ hint: false, next: true });
+    expect(paperCard({ kind: "stopped", anew: true }, WORDS.en, true).line).toBe(
+      "It is not given any more. Let’s go on!",
+    );
+    expect(paperCard({ kind: "stopped" }, WORDS.ru, true).line).toBe(
+      "Её убрали, она не считается. Идём дальше!",
+    );
+    expect(paperCard({ kind: "stopped", anew: true }, WORDS.en)).toEqual({
+      kind: "stopped",
+      title: "This task is closed",
+      line: "It is not given any more. Take the next one",
     });
   });
 
@@ -247,6 +304,11 @@ describe("what a Check of a task from paper came to", () => {
       kind: "used-up",
       title: "Пока не получилось",
       line: "Эта задача вернётся позже — тогда получится",
+    });
+    expect(paperCard({ kind: "stopped" }, WORDS.ru)).toEqual({
+      kind: "stopped",
+      title: "Эта задача закрыта",
+      line: "Её убрали, она не считается. Возьми следующую",
     });
   });
 

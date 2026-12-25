@@ -11,7 +11,7 @@ import { Code } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { Failure } from "../api/failure.ts";
 import { SIGNS } from "../test/lesson.ts";
-import { demoOf, endedOf, endKey, fullId, kindOf, moduleOf, runEndOf } from "./run.ts";
+import { demoOf, endKey, fullId, kindOf, moduleOf, overOf, overSaid, runEndOf } from "./run.ts";
 
 const refusal = (cause: Cause, data: Extract<Failure, { kind: "refused" }>["data"]): Failure => ({
   kind: "refused",
@@ -65,15 +65,17 @@ describe("a lesson run", () => {
     expect(runEndOf({ kind: "offline" })).toBeUndefined();
   });
 
-  it("reads the places of the task segments that ended from the two refusals that carry them", () => {
-    const places = create(EndedSegmentsSchema, { places: [3] });
+  it("reads the task segments that are over from a run, and from the two refusals that carry them", () => {
+    const over = { ended: [3], stopped: [4] };
+    expect(overOf({ endedSegments: [3], stoppedSegments: [4] })).toEqual(over);
+    const places = create(EndedSegmentsSchema, { places: [3], stoppedPlaces: [4] });
     const data = { case: "endedSegments", value: places } as const;
-    expect(endedOf(refusal(Cause.SEGMENTS_NOT_ENDED, data))).toEqual([3]);
-    expect(endedOf(refusal(Cause.SEGMENT_UNAVAILABLE, data))).toEqual([3]);
+    expect(overSaid(refusal(Cause.SEGMENTS_NOT_ENDED, data))).toEqual(over);
+    expect(overSaid(refusal(Cause.SEGMENT_UNAVAILABLE, data))).toEqual(over);
     // A refusal without its places says nothing of them: they are asked again, not taken as none.
-    expect(endedOf(refusal(Cause.SEGMENT_UNAVAILABLE, { case: undefined }))).toBe("unsaid");
-    expect(endedOf(refusal(Cause.RUN_ENDED, { case: undefined }))).toBeUndefined();
-    expect(endedOf({ kind: "offline" })).toBeUndefined();
+    expect(overSaid(refusal(Cause.SEGMENT_UNAVAILABLE, { case: undefined }))).toBe("unsaid");
+    expect(overSaid(refusal(Cause.RUN_ENDED, { case: undefined }))).toBeUndefined();
+    expect(overSaid({ kind: "offline" })).toBeUndefined();
   });
 
   it("gives the element a demo state it would take, and no other", () => {

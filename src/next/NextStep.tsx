@@ -38,7 +38,7 @@ export function NextStep({
 }: NextStepProps) {
   const { words } = useLanguage();
   const open = useAttempt()?.attemptId;
-  const { choose, act } = useEngine(profileId, device);
+  const { choose, act, actKept } = useEngine(profileId, device);
   const [known, setKnown] = useState(choice);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
@@ -50,10 +50,8 @@ export function NextStep({
     const leaving = open;
     void (async () => {
       try {
-        if (known !== undefined && givenOf(known) !== "nothing") {
-          await act(known, leaving);
-          return;
-        }
+        const kept = known !== undefined && givenOf(known) !== "nothing" ? known : undefined;
+        if (kept !== undefined && (await actKept(kept, leaving))) return;
         const given = await choose(moduleId, leaving);
         if (given === undefined) return;
         setKnown(given);
@@ -62,7 +60,7 @@ export function NextStep({
         setFailure(parseFailure(reason));
       }
     })().finally(() => setPending(false));
-  }, [known, open, choose, act, moduleId]);
+  }, [known, open, choose, act, actKept, moduleId]);
 
   const nothing = known !== undefined && givenOf(known) === "nothing";
   const outcome = nothing ? outcomeOf(known.outcome) : undefined;

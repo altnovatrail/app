@@ -1,9 +1,9 @@
 // The file of a page from paper in the profile's export, `paper/<profile>/<page>.json`: the page of
 // the history as the device keeps it — its photo, its frames in the order of the page, and each
 // task begun on it with its crop, its history, where its tracing paper lay and the context of each
-// Check answered —, by `@altnovatrail/spec/exportv14`. The rest of the
+// Check answered —, by `@altnovatrail/spec/exportv15`. The rest of the
 // export is src/export/'s. No DOM.
-import type { Image, Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv14";
+import type { Image, Paper, Task, TaskFrame } from "@altnovatrail/spec/exportv15";
 import {
   type KeptFrame,
   type KeptPage,
@@ -14,7 +14,7 @@ import {
 import { type Frame, pageOrder, sameFrame } from "./frame.ts";
 
 /** The version of the part export/ this file is of: that of the types it is written by. */
-export const PAPER_FORMAT = 14;
+export const PAPER_FORMAT = 15;
 
 /** Bytes in base64 (RFC 4648), a chunk at a time, so that no call takes too many arguments. */
 export function base64(bytes: Uint8Array): string {

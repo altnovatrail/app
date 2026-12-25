@@ -15,6 +15,7 @@ import type { Api } from "../api/client.ts";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
+import { settingsSent } from "./settingsQueue.ts";
 
 /** Whether the account is deactivated, with every profile in it. */
 export function accountOff(account: Account): boolean {
@@ -74,12 +75,14 @@ async function onAccount(ask: () => Promise<{ account?: Account }>): Promise<Acc
 }
 
 /** `DeactivateProfile`, past the PIN: a repeat is the profile as it is, its day unchanged. */
-export function deactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+export async function deactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+  await settingsSent(api, profileId);
   return onProfile(() => api.account.deactivateProfile({ profileId }));
 }
 
 /** `ReactivateProfile`, past the PIN: a profile not deactivated is the answer as it is. */
-export function reactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+export async function reactivateProfile(api: Api, profileId: string): Promise<ProfileResult> {
+  await settingsSent(api, profileId);
   return onProfile(() => api.account.reactivateProfile({ profileId }));
 }
 

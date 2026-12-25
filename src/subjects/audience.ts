@@ -1,6 +1,6 @@
 // What a module is, in the screen's words, as Subjects and the module page say it: its subject,
 // whom it is for — its grades where it names them, else its age categories — and its kind. No DOM.
-import { listFormat } from "../i18n/intl.ts";
+import { plainList } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import type { ModuleAbout, ModuleCard } from "./modules.ts";
@@ -21,6 +21,19 @@ export function agesOf(about: ModuleAbout): Age[] {
 }
 
 /**
+ * Age groups in a row: "Under 13, 13–17, Grown-ups", «До 13 лет, 13–17 лет, взрослые». A list in
+ * Russian is one phrase, so only its first word has a capital.
+ */
+export function agesList(ages: readonly Age[], words: Words, language: Language): string {
+  const names = ages.map((age) => words.text(`subjects.age-${age}`));
+  return plainList(
+    language === "ru"
+      ? names.map((name, i) => (i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1)))
+      : names,
+  );
+}
+
+/**
  * The age groups beyond the youngest, as the line under whom a module is for: "and 13–17", "and
  * grown-ups", "13–17 and grown-ups"; none where there is none. The youngest stands for itself, or
  * the module's grades stand for it.
@@ -33,7 +46,7 @@ export function othersOf(ages: readonly Age[], words: Words): string | undefined
 }
 
 /** A module's grades, from the lowest: "Grade 3", "Grades 1–6", "Grades 1, 3"; none without them. */
-export function gradesOf(about: ModuleAbout, words: Words, language: Language): string | undefined {
+export function gradesOf(about: ModuleAbout, words: Words): string | undefined {
   const grades = [...new Set(about.grades)].sort((a, b) => a - b);
   const first = grades[0];
   const last = grades[grades.length - 1];
@@ -43,19 +56,17 @@ export function gradesOf(about: ModuleAbout, words: Words, language: Language): 
     return words.text("subjects.grades", { from: first, to: last });
   }
   return words.text("subjects.grade-list", {
-    list: listFormat(language, { type: "unit" }).format(grades.map(String)),
+    list: plainList(grades.map(String)),
   });
 }
 
 /** Whom a module is for: its grades where it names them, else its age categories. */
 export function audienceOf(about: ModuleAbout, words: Words, language: Language): string {
-  const grades = gradesOf(about, words, language);
+  const grades = gradesOf(about, words);
   if (grades !== undefined) return grades;
   const ages = agesOf(about);
   if (ages.length === AGES.length) return words.text("subjects.age-any");
-  return listFormat(language, { type: "unit" }).format(
-    ages.map((age) => words.text(`subjects.age-${age}`)),
-  );
+  return agesList(ages, words, language);
 }
 
 /** A subject's word; a code this build does not know stands for itself. */

@@ -35,7 +35,7 @@ import { ReadFailed } from "../boot/Screens.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { sameJson } from "../lesson/interactive/walk.ts";
 import { givenOf } from "../next/choice.ts";
-import { type AttemptOrigin, attemptGoalOf, goalSign, noteOrigin } from "../next/origin.ts";
+import { type AttemptOrigin, goalSign, noteOrigin, onwardOf } from "../next/origin.ts";
 import { useEngine } from "../next/useEngine.ts";
 import { useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../packages/PackagesContext.tsx";
@@ -420,7 +420,7 @@ export function ModuleSheet({
   );
 
   /**
-   * Solved, or its answers used up: the attempt is over, its work off the device and on the server
+   * Solved, its answers used up, or taken away: the attempt is over, its work off the device and on the server
    * while the storage is on.
    */
   const solved = useCallback(
@@ -435,22 +435,9 @@ export function ModuleSheet({
   );
 
   /**
-   * How the next task begins: from where this one did, across the modules while this one goes so,
-   * and toward the goal's area its choice names.
-   */
-  const onward = useCallback((given: EngineChoice): AttemptOrigin => {
-    const goalOf = attemptGoalOf(given.goalItem);
-    return {
-      ...(began.current?.map === true ? { map: true } : {}),
-      ...(began.current?.across === true ? { across: true } : {}),
-      ...(goalOf === undefined ? {} : { goal: goalOf }),
-    };
-  }, []);
-
-  /**
    * Next task: the one the answer named, or the engine's again — in the task skill, or across the
-   * modules after a task chosen so, or once a skill just chosen in the pill is kept, which the task
-   * the answer named is not of.
+   * modules after a task chosen so, once a skill just chosen in the pill is kept, which the task the
+   * answer named is not of, or where that task was taken away meanwhile.
    */
   const onNext = useCallback(() => {
     if (nexting || moduleId === undefined) return;
@@ -462,8 +449,14 @@ export function ModuleSheet({
       try {
         const asked = skillAsked(moduleId);
         await asked;
-        if (asked === undefined && next !== undefined && givenOf(next) !== "nothing")
-          return await engine.act(next, undefined, onward(next));
+        const kept =
+          asked === undefined && next !== undefined && givenOf(next) !== "nothing"
+            ? next
+            : undefined;
+        if (kept !== undefined) {
+          if (await engine.actKept(kept, undefined, onwardOf(began.current, kept))) return;
+          setNext(undefined);
+        }
         const given = await engine.choose(
           began.current?.across === true ? "" : moduleId,
           undefined,
@@ -479,7 +472,7 @@ export function ModuleSheet({
           );
           return;
         }
-        await engine.act(given, undefined, onward(given));
+        await engine.act(given, undefined, onwardOf(began.current, given));
       } catch (reason) {
         end();
         setNextNote(failureText(parseFailure(reason), words));
@@ -487,7 +480,7 @@ export function ModuleSheet({
         setNexting(false);
       }
     })();
-  }, [nexting, moduleId, next, engine, words, begin, end, onward, skillAsked]);
+  }, [nexting, moduleId, next, engine, words, begin, end, skillAsked]);
 
   const card = modules.connected?.find((each) => each.moduleId === moduleId);
   // A module no longer connected, or one with no skills, has no choice of them: no pill waits for it.

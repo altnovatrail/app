@@ -15,7 +15,7 @@ bin := "node_modules/.bin"
 
 # The tag of the spec submodule, whose release the file in parts/ comes from: it moves with the
 # submodule, by the task that moves to a new tag.
-spec_tag := "v0.37.0"
+spec_tag := "v0.38.0"
 
 # Run the five checks CI runs, before a pull request.
 ci: ci-lint ci-test ci-engines ci-vuln ci-licenses
@@ -138,6 +138,19 @@ walk *engines="chromium webkit firefox": _install
         exit 1
     fi
     NOVATRAIL_WALK_ENGINES={{ quote(engines) }} {{ bin }}/vitest run --config walk/vitest.config.ts
+
+# Every step of the lessons of the modules given, played in Chromium on a page built from app's own
+# player, in English and Russian, on a phone and two iPads: what the card hides and how often it moves at
+# Next, held to walk/sweep/known.txt, so that only what is new fails. A module is its folder, its
+# package as module-kit builds it, or a worktree of modules, all of its lessons then, each folder taken
+# from where the command is typed. One lesson takes under a minute, and twice that where something is
+# new: just sweep --lesson motion ../modules/modules/olympiad-tasks-3. --shots keeps a picture of each
+# moment in walk/sweep/out/, --write-known writes the list anew, and NOVATRAIL_CANVAS names a working
+# copy of canvas, built. Not in CI: the modules are another repository's.
+[no-cd]
+[positional-arguments]
+sweep *args: _install
+    node {{ quote(join(justfile_directory(), "walk/sweep/run.ts")) }} "$@"
 
 # The comparison with the interface mockup: mockup/vitest.config.ts in Chromium, WebKit and
 # Firefox — every state of the mockup's first slice, on the iPad and the phone, against the other

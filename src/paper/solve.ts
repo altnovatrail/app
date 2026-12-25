@@ -84,6 +84,8 @@ export interface BegunTask {
   readonly lastAnswer?: LastTry;
   /** Its answers were used up: api closed its attempt, with no key, and it comes back later. */
   readonly usedUp?: true;
+  /** It is given no more: taken away while it was open, or no attempt of it begins anew. */
+  readonly stopped?: true;
 }
 
 /** The last answer of a task with answer options: the options left, and the one taken out. */
@@ -235,6 +237,8 @@ export type PaperVerdict =
       readonly gone?: string;
     }
   | { readonly kind: "used-up" }
+  /** `anew`: no attempt of it begins in place of one closed before, which counts as it did. */
+  | { readonly kind: "stopped"; readonly anew?: true }
   | { readonly kind: "unreadable"; readonly reason: string }
   | { readonly kind: "unchecked"; readonly outcome: ReadOutcome | undefined }
   | { readonly kind: "nokey" };
@@ -285,17 +289,40 @@ function partOf(slot: AnswerSlotVerdict | undefined): PaperPart {
 /** Where a task stands in the list of the tasks begun: its sign and the line under its name. */
 export type TaskState = "solved" | "not-yet" | "so-far" | "no-key" | "closed" | "to-do";
 
+/** Whether a task is over with no way back to it on this sheet: no action begins it anew. */
+export function overForGood(task: Pick<BegunTask, "usedUp" | "stopped">): boolean {
+  return task.usedUp === true || task.stopped === true;
+}
+
+/**
+ * A task taken away while its attempt was open: over, with no verdict and nothing of the answers to
+ * it. Solved in an attempt before, it stays solved: only a wrong key would undo that, and api alone
+ * knows of one.
+ */
+export function takenOff(task: BegunTask): BegunTask {
+  const { checked: _, chosen: __, optionVerdicts: ___, ...rest } = task;
+  return { ...rest, over: true, stopped: true, verdict: { kind: "stopped" } };
+}
+
+/**
+ * A task whose attempt has closed and of which api begins no other, stopped since or its module with
+ * no version for the learner: what the attempt came to stands, and the task is over for good.
+ */
+export function notAnew(task: BegunTask): BegunTask {
+  return { ...task, over: true, stopped: true, verdict: { kind: "stopped", anew: true } };
+}
+
 /**
  * A task's place in the list by what its last Check came to: solved, here or in a tab before; not
  * yet; so far correct; one the Check has no key to; closed unsolved, as api or a page of the history
  * says; else still to do, a Check that read nothing too.
  */
 export function taskState(
-  task: Pick<BegunTask, "verdict" | "over" | "solved" | "usedUp">,
+  task: Pick<BegunTask, "verdict" | "over" | "solved" | "usedUp" | "stopped">,
 ): TaskState {
   const kind = task.verdict?.kind;
   if (task.solved === true || kind === "correct") return "solved";
-  if (task.usedUp === true) return "closed";
+  if (overForGood(task)) return "closed";
   if (kind === "not-yet") return "not-yet";
   if (kind === "nokey") return "no-key";
   if (task.over === true) return "closed";
@@ -307,15 +334,15 @@ export function taskState(
  * Check: Hint while the task is not solved, one the Check read nothing of too, whose hints still
  * work, and while a solved task is solved again, after a Check that was not correct; and the way to
  * the next task once the task is solved, here or before, after a Check that read nothing, or once
- * its answers are used up, which no hint helps.
+ * its answers are used up or it was taken away, which no hint helps.
  */
-export function tutorActs(task: Pick<BegunTask, "verdict" | "solved" | "usedUp">): {
+export function tutorActs(task: Pick<BegunTask, "verdict" | "solved" | "usedUp" | "stopped">): {
   readonly hint: boolean;
   readonly next: boolean;
 } {
   const kind = task.verdict?.kind;
   const solved = task.solved === true || kind === "correct";
-  if (task.usedUp === true) return { hint: false, next: true };
+  if (overForGood(task)) return { hint: false, next: true };
   return {
     hint: kind === undefined ? !solved : kind !== "correct",
     next: solved || kind === "nokey",
@@ -430,6 +457,15 @@ const PAPER_REASONS: Readonly<Record<string, "paper.no-answer" | "paper.several"
 };
 
 /**
+ * The line of a task given to nobody any more, the sheet's and its own screen's: taken away while it
+ * was open, or, `anew`, closed before, when it says nothing of what counts. In a lesson a step may
+ * come next, and no task is named.
+ */
+export function stoppedLine(anew: boolean, inLesson: boolean) {
+  return `${inLesson ? "lesson" : "task"}.${anew ? "not-anew" : "stopped"}-line` as const;
+}
+
+/**
  * A verdict's card: its kind, title and line. Of a frame of several tasks, the count of those
  * correct of those checked, and under it the tasks whose answer was not read; of one task, "Read: …"
  * under a value read, and under "So far correct" that there is no mistake yet. Under a work not
@@ -439,8 +475,9 @@ const PAPER_REASONS: Readonly<Record<string, "paper.no-answer" | "paper.several"
 export function paperCard(
   verdict: PaperVerdict,
   words: Words,
+  inLesson = false,
 ): {
-  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up";
+  kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up" | "stopped";
   title: string;
   line: string | undefined;
   gone?: string;
@@ -459,6 +496,12 @@ export function paperCard(
         kind: "used-up",
         title: words.text("task.used-up"),
         line: words.text("task.used-up-line"),
+      };
+    case "stopped":
+      return {
+        kind: "stopped",
+        title: words.text("task.stopped"),
+        line: words.text(stoppedLine(verdict.anew === true, inLesson)),
       };
     case "correct":
     case "not-yet": {

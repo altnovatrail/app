@@ -37,7 +37,7 @@ import { ICONS, VALUES } from "../app/icons.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import { LESSON, navigate, SUBJECTS } from "../app/router.ts";
 import { Loading, Sk } from "../app/Skeleton.tsx";
-import { listFormat, percentText } from "../i18n/intl.ts";
+import { percentText, plainList } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Key, Words } from "../i18n/words.ts";
 import { useLessons } from "../lesson/LessonContext.tsx";
@@ -93,8 +93,8 @@ function squaresOf(counts: SkillCounts): ReactNode[] {
 
 /** A square for each skill, named by every state and mark with its count: Home's card and Subjects'. */
 export function SkillDots({ counts }: { readonly counts: SkillCounts }) {
-  const { language, words } = useLanguage();
-  const named = listFormat(language, { type: "unit" }).format(
+  const { words } = useLanguage();
+  const named = plainList(
     [...STATES, ...MARKS]
       .filter((status) => counts[status] > 0)
       .map((status) =>
@@ -305,11 +305,11 @@ const LINED = new Set<string>(STATES);
  * mark alone. The states have no legend here.
  */
 function SkillHint({ card, counts }: { readonly card: ModuleCard; readonly counts: SkillCounts }) {
-  const { language, words } = useLanguage();
+  const { words } = useLanguage();
   const tiers = card.skillDots ?? tiersOf(counts);
   const dots = tiers.flatMap((tier) => tier.dots);
   const first = firstTold(dots);
-  const named = listFormat(language, { type: "unit" }).format(
+  const named = plainList(
     [...STATES, ...MARKS]
       .filter((status) => counts[status] > 0)
       .map((status) =>

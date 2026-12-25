@@ -19,6 +19,7 @@ import type { LegalText } from "@altnovatrail/contracts/novatrail/api/v1/legal_p
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Api } from "../api/client.ts";
 import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
+import { settingsSent } from "./settingsQueue.ts";
 
 /** The children an account holds at most: their profiles and the consents with no profile. */
 export const CHILDREN_MAX = 3;
@@ -278,6 +279,7 @@ export async function restateAge(
   asked: ConsentAsked,
   key: string,
 ): Promise<RestateResult> {
+  await settingsSent(api, profileId);
   try {
     const { profile } = await api.account.restateAge({
       profileId,
@@ -316,6 +318,7 @@ export async function giveOwn(
   profileId: string,
   text: Pick<LegalText, "id" | "version"> | undefined,
 ): Promise<OwnResult> {
+  await settingsSent(api, profileId);
   try {
     const { profile } = await api.account.giveOwnConsent({
       profileId,

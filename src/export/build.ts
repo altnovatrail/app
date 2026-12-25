@@ -11,7 +11,7 @@ import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { GetWorkResponse } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
 import { WorkKind } from "@altnovatrail/contracts/novatrail/api/v1/work_pb.js";
-import type { Device as DeviceFile, Manifest, Work } from "@altnovatrail/spec/exportv14";
+import type { Device as DeviceFile, Manifest, Work } from "@altnovatrail/spec/exportv15";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
 import type { Api } from "../api/client.ts";

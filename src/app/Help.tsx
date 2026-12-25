@@ -4,7 +4,8 @@
 // Policy and Terms of Use, each a sheet over the screen whose foot leads to its page, and the page
 // Accessibility; no helpline, as an adult has Report a problem. A learner's under 18, as the
 // mockup's `later-help`, in words for a child: who the tutor is, to tell a grown-up they trust when
-// something makes them sad or scared, and that their name here is made up.
+// something makes them sad or scared, that their name here is made up, and to show a grown-up a task
+// that seems wrong: a child writes to nobody.
 // Both lead to the page on how to use the tutor safely, which every learner must find.
 
 import type { Ref } from "react";
@@ -74,6 +75,10 @@ export function HelpView({
         <p className="nt-help-item">
           <b>{words.text("help.child-name")}</b>
           <span>{words.text("help.child-name-text")}</span>
+        </p>
+        <p className="nt-help-item">
+          <b>{words.text("help.child-wrong")}</b>
+          <span>{words.text("help.child-wrong-text")}</span>
         </p>
         <div className="nt-help-pages">{safely}</div>
       </div>

@@ -47,9 +47,13 @@ export async function modulePageOf(
   const { attemptIds, tasks: views } = answer;
   if (views.length === 0 || attemptIds.length !== views.length)
     throw new Error("api began another number of tasks than it gave");
-  const pictures = await Promise.all(
-    views.map((view) => statementPicture(statementText(view.json))),
-  );
+  const pictures: Blob[] = [];
+  for (const view of views) {
+    pictures.push(await statementPicture(statementText(view.json)));
+    // Each is encoded at once, so the page has a turn between two: its skeleton moves, and it hears
+    // Close, however many the tasks.
+    await new Promise((resolve) => setTimeout(resolve));
+  }
   const tasks: PageTask[] = views.map((_, n) => ({
     id: `module-${n + 1}`,
     frame: rowFrame(n),

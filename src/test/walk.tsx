@@ -9,6 +9,7 @@ import {
 } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
 import {
   Cause,
+  CloseReason,
   EndedSegmentsSchema,
   RefusalSchema,
   RunEndReason,
@@ -65,10 +66,14 @@ const LESSONS = [
 ];
 const DIGEST = `sha256:${"2".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
-const view = (value: unknown) => ({ json: encode(value), moduleFormatVersion: "0.11" });
+const view = (value: unknown, textLanguage = "") => ({
+  json: encode(value),
+  moduleFormatVersion: "0.12",
+  textLanguage,
+});
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.11",
+  module_format_version: "0.12",
   id: "olympiad-tasks-1",
   version: "3.1.0",
   title: "Olympiad Maths",
@@ -82,6 +87,15 @@ const MANIFEST: open.Manifest = {
 export interface WalkSetup {
   /** The task segments that ended, as api keeps them. */
   readonly ended?: readonly number[];
+  /** The task segments not ended whose task is stopped, as the run read at the opening names them. */
+  readonly stopped?: readonly number[];
+  /**
+   * The segments whose task was stopped since the run was read: a begin of each is refused with the
+   * segments that are over, or with none named, and the run read again names them.
+   */
+  readonly stoppedSince?: { readonly segments: readonly number[]; readonly unsaid?: true };
+  /** The open attempt's task was taken away: a Check, or its reading by "read", is refused so. */
+  readonly away?: "check" | "read";
   /** The attempt the run has open, by its segment. */
   readonly open?: { readonly attemptId: string; readonly segment: number };
   /** A begin of an attempt is refused as one already there. */
@@ -125,6 +139,10 @@ export interface WalkSetup {
   readonly widgets?: string;
   /** The lesson in place of the one on signs, under its id. */
   readonly lesson?: open.Lesson;
+  /** The module's class catalog in place of the lesson on signs' own. */
+  readonly classes?: open.Classes;
+  /** The language api names the module's texts in: their explanation language unless given. */
+  readonly textLanguage?: string;
 }
 
 /** The deployment the lesson runs in: its widgets' domain serves nothing, as no port 1 answers, unless a test names one. */
@@ -166,9 +184,22 @@ function Ready({
 export function walkFixture(setup: WalkSetup = {}) {
   const device = setup.device ?? memoryDevice().device;
   const ended = [...(setup.ended ?? [])];
+  const stopped = [...(setup.stopped ?? [])];
   const submitted: SubmitWorkRequest[] = [];
   const attemptClosed = () =>
     refused(Code.FailedPrecondition, create(RefusalSchema, { cause: Cause.ATTEMPT_CLOSED }));
+  /** The refusal of an attempt whose task was taken away, which ends its segment. */
+  const takenAway = () => {
+    const segment = setup.open?.segment;
+    if (segment !== undefined && !ended.includes(segment)) ended.push(segment);
+    return refused(
+      Code.FailedPrecondition,
+      create(RefusalSchema, {
+        cause: Cause.ATTEMPT_CLOSED,
+        data: { case: "closeReason", value: CloseReason.TASK_STOPPED },
+      }),
+    );
+  };
   const asked: string[] = [];
   const begun: BeginAttemptRequest[] = [];
   const endedRuns: string[] = [];
@@ -176,9 +207,10 @@ export function walkFixture(setup: WalkSetup = {}) {
   let reread = false;
   const runOf = () => ({
     lessonRunId: "r1",
-    lesson: view(setup.lesson ?? SIGNS),
+    lesson: view(setup.lesson ?? SIGNS, setup.textLanguage),
     packageDigest: DIGEST,
     endedSegments: [...ended],
+    stoppedSegments: [...stopped],
     ...(setup.open === undefined
       ? {}
       : {
@@ -235,7 +267,10 @@ export function walkFixture(setup: WalkSetup = {}) {
               cause: Cause.SEGMENTS_NOT_ENDED,
               data: {
                 case: "endedSegments",
-                value: create(EndedSegmentsSchema, { places: [...setup.taskLeft] }),
+                value: create(EndedSegmentsSchema, {
+                  places: [...setup.taskLeft],
+                  stoppedPlaces: [...stopped],
+                }),
               },
             }),
           );
@@ -269,6 +304,27 @@ export function walkFixture(setup: WalkSetup = {}) {
             );
           }
         }
+        const since = setup.stoppedSince;
+        if (segment !== undefined && since?.segments.includes(segment) === true) {
+          for (const each of since.segments) if (!stopped.includes(each)) stopped.push(each);
+          throw refused(
+            Code.FailedPrecondition,
+            create(RefusalSchema, {
+              cause: Cause.SEGMENT_UNAVAILABLE,
+              ...(since.unsaid === true
+                ? {}
+                : {
+                    data: {
+                      case: "endedSegments" as const,
+                      value: create(EndedSegmentsSchema, {
+                        places: [...ended],
+                        stoppedPlaces: [...stopped],
+                      }),
+                    },
+                  }),
+            }),
+          );
+        }
         if (setup.beginTwice === true || setup.begunElsewhere !== undefined) {
           throw refused(Code.AlreadyExists, create(RefusalSchema, { cause: Cause.ALREADY_EXISTS }));
         }
@@ -282,6 +338,7 @@ export function walkFixture(setup: WalkSetup = {}) {
       },
       getOpenAttempt(request) {
         asked.push(`attempt ${request.attemptId}`);
+        if (setup.away === "read" && request.attemptId === setup.open?.attemptId) throw takenAway();
         if (setup.closedAtRead?.includes(request.attemptId) === true) throw attemptClosed();
         if (setup.task !== undefined) {
           return {
@@ -308,6 +365,9 @@ export function walkFixture(setup: WalkSetup = {}) {
     router.service(AttemptService, {
       submitWork(request) {
         submitted.push(request);
+        if (setup.away === "check" && request.attemptId === setup.open?.attemptId) {
+          throw takenAway();
+        }
         if (setup.closed?.includes(request.attemptId) === true) throw attemptClosed();
         return {
           items: [{ verdict: "correct", answerSlots: [] }],
@@ -321,8 +381,9 @@ export function walkFixture(setup: WalkSetup = {}) {
       return value;
     };
     router.service(PackageService, {
-      getManifest: () => ({ manifest: view(MANIFEST) }),
-      getClasses: () => catalog({ classes: view(SIGNS_CLASSES) }),
+      getManifest: () => ({ manifest: view(MANIFEST, setup.textLanguage) }),
+      getClasses: () =>
+        catalog({ classes: view(setup.classes ?? SIGNS_CLASSES, setup.textLanguage) }),
       getTechniques: () => catalog({ techniques: view(SIGNS_TECHNIQUES) }),
       getMemo: () => catalog({ memo: view(SIGNS_MEMO) }),
     });

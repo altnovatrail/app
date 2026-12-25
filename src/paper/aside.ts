@@ -85,10 +85,18 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 const same = (a: Stand, b: Stand) => sameZoom(a, b) && near(a.left, b.left) && near(a.top, b.top);
 
 /** The sheets on their way: what stops each where it stands, and what takes it there at once. */
-const going = new WeakMap<Sheet, { readonly stop: () => void; readonly arrive: () => void }>();
+const going = new WeakMap<
+  Sheet,
+  {
+    readonly stop: () => void;
+    readonly arrive: () => void;
+    /** It goes to what the learner asked for, where it stays, and not for a room it gives back. */
+    readonly kept: boolean;
+  }
+>();
 
 /** Takes the sheet to `to`: smoothly, and at once with reduced motion or as the learner touches it. */
-function go(sheet: Sheet, viewport: HTMLElement, to: Stand): void {
+function go(sheet: Sheet, viewport: HTMLElement, to: Stand, kept = false): void {
   going.get(sheet)?.stop();
   const from = standOf(sheet, viewport);
   if (same(from, to)) return;
@@ -126,7 +134,7 @@ function go(sheet: Sheet, viewport: HTMLElement, to: Stand): void {
     });
     frame = requestAnimationFrame(step);
   };
-  going.set(sheet, { stop, arrive });
+  going.set(sheet, { stop, arrive, kept });
   // Before the canvas hears of the press: a stroke begins on a sheet that stands.
   sheet.addEventListener("pointerdown", arrive, true);
   frame = requestAnimationFrame(step);
@@ -492,6 +500,7 @@ export function standWidget(
 export function giveBack(sheet: Sheet, aside: Aside, atOnce = false): void {
   const viewport = viewportOf(sheet);
   if (viewport === undefined) return;
+  if (going.get(sheet)?.kept) going.get(sheet)?.arrive();
   const way = going.get(sheet);
   way?.stop();
   const now = standOf(sheet, viewport);
@@ -663,6 +672,74 @@ export function useClearOptions(
       }
     };
   }, [element, row, card]);
+}
+
+/** What stands over the sheet at the foot of the screen, from the first line down, client px. */
+function floorOf(foot: Element, place: Place | undefined): number {
+  const tops = [...foot.children]
+    .filter((part) => !part.matches(".nt-hidden-label, .nt-card-room"))
+    .map((part) => part.getBoundingClientRect())
+    .flatMap(({ top, height }) => (height > 0 ? [top] : []));
+  return Math.min(innerHeight * (place === "below" ? 1 - HALF : 1), ...tops);
+}
+
+/** How far a part from `min` to `max` is from its room: none in sight, or while it fills the room. */
+function offRoom(min: number, max: number, from: number, to: number): number {
+  // A pixel is no reason to move the sheet.
+  if ((min >= from - 1 && max <= to + 1) || (min <= from && max >= to)) return 0;
+  const start = min - from - GAP;
+  // Its beginning first, where the room is too small for it.
+  return min < from ? start : Math.min(max - to + GAP, Math.max(0, start));
+}
+
+/**
+ * Brings the answers of a task into sight as a Check asks for one, `asks` another number each time
+ * and none while no card says so: the button of the options, or the options open, between the bar at
+ * the top and that card, or a line above it, clear of the tools and of the tutor's window. A child
+ * who does not know that a sheet taller than the screen goes on would look for the button in vain.
+ * By the least scroll, at the learner's own zoom, once: where they go from there is theirs.
+ */
+export function useAnswersInSight(
+  element: RefObject<CanvasElement | null>,
+  row: RefObject<HTMLElement | null>,
+  asks: number | undefined,
+): void {
+  useLayoutEffect(() => {
+    const sheet: Sheet | null = element.current;
+    if (asks === undefined || sheet === null) return;
+    let waits: (() => void) | undefined;
+    let ended = false;
+    const bring = () => {
+      const viewport = viewportOf(sheet);
+      const answers = optionsOf(sheet) ?? boxOf(sheet, REVEAL);
+      const foot = row.current?.parentElement;
+      if (ended || viewport === undefined || answers === undefined || !foot) return;
+      const way = going.get(sheet);
+      if (way !== undefined) {
+        way.arrive();
+        later();
+        return;
+      }
+      const place = rooms.get(sheet)?.place;
+      const { start, end } = roomBeside(viewport);
+      const right = place === "beside" ? end + GAP : viewport.getBoundingClientRect().right;
+      const now = standOf(sheet, viewport);
+      const across = offRoom(answers.left, answers.right, start - GAP, right);
+      const down = offRoom(answers.top, answers.bottom, barOf(sheet), floorOf(foot, place));
+      if (across === 0 && down === 0) return;
+      const left = now.left + Math.ceil(across);
+      go(sheet, viewport, { ...now, left, top: now.top + Math.ceil(down) }, true);
+    };
+    // An attempt begun anew may have just given the canvas its options.
+    const later = () => {
+      waits = onceDrawn(() => whenFree(sheet, bring));
+    };
+    later();
+    return () => {
+      ended = true;
+      waits?.();
+    };
+  }, [element, row, asks]);
 }
 
 /**

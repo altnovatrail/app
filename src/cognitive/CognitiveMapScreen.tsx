@@ -46,6 +46,7 @@ import {
   useState,
 } from "react";
 import { useLearner } from "../account/AccountGate.tsx";
+import { settingsSent } from "../account/settingsQueue.ts";
 import { useApi, useRequest } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { type Failure, parseFailure } from "../api/failure.ts";
@@ -597,8 +598,8 @@ export function CognitiveMapScreen({
       const wait = opening.begin(COGNITIVE_MAP.screen, { words: "cognitive.goal-saving" });
       const over = held;
       const items = goalItems(to);
-      api.account
-        .setGoal({ profileId, goal: { items } })
+      settingsSent(api, profileId)
+        .then(() => api.account.setGoal({ profileId, goal: { items } }))
         .then(
           (answer) => {
             setOwn({

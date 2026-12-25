@@ -1,7 +1,8 @@
-// What a report of a problem with the tutor's words names: which reply of the
-// tutor the words came by and beside a rung its number, the words as the screen shows them, one
-// word of the closed set, and the person's text; of an attempt's words its attempt, of the
-// portrait's letter, which is of none, whose action it is. No DOM.
+// What a report of a problem names: with the tutor's words, which reply of the
+// tutor they came by and beside a rung its number, and the words as the screen shows them; with a
+// task, no words at all; and one word of the closed set, each of the two its own kinds, and the
+// person's text. Of an attempt it names the attempt, of the portrait's letter, which is of none,
+// whose action it is, and of a task both. No DOM.
 import {
   type Action,
   ProblemKind,
@@ -26,13 +27,25 @@ export interface Said {
   readonly rung: number;
 }
 
-/** The six kinds of a problem, in the order the form gives them, each with its word's key. */
+/** The six kinds of a problem with the tutor's words, in the form's order, each with its word's key. */
 export const KINDS = [
   [ProblemKind.WRONG, "report.kind-wrong"],
   [ProblemKind.UNCLEAR, "report.kind-unclear"],
   [ProblemKind.NOT_FOR_AGE, "report.kind-not-for-age"],
   [ProblemKind.HARMFUL, "report.kind-harmful"],
   [ProblemKind.PERSONAL, "report.kind-personal"],
+  [ProblemKind.OTHER, "report.kind-other"],
+] as const;
+
+/**
+ * The five kinds of a problem with a task, in the form's order: its verdict first, which the tutor's
+ * words have none of, and nothing harmful or personal, which only words a model gave may be.
+ */
+export const TASK_KINDS = [
+  [ProblemKind.WRONG_VERDICT, "report.task-kind-verdict"],
+  [ProblemKind.WRONG, "report.task-kind-wrong"],
+  [ProblemKind.UNCLEAR, "report.task-kind-unclear"],
+  [ProblemKind.NOT_FOR_AGE, "report.kind-not-for-age"],
   [ProblemKind.OTHER, "report.kind-other"],
 ] as const;
 
@@ -56,16 +69,17 @@ export function unsendable(
 
 /**
  * The request of a report: the rung only beside a rung's words and "explain differently"; the
- * attempt beside an attempt's words, the action beside the letter's.
+ * attempt beside an attempt's words and its task, the action beside the letter's and a task.
  */
 export function reportRequest(fields: {
   readonly profileId: string;
   /** The attempt whose words they are; none beside the portrait's letter. */
   readonly attemptId?: string | undefined;
-  /** Whose action the report is, beside the portrait's letter; none beside an attempt. */
+  /** Whose action the report is, beside the letter and a task; none beside an attempt's words. */
   readonly action?: Action | undefined;
   readonly key: string;
-  readonly said: Said;
+  /** The words it is about; none, and it is about the task. */
+  readonly said?: Said | undefined;
   readonly kind: ProblemKind;
   readonly text: string;
 }): MessageInitShape<typeof ReportProblemRequestSchema> {
@@ -75,11 +89,11 @@ export function reportRequest(fields: {
     ...(fields.attemptId === undefined ? {} : { attemptId: fields.attemptId }),
     ...(fields.action === undefined ? {} : { action: fields.action }),
     idempotencyKey: fields.key,
-    reply: said.reply,
-    ...(said.reply === TutorReply.RUNG || said.reply === TutorReply.EXPLAINED_DIFFERENTLY
+    reply: said?.reply ?? TutorReply.TASK,
+    ...(said?.reply === TutorReply.RUNG || said?.reply === TutorReply.EXPLAINED_DIFFERENTLY
       ? { rung: said.rung }
       : {}),
-    words: said.text,
+    ...(said === undefined ? {} : { words: said.text }),
     kind: fields.kind,
     text: fields.text.trim(),
   };

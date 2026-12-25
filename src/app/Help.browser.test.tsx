@@ -104,7 +104,9 @@ describe("the adult's Help", () => {
     expect(help.getByRole("heading", { level: 2, name: "Help" })).toBeVisible();
     expect(help.getByText("The tutor is an AI")).toBeVisible();
     expect(help.getByText(/The AI checks a task from paper, a program the rest/)).toBeVisible();
-    expect(help.getByText(/Report a problem/)).toBeVisible();
+    expect(
+      help.getByText(/Report a problem at the task\. .* its flag, Report this task$/),
+    ).toBeVisible();
     expect(help.getByText("Your name is made up")).toBeVisible();
     // No link out of the app, and no helpline: buttons of the app's own pages alone, after the way
     // back to the menu.
@@ -191,6 +193,10 @@ describe("a child's Help", () => {
       const help = within(dialog);
       expect(help.getByText("Who is the tutor?")).toBeVisible();
       expect(help.getByText("Your name stays yours")).toBeVisible();
+      // A child writes to nobody: a task that seems wrong goes to the grown-up.
+      expect(help.getByText("If a task seems wrong")).toBeVisible();
+      expect(help.getByText("Show it to your grown-up: they can tell us")).toBeVisible();
+      expect(help.queryByText(/Report/)).toBeNull();
       expect(dialog.textContent).not.toMatch(/\d/);
       expect(dialog.querySelectorAll("a")).toHaveLength(0);
       expect(help.queryByRole("button", { name: "Privacy Policy" })).toBeNull();

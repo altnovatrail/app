@@ -2981,7 +2981,8 @@ div.nt-way-row {
 }
 /*
  * The foot wraps Continue under the ring only where the ring and its words would get less than
- * 7rem beside it, as on a 320 px phone with Russian's longer Continue.
+ * 9rem beside it, as on a phone with Russian's longer Continue: with less, the words' column is
+ * narrower than their longest word, which would break in its middle.
  */
 .nt-way-foot {
   display: flex;
@@ -3029,7 +3030,7 @@ div.nt-way-row {
 }
 .nt-way-prog {
   display: flex;
-  flex: 1 1 7rem;
+  flex: 1 1 9rem;
   align-items: center;
   gap: 0.75rem;
   min-inline-size: 0;
@@ -4603,6 +4604,7 @@ p.nt-page-note {
 .nt-solve-nav {
   display: inline-flex;
   align-items: center;
+  min-inline-size: 0;
   padding: 0.125rem;
   border-radius: var(--nt-radius-top-bar);
 }
@@ -4636,7 +4638,9 @@ p.nt-page-note {
 .nt-solve-nav button.nt-skill-pill {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
   gap: 0.5rem;
+  min-inline-size: 0;
   max-inline-size: 17.5rem;
   block-size: 2.75rem;
   color: var(--nt-text);
@@ -4649,6 +4653,20 @@ p.nt-page-note {
 }
 .nt-solve-nav button.nt-skill-pill[aria-expanded="true"] {
   background: rgb(30 126 52 / 0.16);
+}
+/* The flag of a report, last in the pill: it never gives way, the skill's name before it does. */
+.nt-solve-nav button.nt-report-flag {
+  position: relative;
+  flex: none;
+  color: var(--nt-text);
+}
+/* Before the grown-ups' PIN: a small lock on the flag's corner. */
+.nt-flag-lock {
+  position: absolute;
+  inset-block-end: 0.5625rem;
+  inset-inline-end: 0.375rem;
+  display: flex;
+  font-size: 0.75rem;
 }
 .nt-skill-sign {
   display: inline-flex;
@@ -5117,7 +5135,8 @@ button[aria-disabled="true"] {
 /* Check, which a learner reads before the work opens it, in the muted text's grey, as the mockup
    has it; in forced colours GrayText, as below. */
 @media not (forced-colors: active) {
-  .nt-task-row button.nt-check-button[aria-disabled="true"] {
+  .nt-task-row button.nt-check-button[aria-disabled="true"],
+  .nt-task-row button.nt-row-button[data-over] {
     color: var(--nt-text-muted);
   }
 }
@@ -6249,11 +6268,22 @@ main.nt-task-screen > .nt-task-foot {
   background: rgba(118, 118, 128, 0.14);
   color: var(--nt-segmented);
 }
-/* The answers used up: a calm sign of a task that comes back, the replay arrow on pale blue. */
+/*
+ * The answers used up, or the task taken away: a calm sign on pale blue, the replay arrow of a task
+ * that comes back or the box of one that does not.
+ */
 .nt-card-verdict[data-kind="used-up"] > .nt-card-sign,
-.nt-verdict-line[data-kind="used-up"] > .nt-card-sign {
+.nt-verdict-line[data-kind="used-up"] > .nt-card-sign,
+.nt-card-verdict[data-kind="stopped"] > .nt-card-sign,
+.nt-verdict-line[data-kind="stopped"] > .nt-card-sign {
   background: #e5f0ff;
   color: #0058b8;
+}
+/* The line of a task taken away keeps its width on a phone: Next task goes under it. */
+@media (width < 600px) {
+  .nt-card-verdict[data-kind="stopped"] > .nt-card-words {
+    flex-basis: 13rem;
+  }
 }
 /* The option a first wrong tap took out of the band: a chip of 22 after the line, struck out. */
 .nt-card-gone {
@@ -6870,6 +6900,49 @@ p.nt-report {
     padding: 1.0625rem;
   }
 }
+/* Of a task: hung from its flag at the bar's end, 16 from the window's right and 70 from its top. */
+@media (width >= 600px) {
+  dialog.nt-pop.nt-pop-report-task {
+    inset: 4.375rem 1rem auto auto;
+    max-block-size: min(46.75rem, calc(100dvh - 5.375rem));
+    transform-origin: 100% 0;
+  }
+}
+/* Sent, the form's place says thanks: the tick, the words and the day of the review, and Done. */
+.nt-report-thanks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.875rem 0.5rem 0.375rem;
+  outline: none;
+  text-align: center;
+}
+.nt-report-tick {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-block-end: 0.375rem;
+  border-radius: 50%;
+  background: var(--nt-correct);
+  color: var(--nt-on-fill);
+  font-size: 1.375rem;
+}
+.nt-report-thanks > b {
+  font-size: 1.0625rem;
+}
+.nt-report-thanks > span:not(.nt-report-tick) {
+  color: var(--nt-text-muted);
+  font-size: var(--nt-size-body);
+  line-height: 1.35;
+}
+.nt-pop-report .nt-report > button.nt-main {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  margin-block-start: 1rem;
+  border-radius: 0.875rem;
+}
 .nt-pop-report form.nt-report {
   display: flex;
   flex-direction: column;
@@ -7401,6 +7474,68 @@ main.nt-failure .nt-column .nt-buttons > button.nt-secondary {
   border-radius: var(--nt-radius-main);
 }
 /*
+ * A task that is over, opened again: the mockup's card of 400, the sign of 64 above its heading at 24
+ * bold, its line in the muted ink, the next task in the accent and the way home as a plain word.
+ */
+main.nt-over {
+  min-block-size: 100dvh;
+}
+/* The profile's pill at the top right, over the ground the card is in the middle of. */
+.nt-over-bar {
+  position: absolute;
+  inset-block-start: 0.875rem;
+  inset-inline-end: 1rem;
+  z-index: 1;
+}
+main.nt-over > .nt-column {
+  inline-size: min(25rem, 100%);
+  padding: calc(2rem - 0.0625rem) calc(1.5rem - 0.0625rem) calc(1.25rem - 0.0625rem);
+  box-shadow:
+    0 0 0 0.03125rem rgba(0, 0, 0, 0.06),
+    0 0.5rem 1.75rem rgba(0, 0, 0, 0.06);
+}
+.nt-over-sign {
+  display: grid;
+  place-items: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: #e5f0ff;
+  color: #0058b8;
+  font-size: 1.875rem;
+}
+main.nt-over .nt-column h1 {
+  margin-block-start: 1.125rem;
+  font-size: 1.5rem;
+}
+main.nt-over .nt-column > p {
+  margin-block-start: 0.375rem;
+  color: var(--nt-text-muted);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+main.nt-over .nt-column > p:empty {
+  margin: 0;
+}
+main.nt-over .nt-column > p.nt-error {
+  color: var(--nt-error);
+}
+main.nt-over .nt-column .nt-buttons {
+  gap: 0.25rem;
+  margin-block-start: 1.5rem;
+}
+main.nt-over .nt-column .nt-buttons > button.nt-main {
+  min-block-size: 3.25rem;
+  border-radius: 0.875rem;
+}
+main.nt-over .nt-column .nt-buttons > button.nt-secondary {
+  font-size: 1rem;
+  border-color: transparent;
+  background: none;
+}
+/*
  * A sheet, the mockup's legal text, for the legal pages, a module's license and the page on
  * the tutor, which app shows as screens of their own: from 600 a white card of 560, radius 28, its
  * top where the mockup's card of 580 in the window's middle has it, and the page's colour around it
@@ -7463,7 +7598,7 @@ main.nt-sheet .nt-sheet-title > h1 {
  * Settings, the section for adults, as a device's settings: grouped lists on the page's grey. From
  * 600 CSS px the section's list is a column at the left, sticky, under "Settings" at 34 bold and its
  * close, and the page beside it, under its bar — the heading at 17 semibold in its middle, wrapping
- * where it does not fit, the way back before it and Save after it, whole —, its groups in a column of 37rem. Below 600 the list is the
+ * where it does not fit, the way back before it, whole —, its groups in a column of 37rem. Below 600 the list is the
  * first page, its heading at 34 bold at its start and its close at its end, and each other page
  * stands under its bar. A group is white, radius 12, its caption above it at 13 in capitals and its
  * note under it at 13, in the secondary colour; its rows are 44 high at least, the words at 17, a
@@ -7582,8 +7717,7 @@ main.nt-settings-list .nt-sheet-title > h1 {
   font-weight: var(--nt-weight-heading);
   text-align: start;
 }
-button.nt-set-back,
-button.nt-set-save {
+button.nt-set-back {
   min-inline-size: 0;
   padding: 0 0.5rem;
   border-color: transparent;
@@ -7591,8 +7725,6 @@ button.nt-set-save {
   border-radius: 0;
   color: var(--nt-accent-text);
   font-size: 1.0625rem;
-}
-button.nt-set-back {
   display: inline-flex;
   align-items: center;
   gap: 0.125rem;
@@ -7603,11 +7735,6 @@ button.nt-set-back {
   display: flex;
   flex: none;
   font-size: 1.375rem;
-}
-
-button.nt-set-save[aria-disabled="true"] {
-  color: var(--nt-text-muted);
-  cursor: default;
 }
 /* A profile's page: the avatar, the name and whose it is, above the groups. */
 .nt-set-hero {
@@ -10476,10 +10603,6 @@ dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-save {
   color: #ffffff;
   font-weight: 600;
 }
-dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-drop {
-  color: var(--nt-error);
-  font-weight: 600;
-}
 /*
  * A question of the account in Settings and its fresh sign-in, the mockup's: 340 wide on the PIN's
  * warm white, the question at 18 bold, its line at 13, then the buttons one under another, 44 high
@@ -10659,6 +10782,37 @@ dialog.nt-pin > h2.nt-pin-title {
   margin: 0.875rem 0 0;
   font-size: 1.125rem;
   font-weight: var(--nt-weight-heading);
+  text-align: center;
+}
+/* What the pad says to a child first, over its line: 15 semibold, with its speaker at the end. */
+.nt-pin-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: stretch;
+  gap: 0.25rem;
+  margin-block-start: 0.375rem;
+}
+.nt-pin-call > p {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  padding-inline-start: 2.125rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.nt-pin-call > .nt-read-aloud {
+  display: contents;
+}
+.nt-pin-call > .nt-read-aloud button.nt-icon-only {
+  flex: none;
+  margin-inline-end: -0.625rem;
+}
+.nt-pin-call > .nt-read-aloud > .nt-hint {
+  flex-basis: 100%;
   text-align: center;
 }
 dialog.nt-pin > p.nt-pin-line {
@@ -14078,7 +14232,45 @@ button.nt-letter-wrong::after {
 }
 /* On a phone the lesson's bar is the row's whole: the profile is behind Back, as the mockup has it. */
 @media (width < 600px) {
-  .nt-top:has(.nt-stage-bar) > .nt-top-end {
+  .nt-top:has(.nt-stage-bar) > .nt-top-end:not(:has(.nt-report-flag)) {
+    display: none;
+  }
+  .nt-top:has(.nt-stage-bar) > .nt-top-end > .nt-learner-pill {
+    display: none;
+  }
+  /* The flag of a task stands beside the bar, which gives way: its dots narrower, to what its
+     line leaves them, and its title cut. */
+  .nt-top:has(.nt-stage-bar):has(.nt-report-flag) {
+    flex-wrap: nowrap;
+  }
+  .nt-top:has(.nt-report-flag) > .nt-top-pill:has(.nt-stage-bar) {
+    min-inline-size: 0;
+    padding-inline-end: 0.625rem;
+  }
+  .nt-top:has(.nt-report-flag) .nt-top-heading:has(> .nt-stage-bar) {
+    grid-template-columns: auto minmax(0, max-content);
+    column-gap: 0.375rem;
+    min-inline-size: 0;
+  }
+  .nt-top:has(.nt-report-flag) .nt-stage-bar > button.nt-segments-open {
+    white-space: nowrap;
+  }
+  .nt-top:has(.nt-report-flag) .nt-stage-dots {
+    gap: 0.1875rem;
+    min-inline-size: 0;
+  }
+  .nt-top:has(.nt-report-flag) .nt-stage-dots > span {
+    flex: 0 1 auto;
+    inline-size: 0.6875rem;
+    min-inline-size: 0.125rem;
+  }
+  .nt-top:has(.nt-report-flag) .nt-stage-dots > span[data-state="now"] {
+    inline-size: 1.125rem;
+  }
+}
+/* Narrower still, the bar's line alone says which stage it is. */
+@media (width < 380px) {
+  .nt-top:has(.nt-report-flag) .nt-stage-dots {
     display: none;
   }
 }
@@ -14526,7 +14718,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   margin: 0;
 }
 /* The row: the lines take what the sign, the switch and the buttons leave, the buttons going under
-   them, across the row, where the lines would have less than 200. */
+   them, across the row, where the lines would have less than 196, what the narrowest plaque leaves. */
 .nt-plaque-row {
   display: flex;
   flex: none;
@@ -14539,10 +14731,19 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   flex: 100 1 0;
   flex-direction: column;
   gap: 0.25rem;
-  min-inline-size: 12.5rem;
+  min-inline-size: 12.25rem;
 }
 .nt-plaque-lines > p {
   margin: 0;
+}
+/* With no words in sight, as on a phone where the verdict over the row stands in their place, no
+   sign and no room of theirs: the switch and the buttons share the row. The words a screen reader
+   alone reads stay. */
+.nt-plaque-row:not(:has(> .nt-plaque-lines > :not(.nt-hidden-label))) > .nt-tutor-sign {
+  display: none;
+}
+.nt-plaque-row > .nt-plaque-lines:not(:has(> :not(.nt-hidden-label))) {
+  position: absolute;
 }
 .nt-tutor-plaque .nt-plaque-lines > p.nt-bubble {
   max-inline-size: none;
@@ -14568,10 +14769,11 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   flex: 1 1 auto;
   padding: 0;
 }
+/* In the narrowest plaque Hint and Check stand side by side still, a longer caption in two lines. */
 .nt-tutor-plaque button.nt-walk-primary {
-  flex: 1 0 auto;
-  min-inline-size: 8.75rem;
-  padding-inline: 1.125rem;
+  flex: 1 1 auto;
+  min-inline-size: min(8.75rem, var(--nt-plaque-size, 44rem) - 9.375rem);
+  padding: 0 1.125rem;
 }
 /*
  * The picture of a technique, in every card of it: white, as its file is, in a box of the picture's
@@ -14621,7 +14823,10 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
  * the sky of the way in, its foot an arc, with "Lesson complete" and the stages ticked; the
  * technique's card rising out of the box, tilted, the box's lid behind it and its front over its
  * foot, with what the technique does; and Back to Home. Each size runs along a line from the
- * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes.
+ * phone's at 390 to the iPad's at 1194, so that nothing steps as the window changes. Back to Home
+ * is in sight at every height: where the window has less room, the gaps over the box, over the
+ * button and under it close first, then the technique's picture is drawn smaller, and where even
+ * that is too tall the screen scrolls under the button, which stays at its foot.
  */
 main.nt-task-screen:has(> .nt-walk-end) {
   position: relative;
@@ -14657,11 +14862,31 @@ main.nt-task-screen:has(> .nt-walk-end)
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 5rem;
+  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 0;
   overflow: hidden auto;
+  --nt-end-foot: 1rem;
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c7c7cc 1.1px, rgba(199, 199, 204, 0) 1.4px);
   background-size: 26px 26px;
+}
+/* A line at the screen's foot, that the lesson is not saved, stands under the button. */
+main.nt-task-screen:has(> .nt-task-foot > :not(:empty)) > .nt-walk-end {
+  --nt-end-foot: 5rem;
+}
+.nt-walk-end > :is(.nt-walk-end-title, .nt-walk-end-stages, .nt-walk-end-box) {
+  flex: none;
+}
+.nt-walk-end-gap {
+  flex: 0 1 clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
+  min-block-size: 2rem;
+}
+.nt-walk-end-gap[data-over="home"] {
+  flex-basis: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
+  min-block-size: 1.25rem;
+}
+.nt-walk-end-gap[data-over="foot"] {
+  flex-basis: 5rem;
+  min-block-size: var(--nt-end-foot);
 }
 .nt-walk-end-sky {
   position: absolute;
@@ -14725,7 +14950,6 @@ main.nt-task-screen:has(> .nt-walk-end)
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-block-start: clamp(5.75rem, 142.49px - 4.229vw, 7.875rem);
 }
 .nt-walk-end-box::before {
   position: absolute;
@@ -14770,11 +14994,16 @@ main.nt-task-screen:has(> .nt-walk-end)
   font-weight: var(--nt-weight-bold);
   line-height: 1rem;
 }
+/* No taller than what the window leaves once the gaps have closed, and never less than 7rem. */
 .nt-technique-pic.nt-walk-end-pic {
   inline-size: 100%;
+  max-block-size: max(7rem, 100dvh - clamp(35rem, 631.3px - 5.97vw, 38rem));
   margin-block-start: 0.625rem;
   border-radius: 0.5rem;
   box-shadow: none;
+}
+.nt-walk-end-pic > img {
+  object-fit: contain;
 }
 .nt-walk-end-front {
   position: relative;
@@ -14821,11 +15050,11 @@ main.nt-task-screen:has(> .nt-walk-end)
   line-height: 1.5rem;
 }
 button.nt-walk-end-home {
-  position: relative;
+  position: sticky;
+  inset-block-end: var(--nt-end-foot);
   flex: none;
   inline-size: clamp(17.5rem, 395.83px - 9.701vw, 22.375rem);
   max-inline-size: 100%;
-  margin-block-start: clamp(3.75rem, 101.58px - 3.483vw, 5.5rem);
   border-radius: 1.625rem;
   box-shadow: 0 10px 24px rgba(0, 113, 227, 0.28);
   font-size: 1.0625rem;

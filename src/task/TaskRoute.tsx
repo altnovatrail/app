@@ -5,8 +5,9 @@
 // what api keeps of it: the option tapped by its last submission and its wrong answers; the screen
 // takes the package's manifest and technique catalog from the shared cache,
 // and the history of writing this device keeps from the profile's database. An attempt found closed
-// is a screen of its own, with why, "Try it again" and Home, and one closed unchecked asks
-// CheckPackages; one api does not know, or with no attempt open, goes home in place of itself, so
+// is a screen of its own, with why, "Try it again" and Home, and one whose task was taken away a card
+// of its own, with the next task in place of the same; one closed so, or unchecked, asks
+// CheckPackages. One api does not know, or with no attempt open, goes home in place of itself, so
 // that "back" does not come here again.
 import { Cause, CloseReason } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import type { OpenAttempt } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
@@ -35,12 +36,13 @@ import { lastTryOf } from "../paper/moduleTask.ts";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { answersOnWidget, widgetTakesPointers } from "../paper/widgetProps.ts";
-import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
+import { CLOSED_KEYS, closedBy, takenAway } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { type Attempt, addProfile, attemptOver, openProfile } from "../storage/profile.ts";
 import { elsewhere } from "../works/bring.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { useAttempt } from "./AttemptContext.tsx";
+import { StoppedTask } from "./StoppedTask.tsx";
 
 export function TaskRoute({
   profileId,
@@ -88,7 +90,15 @@ export function TaskRoute({
 type Read =
   | { readonly status: "loading" }
   | { readonly status: "failed"; readonly failure: Failure }
-  | { readonly status: "closed"; readonly reason: CloseReason; readonly origin?: AttemptOrigin }
+  | {
+      readonly status: "closed";
+      readonly reason: CloseReason;
+      readonly origin?: AttemptOrigin;
+      /** The task's package, by what the device kept of the attempt. */
+      readonly digest?: string;
+      /** The module of a task taken away, by that package. */
+      readonly moduleId?: string;
+    }
   | { readonly status: "ready"; readonly opened: Opened };
 
 export interface TaskProps {
@@ -136,14 +146,23 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
             .then((held) => held?.readAttempt(attemptId))
             .catch(() => undefined);
           const origin = was?.attempt.origin ?? originOf(attemptId);
+          const stopped = closed === CloseReason.TASK_STOPPED;
+          const digest = was?.attempt.digest;
+          // Read before the check below, which may put the package out of the cache.
+          const manifest =
+            stopped && digest !== undefined
+              ? await views.get(digest, "manifest").catch(() => undefined)
+              : undefined;
           await attemptOver(device, profileId, attemptId, { works });
-          if (closed === CloseReason.UNCHECKED) void checks.check();
+          if (stopped || closed === CloseReason.UNCHECKED) void checks.check();
           onAttempt(undefined);
           if (current) {
             setRead({
               status: "closed",
               reason: closed,
               ...(origin === undefined ? {} : { origin }),
+              ...(digest === undefined ? {} : { digest }),
+              ...(manifest === undefined ? {} : { moduleId: manifest.view.id }),
             });
           }
         } else if (failure.kind === "refused" && failure.cause === Cause.NOT_FOUND) {
@@ -274,6 +293,27 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
         <ProfilePill className="nt-home-bar" />
         <ReadFailed failure={read.failure} onRetry={() => setAttempt((n) => n + 1)} home />
       </>
+    );
+  }
+  // Taken away while it was open, or since it closed, which "Try it again" found out.
+  const notAnew = again.failure !== undefined && takenAway(again.failure);
+  if (read.status === "closed" && (read.reason === CloseReason.TASK_STOPPED || notAnew)) {
+    const { moduleId, digest } = read;
+    // Read at the press where it is not known yet: no other close needs the module.
+    const moduleOf = async () => {
+      if (moduleId !== undefined || digest === undefined) return moduleId;
+      const manifest = await views.get(digest, "manifest").catch(() => undefined);
+      return manifest?.view.id;
+    };
+    return (
+      <StoppedTask
+        anew={notAnew}
+        profileId={profileId}
+        device={device}
+        moduleOf={moduleOf}
+        origin={read.origin}
+        lesson={lesson}
+      />
     );
   }
   if (read.status === "closed") {

@@ -1,12 +1,13 @@
 // What app reads of a lesson run (LearningService in the contract): the lesson's full ID,
 // which keys its state on the device; the kind of each segment; how a run ended, in words; and the
-// places of the task segments that ended, from a refusal that carries them. None of it needs the
-// DOM.
+// places of the task segments that ended and of those whose task is stopped, from a run or from a
+// refusal that carries them. None of it needs the DOM.
 import {
   Cause,
   type EngineChoice,
   RunEndReason,
 } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import type { LessonRun } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
 import type { DemoState } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import type { Failure } from "../api/failure.ts";
@@ -71,17 +72,34 @@ export function endChoiceOf(failure: Failure): EngineChoice | undefined {
   return failure.data.case === "runEnd" ? failure.data.value.choice : undefined;
 }
 
+/** The task segments the lesson waits for no more, by their places from 1. */
+export interface Over {
+  readonly ended: readonly number[];
+  /**
+   * Not ended, and the task given to nobody any more: the lesson goes past such a one when the
+   * learner comes to it. Apart from those ended, after the last of which a lesson opens: what stands
+   * before a stopped task the learner may not have seen.
+   */
+  readonly stopped: readonly number[];
+}
+
+/** The task segments a run waits for no more. */
+export function overOf(run: Pick<LessonRun, "endedSegments" | "stoppedSegments">): Over {
+  return { ended: run.endedSegments, stopped: run.stoppedSegments };
+}
+
 /**
- * The places of the task segments that ended, if a failure is a refusal that carries them:
+ * The task segments the run waits for no more, if a failure is a refusal that carries them:
  * `CAUSE_SEGMENTS_NOT_ENDED` of "lesson done" and `CAUSE_SEGMENT_UNAVAILABLE` of a segment's attempt.
  * One of them without its places is "unsaid": what ended is to be asked, not taken as nothing.
  */
-export function endedOf(failure: Failure): readonly number[] | "unsaid" | undefined {
+export function overSaid(failure: Failure): Over | "unsaid" | undefined {
   if (failure.kind !== "refused") return undefined;
   if (failure.cause !== Cause.SEGMENTS_NOT_ENDED && failure.cause !== Cause.SEGMENT_UNAVAILABLE) {
     return undefined;
   }
-  return failure.data.case === "endedSegments" ? failure.data.value.places : "unsaid";
+  if (failure.data.case !== "endedSegments") return "unsaid";
+  return { ended: failure.data.value.places, stopped: failure.data.value.stoppedPlaces };
 }
 
 /**

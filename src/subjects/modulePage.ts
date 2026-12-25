@@ -11,7 +11,7 @@ import { listFormat } from "../i18n/intl.ts";
 import type { Language } from "../i18n/language.ts";
 import type { Words } from "../i18n/words.ts";
 import type { ExampleTask, Opened, TaskCounts } from "../packages/views.ts";
-import { agesOf, gradesOf, othersOf, subjectOf } from "./audience.ts";
+import { agesList, agesOf, gradesOf, othersOf, subjectOf } from "./audience.ts";
 import { languageNames, nameOf, noTranslation } from "./languages.ts";
 import { aboutOf, languagesOf, type ModuleCard } from "./modules.ts";
 import { judged, MARKS, type SkillStatus, STATES } from "./states.ts";
@@ -125,12 +125,12 @@ function kindOf(card: ModuleCard, words: Words): string | undefined {
  * age group, and the other age groups under it. An age group is a category of consent and of
  * admission to AI, not the learners' age: a module of grade 1 is for "Grade 1", not "Under 13".
  */
-function forFact(manifest: open.Manifest, words: Words, language: Language): PageFact | undefined {
+function forFact(manifest: open.Manifest, words: Words): PageFact | undefined {
   const about = aboutOf(manifest);
   if (about === undefined) return undefined;
   const ages = agesOf(about);
   const first = ages[0];
-  const grades = gradesOf(about, words, language);
+  const grades = gradesOf(about, words);
   const value = grades ?? (first === undefined ? undefined : words.text(`subjects.age-${first}`));
   if (value === undefined) return undefined;
   const sub =
@@ -257,7 +257,7 @@ function factsOf(
       sub: words.text("module.fact-lessons-sub", { count: input.lessons }),
     });
   }
-  const audience = forFact(manifest, words, language);
+  const audience = forFact(manifest, words);
   if (audience !== undefined) facts.push(audience);
   const languages = languagesOf(manifest);
   const tags = [languages.explanation, ...languages.translations];
@@ -288,13 +288,11 @@ function infoOf(manifest: open.Manifest, words: Words, language: Language): Page
     license: true,
   });
   if (about !== undefined) {
-    const ages = agesOf(about).map((age) => words.text(`subjects.age-${age}`));
-    const grades = gradesOf(about, words, language);
+    const ages = agesList(agesOf(about), words, language);
+    const grades = gradesOf(about, words);
     info.push({
       name: words.text("subjects.about-for"),
-      value: [listFormat(language, { type: "unit" }).format(ages), ...(grades ? [grades] : [])]
-        .filter((part) => part !== "")
-        .join(" · "),
+      value: [ages, ...(grades ? [grades] : [])].filter((part) => part !== "").join(" · "),
     });
   }
   info.push({
@@ -328,7 +326,7 @@ export function pageOf(
   const tiers = tiersOf(input, statuses, words, compare);
   const skillCount = tiers.reduce((sum, tier) => sum + tier.skills.length, 0);
   const about = aboutOf(manifest);
-  const grades = about === undefined ? undefined : gradesOf(about, words, language);
+  const grades = about === undefined ? undefined : gradesOf(about, words);
   const kind = kindOf(card, words);
   const line = [
     subjectOf(manifest.subject, words),

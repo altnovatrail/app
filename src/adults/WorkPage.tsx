@@ -3,9 +3,10 @@
 // module's author, each opening a window with the whole of them and the advice; then the attempts by
 // day, newest first, a page of api at a time: the skills a solved one trained — a task not solved
 // names no topic, which could give the solution away, and api gives none —, or its lesson; its time
-// and how it came out; why the engine gave it, which only this page says; and that grown-up mode
-// acted on it, so that it does not count. Where the profile has several modules, each row names its
-// own. In the device's language, as the section is; a module's words in the language they came in.
+// and how it came out, or that its task was stopped and it does not count; why the engine gave it,
+// which only this page says; and that grown-up mode acted on it, so that it does not count. Where the
+// profile has several modules, each row names its own. In the device's language, as the section is; a
+// module's words in the language they came in.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import type {
   AttemptRecord,
@@ -39,6 +40,7 @@ import {
   dayTitle,
   howText,
   isSolved,
+  isStopped,
   type ModuleName,
   moduleOf,
   readWork,
@@ -225,7 +227,7 @@ function AttemptRow({
               {" · "}
             </>
           )}
-          <span className="nt-work-how" data-solved={solved ? "" : undefined}>
+          <span className="nt-work-how" data-solved={solved && !isStopped(record) ? "" : undefined}>
             {howText(record, words)}
           </span>
         </span>{" "}

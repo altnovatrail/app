@@ -79,12 +79,19 @@ export function shownOf(
 /**
  * How the band of options stands: on the last answer, blue under two pips and its words, while it
  * is not solved; once the answers are used up, grey — one pip where the first wrong option used
- * them up, a choice of two, two after a last answer —; else as always.
+ * them up, a choice of two, two after a last answer —; of a task taken away, grey too, with the
+ * words that it is closed; else as always.
  */
 export function triesOf(
-  task: { readonly lastAnswer?: LastTry; readonly usedUp?: true; readonly solved?: true },
+  task: {
+    readonly lastAnswer?: LastTry;
+    readonly usedUp?: true;
+    readonly stopped?: true;
+    readonly solved?: true;
+  },
   words: Words,
 ): OptionTries | undefined {
+  if (task.stopped === true) return { state: "spent", tries: 1, line: words.text("task.stopped") };
   if (task.usedUp === true) {
     return {
       state: "spent",

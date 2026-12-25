@@ -62,12 +62,12 @@ async function partOf(files: Files) {
     const text = typeof value === "string" ? value : JSON.stringify(value);
     packed.push(await pack({ name: file.slice(4), bytes: new TextEncoder().encode(text) }));
   }
-  return new Uint8Array(await writeZip(packed, new Date()).arrayBuffer());
+  return new Uint8Array(await writeZip(packed, new Date(2026, 10, 10, 13, 45)).arrayBuffer());
 }
 
 /** How api answers: what a test changes, and what it was asked. */
 const at = {
-  version: "14",
+  version: "15",
   /** Throws what the export fails by. */
   fails: undefined as (() => never) | undefined,
   /** Waited for before a work is given. */
@@ -79,7 +79,7 @@ const at = {
 const saved: { name: string; url: string }[] = [];
 
 beforeEach(() => {
-  at.version = "14";
+  at.version = "15";
   at.fails = undefined;
   at.work = undefined;
   at.storedAt = "2026-11-10T10:45:00Z";
@@ -241,7 +241,7 @@ describe("the window of an export", () => {
   });
 
   it("offers a reload where api writes another version of the format", async () => {
-    at.version = "15";
+    at.version = "16";
     const on = open();
     await screen.findByRole("dialog", { name: "NovaTrail has been updated" });
     await press("Reload");

@@ -4,6 +4,7 @@
 // for adults. Off, speech stops at once. On, where the tutor's words cannot be said on this device,
 // a line says why. Outside a learner's screens there is no button.
 import { useState } from "react";
+import { settingsSent } from "../account/settingsQueue.ts";
 import { useApi } from "../api/ApiContext.tsx";
 import { ApiError, type Failure, parseFailure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
@@ -47,6 +48,7 @@ function Toggle({
     setFailure(undefined);
     if (!to) voicing.speech.stop();
     try {
+      await settingsSent(api, profileId);
       const answer = await api.account.setVoicing({ profileId, voicing: { enabled: to } });
       if (answer.profile === undefined) throw new ApiError({ kind: "invalid" });
       onSaved?.(answer.profile);

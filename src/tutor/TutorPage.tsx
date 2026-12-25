@@ -20,7 +20,7 @@ const SECTIONS = [
   ["tutor.gets", ["tutor.gets-1", "tutor.gets-2", "tutor.gets-3"]],
   ["tutor.learn", ["tutor.learn-1"]],
   ["tutor.personal", ["tutor.personal-1", "tutor.personal-2"]],
-  ["tutor.problem", ["tutor.problem-1", "tutor.problem-2"]],
+  ["tutor.problem", ["tutor.problem-1", "tutor.problem-2", "tutor.problem-3"]],
 ] as const;
 
 /**

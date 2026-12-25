@@ -1069,6 +1069,76 @@ describe("a module's card on Home", () => {
     await page.viewport(390, 844);
   });
 
+  it("breaks no word beside a tile's ring at any width, in both languages, Continue under it where it must", async () => {
+    // The words of a line, each in the row or rows it is drawn in.
+    const broken = (line: Element) => {
+      const text = line.firstChild as Text;
+      const cut: string[] = [];
+      for (const word of text.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map((box) => box.top)).size > 1) cut.push(word[0]);
+      }
+      return cut;
+    };
+    for (const language of ["ru", "en"] as const) {
+      // Home gives its cards the window less 16 on each side.
+      render(
+        inLanguage(
+          <ul style={{ margin: 0, padding: "0 1rem" }}>
+            <HomeCard
+              card={{
+                ...MATH,
+                lesson: { ...LESSON, open: false, step: 1, steps: 6, passed: 6, lessons: 36 },
+                tasks: { done: 24, all: 1080 },
+              }}
+              onSolve={() => {}}
+              onTaskSkill={() => {}}
+            />
+          </ul>,
+          language,
+        ),
+      );
+      const lesson = document.querySelector('.nt-way[data-mode="lesson"]') as HTMLElement;
+      const under = () => {
+        const [ring, go] = [".nt-way-prog", ".nt-way-go"].map((part) =>
+          (lesson.querySelector(part) as Element).getBoundingClientRect(),
+        );
+        return (go as DOMRect).top >= (ring as DOMRect).bottom;
+      };
+      for (const width of [320, 360, 390, 430, 600, 768, 1180, 1194]) {
+        await page.viewport(width, 844);
+        for (const line of document.querySelectorAll(".nt-way-prog-words > *")) {
+          expect(broken(line), `${language} at ${width}`).toEqual([]);
+        }
+      }
+      // Russian's Continue is the longer, and goes under the ring on a phone.
+      await page.viewport(390, 844);
+      expect(under(), language).toBe(language === "ru");
+      await page.viewport(1180, 820);
+      expect(under(), language).toBe(false);
+      cleanup();
+    }
+    await page.viewport(390, 844);
+  });
+
+  it("names a card's squares by their states, parted by commas in both languages", () => {
+    const counts = { ...NONE, mastered: 3, locked: 2 };
+    render(inLanguage(<SkillDots counts={counts} />, "ru"));
+    expect(
+      screen.getByRole("img", { name: "Все навыки: Освоено: 3, Ещё закрыт: 2" }),
+    ).toBeInTheDocument();
+    cleanup();
+    render(inLanguage(<SkillDots counts={counts} />));
+    expect(
+      screen.getByRole("img", { name: "All the skills: Mastered: 3, Locked: 2" }),
+    ).toBeInTheDocument();
+    cleanup();
+    card({ ...MATH, skills: counts }, {}, "ru");
+    expect(skillCells()).toHaveAccessibleName("Все навыки: Освоено: 3, Ещё закрыт: 2");
+  });
+
   it("tells a cell by its state alone where no map names the module's skills", async () => {
     card(MATH);
     const squares = skillCells();

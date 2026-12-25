@@ -30,7 +30,6 @@ import { keyed } from "../ownkey/OwnKeyContext.tsx";
 import type { Device } from "../storage/device.ts";
 import { ACCOUNT_PAGE, AccountPage } from "./AccountPage.tsx";
 import { DevicePage } from "./DevicePage.tsx";
-import { LeaveProvider, useLeave } from "./leave.tsx";
 import { OWN_KEY_PAGE, OwnKeyPage } from "./OwnKeyPage.tsx";
 import { inOrder } from "./order.ts";
 import { ProfileOffPage } from "./ProfileOff.tsx";
@@ -63,7 +62,6 @@ function subOf(
  */
 function AddRow({ full, onAdd }: { readonly full: boolean; readonly onAdd: () => void }) {
   const { words } = useLanguage();
-  const leave = useLeave();
   const id = useId();
   return (
     <button
@@ -72,7 +70,7 @@ function AddRow({ full, onAdd }: { readonly full: boolean; readonly onAdd: () =>
       aria-disabled={full || undefined}
       aria-describedby={`${id}-sub`}
       onClick={() => {
-        if (!full) leave(onAdd);
+        if (!full) onAdd();
       }}
     >
       <TileIcon icon="add" tile={full ? "grey" : "blue"} />
@@ -111,7 +109,6 @@ export function SectionList({
   readonly account?: boolean;
 }) {
   const { language, words } = useLanguage();
-  const leave = useLeave();
   const sorted = useMemo(() => inOrder(profiles, language), [profiles, language]);
   return (
     <>
@@ -123,9 +120,7 @@ export function SectionList({
             sub={words.text(subOf(profile))}
             lead={<Avatar code={profile.avatar} size="choice" />}
             current={shown === profile.profileId}
-            onPress={() =>
-              shown === profile.profileId ? onProfile(profile) : leave(() => onProfile(profile))
-            }
+            onPress={() => onProfile(profile)}
           />
         ))}
         {onAdd === undefined ? null : <AddRow full={childrenFull(profiles)} onAdd={onAdd} />}
@@ -135,14 +130,14 @@ export function SectionList({
           label={words.text("device.title")}
           lead={<TileIcon icon="set-device" tile="grey" />}
           current={shown === "device"}
-          onPress={() => leave(() => navigate(DEVICE_PAGE))}
+          onPress={() => navigate(DEVICE_PAGE)}
         />
         <LinkRow
           label={words.text("language.title")}
           value={NAMES[language]}
           lead={<TileIcon icon="set-language" tile="blue" />}
           current={shown === "language"}
-          onPress={() => leave(() => navigate(LANGUAGE_PAGE))}
+          onPress={() => navigate(LANGUAGE_PAGE)}
         />
         {/* The own key is the owner's as an adult learner: an account with no such profile has none. */}
         {profiles.some(keyed) ? (
@@ -150,7 +145,7 @@ export function SectionList({
             label={words.text("ownkey.title")}
             lead={<TileIcon icon="set-key" tile="orange" />}
             current={shown === "own-key"}
-            onPress={() => leave(() => navigate(OWN_KEY_PAGE))}
+            onPress={() => navigate(OWN_KEY_PAGE)}
           />
         ) : null}
       </Group>
@@ -160,12 +155,12 @@ export function SectionList({
             label={words.text("adults.account")}
             lead={<TileIcon icon="set-account" tile="indigo" />}
             current={shown === "account"}
-            onPress={() => leave(() => navigate(ACCOUNT_PAGE))}
+            onPress={() => navigate(ACCOUNT_PAGE)}
           />
         </Group>
       ) : null}
       <p className="nt-set-foot">
-        <button type="button" className="nt-link" onClick={() => leave(onLegal)}>
+        <button type="button" className="nt-link" onClick={onLegal}>
           {words.text("adults.privacy")}
         </button>
       </p>
@@ -360,12 +355,8 @@ export function AdultSection({
     />
   );
   return (
-    <LeaveProvider>
-      <SectionPlaceProvider
-        value={{ first: page === "", list, ...(up === undefined ? {} : { up }) }}
-      >
-        {shown}
-      </SectionPlaceProvider>
-    </LeaveProvider>
+    <SectionPlaceProvider value={{ first: page === "", list, ...(up === undefined ? {} : { up }) }}>
+      {shown}
+    </SectionPlaceProvider>
   );
 }

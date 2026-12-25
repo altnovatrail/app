@@ -106,6 +106,7 @@ import { HomeScreen } from "../subjects/MySubjects.tsx";
 import type { ModuleAbout, ModuleCard, SkillList } from "../subjects/modules.ts";
 import { CatalogScreen } from "../subjects/SubjectsPage.tsx";
 import type { SkillCounts } from "../subjects/states.ts";
+import { StoppedTask } from "../task/StoppedTask.tsx";
 import {
   atRest,
   axeViolations,
@@ -379,7 +380,11 @@ function lessonScreen(children: ReactNode, props: Partial<LessonScreenProps> = {
     <LessonScreen
       title="Gaps and posts"
       language="en"
-      course={{ kinds: ["explanation", "example", "task", "explanation"], ended: new Set() }}
+      course={{
+        kinds: ["explanation", "example", "task", "explanation"],
+        ended: new Set(),
+        stopped: new Set(),
+      }}
       place={2}
       shown={2}
       unsaved={false}
@@ -1574,6 +1579,18 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
       ),
   ],
   [
+    "the sheet of a task of a module taken away while it was open",
+    () => moduleSheet({ chosen: 0, over: true, stopped: true, verdict: { kind: "stopped" } }),
+  ],
+  [
+    "a task taken away, opened again",
+    () => (
+      <ApiProvider value={{} as Api}>
+        <StoppedTask anew={false} profileId="p1" device={memoryDevice().device} />
+      </ApiProvider>
+    ),
+  ],
+  [
     "the sheet of a task of a module whose work could not be read",
     () => moduleSheet({ verdict: { kind: "unreadable", reason: "several_final_answers" } }),
   ],
@@ -1610,7 +1627,11 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "lesson with its segments open, two passed and a task over",
     () =>
       lessonScreen(<p>A fence has posts and gaps between them.</p>, {
-        course: { kinds: ["explanation", "example", "task", "explanation"], ended: new Set([3]) },
+        course: {
+          kinds: ["explanation", "example", "task", "explanation"],
+          ended: new Set([3]),
+          stopped: new Set(),
+        },
         place: 4,
         shown: 1,
         module: "Number puzzles",
@@ -1644,7 +1665,11 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "lesson on a task that ended, with Continue",
     () =>
       lessonScreen(<p>This task is over</p>, {
-        course: { kinds: ["explanation", "example", "task", "explanation"], ended: new Set([3]) },
+        course: {
+          kinds: ["explanation", "example", "task", "explanation"],
+          ended: new Set([3]),
+          stopped: new Set(),
+        },
         place: 4,
         shown: 3,
       }),

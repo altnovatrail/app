@@ -6,8 +6,10 @@
 // (`checkMarks`); and the box of techniques at the lesson's end. Nothing here leaves the device. No
 // DOM.
 import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import type { WidgetResume, WidgetView } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { passedOf } from "../passed.ts";
+import type { Over } from "../run.ts";
 
 /** A stage of the lesson: the steps' own, and the task segments as the stage of practice. */
 export type StageKey = "riddle" | "key" | "fork" | "practice" | "recognize" | "box";
@@ -157,6 +159,14 @@ export function seenAfter(
 }
 
 /**
+ * What the widget goes on from where a step is come to again: its state as the learner left it, with
+ * its version and the view it stands on; none while no move stands, as the step's view lays the same.
+ */
+export function resumeOf(sight: Seen, version: number, view: WidgetView): WidgetResume | undefined {
+  return sight.net > 0 ? { state: sight.now, version, view } : undefined;
+}
+
+/**
  * A step that waits on a state, judged on the state the widget reported: right when it is the
  * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
  * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
@@ -190,6 +200,23 @@ export function judgedAtMove(
   stage: StageKey | undefined,
 ): boolean {
   return step?.state !== undefined && stage === "recognize";
+}
+
+/**
+ * Whether a phone's plaque, too small for both, says what the tutor answers, a hint's `question`, a
+ * verdict or a fork's words, `answered`, in the place of the step's own words. A step not right yet
+ * keeps them where its paper has no instruction, which says what to do too, and where a move takes
+ * the verdict off: come back then, they would grow the plaque and draw the card back under the finger.
+ */
+export function wordsGiveWay(
+  step: open.WalkthroughStep | undefined,
+  stage: StageKey | undefined,
+  say: { readonly question: boolean; readonly answered: boolean; readonly right: boolean },
+): boolean {
+  if (!say.question && !say.answered) return false;
+  if (say.right) return true;
+  if (step?.instruction === undefined) return false;
+  return say.question || step.state === undefined || judgedAtMove(step, stage);
 }
 
 /**
@@ -588,7 +615,8 @@ export const MINUTES: Readonly<Record<StageKey, number>> = {
 
 /**
  * The stop a lesson opens at: the latest of the one the device kept, the task whose attempt is
- * open, and the one after the last task that ended; the first where none is. A step the device
+ * open, and the one after the last task that ended; the first where none is; and past the tasks that
+ * are stopped, but the last stop, which "lesson done" follows. A step the device
  * kept opens at its stage's first step where it, or a later step of the stage, expects a mark on a
  * place that a step before it marked or laid: those marks live only on the page, so the stage could
  * not be passed without them. `marksOf` gives the marks a stop's step checks.
@@ -596,14 +624,14 @@ export const MINUTES: Readonly<Record<StageKey, number>> = {
 export function openingStop(
   stops: readonly Stop[],
   kept: number | undefined,
-  ended: readonly number[],
+  over: Over,
   open: number | undefined,
   marksOf: (stop: number) => open.WalkthroughStep["marks"],
 ): number {
   const last = stops.length - 1;
   const atTask = (segment: number | undefined) =>
     stops.findIndex((stop) => stop.kind === "task" && stop.segment === segment);
-  const after = Math.max(-1, ...ended.map(atTask)) + 1;
+  const after = Math.max(-1, ...over.ended.map(atTask)) + 1;
   const held = open === undefined ? -1 : atTask(open);
   const stageStart = (at: number): number => {
     const stop = stops[at];
@@ -625,7 +653,24 @@ export function openingStop(
   const keptAt =
     kept === undefined ? 0 : stageStart(Math.min(Math.max(kept, 0), Math.max(last, 0)));
   const from = Math.max(keptAt, after, held, 0);
-  return Math.min(from, Math.max(last, 0));
+  return Math.max(Math.min(pastStopped(stops, from, over.stopped), last), 0);
+}
+
+/**
+ * The stop to go to from `at` on: `at` itself, but for a task whose segment is one of `stopped`, which
+ * is gone past; the count of the stops where none is left.
+ */
+export function pastStopped(
+  stops: readonly Stop[],
+  at: number,
+  stopped: readonly number[],
+): number {
+  let to = at;
+  for (let stop = stops[to]; stop?.kind === "task" && stopped.includes(stop.segment); ) {
+    to += 1;
+    stop = stops[to];
+  }
+  return Math.min(to, stops.length);
 }
 
 /**

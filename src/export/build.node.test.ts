@@ -33,6 +33,8 @@ interface WorkFile {
 }
 const KEPT = STORED.files["works/p-1/attempt-1.json"] as WorkFile;
 const AT = "2026-11-10T10:45:00Z";
+/** When api packed its part: apart from the app's own packing, whose time would differ in the bytes. */
+const PACKED_AT = new Date(2026, 10, 10, 13, 45);
 const COMET: Ordered = { what: "profile", profileId: "p-1" };
 
 /** api's part: the files a vector has under api/, as api packs them. */
@@ -43,7 +45,7 @@ async function partOf(files: Files): Promise<Uint8Array<ArrayBuffer>> {
     const text = typeof value === "string" ? value : JSON.stringify(value);
     packed.push(await pack({ name: file.slice(4), bytes: new TextEncoder().encode(text) }));
   }
-  return new Uint8Array(await writeZip(packed, new Date()).arrayBuffer());
+  return new Uint8Array(await writeZip(packed, PACKED_AT).arrayBuffer());
 }
 
 /** The profile's file of the vector with its works named anew. */
@@ -90,11 +92,11 @@ function setUp(given: Given) {
       exportProfile: async ({ action }) => {
         asked.push({ method: "profile", action });
         const part = await partOf(given.files());
-        return { part, exportFormatVersion: given.version ?? "14" };
+        return { part, exportFormatVersion: given.version ?? "15" };
       },
       exportAccount: async () => {
         asked.push({ method: "account" });
-        return { part: await partOf(given.files()), exportFormatVersion: given.version ?? "14" };
+        return { part: await partOf(given.files()), exportFormatVersion: given.version ?? "15" };
       },
     });
     router.service(WorkService, {
@@ -231,11 +233,11 @@ describe("the file of an export", () => {
       "works/p-1/attempt-1.json",
     ]);
     expect(files["manifest.json"]).toEqual({
-      format: 14,
+      format: 15,
       scope: "profile",
       built_at: new Date(device.now()).toISOString(),
       app_version: "v0.1.0",
-      api_format: "14",
+      api_format: "15",
     });
     expect(files["device/p-1.json"]).toMatchObject({
       attempts: [
@@ -393,7 +395,7 @@ describe("the file of an export", () => {
   });
 
   it("is not made of a part of another version, nor by an api that has no such method", async () => {
-    const other = setUp({ files: () => PLAIN.files, version: "15" });
+    const other = setUp({ files: () => PLAIN.files, version: "16" });
     expect(await other.build()).toEqual({ kind: "old" });
     const none = setUp({
       files: () => {

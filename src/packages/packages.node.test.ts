@@ -74,13 +74,25 @@ async function harness(routes: (router: ConnectRouter) => void) {
   });
   const stale = vi.fn();
   const gone = new Set<string>();
+  const stopped = new Map<string, ReadonlySet<string>>();
   const views = new OpenViews({
     api,
     device: setup.device,
     stale,
     withdrawn: (digest) => gone.has(digest),
+    stopped: (digest) => stopped.get(digest),
   });
-  return { ...setup, api, views, withdrawn: on.withdrawn, stale, apiStale: on.stale, sleeps, gone };
+  return {
+    ...setup,
+    stopped,
+    api,
+    views,
+    withdrawn: on.withdrawn,
+    stale,
+    apiStale: on.stale,
+    sleeps,
+    gone,
+  };
 }
 
 describe("OpenViews", () => {
@@ -98,7 +110,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9", "0.10", "0.11"]);
+    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -379,7 +391,7 @@ describe("OpenViews of the module page", () => {
 
   it("gives the example tasks in their order, each read by the window of versions", async () => {
     let version = "0.6";
-    const { views, stale } = await harness(({ service }) =>
+    const { views, stale, stopped } = await harness(({ service }) =>
       service(PackageService, {
         getExamples(request) {
           expect(request.packageDigest).toBe(D1);
@@ -395,7 +407,12 @@ describe("OpenViews of the module page", () => {
     expect(await views.examples(D1)).toEqual([
       { task: TASK, bandId: "easy", difficulty: 2, skillIds: ["adding"] },
     ]);
-    version = "0.12";
+    // The HTTP cache may keep an answer of before a stop, of this package alone.
+    stopped.set(D2, new Set([TASK.id]));
+    expect(await views.in("ru").examples(D1)).toHaveLength(1);
+    stopped.set(D1, new Set([TASK.id]));
+    expect(await views.examples(D1)).toEqual([]);
+    version = "0.13";
     const error = await views.examples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
@@ -433,11 +450,28 @@ describe("OpenViews.skillExamples", () => {
     );
     expect(await views.skillExamples(D1)).toEqual({ adding: [OTHER, TASK] });
     // No view the cache keeps: asked anew.
-    version = "0.12";
+    version = "0.13";
     const error = await views.skillExamples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
     expect(calls).toBe(2);
+  });
+
+  it("leaves out the tasks known to be stopped, and a skill left with none", async () => {
+    const OTHER = { ...TASK, id: "other" };
+    const { views, stopped } = await harness(({ service }) =>
+      service(PackageService, {
+        getSkillExamples: () =>
+          create(GetSkillExamplesResponseSchema, {
+            skills: {
+              adding: { tasks: [view(OTHER, "0.6"), view(TASK, "0.6")] },
+              counting: { tasks: [view(TASK, "0.6")] },
+            },
+          }),
+      }),
+    );
+    stopped.set(D1, new Set([TASK.id]));
+    expect(await views.in("ru").skillExamples(D1)).toEqual({ adding: [OTHER] });
   });
 
   it("goes with no token, and offers no reload where api has not GetSkillExamples yet", async () => {
@@ -587,6 +621,7 @@ describe("CheckPackages", () => {
   async function kept() {
     let asked: string[] = [];
     let statuses: Record<string, PackageStatus> = {};
+    let stoppedIds: Record<string, string[]> = {};
     const setup = await harness(({ service }) =>
       service(PackageService, {
         checkPackages(request) {
@@ -595,6 +630,7 @@ describe("CheckPackages", () => {
             packages: request.packageDigests.map((packageDigest) => ({
               packageDigest,
               status: statuses[packageDigest] ?? PackageStatus.GIVEN,
+              stoppedTaskIds: stoppedIds[packageDigest] ?? [],
             })),
           });
         },
@@ -610,8 +646,9 @@ describe("CheckPackages", () => {
       cache,
       profile,
       asked: () => asked,
-      answer: (given: Record<string, PackageStatus>) => {
+      answer: (given: Record<string, PackageStatus>, stopped: Record<string, string[]> = {}) => {
         statuses = given;
+        stoppedIds = stopped;
       },
     };
   }
@@ -628,6 +665,7 @@ describe("CheckPackages", () => {
     expect(await checkPackages(setup.api, setup.device)).toEqual({
       withdrawn: [D1],
       unknown: [D2],
+      stopped: new Map(),
     });
     expect(setup.asked()).toEqual([D1, D2]);
     expect(await setup.cache?.get(D1, "manifest")).toBeUndefined();
@@ -636,7 +674,11 @@ describe("CheckPackages", () => {
 
   it("asks nothing with nothing kept", async () => {
     const { api } = await harness(() => {});
-    expect(await checkPackages(api, memoryDevice().device)).toEqual({ withdrawn: [], unknown: [] });
+    expect(await checkPackages(api, memoryDevice().device)).toEqual({
+      withdrawn: [],
+      unknown: [],
+      stopped: new Map(),
+    });
   });
 
   it("checks one at a time, once more after one under way, and later while api knows a digest not", async () => {
@@ -664,6 +706,21 @@ describe("CheckPackages", () => {
     expect(timer.clear).toHaveBeenCalled();
     checks.start();
     expect(DAY).toBeGreaterThan(LATER_MS);
+  });
+
+  it("learns the stopped tasks of the packages still given, and keeps what it knows of the others", async () => {
+    const setup = await kept();
+    const checks = new PackageChecks(setup.api, setup.device, { set: () => 0, clear: () => {} });
+    setup.answer({}, { [D1]: ["sum-1"], [D2]: ["sum-2"] });
+    await checks.check();
+    expect([...checks.stoppedTasks]).toEqual([
+      [D1, new Set(["sum-1"])],
+      [D2, new Set(["sum-2"])],
+    ]);
+    setup.answer({ [D2]: PackageStatus.UNKNOWN }, { [D1]: ["sum-1", "sum-3"] });
+    await checks.check();
+    expect(checks.stoppedTasks.get(D1)).toEqual(new Set(["sum-1", "sum-3"]));
+    expect(checks.stoppedTasks.get(D2)).toEqual(new Set(["sum-2"]));
   });
 
   it("asks nothing later when the check failed", async () => {

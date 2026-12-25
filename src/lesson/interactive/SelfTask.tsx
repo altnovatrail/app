@@ -1,8 +1,8 @@
 // A task of a lesson's stage of practice, on the sheet of a task of a module: the attempt its
 // segment has open, which the run named, or one `BeginAttempt` begins for the segment, with one key
 // until it is done. A second begin of the same segment is refused as already there: the run, read
-// again, names it. A begin refused as the segment is not to be begun — it ended on another device, or
-// a task before it has not — is the lesson's: it leaves the task for where the run stands. An attempt
+// again, names it. A begin refused as the segment is not to be begun — it ended on another device, its
+// task is stopped, or a task before it has not ended — is the lesson's: it leaves the task for where the run stands. An attempt
 // closed elsewhere is begun again so too, by the segment: begun by the attempt before, it would stand
 // outside the lesson, and its right answer would end no segment. While the attempt is begun the sheet
 // is its skeleton, under the window of a task's opening, which the sheet drawn ends, as Solve's; what
@@ -10,7 +10,7 @@
 import { Cause } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../../api/ApiContext.tsx";
-import { type Failure, parseFailure } from "../../api/failure.ts";
+import { ApiError, type Failure, parseFailure } from "../../api/failure.ts";
 import { idempotencyKey } from "../../api/keys.ts";
 import { ProfilePill } from "../../app/LearnerMenu.tsx";
 import { useTaskOpening } from "../../app/TaskOpening.tsx";
@@ -21,7 +21,7 @@ import type { SegmentAttempt } from "../../paper/ModuleSheet.tsx";
 import { SheetLoading } from "../../paper/PaperScreen.tsx";
 import type { Device } from "../../storage/device.ts";
 import { Task } from "../../task/TaskRoute.tsx";
-import { endedOf } from "../run.ts";
+import { type Over, overSaid } from "../run.ts";
 
 export interface SelfTaskProps {
   readonly profileId: string;
@@ -33,10 +33,12 @@ export interface SelfTaskProps {
   /** The attempt the run named open on this segment, if it did. */
   readonly held: string | undefined;
   /**
-   * The segment is not to be begun, these task segments ended — "unsaid" when the refusal names
-   * none: the lesson leaves the task for where its run stands, if it stands elsewhere.
+   * The segment is not to be begun, these task segments over — "unsaid" when the refusal names
+   * none: the lesson leaves the task for where its run stands, if it stands elsewhere. But a task
+   * begun `again`, whose screen is before the learner, it does not take away as stopped: it answers
+   * so, for the screen to say it and lead on.
    */
-  readonly onUnavailable: (ended: readonly number[] | "unsaid") => Promise<void>;
+  readonly onUnavailable: (over: Over | "unsaid", again: boolean) => Promise<"stopped" | undefined>;
   /** The task is done: on to the lesson's next stop. */
   readonly onDone: () => void;
   readonly onLeave: () => void;
@@ -95,50 +97,61 @@ export function SelfTask(props: SelfTaskProps) {
     if (failed) opening.end();
   }, [failed, opening]);
 
-  /** The segment's attempt, begun or found open. */
-  const begin = useCallback(async (): Promise<SegmentAttempt> => {
-    key.current ??= idempotencyKey();
-    try {
-      const answer = await api.learning.beginAttempt({
-        profileId,
-        idempotencyKey: key.current,
-        start: { case: "segment", value: { lessonRunId, segment } },
-        screenLanguage: language,
-        ...holder.routeFields(profileId),
-      });
-      key.current = undefined;
-      const begun = answer.attempt;
-      if (begun === undefined || begun.attemptId === "") throw new Error("api began no attempt");
-      own.current.add(begun.attemptId);
-      return { attemptId: begun.attemptId, begun };
-    } catch (reason) {
-      const failure = parseFailure(reason);
-      if (failure.kind !== "refused") throw reason;
-      key.current = undefined;
-      const ended = endedOf(failure);
-      if (ended !== undefined) await unavailable.current(ended);
-      if (failure.cause !== Cause.ALREADY_EXISTS) throw reason;
-      const run = (
-        await api.learning.getLessonRun({
+  /** The segment's attempt, begun or found open; `again` in place of one shown here and closed. */
+  const begin = useCallback(
+    async (again: boolean): Promise<SegmentAttempt> => {
+      key.current ??= idempotencyKey();
+      try {
+        const answer = await api.learning.beginAttempt({
           profileId,
-          lessonRunId,
+          idempotencyKey: key.current,
+          start: { case: "segment", value: { lessonRunId, segment } },
           screenLanguage: language,
           ...holder.routeFields(profileId),
-        })
-      ).run;
-      const open = run?.openAttempt;
-      if (open === undefined || open.segment?.segment !== segment) throw reason;
-      own.current.add(open.attemptId);
-      return { attemptId: open.attemptId };
-    }
-  }, [api, holder, profileId, lessonRunId, segment, language]);
+        });
+        key.current = undefined;
+        const begun = answer.attempt;
+        if (begun === undefined || begun.attemptId === "") throw new Error("api began no attempt");
+        own.current.add(begun.attemptId);
+        return { attemptId: begun.attemptId, begun };
+      } catch (reason) {
+        const failure = parseFailure(reason);
+        if (failure.kind !== "refused") throw reason;
+        key.current = undefined;
+        const over = overSaid(failure);
+        // The words of a task given to nobody any more, which its screen says itself.
+        if (over !== undefined && (await unavailable.current(over, again)) === "stopped") {
+          throw new ApiError(
+            { ...failure, cause: Cause.NO_CURRENT_VERSION, data: { case: undefined } },
+            reason,
+          );
+        }
+        if (failure.cause !== Cause.ALREADY_EXISTS) throw reason;
+        const run = (
+          await api.learning.getLessonRun({
+            profileId,
+            lessonRunId,
+            screenLanguage: language,
+            ...holder.routeFields(profileId),
+          })
+        ).run;
+        const open = run?.openAttempt;
+        if (open === undefined || open.segment?.segment !== segment) throw reason;
+        own.current.add(open.attemptId);
+        return { attemptId: open.attemptId };
+      }
+    },
+    [api, holder, profileId, lessonRunId, segment, language],
+  );
+
+  const beginAgain = useCallback(() => begin(true), [begin]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a retry begins it again.
   useEffect(() => {
     if (held !== undefined) return;
     let current = true;
     setBegun({ status: "beginning" });
-    void begin().then(
+    void begin(false).then(
       ({ attemptId }) => {
         if (current) setBegun({ status: "open", attemptId });
       },
@@ -177,7 +190,7 @@ export function SelfTask(props: SelfTaskProps) {
       lesson={{
         onBack: onLeave,
         onNext: onDone,
-        begin,
+        begin: beginAgain,
         ahead: !own.current.has(begun.attemptId),
         pill,
         title,

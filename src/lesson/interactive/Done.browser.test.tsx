@@ -6,8 +6,8 @@
 import type { Media } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { Packages } from "../../packages/PackagesContext.tsx";
 import { PackagesProvider } from "../../packages/PackagesContext.tsx";
 import { inLanguage } from "../../test/language.tsx";
@@ -21,6 +21,123 @@ const media: Media = () => Promise.reject(new Error("no files"));
 /** A technique of a package before format 0.7: its title alone, and no picture. */
 const bare = (title: string, more: Partial<open.Technique> = {}) =>
   ({ title, ...more }) as unknown as open.Technique;
+
+describe("the end of a lesson with a tall picture", () => {
+  afterEach(async () => {
+    await page.viewport(1194, 834);
+  });
+
+  const TALL = { width: 240, height: 210 };
+  const drawn: Media = () =>
+    Promise.resolve(
+      new Blob(
+        [
+          `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="210"><rect width="240" height="210" fill="navy"/></svg>`,
+        ],
+        { type: "image/svg+xml" },
+      ),
+    );
+  const boxOf = (part: string) =>
+    (document.querySelector(part) as HTMLElement).getBoundingClientRect();
+
+  /** The end on the lesson's screen, with a line at its foot where one is given. */
+  async function end(language: "en" | "ru", foot = "") {
+    render(
+      inLanguage(
+        <main className="nt-task-screen" style={{ margin: 0 }}>
+          <div className="nt-top" />
+          <WalkEnd
+            stages={stagesOf(stopsOf(SIGNS))}
+            technique={{
+              title: "Записывай каждый ход",
+              description:
+                "После каждого хода записывай, сколько у каждого кувшина или ребёнка, — строка на ход. Если такая строка уже была, попробуй другой ход.",
+              picture: { picture: "tall.png", alt: "A list of moves.", ...TALL },
+            }}
+            reading={false}
+            language="ru"
+            media={drawn}
+            onHome={() => undefined}
+          />
+          <div className="nt-task-foot">
+            <p className="nt-error">{foot}</p>
+          </div>
+        </main>,
+        language,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector<HTMLImageElement>(".nt-walk-end-pic > img")?.complete).toBe(
+        true,
+      ),
+    );
+  }
+
+  it.each([
+    ["ru", 390, 844],
+    ["en", 390, 844],
+    ["ru", 1180, 820],
+    ["en", 1180, 820],
+    ["ru", 1024, 768],
+  ] as const)(
+    "shows it whole with Back to Home under it, nothing to scroll: %s, %i by %i",
+    async (language, width, height) => {
+      await page.viewport(width, height);
+      await end(language);
+      const whole = document.querySelector(".nt-walk-end") as HTMLElement;
+      expect(whole.scrollHeight).toBe(whole.clientHeight);
+      const [front, home] = [boxOf(".nt-walk-end-front"), boxOf(".nt-walk-end-home")];
+      expect(home.top).toBeGreaterThanOrEqual(front.bottom + 19);
+      expect(home.bottom).toBeLessThanOrEqual(height - 15);
+      // The gaps give way before the picture: it keeps most of the card's width.
+      const picture = document.querySelector(".nt-walk-end-pic") as HTMLElement;
+      const drawnWide = (picture.clientHeight * TALL.width) / TALL.height;
+      expect(drawnWide).toBeGreaterThan(picture.clientWidth * 0.6);
+    },
+  );
+
+  it("keeps Back to Home at the foot of a window too short for it all, which scrolls under it", async () => {
+    await page.viewport(320, 568);
+    await end("ru");
+    const whole = document.querySelector(".nt-walk-end") as HTMLElement;
+    expect(whole.scrollHeight).toBeGreaterThan(whole.clientHeight);
+    expect(Math.round(boxOf(".nt-walk-end-home").bottom)).toBe(568 - 16);
+    // The picture is drawn smaller, whole, never cut.
+    const image = document.querySelector(".nt-walk-end-pic > img") as HTMLImageElement;
+    expect(getComputedStyle(image).objectFit).toBe("contain");
+    expect(image.clientHeight).toBe(112);
+    whole.scrollTop = whole.scrollHeight;
+    await vi.waitFor(() =>
+      expect(boxOf(".nt-walk-end-front").bottom).toBeLessThan(boxOf(".nt-walk-end-home").top),
+    );
+    expect(Math.round(boxOf(".nt-walk-end-home").bottom)).toBe(568 - 16);
+  });
+
+  it("stands Back to Home over a line at the screen's foot", async () => {
+    await page.viewport(390, 664);
+    await end("ru", "Ответ не сохранён");
+    expect(boxOf(".nt-walk-end-home").bottom).toBeLessThanOrEqual(boxOf(".nt-error").top);
+  });
+
+  it("changes nowhere in a step as the window grows", async () => {
+    await page.viewport(390, 844);
+    await end("ru");
+    // From a phone to an iPad, and down in height: no two windows 8 px apart differ by a jump.
+    const sizes = [
+      ...Array.from({ length: 12 }, (_, i) => [560 + i * 8, 844] as const),
+      ...Array.from({ length: 30 }, (_, i) => [1180, 560 + i * 8] as const),
+    ];
+    let before: { readonly at: readonly [number, number]; readonly picture: number } | undefined;
+    for (const [width, height] of sizes) {
+      await page.viewport(width, height);
+      const picture = (document.querySelector(".nt-walk-end-pic") as HTMLElement).clientHeight;
+      if (before !== undefined && (before.at[0] === width || before.at[1] === height)) {
+        expect(Math.abs(picture - before.picture), `${width} by ${height}`).toBeLessThanOrEqual(9);
+      }
+      before = { at: [width, height], picture };
+    }
+  });
+});
 
 describe("the end of a lesson by stages, bare", () => {
   it("says the box is empty where no lesson passed gave a technique", async () => {

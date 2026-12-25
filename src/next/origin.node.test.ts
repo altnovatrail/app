@@ -1,12 +1,15 @@
 // How a task began, in Node: the goal's area a choice names, the words of its sign, the same
 // whatever the goal is since, none for an older goal's skill, and the tab's note of each attempt's
 // beginning.
-import { GoalItemSchema } from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
+import {
+  EngineChoiceSchema,
+  GoalItemSchema,
+} from "@altnovatrail/contracts/novatrail/api/v1/cause_pb.js";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { areaItem } from "../cognitive/goal.ts";
 import { WORDS } from "../i18n/words.ts";
-import { attemptGoalOf, goalSign, noteOrigin, originOf } from "./origin.ts";
+import { attemptGoalOf, goalSign, noteOrigin, onwardOf, originOf } from "./origin.ts";
 
 const SKILL = "example/olympiad/skill/truth-and-lies";
 
@@ -18,6 +21,18 @@ describe("the goal a choice names", () => {
     expect(
       attemptGoalOf(create(GoalItemSchema, { item: { case: "skill", value: SKILL } })),
     ).toBeUndefined();
+  });
+});
+
+describe("how the next task begins", () => {
+  it("goes on from where the task before began, toward the goal its own choice names", () => {
+    const toLogic = create(EngineChoiceSchema, { goalItem: areaItem("logic") });
+    const goal = { kind: "area", value: "logic" };
+    expect(
+      onwardOf({ map: true, across: true, goal: { kind: "area", value: "number" } }, toLogic),
+    ).toEqual({ map: true, across: true, goal });
+    expect(onwardOf(undefined, toLogic)).toEqual({ goal });
+    expect(onwardOf({ map: true }, create(EngineChoiceSchema, {}))).toEqual({ map: true });
   });
 });
 

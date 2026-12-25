@@ -2,7 +2,8 @@
 // CheckPackages when app starts and after a sign of a withdrawal — CAUSE_VERSION_NOT_GIVEN, an
 // answer 410, a lesson run ended or an attempt closed unchecked. Of a digest no longer given it
 // erases the open views, in the cache and in the profiles' databases, and the lessons on it; about
-// a digest not known yet it asks later. One check at a time. No DOM.
+// a digest not known yet it asks later. Of a digest still given it learns which tasks are stopped, for
+// the examples the browser's HTTP cache may still hold. One check at a time. No DOM.
 import { PackageStatus } from "@altnovatrail/contracts/novatrail/api/v1/package_pb.js";
 import type { Api } from "../api/client.ts";
 import { openCacheDatabase } from "../storage/cache.ts";
@@ -35,12 +36,14 @@ export async function keptDigests(device: Device): Promise<string[]> {
 export interface Checked {
   readonly withdrawn: readonly string[];
   readonly unknown: readonly string[];
+  /** The local IDs of the stopped tasks of each digest still given: said of no other. */
+  readonly stopped: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** Asks about every digest the device keeps, and erases what is no longer given. */
 export async function checkPackages(api: Api, device: Device): Promise<Checked> {
   const digests = await keptDigests(device);
-  if (digests.length === 0) return { withdrawn: [], unknown: [] };
+  if (digests.length === 0) return { withdrawn: [], unknown: [], stopped: new Map() };
   const { packages } = await api.package.checkPackages({ packageDigests: digests });
   const withdrawn = packages
     .filter((check) => check.status === PackageStatus.NOT_GIVEN)
@@ -48,8 +51,13 @@ export async function checkPackages(api: Api, device: Device): Promise<Checked> 
   const unknown = packages
     .filter((check) => check.status === PackageStatus.UNKNOWN)
     .map((check) => check.packageDigest);
+  const stopped = new Map(
+    packages
+      .filter((check) => check.status === PackageStatus.GIVEN)
+      .map((check) => [check.packageDigest, new Set(check.stoppedTaskIds)] as const),
+  );
   await versionsWithdrawn(device, withdrawn);
-  return { withdrawn, unknown };
+  return { withdrawn, unknown, stopped };
 }
 
 /** The timer the later check waits on; the tests give their own. */
@@ -74,6 +82,8 @@ export class PackageChecks {
   private stopped = false;
   /** The digests this tab has learnt api no longer gives: no view of them is kept again. */
   readonly withdrawn = new Set<string>();
+  /** The stopped tasks of each package this tab has learnt of, by the digest: no example shows one. */
+  readonly stoppedTasks = new Map<string, ReadonlySet<string>>();
 
   constructor(api: Api, device: Device, timer: Timer = TIMER) {
     this.api = api;
@@ -102,6 +112,7 @@ export class PackageChecks {
     this.later = undefined;
     const checked = await checkPackages(this.api, this.device).catch(() => undefined);
     for (const digest of checked?.withdrawn ?? []) this.withdrawn.add(digest);
+    for (const [digest, tasks] of checked?.stopped ?? []) this.stoppedTasks.set(digest, tasks);
     if (checked !== undefined && checked.unknown.length > 0 && !this.stopped) {
       this.later = this.timer.set(() => {
         this.later = undefined;

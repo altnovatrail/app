@@ -7,7 +7,8 @@
 import "@altnovatrail/canvas";
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { busyPage } from "../test/busy.ts";
 import { LINER, stroke, styledHistory } from "../test/ink.ts";
 import { drawPicture } from "./picture.ts";
 import { storedWork } from "./stored.ts";
@@ -121,6 +122,21 @@ describe("the picture of a work", () => {
     expect(dark(await pixels(picture))).toBeGreaterThan(
       dark(await pixels(await drawPicture([written]))),
     );
+  });
+
+  it("comes on a busy page, with nothing put off to its idle time", async () => {
+    busyPage();
+    const late = [
+      vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(() => {}),
+      vi
+        .spyOn(OffscreenCanvas.prototype, "convertToBlob")
+        .mockImplementation(() => new Promise(() => {})),
+    ];
+    onTestFinished(() => {
+      for (const each of late) each.mockRestore();
+    });
+    const picture = new Uint8Array(await (await drawPicture([stroke(1, 100, 0)])).arrayBuffer());
+    expect(size(picture)).toEqual([1000, 1400]);
   });
 
   it("is a white surface, a PNG still, of a work with no stroke", async () => {

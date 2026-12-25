@@ -27,7 +27,6 @@ import { ExportFirst, ExportRow } from "../export/ExportFirst.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { AskDialog } from "./AskDialog.tsx";
 import { DeleteProfile } from "./DeleteProfile.tsx";
-import { useLeave } from "./leave.tsx";
 import { ActionRow, Group, InfoRow } from "./rows.tsx";
 import { SectionScreen } from "./SectionScreen.tsx";
 
@@ -88,7 +87,6 @@ export function DeactivateProfile({
   readonly onFailed: (failure: Failure) => void;
 }) {
   const { words } = useLanguage();
-  const leave = useLeave();
   const [step, setStep] = useState<"ask" | "pin" | undefined>(undefined);
   const pseudonym = profile.pseudonym;
   const { waiting, failure, go } = usePinned(
@@ -99,12 +97,7 @@ export function DeactivateProfile({
   return (
     <>
       <Group note={<p>{words.text("adults.deactivate-note", { pseudonym })}</p>}>
-        {/* The page gives way to a deactivated one: changes not saved are asked of first. */}
-        <ActionRow
-          label={words.text("adults.deactivate")}
-          danger
-          onPress={() => leave(() => setStep("ask"))}
-        />
+        <ActionRow label={words.text("adults.deactivate")} danger onPress={() => setStep("ask")} />
       </Group>
       <Said failure={failure} />
       {step === "ask" ? (

@@ -3,6 +3,7 @@
 // profile with another's settings, and the message the tabs tell each other by.
 import {
   HintMode,
+  type Profile,
   ProfileSchema,
   VoicingSpeed,
 } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -12,13 +13,14 @@ import {
   accountIn,
   accountMessage,
   asGiven,
-  changes,
+  changed,
   deletedMessage,
   deletedOf,
   formOf,
   type ProfileForm,
   profileMessage,
   profileOf,
+  settingsOf,
   withSettings,
 } from "./settings.ts";
 
@@ -77,8 +79,12 @@ describe("formOf", () => {
   });
 });
 
-describe("changes", () => {
+describe("changed, as the settings sent", () => {
   const same = (of = profile()): ProfileForm => formOf(of);
+  const changes = (of: Profile, form: ProfileForm) => {
+    const change = changed(of, form);
+    return Object.keys(change).length === 0 ? undefined : settingsOf(change);
+  };
 
   it("is none when nothing changed", () => {
     expect(changes(profile(), same())).toBeUndefined();

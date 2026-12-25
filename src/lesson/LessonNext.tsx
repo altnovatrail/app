@@ -40,7 +40,7 @@ export function LessonNext({ profileId, device, moduleId, lesson, choice }: Less
   const api = useApi();
   const lessons = useLessons();
   const { words, language } = useLanguage();
-  const { choose, act } = useEngine(profileId, device);
+  const { choose, act, actKept } = useEngine(profileId, device);
   const [read, setRead] = useState<Read>({ status: "loading" });
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
@@ -88,10 +88,9 @@ export function LessonNext({ profileId, device, moduleId, lesson, choice }: Less
     setNothing(undefined);
     void (async () => {
       try {
-        const given =
-          choice !== undefined && givenOf(choice) === "task"
-            ? choice
-            : await choose(moduleId, undefined);
+        const kept = choice !== undefined && givenOf(choice) === "task" ? choice : undefined;
+        if (kept !== undefined && (await actKept(kept, undefined))) return;
+        const given = await choose(moduleId, undefined);
         if (given === undefined) return;
         if (givenOf(given) === "nothing") setNothing(given);
         else await act(given, undefined);

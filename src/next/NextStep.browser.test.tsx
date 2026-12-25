@@ -253,6 +253,25 @@ describe("the way to what the engine chose", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("asks again, with nothing said, where the task the choice gave was taken away meanwhile", async () => {
+    let gone = true;
+    const { chosen, begun } = await renderStep({
+      choice: TASK,
+      choose: () => ({ choiceId: "c3", kind: ChoiceKind.TASK }),
+      begin: () => {
+        if (!gone) return;
+        gone = false;
+        throw refused(Code.FailedPrecondition, Cause.NO_CURRENT_VERSION);
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Next task" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/task"));
+    expect(chosen).toHaveLength(1);
+    expect(begun.map((each) => each.start.value)).toEqual(["c2", "c3"]);
+    expect(begun[0]?.idempotencyKey).not.toBe(begun[1]?.idempotencyKey);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("goes on with the attempt a choice began already, as GetAccount names it", async () => {
     await renderStep({
       choice: TASK,

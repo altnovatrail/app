@@ -52,6 +52,10 @@ export const CAPTIONLESS = {
   "pin-delete": { icon: "pin-delete", word: "grown.pin-delete" },
   // In the head of the line marker's pop-over: the flag that opens the form of a report.
   report: { icon: "report", word: "report.button" },
+  // Last in the top bar of a module's task: the flag that opens the form of a report of the task,
+  // and the same with a lock on it, before the grown-ups' PIN.
+  "report-task": { icon: "report", word: "report.task" },
+  "report-task-pin": { icon: "report", word: "report.task-pin" },
   // On Home's "Tasks from my paper", beside "Open camera": a photo or a scan of the device, and the
   // solving history, whose mark counts the pages kept.
   "from-file": { icon: "from-file", word: "home.file" },

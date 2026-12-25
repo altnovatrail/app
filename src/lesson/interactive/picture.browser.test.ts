@@ -63,6 +63,9 @@ describe("a step's picture", () => {
     expect(plain.words).toEqual([]);
     expect(plain.instruction).toEqual([]);
     expect(plain.height).toBe(plain.statementTop + 40);
+    // Apart from its stage it is as tall as its own words alone; with it, as tall as the stage.
+    expect(lay(bare, [], "Box", measure, 1200).height).toBe(plain.height);
+    expect(lay(bare, key, "Box", measure, 1200).height).toBe(laid.height);
   });
 
   it("draws a step as a PNG of the width asked, its words within it", async () => {

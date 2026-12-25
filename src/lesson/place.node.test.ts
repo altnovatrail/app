@@ -9,14 +9,19 @@ import {
   firstOpenTask,
   mayContinue,
   openingPlace,
-  taskEnded,
+  taskOver,
 } from "./place.ts";
 import type { Kind } from "./run.ts";
 
 const GAPS: readonly Kind[] = ["explanation", "example", "task", "explanation"];
-const course = (kinds: readonly Kind[], ended: readonly number[] = []): Course => ({
+const course = (
+  kinds: readonly Kind[],
+  ended: readonly number[] = [],
+  stopped: readonly number[] = [],
+): Course => ({
   kinds,
   ended: new Set(ended),
+  stopped: new Set(stopped),
 });
 
 describe("the place a lesson opens at", () => {
@@ -50,8 +55,8 @@ describe("the bar of segments", () => {
   it("does not open a task that ended, nor a segment not reached, and says why", () => {
     expect(closedWhy(course(GAPS, [3]), 4, 3)).toBe("lesson.task-over");
     expect(closedWhy(course(GAPS), 2, 3)).toBe("lesson.not-open");
-    expect(taskEnded(course(GAPS, [3]), 3)).toBe(true);
-    expect(taskEnded(course(GAPS, [3]), 2)).toBe(false);
+    expect(taskOver(course(GAPS, [3]), 3)).toBe(true);
+    expect(taskOver(course(GAPS, [3]), 2)).toBe(false);
   });
 
   it("opens the last task at the place once it ended: Continue on it is lesson done", () => {
@@ -59,6 +64,28 @@ describe("the bar of segments", () => {
     expect(closedWhy(at, 2, 2)).toBeUndefined();
     expect(mayContinue(at, 2, 2)).toBe(true);
     expect(continueFrom(at, 2, 2)).toBe("complete");
+  });
+});
+
+describe("a task stopped", () => {
+  const STOPPED = course(GAPS, [], [3]);
+
+  it("does not bring the lesson past what stands before it, and is gone past when come to", () => {
+    expect(openingPlace(STOPPED, undefined)).toBe(1);
+    expect(openingPlace(STOPPED, 2)).toBe(2);
+    expect(openingPlace(STOPPED, 3)).toBe(4);
+    expect(continueFrom(STOPPED, 2, 2)).toBe(4);
+    expect(continueFrom(course(["task", "task", "task", "example"], [1], [2, 3]), 1, 1)).toBe(4);
+  });
+
+  it("does not open from the bar, nor hold the lesson's end", () => {
+    expect(closedWhy(STOPPED, 4, 3)).toBe("lesson.task-over");
+    expect(firstOpenTask(STOPPED)).toBeUndefined();
+    const last = course(["example", "task"], [], [2]);
+    expect(continueFrom(last, 1, 1)).toBe("complete");
+    // Opened on it, the last segment: Continue is lesson done.
+    expect(openingPlace(last, 2)).toBe(2);
+    expect(mayContinue(last, 2, 2)).toBe(true);
   });
 });
 

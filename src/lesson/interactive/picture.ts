@@ -1,12 +1,13 @@
 // The picture of a step of a lesson on the tracing paper, which app draws and canvas lays as the
 // paper of the source "lesson": the stage's chip at the top, the step's statement in the screen's
 // own bold sans-serif with each word that is a place at the box it is drawn in — the box canvas
-// reads a mark against —, and under it the instruction in blue after a pen. Every step of a stage
-// is drawn as tall as the stage's tallest, so that the widget's panel under the paper does not move
-// under the learner's strokes from step to step. The layout is apart from the drawing, so that it
+// reads a mark against —, and under it the instruction in blue after a pen. A step
+// is drawn as tall as the tallest of the steps it is given with, its stage's, so that the widget's
+// panel under the paper does not move under the learner's strokes from step to step. The layout is apart from the drawing, so that it
 // is held without a canvas.
 import type { StatementWord } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
+import { pngOf } from "../../canvas/png.ts";
 import { statementWidth, wrapped } from "../../paper/statement.ts";
 
 /** The picture's padding, the chip's height and room, and the gaps between its parts, px. */
@@ -225,10 +226,5 @@ export async function stepPicture(
       context.fillText(line, PAD + PEN + 12, laid.instructionTop + (i + 0.5) * INSTRUCTION_LINE);
     }
   }
-  // At once: Chromium puts `toBlob` off to the page's idle time, for up to seven seconds where there
-  // is none, and the sheet would stand empty with no widget on it till then.
-  const [, data = ""] = canvas.toDataURL("image/png").split(",");
-  if (data === "") throw new Error("the step was not drawn");
-  const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-  return { statement: new Blob([bytes], { type: "image/png" }), words: laid.words };
+  return { statement: pngOf(canvas), words: laid.words };
 }

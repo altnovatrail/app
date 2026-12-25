@@ -15,12 +15,25 @@ export const CLOSED_KEYS = {
   [CloseReason.UNCHECKED]: "task.unchecked",
   [CloseReason.NOT_SUITABLE]: "task.closed-not-suitable",
   [CloseReason.ANSWERS_USED_UP]: "task.closed-used-up",
+  [CloseReason.TASK_STOPPED]: "task.stopped-line",
 } as const;
 
 /** The close reason a refusal `CAUSE_ATTEMPT_CLOSED` tells, if it is one. */
 export function closedBy(failure: Failure): CloseReason | undefined {
   if (failure.kind !== "refused" || failure.cause !== Cause.ATTEMPT_CLOSED) return undefined;
   return failure.data.case === "closeReason" ? failure.data.value : CloseReason.UNSPECIFIED;
+}
+
+/**
+ * Whether a failure says the task is given to nobody any more: its attempt closed as its task was
+ * taken away, or no attempt of it to begin, by a choice made before or in place of one closed. The
+ * learner goes on with another task: the engine is asked again, never the same task.
+ */
+export function takenAway(failure: Failure): boolean {
+  return (
+    closedBy(failure) === CloseReason.TASK_STOPPED ||
+    (failure.kind === "refused" && failure.cause === Cause.NO_CURRENT_VERSION)
+  );
 }
 
 /**
