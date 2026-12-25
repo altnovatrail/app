@@ -22,6 +22,7 @@ import {
   optionsInRow,
   picksAtTap,
   pickWords,
+  resumeOf,
   sameJson,
   seedOf,
   seenAfter,
@@ -212,6 +213,11 @@ describe("a step judged on the device", () => {
     });
     // A reset lays the step's view again, whoever asks.
     expect(seenAfter(two, reset, "v")).toEqual({ now: "v", opened: { state: "v" }, net: 0 });
+    // What a step come to again goes on from: the learner's moves, and none where the view stands.
+    const at = { step: 1 };
+    expect(resumeOf(two, 7, at)).toEqual({ state: "b", version: 7, view: at });
+    expect(resumeOf(seenAfter(two, reset, "v"), 8, at)).toBeUndefined();
+    expect(resumeOf(seenAfter(undefined, view, "v"), 1, at)).toBeUndefined();
   });
 
   it("judges Recognize's state at the tap, and any other state at Check", () => {

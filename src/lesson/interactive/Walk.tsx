@@ -24,6 +24,7 @@ import type {
   PaperTask,
   Widget,
   WidgetFailEvent,
+  WidgetResume,
   WidgetStateEvent,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
@@ -79,6 +80,7 @@ import {
   type PickWord,
   picksAtTap,
   pickWords,
+  resumeOf,
   type Seen,
   type StepVerdict,
   type Stop,
@@ -277,6 +279,16 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const histories = useRef<Partial<Record<string, readonly HistoryEvent[]>>>({});
   /** The widget's state at each step, as the player saw it change. */
   const seen = useRef<Partial<Record<number, Seen>>>({});
+  /** What the widget goes on from at each step the learner made moves on, as they left it. */
+  const left = useRef<Partial<Record<number, WidgetResume>>>({});
+  /**
+   * The step come to again whose widget goes on from what the learner left, or begins anew where
+   * its own stage was opened over their moves, `laid` once it has the sheet of its own that takes it:
+   * a widget reads such a state only as it loads, and one that runs keeps its moves on the same view.
+   */
+  const [resumed, setResumed] = useState<
+    { readonly at: number; readonly resume?: WidgetResume; readonly laid: boolean } | undefined
+  >(undefined);
   /**
    * The state the widget that stands reported last, by its version, with the element it came from;
    * none since another widget came. The element keeps a widget given anew in a new object running,
@@ -460,6 +472,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       setFailure(undefined);
       setPhase("walk");
       setAt(to);
+      const resume = left.current[to];
+      setResumed(resume === undefined ? undefined : { at: to, resume, laid: false });
       if (to > reached) {
         setReached(to);
         persist(to);
@@ -737,6 +751,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       lastTold.current = { from, version, state: told };
       const sight = seenAfter(seen.current[place], made, told, before);
       seen.current[place] = sight;
+      if (stopNow?.kind === "step") {
+        const view = sheet.current?.widgetView ?? { step: stopNow.step };
+        left.current[place] = resumeOf(sight, version, view);
+      }
       if (now === undefined || made.by !== "learner") return;
       // A tap on the widget's own frame is no event of this window.
       if (laying.current !== undefined) laying.current.touched = true;
@@ -865,8 +883,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const on = `${stageKey} ${stop?.segment}`;
   // The paper held for another stage or widget would keep its place and its size: the step gets a
   // sheet of its own as its picture is drawn, and its widget is laid on that one alone.
+  // So does a step come to again, whose widget loads anew from what the learner left on it.
+  const returns = resumed?.at === at && !resumed.laid;
   const turns =
-    held.current !== undefined && held.current.element === sheet.current && held.current.on !== on;
+    returns ||
+    (held.current !== undefined &&
+      held.current.element === sheet.current &&
+      held.current.on !== on);
   /** The same of the step whose paper the sheet was given last. */
   const laidOn = useRef(on);
   const giveWhole = useCallback(() => {
@@ -1064,12 +1087,25 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid =
     paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
+  // The state to go on from makes it no other widget: one that runs already keeps running.
+  const hosted = useMemo(
+    () =>
+      widget !== undefined && resumed?.at === at && resumed.resume !== undefined
+        ? { ...widget, resume: resumed.resume }
+        : widget,
+    [widget, resumed, at],
+  );
   // Another widget, or none, on the paper: the state the last one told is not the new one's. A
   // widget is told from another by its segment, bundle and seed, not by the object that gives it.
   const standing = laid ? `${stop.segment} ${widget.src} ${widget.seed}` : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the widget that stands changes with it.
   useEffect(() => {
-    lastTold.current = undefined;
+    // One that goes on from a state tells it no more: it is the state the next step may begin on.
+    const resume = standing === undefined ? undefined : hosted?.resume;
+    lastTold.current =
+      resume === undefined
+        ? undefined
+        : { from: sheet.current, version: resume.version, state: resume.state };
   }, [standing]);
   // The next step of the same widget keeps the room till its own card is laid, so that the sheet
   // moves once; but a sheet the learner has zoomed since is theirs, and the step's room begins there.
@@ -1112,7 +1148,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const lay = (picture?: StepPicture) => {
       if (!current) return;
       const old = sheet.current;
-      const another = old !== null && held.current?.element === old && held.current.on !== on;
+      const another =
+        old !== null && (returns || (held.current?.element === old && held.current.on !== on));
       if (another) {
         held.current = undefined;
         // The zoom is the page's: the new sheet is laid by the learner's.
@@ -1125,6 +1162,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           setPaper({ stop: at, paper: { statement, source: "lesson", words: places } });
         }
         if (another) setNth((was) => was + 1);
+        if (returns) setResumed({ ...resumed, laid: true });
       });
       if (!another || sheet.current === null) return;
       // The learner's, which no property of app's holds: the new sheet goes on with them.
@@ -1138,7 +1176,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return () => {
       current = false;
     };
-  }, [phase, at, stop, step, stage, stops, lesson, words, kindAwaited]);
+  }, [phase, at, afresh, stop, step, stage, stops, lesson, words, kindAwaited]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
@@ -1180,9 +1218,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               const opened = stages[i];
               if (opened === undefined) return;
               // Afresh: its sheet with no marks, and its steps with no verdict of the way before.
+              const moved = opened.first === at && left.current[at] !== undefined;
               delete histories.current[opened.key];
               for (let place = opened.first; place <= opened.last; place++) {
                 delete seen.current[place];
+                delete left.current[place];
               }
               setSteps((was) => {
                 const next = { ...was };
@@ -1191,6 +1231,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               });
               setAfresh((n) => n + 1);
               go(opened.first);
+              if (moved) setResumed({ at, laid: false });
             },
           })}
       onClosed={setNote}
@@ -1387,7 +1428,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.
               widgetActive={laid && step !== undefined && widgetWaits(step)}
-              widget={laid ? widget : undefined}
+              widget={laid ? hosted : undefined}
               widgetView={
                 laid
                   ? {

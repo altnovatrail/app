@@ -6,6 +6,7 @@
 // (`checkMarks`); and the box of techniques at the lesson's end. Nothing here leaves the device. No
 // DOM.
 import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
+import type { WidgetResume, WidgetView } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { passedOf } from "../passed.ts";
 
@@ -154,6 +155,14 @@ export function seenAfter(
     return net === 0 ? { now: state, opened: { state }, net } : { ...from, now: state, net };
   }
   return { ...from, now: state, net: from.net + 1 };
+}
+
+/**
+ * What the widget goes on from where a step is come to again: its state as the learner left it, with
+ * its version and the view it stands on; none while no move stands, as the step's view lays the same.
+ */
+export function resumeOf(sight: Seen, version: number, view: WidgetView): WidgetResume | undefined {
+  return sight.net > 0 ? { state: sight.now, version, view } : undefined;
 }
 
 /**

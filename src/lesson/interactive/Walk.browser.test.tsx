@@ -1716,6 +1716,123 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect([key.pens, key.tool, key.grid]).toEqual([pens, "eraser", "lines"]);
   });
 
+  it("shows a step passed before with its widget as the learner left it, once an earlier stage is gone through again", async () => {
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    expect(canvas()?.widget?.resume).toBeUndefined();
+    told([], "walkthrough", { version: 2 });
+    told(["A"], "learner", { version: 3 });
+    told(["A", "B"], "learner", { version: 4 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    // The stage opened has none of the learner's moves of the way before.
+    expect(canvas()?.widget?.resume).toBeUndefined();
+    const riddle = canvas();
+    told([], "walkthrough", { version: 5 });
+    told(["c"], "learner", { version: 6 });
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    const key = canvas();
+    // The widget reads the state as it loads: the step has a sheet of its own.
+    expect(key).not.toBe(riddle);
+    expect(key?.widget?.resume).toEqual({
+      state: { chosen: ["A", "B"] },
+      version: 4,
+      view: { step: 1 },
+    });
+
+    // A step with none of the learner's moves is laid by its view, the widget kept running.
+    await userEvent.click(await primary("Next step"));
+    expect(await panel().findByText("Step 2 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(2));
+    expect(canvas()).toBe(key);
+  });
+
+  it("goes on with moves not checked yet where an earlier stage was opened meanwhile, and judges them", async () => {
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    told(["A", "B"], "learner", { version: 2 });
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"], "learner", { version: 4 });
+    await userEvent.click(await primary("Next"));
+    await waitFor(() =>
+      expect(canvas()?.widget?.resume).toMatchObject({ state: { chosen: ["A", "B"] } }),
+    );
+    expect(panel().queryByText("Correct")).toBeNull();
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+  });
+
+  it("lays a stage's first step anew where the stage is opened over the moves made on it", async () => {
+    await renderWalk({ files: CARDS, lesson: STATE });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    told(["A", "B"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    const moved = canvas();
+    await stage("Key");
+    // The widget that runs would keep the moves on the same view: another comes, with none.
+    await waitFor(() => expect(canvas()).not.toBe(moved));
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    expect(canvas()?.widget?.resume).toBeUndefined();
+    expect(panel().queryByText("Correct")).toBeNull();
+    const laid = canvas();
+    await stage("Key");
+    expect(await primary("Check")).toBeVisible();
+    expect(canvas()).toBe(laid);
+  });
+
+  it("knows the state a step begins on after one whose widget went on from what was left", async () => {
+    // Step 2 waits on a state too, and its view lays the very state step 1 ends on.
+    const lesson = structuredClone(STATE);
+    const steps = lesson.segments[0]?.interactive?.walkthrough.steps as unknown as {
+      marks?: unknown;
+      state?: unknown;
+    }[];
+    const second = steps[2] as { marks?: unknown; state?: unknown };
+    Reflect.deleteProperty(second, "marks");
+    second.state = {
+      state: { chosen: ["C"] },
+      wrong: [{ state: { chosen: ["A", "B"] }, text: "Now the one with no horns." }],
+      otherwise: "Look at C.",
+    };
+    await renderWalk({ files: CARDS, lesson });
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"]);
+    await userEvent.click(await primary("Next"));
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(1));
+    told(["A", "B"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    await stage("Riddle");
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+    told(["c"], "learner", { version: 4 });
+    await userEvent.click(await primary("Next"));
+    await waitFor(() => expect(canvas()?.widget?.resume).toBeDefined());
+    await userEvent.click(await primary("Next step"));
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(2));
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Now the one with no horns.")).toBeVisible();
+    expect(panel().queryByText("Not yet")).toBeNull();
+  });
+
   it("gives a sheet of its own with its paper on it at once, and loads its widget there alone", async () => {
     await page.viewport(390, 844);
     await renderWalk({ files: CARDS, lesson: STATE });
