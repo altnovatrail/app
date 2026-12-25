@@ -133,7 +133,7 @@ import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import type { Carry } from "../works/useCarry.ts";
-import { useClearOptions, useOptionsInSight, useTutorPlace } from "./aside.ts";
+import { useAnswersInSight, useClearOptions, useOptionsInSight, useTutorPlace } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { CarryLines, CarryNote } from "./CarryNote.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
@@ -554,6 +554,8 @@ export function Solve({
   const [told, setTold] = useState("");
   // What Check found missing: a stroke, or on a task of a module with options the option.
   const [missing, setMissing] = useState<keyof typeof MISSING | undefined>(undefined);
+  // How many Checks have asked for an option: each brings the options into sight.
+  const [asks, setAsks] = useState(0);
   // A module's hint before its first wrong answer: its techniques and its leading question.
   const [hinted, setHinted] = useState<HintGiven | undefined>(undefined);
   const [written, setWritten] = useState(false);
@@ -611,6 +613,7 @@ export function Solve({
     row,
     open || checking || missing !== undefined ? undefined : task?.verdict,
   );
+  useAnswersInSight(element, row, missing === "choose" || missing === "pick" ? asks : undefined);
 
   /** What the task came to and all the tutor said of it, put away: it goes on as if just opened. */
   const forget = useCallback(() => {
@@ -1664,6 +1667,7 @@ export function Solve({
     if (pending || shut || overForGood(task)) return;
     if (tap === undefined && lacking !== undefined) {
       setMissing(lacking);
+      setAsks((n) => n + 1);
       return;
     }
     const sheet = element.current;
@@ -1793,6 +1797,7 @@ export function Solve({
         });
         if (got === undefined) {
           setMissing("pick");
+          setAsks((n) => n + 1);
           return;
         }
         const { answer, key, now } = got;

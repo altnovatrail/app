@@ -12,6 +12,7 @@ import {
   makeRoom,
   placeOver,
   standWhole,
+  useAnswersInSight,
   useOptionsInSight,
   useTutorPlace,
 } from "./aside.ts";
@@ -614,6 +615,147 @@ describe("the sheet of a task whose options' button opens under the row", () => 
     band.classList.add("open");
     await Promise.resolve();
     expect(host.zoom).toBe(1);
+  });
+});
+
+describe("the answers a Check asks for", () => {
+  /** A sheet whose options stand at `left` and `top`, a card over the row at 700, and the hold on it. */
+  const asked = async (card: Card) => {
+    await page.viewport(1194, 834);
+    const made = sheetWith(card);
+    const foot = document.createElement("div");
+    foot.innerHTML = `<div class="nt-card-verdict" style="position: fixed; top: 700px; height: 60px"></div>
+      <div style="position: fixed; top: 770px; height: 60px"></div>`;
+    document.body.append(foot);
+    const element = { current: made.host as unknown as CanvasElement };
+    const row = { current: foot.lastElementChild as HTMLElement };
+    const hook = renderHook(
+      ({ asks, open }: { asks?: number; open: boolean }) => {
+        useTutorPlace(element, "t", open);
+        useAnswersInSight(element, row, asks);
+      },
+      { initialProps: { open: false } as { asks?: number; open: boolean } },
+    );
+    await frames();
+    return { ...made, ...hook };
+  };
+  const long = { left: 554, width: 624, height: 1500, options: 60 };
+
+  it("come above the card by the least scroll, once for each Check", async () => {
+    const { viewport, at, rerender } = await asked(long);
+    expect(viewport.scrollTop).toBe(0);
+    rerender({ asks: 1, open: false });
+    await settled(viewport, 0, 1660 + 12 - 700);
+    await frames();
+    viewport.scrollTo({ top: 100, behavior: "instant" });
+    rerender({ open: false });
+    await frames();
+    expect(viewport.scrollTop).toBe(100);
+    // Scrolled past, they come back under the bar.
+    viewport.scrollTo({ top: 1580, behavior: "instant" });
+    rerender({ asks: 2, open: false });
+    await expect.poll(() => Math.round(at(".options").top)).toBe(72);
+  });
+
+  it("come across too, clear of the tools and of the tutor's window beside", async () => {
+    const { viewport, at, rerender } = await asked({ left: 1300, width: 200, options: 60 });
+    rerender({ asks: 1, open: false });
+    await expect.poll(() => Math.round(at(".options").right)).toBe(1194 - 12);
+    await frames();
+    viewport.scrollTo({ left: 1290, behavior: "instant" });
+    rerender({ asks: 2, open: false });
+    await expect.poll(() => Math.round(at(".options").left)).toBe(80);
+    await frames();
+    rerender({ open: true });
+    await frames();
+    viewport.scrollTo({ left: 400, behavior: "instant" });
+    rerender({ asks: 3, open: true });
+    await expect.poll(() => Math.round(at(".options").right)).toBe(1194 - 26 * 16 - 12);
+  });
+
+  it("stay where they are while in sight, or while they fill the room, and show their first ones else", async () => {
+    const near = await asked({ left: 554, width: 624, height: 500, options: 60 });
+    near.rerender({ asks: 1, open: false });
+    await frames();
+    expect([near.viewport.scrollLeft, near.viewport.scrollTop]).toEqual([0, 0]);
+    cleanup();
+    document.body.replaceChildren();
+    const { viewport, at, rerender } = await asked({ ...long, options: 900 });
+    rerender({ asks: 1, open: false });
+    await expect.poll(() => Math.round(at(".options").top)).toBe(72);
+    await frames();
+    viewport.scrollBy({ top: 80, behavior: "instant" });
+    const stood = viewport.scrollTop;
+    rerender({ asks: 2, open: false });
+    await frames();
+    expect(viewport.scrollTop).toBe(stood);
+  });
+
+  it("wait for a pen on the sheet, and for a sheet on its way", async () => {
+    const { host, viewport, at, rerender } = await asked(long);
+    pen("pointerdown", host);
+    rerender({ asks: 1, open: false });
+    await frames();
+    expect(viewport.scrollTop).toBe(0);
+    pen("pointerup", window);
+    await settled(viewport, 0, 972);
+    await frames();
+    viewport.scrollTo({ top: 0, behavior: "instant" });
+    rerender({ asks: 2, open: true });
+    await frames();
+    expect(Math.round(at(".options").bottom)).toBe(688);
+    expect(Math.round(at(".options").right)).toBe(766);
+  });
+
+  it("come above a line over the card, and above the tutor's window from below", async () => {
+    const { viewport, at, rerender } = await asked(long);
+    const line = document.createElement("p");
+    line.style.cssText = "position: fixed; top: 640px; height: 40px; margin: 0";
+    document.querySelector(".nt-card-verdict")?.before(line);
+    rerender({ asks: 1, open: false });
+    await expect.poll(() => Math.round(at(".options").bottom)).toBe(640 - 12);
+    await frames();
+    await page.viewport(834, 1194);
+    rerender({ open: true });
+    await frames();
+    viewport.scrollTo({ top: 0, behavior: "instant" });
+    rerender({ asks: 2, open: true });
+    await expect
+      .poll(() => Math.abs(at(".options").bottom - (1194 * 0.49 - 12)))
+      .toBeLessThanOrEqual(1);
+  });
+
+  it("stay in sight as the tutor's window closes while the sheet is on its way to them", async () => {
+    const { host, viewport, at, rerender } = await asked(long);
+    rerender({ open: true });
+    await frames();
+    rerender({ asks: 1, open: true });
+    await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+    rerender({ asks: 1, open: false });
+    await frames();
+    expect(Math.round(at(".options").bottom)).toBe(688);
+    expect(viewport.scrollLeft).toBe(0);
+    expect(host.zoom).toBe(1);
+  });
+
+  it("come at once with reduced motion, and nothing moves without a card to say why", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query) => ({ ...real(query), matches: true }) as MediaQueryList;
+    onTestFinished(() => {
+      window.matchMedia = real;
+    });
+    const { viewport, rerender } = await asked(long);
+    const seen = new Set<number>();
+    viewport.addEventListener("scroll", () => seen.add(Math.round(viewport.scrollTop)));
+    rerender({ asks: 1, open: false });
+    await settled(viewport, 0, 972);
+    await frames();
+    expect([...seen]).toEqual([972]);
+    viewport.scrollTo({ top: 0, behavior: "instant" });
+    rerender({ asks: 2, open: false });
+    rerender({ open: false });
+    await frames();
+    expect(viewport.scrollTop).toBe(0);
   });
 });
 

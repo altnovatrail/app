@@ -97,6 +97,7 @@ import { fakeSpeech, voice } from "../test/speech.ts";
 import { WorksServer } from "../test/works.ts";
 import type { Speech } from "../voice/speech.ts";
 import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
+import type { LessonSide } from "./ModuleSheet.tsx";
 import { PROGRESS_FIRST_MS } from "./progress.ts";
 import {
   PAPER_LETTERS,
@@ -238,6 +239,8 @@ interface Setup {
   readonly rung?: (n: number) => MessageInitShape<typeof GetRungWordsResponseSchema> | ConnectError;
   /** What a question comes to, by how many came before; none, its words. */
   readonly told?: (n: number) => string | ConnectError;
+  /** The task is a lesson's, of its stage of practice. */
+  readonly lesson?: true;
   /** What "More hint" comes with beside its words. */
   readonly raised?: MessageInitShape<typeof RaiseRungResponseSchema>;
 }
@@ -256,9 +259,11 @@ function Shown({
   device,
   adult,
   attempts,
+  lesson,
 }: {
   readonly device: Device;
   readonly adult: boolean;
+  readonly lesson?: LessonSide | undefined;
   readonly attempts: (string | undefined)[];
 }) {
   const [shown, setShown] = useState("a1");
@@ -269,6 +274,7 @@ function Shown({
       attemptId={shown}
       device={device}
       adult={adult}
+      {...(lesson === undefined ? {} : { lesson })}
       onAttempt={(id, inPlace) => {
         attempts.push(id);
         if (id !== undefined && inPlace !== true) setShown(id);
@@ -276,6 +282,16 @@ function Shown({
     />
   );
 }
+
+/** The lesson whose task the sheet has. */
+const LESSON: LessonSide = {
+  onBack: () => {},
+  onNext: () => {},
+  begin: () => Promise.reject(new Error("no attempt is begun")),
+  pill: <span>On your own</span>,
+  title: "Months in a row",
+  heading: "Months in a row",
+};
 
 /** A PNG of a calendar, 60 × 30, as the module's media gives it. */
 async function calendarPng(): Promise<Blob> {
@@ -612,7 +628,12 @@ async function renderSheet(setup: Setup = {}) {
     <TaskOpeningProvider>
       {setup.undrawn ? <Pressed /> : null}
       <Voiced speech={setup.speech} device={device}>
-        <Shown device={device} adult={setup.adult ?? false} attempts={attempts} />
+        <Shown
+          device={device}
+          adult={setup.adult ?? false}
+          attempts={attempts}
+          lesson={setup.lesson && LESSON}
+        />
       </Voiced>
     </TaskOpeningProvider>
   );
@@ -637,7 +658,11 @@ async function renderSheet(setup: Setup = {}) {
   } else {
     await screen.findByRole(
       "heading",
-      { name: new RegExp(`^${WORDS[language].text("paper.module-task")}`) },
+      {
+        name: setup.lesson
+          ? LESSON.title
+          : new RegExp(`^${WORDS[language].text("paper.module-task")}`),
+      },
       SLOW,
     );
   }
@@ -2655,6 +2680,101 @@ it("opens the options of a task drawn back so no smaller than a finger's target,
   });
   expect(sheet().zoom).toBe(1);
 });
+
+/** Whether this part of the sheet's options stands clear between the top bar and the card over the row. */
+const inSight = (part: string) => {
+  const { box } = laidOut();
+  const { left, right, top, bottom } = box(part);
+  const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+  const card = document.querySelector(".nt-task-foot > .nt-card-verdict")?.getBoundingClientRect();
+  if (card === undefined || bottom === top) return false;
+  return top >= bar && bottom <= card.top && left >= box(".tools").right && right <= innerWidth;
+};
+
+for (const [width, height, words, lesson] of [
+  [390, 844, 260, undefined],
+  [1180, 820, 460, undefined],
+  [390, 844, 260, true],
+] as const)
+  it(`brings the button of the options into sight on a Check that asks for one, on a ${lesson ? "lesson's " : ""}task taller than the screen at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    const { submitted } = await renderSheet({
+      task: { ...CHOICE, statement: full(words) },
+      options: MONTHS,
+      ...(lesson && { lesson }),
+    });
+    await paperLaid();
+    writeOn(sheet());
+    const { box, at } = laidOut();
+    const reveal = ".tracing-choices .reveal";
+    expect(box(reveal).top).toBeGreaterThan(height);
+    const before = { tracing: sheet().tracing, history: sheet().history };
+    const [zoom] = at();
+    const check = row().getByRole("button", { name: "Check" });
+    await userEvent.click(check);
+    await expect.poll(() => inSight(reveal)).toBe(true);
+    await sheetRests();
+    expect(inSight(reveal)).toBe(true);
+    // By a scroll alone: the paper and the strokes lie where they lay on the sheet, at its zoom.
+    expect({ tracing: sheet().tracing, history: sheet().history }).toEqual(before);
+    expect(at()[0]).toBe(zoom);
+    // Once: a sheet the learner takes back stays so, till another Check.
+    const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+    viewport.scrollTop = 0;
+    await userEvent.click(screen.getByRole("button", { name: "OK" }));
+    await sheetRests();
+    expect(at()[2]).toBe(0);
+    await userEvent.click(check);
+    await expect.poll(() => inSight(reveal)).toBe(true);
+    // The options opened from there stand in sight too, and a Check moves nothing any more.
+    await sheetRests();
+    sheet().shadowRoot?.querySelector<HTMLElement>(reveal)?.click();
+    await expect.poll(() => inSight(".tracing-choices .options")).toBe(true);
+    await sheetRests();
+    const stood = at();
+    await userEvent.click(check);
+    await sheetRests();
+    expect(at()).toEqual(stood);
+    expect(submitted).toHaveLength(0);
+  });
+
+it("brings the options that stand open into sight on such a Check, at the learner's own zoom", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({
+    task: { ...CHOICE, statement: full(260) },
+    options: MONTHS,
+    answersByTap: true,
+  });
+  await paperLaid();
+  sheet().zoom = 1.25;
+  await sheetRests();
+  const options = ".tracing-choices .options";
+  expect(laidOut().box(options).top).toBeGreaterThan(844);
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await expect.poll(() => laidOut().at()[2]).toBeGreaterThan(0);
+  await sheetRests();
+  const card = document.querySelector(".nt-task-foot > .nt-card-verdict") as HTMLElement;
+  expect(laidOut().box(options).bottom).toBeLessThanOrEqual(card.getBoundingClientRect().top);
+  expect(sheet().zoom).toBe(1.25);
+  // The zoom is the page's: the next test starts at the fit.
+  sheet().zoom = 1;
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [1180, 820],
+] as const)
+  it(`moves no sheet whose options' button is in sight on such a Check, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    await renderSheet();
+    await paperLaid();
+    const stood = laidOut().at();
+    await userEvent.click(row().getByRole("button", { name: "Check" }));
+    await screen.findByText("Choose an answer first");
+    await sheetRests();
+    expect(inSight(".tracing-choices .reveal")).toBe(true);
+    expect(laidOut().at()).toEqual(stood);
+  });
 
 it("leaves the sheet as it stands where the card hides no option", async () => {
   await page.viewport(390, 844);
