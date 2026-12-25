@@ -7463,7 +7463,7 @@ main.nt-sheet .nt-sheet-title > h1 {
  * Settings, the section for adults, as a device's settings: grouped lists on the page's grey. From
  * 600 CSS px the section's list is a column at the left, sticky, under "Settings" at 34 bold and its
  * close, and the page beside it, under its bar — the heading at 17 semibold in its middle, wrapping
- * where it does not fit, the way back before it and Save after it, whole —, its groups in a column of 37rem. Below 600 the list is the
+ * where it does not fit, the way back before it, whole —, its groups in a column of 37rem. Below 600 the list is the
  * first page, its heading at 34 bold at its start and its close at its end, and each other page
  * stands under its bar. A group is white, radius 12, its caption above it at 13 in capitals and its
  * note under it at 13, in the secondary colour; its rows are 44 high at least, the words at 17, a
@@ -7582,8 +7582,7 @@ main.nt-settings-list .nt-sheet-title > h1 {
   font-weight: var(--nt-weight-heading);
   text-align: start;
 }
-button.nt-set-back,
-button.nt-set-save {
+button.nt-set-back {
   min-inline-size: 0;
   padding: 0 0.5rem;
   border-color: transparent;
@@ -7591,8 +7590,6 @@ button.nt-set-save {
   border-radius: 0;
   color: var(--nt-accent-text);
   font-size: 1.0625rem;
-}
-button.nt-set-back {
   display: inline-flex;
   align-items: center;
   gap: 0.125rem;
@@ -7603,11 +7600,6 @@ button.nt-set-back {
   display: flex;
   flex: none;
   font-size: 1.375rem;
-}
-
-button.nt-set-save[aria-disabled="true"] {
-  color: var(--nt-text-muted);
-  cursor: default;
 }
 /* A profile's page: the avatar, the name and whose it is, above the groups. */
 .nt-set-hero {
@@ -10474,10 +10466,6 @@ dialog.nt-unsaved .nt-unsaved-actions > button {
 dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-save {
   background: var(--nt-accent);
   color: #ffffff;
-  font-weight: 600;
-}
-dialog.nt-unsaved .nt-unsaved-actions > button.nt-unsaved-drop {
-  color: var(--nt-error);
   font-weight: 600;
 }
 /*

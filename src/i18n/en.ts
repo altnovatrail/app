@@ -1718,16 +1718,8 @@ export const en = {
   /** Voicing and a screen reader would speak at once. */
   "adults.voicing-reader":
     "If you listen to a screen reader, turn voicing off: the two would speak at once",
-  "adults.save": "Save",
-  /** api kept the settings changed. */
+  /** api kept a setting changed: a screen reader hears it. */
   "adults.saved": "Saved",
-  /** Save with nothing changed: nothing is asked. */
-  "adults.unchanged": "Nothing has changed",
-  /** A press would leave a profile's page with changes not saved: the question, its line, Don't Save. */
-  "adults.unsaved-title": "Save changes?",
-  "adults.unsaved-own": "The changes to your profile are not saved yet.",
-  "adults.unsaved-line": "The changes to {pseudonym}'s profile are not saved yet.",
-  "adults.unsaved-drop": "Don't Save",
   /** A child's profile in the list, while it waits for the learner's own consent. */
   "adults.learner-waits": "Learner · waits for their own consent",
   /** A child's page: the consent asked anew, not answered yet. */

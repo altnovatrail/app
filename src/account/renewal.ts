@@ -18,6 +18,7 @@ import { type Failure, parseFailure, refusedWith } from "../api/failure.ts";
 import { ACCOUNT_TEXTS, PARENT_TEXT, TEEN_TEXT } from "../legal/texts.ts";
 import { type OwnResult, ownGiven } from "./children.ts";
 import { profileOff } from "./deactivation.ts";
+import { settingsSent } from "./settingsQueue.ts";
 
 /** Whether the owner is asked to accept the policy and the terms anew. */
 export function asksTerms(account: Account): boolean {
@@ -145,6 +146,7 @@ export async function renewChild(
   yes: boolean,
   text: Pick<LegalText, "id" | "version">,
 ): Promise<OwnResult> {
+  await settingsSent(api, profileId);
   try {
     const { profile } = await api.account.renewChildConsent({
       profileId,

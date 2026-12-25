@@ -7018,9 +7018,6 @@ const APP_WORDS =
   'app\'s own words: "This device", "Pseudonym", "Default mode", the mockup\'s "This iPad", "Name", "Each task begins"';
 /** Why the close is not the mockup's: app's close of its closed list of icon buttons, on every sheet. */
 const CLOSE = "app's close of its closed list of icon buttons, its glass ring a shadow";
-/** Why Save waiting for a change is darker than the mockup's: its words keep the contrast of text. */
-const SAVE_WAITS =
-  "Save waiting for a change keeps the contrast of text, 4.5:1, the mockup's the grey of a switched-off control";
 
 /** The section's list: its heading, its close, the owner's row, Add a learner, the group of the device and the link Privacy. */
 function listOf(device: Device): readonly Region[] {
@@ -7104,10 +7101,6 @@ const askWindow = (name: string): Region => ({
   differs: { what: ["font-size"], by: NO_TEXT },
 });
 
-/**
- * A profile's page beside the list or alone: its bar, Save — waiting for a change, or lit by one —,
- * its avatar and its group of hints.
- */
 /** The group Language of a profile's page: a tick a language, the profile's own ticked. */
 const LANGUAGE_GROUP: Region = {
   name: "the group Language",
@@ -7116,20 +7109,14 @@ const LANGUAGE_GROUP: Region = {
   differs: { what: ["y"], by: APP_WORDS },
 };
 
-const profilePage = (lit: boolean): readonly Region[] => [
+/** A profile's page beside the list or alone: its bar, its avatar and its groups Language and Hints. */
+const PROFILE_PAGE_REGIONS: readonly Region[] = [
   {
     name: "the page's heading",
     mockup: { css: ".st-bar h2" },
     app: { css: "main h1" },
     followsText: "centre",
     differs: { what: ["x"], by: WHOSE },
-  },
-  {
-    name: "Save",
-    mockup: { css: ".st-save" },
-    app: { css: ".nt-set-save" },
-    followsText: "end",
-    ...(lit ? { contrast: ACCENT_TEXT } : { differs: { what: ["colour"], by: SAVE_WAITS } }),
   },
   {
     name: "the avatar",
@@ -7194,7 +7181,7 @@ const SETTINGS: readonly Compared[] = [
       state: "settings",
       devices: [device],
       draw: settings(),
-      regions: [...listOf(device), ...(device === "ipad" ? profilePage(false) : [])],
+      regions: [...listOf(device), ...(device === "ipad" ? PROFILE_PAGE_REGIONS : [])],
     }),
   ),
   ...DEVICES.flatMap((device): Compared[] => {
@@ -7462,7 +7449,7 @@ const SETTINGS: readonly Compared[] = [
         await userEvent.click(row);
       await userEvent.click(await screen.findByRole("radio", { name: "Questions only" }));
     },
-    regions: profilePage(true),
+    regions: PROFILE_PAGE_REGIONS,
   },
   {
     state: "settings-language",
@@ -7472,37 +7459,6 @@ const SETTINGS: readonly Compared[] = [
       await userEvent.click(screen.getByRole("radio", { name: "Русский" }));
     },
     regions: [LANGUAGE_GROUP],
-  },
-  {
-    state: "settings-unsaved",
-    draw: settings(),
-    settle: async () => {
-      const row = screen.queryByRole("button", { name: "Sam Your profile", current: false });
-      if (document.querySelector(".nt-set-side") === null && row !== null)
-        await userEvent.click(row);
-      await userEvent.click(await screen.findByRole("radio", { name: "Questions only" }));
-      // The phone's page leaves by its way back, the iPad's by the close: the question is the same.
-      const back = document.querySelector<HTMLElement>(".nt-set-back");
-      await userEvent.click(back ?? screen.getByRole("button", { name: "Close the settings" }));
-    },
-    regions: [
-      {
-        name: "the question, Save changes?",
-        mockup: { role: "alertdialog", name: "Save changes?" },
-        app: { role: "alertdialog", name: "Save changes?" },
-        differs: { what: ["font-size"], by: NO_TEXT },
-      },
-      {
-        name: "its Save",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(1)" },
-        app: { css: "[role=alertdialog] button.nt-unsaved-save" },
-      },
-      {
-        name: "its Don’t Save",
-        mockup: { css: "[role=alertdialog] button:nth-of-type(2)" },
-        app: { css: "[role=alertdialog] button.nt-unsaved-drop" },
-      },
-    ],
   },
   {
     state: "settings-device",

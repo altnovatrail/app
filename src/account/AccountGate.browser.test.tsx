@@ -2816,8 +2816,7 @@ describe("the section for adults", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Profile: Ёжик" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Show where" })).toBeChecked();
     await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("button", { name: "Saved" })).toBeTruthy();
+    expect(await screen.findByText("Saved")).toBeTruthy();
     // Only what changed goes.
     expect(updates).toHaveLength(1);
     expect(updates[0]).toMatchObject({
@@ -2918,7 +2917,6 @@ describe("the section for adults", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Белка / }));
     expect(await screen.findByRole("heading", { level: 1, name: "Profile: Белка" })).toBeTruthy();
     await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(window.location.hash).toBe("#/adults"));
     expect(await screen.findByRole("button", { name: /^Ёжик / })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Белка / })).toBeNull();

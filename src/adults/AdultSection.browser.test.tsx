@@ -26,6 +26,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { settingsSent } from "../account/settingsQueue.ts";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { createApi } from "../api/client.ts";
 import type { Failure } from "../api/failure.ts";
@@ -88,18 +89,29 @@ function renderPage(
       <ApiProvider value={api}>
         <ProfilePage
           profile={of}
-          onSaved={(changed) => saved.push(changed)}
+          onSaved={(changed) => {
+            saved.push(changed);
+            // The session takes api's profile, and the page is drawn from it while it is open.
+            if (rendered.container.isConnected) rendered.rerender(page(changed));
+          }}
           onFailed={(failure) => failed.push(failure)}
         />
       </ApiProvider>,
     );
   const rendered = render(page(shown));
-  return { asked, saved, failed, rerender: (of: Profile) => rendered.rerender(page(of)) };
+  return {
+    asked,
+    saved,
+    failed,
+    rerender: (of: Profile) => rendered.rerender(page(of)),
+    unmount: () => {
+      rendered.unmount();
+      rendered.container.remove();
+    },
+  };
 }
 
-/** Chooses one of a row's choices in its pop-over, which the choice closes. */
-
-/** The status of the profile's form, not of the storage of works below it. */
+/** The status of the profile's form. */
 const saving = () => within(document.querySelector("form") as HTMLElement).getByRole("status");
 
 // The tablet's width, where the list stands beside the page; the runner's own after.
@@ -352,59 +364,88 @@ describe("a profile's page", () => {
     }
   });
 
-  it("asks nothing when nothing changed, and says so", async () => {
+  it("has no Save, and asks nothing when nothing changed", async () => {
     const { asked } = renderPage(profile(), () => profile());
-    // Save waits for a change, shown so, and pressed still it says why it sends nothing.
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(save, { force: true });
-    expect(saving().textContent).toBe("Nothing has changed");
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    // A pseudonym typed back as it was, spaces at its edges, is no change.
+    const pseudonym = screen.getByRole("textbox", { name: "Pseudonym" });
+    await userEvent.type(pseudonym, " ");
+    await userEvent.tab();
+    expect(pseudonym).toHaveValue(profile().pseudonym);
     expect(asked).toEqual([]);
+    expect(saving().textContent).toBe("");
   });
 
-  it("sends the pseudonym trimmed and the voicing changed, alone, and takes api's profile", async () => {
-    const { asked, saved } = renderPage(profile(), () =>
-      profile({
-        pseudonym: "Ёж",
-        presentationStyle: { voicing: { enabled: true, speed: VoicingSpeed.SLOW } },
-      }),
+  it("sends the pseudonym trimmed, alone, once its field is left", async () => {
+    const { asked, saved } = renderPage(profile(), (request) =>
+      profile({ pseudonym: request.settings?.pseudonym ?? "" }),
     );
     const pseudonym = screen.getByRole("textbox", { name: "Pseudonym" });
     expect(pseudonym).toHaveAccessibleDescription("Not a real name, up to 30 characters");
     await userEvent.clear(pseudonym);
     await userEvent.type(pseudonym, "  Ёж ");
-    await userEvent.click(screen.getByRole("switch", { name: "Read the tutor's words aloud" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Slow" }));
-    // A choice taken back is no change.
-    await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Show where" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Normal" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Slow" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(asked).toEqual([]);
+    await userEvent.tab();
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked).toHaveLength(1);
-    expect(asked[0]?.settings).toMatchObject({
-      pseudonym: "Ёж",
-      voicing: { enabled: true, speed: VoicingSpeed.SLOW },
-    });
+    expect(asked[0]?.settings).toMatchObject({ pseudonym: "Ёж" });
+    expect(asked[0]?.settings?.voicing).toBeUndefined();
     expect(asked[0]?.settings?.hintMode).toBe(HintMode.UNSPECIFIED);
     expect(asked[0]?.settings?.interfaceLanguage).toBeUndefined();
     expect(asked[0]?.settings?.avatar).toBeUndefined();
     expect(saved.map((each) => each.pseudonym)).toEqual(["Ёж"]);
+    expect(pseudonym).toHaveValue("Ёж");
   });
 
-  it("sends the hint mode chosen, Show where at first, a choice taken back no change", async () => {
+  it("sends the pseudonym by Enter, the focus staying in its field", async () => {
+    const { asked } = renderPage(profile(), (request) =>
+      profile({ pseudonym: request.settings?.pseudonym ?? "" }),
+    );
+    const pseudonym = screen.getByRole("textbox", { name: "Pseudonym" });
+    await userEvent.fill(pseudonym, "Ёж");
+    // Another window taken for this one blurs the field, which is not left by it.
+    pseudonym.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(asked).toEqual([]);
+    await userEvent.type(pseudonym, "{Enter}");
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(document.activeElement).toBe(pseudonym);
+    await userEvent.tab();
+    expect(asked.map((each) => each.settings?.pseudonym)).toEqual(["Ёж"]);
+  });
+
+  it("sends the pseudonym typed when the page goes from under its field", async () => {
+    const { asked, unmount } = renderPage(profile(), () => profile());
+    await userEvent.fill(screen.getByRole("textbox", { name: "Pseudonym" }), "Ёж");
+    unmount();
+    await vi.waitFor(() => expect(asked.map((each) => each.settings?.pseudonym)).toEqual(["Ёж"]));
+  });
+
+  it("sends voicing and its speed apart, each at once", async () => {
+    let voicing = { enabled: false, speed: VoicingSpeed.NORMAL };
+    const { asked } = renderPage(profile(), (request) => {
+      const { enabled, speed } = request.settings?.voicing ?? {};
+      voicing = { enabled: enabled ?? voicing.enabled, speed: speed || voicing.speed };
+      return profile({ presentationStyle: { voicing } });
+    });
+    await userEvent.click(screen.getByRole("switch", { name: "Read the tutor's words aloud" }));
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    await userEvent.click(screen.getByRole("radio", { name: "Slow" }));
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(asked[0]?.settings?.voicing).toMatchObject({ enabled: true });
+    expect(asked[0]?.settings?.voicing?.speed || undefined).toBeUndefined();
+    expect(asked[1]?.settings?.voicing).toMatchObject({ speed: VoicingSpeed.SLOW });
+    expect(asked[1]?.settings?.voicing?.enabled).toBeUndefined();
+  });
+
+  it("sends the hint mode chosen at once, Show where at first", async () => {
     const { asked } = renderPage(profile(), (request) =>
       profile({ hintMode: request.settings?.hintMode ?? HintMode.UNSPECIFIED }),
     );
     const hints = within(screen.getByRole("group", { name: "Hints" }));
     expect(hints.getByRole("radio", { name: "Show where" })).toBeChecked();
     await userEvent.click(hints.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(hints.getByRole("radio", { name: "Show where" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }), { force: true });
-    expect(saving().textContent).toBe("Nothing has changed");
-    await userEvent.click(hints.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked.map((each) => each.settings?.hintMode)).toEqual([HintMode.QUESTIONS_ONLY]);
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
@@ -420,7 +461,6 @@ describe("a profile's page", () => {
     expect(byTap).not.toBeChecked();
     await userEvent.click(byTap);
     expect(byTap).toBeChecked();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked.map((each) => each.settings?.answerByTap)).toEqual([true]);
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
@@ -443,7 +483,6 @@ describe("a profile's page", () => {
       ),
     ).toBeTruthy();
     await userEvent.click(languages.getByRole("radio", { name: "Русский" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked.map((each) => each.settings?.interfaceLanguage)).toEqual(["ru"]);
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
@@ -466,7 +505,7 @@ describe("a profile's page", () => {
     expect(screen.getByText(/Pebble has no switch of their own\.$/)).toBeTruthy();
   });
 
-  it("changes the avatar by its pop-over, and sends it alone on Save", async () => {
+  it("changes the avatar by its pop-over, and sends it alone", async () => {
     const { asked } = renderPage(profile(), (request) =>
       profile({ avatar: request.settings?.avatar ?? "" }),
     );
@@ -477,70 +516,102 @@ describe("a profile's page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Leaf" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(avatar()).toBe("leaf");
-    expect(asked).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Change the avatar" }));
     expect(screen.getByRole("button", { name: "Leaf", pressed: true })).toBeTruthy();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
     expect(asked.map((request) => request.settings?.avatar)).toEqual(["leaf"]);
     expect(asked[0]?.settings?.pseudonym).toBeUndefined();
   });
 
-  it("checks the pseudonym before it asks, and puts the focus on it", async () => {
+  it("checks the pseudonym before it asks, and leaves it in its field with why", async () => {
     const { asked } = renderPage(profile(), () => profile());
     const pseudonym = screen.getByRole("textbox", { name: "Pseudonym" });
     await userEvent.clear(pseudonym);
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.tab();
     expect(pseudonym).toHaveAttribute("aria-invalid", "true");
     expect(pseudonym).toHaveAccessibleDescription(
       "Not a real name, up to 30 characters From 1 to 30 characters",
     );
-    expect(document.activeElement).toBe(pseudonym);
+    // The focus is on already: the words are said as they come.
+    expect(screen.getByRole("alert").textContent).toBe("From 1 to 30 characters");
+    expect(pseudonym).toHaveValue("");
     expect(asked).toEqual([]);
   });
 
-  it("says what came of a request that did not go through, and keeps what was chosen", async () => {
-    const { failed } = renderPage(profile(), () => {
-      throw new ConnectError("refused", Code.FailedPrecondition, undefined, [
-        { desc: RefusalSchema, value: create(RefusalSchema, { cause: Cause.NO_PROFILE }) },
-      ]);
+  it("puts back a change that did not go through, and says why under its group", async () => {
+    let refuse = true;
+    const { asked, failed } = renderPage(profile(), (request) => {
+      if (refuse)
+        throw new ConnectError("refused", Code.FailedPrecondition, undefined, [
+          { desc: RefusalSchema, value: create(RefusalSchema, { cause: Cause.NO_PROFILE }) },
+        ]);
+      return profile({ hintMode: request.settings?.hintMode ?? HintMode.UNSPECIFIED });
     });
-    await userEvent.click(screen.getByRole("radio", { name: "Slow" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("This isn't there any more");
-    expect(screen.getByRole("radio", { name: "Slow" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("This isn't there any more");
+    expect(alert.previousElementSibling).toBe(
+      screen.getByRole("heading", { name: "Hints" }).closest("section"),
+    );
+    expect(screen.getByRole("radio", { name: "Show where" })).toBeChecked();
+    expect(saving().textContent).toBe("");
     // The session hears of it too.
     expect(failed).toMatchObject([{ kind: "refused", cause: Cause.NO_PROFILE }]);
+    // Chosen again, it goes through, and the words go.
+    refuse = false;
+    await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Questions only" })).toBeChecked();
+    expect(asked).toHaveLength(2);
   });
 
-  it("keeps an edit made while the request was away, and lets go of those sent", async () => {
-    let answered: (() => void) | undefined;
-    const { rerender } = renderPage(profile(), async () => {
-      await new Promise<void>((resolve) => {
-        answered = resolve;
-      });
-      return profile({ hintMode: HintMode.QUESTIONS_ONLY });
+  it("sends the changes made while a request is away together, after it", async () => {
+    const answers: (() => void)[] = [];
+    let kept: Init = {};
+    const { asked } = renderPage(profile(), async (request) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      const { hintMode, answerByTap } = request.settings ?? {};
+      kept = {
+        ...kept,
+        ...(hintMode ? { hintMode } : {}),
+        ...(answerByTap === undefined ? {} : { answerByTap }),
+      };
+      return profile(kept);
     });
     await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(answered).toBeDefined());
-    await userEvent.click(screen.getByRole("radio", { name: "Slow" }));
-    answered?.();
-    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
-    // The page shows the profile it is given: the hint mode sent is its own now, the speed still an edit.
-    rerender(profile({ hintMode: HintMode.SHOW_WHERE }));
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // Until api answers, the browser asks before the tab is closed.
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: "Show where" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Answer by a tap" }));
+    expect(asked).toHaveLength(1);
+    answers[0]?.();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
     expect(screen.getByRole("radio", { name: "Show where" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Slow" })).toBeChecked();
+    expect(asked[1]?.settings).toMatchObject({ hintMode: HintMode.SHOW_WHERE, answerByTap: true });
+    answers[1]?.();
+    await vi.waitFor(() => expect(saving().textContent).toBe("Saved"));
+    expect(asked).toHaveLength(2);
+    expect(screen.getByRole("radio", { name: "Show where" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Answer by a tap" })).toBeChecked();
+    await vi.waitFor(() => {
+      const after = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(after);
+      expect(after.defaultPrevented).toBe(false);
+    });
   });
 
-  it("shows what another tab saved in the fields not edited here, and keeps those edited", async () => {
+  it("shows what another tab saved, but for the pseudonym being typed here", async () => {
     const { rerender } = renderPage(profile(), () => profile());
-    await userEvent.click(screen.getByRole("radio", { name: "Questions only" }));
-    rerender(profile({ pseudonym: "Ёж", interfaceLanguage: "ru", hintMode: HintMode.SHOW_WHERE }));
+    const pseudonym = screen.getByRole("textbox", { name: "Pseudonym" });
+    await userEvent.fill(pseudonym, "Лис");
+    rerender(profile({ pseudonym: "Ёж", hintMode: HintMode.QUESTIONS_ONLY }));
     expect(screen.getByRole("heading", { level: 1, name: "Profile: Ёж" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Pseudonym" })).toHaveValue("Ёж");
+    expect(pseudonym).toHaveValue("Лис");
     expect(screen.getByRole("radio", { name: "Questions only" })).toBeChecked();
   });
 
@@ -554,19 +625,25 @@ describe("a profile's page", () => {
   });
 });
 
-describe("leaving a profile's page with changes not saved", () => {
-  function section(answer: (request: UpdateProfileRequest) => Profile | Promise<Profile>) {
+describe("leaving a profile's page", () => {
+  it("goes at once with nothing asked, and the change made just before is kept", async () => {
     window.location.hash = "#/adults";
-    const { api, asked } = apiOf(answer);
-    const profiles = [profile(), profile({ profileId: "p2", owner: false, pseudonym: "Аня" })];
+    let answer: (() => void) | undefined;
+    const { api, asked } = apiOf(async () => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return profile({ pseudonym: "Ёж" });
+    });
+    const saved: Profile[] = [];
     render(
       inLanguage(
         <ApiProvider value={api}>
           <AdultSection
             route={{ screen: "adults", parts: [] }}
             device={memoryDevice().device}
-            profiles={profiles}
-            onSaved={() => {}}
+            profiles={[profile()]}
+            onSaved={(changed) => saved.push(changed)}
             onFailed={() => {}}
             onEraseAll={async () => "erased"}
             onLegal={() => {}}
@@ -574,69 +651,51 @@ describe("leaving a profile's page with changes not saved", () => {
         </ApiProvider>,
       ),
     );
-    return { asked };
-  }
-  const question = () => screen.queryByRole("alertdialog", { name: "Save changes?" });
-  const voicing = () => screen.getByRole("switch", { name: "Read the tutor's words aloud" });
-
-  it("goes with nothing asked when nothing changed", async () => {
-    section(() => profile());
+    await userEvent.fill(screen.getByRole("textbox", { name: "Pseudonym" }), "Ёж");
     await userEvent.click(screen.getByRole("button", { name: "Close the settings" }));
-    expect(question()).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(window.location.hash).toBe("#/home");
-  });
-
-  it("asks at the close; Cancel stays, the change kept and the focus back on the close", async () => {
-    const { asked } = section(() => profile());
-    await userEvent.click(voicing());
-    const close = screen.getByRole("button", { name: "Close the settings" });
-    await userEvent.click(close);
-    const asking = question() as HTMLElement;
-    expect(asking).toHaveAccessibleDescription("The changes to your profile are not saved yet.");
-    expect(window.location.hash).toBe("#/adults");
-    await userEvent.click(within(asking).getByRole("button", { name: "Cancel" }));
-    expect(question()).toBeNull();
-    expect(window.location.hash).toBe("#/adults");
-    expect(voicing()).toBeChecked();
-    expect(document.activeElement).toBe(close);
-    expect(asked).toEqual([]);
-  });
-
-  it("Don't Save drops the change and goes on", async () => {
-    const { asked } = section(() => profile());
-    await userEvent.click(voicing());
-    await userEvent.click(screen.getByRole("button", { name: "Language English" }));
-    await userEvent.click(screen.getByRole("button", { name: "Don't Save" }));
-    expect(window.location.hash).toBe("#/adults/language");
-    expect(asked).toEqual([]);
-  });
-
-  it("Save from another profile's row sends the change, then goes there", async () => {
-    const { asked } = section((request) =>
-      profile({
-        presentationStyle: { voicing: { enabled: true, speed: VoicingSpeed.NORMAL } },
-        profileId: request.profileId,
-      }),
-    );
-    await userEvent.click(voicing());
-    await userEvent.click(screen.getByRole("button", { name: /^Аня / }));
-    await userEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(window.location.hash).toBe("#/adults/profile"));
+    cleanup();
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    await vi.waitFor(() => expect(saved.map((each) => each.pseudonym)).toEqual(["Ёж"]));
     expect(asked).toHaveLength(1);
-    expect(asked[0]?.settings?.voicing).toMatchObject({ enabled: true });
   });
 
-  it("Save that does not go through stays, and says why", async () => {
-    const { asked } = section(() => {
+  it("opened again, it shows the change still away, and says why when it fails", async () => {
+    let answer: (() => void) | undefined;
+    const { api, asked } = apiOf(async () => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
       throw new ConnectError("refused", Code.InvalidArgument);
     });
-    await userEvent.click(voicing());
-    await userEvent.click(screen.getByRole("button", { name: "Close the settings" }));
-    await userEvent.click(within(question() as HTMLElement).getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
-    expect(window.location.hash).toBe("#/adults");
+    const open = () =>
+      render(
+        inLanguage(
+          <ApiProvider value={api}>
+            <ProfilePage profile={profile()} onSaved={() => {}} onFailed={() => {}} />
+          </ApiProvider>,
+        ),
+      );
+    const tap = () => screen.getByRole("switch", { name: "Answer by a tap" });
+    const first = open();
+    await userEvent.click(tap());
+    first.unmount();
+    const second = open();
+    expect(tap()).toBeChecked();
+    second.unmount();
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    await settingsSent(api, "p1");
+    const third = open();
+    expect(tap()).not.toBeChecked();
+    expect(screen.getByRole("alert")).toBeVisible();
+    // Said once: the page opened after it is clean.
+    third.unmount();
+    open();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(asked).toHaveLength(1);
-    expect(question()).toBeNull();
   });
 });
 
@@ -957,7 +1016,7 @@ describe("the deactivation in the section", () => {
         "Comet doesn’t learn and the tutor is off, on every device. Unless you reactivate it, it is deleted on December 17, 2027",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Pseudonym" })).toBeNull();
     expect(screen.getByRole("button", { name: "Delete profile" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Comet / })).toHaveAccessibleName(
       "Comet Learner · deactivated",
@@ -968,29 +1027,6 @@ describe("the deactivation in the section", () => {
     await vi.waitFor(() => expect(on.asked).toEqual(["off c1", "on c1"]));
     expect(await screen.findByRole("button", { name: "Deactivate profile" })).toBeTruthy();
     expect(on.onFailed).not.toHaveBeenCalled();
-  });
-
-  it("asks of changes not saved before a child's deactivation", async () => {
-    const on = section([comet(false)]);
-    await userEvent.click(screen.getByRole("button", { name: /^Comet / }));
-    const name = await screen.findByRole("textbox", { name: "Pseudonym" });
-    await userEvent.type(name, "s");
-    await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
-    const unsaved = within(await screen.findByRole("alertdialog", { name: "Save changes?" }));
-    await userEvent.click(unsaved.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(name).toHaveValue("Comets");
-    await userEvent.click(screen.getByRole("button", { name: "Deactivate profile" }));
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog", { name: "Save changes?" })).getByRole(
-        "button",
-        { name: "Don't Save" },
-      ),
-    );
-    expect(
-      await screen.findByRole("alertdialog", { name: "Deactivate Comet’s profile?" }),
-    ).toBeTruthy();
-    expect(on.asked).toEqual([]);
   });
 
   it("deactivates the account from its page by the question and a fresh sign-in, and deletes it", async () => {

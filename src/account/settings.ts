@@ -62,27 +62,31 @@ export function formOf(profile: Profile): ProfileForm {
 export type Settings = MessageInitShape<typeof ProfileSettingsSchema>;
 
 /**
- * The settings that changed against the form as the profile gives it, for `UpdateProfile`: none
- * when nothing did. A field the form shows as the build reads it — an unknown speed — goes only
- * once the adult changed it.
+ * What of `change` is not the profile's already. A field the form shows as the build reads it — an
+ * unknown speed — is a change only once the adult changed it.
  */
-export function changes(profile: Profile, form: ProfileForm): Settings | undefined {
+export function changed(profile: Profile, change: Partial<ProfileForm>): Partial<ProfileForm> {
   const before = formOf(profile);
-  const voicing = {
-    ...(form.voicing === before.voicing ? {} : { enabled: form.voicing }),
-    ...(form.speed === before.speed ? {} : { speed: form.speed }),
-  };
-  const settings: Settings = {
-    ...(form.pseudonym === before.pseudonym ? {} : { pseudonym: form.pseudonym }),
-    ...(form.avatar === before.avatar ? {} : { avatar: form.avatar }),
-    ...(Object.keys(voicing).length === 0 ? {} : { voicing }),
-    ...(form.hintMode === before.hintMode ? {} : { hintMode: form.hintMode }),
-    ...(form.answerByTap === before.answerByTap ? {} : { answerByTap: form.answerByTap }),
-    ...(form.language === before.language || form.language === undefined
+  return Object.fromEntries(
+    Object.entries(change).filter(([field, value]) => before[field as keyof ProfileForm] !== value),
+  );
+}
+
+/** The settings `UpdateProfile` sends for a change of the form: its fields alone. */
+export function settingsOf(change: Partial<ProfileForm>): Settings {
+  const { voicing, speed, language, ...rest } = change;
+  return {
+    ...rest,
+    ...(voicing === undefined && speed === undefined
       ? {}
-      : { interfaceLanguage: form.language }),
+      : {
+          voicing: {
+            ...(voicing === undefined ? {} : { enabled: voicing }),
+            ...(speed === undefined ? {} : { speed }),
+          },
+        }),
+    ...(language === undefined ? {} : { interfaceLanguage: language }),
   };
-  return Object.keys(settings).length === 0 ? undefined : settings;
 }
 
 /** Each profile as GetAccount gave it, by the profiles made from it with other settings. */
