@@ -72,6 +72,8 @@ export interface OpenViewsOptions {
   readonly stale: () => void;
   /** Whether this tab has learnt that api no longer gives the package: its views are kept no more. */
   readonly withdrawn?: (digest: string) => boolean;
+  /** The local IDs of the package's tasks this tab has learnt are stopped: no example shows one. */
+  readonly stopped?: (digest: string) => ReadonlySet<string> | undefined;
 }
 
 /** What api answers for a kind of view: its open view, and the tiers beside a skill graph. */
@@ -285,7 +287,8 @@ export class OpenViews {
 
   /**
    * The example tasks of a package, in the order of its manifest's: none where it names none. Each
-   * task's view is read by the window of versions, as an attempt's.
+   * task's view is read by the window of versions, as an attempt's. A task known to be stopped is left
+   * out: the HTTP cache may keep an answer of before the stop.
    */
   async examples(digest: string): Promise<ExampleTask[]> {
     const answer = await inTime(this.timeoutMs, (signal) =>
@@ -294,26 +297,16 @@ export class OpenViews {
         { signal },
       ),
     );
-    return answer.examples.flatMap((example) =>
-      example.task === undefined
-        ? []
-        : [
-            {
-              task: this.parseView(
-                example.task.json,
-                example.task.moduleFormatVersion,
-              ) as open.Task,
-              bandId: example.bandId,
-              difficulty: example.difficulty,
-              skillIds: example.skillIds,
-            },
-          ],
-    );
+    return answer.examples.flatMap(({ task: view, bandId, difficulty, skillIds }) => {
+      if (view === undefined) return [];
+      const [task] = this.given(digest, [view]);
+      return task === undefined ? [] : [{ task, bandId, difficulty, skillIds }];
+    });
   }
 
   /**
    * The example tasks of each skill of a package, by the skill's local ID, in the order api picked
-   * them: a skill with none is no key. Each task's view is read by the window of versions, as an
+   * them, but those known to be stopped: a skill with none is no key. Each task's view is read by the window of versions, as an
    * attempt's; the HTTP cache, not the cache of views, keeps the answer.
    */
   async skillExamples(digest: string): Promise<Readonly<Record<string, readonly open.Task[]>>> {
@@ -324,13 +317,18 @@ export class OpenViews {
       ),
     );
     return Object.fromEntries(
-      Object.entries(answer.skills).map(([skill, examples]) => [
-        skill,
-        examples.tasks.map(
-          (task) => this.parseView(task.json, task.moduleFormatVersion) as open.Task,
-        ),
-      ]),
+      Object.entries(answer.skills)
+        .map(([skill, examples]) => [skill, this.given(digest, examples.tasks)] as const)
+        .filter(([, tasks]) => tasks.length > 0),
     );
+  }
+
+  /** The tasks of open views, read, but those of the package known to be stopped. */
+  private given(digest: string, views: readonly OpenView[]): open.Task[] {
+    const stopped = this.options.stopped?.(digest);
+    return views
+      .map((view) => this.parseView(view.json, view.moduleFormatVersion) as open.Task)
+      .filter((task) => stopped?.has(task.id) !== true);
   }
 
   /**

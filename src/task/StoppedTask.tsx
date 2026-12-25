@@ -16,6 +16,7 @@ import { givenOf } from "../next/choice.ts";
 import { type AttemptOrigin, onwardOf } from "../next/origin.ts";
 import { useEngine } from "../next/useEngine.ts";
 import type { LessonSide } from "../paper/ModuleSheet.tsx";
+import { stoppedLine } from "../paper/solve.ts";
 import type { Device } from "../storage/device.ts";
 
 export interface StoppedTaskProps {
@@ -27,9 +28,18 @@ export interface StoppedTaskProps {
   readonly origin?: AttemptOrigin;
   /** The lesson whose task it is, which goes on past it. */
   readonly lesson?: LessonSide;
+  /** Its attempt closed otherwise, and none begins anew: the line says nothing of what counts. */
+  readonly anew: boolean;
 }
 
-export function StoppedTask({ profileId, device, moduleId, origin, lesson }: StoppedTaskProps) {
+export function StoppedTask({
+  profileId,
+  device,
+  moduleId,
+  origin,
+  lesson,
+  anew,
+}: StoppedTaskProps) {
   const { words } = useLanguage();
   const { choose, act } = useEngine(profileId, device);
   const { begin, end } = useTaskOpening();
@@ -78,7 +88,7 @@ export function StoppedTask({ profileId, device, moduleId, origin, lesson }: Sto
           </span>
         }
       >
-        <p>{words.text("task.stopped-line")}</p>
+        <p>{words.text(stoppedLine(anew, lesson !== undefined))}</p>
         <p role="status" className="nt-hint">
           {nothing}
         </p>

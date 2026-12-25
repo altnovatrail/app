@@ -9,6 +9,7 @@ import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/lear
 import type { WidgetResume, WidgetView } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { passedOf } from "../passed.ts";
+import type { Over } from "../run.ts";
 
 /** A stage of the lesson: the steps' own, and the task segments as the stage of practice. */
 export type StageKey = "riddle" | "key" | "fork" | "practice" | "recognize" | "box";
@@ -614,7 +615,8 @@ export const MINUTES: Readonly<Record<StageKey, number>> = {
 
 /**
  * The stop a lesson opens at: the latest of the one the device kept, the task whose attempt is
- * open, and the one after the last task that ended; the first where none is. A step the device
+ * open, and the one after the last task that ended; the first where none is; and past the tasks that
+ * are stopped, but the last stop, which "lesson done" follows. A step the device
  * kept opens at its stage's first step where it, or a later step of the stage, expects a mark on a
  * place that a step before it marked or laid: those marks live only on the page, so the stage could
  * not be passed without them. `marksOf` gives the marks a stop's step checks.
@@ -622,14 +624,14 @@ export const MINUTES: Readonly<Record<StageKey, number>> = {
 export function openingStop(
   stops: readonly Stop[],
   kept: number | undefined,
-  ended: readonly number[],
+  over: Over,
   open: number | undefined,
   marksOf: (stop: number) => open.WalkthroughStep["marks"],
 ): number {
   const last = stops.length - 1;
   const atTask = (segment: number | undefined) =>
     stops.findIndex((stop) => stop.kind === "task" && stop.segment === segment);
-  const after = Math.max(-1, ...ended.map(atTask)) + 1;
+  const after = Math.max(-1, ...over.ended.map(atTask)) + 1;
   const held = open === undefined ? -1 : atTask(open);
   const stageStart = (at: number): number => {
     const stop = stops[at];
@@ -651,7 +653,24 @@ export function openingStop(
   const keptAt =
     kept === undefined ? 0 : stageStart(Math.min(Math.max(kept, 0), Math.max(last, 0)));
   const from = Math.max(keptAt, after, held, 0);
-  return Math.min(from, Math.max(last, 0));
+  return Math.max(Math.min(pastStopped(stops, from, over.stopped), last), 0);
+}
+
+/**
+ * The stop to go to from `at` on: `at` itself, but for a task whose segment is one of `stopped`, which
+ * is gone past; the count of the stops where none is left.
+ */
+export function pastStopped(
+  stops: readonly Stop[],
+  at: number,
+  stopped: readonly number[],
+): number {
+  let to = at;
+  for (let stop = stops[to]; stop?.kind === "task" && stopped.includes(stop.segment); ) {
+    to += 1;
+    stop = stops[to];
+  }
+  return Math.min(to, stops.length);
 }
 
 /**

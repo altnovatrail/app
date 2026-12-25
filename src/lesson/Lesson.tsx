@@ -41,8 +41,26 @@ import { walks } from "./interactive/walk.ts";
 import type { LessonOpen, RunRef } from "./LessonContext.tsx";
 import { LessonNext } from "./LessonNext.tsx";
 import { ContinueButton, LessonLoading, LessonScreen } from "./LessonScreen.tsx";
-import { type Course, continueFrom, firstOpenTask, mayContinue, openingPlace } from "./place.ts";
-import { demoOf, endChoiceOf, endedOf, endKey, fullId, kindOf, moduleOf, runEndOf } from "./run.ts";
+import {
+  type Course,
+  continueFrom,
+  firstOpenTask,
+  mayContinue,
+  openingPlace,
+  taskOver,
+} from "./place.ts";
+import {
+  demoOf,
+  endChoiceOf,
+  endKey,
+  fullId,
+  kindOf,
+  moduleOf,
+  type Over,
+  overOf,
+  overSaid,
+  runEndOf,
+} from "./run.ts";
 
 /** What the player has read of the run. */
 export interface Opened {
@@ -59,7 +77,8 @@ export interface Opened {
   readonly id: string | undefined;
   readonly profile: Profile | undefined;
   readonly kept: LessonState | undefined;
-  readonly ended: readonly number[];
+  /** The task segments the run waits for no more. */
+  readonly over: Over;
   /** The attempt of a task segment the run has open, and its segment. */
   readonly openAttempt?: { readonly attemptId: string; readonly segment: number };
 }
@@ -189,7 +208,7 @@ export function Lesson(props: LessonProps) {
         id,
         profile,
         kept,
-        ended: run.endedSegments,
+        over: overOf(run),
         ...(run.openAttempt?.segment === undefined
           ? {}
           : {
@@ -307,6 +326,11 @@ export function LessonEnd({
   );
 }
 
+/** The course of a lesson, by the kinds of its segments and those the run waits for no more. */
+function courseOf(kinds: Course["kinds"], over: Over): Course {
+  return { kinds, ended: new Set(over.ended), stopped: new Set(over.stopped) };
+}
+
 /** The player of a run read: the segment shown, the place, and what the learner does. */
 function OpenLesson({
   profileId,
@@ -321,11 +345,8 @@ function OpenLesson({
   const { lesson, digest, manifest, id, profile, runId } = opened;
   const segments = lesson.segments;
   const kinds = useMemo(() => segments.map(kindOf), [segments]);
-  const [ended, setEnded] = useState<ReadonlySet<number>>(() => new Set(opened.ended));
-  const course: Course = useMemo(() => ({ kinds, ended }), [kinds, ended]);
-  const [place, setPlace] = useState(() =>
-    openingPlace({ kinds, ended: new Set(opened.ended) }, opened.kept?.place),
-  );
+  const [course, setCourse] = useState<Course>(() => courseOf(kinds, opened.over));
+  const [place, setPlace] = useState(() => openingPlace(course, opened.kept?.place));
   const [shown, setShown] = useState(place);
   const [demo, setDemo] = useState<Readonly<Record<number, DemoState>>>(() => {
     // A kept state the element would refuse is a broken database: that demo starts again.
@@ -398,16 +419,15 @@ function OpenLesson({
   );
 
   /**
-   * The task segments that ended, as api says, and the place they give: on from the place, or the
-   * first task not ended when api refused "lesson done", which needs them ended.
+   * The task segments that are over, as api says, and the place they give: on from the place, or the
+   * first task still to do when api refused "lesson done", which needs them over.
    */
   const learn = useCallback(
-    (places: readonly number[], toward: Toward = "on") => {
-      const now = new Set(places);
-      setEnded(now);
-      const course = { kinds, ended: now };
-      const on = openingPlace(course, latest.current.place);
-      const to = toward === "on" ? on : (firstOpenTask(course) ?? on);
+    (over: Over, toward: Toward = "on") => {
+      const now = courseOf(kinds, over);
+      setCourse(now);
+      const on = openingPlace(now, latest.current.place);
+      const to = toward === "on" ? on : (firstOpenTask(now) ?? on);
       if (to !== latest.current.place) move(to);
       return to;
     },
@@ -426,7 +446,7 @@ function OpenLesson({
             ...holder.routeFields(profileId),
           })
         ).run;
-        return run === undefined ? undefined : learn(run.endedSegments, toward);
+        return run === undefined ? undefined : learn(overOf(run), toward);
       } catch (reason) {
         const failure = parseFailure(reason);
         const ended = runEndOf(failure);
@@ -439,11 +459,11 @@ function OpenLesson({
   );
 
   /**
-   * The places a refusal says ended — or, when it says none, what api says again — and the place
-   * they give; none when nothing came.
+   * The task segments a refusal says are over — or, when it says none, what api says again — and the
+   * place they give; none when nothing came.
    */
   const settle = useCallback(
-    (said: readonly number[] | "unsaid", toward: Toward): Promise<number | undefined> =>
+    (said: Over | "unsaid", toward: Toward): Promise<number | undefined> =>
       said === "unsaid" ? refresh(toward) : Promise.resolve(learn(said, toward)),
     [refresh, learn],
   );
@@ -464,11 +484,11 @@ function OpenLesson({
         async (reason: unknown) => {
           const failure = parseFailure(reason);
           const runEnd = runEndOf(failure);
-          const said = endedOf(failure);
+          const said = overSaid(failure);
           if (runEnd !== undefined) void finish(runEnd, endChoiceOf(failure));
           else if (said === undefined) setCompleteFailure(failure);
           else {
-            // A task of the lesson has not ended: the learner goes to the first such.
+            // A task of the lesson is still to do: the learner goes to the first such.
             // Unless the run could not be read again, which its line says.
             const to = await settle(said, "first open");
             if (to === undefined) return;
@@ -547,7 +567,7 @@ function OpenLesson({
       />
     );
   } else if (kind === "task") {
-    body = <p>{words.text(ended.has(shown) ? "lesson.task-over" : "lesson.task-remade")}</p>;
+    body = <p>{words.text(taskOver(course, shown) ? "lesson.task-over" : "lesson.task-remade")}</p>;
   }
 
   return (

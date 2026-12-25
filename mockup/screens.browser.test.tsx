@@ -254,7 +254,11 @@ function lesson(place: number, children: ReactNode) {
         title="Number patterns"
         language="en"
         module="Olympiad maths 1–6"
-        course={{ kinds: ["explanation", "example", "task", "task"], ended: new Set() }}
+        course={{
+          kinds: ["explanation", "example", "task", "task"],
+          ended: new Set(),
+          stopped: new Set(),
+        }}
         place={place}
         shown={place}
         unsaved={false}

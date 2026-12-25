@@ -56,6 +56,7 @@ export function SolveTutor({
   checking,
   closer = false,
   verdict,
+  inLesson,
   acts,
   profileId,
   attemptId,
@@ -101,6 +102,8 @@ export function SolveTutor({
   readonly closer?: boolean;
   /** What the last Check came to, while its verdict stands. */
   readonly verdict: PaperVerdict | undefined;
+  /** The task is one of a lesson, which goes on past it. */
+  readonly inLesson: boolean;
   /** The buttons at its foot, those of the screen: none on a task only to be looked at. */
   readonly acts: { readonly hint: boolean; readonly next: boolean };
   readonly profileId: string;
@@ -270,7 +273,7 @@ export function SolveTutor({
               line={words.text(closer ? "task.reading-closer-line" : "task.reading-line")}
             />
           ) : verdict === undefined ? null : (
-            <VerdictLine {...paperCard(verdict, words)} />
+            <VerdictLine {...paperCard(verdict, words, inLesson)} />
           )}
           {checkSaid === undefined ? null : (
             <TutorWords words={checkSaid.text} language={language} {...report(checkSaid)} />

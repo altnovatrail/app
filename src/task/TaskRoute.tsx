@@ -36,7 +36,7 @@ import { lastTryOf } from "../paper/moduleTask.ts";
 import { SheetLoading } from "../paper/PaperScreen.tsx";
 import { statementWidth, WIDEST } from "../paper/statement.ts";
 import { answersOnWidget, widgetTakesPointers } from "../paper/widgetProps.ts";
-import { CLOSED_KEYS, closedBy } from "../solving/shared.ts";
+import { CLOSED_KEYS, closedBy, takenAway } from "../solving/shared.ts";
 import type { Device } from "../storage/device.ts";
 import { type Attempt, addProfile, attemptOver, openProfile } from "../storage/profile.ts";
 import { elsewhere } from "../works/bring.ts";
@@ -291,9 +291,12 @@ export function Task({ profileId, attemptId, adult, device, onAttempt, lesson }:
       </>
     );
   }
-  if (read.status === "closed" && read.reason === CloseReason.TASK_STOPPED) {
+  // Taken away while it was open, or since it closed, which "Try it again" found out.
+  const notAnew = again.failure !== undefined && takenAway(again.failure);
+  if (read.status === "closed" && (read.reason === CloseReason.TASK_STOPPED || notAnew)) {
     return (
       <StoppedTask
+        anew={notAnew}
         profileId={profileId}
         device={device}
         moduleId={read.moduleId}

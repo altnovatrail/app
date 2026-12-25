@@ -380,7 +380,11 @@ function lessonScreen(children: ReactNode, props: Partial<LessonScreenProps> = {
     <LessonScreen
       title="Gaps and posts"
       language="en"
-      course={{ kinds: ["explanation", "example", "task", "explanation"], ended: new Set() }}
+      course={{
+        kinds: ["explanation", "example", "task", "explanation"],
+        ended: new Set(),
+        stopped: new Set(),
+      }}
       place={2}
       shown={2}
       unsaved={false}
@@ -1582,7 +1586,7 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "a task taken away, opened again",
     () => (
       <ApiProvider value={{} as Api}>
-        <StoppedTask profileId="p1" device={memoryDevice().device} />
+        <StoppedTask anew={false} profileId="p1" device={memoryDevice().device} />
       </ApiProvider>
     ),
   ],
@@ -1623,7 +1627,11 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "lesson with its segments open, two passed and a task over",
     () =>
       lessonScreen(<p>A fence has posts and gaps between them.</p>, {
-        course: { kinds: ["explanation", "example", "task", "explanation"], ended: new Set([3]) },
+        course: {
+          kinds: ["explanation", "example", "task", "explanation"],
+          ended: new Set([3]),
+          stopped: new Set(),
+        },
         place: 4,
         shown: 1,
         module: "Number puzzles",
@@ -1657,7 +1665,11 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "lesson on a task that ended, with Continue",
     () =>
       lessonScreen(<p>This task is over</p>, {
-        course: { kinds: ["explanation", "example", "task", "explanation"], ended: new Set([3]) },
+        course: {
+          kinds: ["explanation", "example", "task", "explanation"],
+          ended: new Set([3]),
+          stopped: new Set(),
+        },
         place: 4,
         shown: 3,
       }),

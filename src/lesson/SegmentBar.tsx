@@ -102,7 +102,9 @@ function Segments({
         <ol className="nt-segment-list">
           {course.kinds.map((kind, i) => {
             const segment = i + 1;
-            const passed = segment < place || course.ended.has(segment);
+            // One whose task was stopped the learner has not passed: no tick.
+            const passed =
+              !course.stopped.has(segment) && (segment < place || course.ended.has(segment));
             const state = words.text(
               passed ? "lesson.passed" : segment === place ? "lesson.now" : "lesson.later",
             );

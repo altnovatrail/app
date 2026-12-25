@@ -1107,6 +1107,9 @@ export const en = {
   "task.stopped-line": "It was taken away, and it doesn’t count. Take the next one",
   /** The same card where a task solved or left before is begun anew and api gives it no more. */
   "task.not-anew-line": "It is not given any more. Take the next one",
+  /** The two lines in a lesson, where a step may come next and no task. */
+  "lesson.stopped-line": "It was taken away, and it doesn’t count. Let’s go on!",
+  "lesson.not-anew-line": "It is not given any more. Let’s go on!",
   /** In the block "Tutor" while the tutor's words are asked: they take some seconds to come. */
   "task.words-waiting": "The tutor is writing…",
   /** Asks for a hint: what the task gives and asks, its technique and question, or the rung again. */

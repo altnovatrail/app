@@ -10,7 +10,8 @@
 // question once, and shows on the widget what its hint names. The strokes stay from step to step
 // within a stage, and each stage has its own; but those on the statement's words go as a step
 // moves on, the words it expects marked staying under the marker. A task of the stage of practice
-// is a task of a module on its own sheet (SelfTask.tsx). The run's last step is "lesson done",
+// is a task of a module on its own sheet (SelfTask.tsx); one whose task is stopped is gone past as
+// the learner comes to it. The run's last step is "lesson done",
 // `CompleteLesson`, sent by the main button of Box's last step; a task not ended takes the learner
 // to it.
 import {
@@ -51,7 +52,7 @@ import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
 import { LessonNext } from "../LessonNext.tsx";
-import { endChoiceOf, endedOf, moduleOf, runEndOf } from "../run.ts";
+import { endChoiceOf, moduleOf, type Over, overOf, overSaid, runEndOf } from "../run.ts";
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { type StepPicture, stepPicture } from "./picture.ts";
 import {
@@ -78,6 +79,7 @@ import {
   openingStop,
   optionsInRow,
   type PickWord,
+  pastStopped,
   picksAtTap,
   pickWords,
   resumeOf,
@@ -222,6 +224,10 @@ const PICK_WORD_KEYS = {
   still: "walk.gears.still",
 } as const satisfies Record<PickWord, string>;
 
+/** Whether the lesson waits for a task segment no more: it ended, or its task is stopped. */
+const isOver = (over: Over, segment: number): boolean =>
+  over.ended.includes(segment) || over.stopped.includes(segment);
+
 type Phase = "walk" | "end";
 
 /** What a learner touches the screen by: from then on the sheet's scroll is theirs. */
@@ -245,12 +251,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const lang = language === undefined ? {} : { lang: language };
   const stops = useMemo(() => stopsOf(lesson), [lesson]);
   const stages = useMemo(() => stagesOf(stops), [stops]);
-  const [ended, setEnded] = useState<ReadonlySet<number>>(() => new Set(opened.ended));
+  const [over, setOver] = useState<Over>(opened.over);
   const [at, setAt] = useState(() =>
     openingStop(
       stops,
       opened.kept?.walk?.stop,
-      opened.ended,
+      opened.over,
       opened.openAttempt?.segment,
       (at) => stepOf(lesson, stops[at])?.marks,
     ),
@@ -498,21 +504,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     [id, profile, onEnded, runId, checks],
   );
 
-  /** The task segments that ended, as api says, and the first of them still open, if any. */
+  /** The task segments that are over, as api says, and the first task still to do, if any. */
   const learn = useCallback(
-    (places: readonly number[]) => {
-      const now = new Set(places);
-      setEnded(now);
-      return stops.findIndex((each) => each.kind === "task" && !now.has(each.segment));
+    (now: Over) => {
+      setOver(now);
+      return stops.findIndex((each) => each.kind === "task" && !isOver(now, each.segment));
     },
     [stops],
   );
 
   /**
-   * The task segments that ended, as api says now; "over" when the run has ended, which the end
+   * The task segments that are over, as api says now; "gone" when the run has ended, which the end
    * shows; none when the run could not be read.
    */
-  const endedNow = useCallback(async (): Promise<readonly number[] | "over" | undefined> => {
+  const overNow = useCallback(async (): Promise<Over | "gone" | undefined> => {
     try {
       const run = (
         await api.learning.getLessonRun({
@@ -522,12 +527,12 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ...holder.routeFields(profileId),
         })
       ).run;
-      return run?.endedSegments;
+      return run === undefined ? undefined : overOf(run);
     } catch (reason) {
       const runEnd = runEndOf(parseFailure(reason));
       if (runEnd === undefined) return undefined;
       void finish(runEnd, endChoiceOf(parseFailure(reason)));
-      return "over";
+      return "gone";
     }
   }, [api, holder, profileId, runId, screenLanguage, finish]);
 
@@ -541,18 +546,18 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         async (reason: unknown) => {
           const found = parseFailure(reason);
           const runEnd = runEndOf(found);
-          const said = endedOf(found);
+          const said = overSaid(found);
           if (runEnd !== undefined) void finish(runEnd, endChoiceOf(found));
           else if (said === undefined) setFailure(found);
           else {
-            // A refusal that names no segment: the run, read again, says which ended.
-            const places = said === "unsaid" ? await endedNow() : said;
-            if (places === "over") return;
-            if (places === undefined) {
+            // A refusal that names no segment: the run, read again, says which are over.
+            const now = said === "unsaid" ? await overNow() : said;
+            if (now === "gone") return;
+            if (now === undefined) {
               setFailure(found);
               return;
             }
-            const open = learn(places);
+            const open = learn(now);
             if (open >= 0) {
               go(open);
               setNote(words.text("lesson.task-left"));
@@ -561,51 +566,70 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         },
       )
       .finally(() => setPending(false));
-  }, [api, holder, profileId, runId, finish, learn, go, words, endedNow]);
+  }, [api, holder, profileId, runId, finish, learn, go, words, overNow]);
 
   /** The acts of the learner's the lesson has answered, by a verdict or by a scene played. */
   const [answers, setAnswers] = useState(0);
   const answer = useCallback(() => setAnswers((n) => n + 1), []);
 
-  const next = useCallback(() => {
-    // The step moves on: the words it expects marked stay under the marker, every stroke on the
-    // statement leaves it, so that the next step's question reads clean, and the cards it tapped
-    // out stay out, taking no tap on the next; the history keeps all of it.
-    const element = sheet.current;
-    if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
-      try {
-        element.keepStep(wordsKept(step));
-      } catch {
-        // The element holds no step of a lesson now: the strokes stay, and the way goes on.
-      }
-    }
-    if (at < stops.length - 1) go(at + 1);
-    else complete();
-  }, [phase, at, stops.length, go, complete, step, paper]);
+  /** On to a stop, past the tasks that are stopped; past the last one, "lesson done". */
+  const onTo = useCallback(
+    (to: number, stopped: readonly number[]) => {
+      const past = pastStopped(stops, to, stopped);
+      if (past < stops.length) go(past);
+      else complete();
+    },
+    [stops, go, complete],
+  );
 
-  /** A task of the stage of practice done: what ended, as api says, and on. */
+  /** On from the stop shown, `stopped` as api said last. */
+  const next = useCallback(
+    (stopped: readonly number[]) => {
+      // The step moves on: the words it expects marked stay under the marker, every stroke on the
+      // statement leaves it, so that the next step's question reads clean, and the cards it tapped
+      // out stay out, taking no tap on the next; the history keeps all of it.
+      const element = sheet.current;
+      if (phase === "walk" && step !== undefined && element !== null && paper?.stop === at) {
+        try {
+          element.keepStep(wordsKept(step));
+        } catch {
+          // The element holds no step of a lesson now: the strokes stay, and the way goes on.
+        }
+      }
+      onTo(at + 1, stopped);
+    },
+    [phase, at, onTo, step, paper],
+  );
+
+  /** A task of the stage of practice done, or taken away: what is over, as api says, and on. */
   const taskDone = useCallback(async () => {
-    const places = await endedNow();
-    if (places === "over") return;
-    if (places !== undefined) learn(places);
-    next();
-  }, [endedNow, learn, next]);
+    const now = await overNow();
+    if (now === "gone") return;
+    if (now !== undefined) learn(now);
+    next((now ?? over).stopped);
+  }, [overNow, learn, next, over]);
 
   /**
-   * A task of the stage of practice is not to be begun, as api says with the task segments that
-   * ended: one that ended elsewhere, as on another device, says it is over, with the way on; else the
-   * lesson goes to the first task not ended. It stays where the run could not be read, or stands here.
+   * A task of the stage of practice is not to be begun, as api says with the task segments that are
+   * over: one that ended elsewhere, as on another device, says it is over, with the way on; one whose
+   * task is stopped the lesson goes past; else it goes to the first task still to do, one before a
+   * stopped task too. It stays where the run could not be read, or stands here; and on a task begun
+   * `again` that is stopped, whose screen, before the learner with their work, says so itself.
    */
   const taskUnavailable = useCallback(
-    async (said: readonly number[] | "unsaid") => {
-      const places = said === "unsaid" ? await endedNow() : said;
-      if (places === "over" || places === undefined) return;
-      const open = learn(places);
+    async (said: Over | "unsaid", again: boolean): Promise<"stopped" | undefined> => {
+      const now = said === "unsaid" ? await overNow() : said;
+      if (now === "gone" || now === undefined) return undefined;
       const here = stops[at]?.segment;
-      if (here === undefined || places.includes(here)) return;
-      if (open >= 0 && open !== at) go(open);
+      if (again && here !== undefined && now.stopped.includes(here)) return "stopped";
+      const open = learn(now);
+      if (here === undefined || now.ended.includes(here)) return undefined;
+      const before = open >= 0 && open < at;
+      if (now.stopped.includes(here) && !before) onTo(at + 1, now.stopped);
+      else if (open >= 0 && open !== at) go(open);
+      return undefined;
     },
-    [endedNow, learn, stops, at, go],
+    [overNow, learn, stops, at, go, onTo],
   );
 
   const check = useCallback(() => {
@@ -1295,7 +1319,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                 return next;
               });
               setAfresh((n) => n + 1);
-              go(opened.first);
+              const to = pastStopped(stops, opened.first, over.stopped);
+              go(Math.min(to, stops.length - 1));
               if (moved) setResumed({ at, laid: false });
             },
           })}
@@ -1328,8 +1353,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   }
 
-  // A task of the stage of practice not ended is a task of a module, on its own sheet.
-  if (phase === "walk" && stop?.kind === "task" && !ended.has(stop.segment)) {
+  // A task of the stage of practice still to do is a task of a module, on its own sheet.
+  if (phase === "walk" && stop?.kind === "task" && !isOver(over, stop.segment)) {
     const held = opened.openAttempt;
     return (
       <SelfTask
@@ -1417,7 +1442,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     });
   const lines: { readonly text: string; readonly lesson: boolean }[] =
     stop?.kind === "task"
-      ? [{ text: words.text("lesson.task-over"), lesson: false }]
+      ? [
+          {
+            // A stopped task is shown only as the lesson's last stop, with "lesson done" by Next.
+            text: words.text(
+              over.stopped.includes(stop.segment) ? "task.stopped" : "lesson.task-over",
+            ),
+            lesson: false,
+          },
+        ]
       : [
           ...(replaced ? [] : (step?.lines ?? [])).map((text) => ({
             text,
@@ -1664,7 +1697,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               onClick={() => {
                 if (primaryOff) return;
                 if (checking) check();
-                else next();
+                else next(over.stopped);
               }}
             >
               {words.text(primary)}

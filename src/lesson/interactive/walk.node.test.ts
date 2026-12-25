@@ -20,6 +20,7 @@ import {
   offersUnsure,
   openingStop,
   optionsInRow,
+  pastStopped,
   picksAtTap,
   pickWords,
   resumeOf,
@@ -869,30 +870,45 @@ describe("what the widget takes", () => {
 describe("where a lesson opens", () => {
   const stops = stopsOf(SIGNS);
   const marks = (at: number) => stepOf(SIGNS, stops[at])?.marks;
+  const only = (ended: number[]) => ({ ended, stopped: [] });
   it("opens at the latest of the device's stop, the open task, and the one after the tasks ended", () => {
-    expect(openingStop(stops, undefined, [], undefined, marks)).toBe(0);
-    expect(openingStop(stops, 1, [], undefined, marks)).toBe(1);
-    expect(openingStop(stops, 5, [], undefined, marks)).toBe(5);
-    expect(openingStop(stops, 3, [2, 3], undefined, marks)).toBe(8);
-    expect(openingStop(stops, 3, [], 4, marks)).toBe(8);
-    expect(openingStop(stops, 99, [], undefined, marks)).toBe(stops.length - 1);
-    expect(openingStop([], 3, [], undefined, marks)).toBe(0);
+    expect(openingStop(stops, undefined, only([]), undefined, marks)).toBe(0);
+    expect(openingStop(stops, 1, only([]), undefined, marks)).toBe(1);
+    expect(openingStop(stops, 5, only([]), undefined, marks)).toBe(5);
+    expect(openingStop(stops, 3, only([2, 3]), undefined, marks)).toBe(8);
+    expect(openingStop(stops, 3, only([]), 4, marks)).toBe(8);
+    expect(openingStop(stops, 99, only([]), undefined, marks)).toBe(stops.length - 1);
+    expect(openingStop([], 3, only([]), undefined, marks)).toBe(0);
+  });
+
+  it("goes past the tasks that are stopped, and over nothing the learner may not have seen", () => {
+    // The tasks of the segments 2 to 5 are stops 6 to 9.
+    const stopped = [3, 4];
+    expect(openingStop(stops, undefined, { ended: [], stopped }, undefined, marks)).toBe(0);
+    expect(openingStop(stops, 7, { ended: [2], stopped }, undefined, marks)).toBe(9);
+    expect(openingStop(stops, 1, { ended: [2], stopped }, undefined, marks)).toBe(9);
+    expect(pastStopped(stops, 6, stopped)).toBe(6);
+    expect(pastStopped(stops, 7, stopped)).toBe(9);
+    // The last stop itself, which "lesson done" follows.
+    const short = stops.slice(0, 8);
+    expect(pastStopped(short, 7, stopped)).toBe(8);
+    expect(openingStop(short, 7, { ended: [2], stopped }, undefined, marks)).toBe(7);
   });
 
   it("opens a step kept in the middle of its stage at the stage's first step, as its marks are gone", () => {
     // Key's steps are stops 1 to 4; its step 4 expects the words and crosses of steps 1 to 3.
-    expect(openingStop(stops, 4, [], undefined, marks)).toBe(1);
-    expect(openingStop(stops, 3, [], undefined, marks)).toBe(1);
+    expect(openingStop(stops, 4, only([]), undefined, marks)).toBe(1);
+    expect(openingStop(stops, 3, only([]), undefined, marks)).toBe(1);
     // Box's second step, a fork, checks no marks: it opens where it stands.
-    expect(openingStop(stops, 12, [], undefined, marks)).toBe(12);
+    expect(openingStop(stops, 12, only([]), undefined, marks)).toBe(12);
     // A task the device kept is no step: it opens where it stands.
-    expect(openingStop(stops, 7, [], undefined, marks)).toBe(7);
+    expect(openingStop(stops, 7, only([]), undefined, marks)).toBe(7);
   });
 
   it("opens a step of no marks at its stage's first step where a later one expects marks now gone", () => {
     // Key's steps are stops 1 to 4; the ones named wait on a state in place of their marks.
     const opened = (kept: number, ...states: number[]) =>
-      openingStop(stops, kept, [], undefined, (at) =>
+      openingStop(stops, kept, only([]), undefined, (at) =>
         states.includes(at) ? undefined : marks(at),
       );
     expect(opened(3, 3)).toBe(1);
@@ -914,7 +930,7 @@ describe("where a lesson opens", () => {
       otherwise: "Not yet.",
     });
     const opened = (kept: number, ...key: open.WalkthroughStep["marks"][]) =>
-      openingStop(stops, kept, [], undefined, (at) => key[at - 1]);
+      openingStop(stops, kept, only([]), undefined, (at) => key[at - 1]);
     // The ring of step 1 is gone, and step 3 expects its own alone.
     expect(opened(2, loop("A"), undefined, loop("B"))).toBe(2);
     expect(opened(3, loop("A"), undefined, loop("B"))).toBe(3);

@@ -139,6 +139,8 @@ interface Setup {
   readonly lesson?: open.Lesson;
   /** The task segments that ended, as api keeps them. */
   readonly ended?: number[];
+  /** The task segments not ended whose task is stopped. */
+  readonly stopped?: number[];
   /** Throws in place of the run, by the count of the reads before. */
   readonly run?: (reads: number) => void;
   /** What the player opens; the run r1 when left out. */
@@ -207,6 +209,7 @@ async function renderLesson(setup: Setup = {}) {
       : { lesson: { json: encode(lesson), moduleFormatVersion: format } }),
     packageDigest: D1,
     endedSegments: [...ended],
+    stoppedSegments: [...(setup.stopped ?? [])],
   });
   const routes = (router: ConnectRouter) => {
     router.service(LearningService, {
@@ -545,6 +548,23 @@ describe("the lesson player", () => {
     await userEvent.click(await continueButton());
     expect(await screen.findByText("Lesson complete")).toBeVisible();
     expect(asked.filter((a) => a === "lesson done").length).toBeGreaterThan(1);
+  });
+
+  it("goes past a task that is stopped, with no tick for it, to the lesson's end", async () => {
+    const { asked, begun } = await renderLesson({ kept: { place: 2 }, stopped: [3] });
+    await userEvent.click(await continueButton());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Explanation · 4 of 4"),
+    );
+    const task = await chip(3);
+    expect(task).toHaveAttribute("aria-disabled", "true");
+    expect(task).toHaveTextContent("3 Task This task is over");
+    expect(task).not.toHaveClass("nt-segment-passed");
+    await shut();
+    await userEvent.click(await continueButton());
+    expect(await screen.findByText("Lesson complete")).toBeVisible();
+    expect(asked).toContain("lesson done");
+    expect(begun).toEqual([]);
   });
 
   it("opens the first task not ended when lesson done is refused", async () => {

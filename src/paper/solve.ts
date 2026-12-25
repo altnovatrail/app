@@ -457,6 +457,15 @@ const PAPER_REASONS: Readonly<Record<string, "paper.no-answer" | "paper.several"
 };
 
 /**
+ * The line of a task given to nobody any more, the sheet's and its own screen's: taken away while it
+ * was open, or, `anew`, closed before, when it says nothing of what counts. In a lesson a step may
+ * come next, and no task is named.
+ */
+export function stoppedLine(anew: boolean, inLesson: boolean) {
+  return `${inLesson ? "lesson" : "task"}.${anew ? "not-anew" : "stopped"}-line` as const;
+}
+
+/**
  * A verdict's card: its kind, title and line. Of a frame of several tasks, the count of those
  * correct of those checked, and under it the tasks whose answer was not read; of one task, "Read: …"
  * under a value read, and under "So far correct" that there is no mistake yet. Under a work not
@@ -466,6 +475,7 @@ const PAPER_REASONS: Readonly<Record<string, "paper.no-answer" | "paper.several"
 export function paperCard(
   verdict: PaperVerdict,
   words: Words,
+  inLesson = false,
 ): {
   kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up" | "stopped";
   title: string;
@@ -491,7 +501,7 @@ export function paperCard(
       return {
         kind: "stopped",
         title: words.text("task.stopped"),
-        line: words.text(verdict.anew ? "task.not-anew-line" : "task.stopped-line"),
+        line: words.text(stoppedLine(verdict.anew === true, inLesson)),
       };
     case "correct":
     case "not-yet": {

@@ -183,6 +183,26 @@ describe("the attempt of the task screen", () => {
     expect(await screen.findByText("Another task was begun")).toBeVisible();
   });
 
+  it("says the task is given no more where Try it again finds it stopped since", async () => {
+    await renderTask({
+      read: () => {
+        throw closed(CloseReason.LEFT);
+      },
+      begin: () => {
+        throw new ConnectError("no", Code.FailedPrecondition, undefined, [
+          {
+            desc: RefusalSchema,
+            value: create(RefusalSchema, { cause: Cause.NO_CURRENT_VERSION }),
+          },
+        ]);
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
+    expect(await screen.findByText("It is not given any more. Take the next one")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try it again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Next task" })).toBeVisible();
+  });
+
   describe("of a task taken away", () => {
     const read = () => {
       throw closed(CloseReason.TASK_STOPPED);

@@ -198,6 +198,12 @@ describe("the list of the tasks begun", () => {
     expect(off).toEqual({ ...was, stopped: true, verdict: { kind: "stopped", anew: true } });
     expect(taskState(off)).toBe("solved");
     expect(tutorActs(off)).toEqual({ hint: false, next: true });
+    expect(paperCard({ kind: "stopped", anew: true }, WORDS.en, true).line).toBe(
+      "It is not given any more. Let’s go on!",
+    );
+    expect(paperCard({ kind: "stopped" }, WORDS.ru, true).line).toBe(
+      "Её убрали, она не считается. Идём дальше!",
+    );
     expect(paperCard({ kind: "stopped", anew: true }, WORDS.en)).toEqual({
       kind: "stopped",
       title: "This task is closed",

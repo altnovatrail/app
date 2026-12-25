@@ -405,6 +405,168 @@ describe("a lesson that goes by stages", () => {
     await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
   });
 
+  describe("a task taken away", () => {
+    const segmentOf = (begun: Awaited<ReturnType<typeof renderWalk>>["begun"][number]) =>
+      begun.start.case === "segment" ? begun.start.value.segment : undefined;
+    const now = (stageName: string) =>
+      screen.findByRole("button", { name: `The stages of the lesson: now ${stageName}` });
+
+    it("closes calmly at Check, and Next goes on to the lesson's next task", async () => {
+      const { asked, begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        task: "",
+        away: "check",
+      });
+      await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+      tapOption(3);
+      expect(
+        await screen.findByText("It was taken away, and it doesn’t count. Let’s go on!", {
+          selector: ".nt-card-verdict:not(.nt-card-room *) *",
+        }),
+      ).toBeVisible();
+      expect(begun).toEqual([]);
+      const before = asked.filter((each) => each === "run r1").length;
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(begun.map(segmentOf)).toEqual([5]));
+      // What is over is api's word: the run is read again.
+      expect(asked.filter((each) => each === "run r1").length).toBe(before + 1);
+    });
+
+    it("says so where it is opened again, with the lesson's Next in place of Try it again", async () => {
+      const { begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        away: "read",
+      });
+      expect(await screen.findByRole("heading", { name: "This task is closed" })).toBeVisible();
+      expect(
+        screen.getByText("It was taken away, and it doesn’t count. Let’s go on!"),
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Try it again" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(begun.map(segmentOf)).toEqual([5]));
+    });
+
+    it("is gone past where the lesson opens on it, and on the way from the task before", async () => {
+      const opened = await renderWalk({ kept: 7, stopped: [3, 4] });
+      await waitFor(() => expect(opened.begun.map(segmentOf)).toEqual([5]));
+      cleanup();
+      const { begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        stopped: [5],
+        task: "",
+      });
+      await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+      tapOption(3);
+      await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+      expect(await now("Recognize")).toBeVisible();
+      expect(begun).toEqual([]);
+    });
+
+    it.each([{}, { unsaid: true } as const])(
+      "is gone past where api says so only at its begin, %o",
+      async (unsaid) => {
+        const { begun } = await renderWalk({
+          kept: 7,
+          ended: [2],
+          stoppedSince: { segments: [3, 4], ...unsaid },
+        });
+        await waitFor(() => expect(begun.map(segmentOf)).toEqual([3, 5]));
+        expect(screen.queryByText("This task is closed")).toBeNull();
+      },
+    );
+
+    it.each([{}, { unsaid: true } as const])(
+      "says so over the work where a Check found its attempt closed elsewhere before, %o",
+      async (unsaid) => {
+        const { begun } = await renderWalk({
+          open: { attemptId: "a7", segment: 4 },
+          ended: [2, 3],
+          task: "",
+          closed: ["a7"],
+          stoppedSince: { segments: [4], ...unsaid },
+        });
+        await waitFor(() => expect(canvas()?.paper?.options).toBeDefined());
+        const sheet = canvas();
+        tapOption(3);
+        expect(
+          await screen.findByText("It is not given any more. Let’s go on!", {
+            selector: ".nt-card-verdict:not(.nt-card-room *) *",
+          }),
+        ).toBeVisible();
+        expect(canvas()).toBe(sheet);
+        expect(begun.map(segmentOf)).toEqual([4]);
+        await userEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(() => expect(begun.map(segmentOf)).toEqual([4, 5]));
+      },
+    );
+
+    it("says so where Try it again finds it stopped, and Next goes on", async () => {
+      const { begun } = await renderWalk({
+        open: { attemptId: "a7", segment: 4 },
+        ended: [2, 3],
+        closedAtRead: ["a7"],
+        stoppedSince: { segments: [4] },
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "Try it again" }));
+      expect(await screen.findByText("It is not given any more. Let’s go on!")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(begun.map(segmentOf)).toEqual([4, 5]));
+    });
+
+    it("leaves a task before it, still to do, to be done first", async () => {
+      const { begun } = await renderWalk({
+        kept: 8,
+        ended: [2],
+        stoppedSince: { segments: [4] },
+      });
+      await waitFor(() => expect(begun.map(segmentOf)).toEqual([4, 3]));
+    });
+
+    it("is not the task a refused lesson done takes the learner to", async () => {
+      const { begun } = await renderWalk({
+        ended: [2, 3, 5],
+        stopped: [4],
+        taskLeft: [2, 3],
+        kept: 12,
+      });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      const choices = within(await panel().findByRole("group", { name: "Choose" }));
+      await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
+      await userEvent.click(await primary("Put it in the box"));
+      await waitFor(() => expect(begun.map(segmentOf)).toEqual([5]));
+    });
+
+    it("is gone past where its stage is opened again from the pop-over", async () => {
+      const { begun } = await renderWalk({ ended: [3, 4, 5], stopped: [2], kept: 12 });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      await stage("On your own");
+      expect(await panel().findByText("This task is over")).toBeVisible();
+      expect(begun).toEqual([]);
+    });
+
+    it("at the lesson's end leaves the lesson to be done, at once or by Next", async () => {
+      const short = { ...SIGNS, segments: SIGNS.segments.slice(0, 3) };
+      const met = await renderWalk({
+        lesson: short,
+        kept: 7,
+        ended: [2],
+        stoppedSince: { segments: [3] },
+      });
+      await waitFor(() => expect(met.asked).toContain("lesson done"));
+      await waitFor(() => expect(met.endedRuns).toEqual(["r1"]));
+      cleanup();
+      const opened = await renderWalk({ lesson: short, ended: [2], stopped: [3] });
+      await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+      expect(await panel().findByText("This task is closed")).toBeVisible();
+      expect(opened.begun).toEqual([]);
+      await userEvent.click(await primary("Next"));
+      await waitFor(() => expect(opened.asked).toContain("lesson done"));
+    });
+  });
+
   it("opens at the task the run has open, which it takes without a begin", async () => {
     const { asked, begun } = await renderWalk({ open: { attemptId: "a7", segment: 4 } });
     await waitFor(() => expect(asked).toContain("attempt a7"));

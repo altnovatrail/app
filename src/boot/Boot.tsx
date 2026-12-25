@@ -266,6 +266,7 @@ export function Boot({
         device,
         stale: () => setStale(true),
         withdrawn: (digest) => checks.withdrawn.has(digest),
+        stopped: (digest) => checks.stoppedTasks.get(digest),
       }),
       files: new DeviceFiles({
         api: apiOrigin,

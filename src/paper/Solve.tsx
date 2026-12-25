@@ -544,6 +544,7 @@ export function Solve({
   // One provider's row of the admission table admits the hint, the answer to a question and the
   // drawing of grown-up mode: where it admits no hint, none of them answers.
   const unanswered = !useDebugChosen() && module?.wordless === true;
+  const inLesson = module?.back === "lesson";
   const row = useRef<HTMLDivElement>(null);
   // Each answer to a call of AI reads the share of the quota again.
   const [spent, setSpent] = useState(0);
@@ -799,8 +800,12 @@ export function Solve({
     // Another task of the page may be shown by now, and what stands there is its own.
     if (shownNow.current === taskId) {
       forget();
-      const line = words.text(open ? "task.stopped-line" : "task.not-anew-line");
-      setTold(`${words.text("task.stopped")}. ${line}`);
+      const card = paperCard(
+        open ? { kind: "stopped" } : { kind: "stopped", anew: true },
+        words,
+        inLesson,
+      );
+      setTold(`${card.title}. ${card.line}`);
     }
     return true;
   };
@@ -2231,7 +2236,7 @@ export function Solve({
             track={closer}
           />
         ) : task.verdict === undefined || missing !== undefined ? null : (
-          <VerdictCard {...withLine(paperCard(task.verdict, words), markerLine)}>
+          <VerdictCard {...withLine(paperCard(task.verdict, words, inLesson), markerLine)}>
             {/* The panel's buttons, and the card's own way to put it away. */}
             {overForGood(task) ? (
               // Over for good: Next task alone, in the accent, which the row leaves to it; past the
@@ -2373,6 +2378,7 @@ export function Solve({
           checking={checking}
           closer={closer !== undefined}
           verdict={missing === undefined ? task.verdict : undefined}
+          inLesson={inLesson}
           acts={module?.ahead === true ? { ...acts, next: true } : acts}
           profileId={profileId}
           attemptId={attemptId}

@@ -833,6 +833,8 @@ export const ru = {
   "task.stopped": "Эта задача закрыта",
   "task.stopped-line": "Её убрали, она не считается. Возьми следующую",
   "task.not-anew-line": "Её больше не дают. Возьми следующую",
+  "lesson.stopped-line": "Её убрали, она не считается. Идём дальше!",
+  "lesson.not-anew-line": "Её больше не дают. Идём дальше!",
   "task.words-waiting": "Наставник пишет…",
   "task.hint": "Подсказка",
   "task.hint-none": "У этой задачи больше нечего подсказать",
