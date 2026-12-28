@@ -1511,6 +1511,30 @@ it("opens the options of a choice at once for a profile that answers by a tap, a
   expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true });
 });
 
+/** Statements that ask for one of "these", which are the options themselves. */
+const OF_THESE = {
+  en: "Which of these can be the number of beads?",
+  ru: "Какое из этих чисел может быть числом бусин?",
+} as const;
+
+for (const language of ["en", "ru"] as const)
+  it(`opens the options at once under a statement that asks for one of these, in ${language}`, async () => {
+    const { submitted } = await renderSheet({
+      task: { ...CHOICE, statement: [{ text: OF_THESE[language] }] },
+      options: COUNTS,
+      language,
+    });
+    await paperLaid();
+    const { box } = laidOut();
+    expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true });
+    expect(box(".tracing-choices .options").height).toBeGreaterThan(0);
+    // Its Check asks for one of the answers in sight, not for a button there is none of.
+    await userEvent.click(row().getByRole("button", { name: WORDS[language].text("task.check") }));
+    expect(await screen.findByText(WORDS[language].text("paper.choose-first-open"))).toBeVisible();
+    tap(0);
+    await expect.poll(() => submitted[0]?.tappedChoices[0]?.value).toBe("12");
+  });
+
 it("keeps the options behind their button for anyone else, and a task without them has none to open", async () => {
   await renderSheet({ task: COUNT, options: COUNTS });
   expect(sheet().paper?.optionsOpen).toBeUndefined();
@@ -2732,6 +2756,30 @@ for (const [width, height, words] of [
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await sheetRests();
     expect(Math.abs((at()[2] ?? 0) - (stood ?? 0))).toBeLessThanOrEqual(1);
+  });
+
+for (const [width, height, words] of [
+  [390, 844, 110],
+  [1180, 820, 190],
+] as const)
+  it(`begins a tall sheet whose options stand open at its statement, clear of a card, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    const statement = [...full(words), { text: OF_THESE.en }];
+    await renderSheet({ task: { ...CHOICE, statement }, options: COUNTS });
+    await paperLaid();
+    await sheetRests();
+    const { box, at } = laidOut();
+    expect(box(".tracing-choices .options").height).toBeGreaterThan(0);
+    expect(clear(ROW)[0]).toBeGreaterThanOrEqual(0);
+    const stood = at();
+    // A card that comes hides no option, and as it is put away the statement is back.
+    tap(0);
+    await screen.findByText("Not yet");
+    await sheetRests();
+    if (width < 600) expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await sheetRests();
+    expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);
   });
 
 it("clears the options of a tall sheet from the card of a Check with nothing written, and brings the statement back", async () => {

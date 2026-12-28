@@ -1,12 +1,11 @@
 // A task of a module the engine gave, solved on the sheet of a task from paper — the screen of
 // solving itself, with one task and no counter: its statement the module's text and its items'
 // drawn as a picture, its pictures from the module's media under it, and on the tracing paper the
-// options of its answer api gave, behind "Answer options" or open at once where a tap is the answer,
-// with the one tapped and what each came to. Its history and each Check's context go to the
-// profile's database as the attempt's, and to the server by `PutWork` while the storage of works is
-// on; a Check after Correct begins the same task anew on the same sheet, and another instance of a
-// template on a sheet of its own. Once
-// it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
+// options of its answer api gave, behind "Answer options" or open at once where a tap is the answer
+// or the statement asks for one of "these", with the one tapped and what each came to. Its history
+// and each Check's context go to the profile's database as the attempt's, and to the server by
+// `PutWork` while the storage of works is on; a Check after Correct begins the same task anew on the
+// same sheet, and another instance of a template on a sheet of its own. Once it is solved, Next task goes to what the answer said comes next, or asks the engine again in the
 // module's task skill — across all the modules after a task the engine chose so, until the pill
 // chooses a skill —; the pill at the top right chooses that skill. A task the cognitive map began
 // leads Back to the map, and one chosen toward the goal for the tutor has the words of its area,
@@ -48,7 +47,14 @@ import { type Brought, bring, type Elsewhere } from "../works/bring.ts";
 import { useCarry } from "../works/useCarry.ts";
 import { useWorks } from "../works/useWorks.ts";
 import { rowFrame } from "./module.ts";
-import { answerOptionsOf, judgedOf, shownOf, statementPiecesOf, writesOn } from "./moduleTask.ts";
+import {
+  answerOptionsOf,
+  asksOfThese,
+  judgedOf,
+  shownOf,
+  statementPiecesOf,
+  writesOn,
+} from "./moduleTask.ts";
 import { SheetLoading } from "./PaperScreen.tsx";
 import type { PageTask } from "./page.ts";
 import { Solve } from "./Solve.tsx";
@@ -174,8 +180,10 @@ export function ModuleSheet({
     [task, opened.options, goes.byTap],
   );
   // The options stand open where a tap is the answer, or the profile answers so: on a slot bound
-  // `choice` api says nothing of it, since an option alone is its answer for everyone.
-  const optionsOpen = useLearner()?.learner.answerByTap === true || goes.byTap;
+  // `choice` api says nothing of it, since an option alone is its answer for everyone. And where the
+  // statement asks for one of "these", which are the options themselves.
+  const ofThese = useMemo(() => asksOfThese(task, opened.options), [task, opened.options]);
+  const optionsOpen = useLearner()?.learner.answerByTap === true || goes.byTap || ofThese;
   const [begun, setBegun] = useState<readonly BegunTask[] | undefined>(undefined);
   // A statement whose picture could not be drawn, as its media did not come, and each try again.
   const [unread, setUnread] = useState<Failure | undefined>(undefined);

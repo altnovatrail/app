@@ -1,8 +1,8 @@
 // A task of a module solved on the sheet of a task from paper, one at a time, as the engine gives
 // them: its statement in pieces for the picture of statement.ts — its paragraphs and its pictures
 // from the module's media, in their order —, the options of the answer api gives with the attempt,
-// which canvas keeps behind "Answer options" on the tracing paper, the option tapped as
-// `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper.
+// which canvas keeps behind "Answer options" on the tracing paper, whether the statement asks for one
+// of "these" and they stand open, the option tapped as `SubmitWork` takes it, and the handwriting as the crop of the strokes without the tracing paper.
 // Options stand on a task of one answer slot alone. No DOM.
 import type {
   ItemVerdict,
@@ -57,6 +57,27 @@ export function answerOptionsOf(
   return slots.length !== 1 || one === undefined || options.length < 2
     ? undefined
     : { ...one, options };
+}
+
+/** A question that picks one of "these", in the words each language of the modules asks it by. */
+const OF_THESE = [
+  /\bwhich of these\b[^.?!]*\?/i,
+  /(?<!\p{L})как\p{L}+ из этих(?!\p{L})[^.?!]*\?/iu,
+];
+
+/** Its words alone, a space round each: a word is looked for whole, and "1" is not in "15". */
+const wordsOf = (text: string) => ` ${text.replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+/**
+ * Whether the statement asks to pick one of "these", and these are the options of its answer: a child
+ * would look on the sheet for numbers that stand behind a button. A statement that names every option
+ * itself has them in sight.
+ */
+export function asksOfThese(task: open.Task, options: readonly string[]): boolean {
+  const text = [...task.statement, ...task.items].map((part) => part.text ?? "").join("\n");
+  if (!OF_THESE.some((asks) => asks.test(text))) return false;
+  const said = wordsOf(text);
+  return !options.every((option) => said.includes(wordsOf(option)));
 }
 
 /** The last answer api gave, as the task keeps it: none when api gave none. */
