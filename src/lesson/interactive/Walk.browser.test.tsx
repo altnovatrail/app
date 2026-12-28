@@ -14,7 +14,12 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DeviceFiles } from "../../packages/files.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
+import {
+  PAPER_LETTERS,
+  statementLetters,
+  statementWidth,
+  stepLetters,
+} from "../../paper/statement.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { changePens } from "../../test/pens.ts";
@@ -582,6 +587,9 @@ describe("a lesson that goes by stages", () => {
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    // The why has no words of its own: the question it is about stands, and what was to be done is gone.
+    expect(panel().getByText(/Which one is a Bip\?$/)).toHaveClass("nt-hidden-label");
+    expect(panel().queryByText(/tap away the others, one by one\.$/)).toBeNull();
     const putIn = await primary("Put it in the box");
     expect(putIn).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
@@ -737,6 +745,45 @@ describe("a lesson that goes by stages", () => {
     await stage("Riddle");
     await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
     expect(await primary("Play it")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("holds a number to its unit, and a ratio, in the lines, the options and a verdict", async () => {
+    const lesson = structuredClone(TRAPS);
+    const why = lesson.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+      lines: string[];
+      fork: { options: { text: string; feedback: string }[] };
+    };
+    why.lines = ["Who went 8 km?"];
+    for (const option of why.fork.options) {
+      option.text = `${option.text} 7 : 6`;
+      option.feedback = "It took 20 min.";
+    }
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect((await panel().findByText("Who went 8 km?")).textContent).toBe("Who went 8\u00a0km?");
+    const option = await panel().findByRole("button", { name: /^It’s green, like a Bip/ });
+    expect(option.textContent).toBe("It’s green, like a Bip 7\u00a0:\u00a06");
+    await userEvent.click(option);
+    expect((await panel().findByText("It took 20 min.")).textContent).toBe("It took 20\u00a0min.");
+  });
+
+  it("holds a % to its number in a fork's option and in the words of a verdict", async () => {
+    const lesson = structuredClone(TRAPS);
+    const fork = lesson.segments.at(-1)?.interactive?.walkthrough.steps.at(-1)?.fork as unknown as {
+      options: { text: string; feedback: string }[];
+    };
+    for (const option of fork.options) {
+      option.text = `${option.text} 20 %`;
+      option.feedback = "It is 10 % less.";
+    }
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const option = await panel().findByRole("button", { name: /^It’s green, like a Bip/ });
+    expect(option.textContent).toBe("It’s green, like a Bip 20\u00a0%");
+    await userEvent.click(option);
+    expect((await panel().findByText("It is 10 % less.")).textContent).toBe(
+      "It is 10\u00a0% less.",
+    );
   });
 
   it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
@@ -1205,6 +1252,29 @@ describe("a lesson that goes by stages", () => {
     await userEvent.click(await primary("Next"));
     expect(await panel().findByText("Step 1 of 4")).toBeVisible();
     expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
+  });
+
+  it("on a phone shows what each guess is told, where the choices under it were scrolled to", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const over = document.querySelector(".nt-plaque-over") as HTMLElement;
+    over.style.setProperty("max-block-size", "60px");
+    const unsure = await panel().findByRole("button", { name: "Not sure yet" });
+    const down = () => {
+      over.scrollTop = 1000;
+      expect(over.scrollTop).toBeGreaterThan(0);
+    };
+    told(["C"]);
+    expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    down();
+    unsure.click();
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(over.scrollTop).toBe(0);
+    down();
+    told(["B"], "learner", { version: 2, move: { choose: "B" } });
+    expect(await panel().findByText(/^You chose B\./)).toBeVisible();
+    expect(over.scrollTop).toBe(0);
   });
 
   it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
@@ -2290,18 +2360,81 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(top(".tracing-cover")).toBeGreaterThanOrEqual(top(".rail") - 1));
   });
 
-  it("tells the sheet how large it draws a step's statement, as a task's", async () => {
-    await renderWalk({ files: CARDS });
-    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
-    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(
-      String(statementLetters(statementWidth())),
-    );
+  it("tells the sheet the letters of every step, by which its least leaves the instruction at 9 px", async () => {
+    for (const setup of [{ files: CARDS }, { ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS }]) {
+      await renderWalk(setup);
+      await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+      const told = canvas()?.style.getPropertyValue(PAPER_LETTERS);
+      expect(told).toBe(String(stepLetters(statementWidth())));
+      // The canvas lays no letters it is told of under 12: the instruction's are 30 to the statement's 44.
+      const least = (12 / Number(told)) * statementLetters(statementWidth());
+      expect((least * 30) / 44).toBeCloseTo(9, 1);
+      cleanup();
+    }
   });
 
-  it("tells no letters on a step with no words, so that its picture stands whole", async () => {
-    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
-    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
-    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe("");
+  it("on a phone holds a tall answer over the row, reads it from its beginning, and keeps the card whole over it", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await tallPanel("middle", 1.2);
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    const over = plaque.querySelector(".nt-plaque-over") as HTMLElement;
+    // Answers far longer than the room over the row.
+    const long = document.createElement("style");
+    long.textContent = ".nt-walk-verdict { min-block-size: 500px }";
+    document.head.append(long);
+    onTestFinished(() => long.remove());
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(() => expect(over.hasAttribute("data-more")).toBe(true));
+    await frames();
+    expect(over.scrollTop).toBe(0);
+    expect(over.clientHeight).toBeGreaterThanOrEqual(147);
+    expect(over.clientHeight).toBeLessThan(400);
+    expect(top(".tracing-cover")).toBeGreaterThanOrEqual(
+      (document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0) - 1,
+    );
+    expect(part(".widget-panel").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      plaque.offsetTop - 11,
+    );
+    // Read to its end, it goes on no further, and the sheet has not moved.
+    const stood = stands();
+    over.scrollTop = 1000;
+    await waitFor(() => expect(over.hasAttribute("data-more")).toBe(false));
+    await frames();
+    expect(stands()).toBe(stood);
+    // Another answer is read from its beginning.
+    told(["th1"]);
+    await waitFor(() => expect(over.scrollTop).toBe(0));
+  });
+
+  it("on a phone shows no frame of a tall answer at its full height before it is held over the row", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await tallPanel("middle", 1.2);
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    const long = document.createElement("style");
+    long.textContent = ".nt-walk-verdict { min-block-size: 500px }";
+    document.head.append(long);
+    onTestFinished(() => long.remove());
+    // Its first rounds are over, and nothing asks for another.
+    await waitFor(() => expect(canvas()).not.toHaveAttribute("paper-hidden"));
+    await frames();
+    for (const option of ["th0", "th1"]) {
+      const shown: number[] = [];
+      let looks = true;
+      // After the frame's own work, as the browser paints it.
+      const look = () => {
+        shown.push(plaque.offsetHeight);
+        if (looks) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      told([option]);
+      expect(await panel().findByText("Not yet")).toBeVisible();
+      await frames();
+      looks = false;
+      expect(Math.max(...shown)).toBeLessThanOrEqual(plaque.offsetHeight + 1);
+    }
   });
 
   it("says how a tap goes round ✓, ✗ and none at Check with nothing done, where the step marks so", async () => {
@@ -2412,8 +2545,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     ["an iPad", 1194, 834],
   ] as const)("on %s, holds the widget where the step before had it", (_, width, height) => {
     it.each([
-      ["marks on its parts, as the statement leaves", CROSSED, SIGNS],
-      ["a stroke, as the statement leaves", DRAWN, SIGNS],
+      ["marks on its parts, as the instruction leaves", CROSSED, SIGNS],
+      ["a stroke, as the instruction leaves", DRAWN, SIGNS],
       ["marks and a stroke, as a statement comes", [...CROSSED, ...DRAWN], ASKED_LAST],
     ] as const)("under %s", async (_, made, lesson) => {
       await page.viewport(width, height);

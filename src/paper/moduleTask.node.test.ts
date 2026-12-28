@@ -1,5 +1,5 @@
 // A task of a module on the sheet, with no DOM: the options of its answer on its one slot, whether
-// it asks for writing, the option tapped as api takes it and as the attempt left it, what each
+// it asks for writing, whether its statement asks for one of "these", the option tapped as api takes it and as the attempt left it, what each
 // option came to, the verdict of an option, the strokes as `SheetWork`, and the statement's pieces
 // with the module's pictures.
 import {
@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { WORDS } from "../i18n/words.ts";
 import {
   answerOptionsOf,
+  asksOfThese,
   choseOf,
   judgedOf,
   lastTryOf,
@@ -190,6 +191,50 @@ describe("a task of a module on the sheet", () => {
     const media = async () => calendar;
     expect(await statementPiecesOf(asking(" Write it. "), media)).toEqual([{ text: "Write it." }]);
     expect(await statementPiecesOf(asking(undefined, " "), media)).toEqual([]);
+  });
+});
+
+describe("a statement that asks for one of these", () => {
+  const asks = (text: string, options: readonly string[] = FIVE) =>
+    asksOfThese(
+      { ...MONTHS, statement: [{ text }], items: [{ text: "Tap it.", answer_slots: [] }] },
+      options,
+    );
+
+  it("is told by the question of each language alike", () => {
+    for (const text of [
+      "The lamp was off. Which of these can be the number of times she pressed it?",
+      "Which of these numbers of red plates can she get after 2 moves?",
+      "Лампа не горела. Какое из этих чисел может быть числом нажатий?",
+      "Каким из этих чисел никогда не может быть число чашек?",
+      "Какую из этих сумм он не может набрать?",
+    ])
+      expect(asks(text), text).toBe(true);
+    // Of an item's question too.
+    const task = { ...MONTHS, items: [{ text: "Which of these is it?", answer_slots: [] }] };
+    expect(asksOfThese(task, FIVE)).toBe(true);
+  });
+
+  it("is not one that speaks of what it has told itself", () => {
+    for (const text of [
+      "Which number can she not get?",
+      "How many masks have just one of these three things?",
+      "She takes some of these cards. Which card is left?",
+      "Someone asks which of these he likes. He is silent.",
+      "Какое число получится?",
+      "В скольких из этих чисел есть цифра 2?",
+      "На какой картинке эти панели?",
+    ])
+      expect(asks(text), text).toBe(false);
+  });
+
+  it("is not one that names every option, each whole", () => {
+    const text = "Which of these can be the number of bowls: 9, 10, 11, 12 or 13?";
+    expect(asks(text)).toBe(false);
+    expect(asks(text, ["1", "9", "10"])).toBe(true);
+    expect(
+      asks("Ann, Bo and Cy ran. Which of these children was first?", ["Bo", "Ann", "Cy"]),
+    ).toBe(false);
   });
 });
 

@@ -47,7 +47,13 @@ import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
 import { type Aside, giveBack } from "../../paper/aside.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
+import {
+  heldText,
+  PAPER_LETTERS,
+  statementLetters,
+  statementWidth,
+  stepLetters,
+} from "../../paper/statement.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -61,9 +67,12 @@ import {
   clearTools,
   fitsWhole,
   heightChanged,
+  holdPlaque,
   placePlaque,
   type Resized,
+  readNew,
   showStatement,
+  tellMore,
 } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
@@ -88,6 +97,7 @@ import {
   type Stop,
   seenAfter,
   segmentOf,
+  shownStep,
   stageAt,
   stagesOf,
   statementOf,
@@ -240,6 +250,13 @@ const STANDS = 100;
 /** The longest a new sheet's paper is kept out of sight for its widget's size, ms: its skeleton then shows. */
 const UNSEEN = 400;
 
+/** How a step's card may be drawn back: by whose its taps are, and by the words of its paper. */
+const drawingOf = (step: open.WalkthroughStep | undefined) => ({
+  tapped: step?.fork === undefined,
+  wordless: statementOf(step) === "" && step?.instruction === undefined,
+  letters: statementLetters(statementWidth()),
+});
+
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -310,6 +327,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   >(undefined);
   const stop: Stop | undefined = stops[at];
   const step = stepOf(lesson, stop);
+  const shown = useMemo(() => shownStep(lesson, stops, at), [lesson, stops, at]);
   const stageIndex = stageAt(stages, at);
   const stage = stages[stageIndex];
   const state = steps[at] ?? FRESH;
@@ -874,7 +892,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // learner's that is answered — a fork's choice that plays its scene, a verdict —, as what answers it
   // is drawn on the panel: once an act, and not past a scroll of theirs since.
   useLayoutEffect(() => {
-    if (plaque.current !== null) placePlaque(plaque.current, sheet.current);
+    const tutor = plaque.current;
+    if (tutor === null) return;
+    placePlaque(tutor, sheet.current);
+    // Held at once over the card as it stands: the next round comes after the browser has painted, and
+    // a tall answer or a fork's options would flash at their full height till then.
+    if (!onSheet) return;
+    if (holdPlaque(tutor, sheet.current, whole.current?.room, drawingOf(shown))) {
+      placePlaque(tutor, sheet.current);
+    }
   });
   const onSheet = phase === "walk" && stop?.kind === "step";
   /** The step as the sheet's scroll sees it, and the statement the sheet showed last. */
@@ -891,8 +917,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         drawn: boolean;
         /** It is read and marked on its statement: only a new height of its panel scrolls it, no answer. */
         readonly onWords: boolean;
-        /** Its taps are the widget's, on its panel, and no choice of the plaque's. */
-        readonly tapped: boolean;
+        /** The step itself, for how its card may be drawn back. */
+        readonly shown: open.WalkthroughStep | undefined;
       }
     | undefined
   >(undefined);
@@ -1003,13 +1029,17 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         const laid = settling && relaid && !now.onWords && !isNarrow();
         let scrolled = false;
         const element = sheet.current;
-        const { tapped = false, unread = false } = now ?? {};
+        const { unread = false } = now ?? {};
         const was = whole.current?.room;
+        const words = drawingOf(now?.shown);
+        if (holdPlaque(plaque.current, element, was, words)) {
+          placePlaque(plaque.current, element);
+        }
         const room =
           (settling ? relaid : resized || answered) && element !== null
             ? clearCard(plaque.current, element, {
                 was,
-                tapped,
+                ...words,
                 opening: settling,
                 answered,
                 unread,
@@ -1023,7 +1053,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           if (relaid) scrolled = showStatement(plaque.current, element);
         } else if (resized || laid || answered) {
           const changed = panelResized || laid || answered;
-          scrolled = clearPanel(plaque.current, element, changed, settling, tapped, answered);
+          scrolled = clearPanel(plaque.current, element, changed, settling, words.tapped, answered);
         }
         if (scrolled) lag = 4;
         // Where its parts are drawn already: a round of a new zoom is measured by the next.
@@ -1116,6 +1146,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     element?.addEventListener("tracingchange", replaced);
     root?.addEventListener("scroll", onScroll, { capture: true, passive: true });
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
+    const tutor = plaque.current;
+    const onRead = () => {
+      if (tutor !== null) tellMore(tutor);
+    };
+    tutor?.addEventListener("scroll", onRead, { capture: true, passive: true });
     return () => {
       clearTimeout(timer);
       clearTimeout(late);
@@ -1128,10 +1163,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       removeEventListener("resize", again);
       element?.removeEventListener("tracingchange", replaced);
       root?.removeEventListener("scroll", onScroll, { capture: true });
+      tutor?.removeEventListener("scroll", onRead, { capture: true });
     };
   }, [onSheet, nth]);
-  // Another step on the sheet: its statement is new unless it is the one shown last; a step with
-  // none, as the Box's why, leaves that one the last.
+  // Another step on the sheet: its statement is new unless it is the one shown last, as a step with none
+  // of its own keeps it.
   const onWords = step !== undefined && marksOnWords(step);
   const opening = `${stageKey} ${afresh}`;
   useLayoutEffect(() => {
@@ -1141,7 +1177,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     }
     const last = laying.current;
     if (last?.at === at && last.stage === opening) return;
-    const own = statementOf(step);
+    const own = statementOf(shown);
     const unread = own !== "" && (opening !== last?.stage || own !== last.statement);
     laying.current = {
       at,
@@ -1151,9 +1187,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       touched: false,
       drawn: false,
       onWords,
-      tapped: step?.fork === undefined,
+      shown,
     };
-  }, [onSheet, at, step, onWords, opening]);
+  }, [onSheet, at, shown, onWords, opening]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid =
     paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
@@ -1211,7 +1247,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // words, its paper and a sheet of its own are one change to the eye.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
-    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
+    if (phase !== "walk" || stop?.kind !== "step" || shown === undefined || stage === undefined) {
       return;
     }
     if (kindAwaited) return;
@@ -1247,14 +1283,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       sheet.current.tool = old.tool;
       sheet.current.grid = old.grid;
     };
-    void stepPicture(step, own, {
+    void stepPicture(shown, own, {
       text: words.text(STAGE_KEYS[stage.key]),
       colours: CHIPS[stage.key],
     }).then(lay, () => lay());
     return () => {
       current = false;
     };
-  }, [phase, at, afresh, stop, step, stage, stops, lesson, words, kindAwaited]);
+  }, [phase, at, afresh, stop, shown, stage, stops, lesson, words, kindAwaited]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
@@ -1263,6 +1299,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     if (laying.current !== undefined) laying.current.drawn = true;
     round.current?.();
   }, [onSheet, drawn, at, opening, nth]);
+  // What a step says over the plaque's row is read from its beginning: another step's, and each verdict
+  // or line in the place of one; the options of a fork stay where the one picked was.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step and each verdict begins anew.
+  useLayoutEffect(() => {
+    readNew(plaque.current, { over: true });
+  }, [at, opening, step?.fork === undefined ? state.verdict : undefined]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a hint's question comes before what was said.
+  useLayoutEffect(() => {
+    if (state.hinted) readNew(plaque.current, { first: true });
+  }, [state.hinted]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each option's words are new.
+  useLayoutEffect(() => {
+    if (state.said !== undefined) readNew(plaque.current, {});
+  }, [state.said]);
   // An act answered, once what it says is laid.
   useEffect(() => {
     if (answers > 0) answerRound.current?.();
@@ -1500,11 +1550,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   const role = step?.role;
   // How large the step's words are drawn on its paper, so that the element lays none too small to
-  // read; a paper with none, as the Box's why, is as small as shows its picture whole.
-  const worded = statementOf(step) !== "" || step?.instruction !== undefined;
-  const letters = worded
-    ? { [PAPER_LETTERS]: String(statementLetters(statementWidth())) }
-    : undefined;
+  // read; told on a paper with none too, as the Box's why, for the words of its widget.
+  const letters = { [PAPER_LETTERS]: String(stepLetters(statementWidth())) };
 
   return (
     <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
@@ -1517,7 +1564,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               lang={screenLanguage}
               // As the sheet comes: the rounds take it off by hand, and no render puts it back.
               paper-hidden=""
-              {...(letters === undefined ? {} : { style: letters })}
+              style={letters}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
               {...pens}
@@ -1590,9 +1637,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
         talk={
           <>
-            {phase === "walk" && step !== undefined ? (
+            {phase === "walk" && shown !== undefined ? (
               <p className="nt-hidden-label" {...lang}>
-                {[...(step.statement ?? []).map((piece) => piece.text), " ", step.instruction ?? ""]
+                {[
+                  ...(shown.statement ?? []).map((piece) => piece.text),
+                  " ",
+                  shown.instruction ?? "",
+                ]
                   .join("")
                   .trim()}
               </p>
@@ -1600,7 +1651,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             {lines.map((line, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the lines of one step, in order.
               <p key={i} className="nt-bubble" {...(line.lesson ? lang : {})}>
-                {line.text}
+                {heldText(line.text)}
               </p>
             ))}
           </>
@@ -1612,7 +1663,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               {verdict === undefined ? null : (
                 <div className="nt-walk-verdict" data-kind={verdict.kind}>
                   <span className="nt-walk-verdict-title">{words.text(verdict.title)}</span>
-                  <span {...(verdict.lesson ? lang : {})}>{verdict.text}</span>
+                  <span {...(verdict.lesson ? lang : {})}>{heldText(verdict.text)}</span>
                 </div>
               )}
               {phase === "walk" &&
@@ -1625,7 +1676,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   </span>
                   <ul {...lang}>
                     {kind.signals.map((signal) => (
-                      <li key={signal}>{signal}</li>
+                      <li key={signal}>{heldText(signal)}</li>
                     ))}
                   </ul>
                 </div>
@@ -1650,7 +1701,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                       onClick={() => pickOption(i)}
                       {...lang}
                     >
-                      {option.text}
+                      {heldText(option.text)}
                     </button>
                   );
                 })}

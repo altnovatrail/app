@@ -11,6 +11,7 @@ import type * as open from "@altnovatrail/spec/formatv0/open";
 import { type ReactNode, useId } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { heldText } from "../paper/statement.ts";
 import { ReadAloud } from "../voice/ReadAloud.tsx";
 import { hintPhrases } from "../voice/texts.ts";
 import { TechniqueCards } from "./TechniqueCards.tsx";
@@ -65,7 +66,7 @@ export function Hint({
             {givens.map((given, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the givens never move, and two may say the same.
               <li key={i} {...lang}>
-                {given}
+                {heldText(given)}
               </li>
             ))}
           </ul>
@@ -74,11 +75,11 @@ export function Hint({
       {task.unknown === undefined ? null : (
         <>
           <p className="nt-hint-label">{words.text("steps.unknown")}</p>
-          <p {...lang}>{task.unknown}</p>
+          <p {...lang}>{heldText(task.unknown)}</p>
         </>
       )}
       <TechniqueCards ids={hint.techniques} catalog={catalog} language={language} media={media} />
-      {hint.question === undefined ? null : <p {...lang}>{hint.question}</p>}
+      {hint.question === undefined ? null : <p {...lang}>{heldText(hint.question)}</p>}
       {nothing ? <p className="nt-hint">{words.text("task.hint-none")}</p> : null}
       <ReadAloud
         phrases={hintPhrases(task, hint.techniques, hint.question, catalog, language)}

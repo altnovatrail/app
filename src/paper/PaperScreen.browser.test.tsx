@@ -1249,7 +1249,6 @@ it("shows no bubble for a Check that has no words", async () => {
 });
 
 it("brings the rung's words at once with the line marker, whose press opens them with More hint", async () => {
-  await page.viewport(640, 1600);
   const marks = [
     {
       kind: MarkKind.LINE_MARKER,
@@ -1265,6 +1264,8 @@ it("brings the rung's words at once with the line marker, whose press opens them
         : { rung: 3, words: "Count 10, 20, 30, 40.", marks },
     explained: () => ({ words: "Say the tens aloud." }),
   });
+  // After Start: a loaded Firefox misses a button pressed while the frame grows this tall.
+  await page.viewport(640, 1600);
   writeOn(sheet());
   await userEvent.click(screen.getByRole("button", { name: "Check" }));
   // Asked at once with the panel closed: a rung of the ladder the Check kept, with no work.

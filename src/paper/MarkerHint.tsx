@@ -16,6 +16,7 @@ import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { ExplainButton, type ExplainParts } from "../solving/TutorWords.tsx";
+import { heldText } from "./statement.ts";
 
 export interface MarkerHintProps {
   /** Where the marker stood in the viewport when it was pressed, in CSS px. */
@@ -204,7 +205,9 @@ export function MarkerHint({
             {other ? (
               <span className="nt-marker-other">{words.text("task.other-words")} </span>
             ) : null}
-            <span {...(language === undefined ? {} : { lang: language })}>{text}</span>
+            <span {...(language === undefined ? {} : { lang: language })}>
+              {text === undefined ? null : heldText(text)}
+            </span>
           </p>
         )}
         {note === undefined ? null : <p className="nt-talk-note">{note}</p>}

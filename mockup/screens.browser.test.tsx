@@ -8025,6 +8025,18 @@ const MONTHS: open.Task = {
   items: [{ answer_slots: [{ binding: "choice", options: ["October", "December", "January"] }] }],
 };
 
+/** The mockup's task that asks for one of "these", and the options api gives with it. */
+const BEADS: open.Task = {
+  id: "beads",
+  statement: [
+    {
+      text: "Red and blue beads take turns all the way round a ring. Which of these can be the number of beads?",
+    },
+  ],
+  canvas: { kind: "handwriting_sheet", grid: "squares" },
+  items: [{ answer_slots: [{ binding: "choice", options: ["9", "12", "15", "7", "11"] }] }],
+};
+
 /** The options api gives with the task of dots, in the mockup's order: its key 29, and its trap 32. */
 const DOTS_OPTIONS = ["30", "32", "26", "29", "28"];
 
@@ -8182,14 +8194,15 @@ function moduleApi({
     router.service(LearningService, {
       getOpenAttempt(request) {
         if (over) throw stopped();
-        const options = task === MONTHS ? ["October", "December", "January"] : [...DOTS_OPTIONS];
+        const bound = task === MONTHS || task === BEADS;
+        const options = (bound && task.items[0]?.answer_slots?.[0]?.options) || DOTS_OPTIONS;
         return {
           attempt: {
             start: {
               attemptId: request.attemptId,
               task: { json: encode(task), moduleFormatVersion: "0.6" },
               packageDigest: MODULE_DIGEST,
-              answerOptions: options,
+              answerOptions: [...options],
               wordsNotAdmitted: wordless,
             },
             ...workStoredAt(works?.works.get(request.attemptId)),
@@ -9287,6 +9300,19 @@ const MODULE_TASKS: readonly Compared[] = [
     state: "module-long",
     draw: aModule(),
     settle: moduleDrawn,
+    regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL],
+  },
+  {
+    state: "module-choice-these",
+    draw: aModule({ task: BEADS }),
+    settle: async () => {
+      await moduleDrawn();
+      const root = document.querySelector("novatrail-canvas")?.shadowRoot;
+      const height = (part: string) =>
+        root?.querySelector(`.tracing-choices ${part}`)?.getBoundingClientRect().height ?? 0;
+      await waitFor(() => expect(height(".options")).toBeGreaterThan(0));
+      expect(height(".reveal")).toBe(0);
+    },
     regions: [...SHEET_BAR, ...SHEET_ROW, SKILL_PILL],
   },
   ...STOPPED,

@@ -67,11 +67,94 @@ export function statementLetters(width: number): number {
   return Math.round(((SIZE * 400) / width) * 100) / 100;
 }
 
+/** The least size of a paper's letters on the screen, CSS px, which the canvas lays none under. */
+export const LEAST_LETTERS = 12;
+/**
+ * The least size of a lesson's step's statement, CSS px: the instruction under it, in letters of 30 to
+ * its 44, is of 9 then, and the words of its widget are near that.
+ */
+export const STEP_LETTERS = 13.2;
+
+/**
+ * The letters a step's paper `width` px wide is told by, in 400ths of its width: as much smaller than
+ * its own as the canvas's least is than a step's, so that by that least the canvas lays it no smaller.
+ */
+export function stepLetters(width: number): number {
+  return Math.round(((statementLetters(width) * LEAST_LETTERS) / STEP_LETTERS) * 100) / 100;
+}
+
+/** The spaces a line may break at: every one but those that hold a formula, or a number and its unit, together. */
+export const BREAKS = /[^\S\u00a0\u2007\u202f\ufeff]+/;
+const HOLDS = /[\u00a0\u2007\u202f\ufeff]+/;
+
+/** What tells the seconds of Russian, "5 с", from its word "с", "with", as in "5 с мамой": no word they go with. */
+const SECONDS = String.raw`с(?=\.|\s*(?:$|[,;:!?)\]»”"…=<>+−–—×·÷/])|\s+(?:и|или|а|но|в|на|за|до|от|по|после)\s)`;
+/** The short units of a number, the squares and cubes of a length and its speeds. */
+const UNIT = String.raw`(?:(?:km|cm|mm|m|км|см|мм|м)(?:[²³]|\/(?:h|min|s|ч|мин|с))?|kg|g|ml|l|min|h|s|кг|г|мл|л|мин|ч|р\.|°[CС]|${SECONDS})(?![\p{L}\p{N}])`;
+/** A number, its thousands apart or not, a digit of them hidden by a star or not, and one with its unit. */
+const NUMBER = String.raw`(?:\d[\d*\p{So}]{0,2}(?:\s[\d*\p{So}]{3})+|\d+)(?:[.,/]\d+)*(?!\d)`;
+const MEASURE = String.raw`${NUMBER}(?:\s+${UNIT}|\s*%)?`;
+/** What stands on a side of a sign: a number, letters or signs for digits, "A" and "★3", or a blank, in brackets or not. */
+const VALUE = String.raw`(?<![\p{L}\p{N}.,/])\(*(?:${MEASURE}|\p{Lu}{1,3}|\p{L}|\d*[?…*\p{So}][\d?…*\p{So}]*)(?![\p{L}\p{N}])\)*`;
+const MEASURES = new RegExp(String.raw`(?<![\p{L}\p{N}.,/])${MEASURE}`, "gu");
+const SUMS = new RegExp(String.raw`${VALUE}(?:\s+[-+−–×·÷:=<>≤≥≈]\s+${VALUE})+`, "gu");
+/** The space after a sign, and after one with no number before it, as in a sentence. */
+const SIGNED = /(?<=(?:^|\s)[-+−–×·÷:=<>≤≥≈])\s+/g;
+const LOOSE = new RegExp(String.raw`(?<=(?:^|\s)[+−×÷=])\s+(?=${VALUE})`, "gu");
+/** The longest sum or equality that stands whole on one line, characters: half a line of a phone. */
+const SHORT = 16;
+
+/** The text with the spaces a pattern finds made no-break ones, as many as they were; those that are, stay. */
+const hold = (text: string, spaces: RegExp = /\s+/g): string =>
+  text.replace(spaces, (found) => found.replace(/[^\S\u00a0\u2007\u202f\ufeff]/g, "\u00a0"));
+
+/** Holds each part of a sum on one line, a long one as `long` does; the spaces between, a group of `at`, stay. */
+const heldParts = (sum: string, at: RegExp, long: (part: string) => string): string =>
+  sum
+    .split(at)
+    .map((part, i) => (i % 2 === 1 ? part : part.length <= SHORT ? hold(part) : long(part)))
+    .join("");
+
+/**
+ * A short sum held whole; a long one breaks before its "=", a long side of it before each "+" and "−",
+ * and a long product before each sign.
+ */
+const heldSum = (sum: string): string =>
+  sum.length <= SHORT
+    ? hold(sum)
+    : heldParts(sum, /(\s)(?=[=<>≤≥≈]\s)/, (side) =>
+        heldParts(side, /(\s)(?=[-+−–]\s)/, (product) => hold(product, SIGNED)),
+      );
+
+/**
+ * The text with what is read as one held on one line, its spaces made no-break ones: a "%" and a short
+ * unit to their number, the thousands of a number, a ratio, a short sum or equality, and a sign to the
+ * number after it. As long as it was, and for the eye alone: an answer is sent, and words are read
+ * aloud, as they came.
+ */
+export const heldText = (text: string): string =>
+  hold(
+    hold(text, /(?<=\S)\s+(?=%)/g)
+      .replace(MEASURES, (measure) => hold(measure))
+      .replace(SUMS, heldSum),
+    LOOSE,
+  );
+
+/**
+ * A word as a line takes it: whole, or where it is too wide for any, cut at the spaces that hold it, a
+ * part empty where one stands at its end.
+ */
+export const partsOf = (word: string, fits: (line: string) => boolean): readonly string[] =>
+  fits(word) ? [word] : word.split(HOLDS);
+
 /** The lines of text as wide as `fits` lets them be, word by word; a word too wide stands alone. */
 export function wrapped(text: string, fits: (line: string) => boolean): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const word of text.split(/\s+/).filter((w) => w !== "")) {
+  const words = heldText(text)
+    .split(BREAKS)
+    .flatMap((each) => partsOf(each, fits));
+  for (const word of words.filter((each) => each !== "")) {
     const longer = line === "" ? word : `${line} ${word}`;
     if (line !== "" && !fits(longer)) {
       lines.push(line);

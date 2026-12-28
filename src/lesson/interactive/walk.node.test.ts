@@ -28,6 +28,7 @@ import {
   seedOf,
   seenAfter,
   segmentOf,
+  shownStep,
   stageAt,
   stagesOf,
   statementOf,
@@ -1046,6 +1047,46 @@ describe("stops and marks beyond the lesson on signs", () => {
     expect(marksOnWords(tapped as unknown as open.WalkthroughStep)).toBe(false);
     const { statement: _, ...bare } = step;
     expect(marksOnWords(bare as open.WalkthroughStep)).toBe(false);
+  });
+
+  it("shows a step with no statement by the last its stage had, and by none of another stage", () => {
+    const step = (stage: string, statement?: string, instruction?: string) => ({
+      stage,
+      lines: [],
+      ...(statement !== undefined && { statement: [{ text: statement }] }),
+      ...(instruction !== undefined && { instruction }),
+    });
+    const steps = [
+      step("fork", "The fork."),
+      step("box"),
+      step("box", "The box.", "Mark it."),
+      step("box", undefined, "Say why."),
+      step("box"),
+    ];
+    const lesson = {
+      ...SIGNS,
+      segments: [{ interactive: { walkthrough: { steps } } }],
+    } as unknown as open.Lesson;
+    const stops = stopsOf(lesson);
+    const shown = stops.map((_, at) => shownStep(lesson, stops, at));
+    expect(shown.map((one) => (one === undefined ? "none" : statementOf(one)))).toEqual([
+      "The fork.",
+      "",
+      "The box.",
+      "The box.",
+      "The box.",
+    ]);
+    // Its own instruction stays, and no other's comes with the statement.
+    expect(shown.map((one) => one?.instruction)).toEqual([
+      undefined,
+      undefined,
+      "Mark it.",
+      "Say why.",
+      undefined,
+    ]);
+    // A step with a statement is the lesson's own.
+    expect(shown[2]).toBe(stepOf(lesson, stops[2]));
+    expect(shownStep(lesson, stops, stops.length)).toBeUndefined();
   });
 
   it("keeps the words a step expects marked, and none of a step without marks", () => {

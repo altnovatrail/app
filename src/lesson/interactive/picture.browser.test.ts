@@ -28,6 +28,12 @@ describe("a step's picture", () => {
       { text: "c", space: true },
     ]);
     expect(tokensOf([{ text: "   " }, { text: "", word: "x" }])).toEqual([]);
+    // A no-break space at a place's edge is drawn with it.
+    expect(tokensOf([{ text: "5" }, { text: "\u00a0kg ", word: "unit" }, { text: "in" }])).toEqual([
+      { text: "5", space: false },
+      { text: "\u00a0kg", word: "unit", space: false },
+      { text: "in", space: true },
+    ]);
   });
 
   it("flows the tokens in lines no wider than the room, one too wide alone", () => {
@@ -41,6 +47,49 @@ describe("a step's picture", () => {
       ["dddddddddd", 2, 0],
     ]);
     expect(flowed([], width, 60).lines).toBe(0);
+  });
+
+  it("holds on one line what no-break spaces join, and what no space parts from a place", () => {
+    const linesOf = (...pieces: Parameters<typeof tokensOf>[0]) => {
+      const lines: string[] = [];
+      const width = (text: string) => text.length * 10;
+      for (const { text, line } of flowed(tokensOf(pieces), width, 60).placed) {
+        lines[line] = [...(lines[line] === undefined ? [] : [lines[line]]), text].join("|");
+      }
+      return lines;
+    };
+    expect(linesOf({ text: "aa 5\u00a0kg b" })).toEqual(["aa", "5\u00a0kg|b"]);
+    // Round a place too, whose own piece begins or ends with one.
+    expect(
+      linesOf({ text: "aa x\u00a0" }, { text: "+", word: "sign" }, { text: "\u00a0y" }),
+    ).toEqual(["aa", "x\u00a0|+|\u00a0y"]);
+    expect(linesOf({ text: "aa bb" }, { text: " cat", word: "cat" }, { text: "? d" })).toEqual([
+      "aa|bb",
+      "cat|?|d",
+    ]);
+    // A number keeps its "%" over a plain space too, where the number is a place as well.
+    expect(linesOf({ text: "aaa 20 % b" })).toEqual(["aaa", "20\u00a0%|b"]);
+    expect(linesOf({ text: "aaa " }, { text: "20", word: "part" }, { text: " % b" })).toEqual([
+      "aaa",
+      "20|\u00a0%|b",
+    ]);
+    // One wider than the paper breaks all the same.
+    expect(linesOf({ text: "11\u00a0+\u00a022\u00a0=\u00a033" })).toEqual(["11|+", "22|=", "33"]);
+    expect(linesOf({ text: "abcd", word: "a" }, { text: "efg" })).toEqual(["abcd", "efg"]);
+    // Cut so, it keeps the space on either side of it.
+    const cut = tokensOf([
+      { text: "x", word: "x" },
+      { text: "\u00a0=\u00a012\u00a0+\u00a0" },
+      { text: "y", word: "y" },
+    ]);
+    const { placed } = flowed(cut, (text) => text.length * 10, 60);
+    expect(placed.map(({ text, line, x }) => [text, line, x])).toEqual([
+      ["x", 0, 0],
+      ["=", 0, 20],
+      ["12", 0, 40],
+      ["+", 1, 0],
+      ["y", 1, 20],
+    ]);
   });
 
   it("boxes the words where they are drawn, and gives a stage one height", () => {

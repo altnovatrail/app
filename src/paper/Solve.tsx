@@ -178,7 +178,7 @@ import {
   withChange,
   withTurn,
 } from "./solve.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
+import { heldText, PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
 import { numbered } from "./strokes.ts";
 import { widgetProps } from "./widgetProps.ts";
 
@@ -222,7 +222,9 @@ function paperOf(
         ? {
             statement: crop,
             source,
-            ...(options === undefined ? {} : { options, ...(open ? { optionsOpen: true } : {}) }),
+            ...(options === undefined
+              ? {}
+              : { options: options.map(heldText), ...(open ? { optionsOpen: true } : {}) }),
             ...(goal === undefined || goal.trim() === "" ? {} : { goal }),
           }
         : { statement: crop },
@@ -377,6 +379,9 @@ export interface ModuleSide {
   /** Its work from another device: while it is on its way or did not come, the task takes nothing. */
   readonly carry?: Carry | undefined;
 }
+
+/** The card of a reading, one through all its steps, as the sheet keeps clear of it. */
+const READING = {};
 
 /** What Check found missing, and the words of the card that says so. */
 const MISSING = {
@@ -607,11 +612,14 @@ export function Solve({
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
   useOptionsInSight(element, row, taskId);
-  // The verdict's card stands over the row while the window does not, and hides no option.
+  // The cards of a reading, of what a Check misses and of the verdict stand over the row while the
+  // window does not, and hide no option.
   useClearOptions(
     element,
     row,
-    open || checking || missing !== undefined ? undefined : task?.verdict,
+    missing !== undefined ? MISSING[missing] : checking ? READING : task?.verdict,
+    tapping,
+    open,
   );
   useAnswersInSight(element, row, missing === "choose" || missing === "pick" ? asks : undefined);
 

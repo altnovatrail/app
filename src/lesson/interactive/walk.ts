@@ -97,6 +97,26 @@ export function stepOf(
   return lesson.segments[stop.segment - 1]?.interactive?.walkthrough.steps[stop.step];
 }
 
+/**
+ * The step of a stop as its paper shows it: one with no statement of its own, as the Box's why, keeps the
+ * last its stage had — what the choice answers, which a white field in its place would leave unsaid.
+ */
+export function shownStep(
+  lesson: open.Lesson,
+  stops: readonly Stop[],
+  at: number,
+): open.WalkthroughStep | undefined {
+  const step = stepOf(lesson, stops[at]);
+  if (step === undefined || statementOf(step) !== "") return step;
+  for (let i = at - 1; stops[i] !== undefined && stops[i]?.stage === step.stage; i -= 1) {
+    const before = stepOf(lesson, stops[i]);
+    if (before?.statement !== undefined && statementOf(before) !== "") {
+      return { ...step, statement: before.statement };
+    }
+  }
+  return step;
+}
+
 /** Whether two JSON values are equal as JSON: an object's members in any order. */
 export function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
