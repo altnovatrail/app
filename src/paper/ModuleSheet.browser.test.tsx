@@ -2980,6 +2980,49 @@ it("brings the statement back no further than leaves the options above the line 
   expect(clear(".nt-task-foot > .nt-error")[1]).toBeGreaterThanOrEqual(-1);
 });
 
+it("keeps the options above the line of a tap on one of them that failed, where no card stood before", async () => {
+  await page.viewport(390, 844);
+  let fail: (cause: ConnectError) => void = () => {};
+  let held: Promise<void> | undefined = new Promise<void>((_, reject) => {
+    fail = reject;
+  });
+  await renderSheet({
+    task: { ...CHOICE, statement: full(130) },
+    options: COUNTS,
+    get held() {
+      return held;
+    },
+  });
+  await paperLaid();
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const { at } = laidOut();
+  const [, , stood = 0] = at();
+  tap(0);
+  await sheetRests();
+  // A pen that came down meanwhile writes on a sheet that stands.
+  const surface = sheet().shadowRoot?.querySelector(".tracing-cover");
+  const pen = { bubbles: true, composed: true, isPrimary: true, pointerId: 7, pointerType: "pen" };
+  surface?.dispatchEvent(new PointerEvent("pointerdown", pen));
+  fail(new ConnectError("a refusal", Code.InvalidArgument));
+  await screen.findByText(REFUSED);
+  await sheetRests();
+  expect(at()[2]).toBe(stood);
+  surface?.dispatchEvent(new PointerEvent("pointercancel", pen));
+  await expect.poll(() => at()[2]).toBeGreaterThan(stood);
+  await sheetRests();
+  expect(document.querySelector(CARD)).toBeNull();
+  expect(clear(".nt-task-foot > .nt-error")[1]).toBeGreaterThanOrEqual(-1);
+  // The statement comes back as the card of the next answer leaves.
+  held = undefined;
+  tap(1);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await sheetRests();
+  expect(Math.abs((at()[2] ?? 0) - stood)).toBeLessThanOrEqual(1);
+});
+
 /** Whether this part of the sheet's options stands clear between the top bar and the card over the row. */
 const inSight = (part: string) => {
   const { box } = laidOut();

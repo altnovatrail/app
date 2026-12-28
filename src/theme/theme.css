@@ -6715,13 +6715,14 @@ button.nt-card-button[data-main] {
   order: 1;
   margin: 0.25rem 0 0;
 }
-/* On a short sheet the conversation scrolls, 44 at least. */
+/* On a short sheet the conversation scrolls, 44 at least; a pull at its end moves no page under it. */
 .nt-tutor-body {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-block-size: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 /*
  * The conversation (the mockup's): it scrolls from its foot, where its newest words stand; bubbles of 14.5, radius 18
@@ -6737,6 +6738,7 @@ button.nt-card-button[data-main] {
   flex-direction: column-reverse;
   min-block-size: var(--nt-target);
   overflow-y: auto;
+  overscroll-behavior: contain;
   mask-image: linear-gradient(to bottom, transparent, #000 0.625rem);
 }
 .nt-talk-lines {

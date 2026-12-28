@@ -11,7 +11,7 @@ import "../../theme/theme.css";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { leastHeight } from "../../paper/aside.ts";
+import { giveBack, leastHeight } from "../../paper/aside.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { walkFixture } from "../../test/walk.tsx";
 import {
@@ -580,6 +580,68 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     expect(whole.zoom).toBe(room?.to.zoom);
   });
 
+  it("makes a paper left large by the step before smaller where the plaque beside has no room to give", async () => {
+    await page.viewport(1180, 820);
+    const plaque = plaqueOf(200);
+    /** The sheet with its paper as the element lays it by `tracing`, right to 1164 at a scale of 1. */
+    const laid = (h: number) => {
+      const { host } = zooming(sheetOf(h, 364, 800));
+      const parts = [".tracing-cover", ".widget-panel"].map(
+        (name) => host.shadowRoot?.querySelector(name) as HTMLElement,
+      );
+      let tracing = { at: [364, 102] as [number, number], scale: 1, hidden: false, opaque: true };
+      Object.defineProperty(host, "tracing", {
+        get: () => tracing,
+        set: (to: typeof tracing) => {
+          tracing = to;
+          const [cover, panel] = parts as [HTMLElement, HTMLElement];
+          for (const part of [cover, panel]) {
+            part.style.left = `${to.at[0]}px`;
+            part.style.width = `${800 * to.scale}px`;
+          }
+          cover.style.height = `${140 * to.scale}px`;
+          panel.style.top = `${102 + 140 * to.scale}px`;
+          panel.style.height = `${h * to.scale}px`;
+        },
+      });
+      return { host: host as typeof host & { tracing: typeof tracing } };
+    };
+    const { host } = laid(760);
+    placePlaque(plaque, host);
+    expect(plaque.dataset.at).toBe("side");
+    const opening = { ...TAPPED, opening: true, letters: 24 };
+    const was = clearCard(plaque, host, opening);
+    expect(host.zoom).toBe(1);
+    expect(host.tracing.scale).toBeLessThan(1);
+    expect(host.tracing.scale).toBeGreaterThan(0.7);
+    // About its right edge: what stands beside it at the start only gains room.
+    expect(host.tracing.at[0] + 800 * host.tracing.scale).toBeCloseTo(1164, 0);
+    expect(host.tracing).toMatchObject({ hidden: false, opaque: true });
+    // Once: the round after stands the smaller card whole by a scroll alone.
+    const { tracing } = host;
+    clearCard(plaque, host, { ...opening, was });
+    expect(host.tracing).toBe(tracing);
+    expect(host.zoom).toBe(1);
+    expect(cardOf(host).top).toBeGreaterThanOrEqual(68);
+    expect(cardOf(host).foot).toBeLessThanOrEqual(820 - 11);
+    // A taller step after it makes it no smaller than a finger's part of how it lay at first.
+    const panel = host.shadowRoot?.querySelector(".widget-panel") as HTMLElement;
+    panel.style.height = `${panel.offsetHeight + 60}px`;
+    clearCard(plaque, host, { ...opening, was });
+    expect(host.tracing).toEqual(tracing);
+    // Given back, as before a window of another width, it lies as it did.
+    if (was === undefined) throw new Error("no room made");
+    giveBack(host, was, true);
+    expect(host.tracing).toMatchObject({ at: [364, 102], scale: 1 });
+    host.closest("main")?.remove();
+    // One whose letters would be too small so stays as it was laid.
+    const tall = laid(1600).host;
+    placePlaque(plaque, tall);
+    expect(plaque.dataset.at).toBe("side");
+    clearCard(plaque, tall, opening);
+    expect(tall.tracing.scale).toBe(1);
+  });
+
   it("ends a picture too tall for its room over the plaque after an answer, drawn back already or not", async () => {
     await page.viewport(390, 844);
     const plaque = plaqueOf(260);
@@ -752,10 +814,18 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     expect(lines).toHaveAttribute("data-more");
     readNew(plaque, { over: true });
     expect(lines.scrollTop).toBeGreaterThan(0);
-    // One taller than the room is read from its beginning.
+    // One as tall as the room stands whole, to its last word, and nothing fades over its first ones.
+    const above = () => getComputedStyle(lines).getPropertyValue("--nt-fold-above").trim();
+    last.style.height = `${lines.clientHeight}px`;
+    readNew(plaque, {});
+    expect(Math.abs(into())).toBeLessThanOrEqual(1);
+    expect(Number.parseFloat(above())).toBeLessThanOrEqual(1);
+    expect(lines).not.toHaveAttribute("data-more");
+    // One taller than the room is read from its beginning, the edge under it saying that more follows.
     last.style.height = "200px";
     readNew(plaque, {});
-    expect(Math.round(into())).toBe(16);
+    expect(Math.abs(into())).toBeLessThanOrEqual(1);
+    expect(Number.parseFloat(above())).toBeLessThanOrEqual(1);
     expect(lines).toHaveAttribute("data-more");
     // The fade cuts no ring of focus.
     lines.focus({ focusVisible: true } as FocusOptions);

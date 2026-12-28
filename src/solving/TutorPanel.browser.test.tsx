@@ -28,6 +28,7 @@ import { NO_AUDIO_MS, NO_WORDS_MS } from "../voice/dictation.ts";
 import { SpeechProvider, VoicingProvider } from "../voice/VoicingContext.tsx";
 import "../theme/theme.css";
 import { LearnerLine, TutorPanel } from "./TutorPanel.tsx";
+import { TutorWords } from "./TutorWords.tsx";
 
 const TASK: open.Task = {
   id: "dots",
@@ -200,7 +201,32 @@ describe("the panel that goes from the side to the foot", () => {
   });
 });
 
+describe("the tutor's words", () => {
+  it("stand with a number held to its unit, and are read aloud as they came", async () => {
+    const { speech, texts } = fakeSpeech([voice("Samantha", "en-US")]);
+    render(
+      inLanguage(
+        <SpeechProvider value={speech}>
+          <TutorWords words="It is 8 km, by 20 %." rung language="en" />
+        </SpeechProvider>,
+      ),
+    );
+    expect(screen.getByText(/^It is/).textContent).toBe("It is 8\u00a0km, by 20\u00a0%.");
+    await userEvent.click(screen.getByRole("button", { name: "Read aloud" }));
+    expect(texts().join(" ")).toBe("It is 8 km, by 20 %.");
+  });
+});
+
 describe("the tutor's sheet on a phone", () => {
+  it("keeps a pull at the end of its conversation from the page, which Android would reload", async () => {
+    await page.viewport(390, 844);
+    render(inLanguage(<Turned place="below" />));
+    for (const part of [".nt-talk", ".nt-tutor-body"]) {
+      const found = document.querySelector(part) as HTMLElement;
+      expect(getComputedStyle(found).overscrollBehaviorY).toBe("contain");
+    }
+  });
+
   it("hides the canvas's bar of tools while it is open, at half the height", async () => {
     await page.viewport(390, 844);
     const aside = await opened();

@@ -97,6 +97,7 @@ import {
   type Stop,
   seenAfter,
   segmentOf,
+  shownStep,
   stageAt,
   stagesOf,
   statementOf,
@@ -326,6 +327,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   >(undefined);
   const stop: Stop | undefined = stops[at];
   const step = stepOf(lesson, stop);
+  const shown = useMemo(() => shownStep(lesson, stops, at), [lesson, stops, at]);
   const stageIndex = stageAt(stages, at);
   const stage = stages[stageIndex];
   const state = steps[at] ?? FRESH;
@@ -896,7 +898,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     // Held at once over the card as it stands: the next round comes after the browser has painted, and
     // a tall answer or a fork's options would flash at their full height till then.
     if (!onSheet) return;
-    if (holdPlaque(tutor, sheet.current, whole.current?.room, drawingOf(step))) {
+    if (holdPlaque(tutor, sheet.current, whole.current?.room, drawingOf(shown))) {
       placePlaque(tutor, sheet.current);
     }
   });
@@ -1164,8 +1166,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       tutor?.removeEventListener("scroll", onRead, { capture: true });
     };
   }, [onSheet, nth]);
-  // Another step on the sheet: its statement is new unless it is the one shown last; a step with
-  // none, as the Box's why, leaves that one the last.
+  // Another step on the sheet: its statement is new unless it is the one shown last, as a step with none
+  // of its own keeps it.
   const onWords = step !== undefined && marksOnWords(step);
   const opening = `${stageKey} ${afresh}`;
   useLayoutEffect(() => {
@@ -1175,7 +1177,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     }
     const last = laying.current;
     if (last?.at === at && last.stage === opening) return;
-    const own = statementOf(step);
+    const own = statementOf(shown);
     const unread = own !== "" && (opening !== last?.stage || own !== last.statement);
     laying.current = {
       at,
@@ -1185,9 +1187,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       touched: false,
       drawn: false,
       onWords,
-      shown: step,
+      shown,
     };
-  }, [onSheet, at, step, onWords, opening]);
+  }, [onSheet, at, shown, onWords, opening]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
   const laid =
     paper !== undefined && !turns && widget !== undefined && !down && stop?.kind === "step";
@@ -1245,7 +1247,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // words, its paper and a sheet of its own are one change to the eye.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the sheet is the step's, by its place.
   useLayoutEffect(() => {
-    if (phase !== "walk" || stop?.kind !== "step" || step === undefined || stage === undefined) {
+    if (phase !== "walk" || stop?.kind !== "step" || shown === undefined || stage === undefined) {
       return;
     }
     if (kindAwaited) return;
@@ -1281,14 +1283,14 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       sheet.current.tool = old.tool;
       sheet.current.grid = old.grid;
     };
-    void stepPicture(step, own, {
+    void stepPicture(shown, own, {
       text: words.text(STAGE_KEYS[stage.key]),
       colours: CHIPS[stage.key],
     }).then(lay, () => lay());
     return () => {
       current = false;
     };
-  }, [phase, at, afresh, stop, step, stage, stops, lesson, words, kindAwaited]);
+  }, [phase, at, afresh, stop, shown, stage, stops, lesson, words, kindAwaited]);
   // The step's picture on the sheet, which may resize nothing.
   const drawn = paper?.stop === at;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step drawn asks for its round.
@@ -1635,9 +1637,13 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
         talk={
           <>
-            {phase === "walk" && step !== undefined ? (
+            {phase === "walk" && shown !== undefined ? (
               <p className="nt-hidden-label" {...lang}>
-                {[...(step.statement ?? []).map((piece) => piece.text), " ", step.instruction ?? ""]
+                {[
+                  ...(shown.statement ?? []).map((piece) => piece.text),
+                  " ",
+                  shown.instruction ?? "",
+                ]
                   .join("")
                   .trim()}
               </p>
@@ -1670,7 +1676,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
                   </span>
                   <ul {...lang}>
                     {kind.signals.map((signal) => (
-                      <li key={signal}>{signal}</li>
+                      <li key={signal}>{heldText(signal)}</li>
                     ))}
                   </ul>
                 </div>

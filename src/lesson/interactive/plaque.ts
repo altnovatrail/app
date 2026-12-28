@@ -12,6 +12,7 @@ import {
   type Drawing,
   leastHeight,
   type Sheet,
+  shrinkPaper,
   standWhole,
   standWidget,
 } from "../../paper/aside.ts";
@@ -107,10 +108,21 @@ const scrolled = (plaque: HTMLElement) => ({
 const foldOf = (part: HTMLElement | null) =>
   part === null ? 0 : part.scrollHeight - part.clientHeight;
 
-/** Whether more of either part is below its fold, told by `data-more`, and above it, by `data-gone`. */
+/** How much of a part's edge fades where more is past it, CSS px, as the style draws it. */
+const FADE = 16;
+
+/**
+ * Whether more of either part is below its fold, told by `data-more`, and above it, by `data-gone`: there
+ * the edge fades no further than to where a line begins, so that the first words of it are read.
+ */
 export function tellMore(plaque: HTMLElement): void {
   for (const part of Object.values(scrolled(plaque))) {
     if (part === null) continue;
+    const begins = [...part.querySelectorAll(":scope > .nt-bubble")]
+      .map((line) => within(part, line)[0] - part.scrollTop)
+      .find((top) => top > -1);
+    if (begins === undefined || begins >= FADE) part.style.removeProperty("--nt-fold-above");
+    else part.style.setProperty("--nt-fold-above", `${Math.max(0, begins)}px`);
     const fold = foldOf(part);
     part.toggleAttribute("data-more", fold - part.scrollTop > 1);
     part.toggleAttribute("data-gone", fold > 1 && part.scrollTop > 1);
@@ -120,8 +132,6 @@ export function tellMore(plaque: HTMLElement): void {
   }
 }
 
-/** How much of a part's edge fades where more is past it, CSS px, as the style draws it. */
-const FADE = 16;
 /** The least of a choice under the fold where the fold cuts it, CSS px. */
 const CUT = 10;
 
@@ -153,11 +163,13 @@ function cutting(over: HTMLElement, height: number): number {
   return end > height ? cut : height;
 }
 
-/** Brings a line of the plaque's row into what is in sight of them, its beginning first. */
+/**
+ * Brings a line of the plaque's row into what is in sight of them: whole where it fits, to the last word,
+ * else its beginning, the edge under it fading over what follows.
+ */
 function toLine(lines: HTMLElement, line: Element): void {
   const [top, bottom] = within(lines, line);
-  // Its first words clear of the edge that fades over the line before.
-  lines.scrollTop = Math.max(0, Math.min(top - FADE, Math.ceil(bottom - lines.clientHeight)));
+  lines.scrollTop = Math.max(0, Math.min(Math.floor(top), Math.ceil(bottom - lines.clientHeight)));
 }
 
 /**
@@ -375,10 +387,10 @@ export interface CardRound extends Pick<Drawing, "tapped" | "letters" | "wordles
  * left, and as the plaque grows with no act; one drawn back already, `was`, stays so as the plaque
  * shrinks. A plaque that has its room beside the card as the step opens keeps it: over it in the
  * middle the card would have less to stand in than it gained, so it is drawn back past that room only
- * where it stands whole then. An act `answered` brings back a statement an answer too long before it
- * pushed under the bar, and a panel the plaque covers whole. A card too tall for it is drawn back as
- * far as it may be, and shows its panel, or as it opens a statement `unread` from the top. None
- * where nothing asks for it: the plaque covers nothing, or the child has scrolled the panel away.
+ * where it stands whole then, and beside it the paper itself is made smaller. An act `answered` brings
+ * back a statement an answer too long before it pushed under the bar, and a panel the plaque covers
+ * whole. A card too tall for it is drawn back as far as it may be, and shows its panel, or as it opens
+ * a statement `unread` from the top. None where nothing asks for it: the plaque covers nothing, or the child has scrolled the panel away.
  */
 export function clearCard(
   plaque: HTMLElement,
@@ -408,7 +420,11 @@ export function clearCard(
     standWhole(sheet, foot, was, least === undefined ? how : { ...how, least }) ??
     (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, how));
   const far = { ...step, far: true };
-  const card = whole(step) ?? whole(far);
+  // Beside the plaque a paper left large by the step before is made smaller where it lies.
+  const card =
+    whole(step) ??
+    whole(far) ??
+    (least === undefined || !covered ? undefined : shrinkPaper(sheet, foot, was, step));
   if (card !== undefined || !covered) return card;
   const beside = least === undefined ? far : { ...far, least };
   const part = standWidget(sheet, foot, was, beside, opening && unread);

@@ -87,12 +87,51 @@ export function stepLetters(width: number): number {
 export const BREAKS = /[^\S\u00a0\u2007\u202f\ufeff]+/;
 const HOLDS = /[\u00a0\u2007\u202f\ufeff]+/;
 
+/** What tells the seconds of Russian, "5 с", from its word "с", "with", as in "5 с мамой": no word they go with. */
+const SECONDS = String.raw`с(?=\.|\s*(?:$|[,;:!?)\]»”"…=<>+−–—×·÷/])|\s+(?:и|или|а|но|в|на|за|до|от|по|после)\s)`;
+/** The short units of a number, the squares and cubes of a length and its speeds. */
+const UNIT = String.raw`(?:(?:km|cm|mm|m|км|см|мм|м)(?:[²³]|\/(?:h|min|s|ч|мин|с))?|kg|g|ml|l|min|h|s|кг|г|мл|л|мин|ч|р\.|°[CС]|${SECONDS})(?![\p{L}\p{N}])`;
+/** A number, its thousands apart or not, and one with its unit. */
+const NUMBER = String.raw`(?:\d{1,3}(?:\s\d{3})+|\d+)(?:[.,/]\d+)*(?!\d)`;
+const MEASURE = String.raw`${NUMBER}(?:\s+${UNIT}|\s*%)?`;
+/** What stands on a side of a sign: a number, letters or signs for digits, "A" and "★3", or a blank, in brackets or not. */
+const VALUE = String.raw`(?<![\p{L}\p{N}.,/])\(*(?:${MEASURE}|\p{Lu}{1,3}|\p{L}|\d*[?…*\p{So}][\d?…*\p{So}]*)(?![\p{L}\p{N}])\)*`;
+const MEASURES = new RegExp(String.raw`(?<![\p{L}\p{N}.,/])${MEASURE}`, "gu");
+const SUMS = new RegExp(String.raw`${VALUE}(?:\s+[-+−–×·÷:=<>≤≥≈]\s+${VALUE})+`, "gu");
+/** The space after a sign, and after one with no number before it, as in a sentence. */
+const SIGNED = /(?<=(?:^|\s)[-+−–×·÷:=<>≤≥≈])\s+/g;
+const LOOSE = new RegExp(String.raw`(?<=(?:^|\s)[+−×÷=])\s+(?=${VALUE})`, "gu");
+/** The longest sum or equality that stands whole on one line, characters: half a line of a phone. */
+const SHORT = 16;
+
+/** The text with the spaces a pattern finds made no-break ones, as many as they were; those that are, stay. */
+const hold = (text: string, spaces: RegExp = /\s+/g): string =>
+  text.replace(spaces, (found) => found.replace(/[^\S\u00a0\u2007\u202f\ufeff]/g, "\u00a0"));
+
+/** A short sum held whole; a long one breaks before its "=", and a long side of it before each sign. */
+const heldSum = (sum: string): string =>
+  sum.length <= SHORT
+    ? hold(sum)
+    : sum
+        .split(/(\s)(?=[=<>≤≥≈]\s)/)
+        .map((side, i) =>
+          i % 2 === 1 ? side : hold(side, side.length <= SHORT ? undefined : SIGNED),
+        )
+        .join("");
+
 /**
- * The text with each "%" held to the number before it, a plain space between them made a no-break
- * one: as long as it was, and for the eye alone — an answer is sent as it came.
+ * The text with what is read as one held on one line, its spaces made no-break ones: a "%" and a short
+ * unit to their number, the thousands of a number, a ratio, a short sum or equality, and a sign to the
+ * number after it. As long as it was, and for the eye alone: an answer is sent, and words are read
+ * aloud, as they came.
  */
 export const heldText = (text: string): string =>
-  text.replace(/(?<=\S)\s+(?=%)/g, (spaces) => "\u00a0".repeat(spaces.length));
+  hold(
+    hold(text, /(?<=\S)\s+(?=%)/g)
+      .replace(MEASURES, (measure) => hold(measure))
+      .replace(SUMS, heldSum),
+    LOOSE,
+  );
 
 /**
  * A word as a line takes it: whole, or where it is too wide for any, cut at the spaces that hold it, a

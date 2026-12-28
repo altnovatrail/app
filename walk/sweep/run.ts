@@ -265,7 +265,12 @@ async function played(browser: Browser, job: Job, hosts: Hosts, shots: boolean):
         language,
         size,
         step: name,
-        worded: (step.statement ?? []).length > 0,
+        // A step with no statement of its own shows the last its stage had, as app draws it.
+        worded: stops
+          .slice(0, i + 1)
+          .some(
+            (each) => each.step?.stage === step.stage && (each.step.statement ?? []).length > 0,
+          ),
         stands: [],
       };
       rows.push(row);

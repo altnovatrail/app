@@ -14,6 +14,7 @@
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../app/Icon.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { heldText } from "../paper/statement.ts";
 import { ReadAloud } from "../voice/ReadAloud.tsx";
 
 export interface TutorWordsProps {
@@ -70,7 +71,7 @@ export function TutorWords({
               {words.text("task.hint")}
             </span>
           ) : null}
-          <p {...(language === undefined ? {} : { lang: language })}>{text}</p>
+          <p {...(language === undefined ? {} : { lang: language })}>{heldText(text)}</p>
           <ReadAloud phrases={[{ text, language }]} language={language} />
         </div>
       )}

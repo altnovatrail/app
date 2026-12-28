@@ -7,7 +7,7 @@
 // tall for that has its beginning in sight. As the window closes the sheet goes back, but for what
 // the learner has changed of it since.
 import type { CanvasElement } from "@altnovatrail/spec/canvas";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { HALF } from "../app/grabber.ts";
 import { isNarrow } from "../app/narrow.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
@@ -46,6 +46,8 @@ const SEEN_LETTERS = 9;
 const SEEN_TAPPED = 10;
 /** The least zoom the canvas takes: it draws a sheet asked for less at this one. */
 const LEAST_ZOOM = 0.5;
+/** The least scale of a paper the canvas takes: it refuses one asked for less. */
+const LEAST_SCALE = 0.4;
 /** How long the sheet goes, ms. */
 const GOING = 260;
 
@@ -483,6 +485,61 @@ export function standWhole(
   return { from, to: standOf(sheet, viewport) };
 }
 
+/** A paper as the canvas has it on its sheet. */
+type Tracing = NonNullable<Sheet["tracing"]>;
+
+/** The papers made smaller for a step: how each lay before that, and as it was left. */
+const shrunk = new WeakMap<Sheet, { readonly before: Tracing; readonly now: Tracing }>();
+
+/** How a paper made smaller lay before; none where it was not, or lies where the learner has put it since. */
+function laidBefore(sheet: Sheet): Tracing | undefined {
+  const { before, now } = shrunk.get(sheet) ?? {};
+  const { at, scale = 1 } = sheet.tracing ?? {};
+  if (!now || !at || Math.abs(scale - (now.scale ?? 1)) > 0.001) return undefined;
+  return near(at[0], now.at[0]) && near(at[1], now.at[1]) ? before : undefined;
+}
+
+/**
+ * Makes the paper of a lesson's `step` as much smaller as stands its card whole over the `foot`, client
+ * px, about its top right corner, as the canvas does for its options: what stands beside it at the
+ * sheet's start keeps its room, which a sheet drawn back would take. A paper the learner has written on
+ * the canvas lays by no new step, and one laid by a low card is too large for a tall one. None where it
+ * would be smaller than the step allows of how it lay at the learner's zoom, however many steps made it
+ * so, or the learner has zoomed since.
+ */
+export function shrinkPaper(
+  sheet: Sheet,
+  foot: number,
+  was: Aside | undefined,
+  step: Drawing,
+): Aside | undefined {
+  const viewport = viewportOf(sheet);
+  const card = cardOf(sheet);
+  const paper = boxOf(sheet, PAPER);
+  const { tracing, zoom } = sheet;
+  if (!viewport || !card || !paper || !tracing || zoom === undefined) return undefined;
+  const now = standOf(sheet, viewport);
+  if (was !== undefined && !sameZoom(now, was.to)) return undefined;
+  const { scale = 1, at } = tracing;
+  const room = foot - barOf(sheet) - 2 * GAP;
+  const smaller = Math.floor(((scale * room) / (card.bottom - card.top)) * 100) / 100;
+  const by = smaller / scale;
+  const before = laidBefore(sheet) ?? tracing;
+  const own = was?.from.zoom ?? zoom;
+  // The paper as it lay at the learner's zoom, by which its letters and its parts are measured.
+  const whole = (before.scale ?? 1) / scale;
+  const least = leastOfStep(sheet, own * whole, step);
+  const left = paper.left - viewport.getBoundingClientRect().left + viewport.scrollLeft;
+  if (by >= 1 || smaller < LEAST_SCALE || (by * zoom) / (own * whole) < least || left <= 0) {
+    return undefined;
+  }
+  const right = left + (paper.right - paper.left) * (1 - by);
+  const small: Tracing = { ...tracing, at: [(at[0] * right) / left, at[1]], scale: smaller };
+  sheet.tracing = small;
+  shrunk.set(sheet, { before, now: small });
+  return { from: was === undefined ? now : backOf(now, was), to: now };
+}
+
 /**
  * Where the card is too tall for `standWhole`: draws the sheet back as far as the step allows, so that
  * as little of the statement as may be gives way, and ends the module's widget a gap above the `foot` —
@@ -533,8 +590,8 @@ export function standWidget(
 
 /**
  * Gives the sheet back as the window goes: how it stood, but for what the learner has changed since —
- * its zoom, with which the scroll is theirs too, or a scroll down or across; `atOnce` before the
- * canvas lays its paper anew, by its own zoom.
+ * its zoom, with which the scroll is theirs too, or a scroll down or across —, and a paper made smaller as it lay;
+ * `atOnce` before the canvas lays its paper anew, by its own zoom.
  */
 export function giveBack(sheet: Sheet, aside: Aside, atOnce = false): void {
   const viewport = viewportOf(sheet);
@@ -542,6 +599,11 @@ export function giveBack(sheet: Sheet, aside: Aside, atOnce = false): void {
   if (going.get(sheet)?.kept) going.get(sheet)?.arrive();
   const way = going.get(sheet);
   way?.stop();
+  const before = laidBefore(sheet);
+  if (before !== undefined && sheet.tracing !== undefined) {
+    sheet.tracing = { ...sheet.tracing, at: before.at, scale: before.scale ?? 1 };
+  }
+  shrunk.delete(sheet);
   const now = standOf(sheet, viewport);
   // On its way still, it is nobody's but ours.
   if (way === undefined && !sameZoom(now, aside.to)) return;
@@ -690,6 +752,26 @@ function comeBack(sheet: Sheet, row: HTMLElement | null): void {
 }
 
 /**
+ * Brings the options up from under the line that says why a tap on one of them failed, which stands over
+ * the `row` with no card, as far as they stay under the bar at the top; the statement comes back after
+ * the next card, as from one.
+ */
+function clearLine(sheet: Sheet, row: HTMLElement | null): void {
+  const viewport = viewportOf(sheet);
+  const options = optionsOf(sheet);
+  const line = row?.parentElement?.querySelector(":scope > .nt-error")?.getBoundingClientRect();
+  if (!line || !viewport || !options || rooms.get(sheet)?.place !== undefined) return;
+  if (options.right <= line.left || options.left >= line.right) return;
+  const by = Math.min(options.bottom - line.top, options.top - barOf(sheet) - GAP);
+  if (by <= 1) return;
+  const from = standOf(sheet, viewport);
+  const to = { ...from, top: from.top + Math.ceil(by) };
+  const loan = loans.get(sheet);
+  if (loan !== undefined) loans.set(sheet, { room: loan.room, gone: { from, to } });
+  go(sheet, viewport, to, true);
+}
+
+/**
  * Keeps the options of the answer clear of the `card` over the foot of the screen, once as it comes:
  * the paper stood above its room, but the band has grown down under it by the line of the last
  * answer. The sheet scrolls up by what is hidden, at once, so that the options stand where they
@@ -707,24 +789,36 @@ export function useClearOptions(
   /** The tutor's window is open: it says what the card would, and the sheet is by its room. */
   told: boolean,
 ): void {
+  const answered = useRef(false);
   useLayoutEffect(() => {
     const sheet: Sheet | null = element.current;
+    const failed = answered.current && !answering;
+    answered.current = answering;
     const over = row.current?.parentElement?.querySelector(":scope > .nt-card-verdict");
     const band = sheet?.shadowRoot?.querySelector(".tracing-choices");
     if (sheet === null || told) return;
     let frame = 0;
+    let ended = false;
     if (card === undefined && !over) {
       if (answering) return;
       // The way it is on, as from the window's room, is gone to its end first.
       const back = () => {
         if (going.has(sheet)) frame = requestAnimationFrame(back);
-        else comeBack(sheet, row.current);
+        else {
+          comeBack(sheet, row.current);
+          if (!failed) return;
+          whenFree(sheet, () => {
+            if (!ended && !going.has(sheet)) clearLine(sheet, row.current);
+          });
+        }
       };
       back();
-      return () => cancelAnimationFrame(frame);
+      return () => {
+        ended = true;
+        cancelAnimationFrame(frame);
+      };
     }
     if (card === undefined || !over || !band) return;
-    let ended = false;
     const clear = () => {
       const viewport = viewportOf(sheet);
       if (ended) return;

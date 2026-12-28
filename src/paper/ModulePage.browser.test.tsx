@@ -32,7 +32,7 @@ import { inLanguage } from "../test/language.tsx";
 import { modulePageOf, paperModuleRoute } from "./module.ts";
 import { PaperProvider } from "./PaperContext.tsx";
 import { PaperScreen } from "./PaperScreen.tsx";
-import { statementPicture, statementText, wrapped } from "./statement.ts";
+import { heldText, statementPicture, statementText, wrapped } from "./statement.ts";
 
 const MODULE = "novatrail/check-board";
 const TEXTS = [
@@ -362,6 +362,41 @@ it("breaks a statement's lines at its ordinary spaces alone", () => {
   expect(wrapped("cut by 20\u00a0% now", fits(9))).toEqual(["cut by", "20\u00a0% now"]);
   // A formula wider than the paper breaks all the same: its end would be cut off.
   expect(wrapped("a 1\u00a0+\u00a020\u00a0=\u00a021", fits(6))).toEqual(["a 1 +", "20 =", "21"]);
+});
+
+it.each([
+  // A number with its unit, its square and its speed, and its thousands.
+  ["ride 8 km in 20 min", "ride 8_km in 20_min"],
+  ["at 60 km/h, 12 cm² of 5 °C", "at 60_km/h, 12_cm² of 5_°C"],
+  ["Поезд прошёл 120 км за 2 ч, это 60 км/ч", "Поезд прошёл 120_км за 2_ч, это 60_км/ч"],
+  ["стоит 45 р. и 16 000 м", "стоит 45_р. и 16_000_м"],
+  // The seconds of Russian, and its word that looks the same.
+  ["через 8 с, потом 5 с.", "через 8_с, потом 5_с."],
+  ["за 9 с и ещё за 3 с", "за 9_с и ещё за 3_с"],
+  ["пошли 5 с мамой, а 3 с половиной остались", "пошли 5 с мамой, а 3 с половиной остались"],
+  ["сравни 1 с 2", "сравни 1 с 2"],
+  // A word that begins as a unit does is no unit.
+  ["5 hens, 3 minus, 4 мальчика, 6 ground", "5 hens, 3 minus, 4 мальчика, 6 ground"],
+  // A ratio, a short sum and its parts, letters and blanks among them.
+  ["mix 7 : 6 or 1 : 4 now", "mix 7_:_6 or 1_:_4 now"],
+  ["take 40 × 20 = 800 now", "take 40_×_20_=_800 now"],
+  ["now A + B = 12", "now A_+_B_=_12"],
+  ["what is 6 × ? here", "what is 6_×_? here"],
+  ["then − 7 and = 800", "then −_7 and =_800"],
+  // A long equality breaks before its "=", or before a sign, never after one.
+  ["1 000 + 2 000 + 3 000 = 6 000", "1_000 +_2_000 +_3_000 =_6_000"],
+  ["12 × 15 + 40 = 220 m", "12_×_15_+_40 =_220_m"],
+  // A dash and a colon of a sentence are no signs of a sum.
+  ["Row 1: 70 — that is all", "Row 1: 70 — that is all"],
+] as const)("holds on one line what is read as one: %s", (text, held) => {
+  expect(heldText(text).replaceAll("\u00a0", "_")).toBe(held);
+  // As long as it was: the statement's places are cut out of it by their offsets.
+  expect(heldText(text)).toHaveLength(text.length);
+});
+
+it("breaks a held sum wider than the paper all the same", () => {
+  const fits = (line: string) => line.length <= 6;
+  expect(wrapped("is 40 × 20 = 800", fits)).toEqual(["is 40", "× 20 =", "800"]);
 });
 
 it("draws the statement's text parts as one wrapped picture, wider than tall", async () => {

@@ -587,6 +587,9 @@ describe("a lesson that goes by stages", () => {
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
     const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    // The why has no words of its own: the question it is about stands, and what was to be done is gone.
+    expect(panel().getByText(/Which one is a Bip\?$/)).toHaveClass("nt-hidden-label");
+    expect(panel().queryByText(/tap away the others, one by one\.$/)).toBeNull();
     const putIn = await primary("Put it in the box");
     expect(putIn).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(choices.getByRole("button", { name: "It’s green, like a Bip" }));
@@ -742,6 +745,26 @@ describe("a lesson that goes by stages", () => {
     await stage("Riddle");
     await waitFor(() => expect(canvas()?.widgetView).toEqual({ step: 0 }));
     expect(await primary("Play it")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("holds a number to its unit, and a ratio, in the lines, the options and a verdict", async () => {
+    const lesson = structuredClone(TRAPS);
+    const why = lesson.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+      lines: string[];
+      fork: { options: { text: string; feedback: string }[] };
+    };
+    why.lines = ["Who went 8 km?"];
+    for (const option of why.fork.options) {
+      option.text = `${option.text} 7 : 6`;
+      option.feedback = "It took 20 min.";
+    }
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    expect((await panel().findByText("Who went 8 km?")).textContent).toBe("Who went 8\u00a0km?");
+    const option = await panel().findByRole("button", { name: /^It’s green, like a Bip/ });
+    expect(option.textContent).toBe("It’s green, like a Bip 7\u00a0:\u00a06");
+    await userEvent.click(option);
+    expect((await panel().findByText("It took 20 min.")).textContent).toBe("It took 20\u00a0min.");
   });
 
   it("holds a % to its number in a fork's option and in the words of a verdict", async () => {
@@ -2522,8 +2545,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     ["an iPad", 1194, 834],
   ] as const)("on %s, holds the widget where the step before had it", (_, width, height) => {
     it.each([
-      ["marks on its parts, as the statement leaves", CROSSED, SIGNS],
-      ["a stroke, as the statement leaves", DRAWN, SIGNS],
+      ["marks on its parts, as the instruction leaves", CROSSED, SIGNS],
+      ["a stroke, as the instruction leaves", DRAWN, SIGNS],
       ["marks and a stroke, as a statement comes", [...CROSSED, ...DRAWN], ASKED_LAST],
     ] as const)("under %s", async (_, made, lesson) => {
       await page.viewport(width, height);
