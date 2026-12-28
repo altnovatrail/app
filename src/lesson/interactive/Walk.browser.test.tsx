@@ -744,6 +744,25 @@ describe("a lesson that goes by stages", () => {
     expect(await primary("Play it")).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("holds a % to its number in a fork's option and in the words of a verdict", async () => {
+    const lesson = structuredClone(TRAPS);
+    const fork = lesson.segments.at(-1)?.interactive?.walkthrough.steps.at(-1)?.fork as unknown as {
+      options: { text: string; feedback: string }[];
+    };
+    for (const option of fork.options) {
+      option.text = `${option.text} 20 %`;
+      option.feedback = "It is 10 % less.";
+    }
+    await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson });
+    await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
+    const option = await panel().findByRole("button", { name: /^It’s green, like a Bip/ });
+    expect(option.textContent).toBe("It’s green, like a Bip 20\u00a0%");
+    await userEvent.click(option);
+    expect((await panel().findByText("It is 10 % less.")).textContent).toBe(
+      "It is 10\u00a0% less.",
+    );
+  });
+
   it("names a trap on a step with no role by its chip alone, with no row of steps", async () => {
     // Fork's step of marks: the wrong mark's trap.
     await renderWalk({ kept: 5, lesson: TRAPS, files: CARDS });
@@ -2364,6 +2383,35 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     // Another answer is read from its beginning.
     told(["th1"]);
     await waitFor(() => expect(over.scrollTop).toBe(0));
+  });
+
+  it("on a phone shows no frame of a tall answer at its full height before it is held over the row", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await tallPanel("middle", 1.2);
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    const long = document.createElement("style");
+    long.textContent = ".nt-walk-verdict { min-block-size: 500px }";
+    document.head.append(long);
+    onTestFinished(() => long.remove());
+    // Its first rounds are over, and nothing asks for another.
+    await waitFor(() => expect(canvas()).not.toHaveAttribute("paper-hidden"));
+    await frames();
+    for (const option of ["th0", "th1"]) {
+      const shown: number[] = [];
+      let looks = true;
+      // After the frame's own work, as the browser paints it.
+      const look = () => {
+        shown.push(plaque.offsetHeight);
+        if (looks) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      told([option]);
+      expect(await panel().findByText("Not yet")).toBeVisible();
+      await frames();
+      looks = false;
+      expect(Math.max(...shown)).toBeLessThanOrEqual(plaque.offsetHeight + 1);
+    }
   });
 
   it("says how a tap goes round ✓, ✗ and none at Check with nothing done, where the step marks so", async () => {

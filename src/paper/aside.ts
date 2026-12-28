@@ -670,20 +670,21 @@ const loans = new WeakMap<Sheet, Loan>();
 
 /**
  * Brings the statement back into sight, where the sheet has gone from it for a card that is no more,
- * as far as the options stay above the `row`. The tutor's window has a room of its own, and a sheet
- * the learner has moved since is theirs.
+ * as far as the options stay above the `row` and the lines over it, as one that says why a Check
+ * failed. The tutor's window has a room of its own, and a sheet the learner has moved since is theirs.
  */
 function comeBack(sheet: Sheet, row: HTMLElement | null): void {
   const loan = loans.get(sheet);
   const viewport = viewportOf(sheet);
   const options = optionsOf(sheet);
   if (loan?.gone === undefined || viewport === undefined || options === undefined) return;
-  if (row === null || rooms.get(sheet)?.place !== undefined) return;
+  const foot = row?.parentElement;
+  if (!foot || rooms.get(sheet)?.place !== undefined) return;
   const { from, to } = loan.gone;
   loans.set(sheet, { room: loan.room });
   const now = standOf(sheet, viewport);
   if (!same(now, to)) return;
-  const room = row.getBoundingClientRect().top - options.bottom;
+  const room = floorOf(foot, undefined) - options.bottom;
   const top = Math.max(from.top, now.top - Math.max(0, Math.floor(room)));
   go(sheet, viewport, { ...now, top }, true);
 }
@@ -701,6 +702,8 @@ export function useClearOptions(
   row: RefObject<HTMLElement | null>,
   /** What the card says, another for each that comes; none while none stands. */
   card: object | undefined,
+  /** An option tapped is on its way: the card of its answer comes next, and the sheet waits for it. */
+  answering: boolean,
   /** The tutor's window is open: it says what the card would, and the sheet is by its room. */
   told: boolean,
 ): void {
@@ -711,6 +714,7 @@ export function useClearOptions(
     if (sheet === null || told) return;
     let frame = 0;
     if (card === undefined && !over) {
+      if (answering) return;
       // The way it is on, as from the window's room, is gone to its end first.
       const back = () => {
         if (going.has(sheet)) frame = requestAnimationFrame(back);
@@ -745,7 +749,9 @@ export function useClearOptions(
       }
       const from = standOf(sheet, viewport);
       const to = { ...from, top: from.top + Math.ceil(by) };
-      loans.set(sheet, { room: loan.room, gone: { from: loan.gone?.from ?? from, to } });
+      // Moved since the card before, as by a drag begun on an option, it stands where the learner has it.
+      const own = loan.gone !== undefined && same(from, loan.gone.to) ? loan.gone.from : from;
+      loans.set(sheet, { room: loan.room, gone: { from: own, to } });
       go(sheet, viewport, to, true);
     };
     const observer = new ResizeObserver(() => whenFree(sheet, clear));
@@ -756,8 +762,13 @@ export function useClearOptions(
     };
     observer.observe(band);
     observer.observe(over);
-    const touched = () => {
+    const touched = (event: Event) => {
       end();
+      // A press on an option answers the task, and is no hand on the sheet: another card comes of it.
+      const answers =
+        event.type === "pointerdown" &&
+        event.composedPath().some((part) => part instanceof Element && part.matches(OPTION));
+      if (answers) return;
       // A sheet the learner has a hand on stays where they have it.
       const loan = loans.get(sheet);
       if (loan !== undefined) loans.set(sheet, { room: loan.room });
@@ -771,7 +782,7 @@ export function useClearOptions(
         sheet.removeEventListener(kind, touched, { capture: true });
       }
     };
-  }, [element, row, card, told]);
+  }, [element, row, card, answering, told]);
 }
 
 /** What stands over the sheet at the foot of the screen, from the first line down, client px. */

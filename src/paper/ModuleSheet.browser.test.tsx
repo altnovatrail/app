@@ -1016,6 +1016,17 @@ it("gives the sheet the manifest in the task's text language, which a widget's w
   expect(sheet().manifest?.id).toBe(MODULE);
 });
 
+it("holds an option's % to its number on the sheet, and sends the option as it came", async () => {
+  const { submitted } = await renderSheet({
+    task: COUNT,
+    options: ["12 %", "9 %", "10 %"],
+    answer: () => ({ items: [], wrongAnswers: 0 }),
+  });
+  expect(sheet().paper?.options).toEqual(["12\u00a0%", "9\u00a0%", "10\u00a0%"]);
+  tap(0);
+  await expect.poll(() => submitted[0]?.tappedChoices[0]?.value).toBe("12 %");
+});
+
 it("sends an option tapped at once as the answer, with no work, and draws what it came to", async () => {
   const { submitted } = await renderSheet({
     task: COUNT,
@@ -2862,6 +2873,111 @@ it("leaves the sheet where the learner has it as the card that moved it is put a
   await screen.findByText("Not yet");
   await sheetRests();
   expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+});
+
+it("brings the statement back after a second wrong option pressed under the first one's card", async () => {
+  await page.viewport(390, 844);
+  let answers: () => void = () => {};
+  let held = Promise.resolve();
+  await renderSheet({
+    task: { ...CHOICE, statement: full(130) },
+    options: COUNTS,
+    get held() {
+      return held;
+    },
+  });
+  await paperLaid();
+  const { at } = laidOut();
+  const root = sheet().shadowRoot as ShadowRoot;
+  root.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  const options = root.querySelectorAll<HTMLElement>(".tracing-choices .options button");
+  const shown: number[] = [];
+  let looks = true;
+  const look = () => {
+    shown.push(at()[2] ?? 0);
+    if (looks) requestAnimationFrame(look);
+  };
+  for (const option of [0, 1]) {
+    await userEvent.click(options[option] as HTMLElement);
+    if (option === 1) {
+      await waitFor(() => expect(document.querySelector(CARD)).toBeNull());
+      await sheetRests();
+      answers();
+    }
+    await waitFor(() => expect(sheet().optionVerdicts?.[option]).toBe("not_yet"));
+    await screen.findByText("Not yet");
+    await sheetRests();
+    expect(at()[2]).toBeGreaterThan(stood);
+    expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+    if (option === 1) break;
+    held = new Promise((resolve) => {
+      answers = resolve;
+    });
+    look();
+  }
+  looks = false;
+  // While the second is on its way, with no card, the sheet waits for the next where it stands.
+  expect(Math.max(...shown) - Math.min(...shown)).toBeLessThanOrEqual(1);
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await sheetRests();
+  expect(Math.abs((at()[2] ?? 0) - stood)).toBeLessThanOrEqual(1);
+});
+
+it("goes back to where a drag begun on an option has the sheet, not to where it stood before", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...COUNT, statement: full(130) }, options: COUNTS });
+  await paperLaid();
+  const { at } = laidOut();
+  const root = sheet().shadowRoot as ShadowRoot;
+  root.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  tap(0);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  const [, , moved = 0] = at();
+  const option = root.querySelector(".tracing-choices .options button");
+  const finger = { bubbles: true, composed: true, isPrimary: true, pointerId: 7 };
+  option?.dispatchEvent(new PointerEvent("pointerdown", finger));
+  (root.querySelector(".viewport") as HTMLElement).scrollTop = moved - 30;
+  option?.dispatchEvent(new PointerEvent("pointercancel", finger));
+  await sheetRests();
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await screen.findByText("Write your solution first");
+  await sheetRests();
+  expect(at()[2]).toBeGreaterThan(moved - 30);
+  await userEvent.click(screen.getByRole("button", { name: "OK" }));
+  // The verdict's card is under that one.
+  await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await sheetRests();
+  expect(moved - 30 - stood).toBeGreaterThan(5);
+  expect(Math.abs((at()[2] ?? 0) - (moved - 30))).toBeLessThanOrEqual(1);
+});
+
+it("brings the statement back no further than leaves the options above the line of a Check that failed", async () => {
+  await page.viewport(390, 844);
+  let fail: (cause: ConnectError) => void = () => {};
+  const held = new Promise<void>((_, reject) => {
+    fail = reject;
+  });
+  await renderSheet({ task: { ...COUNT, statement: full(130) }, options: COUNTS, held });
+  await paperLaid();
+  const { at } = laidOut();
+  writeOn(sheet());
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(document.querySelector(CARD)).not.toBeNull());
+  await sheetRests();
+  expect(at()[2]).toBeGreaterThan(stood);
+  fail(new ConnectError("a refusal", Code.InvalidArgument));
+  await screen.findByText(REFUSED);
+  await sheetRests();
+  expect(document.querySelector(CARD)).toBeNull();
+  expect(clear(".nt-task-foot > .nt-error")[1]).toBeGreaterThanOrEqual(-1);
 });
 
 /** Whether this part of the sheet's options stands clear between the top bar and the card over the row. */

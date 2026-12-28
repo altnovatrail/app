@@ -353,6 +353,17 @@ it("opens at the task its route names, and at the first where the page has no su
   expect(await screen.findByRole("heading", { name: "Task 1" })).toBeVisible();
 });
 
+it("breaks a statement's lines at its ordinary spaces alone", () => {
+  const fits = (width: number) => (line: string) => line.length <= width;
+  expect(wrapped("find x\u00a0+\u00a0y now", fits(9))).toEqual(["find", "x\u00a0+\u00a0y now"]);
+  expect(wrapped("it is 5\u202fkg\n\tin  all", fits(7))).toEqual(["it is", "5\u202fkg in", "all"]);
+  // A number keeps its "%", whichever space is between them.
+  expect(wrapped("cut by 20 % now", fits(9))).toEqual(["cut by", "20\u00a0% now"]);
+  expect(wrapped("cut by 20\u00a0% now", fits(9))).toEqual(["cut by", "20\u00a0% now"]);
+  // A formula wider than the paper breaks all the same: its end would be cut off.
+  expect(wrapped("a 1\u00a0+\u00a020\u00a0=\u00a021", fits(6))).toEqual(["a 1 +", "20 =", "21"]);
+});
+
 it("draws the statement's text parts as one wrapped picture, wider than tall", async () => {
   expect(
     statementText(

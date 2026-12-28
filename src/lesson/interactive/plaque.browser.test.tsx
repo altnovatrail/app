@@ -767,6 +767,12 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     expect(lines).not.toHaveAttribute("data-more");
   });
 
+  it("keeps a pull at the end of its words from the page, which Android would reload", () => {
+    for (const part of Object.values(partsOf(plaqueOf(400)))) {
+      expect(getComputedStyle(part).overscrollBehaviorY).toBe("contain");
+    }
+  });
+
   it("hides the sheet's tools while a card drawn back runs under them, on a phone alone", async () => {
     await page.viewport(390, 844);
     const { host } = sheetOf(100);

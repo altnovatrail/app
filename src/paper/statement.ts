@@ -83,11 +83,32 @@ export function stepLetters(width: number): number {
   return Math.round(((statementLetters(width) * LEAST_LETTERS) / STEP_LETTERS) * 100) / 100;
 }
 
+/** The spaces a line may break at: every one but those that hold a formula, or a number and its unit, together. */
+export const BREAKS = /[^\S\u00a0\u2007\u202f\ufeff]+/;
+const HOLDS = /[\u00a0\u2007\u202f\ufeff]+/;
+
+/**
+ * The text with each "%" held to the number before it, a plain space between them made a no-break
+ * one: as long as it was, and for the eye alone — an answer is sent as it came.
+ */
+export const heldText = (text: string): string =>
+  text.replace(/(?<=\S)\s+(?=%)/g, (spaces) => "\u00a0".repeat(spaces.length));
+
+/**
+ * A word as a line takes it: whole, or where it is too wide for any, cut at the spaces that hold it, a
+ * part empty where one stands at its end.
+ */
+export const partsOf = (word: string, fits: (line: string) => boolean): readonly string[] =>
+  fits(word) ? [word] : word.split(HOLDS);
+
 /** The lines of text as wide as `fits` lets them be, word by word; a word too wide stands alone. */
 export function wrapped(text: string, fits: (line: string) => boolean): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const word of text.split(/\s+/).filter((w) => w !== "")) {
+  const words = heldText(text)
+    .split(BREAKS)
+    .flatMap((each) => partsOf(each, fits));
+  for (const word of words.filter((each) => each !== "")) {
     const longer = line === "" ? word : `${line} ${word}`;
     if (line !== "" && !fits(longer)) {
       lines.push(line);

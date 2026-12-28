@@ -14704,6 +14704,10 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   padding: 0.25rem;
   overflow-y: auto;
 }
+/* A pull at either end of its words goes on to no page under it: Android would reload the lesson. */
+:is(.nt-plaque-over, .nt-plaque-lines) {
+  overscroll-behavior: contain;
+}
 /* More below or above: the edge of what is in sight fades out, so that a line that ends whole at the
    fold is no end of the words. */
 :is(.nt-plaque-over, .nt-plaque-lines):is([data-more], [data-gone]) {

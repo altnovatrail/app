@@ -8,7 +8,7 @@
 import type { StatementWord } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { pngOf } from "../../canvas/png.ts";
-import { statementWidth, wrapped } from "../../paper/statement.ts";
+import { BREAKS, heldText, partsOf, statementWidth, wrapped } from "../../paper/statement.ts";
 
 /** The picture's padding, the chip's height and room, and the gaps between its parts, px. */
 const PAD = 40;
@@ -44,22 +44,27 @@ export interface Token {
 export function tokensOf(pieces: readonly open.StepStatementPart[]): readonly Token[] {
   const tokens: Token[] = [];
   let spaced = false;
+  // Held as one text: a number may be a place, and its "%" the piece after it.
+  const held = heldText(pieces.map((piece) => piece.text).join(""));
+  let from = 0;
   for (const piece of pieces) {
+    const own = held.slice(from, from + piece.text.length);
+    from += piece.text.length;
+    // Between two parts, and beside an empty one at either end, stands a space.
+    const parts = own.split(BREAKS);
     if (piece.word !== undefined) {
-      const text = piece.text.trim();
+      const text = parts.filter((part) => part !== "").join(" ");
       if (text !== "") {
-        tokens.push({ text, word: piece.word, space: spaced || /^\s/.test(piece.text) });
+        tokens.push({ text, word: piece.word, space: spaced || parts[0] === "" });
       }
-      spaced = /\s$/.test(piece.text);
+      spaced = parts.at(-1) === "" && piece.text !== "";
       continue;
     }
-    for (const part of piece.text.split(/(\s+)/)) {
+    for (const [i, part] of parts.entries()) {
+      if (i > 0) spaced = true;
       if (part === "") continue;
-      if (/^\s+$/.test(part)) spaced = true;
-      else {
-        tokens.push({ text: part, space: spaced });
-        spaced = false;
-      }
+      tokens.push({ text: part, space: spaced });
+      spaced = false;
     }
   }
   return tokens;
@@ -72,16 +77,38 @@ export interface Placed extends Token {
   readonly width: number;
 }
 
-/** The tokens in lines no wider than `room`, greedily; a token too wide stands alone. */
+/**
+ * The tokens in lines no wider than `room`, greedily, broken where a space is, so that a place keeps
+ * the sign after it; a token too wide stands alone.
+ */
 export function flowed(tokens: readonly Token[], width: (text: string) => number, room: number) {
   const placed: Placed[] = [];
   const space = width(" ");
+  const flow: Token[] = [];
+  let spaced = false;
+  for (const token of tokens) {
+    const { text, word } = token;
+    const parts = word === undefined ? partsOf(text, (part) => width(part) <= room) : [text];
+    spaced ||= token.space;
+    for (const [i, part] of parts.entries()) {
+      if (i > 0) spaced = true;
+      if (part === "") continue;
+      flow.push({ ...token, text: part, space: spaced });
+      spaced = false;
+    }
+  }
+  // How wide each is with all that no space parts from it, its own width where they fit no line.
+  const needs = flow.map((token) => width(token.text));
+  for (let i = flow.length - 2; i >= 0; i -= 1) {
+    const whole = (needs[i] ?? 0) + (needs[i + 1] ?? 0);
+    if (flow[i + 1]?.space === false && whole <= room) needs[i] = whole;
+  }
   let line = 0;
   let x = 0;
-  for (const token of tokens) {
+  for (const [i, token] of flow.entries()) {
     const across = width(token.text);
     let gap = token.space && x > 0 ? space : 0;
-    if (x > 0 && x + gap + across > room) {
+    if (x > 0 && x + gap + (needs[i] ?? across) > room) {
       line += 1;
       x = 0;
       gap = 0;

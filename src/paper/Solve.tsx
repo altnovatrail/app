@@ -178,7 +178,7 @@ import {
   withChange,
   withTurn,
 } from "./solve.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
+import { heldText, PAPER_LETTERS, statementLetters, statementWidth } from "./statement.ts";
 import { numbered } from "./strokes.ts";
 import { widgetProps } from "./widgetProps.ts";
 
@@ -222,7 +222,9 @@ function paperOf(
         ? {
             statement: crop,
             source,
-            ...(options === undefined ? {} : { options, ...(open ? { optionsOpen: true } : {}) }),
+            ...(options === undefined
+              ? {}
+              : { options: options.map(heldText), ...(open ? { optionsOpen: true } : {}) }),
             ...(goal === undefined || goal.trim() === "" ? {} : { goal }),
           }
         : { statement: crop },
@@ -616,6 +618,7 @@ export function Solve({
     element,
     row,
     missing !== undefined ? MISSING[missing] : checking ? READING : task?.verdict,
+    tapping,
     open,
   );
   useAnswersInSight(element, row, missing === "choose" || missing === "pick" ? asks : undefined);
