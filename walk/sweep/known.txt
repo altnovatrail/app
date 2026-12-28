@@ -3,11 +3,3 @@
 # what is hidden, px, of the statement down to its first line or of the picture; or, at Next, how many
 # times the card moves, where it is more than three. `just sweep --write-known <modules>` writes the
 # lines anew for the lessons it plays, and these words stay.
-olympiad-tasks-2/attributes ru 390x844 key-4 hint statement 6
-olympiad-tasks-2/attributes ru 390x844 key-4 wrong statement 6
-olympiad-tasks-3/mirror-and-turn en 390x844 key-3 hint statement 5
-olympiad-tasks-3/mirror-and-turn en 390x844 key-5 hint statement 5
-olympiad-tasks-3/mirror-and-turn ru 390x844 key-3 hint statement 19
-olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 hint statement 40
-olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 right statement 5
-olympiad-tasks-3/mirror-and-turn ru 390x844 key-5 wrong statement 5
