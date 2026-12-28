@@ -91,8 +91,8 @@ const HOLDS = /[\u00a0\u2007\u202f\ufeff]+/;
 const SECONDS = String.raw`с(?=\.|\s*(?:$|[,;:!?)\]»”"…=<>+−–—×·÷/])|\s+(?:и|или|а|но|в|на|за|до|от|по|после)\s)`;
 /** The short units of a number, the squares and cubes of a length and its speeds. */
 const UNIT = String.raw`(?:(?:km|cm|mm|m|км|см|мм|м)(?:[²³]|\/(?:h|min|s|ч|мин|с))?|kg|g|ml|l|min|h|s|кг|г|мл|л|мин|ч|р\.|°[CС]|${SECONDS})(?![\p{L}\p{N}])`;
-/** A number, its thousands apart or not, and one with its unit. */
-const NUMBER = String.raw`(?:\d{1,3}(?:\s\d{3})+|\d+)(?:[.,/]\d+)*(?!\d)`;
+/** A number, its thousands apart or not, a digit of them hidden by a star or not, and one with its unit. */
+const NUMBER = String.raw`(?:\d[\d*\p{So}]{0,2}(?:\s[\d*\p{So}]{3})+|\d+)(?:[.,/]\d+)*(?!\d)`;
 const MEASURE = String.raw`${NUMBER}(?:\s+${UNIT}|\s*%)?`;
 /** What stands on a side of a sign: a number, letters or signs for digits, "A" and "★3", or a blank, in brackets or not. */
 const VALUE = String.raw`(?<![\p{L}\p{N}.,/])\(*(?:${MEASURE}|\p{Lu}{1,3}|\p{L}|\d*[?…*\p{So}][\d?…*\p{So}]*)(?![\p{L}\p{N}])\)*`;
