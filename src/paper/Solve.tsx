@@ -378,6 +378,9 @@ export interface ModuleSide {
   readonly carry?: Carry | undefined;
 }
 
+/** The card of a reading, one through all its steps, as the sheet keeps clear of it. */
+const READING = {};
+
 /** What Check found missing, and the words of the card that says so. */
 const MISSING = {
   write: { title: "paper.write-first", line: "paper.write-first-line" },
@@ -607,11 +610,13 @@ export function Solve({
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
   useOptionsInSight(element, row, taskId);
-  // The verdict's card stands over the row while the window does not, and hides no option.
+  // The cards of a reading, of what a Check misses and of the verdict stand over the row while the
+  // window does not, and hide no option.
   useClearOptions(
     element,
     row,
-    open || checking || missing !== undefined ? undefined : task?.verdict,
+    missing !== undefined ? MISSING[missing] : checking ? READING : task?.verdict,
+    open,
   );
   useAnswersInSight(element, row, missing === "choose" || missing === "pick" ? asks : undefined);
 

@@ -14694,13 +14694,37 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
    the scroll cuts at its box, whose foot falls between two pixels by the lines' height. */
 .nt-plaque-over {
   display: flex;
+  box-sizing: border-box;
   flex: 0 1 auto;
   flex-direction: column;
   gap: 0.5rem;
   min-block-size: 0;
+  max-block-size: var(--nt-plaque-over, none);
   margin: -0.25rem;
   padding: 0.25rem;
   overflow-y: auto;
+}
+/* More below or above: the edge of what is in sight fades out, so that a line that ends whole at the
+   fold is no end of the words. */
+:is(.nt-plaque-over, .nt-plaque-lines):is([data-more], [data-gone]) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--nt-fold-above, 0px),
+    #000 calc(100% - var(--nt-fold-below, 0px)),
+    transparent
+  );
+}
+:is(.nt-plaque-over, .nt-plaque-lines)[data-more] {
+  --nt-fold-below: 1rem;
+}
+:is(.nt-plaque-over, .nt-plaque-lines)[data-gone] {
+  --nt-fold-above: 1rem;
+}
+/* A mask cuts what is outside the box, the ring of focus with it. */
+:is(.nt-plaque-over, .nt-plaque-lines):focus-visible {
+  outline-offset: -0.125rem;
+  mask-image: none;
 }
 /* An empty status stays in what a screen reader reads, so that it tells of the words that come into
    it, and takes no room. */
@@ -14732,6 +14756,8 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
   flex-direction: column;
   gap: 0.25rem;
   min-inline-size: 12.25rem;
+  max-block-size: var(--nt-plaque-lines, none);
+  overflow-y: auto;
 }
 .nt-plaque-lines > p {
   margin: 0;

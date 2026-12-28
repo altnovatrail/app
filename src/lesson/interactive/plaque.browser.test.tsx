@@ -11,6 +11,7 @@ import "../../theme/theme.css";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
+import { leastHeight } from "../../paper/aside.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { walkFixture } from "../../test/walk.tsx";
 import {
@@ -19,8 +20,10 @@ import {
   clearTools,
   fitsWhole,
   heightChanged,
+  holdPlaque,
   placePlaque,
   type Resized,
+  readNew,
   showStatement,
 } from "./plaque.ts";
 
@@ -597,6 +600,171 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
       return [zoom, Math.round(foot)];
     });
     expect(stood[0]).toEqual(stood[1]);
+  });
+
+  /** The letters of a phone's paper, by which the sheet's own of 287 px have 16. */
+  const LETTERS = (16 * 400) / 287;
+  const partsOf = (plaque: HTMLElement) => ({
+    over: plaque.querySelector(".nt-plaque-over") as HTMLElement,
+    lines: plaque.querySelector(".nt-plaque-lines") as HTMLElement,
+  });
+
+  it("draws a step's card back no further than its instruction is read, 9 px, and one laid small not at all", async () => {
+    await page.viewport(390, 844);
+    for (const [letters, tapped, least] of [
+      [LETTERS, false, 13.2 / 16],
+      [LETTERS, true, 0.85],
+      [LETTERS * 0.9, false, 13.2 / 14.4],
+      [LETTERS * 0.9, true, 13.2 / 14.4],
+      [LETTERS * 0.8, true, 1],
+      [LETTERS * 2, false, 0.6],
+    ] as const) {
+      const { host } = zooming(sheetOf(600));
+      const { top = 0, foot = 0 } = cardOf(host);
+      const tall = leastHeight(host, undefined, { tapped, letters }) ?? 0;
+      expect(tall / (foot - top)).toBeCloseTo(least, 2);
+      host.closest("main")?.remove();
+    }
+  });
+
+  it("draws one too tall for that back further, to be whole: the statement still read, a paper of no words freely", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(100);
+    for (const [letters, tapped, wordless, least] of [
+      [LETTERS * 0.8, false, false, 9 / 12.8],
+      [LETTERS * 0.8, false, true, 0.6],
+      [LETTERS * 0.8, true, false, 0.8],
+      [LETTERS * 0.75, true, false, 10 / 12],
+    ] as const) {
+      const { host } = zooming(sheetOf(1200));
+      placePlaque(plaque, host);
+      clearCard(plaque, host, { tapped, wordless, letters, answered: true });
+      expect(host.zoom).toBeCloseTo(least, 2);
+      host.closest("main")?.remove();
+    }
+  });
+
+  it("holds the plaque so low that the card stands whole at that, its words over the row scrolled within it", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(400);
+    const { host } = zooming(sheetOf(240));
+    const step = { tapped: false, letters: LETTERS };
+    // As tall as its words, whatever holds them.
+    (partsOf(plaque).over.firstElementChild as HTMLElement).style.flex = "none";
+    placePlaque(plaque, host);
+    const natural = plaque.offsetHeight;
+    expect(holdPlaque(plaque, host, undefined, step)).toBe(true);
+    expect(plaque.offsetHeight).toBeLessThan(natural);
+    const { over, lines } = partsOf(plaque);
+    expect(over.clientHeight).toBeGreaterThanOrEqual(148);
+    expect(over).toHaveAttribute("data-more");
+    // Words with no button in them are reached by the keys.
+    expect(over.tabIndex).toBe(0);
+    expect(lines).not.toHaveAttribute("data-more");
+    placePlaque(plaque, host);
+    const was = clearCard(plaque, host, { ...step, answered: true });
+    expect(cardOf(host).top).toBeGreaterThanOrEqual(71);
+    expect(cardOf(host).foot).toBeLessThanOrEqual(plaque.offsetTop - 11);
+    expect(host.zoom).toBeGreaterThanOrEqual(0.825);
+    // Drawn back, the card asks for the same height of the plaque; under a sheet of the learner's own
+    // zoom it stays, and shorter words need none.
+    expect(holdPlaque(plaque, host, was, step)).toBe(false);
+    const drawn = host.zoom;
+    host.zoom = 1.4;
+    expect(holdPlaque(plaque, host, was, step)).toBe(false);
+    host.zoom = drawn;
+    (over.firstElementChild as HTMLElement).style.height = "60px";
+    holdPlaque(plaque, host, was, step);
+    expect(over).not.toHaveAttribute("data-more");
+    expect(over).not.toHaveAttribute("tabindex");
+    // On a window with the room, and with no sheet, nothing holds it.
+    (over.firstElementChild as HTMLElement).style.height = "400px";
+    holdPlaque(plaque, host, was, step);
+    expect(plaque.offsetHeight).toBeLessThan(natural);
+    holdPlaque(plaque, null, undefined, step);
+    expect(plaque.offsetHeight).toBe(natural);
+    await page.viewport(820, 1180);
+    holdPlaque(plaque, host, was, step);
+    expect(partsOf(plaque).over.scrollHeight).toBe(partsOf(plaque).over.clientHeight);
+  });
+
+  it("holds what stands over the row a line lower where the card is hidden else", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(400);
+    (partsOf(plaque).over.firstElementChild as HTMLElement).style.flex = "none";
+    const step = { tapped: true, letters: LETTERS };
+    const held = [300, 700].map((height) => {
+      const { host } = zooming(sheetOf(height));
+      placePlaque(plaque, host);
+      holdPlaque(plaque, host, undefined, step);
+      host.closest("main")?.remove();
+      return partsOf(plaque).over.offsetHeight;
+    });
+    expect(held[1]).toBe(120);
+    expect(held[0]).toBeGreaterThanOrEqual(148);
+  });
+
+  it("holds choices so that the fold cuts one of them, never at a gap between two", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(400);
+    const { over } = partsOf(plaque);
+    const step = { tapped: false, letters: LETTERS };
+    for (const each of [34, 40, 46, 52, 58, 64, 70, 100]) {
+      const choice = `<button type="button" style="flex: none; height: ${each}px">A</button>`;
+      over.innerHTML = choice.repeat(6);
+      const { host } = zooming(sheetOf(300));
+      placePlaque(plaque, host);
+      holdPlaque(plaque, host, undefined, step);
+      host.closest("main")?.remove();
+      expect(over).toHaveAttribute("data-more");
+      const fold = over.getBoundingClientRect().bottom;
+      const cut = [...over.children].some((one) => {
+        const { top, bottom } = one.getBoundingClientRect();
+        return top < fold - 15 && bottom > fold + 9;
+      });
+      expect(cut, `choices of ${each} px`).toBe(true);
+    }
+  });
+
+  it("holds the lines of the row too where little stands over it, and shows what is said last, or a hint's question", async () => {
+    await page.viewport(390, 844);
+    const plaque = plaqueOf(60);
+    const { host } = zooming(sheetOf(440));
+    const step = { tapped: false, letters: LETTERS };
+    const { over, lines } = partsOf(plaque);
+    lines.innerHTML = [1, 2, 3]
+      .map((n) => `<p class="nt-bubble" style="flex: none; height: 60px">${n}</p>`)
+      .join("");
+    placePlaque(plaque, host);
+    readNew(plaque, {});
+    expect(holdPlaque(plaque, host, undefined, step)).toBe(true);
+    expect(over.scrollHeight).toBe(over.clientHeight);
+    expect(lines.clientHeight).toBeGreaterThanOrEqual(84);
+    expect(lines.clientHeight).toBeLessThan(200);
+    // The last line whole, with nothing under it, its beginning clear of the edge that fades.
+    const last = lines.lastElementChild as HTMLElement;
+    const into = () => last.getBoundingClientRect().top - lines.getBoundingClientRect().top;
+    expect(into()).toBeGreaterThanOrEqual(15);
+    expect(lines).toHaveAttribute("data-gone");
+    expect(lines).not.toHaveAttribute("data-more");
+    readNew(plaque, { first: true });
+    expect(lines.scrollTop).toBe(0);
+    expect(lines).toHaveAttribute("data-more");
+    readNew(plaque, { over: true });
+    expect(lines.scrollTop).toBeGreaterThan(0);
+    // One taller than the room is read from its beginning.
+    last.style.height = "200px";
+    readNew(plaque, {});
+    expect(Math.round(into())).toBe(16);
+    expect(lines).toHaveAttribute("data-more");
+    // The fade cuts no ring of focus.
+    lines.focus({ focusVisible: true } as FocusOptions);
+    expect(getComputedStyle(lines).maskImage).toBe("none");
+    // With no line to read, or no plaque, it reads nothing.
+    lines.innerHTML = "";
+    readNew(plaque, {});
+    readNew(null, {});
+    expect(lines).not.toHaveAttribute("data-more");
   });
 
   it("hides the sheet's tools while a card drawn back runs under them, on a phone alone", async () => {

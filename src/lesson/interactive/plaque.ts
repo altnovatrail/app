@@ -10,6 +10,7 @@ import {
   type Aside,
   barOf,
   type Drawing,
+  leastHeight,
   type Sheet,
   standWhole,
   standWidget,
@@ -85,6 +86,142 @@ export function placePlaque(plaque: HTMLElement, sheet: Element | null): void {
   plaque.dataset.at = "side";
   plaque.style.setProperty("--nt-plaque-start", `${start}px`);
   plaque.style.setProperty("--nt-plaque-size", `${Math.min(room, MOST * rem)}px`);
+}
+
+/**
+ * The least a phone's plaque shows, where there is more, CSS px: of what stands over its row, a title
+ * with four lines or two options under theirs, a line less where the card's first lines are hidden
+ * else; and of the lines in it, four.
+ */
+const LEAST_OVER = 148;
+const LOWEST_OVER = 120;
+const LEAST_LINES = 84;
+
+/** The parts of the plaque that scroll: what stands over its row, and the lines in it. */
+const scrolled = (plaque: HTMLElement) => ({
+  over: plaque.querySelector<HTMLElement>(".nt-plaque-over"),
+  lines: plaque.querySelector<HTMLElement>(".nt-plaque-lines"),
+});
+
+/** How much of a part its box does not show, px. */
+const foldOf = (part: HTMLElement | null) =>
+  part === null ? 0 : part.scrollHeight - part.clientHeight;
+
+/** Whether more of either part is below its fold, told by `data-more`, and above it, by `data-gone`. */
+export function tellMore(plaque: HTMLElement): void {
+  for (const part of Object.values(scrolled(plaque))) {
+    if (part === null) continue;
+    const fold = foldOf(part);
+    part.toggleAttribute("data-more", fold - part.scrollTop > 1);
+    part.toggleAttribute("data-gone", fold > 1 && part.scrollTop > 1);
+    // Words alone, with nothing in them to take the focus, are scrolled by the keys all the same.
+    if (fold > 1 && part.querySelector("button") === null) part.tabIndex = 0;
+    else part.removeAttribute("tabindex");
+  }
+}
+
+/** How much of a part's edge fades where more is past it, CSS px, as the style draws it. */
+const FADE = 16;
+/** The least of a choice under the fold where the fold cuts it, CSS px. */
+const CUT = 10;
+
+/** The line of each plaque said last, which it shows where its lines are held. */
+const saidLast = new WeakMap<HTMLElement, Element>();
+
+/** Where a part's child begins and ends in all the part scrolls, CSS px: the plaque comes in scaled. */
+function within(part: HTMLElement, child: Element): readonly [number, number] {
+  const [box, room] = [child.getBoundingClientRect(), part.getBoundingClientRect()];
+  const by = room.height === 0 ? 1 : part.offsetHeight / room.height;
+  const top = (box.top - room.top) * by + part.scrollTop;
+  return [top, top + box.height * by];
+}
+
+/**
+ * How tall choices held to `height` stand, so that the fold cuts one of them: at a gap between two, a
+ * child would take those in sight for all there are.
+ */
+function cutting(over: HTMLElement, height: number): number {
+  let cut = height;
+  let end = 0;
+  for (const choice of over.querySelectorAll("button")) {
+    const [top, bottom] = within(over, choice);
+    if (top + FADE > height) return cut;
+    end = bottom;
+    cut = Math.min(height, Math.floor(bottom - CUT));
+  }
+  // With all of them in sight, the margin under them alone is past the fold.
+  return end > height ? cut : height;
+}
+
+/** Brings a line of the plaque's row into what is in sight of them, its beginning first. */
+function toLine(lines: HTMLElement, line: Element): void {
+  const [top, bottom] = within(lines, line);
+  // Its first words clear of the edge that fades over the line before.
+  lines.scrollTop = Math.max(0, Math.min(top - FADE, Math.ceil(bottom - lines.clientHeight)));
+}
+
+/**
+ * The plaque says something new: what stands over its row, `over`, is read from its beginning, and its
+ * lines from the last, or the `first` of them, as a hint's question.
+ */
+export function readNew(
+  plaque: HTMLElement | null,
+  { over: anew = false, first = false }: { readonly over?: boolean; readonly first?: boolean },
+): void {
+  if (plaque === null) return;
+  const { over, lines } = scrolled(plaque);
+  if (anew && over !== null) over.scrollTop = 0;
+  const all = lines?.querySelectorAll(".nt-bubble");
+  const line = all?.[first ? 0 : all.length - 1];
+  if (lines === null || line === undefined) saidLast.delete(plaque);
+  else {
+    saidLast.set(plaque, line);
+    toLine(lines, line);
+  }
+  tellMore(plaque);
+}
+
+/**
+ * Holds a phone's plaque as low as leaves the step's card whole over it where the card is drawn back no
+ * further than its letters are read: what stands over the plaque's row, a verdict or the options of a
+ * fork, scrolls within it then, and once little of that is in sight, the lines in the row. Says
+ * whether the plaque has another height now.
+ */
+export function holdPlaque(
+  plaque: HTMLElement,
+  sheet: Sheet | null,
+  was: Aside | undefined,
+  step: Drawing,
+): boolean {
+  const before = plaque.offsetHeight;
+  const { over, lines } = scrolled(plaque);
+  const card = sheet === null || !isNarrow() ? undefined : leastHeight(sheet, was, step);
+  if (sheet === null || card === undefined || over === null || lines === null) {
+    // A sheet the learner has zoomed since is theirs, and the plaque stays as it was.
+    const theirs = was !== undefined && sheet?.zoom !== was.to.zoom;
+    if (theirs && isNarrow()) return false;
+    plaque.style.removeProperty("--nt-plaque-over");
+    plaque.style.removeProperty("--nt-plaque-lines");
+  } else {
+    const [overAll, linesAll] = [over.scrollHeight, lines.scrollHeight];
+    const all = before + foldOf(over) + foldOf(lines);
+    const free = plaque.offsetTop + before - 2 * GAP - barOf(sheet);
+    const room = Math.floor(free - card);
+    const low = all - Math.max(0, overAll - LEAST_OVER) - Math.max(0, linesAll - LEAST_LINES);
+    const far = leastHeight(sheet, was, { ...step, far: true }) ?? card;
+    const least = Math.min(overAll, low > free - far ? LOWEST_OVER : LEAST_OVER);
+    const tall = Math.max(least, overAll - Math.max(0, all - room));
+    const held = tall < overAll ? cutting(over, tall) : tall;
+    const left = Math.max(0, all - room - (overAll - held));
+    const kept = Math.max(Math.min(linesAll, LEAST_LINES), linesAll - left);
+    plaque.style.setProperty("--nt-plaque-over", held < overAll ? `${held}px` : "none");
+    const height = lines.clientHeight;
+    plaque.style.setProperty("--nt-plaque-lines", kept < linesAll ? `${kept}px` : "none");
+    const line = saidLast.get(plaque);
+    if (line?.isConnected && lines.clientHeight !== height) toLine(lines, line);
+  }
+  tellMore(plaque);
+  return plaque.offsetHeight !== before;
 }
 
 /** Where a plaque in the middle would begin, client px, as the round that placed it told the element. */
@@ -218,7 +355,7 @@ export function clearPanel(
 }
 
 /** How a step's card was drawn back before a round, and what the round answers. */
-export interface CardRound extends Pick<Drawing, "tapped"> {
+export interface CardRound extends Pick<Drawing, "tapped" | "letters" | "wordless"> {
   /** The step opens: the learner has not touched it yet. */
   readonly opening?: boolean;
   /** The room made for it already. */
@@ -232,7 +369,8 @@ export interface CardRound extends Pick<Drawing, "tapped"> {
 /**
  * Stands the step's card whole — its paper and the widget's panel — between the bar at the top and a
  * plaque in the middle that would cover its foot, or as the step opens the foot of the window, drawn
- * back from the learner's zoom as little as fits it, so that neither the panel nor the statement is
+ * back from the learner's zoom as little as fits it, and past what its instruction is read at only where
+ * it fits no other way, so that neither the panel nor the statement is
  * hidden: as the step opens and as an act is `answered`, by the learner's zoom whatever a round before
  * left, and as the plaque grows with no act; one drawn back already, `was`, stays so as the plaque
  * shrinks. A plaque that has its room beside the card as the step opens keeps it: over it in the
@@ -245,7 +383,7 @@ export interface CardRound extends Pick<Drawing, "tapped"> {
 export function clearCard(
   plaque: HTMLElement,
   sheet: HTMLElement | null,
-  { was, answered = false, unread = false, tapped, opening = false }: CardRound,
+  { was, answered = false, unread = false, opening = false, ...words }: CardRound,
 ): Aside | undefined {
   if (sheet === null) return undefined;
   if (!opening && plaque.dataset.at !== "middle") return undefined;
@@ -265,12 +403,14 @@ export function clearCard(
   let { foot } = sight;
   const least = opening && !isNarrow() ? leastBeside(sheet, was) : undefined;
   if (least !== undefined) foot = footOf(sight.viewport);
-  const step = { tapped, anew };
-  const beside = least === undefined ? step : { ...step, least };
-  const card =
-    standWhole(sheet, foot, was, beside) ??
-    (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, step));
+  const step = { ...words, instructed: true, anew };
+  const whole = (how: Drawing) =>
+    standWhole(sheet, foot, was, least === undefined ? how : { ...how, least }) ??
+    (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, how));
+  const far = { ...step, far: true };
+  const card = whole(step) ?? whole(far);
   if (card !== undefined || !covered) return card;
+  const beside = least === undefined ? far : { ...far, least };
   const part = standWidget(sheet, foot, was, beside, opening && unread);
   // The statement gave way: the next answer brings it back if it has the room.
   if (part !== undefined) brought.set(sight.viewport, { at: part.to.top, by: part.to.top });

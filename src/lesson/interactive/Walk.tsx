@@ -47,7 +47,12 @@ import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
 import { type Aside, giveBack } from "../../paper/aside.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
+import {
+  PAPER_LETTERS,
+  statementLetters,
+  statementWidth,
+  stepLetters,
+} from "../../paper/statement.ts";
 import { TutorPanel } from "../../solving/TutorPanel.tsx";
 import type { Device } from "../../storage/device.ts";
 import { LessonEnd, type Opened } from "../Lesson.tsx";
@@ -61,9 +66,12 @@ import {
   clearTools,
   fitsWhole,
   heightChanged,
+  holdPlaque,
   placePlaque,
   type Resized,
+  readNew,
   showStatement,
+  tellMore,
 } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
@@ -893,6 +901,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         readonly onWords: boolean;
         /** Its taps are the widget's, on its panel, and no choice of the plaque's. */
         readonly tapped: boolean;
+        /** Its paper has no words. */
+        readonly wordless: boolean;
       }
     | undefined
   >(undefined);
@@ -1003,13 +1013,17 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         const laid = settling && relaid && !now.onWords && !isNarrow();
         let scrolled = false;
         const element = sheet.current;
-        const { tapped = false, unread = false } = now ?? {};
+        const { tapped = false, wordless = false, unread = false } = now ?? {};
         const was = whole.current?.room;
+        const words = { tapped, wordless, letters: statementLetters(statementWidth()) };
+        if (holdPlaque(plaque.current, element, was, words)) {
+          placePlaque(plaque.current, element);
+        }
         const room =
           (settling ? relaid : resized || answered) && element !== null
             ? clearCard(plaque.current, element, {
                 was,
-                tapped,
+                ...words,
                 opening: settling,
                 answered,
                 unread,
@@ -1116,6 +1130,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     element?.addEventListener("tracingchange", replaced);
     root?.addEventListener("scroll", onScroll, { capture: true, passive: true });
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
+    const tutor = plaque.current;
+    const onRead = () => {
+      if (tutor !== null) tellMore(tutor);
+    };
+    tutor?.addEventListener("scroll", onRead, { capture: true, passive: true });
     return () => {
       clearTimeout(timer);
       clearTimeout(late);
@@ -1128,6 +1147,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       removeEventListener("resize", again);
       element?.removeEventListener("tracingchange", replaced);
       root?.removeEventListener("scroll", onScroll, { capture: true });
+      tutor?.removeEventListener("scroll", onRead, { capture: true });
     };
   }, [onSheet, nth]);
   // Another step on the sheet: its statement is new unless it is the one shown last; a step with
@@ -1152,6 +1172,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       drawn: false,
       onWords,
       tapped: step?.fork === undefined,
+      wordless: own === "" && step?.instruction === undefined,
     };
   }, [onSheet, at, step, onWords, opening]);
   // The widget stands under the step's paper, once it is drawn, where the widget serves the step.
@@ -1263,6 +1284,20 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     if (laying.current !== undefined) laying.current.drawn = true;
     round.current?.();
   }, [onSheet, drawn, at, opening, nth]);
+  // What a step says over the plaque's row is read from its beginning: another step's, and each verdict
+  // or line in the place of one; the options of a fork stay where the one picked was.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step and each verdict begins anew.
+  useLayoutEffect(() => {
+    readNew(plaque.current, { over: true });
+  }, [at, opening, step?.fork === undefined ? state.verdict : undefined]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a hint's question comes before what was said.
+  useLayoutEffect(() => {
+    if (state.hinted) readNew(plaque.current, { first: true });
+  }, [state.hinted]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each option's words are new.
+  useLayoutEffect(() => {
+    if (state.said !== undefined) readNew(plaque.current, {});
+  }, [state.said]);
   // An act answered, once what it says is laid.
   useEffect(() => {
     if (answers > 0) answerRound.current?.();
@@ -1500,11 +1535,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     );
   const role = step?.role;
   // How large the step's words are drawn on its paper, so that the element lays none too small to
-  // read; a paper with none, as the Box's why, is as small as shows its picture whole.
-  const worded = statementOf(step) !== "" || step?.instruction !== undefined;
-  const letters = worded
-    ? { [PAPER_LETTERS]: String(statementLetters(statementWidth())) }
-    : undefined;
+  // read; told on a paper with none too, as the Box's why, for the words of its widget.
+  const letters = { [PAPER_LETTERS]: String(stepLetters(statementWidth())) };
 
   return (
     <Screen title={lesson.title} heading={heading} layout="task" bar={topBar}>
@@ -1517,7 +1549,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               lang={screenLanguage}
               // As the sheet comes: the rounds take it off by hand, and no render puts it back.
               paper-hidden=""
-              {...(letters === undefined ? {} : { style: letters })}
+              style={letters}
               {...(paper === undefined ? {} : { paper: paper.paper })}
               history={history}
               {...pens}

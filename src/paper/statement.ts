@@ -67,6 +67,22 @@ export function statementLetters(width: number): number {
   return Math.round(((SIZE * 400) / width) * 100) / 100;
 }
 
+/** The least size of a paper's letters on the screen, CSS px, which the canvas lays none under. */
+export const LEAST_LETTERS = 12;
+/**
+ * The least size of a lesson's step's statement, CSS px: the instruction under it, in letters of 30 to
+ * its 44, is of 9 then, and the words of its widget are near that.
+ */
+export const STEP_LETTERS = 13.2;
+
+/**
+ * The letters a step's paper `width` px wide is told by, in 400ths of its width: as much smaller than
+ * its own as the canvas's least is than a step's, so that by that least the canvas lays it no smaller.
+ */
+export function stepLetters(width: number): number {
+  return Math.round(((statementLetters(width) * LEAST_LETTERS) / STEP_LETTERS) * 100) / 100;
+}
+
 /** The lines of text as wide as `fits` lets them be, word by word; a word too wide stands alone. */
 export function wrapped(text: string, fits: (line: string) => boolean): string[] {
   const lines: string[] = [];

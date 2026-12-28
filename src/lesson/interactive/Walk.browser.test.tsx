@@ -14,7 +14,12 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DeviceFiles } from "../../packages/files.ts";
-import { PAPER_LETTERS, statementLetters, statementWidth } from "../../paper/statement.ts";
+import {
+  PAPER_LETTERS,
+  statementLetters,
+  statementWidth,
+  stepLetters,
+} from "../../paper/statement.ts";
 import { inLanguage } from "../../test/language.tsx";
 import { SIGNS, SIGNS_TASK } from "../../test/lesson.ts";
 import { changePens } from "../../test/pens.ts";
@@ -1207,6 +1212,29 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByRole("button", { name: "Not sure yet" })).toBeNull();
   });
 
+  it("on a phone shows what each guess is told, where the choices under it were scrolled to", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    const over = document.querySelector(".nt-plaque-over") as HTMLElement;
+    over.style.setProperty("max-block-size", "60px");
+    const unsure = await panel().findByRole("button", { name: "Not sure yet" });
+    const down = () => {
+      over.scrollTop = 1000;
+      expect(over.scrollTop).toBeGreaterThan(0);
+    };
+    told(["C"]);
+    expect(await panel().findByText(/^You chose C\./)).toBeVisible();
+    down();
+    unsure.click();
+    expect(await panel().findByText(/^Not sure yet\? That’s fine/)).toBeVisible();
+    expect(over.scrollTop).toBe(0);
+    down();
+    told(["B"], "learner", { version: 2, move: { choose: "B" } });
+    expect(await panel().findByText(/^You chose B\./)).toBeVisible();
+    expect(over.scrollTop).toBe(0);
+  });
+
   it("leaves its 'Not sure yet' out where the Riddle's scene offers its own", async () => {
     await renderWalk({ lesson: BASKET, files: CARDS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
@@ -2290,18 +2318,52 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(top(".tracing-cover")).toBeGreaterThanOrEqual(top(".rail") - 1));
   });
 
-  it("tells the sheet how large it draws a step's statement, as a task's", async () => {
-    await renderWalk({ files: CARDS });
-    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
-    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe(
-      String(statementLetters(statementWidth())),
-    );
+  it("tells the sheet the letters of every step, by which its least leaves the instruction at 9 px", async () => {
+    for (const setup of [{ files: CARDS }, { ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS }]) {
+      await renderWalk(setup);
+      await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
+      const told = canvas()?.style.getPropertyValue(PAPER_LETTERS);
+      expect(told).toBe(String(stepLetters(statementWidth())));
+      // The canvas lays no letters it is told of under 12: the instruction's are 30 to the statement's 44.
+      const least = (12 / Number(told)) * statementLetters(statementWidth());
+      expect((least * 30) / 44).toBeCloseTo(9, 1);
+      cleanup();
+    }
   });
 
-  it("tells no letters on a step with no words, so that its picture stands whole", async () => {
-    await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
-    await waitFor(() => expect(canvas()?.paper?.source).toBe("lesson"));
-    expect(canvas()?.style.getPropertyValue(PAPER_LETTERS)).toBe("");
+  it("on a phone holds a tall answer over the row, reads it from its beginning, and keeps the card whole over it", async () => {
+    await page.viewport(390, 844);
+    await renderWalk({ files: CARDS, ended: [2, 3, 4, 5] });
+    await tallPanel("middle", 1.2);
+    const plaque = screen.getByRole("complementary", { name: "Tutor" });
+    const over = plaque.querySelector(".nt-plaque-over") as HTMLElement;
+    // Answers far longer than the room over the row.
+    const long = document.createElement("style");
+    long.textContent = ".nt-walk-verdict { min-block-size: 500px }";
+    document.head.append(long);
+    onTestFinished(() => long.remove());
+    told(["th0"]);
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    await waitFor(() => expect(over.hasAttribute("data-more")).toBe(true));
+    await frames();
+    expect(over.scrollTop).toBe(0);
+    expect(over.clientHeight).toBeGreaterThanOrEqual(147);
+    expect(over.clientHeight).toBeLessThan(400);
+    expect(top(".tracing-cover")).toBeGreaterThanOrEqual(
+      (document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0) - 1,
+    );
+    expect(part(".widget-panel").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      plaque.offsetTop - 11,
+    );
+    // Read to its end, it goes on no further, and the sheet has not moved.
+    const stood = stands();
+    over.scrollTop = 1000;
+    await waitFor(() => expect(over.hasAttribute("data-more")).toBe(false));
+    await frames();
+    expect(stands()).toBe(stood);
+    // Another answer is read from its beginning.
+    told(["th1"]);
+    await waitFor(() => expect(over.scrollTop).toBe(0));
   });
 
   it("says how a tap goes round ✓, ✗ and none at Check with nothing done, where the step marks so", async () => {

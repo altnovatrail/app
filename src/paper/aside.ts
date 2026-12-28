@@ -10,7 +10,8 @@ import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { type RefObject, useLayoutEffect, useState } from "react";
 import { HALF } from "../app/grabber.ts";
 import { isNarrow } from "../app/narrow.ts";
-import { PAPER_LETTERS } from "./statement.ts";
+import { CARD_ROOM } from "../solving/parts.tsx";
+import { LEAST_LETTERS, PAPER_LETTERS, STEP_LETTERS } from "./statement.ts";
 
 /** Where the tutor's window stands: at the right of the card, or from below under it. */
 export type Place = "beside" | "below";
@@ -26,8 +27,6 @@ const TAKEN = WIDE + 1;
 const LOW = 20;
 /** How far the sheet is drawn back at most, of the learner's own scale. */
 const LEAST = 0.85;
-/** The least size of the statement's letters on the screen, CSS px, as the canvas's own. */
-const LEAST_LETTERS = 12;
 /**
  * The letters a card over a window from below may be drawn back to further, CSS px, as a phone's
  * paper has them: smaller than the learner had them, but with no part of the card hidden.
@@ -36,13 +35,15 @@ const READ_LETTERS = 16;
 /** The least an option of the answer is drawn back to so, CSS px: a tap on it answers at once. */
 const TARGET = 44;
 /**
- * How far a lesson's step whose options are the plaque's is drawn back, of the learner's own scale,
- * and its statement's letters, CSS px: nothing on it is tapped, and its picture is what is spoken of.
+ * How far a lesson's step whose options are the plaque's is drawn back, of the learner's own scale:
+ * nothing on it is tapped, and its picture is what is spoken of.
  */
 const LEAST_SEEN = 0.6;
 /** And one tapped on the sheet, where its statement's letters stay a phone's 16 CSS px. */
 const LEAST_TAPPED = 0.8;
+/** The statement's letters of a card drawn back `far`, CSS px: a little larger where the widget is tapped. */
 const SEEN_LETTERS = 9;
+const SEEN_TAPPED = 10;
 /** The least zoom the canvas takes: it draws a sheet asked for less at this one. */
 const LEAST_ZOOM = 0.5;
 /** How long the sheet goes, ms. */
@@ -258,18 +259,56 @@ export interface Drawing {
   readonly anew?: boolean;
   /** No further back than this, of the learner's zoom, whatever its letters allow. */
   readonly least?: number;
+  /** How large a step's statement has its letters on the paper, in 400ths of its width. */
+  readonly letters?: number | undefined;
+  /** Its paper has no words, as the Box's why: its picture and its widget alone. */
+  readonly wordless?: boolean | undefined;
+  /** Under its statement stands an instruction in smaller letters, as on every step; none on a task. */
+  readonly instructed?: boolean;
+  /** Further than its instruction is read at: a card too tall for that is seen whole all the same. */
+  readonly far?: boolean;
 }
 
 /** How far a step's card is drawn back at most, of the `learner`'s zoom. */
-function leastOfStep(sheet: Sheet, learner: number, { tapped, least: kept = 0 }: Drawing): number {
-  const letters = Number.parseFloat(getComputedStyle(sheet).getPropertyValue(PAPER_LETTERS));
+function leastOfStep(
+  sheet: Sheet,
+  learner: number,
+  { tapped, least: kept = 0, letters, wordless = false, instructed = false, far = false }: Drawing,
+): number {
   const paper = boxOf(sheet, PAPER);
-  if (!(letters > 0) || paper === undefined || sheet.zoom === undefined) {
+  if (letters === undefined || paper === undefined || sheet.zoom === undefined) {
     return Math.max(kept, tapped ? LEAST : LEAST_SEEN);
   }
   const size = (((paper.right - paper.left) * letters) / 400) * (learner / sheet.zoom);
-  const [least, read] = tapped ? [LEAST_TAPPED, READ_LETTERS] : [LEAST_SEEN, SEEN_LETTERS];
-  return Math.max(kept, Math.min(LEAST, Math.max(least, read / size)));
+  const seen = far ? (wordless ? 0 : SEEN_LETTERS) : STEP_LETTERS;
+  const [least, read] = tapped
+    ? [LEAST_TAPPED, far ? SEEN_TAPPED : READ_LETTERS]
+    : [LEAST_SEEN, seen];
+  // A paper laid small already goes no further back than its instruction is read at.
+  const small = instructed && !far ? Math.min(1, STEP_LETTERS / size) : 0;
+  return Math.max(kept, small, Math.min(LEAST, Math.max(least, read / size)));
+}
+
+/**
+ * How tall a lesson's step's card is on the screen drawn back as far as the `step` allows, client px;
+ * none before its widget is laid, or where the learner has zoomed since the room made for it, `was`.
+ */
+export function leastHeight(
+  sheet: Sheet,
+  was: Aside | undefined,
+  step: Drawing,
+): number | undefined {
+  const card = boxOf(sheet, PAPER, WIDGET);
+  const own = sheet.zoom;
+  if (card === undefined || boxOf(sheet, WIDGET) === undefined || own === undefined)
+    return undefined;
+  if (was !== undefined && own !== was.to.zoom) return undefined;
+  const learner = was?.from.zoom ?? own;
+  const least = Math.max(
+    LEAST_ZOOM,
+    learner * leastOfStep(sheet, learner, { ...step, instructed: true }),
+  );
+  return ((card.bottom - card.top) * least) / own;
 }
 
 /**
@@ -619,24 +658,68 @@ function watchHands(sheet: Sheet): () => void {
   };
 }
 
+/** The room of the cards that a sheet's statement has the use of till a card comes. */
+interface Loan {
+  /** How far above the sheet's foot that room begins, CSS px: a card that comes has the options above it. */
+  readonly room: number;
+  /** The way the sheet has gone for a card that came, while no hand was on it since. */
+  readonly gone?: Aside;
+}
+
+const loans = new WeakMap<Sheet, Loan>();
+
+/**
+ * Brings the statement back into sight, where the sheet has gone from it for a card that is no more,
+ * as far as the options stay above the `row`. The tutor's window has a room of its own, and a sheet
+ * the learner has moved since is theirs.
+ */
+function comeBack(sheet: Sheet, row: HTMLElement | null): void {
+  const loan = loans.get(sheet);
+  const viewport = viewportOf(sheet);
+  const options = optionsOf(sheet);
+  if (loan?.gone === undefined || viewport === undefined || options === undefined) return;
+  if (row === null || rooms.get(sheet)?.place !== undefined) return;
+  const { from, to } = loan.gone;
+  loans.set(sheet, { room: loan.room });
+  const now = standOf(sheet, viewport);
+  if (!same(now, to)) return;
+  const room = row.getBoundingClientRect().top - options.bottom;
+  const top = Math.max(from.top, now.top - Math.max(0, Math.floor(room)));
+  go(sheet, viewport, { ...now, top }, true);
+}
+
 /**
  * Keeps the options of the answer clear of the `card` over the foot of the screen, once as it comes:
  * the paper stood above its room, but the band has grown down under it by the line of the last
  * answer. The sheet scrolls up by what is hidden, at once, so that the options stand where they
- * stood, as far as they stay under the bar at the top; not past the learner's next touch.
+ * stood, as far as they stay under the bar at the top; not past the learner's next touch. Where the
+ * statement was lent the card's room, the sheet goes there in sight instead, clear of all of that room,
+ * so that it goes once whatever cards follow, and comes back to the statement as the last of them leaves.
  */
 export function useClearOptions(
   element: RefObject<CanvasElement | null>,
   row: RefObject<HTMLElement | null>,
   /** What the card says, another for each that comes; none while none stands. */
   card: object | undefined,
+  /** The tutor's window is open: it says what the card would, and the sheet is by its room. */
+  told: boolean,
 ): void {
   useLayoutEffect(() => {
     const sheet: Sheet | null = element.current;
     const over = row.current?.parentElement?.querySelector(":scope > .nt-card-verdict");
     const band = sheet?.shadowRoot?.querySelector(".tracing-choices");
-    if (card === undefined || sheet === null || !over || !band) return;
+    if (sheet === null || told) return;
     let frame = 0;
+    if (card === undefined && !over) {
+      // The way it is on, as from the window's room, is gone to its end first.
+      const back = () => {
+        if (going.has(sheet)) frame = requestAnimationFrame(back);
+        else comeBack(sheet, row.current);
+      };
+      back();
+      return () => cancelAnimationFrame(frame);
+    }
+    if (card === undefined || !over || !band) return;
     let ended = false;
     const clear = () => {
       const viewport = viewportOf(sheet);
@@ -651,8 +734,19 @@ export function useClearOptions(
       if (viewport === undefined || options === undefined) return;
       const { left, right, top } = over.getBoundingClientRect();
       if (options.right <= left || options.left >= right) return;
-      const by = Math.min(options.bottom - top, options.top - barOf(sheet) - GAP);
-      if (by > 1) viewport.scrollBy({ top: Math.ceil(by), behavior: "instant" });
+      const loan = loans.get(sheet);
+      const foot = sheet.getBoundingClientRect().bottom;
+      const floor = Math.min(top, foot - (loan?.room ?? 0));
+      const by = Math.min(options.bottom - floor, options.top - barOf(sheet) - GAP);
+      if (by <= 1) return;
+      if (loan === undefined) {
+        viewport.scrollBy({ top: Math.ceil(by), behavior: "instant" });
+        return;
+      }
+      const from = standOf(sheet, viewport);
+      const to = { ...from, top: from.top + Math.ceil(by) };
+      loans.set(sheet, { room: loan.room, gone: { from: loan.gone?.from ?? from, to } });
+      go(sheet, viewport, to, true);
     };
     const observer = new ResizeObserver(() => whenFree(sheet, clear));
     const end = () => {
@@ -662,16 +756,22 @@ export function useClearOptions(
     };
     observer.observe(band);
     observer.observe(over);
+    const touched = () => {
+      end();
+      // A sheet the learner has a hand on stays where they have it.
+      const loan = loans.get(sheet);
+      if (loan !== undefined) loans.set(sheet, { room: loan.room });
+    };
     for (const kind of ["pointerdown", "wheel"]) {
-      sheet.addEventListener(kind, end, { capture: true, passive: true });
+      sheet.addEventListener(kind, touched, { capture: true, passive: true });
     }
     return () => {
       end();
       for (const kind of ["pointerdown", "wheel"]) {
-        sheet.removeEventListener(kind, end, { capture: true });
+        sheet.removeEventListener(kind, touched, { capture: true });
       }
     };
-  }, [element, row, card]);
+  }, [element, row, card, told]);
 }
 
 /** What stands over the sheet at the foot of the screen, from the first line down, client px. */
@@ -742,6 +842,49 @@ export function useAnswersInSight(
   }, [element, row, asks]);
 }
 
+/** What gives a sheet the room of its cards again, till the canvas has laid the options by a lesser one. */
+const lent = new WeakMap<Sheet, () => void>();
+
+/**
+ * Lends a statement the room the sheet keeps over the row at its foot for a card that may come, as the
+ * options open under it: by that room the canvas would scroll the first lines of a tall one under the
+ * bar at the top with nothing but clear sheet below. No more of it than the statement asks for once the
+ * canvas has drawn the paper back as far as its letters allow, which it does first. `by` is how much
+ * larger the sheet is drawn than its parts still stand. The room is the sheet's again once the canvas
+ * has laid the options: it scrolls for none after that. A card that stands there already keeps it.
+ */
+function lendRoom(sheet: Sheet, foot: Element | null | undefined, by: number): void {
+  const place = foot?.querySelector(":scope > .nt-card-room");
+  const kept = Number.parseFloat(sheet.style.getPropertyValue(CARD_ROOM));
+  const card = cardOf(sheet);
+  const paper = boxOf(sheet, PAPER);
+  if (!place || !(kept > 0) || card === undefined || paper === undefined) return;
+  if (foot?.querySelector(":scope > .nt-card-verdict")) return;
+  // The sheet's bars at its bottom, resolved as the sheet resolves them.
+  const bars = Number.parseFloat(getComputedStyle(place).paddingBlockEnd) || 0;
+  const letters = Number.parseFloat(getComputedStyle(sheet).getPropertyValue(PAPER_LETTERS));
+  const size = ((paper.right - paper.left) * by * letters) / 400;
+  const least = size > LEAST_LETTERS ? LEAST_LETTERS / size : 1;
+  const tall = (card.bottom - card.top) * by * least;
+  const floor = sheet.getBoundingClientRect().bottom - bars;
+  const left = Math.floor(Math.min(kept, Math.max(0, floor - barOf(sheet) - tall)));
+  if (left >= kept) return;
+  sheet.style.setProperty(CARD_ROOM, `${left}px`);
+  loans.set(sheet, { room: bars + kept });
+  const back = () => {
+    lent.delete(sheet);
+    // Told anew meanwhile, it is the sheet's already.
+    if (sheet.style.getPropertyValue(CARD_ROOM) === `${left}px`) {
+      sheet.style.setProperty(CARD_ROOM, `${kept}px`);
+    }
+  };
+  const waits = onceDrawn(back);
+  lent.set(sheet, () => {
+    waits();
+    back();
+  });
+}
+
 /**
  * Stands a task's card whole over the `row` at the foot of the screen as it opens, and as a window
  * turned lays it anew, where the button of its options would lie under the row, and a child would not
@@ -774,7 +917,9 @@ export function useOptionsInSight(
       if (going.has(sheet)) return again();
       const was = roomOf(sheet);
       if (button.bottom <= foot || was?.place === "below") return;
-      const aside = standWhole(sheet, foot, was, { tapped: true });
+      const told = Number.parseFloat(getComputedStyle(sheet).getPropertyValue(PAPER_LETTERS));
+      const letters = told > 0 ? told : undefined;
+      const aside = standWhole(sheet, foot, was, { tapped: true, letters });
       if (aside === undefined) return;
       stood = true;
       // As the window beside it closes, it goes back across alone.
@@ -789,17 +934,27 @@ export function useOptionsInSight(
       touched = true;
     };
     // Before the canvas fits the paper its options have grown.
+    let shut = !choices.classList.contains("open");
     const opened = new MutationObserver(() => {
-      if (!stood || !choices.classList.contains("open")) return;
-      stood = false;
-      touched = true;
-      leaveRoom(sheet);
+      const opens = shut && choices.classList.contains("open");
+      shut = !choices.classList.contains("open");
+      if (!opens) return;
+      const { zoom = 1 } = sheet;
+      if (stood) {
+        stood = false;
+        touched = true;
+        leaveRoom(sheet);
+      }
+      // Over the tutor's window from below, that window's room is the card's.
+      if (rooms.get(sheet)?.place === "below") return;
+      lendRoom(sheet, row.current?.parentElement, (sheet.zoom ?? zoom) / zoom);
     });
     // Before the canvas hears of the new size; one of another height alone, as a phone's browser folds
     // its bars, lays no paper anew.
     const turned = () => {
       if (innerWidth === width) return;
       width = innerWidth;
+      loans.delete(sheet);
       if (stood) {
         whenFree(sheet, () => leaveRoom(sheet));
         touched = false;
@@ -825,6 +980,8 @@ export function useOptionsInSight(
       waits?.();
       observer.disconnect();
       opened.disconnect();
+      lent.get(sheet)?.();
+      loans.delete(sheet);
       sheet.removeEventListener("tracingchange", again);
       removeEventListener("pointerdown", touch, true);
       removeEventListener("resize", turned, true);

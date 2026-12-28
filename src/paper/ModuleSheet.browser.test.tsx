@@ -2681,6 +2681,141 @@ it("opens the options of a task drawn back so no smaller than a finger's target,
   expect(sheet().zoom).toBe(1);
 });
 
+/** How far the paper begins under the top bar, and the options end above `over`, px. */
+const clear = (over: string) => {
+  const { box } = laidOut();
+  const bar = document.querySelector(".nt-top")?.getBoundingClientRect().bottom ?? 0;
+  const foot = document.querySelector(over)?.getBoundingClientRect().top ?? Number.NaN;
+  return [box(".tracing-cover").top - bar, foot - box(".tracing-choices .options").bottom] as const;
+};
+const ROW = ".nt-task-row";
+const CARD = ".nt-task-foot > .nt-card-verdict";
+
+for (const [width, height, words] of [
+  [390, 844, 110],
+  [390, 844, 130],
+  [1180, 820, 190],
+] as const)
+  it(`keeps the statement under the top bar as its options open into the room of a card, at ${width} × ${height} of ${words} words`, async () => {
+    await page.viewport(width, height);
+    await renderSheet({ task: { ...CHOICE, statement: full(words) }, options: COUNTS });
+    await paperLaid();
+    const { at } = laidOut();
+    const room = sheet().style.getPropertyValue(CARD_ROOM);
+    // What each frame shows on the way: the sheet is never past the place it comes to.
+    const shown: number[] = [];
+    let looks = true;
+    const look = () => {
+      shown.push(laidOut().box(".tracing-cover").top);
+      if (looks) requestAnimationFrame(look);
+    };
+    look();
+    sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+    await waitFor(() =>
+      expect(laidOut().box(".tracing-choices .options").height).toBeGreaterThan(0),
+    );
+    await sheetRests();
+    looks = false;
+    // The paper's own margin alone may lie under the bar.
+    const [top, foot] = clear(ROW);
+    expect(top).toBeGreaterThanOrEqual(-8);
+    expect(foot).toBeGreaterThanOrEqual(0);
+    expect(Math.min(...shown)).toBeGreaterThanOrEqual(laidOut().box(".tracing-cover").top - 1);
+    // The room of the cards is the sheet's again, for a window turned.
+    expect(sheet().style.getPropertyValue(CARD_ROOM)).toBe(room);
+    // A card that comes hides no option, and as it is put away the statement is back.
+    const [, , stood] = at();
+    tap(0);
+    await screen.findByText("Not yet");
+    await sheetRests();
+    if (width < 600) expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await sheetRests();
+    expect(Math.abs((at()[2] ?? 0) - (stood ?? 0))).toBeLessThanOrEqual(1);
+  });
+
+it("clears the options of a tall sheet from the card of a Check with nothing written, and brings the statement back", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...COUNT, statement: full(130) }, options: COUNTS });
+  await paperLaid();
+  const { at } = laidOut();
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  const line = await screen.findByText("Write your solution first");
+  await sheetRests();
+  expect(at()[2]).toBeGreaterThan(stood);
+  expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+  const card = line.closest<HTMLElement>(".nt-card-verdict") as HTMLElement;
+  await userEvent.click(within(card).getByRole("button", { name: "OK" }));
+  await sheetRests();
+  expect(Math.abs((at()[2] ?? 0) - stood)).toBeLessThanOrEqual(1);
+});
+
+it("brings the statement back as the card is put away after the tutor's window stood over it", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...CHOICE, statement: full(130) }, options: COUNTS });
+  await paperLaid();
+  const { at } = laidOut();
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  tap(0);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  await userEvent.click(row().getByRole("button", { name: "Ask" }));
+  await sheetRests();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await sheetRests();
+  expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await sheetRests();
+  expect(Math.abs((at()[2] ?? 0) - stood)).toBeLessThanOrEqual(1);
+});
+
+it("leaves the statement in sight under a card the options are clear of, in a window grown taller since", async () => {
+  await page.viewport(390, 700);
+  await renderSheet({ task: { ...CHOICE, statement: full(90) }, options: COUNTS });
+  await paperLaid();
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  await page.viewport(390, 900);
+  await sheetRests();
+  const [, , stood] = laidOut().at();
+  tap(0);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+  expect(laidOut().at()[2]).toBe(stood);
+});
+
+it("leaves the sheet where the learner has it as the card that moved it is put away", async () => {
+  await page.viewport(390, 844);
+  await renderSheet({ task: { ...CHOICE, statement: full(130) }, options: COUNTS });
+  await paperLaid();
+  const { at } = laidOut();
+  sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+  await sheetRests();
+  const [, , stood = 0] = at();
+  tap(0);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  const [, , moved = 0] = at();
+  expect(moved).toBeGreaterThan(stood);
+  sheet().dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await sheetRests();
+  expect(at()[2]).toBe(moved);
+  // Turned, the window lays the paper anew, over the whole room of a card.
+  await turn(400, 844);
+  await sheetRests();
+  tap(1);
+  await screen.findByText("Not yet");
+  await sheetRests();
+  expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+});
+
 /** Whether this part of the sheet's options stands clear between the top bar and the card over the row. */
 const inSight = (part: string) => {
   const { box } = laidOut();
