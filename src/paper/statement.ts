@@ -108,16 +108,23 @@ const SHORT = 16;
 const hold = (text: string, spaces: RegExp = /\s+/g): string =>
   text.replace(spaces, (found) => found.replace(/[^\S\u00a0\u2007\u202f\ufeff]/g, "\u00a0"));
 
-/** A short sum held whole; a long one breaks before its "=", and a long side of it before each sign. */
+/** Holds each part of a sum on one line, a long one as `long` does; the spaces between, a group of `at`, stay. */
+const heldParts = (sum: string, at: RegExp, long: (part: string) => string): string =>
+  sum
+    .split(at)
+    .map((part, i) => (i % 2 === 1 ? part : part.length <= SHORT ? hold(part) : long(part)))
+    .join("");
+
+/**
+ * A short sum held whole; a long one breaks before its "=", a long side of it before each "+" and "−",
+ * and a long product before each sign.
+ */
 const heldSum = (sum: string): string =>
   sum.length <= SHORT
     ? hold(sum)
-    : sum
-        .split(/(\s)(?=[=<>≤≥≈]\s)/)
-        .map((side, i) =>
-          i % 2 === 1 ? side : hold(side, side.length <= SHORT ? undefined : SIGNED),
-        )
-        .join("");
+    : heldParts(sum, /(\s)(?=[=<>≤≥≈]\s)/, (side) =>
+        heldParts(side, /(\s)(?=[-+−–]\s)/, (product) => hold(product, SIGNED)),
+      );
 
 /**
  * The text with what is read as one held on one line, its spaces made no-break ones: a "%" and a short

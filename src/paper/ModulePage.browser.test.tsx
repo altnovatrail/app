@@ -388,6 +388,10 @@ it.each([
   // A long equality breaks before its "=", or before a sign, never after one.
   ["1 000 + 2 000 + 3 000 = 6 000", "1_000 +_2_000 +_3_000 =_6_000"],
   ["12 × 15 + 40 = 220 m", "12_×_15_+_40 =_220_m"],
+  ["4 × x + y = 71 / 3 × x + y = 57", "4_×_x_+_y_=_71 / 3_×_x_+_y_=_57"],
+  // No number is left bare before the sign of its product.
+  ["3 × x + y + z + n + m = 57", "3_×_x +_y +_z +_n +_m =_57"],
+  ["3 × 3 × 3 × 3 × 3 × 3 = 729", "3 ×_3 ×_3 ×_3 ×_3 ×_3 =_729"],
   // A dash and a colon of a sentence are no signs of a sum.
   ["Row 1: 70 — that is all", "Row 1: 70 — that is all"],
 ] as const)("holds on one line what is read as one: %s", (text, held) => {
