@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md). An entry that still has dated amendments, or one marked "Superseded", stays as it is until a task touches it, and that task rewrites it whole, its amendments folded in.
 >
-> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R101.
+> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R102.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -2276,3 +2276,21 @@
 — *Rejected:* the options open on every task, or under any "which" — "Which day will it be?" is solved without them; any "these" — "these 3 rolls" are in the statement itself; a mark in the module format — a version of the format for what the statement says already; the sheet drawn back to open options — a chip would be smaller than a finger takes.
 
 — *Consequence:* `src/paper/moduleTask.ts`, `ModuleSheet.tsx`; `mockup/screens.browser.test.tsx`; [architecture.md](architecture.md).
+
+## The app for iOS
+
+**R101. The project of the app for iOS takes Capacitor's code from `node_modules` and nothing else, its web folder is written on Linux by one script of this repository, and its check on macOS is a workflow apart from CI.**
+- **No command line of Capacitor.** `@capacitor/core` and `@capacitor/ios` are in `dependencies`, at one version. The project refers to the package's folder by its path, and `scripts/shell.ts` writes the web folder.
+- **One script for every builder.** The recipes, the workflow and a deployment's rollout run the same `scripts/shell.ts`, on the code of this repository alone.
+- **Linux writes the web folder**, a machine with macOS only builds and tests.
+- **A workflow of its own**, not required for a merge: the short pass where the shell is touched, the full one by the button. Xcode is held by its build number, before anything is built.
+- **Capacitor's own requests to the network are off**, `CapacitorHttp` with `CapacitorCookies`: they are the system's and go past the page's policy and CORS, so any script in the page could send a learner's work anywhere.
+- **Capacitor's script for folding screens is off**: it goes into every frame, a widget's too, and `app` does not need it.
+- **Cordova's code is not linked**, but its source is in the package `@capacitor/ios`, so `NOTICE` names it.
+- **The bridge's test asks for no answer**, not for a refusal to send: a frame can always post a message. The page's own call, answered, shows that the test would see one.
+
+— *Why:* the package's path keeps one source of versions, licenses and integrity, the lock file, for the web and the native code alike. A policy or a file checked by two programs would come apart. Machines with macOS are few and slow to come, and a release of the site must not wait for them.
+
+— *Rejected:* Capacitor's command line — some ninety packages more, to copy a folder and write two files; its Swift package from GitHub — a second list of versions, past the license check and `NOTICE`; the web folder built on macOS — the toolchain there is not ours; the job inside CI — a machine that does not come would hold the release; a switch in the app for the tests — it would ship; a bridge test that only reads Capacitor's code — it would not see the system's part change.
+
+— *Consequence:* `ios/`; `src/shell/`; `src/config/load.ts`, `deployment.ts`; `src/signin/firebase.ts`; `scripts/shell.ts`, `csp.ts`, `pins.ts`, `shell.test.ts`, `ios.test.ts`; `.github/workflows/ios.yml`, `.github/dependabot.yml`; the justfile; `package.json`; `NOTICE`; [architecture.md](architecture.md).

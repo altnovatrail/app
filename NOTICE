@@ -13,6 +13,8 @@ package-lock.json, with the NOTICE of each package that holds one, as it is.
 @altnovatrail/spec 0.37.0 — Apache-2.0 — Copyright the NovaTrail authors.
 @altnovatrail/spec 0.38.0 — Apache-2.0 — Copyright the NovaTrail authors.
 @bufbuild/protobuf 2.17.0 — (Apache-2.0 AND BSD-3-Clause) — Copyright 2021-2026 Buf Technologies, Inc.; its code from Protocol Buffers, under BSD-3-Clause: Copyright 2008 Google Inc. All rights reserved.
+@capacitor/core 9.2.1 — MIT — Copyright (c) 2017-present Drifty Co.
+@capacitor/ios 9.2.1 — MIT — Copyright (c) 2017-present Drifty Co.
 @connectrpc/connect 2.4.1 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
 @connectrpc/connect-web 2.4.1 — Apache-2.0 — Copyright 2021-2026 The Connect Authors
 @firebase/app 0.16.8 — Apache-2.0 — Copyright Google LLC
@@ -31,6 +33,17 @@ react 19.3.1 — MIT — Copyright (c) Meta Platforms, Inc. and affiliates.
 react-dom 19.3.1 — MIT — Copyright (c) Meta Platforms, Inc. and affiliates.
 scheduler 0.28.0 — MIT — Copyright (c) Meta Platforms, Inc. and affiliates.
 tslib 2.9.1 — 0BSD — Copyright (c) Microsoft Corporation.
+
+The packages of Capacitor above are in the app for iOS alone, whose native shell is built from
+@capacitor/ios, and not in the pages a browser opens. The source of @capacitor/ios also holds code
+of Apache Cordova, in its folder Sources/Cordova, under the Apache License, Version 2.0, which the
+app for iOS does not build in. Its notice:
+
+  Apache Cordova
+  Copyright 2012 The Apache Software Foundation
+
+  This product includes software developed at
+  The Apache Software Foundation (http://www.apache.org/).
 
 The build of this app includes the "G" logo of Google, src/signin/google-g.svg, on its button
 "Sign in with Google": Google's artwork and a trademark of Google LLC, taken unchanged from

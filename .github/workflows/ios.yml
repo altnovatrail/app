@@ -1,0 +1,166 @@
+# The app for iOS: ios/ built around this tree's build of app and opened on simulators, on GitHub's
+# machines with macOS, which alone have Apple's tools. A workflow of its own, not a job of CI: the
+# release waits for CI on main, and these machines are few, so that a run may wait for one for long.
+# No check of it is required for a merge, for the same reason. It holds no secret and signs nothing.
+#
+# On a pull request that touches the shell, by ios/changed.sh, the short pass: one iPhone opens the
+# app up to its sign-in. By the button, the full one, before a shipment that changes the app: an
+# iPhone and an iPad on each iOS the app is promised for.
+name: iOS
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pass:
+        description: The pass
+        type: choice
+        options: [full, short]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pass:
+    name: Pass
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pass: ${{ steps.pass.outputs.pass }}
+      machines: ${{ steps.pass.outputs.machines }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The machines, each by its label, with Xcode by its version and the number of its build — the
+      # machine's image may bring another by itself — and the simulators it runs, one after another.
+      - name: The pass and its machines
+        id: pass
+        env:
+          ASKED: ${{ inputs.pass }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MACHINES: |
+            {
+              "short": [
+                { "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro" }
+              ],
+              "full": [
+                { "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro,iPad Air 11-inch (M4)" },
+                { "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPhone 17,iPad Air 11-inch (M4)" }
+              ]
+            }
+        run: |
+          pass="$ASKED"
+          if [ -z "$pass" ]; then
+              changed="$(ios/changed.sh "$BASE" "$HEAD")"
+              if [ "$changed" = true ]; then pass=short; else pass=none; fi
+          fi
+          echo "The pass: $pass"
+          {
+              echo "pass=$pass"
+              echo "machines=$(jq -c --arg pass "$pass" '.[$pass] // []' <<< "$MACHINES")"
+          } >> "$GITHUB_OUTPUT"
+
+  # What needs no macOS is made here, in the toolchain stage at its exact versions: the web folder,
+  # with a deployment configuration of no real key, and Capacitor's code from the lock file.
+  web:
+    name: Web folder
+    needs: pass
+    if: needs.pass.outputs.pass != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain image
+        uses: altnovatrail/.github/.github/actions/toolchain@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
+
+      - name: just ios-web
+        run: |
+          docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+              --volume "$PWD:/work" --workdir /work novatrail-toolchain just ios-web
+
+      - name: Web folder and Capacitor
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: |
+            ios/App/App/public/
+            node_modules/@capacitor/ios/
+          retention-days: 7
+          if-no-files-found: error
+
+  shell:
+    name: Shell / ${{ matrix.machine }}
+    needs: [pass, web]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pass.outputs.machines) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      # Before anything else: another build of Xcode is another compiler of what ships.
+      - name: Xcode ${{ matrix.xcode }}, ${{ matrix.build }}
+        env:
+          WANTED: |-
+            Xcode ${{ matrix.xcode }}
+            Build version ${{ matrix.build }}
+        run: |
+          got="$(xcodebuild -version)"
+          sw_vers
+          echo "$got"
+          if [ "$got" != "$WANTED" ]; then
+              echo "::error::The machine's Xcode is another than the one named here: ${got//$'\n'/, }"
+              exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Web folder and Capacitor
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+
+      # Before any simulator runs: the two together overload the machine.
+      - name: Build
+        run: ios/build.sh
+
+      - name: Test
+        env:
+          DEVICES: ${{ matrix.devices }}
+          IOS: ${{ matrix.ios }}
+          PASS: ${{ needs.pass.outputs.pass }}
+        run: |
+          failed=0
+          IFS=, read -ra devices <<< "$DEVICES"
+          for device in "${devices[@]}"; do
+              ios/test.sh "$device" "$IOS" "$PASS" || failed=1
+          done
+          exit "$failed"
+
+      - name: Pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-${{ matrix.machine }}
+          path: ios/out/
+          retention-days: 7
+          if-no-files-found: warn

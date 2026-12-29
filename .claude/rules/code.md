@@ -17,6 +17,8 @@ paths:
   - "/NOTICE"
   - "/justfile"
   - "/parts/**"
+  - "/ios/**"
+  - "/.github/workflows/ios.yml"
   - "/.devcontainer/**"
 ---
 
@@ -33,6 +35,7 @@ A task that touches the code ends with these green, locally and in CI:
   - `ci-vuln` — `npm audit` of what ships;
   - `ci-licenses` — the licenses of the lock file against spec's list and `licenses.json`, `release-verify-npm` of the packages of `@altnovatrail`, `release-verify` of `parts/deployment-2.tar.gz` at `spec_tag`, and `node scripts/notice.ts`;
 - `codecov/patch` on the pull request: at least 90% of the changed lines covered;
+- where it touches the shell — `ios/`, `src/shell/`, `scripts/shell.ts`, `csp.json` —, the workflow iOS, which runs on a machine with macOS: nothing here builds the app;
 - then `/code-review high`, one round.
 
 Which stage of `.devcontainer/Dockerfile` a tool goes into: CI runs `ci-lint`, `ci-vuln` and `ci-licenses`, and the release `release-files`, in `toolchain-core` — Node, just, Go and buf —, and `ci-test` and `ci-engines` in `toolchain`, built over it with the browsers. A tool those four need goes into the core, one only the tests need into `toolchain`.
@@ -41,6 +44,8 @@ What moves together:
 - `playwright` in `package.json`, the tag and digest of `mcr.microsoft.com/playwright` in `.devcontainer/Dockerfile`, and `PLAYWRIGHT_HEADLESS_SHELL_REVISION`, `PLAYWRIGHT_WEBKIT_REVISION` and `PLAYWRIGHT_FIREFOX_REVISION` beside it, the revisions that version's `browsers.json` names. Until the container is rebuilt with a new revision, the browser tests run locally with that revision downloaded into a temporary folder named by `PLAYWRIGHT_BROWSERS_PATH`;
 - a new package or version in the lock file, and `NOTICE`, which `scripts/notice.ts` holds to it and `just pin-notice` writes for the packages of `@altnovatrail`; a package the build ships needs a license compatible with Apache-2.0;
 - `@altnovatrail/contracts` and `@altnovatrail/spec`, at the tag of the `spec` submodule, with `@bufbuild/protobuf` at the version the contracts name (`scripts/pins.ts`);
+- `@capacitor/core` and `@capacitor/ios`, one version, with `NOTICE`: after a new one, the full pass of the workflow iOS, whose test holds that the bridge answers no frame;
+- the machines, Xcode's versions and build numbers and the simulators of `.github/workflows/ios.yml`, and `IPHONEOS_DEPLOYMENT_TARGET` of `ios/App/App.xcodeproj/project.pbxproj`;
 - how a lesson's step is laid — `src/lesson/interactive/`, `src/paper/aside.ts`, the version of `@altnovatrail/canvas` — and `walk/sweep/known.txt`: `just sweep <a worktree of modules>`, by hand, finds nothing new, and what is gone leaves the list by its `--write-known`;
 - the words the screens show, in both `src/i18n/ru.ts` and `src/i18n/en.ts`.
 

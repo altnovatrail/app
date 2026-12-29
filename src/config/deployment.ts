@@ -86,10 +86,14 @@ export function schemaRefusals(file: unknown): string[] {
   return refused.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** Whether an origin, as the URL Standard serializes it, is on a loopback host. */
+/**
+ * Whether an origin is on a loopback host. An address whose scheme is neither http nor https is on
+ * none, whatever host it names: a native shell's, capacitor://localhost, is not this machine's.
+ */
 export function isLoopback(origin: string): boolean {
   try {
-    return LOOPBACK.has(new URL(origin).hostname);
+    const { protocol, hostname } = new URL(origin);
+    return (protocol === "http:" || protocol === "https:") && LOOPBACK.has(hostname);
   } catch {
     return false;
   }

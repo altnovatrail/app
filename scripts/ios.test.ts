@@ -1,0 +1,130 @@
+// The Xcode project of the app for iOS, held in its text where no Xcode runs: what the app is
+// promised to be, what it is built from, and when a machine with macOS is taken to check it.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { shippedPackages } from "./notice.ts";
+
+const project = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
+const plist = readFileSync("ios/App/App/Info.plist", "utf8");
+const config = JSON.parse(readFileSync("ios/App/App/capacitor.config.json", "utf8"));
+/** Every value the project gives a setting, each once. */
+const values = (setting: string) => [
+  ...new Set([...project.matchAll(new RegExp(`\\b${setting} = (.+);`, "g"))].map((m) => m[1])),
+];
+/** The strings or the word a key of Info.plist holds. */
+const held = (key: string): string[] => {
+  const body = new RegExp(
+    `<key>${key}</key>\\s*(<array>[^]*?</array>|<[^>]+/>|<string>.*?</string>)`,
+  ).exec(plist)?.[1];
+  if (body === undefined) throw new Error(`Info.plist has no ${key}`);
+  const strings = [...body.matchAll(/<string>(.*?)<\/string>/g)].map((m) => m[1] as string);
+  return strings.length > 0 ? strings : [body];
+};
+
+describe("the project of the app for iOS", () => {
+  it("is for iPhone and iPad from iOS 26 on, in every orientation and in app's languages", () => {
+    expect(values("IPHONEOS_DEPLOYMENT_TARGET")).toEqual(["26.0"]);
+    expect(values("TARGETED_DEVICE_FAMILY")).toEqual(['"1,2"']);
+    expect(held("UISupportedInterfaceOrientations").sort()).toEqual([
+      "UIInterfaceOrientationLandscapeLeft",
+      "UIInterfaceOrientationLandscapeRight",
+      "UIInterfaceOrientationPortrait",
+      "UIInterfaceOrientationPortraitUpsideDown",
+    ]);
+    expect(held("CFBundleLocalizations")).toEqual(["en", "ru"]);
+  });
+
+  it("says that it holds no encryption of its own", () => {
+    expect(held("ITSAppUsesNonExemptEncryption")).toEqual(["<false/>"]);
+  });
+
+  it("takes its ID, name and versions from the build, and holds the ID of no real app", () => {
+    expect(values("PRODUCT_BUNDLE_IDENTIFIER")).toEqual([
+      '"$(APP_BUNDLE_ID)"',
+      '"$(APP_BUNDLE_ID).uitests"',
+    ]);
+    expect(values("APP_BUNDLE_ID")).toEqual(["org.example.novatrail"]);
+    expect(values("DEVELOPMENT_TEAM")).toEqual([]);
+    expect(held("CFBundleIdentifier")).toEqual(["$(PRODUCT_BUNDLE_IDENTIFIER)"]);
+    expect(held("CFBundleDisplayName")).toEqual(["$(APP_NAME)"]);
+    expect(held("CFBundleShortVersionString")).toEqual(["$(MARKETING_VERSION)"]);
+    expect(held("CFBundleVersion")).toEqual(["$(CURRENT_PROJECT_VERSION)"]);
+  });
+
+  it("builds in no Swift code but its own and packages the lock file ships", () => {
+    // A package by an address would be past the licenses' check, the NOTICE and the integrity.
+    expect(project).not.toContain("XCRemoteSwiftPackageReference");
+    const shipped = shippedPackages(JSON.parse(readFileSync("package-lock.json", "utf8")));
+    const paths = [...project.matchAll(/relativePath = "(.+)";/g)].map((m) =>
+      resolve("ios/App", m[1] as string),
+    );
+    expect(paths).toEqual([resolve("node_modules/@capacitor/ios")]);
+    expect(shipped.map((pkg) => resolve(pkg.path))).toEqual(expect.arrayContaining(paths));
+    // Of Capacitor's products the one without Cordova.
+    expect(values("productName")).toEqual(["App", "AppUITests", "Capacitor"]);
+  });
+
+  it("gives the page no way to the network past its policy", () => {
+    // Capacitor holds these two whatever the list of plugins says, and its requests by
+    // CapacitorHttp are the system's own: no policy of the page and no CORS stops them.
+    expect(config.packageClassList).toEqual([]);
+    expect(config.plugins).toEqual({
+      CapacitorHttp: { disabled: true },
+      CapacitorCookies: { disabled: true },
+    });
+  });
+
+  it("puts no script of the shell into the frames of others", () => {
+    // Capacitor's polyfill of the display's folds goes into every frame, a widget's too.
+    expect(config.displayFeatures).toEqual({ polyfill: false });
+    // The shell opens the build inside the app, never a site by its address.
+    expect(config.server).toBeUndefined();
+  });
+});
+
+describe("ios/changed.sh", () => {
+  it("says true for a change of the shell or of Capacitor's version, and false for another", () => {
+    const folder = mkdtempSync(join(tmpdir(), "ios-changed-"));
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...args], {
+        cwd: folder,
+        encoding: "utf8",
+      }).trim();
+    const commit = (files: Record<string, string>) => {
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(folder, path)), { recursive: true });
+        writeFileSync(join(folder, path), text);
+      }
+      git("add", "--all");
+      git("commit", "--quiet", "--message", "x");
+      return git("rev-parse", "HEAD");
+    };
+    const manifest = (ios: string, react: string) =>
+      `{\n  "dependencies": {\n    "@capacitor/ios": "${ios}",\n    "react": "${react}"\n  }\n}\n`;
+    const changed = (base: string, head: string) =>
+      execFileSync(resolve("ios/changed.sh"), [base, head], { cwd: folder, encoding: "utf8" });
+    try {
+      git("init", "--quiet", "--initial-branch", "main");
+      const base = commit({ "package.json": manifest("9.2.1", "19.3.1"), "csp.json": "{}" });
+      const other = commit({ "package.json": manifest("9.2.1", "19.3.2"), "src/main.tsx": "1" });
+      expect(changed(base, other)).toBe("false\n");
+      const version = commit({ "package.json": manifest("9.2.2", "19.3.2") });
+      expect(changed(other, version)).toBe("true\n");
+      const policy = commit({ "csp.json": `{"img-src":"'self'"}` });
+      expect(changed(version, policy)).toBe("true\n");
+      const place = commit({ "src/shell/shell.ts": "1" });
+      expect(changed(policy, place)).toBe("true\n");
+      const shell = commit({ "ios/App/App/App.swift": "1" });
+      expect(changed(place, shell)).toBe("true\n");
+      // Against what the branch began from: what main has got since is no change of the branch.
+      git("checkout", "--quiet", "-b", "branch", other);
+      const branch = commit({ "src/main.tsx": "2" });
+      expect(changed(shell, branch)).toBe("false\n");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,0 +1,8 @@
+{
+  "displayFeatures": { "polyfill": false },
+  "packageClassList": [],
+  "plugins": {
+    "CapacitorHttp": { "disabled": true },
+    "CapacitorCookies": { "disabled": true }
+  }
+}

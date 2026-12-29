@@ -91,6 +91,22 @@ release-files version: (_release-version version) (build version)
 _release-version version:
     @node scripts/release.ts --name {{ quote(version) }} > /dev/null
 
+# The web folder of the app for iOS, ios/App/App/public: the build, with a deployment configuration
+# beside it and the whole policy in its page, by scripts/shell.ts. Without a file named, one of no
+# real service, enough to open the app up to its sign-in. Its path is from the repository's root.
+ios-web deployment="ios/deployment.test.json": build
+    node scripts/shell.ts build {{ quote(deployment) }} ios/App/App/public
+
+# The app for iOS for a simulator, in ios/DerivedData/, on a Mac alone, with Xcode chosen by
+# DEVELOPER_DIR or xcode-select: the web folder, then ios/build.sh.
+ios-build deployment="ios/deployment.test.json": (ios-web deployment)
+    ios/build.sh
+
+# The tests of the app for iOS on a simulator, on a Mac alone, once ios-build has built it, e.g.
+# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short and full are.
+ios-test device os part="short":
+    ios/test.sh {{ quote(device) }} {{ quote(os) }} {{ quote(part) }}
+
 # The development server, on 127.0.0.1, with canvas from npm whatever the shell has set.
 dev: _install
     env -u NOVATRAIL_CANVAS {{ bin }}/vite

@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>A frame</title>
+<script>
+  const name = location.hash.slice(1);
+  try {
+    window.webkit.messageHandlers.bridge.postMessage({
+      type: "message",
+      pluginId: "WebView",
+      methodName: "getServerBasePath",
+      callbackId: name,
+      options: {},
+    });
+  } catch {
+    // No bridge in sight is as good as one that does not answer.
+  }
+  parent.postMessage(name, "*");
+</script>

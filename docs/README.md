@@ -1,6 +1,6 @@
 # The documents of app
 
-What the [README](../README.md) of the repository leaves out, which says only what the component is and where it stands in NovaTrail: the index of the documents, how to run app against a local api, how a release comes out and what it holds, and how to contribute.
+What the [README](../README.md) of the repository leaves out, which says only what the component is and where it stands in NovaTrail: the index of the documents, how to run app against a local api, how to build the app for iOS on a Mac, how a release comes out and what it holds, and how to contribute.
 
 ## Documents
 
@@ -22,6 +22,18 @@ The first app runs against a local api, in api's own devcontainer, with the dev 
 3. In api's container: `just dev migrate`, `just dev countries allow <XX>` for the owner's country, `just dev invite` for an invite code — a new one each time the account was deleted — then `just dev serve`. Or `just dev-app`, which does all of it for its own test account, on the stub of tutor, and keeps that account's sign-in token in a volume this container reads: then app's button «Sign in with Google» signs in by that token, with no Google window.
 4. In this container, which is on api's network too: `just dev`, whose proxy finds api's container by its name, `http://api:8080` — `NOVATRAIL_API` names another address, `NOVATRAIL_TOKEN_FILE` another file of the sign-in token, and `NOVATRAIL_PORT` a port in place of 5173, with the widgets' domain on the next; `deployment.local.json` names the same ports —, then open `http://127.0.0.1:5173`. VS Code forwards the port by itself when `just dev` runs in its terminal; otherwise forward 5173 in its Ports panel, to the same port 5173 on the host: the origin is app's, and the authorized domain of Firebase.
 
+## Build the app for iOS on your own Mac
+
+The app for iPhone and iPad is this repository's build in a native shell, the project in `ios/`. It opens on a simulator with no account at Apple:
+
+1. A Mac with an Apple processor, Xcode of the version `.github/workflows/ios.yml` names with a simulator of iOS 26 or later, and `just`, `jq` and Node.js at the versions of `.devcontainer/Dockerfile`. The devcontainer has no Xcode, so this alone is done outside it.
+2. `git clone --recurse-submodules` of this repository, then `just ios-build`. It writes the web folder with `ios/deployment.test.json`, which names no real service: the app opens up to its sign-in. `just ios-build <file>` takes a `deployment.json` of your own, by spec's part [`deployment/`](../spec/deployment/README.md), its `api` at `https`.
+3. `just ios-test "iPhone 18 Pro" 27.2` opens it on that simulator and leaves the pictures in `ios/out/`; `full` at the end adds the other tests. Or open `ios/App/App.xcodeproj` in Xcode and press Run.
+
+The bundle ID and the name are settings of the build, an example's in the tree: `ios/build.sh APP_BUNDLE_ID=<your ID> APP_NAME=<your name>`. An app of your own takes both of its own.
+
+The app does not sign in yet.
+
 ## Releases
 
 A release comes out by itself once the checks pass on `main` and a change touches what the build is made from: the next patch of the line that `RELEASE_LINE` of `.github/workflows/release.yml` names, tagged `vX.Y.Z` with the release, and nobody tags by hand. Releases are immutable, and a ruleset keeps every tag `v*` on its commit.
@@ -40,6 +52,7 @@ Work in the devcontainer: open the repository in VS Code and choose "Reopen in C
 - `just mockup-compare [spec] [part]` — the interface mockup of `spec/draft/mockup/` in Chromium, WebKit and Firefox, each state of its first slice against the other engines, and app's screens against it, region by region, with the snapshots and the reports in `mockup/out/`; a folder of a newer spec, a clone, compares with its mockup; a part, `chromium`, `webkit`, `firefox` or `engines`, runs alone; in CI the job Mockup;
 - `just walk` — a grown-up's path through the app, a lesson by its stages included, in Chromium, WebKit and Firefox, against api's `just dev-app`, with no one at the keyboard; not in CI;
 - `just sweep [--lesson <topic>] <module>…` — every step of the lessons of a module, its package or a worktree of `modules`, played in Chromium in both languages on a phone and two iPads: what the card hides and how often it moves at Next; it fails on what `walk/sweep/known.txt` does not name; not in CI;
+- `just ios-web [deployment]` — the web folder of the app for iOS; on a Mac, `just ios-build [deployment]` and `just ios-test <device> <iOS> [short|full]` — the app and its tests on a simulator. In CI, the workflow iOS, where a change touches the shell, and by its button in full;
 - `just build` — the app into `build/`; `just release-files <version>` — the archive of a release into `dist/`; `just dev` — the app on the development server, with a working copy of canvas, built, by `just dev-canvas <folder>`; `just preview` — its build.
 
 A check exits with a non-zero status when it finds a problem. CI runs them all on every pull request and on `main`, and a pull request merges only when they pass. Documents are checked by `just -f spec/justfile docs-check-repo`.

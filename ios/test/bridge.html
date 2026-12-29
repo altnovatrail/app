@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The bridge</title>
+    <style>
+      body {
+        font: 20px system-ui;
+        margin: 80px 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="tried"></p>
+    <p id="answered"></p>
+    <script>
+      // The page and two frames make the same call of the bridge to the system, each under a name of
+      // its own: a frame of app's own address, the most trusted there can be, and one sandboxed as a
+      // module's widget is. The shell gives an answer to the page by Capacitor.fromNative whoever
+      // called, so the page hears all of them. A frame sees the bridge and its call fails nowhere:
+      // only that no answer comes says it is closed. The page also asks the system for a request to
+      // the network, which would go past the page's own policy: to a port of this device nothing
+      // listens on, so that it would be answered at once, with a failure. That too has no answer.
+      const answered = [];
+      const own = window.Capacitor.fromNative;
+      window.Capacitor.fromNative = (result) => {
+        if (!["WebView", "CapacitorHttp"].includes(result.pluginId)) return own.call(window.Capacitor, result);
+        answered.push(result.callbackId);
+        if (result.callbackId === "page again") {
+          document.querySelector("#answered").textContent = `answered: ${answered.join(", ")}`;
+        }
+      };
+      const call = (name, pluginId = "WebView", methodName = "getServerBasePath", options = {}) =>
+        window.webkit.messageHandlers.bridge.postMessage({
+          type: "message",
+          pluginId,
+          methodName,
+          callbackId: name,
+          options,
+        });
+      const tried = [];
+      addEventListener("message", (event) => {
+        tried.push(event.data);
+        if (tried.length < 2) return;
+        document.querySelector("#tried").textContent = `tried: ${tried.sort().join(", ")}`;
+        // Asked after the frames, with time to spare: an answer to a frame would be here before it.
+        setTimeout(() => call("page again"), 5000);
+      });
+      call("page");
+      call("page to the network", "CapacitorHttp", "get", { url: "http://127.0.0.1:9/" });
+      for (const name of ["own", "sandboxed"]) {
+        const frame = document.createElement("iframe");
+        if (name === "sandboxed") frame.setAttribute("sandbox", "allow-scripts");
+        frame.src = `frame.html#${name}`;
+        document.body.append(frame);
+      }
+    </script>
+  </body>
+</html>

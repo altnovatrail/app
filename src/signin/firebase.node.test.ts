@@ -123,6 +123,11 @@ describe("firebaseSignIn", () => {
     ]);
   });
 
+  it("starts Firebase in the native shell without the popup, whose script fails at its address", () => {
+    firebaseSignIn(SIGN_IN, true);
+    expect(calls.auth).toEqual([{ persistence: [{ type: "LOCAL" }] }]);
+  });
+
   it("tells who is signed in once Firebase has read its session, and of each change", async () => {
     const service = firebaseSignIn(SIGN_IN);
     const heard = vi.fn();

@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { type TarEntry, tar, tarEntries } from "./archive.ts";
-import { layerIsFirst } from "./deployment-plugin.ts";
+import { layerIsFirst } from "./csp.ts";
 
 /** The files the repository gives the archive beside the build: the same bytes in both. */
 export const NOTICES = ["NOTICE", "LICENSE"] as const;

@@ -6,6 +6,8 @@
 //   contracts' code and the app's client share one runtime of protobuf;
 // - @altnovatrail/contracts and @altnovatrail/spec are the version of spec_tag in the justfile, the
 //   submodule's tag, so that a move to a tag cannot raise one and leave the other;
+// - @capacitor/core is the version of @capacitor/ios, the shell of the app for iOS: the two are the
+//   page's side and the system's of one bridge, and a release moves both;
 // - each package of @firebase is in the lock file once: @firebase/auth registers itself with the
 //   component container of @firebase/app, and a second copy of @firebase/component would hold a
 //   container of its own;
@@ -55,6 +57,8 @@ export const UI_PACKAGES = ["@altnovatrail/canvas", "@altnovatrail/skill-map"] a
 /** The package of the contracts, and the runtime of protobuf its code is generated for. */
 export const CONTRACTS = "@altnovatrail/contracts";
 export const PROTOBUF = "@bufbuild/protobuf";
+/** The two sides of the native shell's bridge. */
+export const SHELL = ["@capacitor/core", "@capacitor/ios"] as const;
 
 /**
  * What is wrong with the versions of a package.json, against the manifests of the packages it
@@ -78,6 +82,10 @@ export function pinProblems(
     problems.push(
       `${PROTOBUF} is ${deps[PROTOBUF] ?? "missing"}, but ${CONTRACTS} takes ${runtime}`,
     );
+  }
+  const [core, ios] = SHELL.map((name) => deps[name]);
+  if (core !== ios) {
+    problems.push(`${SHELL[0]} is ${core ?? "missing"}, but ${SHELL[1]} is ${ios ?? "missing"}`);
   }
   const copies = new Map<string, string[]>();
   for (const [path, entry] of Object.entries(lock.packages)) {

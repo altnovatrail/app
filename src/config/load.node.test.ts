@@ -56,6 +56,15 @@ describe("loadDeployment", () => {
     expect(await loadDeployment(ORIGIN, answering(cut))).toEqual({ kind: "offline" });
   });
 
+  it("in the native shell, is unconfigured when the request fails: the file is not in the app", async () => {
+    expect(
+      await loadDeployment("capacitor://localhost", answering(new TypeError("failed"))),
+    ).toEqual({ kind: "unconfigured", detail: "/deployment.json is not in the app" });
+    expect(
+      (await loadDeployment("capacitor://localhost", answering(json(JSON.stringify(FILE))))).kind,
+    ).toBe("ready");
+  });
+
   it("is unconfigured for an answer that is not the file, and says why in English", async () => {
     const cases: [Response, string][] = [
       [json("{}", { status: 404 }), "/deployment.json answered 404"],

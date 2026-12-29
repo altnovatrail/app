@@ -19,6 +19,7 @@ import {
   signOut,
 } from "@firebase/auth";
 import type { Deployment } from "../config/deployment.ts";
+import { inShell } from "../shell/shell.ts";
 import type { SignInResult, SignInService } from "./service.ts";
 
 /** The codes of Firebase Auth's errors of the window, without their `auth/`, and what they come to. */
@@ -54,8 +55,15 @@ export function resultOf(error: unknown): SignInResult {
   }
 }
 
-/** The sign-in service of a deployment's Firebase project. Made once for a page. */
-export function firebaseSignIn(signIn: Deployment["signIn"]): SignInService {
+/**
+ * The sign-in service of a deployment's Firebase project. Made once for a page. In the native shell
+ * Firebase starts without the popup resolver: on an iPhone it loads Google's script at once, the
+ * script throws at an address that is no web one, and the start never ends.
+ */
+export function firebaseSignIn(
+  signIn: Deployment["signIn"],
+  shell: boolean = inShell(),
+): SignInService {
   const app = initializeApp({
     apiKey: signIn.apiKey,
     authDomain: signIn.authDomain,
@@ -64,7 +72,7 @@ export function firebaseSignIn(signIn: Deployment["signIn"]): SignInService {
   });
   const auth: Auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence],
-    popupRedirectResolver: browserPopupRedirectResolver,
+    ...(shell ? {} : { popupRedirectResolver: browserPopupRedirectResolver }),
   });
   let user: string | null | undefined;
   const listeners = new Set<() => void>();

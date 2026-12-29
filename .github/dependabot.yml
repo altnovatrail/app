@@ -40,6 +40,9 @@ updates:
       # firebase package pins them.
       firebase:
         patterns: ["@firebase/*"]
+      # The two sides of the native shell's bridge, held to one version by scripts/pins.ts.
+      capacitor:
+        patterns: ["@capacitor/*"]
     ignore:
       # The types of Node follow the major version of the Node in .devcontainer/Dockerfile, which
       # moves by hand.
