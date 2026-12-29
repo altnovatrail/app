@@ -154,6 +154,12 @@ Read 2026-11-24. Google publishes neither the source of the iframe's script nor 
 Read 2026-12-22, [Manage links between your Google Account and apps or services](https://support.google.com/accounts/answer/13533235), in English and in Russian: the page's own name, and where the owner removes the link "Sign in with Google" by hand.
 - In English: "linked apps page", its button "View your linked apps"; in Russian: «страница связанных приложений», «Посмотреть связанные приложения»; both lead to `https://myaccount.google.com/linkedapps`.
 
+### 7.9. Google's sign-in in the app for iOS
+
+Read 2026-12-29:
+- [OAuth 2.0 Policies](https://developers.google.com/identity/protocols/oauth2/policies): "A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control";
+- [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), the parameters of the request: `select_account` — "The authorization server prompts the user to select a user account"; `hl` — "A BCP 47 language tag used to specify the display language for the sign-in, account chooser, and consent screens".
+
 ## 8. Interface languages and accessibility
 
 Standards, laws and pages with no version for the interface languages and accessibility. A library's documentation and code, a package's versions and dependencies, a browser's code and CLDR's data at a version, and the files of the other NovaTrail repositories and of MathTrail at a commit are a link beside the claim; what `Intl` gives in Node, the tests of `src/i18n/`.

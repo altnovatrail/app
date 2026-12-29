@@ -1,4 +1,5 @@
 {
+  "loggingBehavior": "none",
   "displayFeatures": { "polyfill": false },
   "packageClassList": [],
   "plugins": {

@@ -45,6 +45,7 @@ What moves together:
 - a new package or version in the lock file, and `NOTICE`, which `scripts/notice.ts` holds to it and `just pin-notice` writes for the packages of `@altnovatrail`; a package the build ships needs a license compatible with Apache-2.0;
 - `@altnovatrail/contracts` and `@altnovatrail/spec`, at the tag of the `spec` submodule, with `@bufbuild/protobuf` at the version the contracts name (`scripts/pins.ts`);
 - `@capacitor/core` and `@capacitor/ios`, one version, with `NOTICE`: after a new one, the full pass of the workflow iOS, whose test holds that the bridge answers no frame;
+- AppAuth for iOS, by hand, since Dependabot does not see it: its version in `ios/App/App.xcodeproj/project.pbxproj`, its version and revision in `Package.resolved`, read from the tag's commit, and its line in `NOTICE`; then the full pass of the workflow iOS;
 - the machines, Xcode's versions and build numbers and the simulators of `.github/workflows/ios.yml`, and `IPHONEOS_DEPLOYMENT_TARGET` of `ios/App/App.xcodeproj/project.pbxproj`;
 - how a lesson's step is laid — `src/lesson/interactive/`, `src/paper/aside.ts`, the version of `@altnovatrail/canvas` — and `walk/sweep/known.txt`: `just sweep <a worktree of modules>`, by hand, finds nothing new, and what is gone leaves the list by its `--write-known`;
 - the words the screens show, in both `src/i18n/ru.ts` and `src/i18n/en.ts`.

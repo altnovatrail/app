@@ -99,8 +99,9 @@ ios-web deployment="ios/deployment.test.json": build
 
 # The app for iOS for a simulator, in ios/DerivedData/, on a Mac alone, with Xcode chosen by
 # DEVELOPER_DIR or xcode-select: the web folder, then ios/build.sh.
-ios-build deployment="ios/deployment.test.json": (ios-web deployment)
-    ios/build.sh
+# Settings of the build come after the file, as APP_GOOGLE_CLIENT_ID=… for the sign-in.
+ios-build deployment="ios/deployment.test.json" *settings: (ios-web deployment)
+    ios/build.sh {{ settings }}
 
 # The tests of the app for iOS on a simulator, on a Mac alone, once ios-build has built it, e.g.
 # just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short and full are.

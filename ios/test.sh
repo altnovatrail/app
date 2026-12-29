@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # The tests of the app for iOS on one simulator, once ios/build.sh has built it:
 # ios/test.sh "<device>" <iOS> [short|full], as ios/test.sh "iPhone 18 Pro" 27.2. short, the word by
-# default, opens the app as it was built, up to the sign-in; full also opens it without its
-# /deployment.json, and with a page that tries the bridge to the system from frames. The two are
-# made of the built app itself, signed anew, so what is tested has no switch for a test in it.
+# default, opens the app up to the sign-in, built with no client of Google's and with one no Google
+# knows, whose window is closed at the system's question; full also signs in with stand-ins for
+# Google and the sign-in service, opens the app without its /deployment.json, and with a page that
+# tries the bridge to the system from frames. Each is made of the built app itself, signed anew, so
+# what is tested has no switch for a test in it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -36,7 +38,7 @@ trap finish EXIT
 failed=0
 check() { # check <test>: one test on the app as it lies now
     say "$1"
-    if TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -project App/App.xcodeproj -scheme App \
+    if TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
         -derivedDataPath DerivedData -destination "id=$udid" -destination-timeout 600 \
         -parallel-testing-enabled NO -only-testing:"AppUITests/ShellTests/$1" > "$out/$1.log" 2>&1; then
         say "$1 passed"
@@ -50,14 +52,28 @@ check() { # check <test>: one test on the app as it lies now
 say "boot"
 if xcrun simctl boot "$udid" 2> "$out/boot.log"; then booted=yes; fi
 xcrun simctl bootstatus "$udid" -b > /dev/null
-check testOpens
+client() { # client <ID>: Google's client in the app's Info.plist, as APP_GOOGLE_CLIENT_ID sets it
+    plutil -replace GoogleClientID -string "$1" "$app/Info.plist"
+}
+sign() { codesign --force --sign - "$app" 2>> "$out/run.log"; }
+client ""
+sign
+check testNoClient
+client 000000000000-synthetic.apps.googleusercontent.com
+sign
+check testAsks
 if [[ "$part" == full ]]; then
-    rm "$app/public/deployment.json"
-    codesign --force --sign - "$app" 2>> "$out/run.log"
+    cp test/signin.js "$app/public/"
+    sed -i '' 's|</head>|<script src="signin.js"></script></head>|' "$app/public/index.html"
+    sign
+    check testSignsIn
+    cp "$kept/App.app/public/index.html" "$app/public/index.html"
+    rm "$app/public/deployment.json" "$app/public/signin.js"
+    sign
     check testNotSetUp
     cp test/bridge.html test/frame.html "$app/public/"
     jq '.server.appStartPath = "bridge.html"' "$kept/App.app/capacitor.config.json" > "$app/capacitor.config.json"
-    codesign --force --sign - "$app" 2>> "$out/run.log"
+    sign
     check testBridge
 fi
 exit "$failed"

@@ -7,6 +7,12 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { shippedPackages } from "./notice.ts";
 
+const resolved = JSON.parse(
+  readFileSync(
+    "ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+    "utf8",
+  ),
+);
 const project = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
 const plist = readFileSync("ios/App/App/Info.plist", "utf8");
 const config = JSON.parse(readFileSync("ios/App/App/capacitor.config.json", "utf8"));
@@ -50,13 +56,39 @@ describe("the project of the app for iOS", () => {
     expect(values("DEVELOPMENT_TEAM")).toEqual([]);
     expect(held("CFBundleIdentifier")).toEqual(["$(PRODUCT_BUNDLE_IDENTIFIER)"]);
     expect(held("CFBundleDisplayName")).toEqual(["$(APP_NAME)"]);
+    // The system names the app by this one when it asks about the sign-in.
+    expect(held("CFBundleName")).toEqual(["$(APP_NAME)"]);
     expect(held("CFBundleShortVersionString")).toEqual(["$(MARKETING_VERSION)"]);
     expect(held("CFBundleVersion")).toEqual(["$(CURRENT_PROJECT_VERSION)"]);
   });
 
-  it("builds in no Swift code but its own and packages the lock file ships", () => {
-    // A package by an address would be past the licenses' check, the NOTICE and the integrity.
-    expect(project).not.toContain("XCRemoteSwiftPackageReference");
+  it("takes Google's client from the build, and holds none", () => {
+    expect(values("APP_GOOGLE_CLIENT_ID")).toEqual(['""']);
+    expect(held("GoogleClientID")).toEqual(["$(APP_GOOGLE_CLIENT_ID)"]);
+  });
+
+  it("builds in no Swift code but its own, packages the lock file ships and AppAuth", () => {
+    // npm has no AppAuth: it comes by its address, at the revision Package.resolved holds, and the
+    // licenses' check does not see it, so NOTICE is held to it here.
+    expect(project.match(/isa = XCRemoteSwiftPackageReference;/g)).toHaveLength(1);
+    expect(values("repositoryURL")).toEqual(['"https://github.com/openid/AppAuth-iOS.git"']);
+    expect(values("kind")).toEqual(["exactVersion"]);
+    const [version] = values("version");
+    expect(resolved.pins).toEqual([
+      {
+        identity: "appauth-ios",
+        kind: "remoteSourceControl",
+        location: "https://github.com/openid/AppAuth-iOS.git",
+        state: { revision: expect.stringMatching(/^[0-9a-f]{40}$/), version },
+      },
+    ]);
+    expect(readFileSync("NOTICE", "utf8")).toContain(`AppAuth for iOS ${version}, `);
+    // The builds take the revisions of the file, never a newer answer of the address.
+    for (const script of ["ios/build.sh", "ios/test.sh"]) {
+      const text = readFileSync(script, "utf8");
+      expect(text.match(/-onlyUsePackageVersionsFromResolvedFile/g), script).toHaveLength(1);
+      expect(text.match(/xcodebuild [bt]/g), script).toHaveLength(1);
+    }
     const shipped = shippedPackages(JSON.parse(readFileSync("package-lock.json", "utf8")));
     const paths = [...project.matchAll(/relativePath = "(.+)";/g)].map((m) =>
       resolve("ios/App", m[1] as string),
@@ -64,7 +96,7 @@ describe("the project of the app for iOS", () => {
     expect(paths).toEqual([resolve("node_modules/@capacitor/ios")]);
     expect(shipped.map((pkg) => resolve(pkg.path))).toEqual(expect.arrayContaining(paths));
     // Of Capacitor's products the one without Cordova.
-    expect(values("productName")).toEqual(["App", "AppUITests", "Capacitor"]);
+    expect(values("productName")).toEqual(["App", "AppUITests", "Capacitor", "AppAuth"]);
   });
 
   it("gives the page no way to the network past its policy", () => {
@@ -75,6 +107,10 @@ describe("the project of the app for iOS", () => {
       CapacitorHttp: { disabled: true },
       CapacitorCookies: { disabled: true },
     });
+  });
+
+  it("writes no answer of the bridge to the log, Google's tokens among them", () => {
+    expect(config.loggingBehavior).toBe("none");
   });
 
   it("puts no script of the shell into the frames of others", () => {

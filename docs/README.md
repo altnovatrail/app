@@ -32,7 +32,7 @@ The app for iPhone and iPad is this repository's build in a native shell, the pr
 
 The bundle ID and the name are settings of the build, an example's in the tree: `ios/build.sh APP_BUNDLE_ID=<your ID> APP_NAME=<your name>`. An app of your own takes both of its own.
 
-The app does not sign in yet.
+It signs in by Google's client of the type iOS, made for its bundle ID in your deployment's Firebase project: Google Auth Platform → Clients → Create client → iOS. The client's ID, no secret, is one more setting: `just ios-build <file> APP_BUNDLE_ID=<your ID> APP_GOOGLE_CLIENT_ID=<the client's ID>`, the words of a setting without spaces. Without it, "Sign in with Google" says that the app isn't set up.
 
 ## Releases
 

@@ -12,6 +12,8 @@
 		A10000000000000000000003 /* public in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* public */; };
 		A10000000000000000000004 /* Capacitor in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000002 /* Capacitor */; };
 		A10000000000000000000005 /* ShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* ShellTests.swift */; };
+		A10000000000000000000006 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* GoogleSignIn.swift */; };
+		A10000000000000000000007 /* AppAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000004 /* AppAuth */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,6 +34,7 @@
 		A20000000000000000000005 /* ShellTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000006 /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000007 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000008 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +43,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000004 /* Capacitor in Frameworks */,
+				A10000000000000000000007 /* AppAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -59,6 +63,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000001 /* App.swift */,
+				A20000000000000000000008 /* GoogleSignIn.swift */,
 				A20000000000000000000002 /* capacitor.config.json */,
 				A20000000000000000000004 /* Info.plist */,
 				A20000000000000000000003 /* public */,
@@ -101,6 +106,7 @@
 			name = App;
 			packageProductDependencies = (
 				A90000000000000000000002 /* Capacitor */,
+				A90000000000000000000004 /* AppAuth */,
 			);
 			productName = App;
 			productReference = A20000000000000000000006 /* App.app */;
@@ -148,6 +154,7 @@
 			mainGroup = A30000000000000000000001;
 			packageReferences = (
 				A90000000000000000000001 /* XCLocalSwiftPackageReference "../../node_modules/@capacitor/ios" */,
+				A90000000000000000000003 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */,
 			);
 			productRefGroup = A30000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -177,6 +184,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* App.swift in Sources */,
+				A10000000000000000000006 /* GoogleSignIn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -204,6 +212,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APP_BUNDLE_ID = org.example.novatrail;
+				APP_GOOGLE_CLIENT_ID = "";
 				APP_NAME = NovaTrail;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -228,6 +237,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				APP_BUNDLE_ID = org.example.novatrail;
+				APP_GOOGLE_CLIENT_ID = "";
 				APP_NAME = NovaTrail;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -335,11 +345,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A90000000000000000000003 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/openid/AppAuth-iOS.git";
+			requirement = {
+				kind = exactVersion;
+				version = 3.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		A90000000000000000000002 /* Capacitor */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A90000000000000000000001 /* XCLocalSwiftPackageReference "../../node_modules/@capacitor/ios" */;
 			productName = Capacitor;
+		};
+		A90000000000000000000004 /* AppAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A90000000000000000000003 /* XCRemoteSwiftPackageReference "AppAuth-iOS" */;
+			productName = AppAuth;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -2279,8 +2279,11 @@
 
 ## The app for iOS
 
-**R101. The project of the app for iOS takes Capacitor's code from `node_modules` and nothing else, its web folder is written on Linux by one script of this repository, and its check on macOS is a workflow apart from CI.**
+**R101. The project of the app for iOS takes Capacitor's code from `node_modules` and one Swift package by its address, AppAuth, its web folder is written on Linux by one script of this repository, and its check on macOS is a workflow apart from CI.**
 - **No command line of Capacitor.** `@capacitor/core` and `@capacitor/ios` are in `dependencies`, at one version. The project refers to the package's folder by its path, and `scripts/shell.ts` writes the web folder.
+- **AppAuth by its address**, at an exact version and the revision of `Package.resolved`, since npm does not have it. A test holds the project, the revision and `NOTICE` together, and no other package is let in.
+- **The bridge by the shell's own object in the page**, `Capacitor.nativePromise`, not by the package `@capacitor/core`: the site would carry its code for a call it never makes.
+- **Capacitor's log is off**: it writes the start of each answer of the bridge, and with it Google's tokens.
 - **One script for every builder.** The recipes, the workflow and a deployment's rollout run the same `scripts/shell.ts`, on the code of this repository alone.
 - **Linux writes the web folder**, a machine with macOS only builds and tests.
 - **A workflow of its own**, not required for a merge: the short pass where the shell is touched, the full one by the button. Xcode is held by its build number, before anything is built.
@@ -2291,6 +2294,6 @@
 
 — *Why:* the package's path keeps one source of versions, licenses and integrity, the lock file, for the web and the native code alike. A policy or a file checked by two programs would come apart. Machines with macOS are few and slow to come, and a release of the site must not wait for them.
 
-— *Rejected:* Capacitor's command line — some ninety packages more, to copy a folder and write two files; its Swift package from GitHub — a second list of versions, past the license check and `NOTICE`; the web folder built on macOS — the toolchain there is not ours; the job inside CI — a machine that does not come would hold the release; a switch in the app for the tests — it would ship; a bridge test that only reads Capacitor's code — it would not see the system's part change.
+— *Rejected:* Capacitor's command line — some ninety packages more, to copy a folder and write two files; its Swift package from GitHub — npm has the same code, under the lock file, the license check and `NOTICE`; AppAuth copied into the tree — some hundred files of code of security to hold by hand; the web folder built on macOS — the toolchain there is not ours; the job inside CI — a machine that does not come would hold the release; a switch in the app for the tests — it would ship; a bridge test that only reads Capacitor's code — it would not see the system's part change.
 
 — *Consequence:* `ios/`; `src/shell/`; `src/config/load.ts`, `deployment.ts`; `src/signin/firebase.ts`; `scripts/shell.ts`, `csp.ts`, `pins.ts`, `shell.test.ts`, `ios.test.ts`; `.github/workflows/ios.yml`, `.github/dependabot.yml`; the justfile; `package.json`; `NOTICE`; [architecture.md](architecture.md).

@@ -1,6 +1,7 @@
 // The adapter of Firebase Auth on mocks of its packages: the parameters of the file
-// explicitly, indexedDBLocalPersistence alone and the popup resolver, Google's window, the language
-// of the window, the tokens, and what each error of the window comes to; and, as Vitest runs it
+// explicitly, indexedDBLocalPersistence alone and the popup resolver, Google's window — the popup of
+// a browser and the native shell's own —, the language of the window, the tokens, and what each
+// error of the window comes to; and, as Vitest runs it
 // with import.meta.env.DEV, the local build's sign-in by the development token.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,13 @@ const calls = vi.hoisted(() => ({
   reauth: [] as unknown[],
   custom: [] as string[],
 }));
+// The native shell's window and what Firebase says of its tokens.
+const shell = vi.hoisted(() => ({
+  asked: [] as (string | null)[],
+  closed: undefined as unknown,
+  refused: undefined as unknown,
+  signed: [] as unknown[],
+}));
 const popup = vi.hoisted(() => ({ error: undefined as unknown }));
 const custom = vi.hoisted(() => ({
   error: undefined as unknown,
@@ -29,6 +37,13 @@ const reauth = vi.hoisted(() => ({
   signed: undefined as { accessToken?: string } | undefined,
 }));
 
+vi.mock("../shell/google.ts", () => ({
+  askGoogle: async (language: string | null) => {
+    shell.asked.push(language);
+    if (shell.closed !== undefined) throw shell.closed;
+    return { idToken: "synthetic-id-token", accessToken: "synthetic-access-token" };
+  },
+}));
 vi.mock("@firebase/app", () => ({
   initializeApp: (options: unknown) => {
     calls.app.push(options);
@@ -40,6 +55,9 @@ vi.mock("@firebase/auth", () => ({
   browserPopupRedirectResolver: { resolver: true },
   GoogleAuthProvider: class {
     readonly providerId = "google.com";
+    static credential(idToken: string, accessToken: string) {
+      return { idToken, accessToken };
+    }
     static credentialFromResult(signed: { accessToken?: string } | undefined) {
       return signed === undefined ? null : { accessToken: signed.accessToken };
     }
@@ -62,6 +80,14 @@ vi.mock("@firebase/auth", () => ({
     expect(provider.providerId).toBe("google.com");
     if (reauth.error !== undefined) throw reauth.error;
     return reauth.signed;
+  },
+  signInWithCredential: async (_auth: unknown, credential: unknown) => {
+    shell.signed.push(credential);
+    if (shell.refused !== undefined) throw shell.refused;
+  },
+  reauthenticateWithCredential: async (user: unknown, credential: unknown) => {
+    shell.signed.push([user, credential]);
+    if (shell.refused !== undefined) throw shell.refused;
   },
   signInWithCustomToken: async (_auth: unknown, token: string) => {
     calls.custom.push(token);
@@ -105,6 +131,11 @@ beforeEach(() => {
   reauth.signed = undefined;
   server.token = undefined;
   auth.currentUser = null;
+  auth.languageCode = null;
+  shell.asked.length = 0;
+  shell.signed.length = 0;
+  shell.closed = undefined;
+  shell.refused = undefined;
 });
 
 describe("firebaseSignIn", () => {
@@ -225,6 +256,69 @@ describe("firebaseSignIn", () => {
     expect(await service.reauthenticate()).toEqual({ kind: "mismatch" });
     expect(calls.custom).toHaveLength(2);
     expect(calls.reauth).toEqual([]);
+  });
+});
+
+describe("firebaseSignIn in the native shell", () => {
+  const TOKENS = { idToken: "synthetic-id-token", accessToken: "synthetic-access-token" };
+
+  it("signs in by the tokens of the system's window, in the language of the screen", async () => {
+    const service = firebaseSignIn(SIGN_IN, true);
+    service.setLanguage("ru");
+    expect(await service.signIn()).toEqual({ kind: "done" });
+    expect(shell.asked).toEqual(["ru"]);
+    expect(shell.signed).toEqual([TOKENS]);
+    expect(calls.popup).toBe(0);
+  });
+
+  it("signs the same user in again, refreshes the token and gives Google's for the revocation", async () => {
+    const service = firebaseSignIn(SIGN_IN, true);
+    const refreshed: boolean[] = [];
+    const user = {
+      uid: "uid-1",
+      getIdToken: async (refresh: boolean) => {
+        refreshed.push(refresh);
+        return "fresh";
+      },
+    };
+    auth.currentUser = user;
+    expect(await service.reauthenticate()).toEqual({
+      kind: "done",
+      accessToken: "synthetic-access-token",
+    });
+    expect(shell.signed).toEqual([[user, TOKENS]]);
+    expect(refreshed).toEqual([true]);
+    expect(calls.reauth).toEqual([]);
+    shell.refused = { code: "auth/user-mismatch" };
+    expect(await service.reauthenticate()).toEqual({ kind: "mismatch" });
+    expect(refreshed).toEqual([true]);
+  });
+
+  it("says a closed window, no network and a client the project does not know as on the site", async () => {
+    const service = firebaseSignIn(SIGN_IN, true);
+    auth.currentUser = { uid: "uid-1", getIdToken: async () => "t" };
+    for (const [code, result] of [
+      ["window-closed", { kind: "closed" }],
+      ["no-network", { kind: "offline" }],
+      ["no-client", { kind: "unconfigured", code: "no-client" }],
+      ["client-refused", { kind: "unconfigured", code: "client-refused" }],
+      ["no-window", { kind: "unknown", code: "no-window" }],
+    ] as const) {
+      shell.closed = { code };
+      expect(await service.signIn(), code).toEqual(result);
+      expect(await service.reauthenticate(), code).toEqual(result);
+    }
+    expect(shell.signed).toEqual([]);
+    shell.closed = undefined;
+    for (const [code, result] of [
+      ["auth/invalid-credential", { kind: "unconfigured", code: "client-refused" }],
+      ["auth/network-request-failed", { kind: "offline" }],
+      ["auth/operation-not-allowed", { kind: "unconfigured", code: "operation-not-allowed" }],
+    ] as const) {
+      shell.refused = { code };
+      expect(await service.signIn(), code).toEqual(result);
+      expect(await service.reauthenticate(), code).toEqual(result);
+    }
   });
 });
 

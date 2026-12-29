@@ -45,6 +45,10 @@ app for iOS does not build in. Its notice:
   This product includes software developed at
   The Apache Software Foundation (http://www.apache.org/).
 
+The app for iOS alone also builds in AppAuth for iOS 3.1.0, https://github.com/openid/AppAuth-iOS,
+Copyright The AppAuth Authors, under the Apache License, Version 2.0: its text is below. It holds no
+NOTICE of its own.
+
 The build of this app includes the "G" logo of Google, src/signin/google-g.svg, on its button
 "Sign in with Google": Google's artwork and a trademark of Google LLC, taken unchanged from
 Google's pre-approved Sign in with Google button assets, only its white circle left out, and used
