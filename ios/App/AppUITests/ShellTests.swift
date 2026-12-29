@@ -2,10 +2,12 @@ import XCTest
 
 // The app on a simulator, each test on a copy of it that ios/test.sh lays out: with no client of
 // Google's, with a synthetic one, with stand-ins for Google and the sign-in service, without
-// /deployment.json, and with the page that tries the bridge. The waits are in minutes: a
+// /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits are in minutes: a
 // machine of GitHub's with a simulator running may take that long for what is instant elsewhere.
 final class ShellTests: XCTestCase {
     private let patience: TimeInterval = 300
+    /// Where the app keeps the copies of the work, in its Library.
+    private let work = "Application Support/Work"
 
     override func setUp() {
         continueAfterFailure = false
@@ -82,12 +84,45 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(line.firstMatch.exists, "the line for whoever deployed the copy is not there")
     }
 
+    /// The work the server does not have outlives the system's erasure of the page's storage: the app
+    /// copies it into its own files, a launch with no storage left brings it back, and an erasure in the
+    /// app takes both. None of it goes into a backup. ios/test/work.js lays the work and says what is there.
+    func testKeepsWork() throws {
+        let app = open("work-copied") { $0.staticTexts["work: copied"] }
+        let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let libraries = try FileManager.default.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)
+            .map { $0.appendingPathComponent("Library", isDirectory: true) }
+        let library = try XCTUnwrap(
+            libraries.first { FileManager.default.fileExists(atPath: $0.appendingPathComponent(work).path) },
+            "no app here has the folder of the copies"
+        )
+        for folder in [work, "WebKit"] {
+            let values = try library.appendingPathComponent(folder).resourceValues(forKeys: [.isExcludedFromBackupKey])
+            XCTAssertEqual(values.isExcludedFromBackup, true, "\(folder) goes into a backup")
+        }
+        app.terminate()
+        // The page's processes go a moment after the app.
+        sleep(10)
+        try FileManager.default.removeItem(at: library.appendingPathComponent("WebKit"))
+        app.launch()
+        let back = app.webViews.staticTexts["work: back, 2 events, a photo of 256 bytes, 1 task"]
+        let came = back.waitForExistence(timeout: patience)
+        keep("work-back", app)
+        XCTAssertTrue(came, "the work did not come back")
+        app.webViews.buttons["erase the work"].tap()
+        let gone = app.webViews.staticTexts["work: erased"].waitForExistence(timeout: patience)
+        keep("work-erased", app)
+        XCTAssertTrue(gone, "the erasure left the work in the databases or in the files")
+        let folder = library.appendingPathComponent(work)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+    }
+
     /// The bridge to the system answers app's page and no frame, not even one of app's own address,
     /// and makes no request to the network for the page either.
     func testBridge() {
         let app = open("bridge") { $0.staticTexts["tried: own, sandboxed"] }
         XCTAssertTrue(
-            app.webViews.staticTexts["answered: page, page again"].waitForExistence(timeout: patience),
+            app.webViews.staticTexts["answered: page, page again; files of a frame: 0"].waitForExistence(timeout: patience),
             "the bridge answered otherwise than the page alone"
         )
     }

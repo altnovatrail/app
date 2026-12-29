@@ -434,7 +434,7 @@ async function eraseAttempt(tx: Transaction, attemptId: string): Promise<void> {
 }
 
 /** A mark of a work on the server as this build writes it; anything else is none. */
-function storedOf(kept: unknown): Stored | undefined {
+export function storedOf(kept: unknown): Stored | undefined {
   const mark = kept as Partial<Record<keyof Stored, unknown>> | null | undefined;
   if (typeof mark?.history !== "number" || typeof mark.submissions !== "number") return undefined;
   return {

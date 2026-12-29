@@ -4,6 +4,8 @@
 // by themselves, with the Home Screen for advice. A profile's data and everything are erased here,
 // each asked first (WCAG 3.3.4); everything signs out too. While a work of a profile is not on the
 // server as far as this device holds it, the page says that the work is on this device alone.
+// In the native shell there is no browser, no Safari and no Home Screen to speak of: the system may
+// erase the data, and the work has its second copy in the app's own files.
 // After the profiles, the voices of the device and on Android and Linux the leave
 // for voicing (../voice/DeviceVoices.tsx). At the owner profile, its own key when it is kept
 // here, by its provider and last four, and "Remove key" — the action of the page Own AI key.
@@ -18,6 +20,7 @@ import type { Api } from "../api/client.ts";
 import { sizeText } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { keyed, useHeldKey, useKeyHolder } from "../ownkey/OwnKeyContext.tsx";
+import { inShell } from "../shell/shell.ts";
 import { type SiteStorage, siteStorage } from "../storage/browser.ts";
 import type { Device } from "../storage/device.ts";
 import { eraseProfile } from "../storage/erase.ts";
@@ -208,11 +211,13 @@ function KeptKeyLine({
 function ProfileOnDevice({
   device,
   profile,
+  shell,
   kept,
   onErased,
 }: {
   readonly device: Device;
   readonly profile: Profile;
+  readonly shell: boolean;
   /** Not read yet when left out. */
   readonly kept: OnDevice | undefined;
   readonly onErased: () => void;
@@ -249,7 +254,9 @@ function ProfileOnDevice({
       {keyed(profile) ? (
         <KeptKeyLine device={device} profileId={profile.profileId} read={kept} />
       ) : null}
-      {copiedOnServer(profile, kept) ? null : <p>{words.text("device.only-here")}</p>}
+      {copiedOnServer(profile, kept) ? null : (
+        <p>{words.text(shell ? "device.only-here-app" : "device.only-here")}</p>
+      )}
       {kept === undefined || kept.kind === "none" || gone ? null : (
         <Erase
           label={words.text("device.erase-profile")}
@@ -314,11 +321,24 @@ function Keeping({ site }: { readonly site: SiteStorage }) {
   );
 }
 
+/** What the native shell's system may erase, and the second copy of the work, whole or not yet. */
+function KeptInFiles({ copied }: { readonly copied: boolean | undefined }) {
+  const { words } = useLanguage();
+  return (
+    <>
+      <p>{words.text("device.system-erases")}</p>
+      <p>{words.text("device.no-backup")}</p>
+      <p role="status">{copied === false ? words.text("device.copy-behind") : null}</p>
+    </>
+  );
+}
+
 export function DevicePage({
   device,
   profiles,
   onEraseAll,
   site = siteStorage,
+  shell = inShell(),
 }: {
   readonly device: Device;
   /** The profiles of the account, as the session has them now. */
@@ -327,12 +347,16 @@ export function DevicePage({
   readonly onEraseAll: () => Promise<"erased" | "left" | "failed">;
   /** What the browser tells of the site's storage: its own when left out. */
   readonly site?: SiteStorage;
+  /** Whether app is open in the native shell. */
+  readonly shell?: boolean;
 }) {
   const { language, words } = useLanguage();
   const api = useApi();
   const sorted = useMemo(() => inOrder(profiles, language), [profiles, language]);
   const id = useId();
   const [read, setRead] = useState<Read | undefined>(undefined);
+  // Whether the second copy of the work is whole; not known yet, and on the site none, when left out.
+  const [copied, setCopied] = useState<boolean | undefined>(undefined);
   const [said, setSaid] = useState<Said | undefined>(undefined);
   // What the device keeps: read when the page opens, and again after each erasure. Only the last
   // read asked is shown, and none once the page has gone.
@@ -348,6 +372,8 @@ export function DevicePage({
       );
       const estimate = await site.estimate();
       if (reads.current === asked) setRead({ kept: new Map(found), estimate });
+      const copied = await device.backend.settle?.();
+      if (reads.current === asked) setCopied(copied);
     })();
   }, [api, device, profiles, site]);
   useEffect(() => {
@@ -365,6 +391,7 @@ export function DevicePage({
           key={profile.profileId}
           device={device}
           profile={profile}
+          shell={shell}
           kept={kept?.get(profile.profileId)}
           onErased={reload}
         />
@@ -374,7 +401,7 @@ export function DevicePage({
         <section className="nt-group" aria-labelledby={`${id}-space`}>
           <h2 id={`${id}-space`}>{words.text("device.space")}</h2>
           <p>
-            {words.text("device.estimate", {
+            {words.text(shell ? "device.estimate-app" : "device.estimate", {
               usage: sizeText(language, estimate.usage),
               quota: sizeText(language, estimate.quota),
             })}
@@ -383,9 +410,15 @@ export function DevicePage({
       )}
       <section className="nt-group" aria-labelledby={`${id}-keeping`}>
         <h2 id={`${id}-keeping`}>{words.text("device.keeping")}</h2>
-        <Keeping site={site} />
-        <p>{words.text("device.browser-erases")}</p>
-        <p>{words.text("device.home-screen")}</p>
+        {shell ? (
+          <KeptInFiles copied={copied} />
+        ) : (
+          <>
+            <Keeping site={site} />
+            <p>{words.text("device.browser-erases")}</p>
+            <p>{words.text("device.home-screen")}</p>
+          </>
+        )}
       </section>
       <section className="nt-group" aria-labelledby={`${id}-erase`}>
         <h2 id={`${id}-erase`}>{words.text("device.erase-all")}</h2>

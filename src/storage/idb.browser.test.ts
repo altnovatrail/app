@@ -4,12 +4,14 @@
 import type { SheetSubmission } from "@altnovatrail/spec/canvas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "vitest/browser";
+import { MemoryFiles } from "../test/files.ts";
 import { type Connection, NewerSchemaError, type Schema, within } from "./backend.ts";
 import { browserDevice, siteStorage } from "./browser.ts";
 import { indexedDbBackend } from "./idb.ts";
 import { addProfile, Profile } from "./profile.ts";
 import { readRegistry, setAccount } from "./registry.ts";
 import { PROFILE_SCHEMA, profileDatabase } from "./schema.ts";
+import { startStorage } from "./start.ts";
 
 const backend = indexedDbBackend();
 const SCHEMA: Schema = { version: 1, stores: { things: { at: "at" }, other: {} } };
@@ -242,6 +244,40 @@ describe("a profile's database of version 4 on IndexedDB", () => {
   });
 });
 
+describe("a database made with records", () => {
+  const records = [
+    { store: "things", key: ["a", 0], value: { at: 1, bytes: new Uint8Array([0, 255]).buffer } },
+    { store: "other", key: "b", value: 0.1 + 0.2 },
+  ];
+
+  it("has them all as it is first opened, and one already there is left as it is", async () => {
+    const database = name();
+    const options = { create: true, onLost: vi.fn(), records };
+    const first = (await backend.open(database, SCHEMA, options)) as Connection;
+    held.push(first);
+    const read = () =>
+      first.read(["things", "other"], async (tx) => ({
+        bytes: ((await tx.get("things", ["a", 0])) as { bytes: ArrayBuffer }).bytes,
+        byIndex: await tx.count("things", { index: "at" }),
+        other: await tx.get("other", "b"),
+      }));
+    const found = await read();
+    expect([...new Uint8Array(found.bytes)]).toEqual([0, 255]);
+    expect([found.byIndex, found.other]).toEqual([1, 0.1 + 0.2]);
+    await first.write(["other"], (tx) => tx.put("other", "b", "newer"));
+    held.push((await backend.open(database, SCHEMA, options)) as Connection);
+    expect((await read()).other).toBe("newer");
+  });
+
+  it("is not there at all where one of them cannot be put", async () => {
+    const database = name();
+    const bad = [...records, { store: "other", key: "c", value: () => {} }];
+    const opening = backend.open(database, SCHEMA, { create: true, onLost: vi.fn(), records: bad });
+    await expect(opening).rejects.toBeDefined();
+    expect(await names()).not.toContain(database);
+  });
+});
+
 describe("what the browser tells of the site's storage", () => {
   it("gives the engine's estimate and whether it keeps the data, and nothing when it throws", async () => {
     const estimate = await siteStorage.estimate();
@@ -271,5 +307,31 @@ describe("the storage on IndexedDB", () => {
     sessionStorage.setItem("y", "2");
     device.webStorage.clear();
     expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
+  });
+
+  it("brings the work back from the shell's files once every database is gone", async () => {
+    const files = new MemoryFiles();
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const device = browserDevice(files);
+    await setAccount(device, "account-1");
+    const profile = await addProfile(device, "p1");
+    await profile?.beginAttempt({ attemptId: "a1", digest: "d1" });
+    const event = { kind: "clear", t: 1 / 3, ids: [1, 2] } as const;
+    await profile?.appendHistory("a1", { from: 0, events: [event] });
+    const photo = { bytes: new Uint8Array([0, 128, 255]), width: 4, height: 3 };
+    await profile?.keepPage({ pageId: "page-1", takenAt: 1, frames: [] }, photo, []);
+    // The page goes out of sight: the files are brought up to date at once.
+    visible.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    const folder = profileDatabase("p1");
+    const all = ["attempts.a1.json", "pages.page-1.json", "photos.page-1.json"];
+    await vi.waitFor(() => expect(files.names(folder)).toEqual(all));
+    for (const database of await names()) await backend.remove(database);
+    expect(await names()).toEqual([]);
+    const next = browserDevice(files);
+    await startStorage(next, { projectId: "example-project", apiKey: "synthetic-web-api-key" });
+    const back = await addProfile(next, "p1");
+    expect((await back?.readAttempt("a1"))?.history).toEqual([event]);
+    expect(await back?.photo("page-1")).toEqual(photo);
   });
 });

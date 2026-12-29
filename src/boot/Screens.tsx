@@ -10,6 +10,7 @@ import { failureText } from "../api/words.ts";
 import { HomeButton } from "../app/HomeButton.tsx";
 import { Screen } from "../app/Screen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { inShell } from "../shell/shell.ts";
 
 /** The line for whoever deployed the copy, in English, with what is wrong. */
 export function operatorLine(detail: string): string {
@@ -98,15 +99,23 @@ export function Unconfigured({ detail }: { readonly detail: string }) {
 
 /**
  * The storage taken away while app was open: the browser erased this origin's data,
- * or the data is there but could not be read, and nothing of it was erased.
+ * or the data is there but could not be read, and nothing of it was erased. In the native shell the
+ * work erased has its copy, and the screen says that it comes back.
  */
-export function StorageGone({ trouble }: { readonly trouble: "erased" | "unreadable" }) {
+export function StorageGone({
+  trouble,
+  shell = inShell(),
+}: {
+  readonly trouble: "erased" | "unreadable";
+  readonly shell?: boolean;
+}) {
   const { words } = useLanguage();
   return (
     <Screen
       title={words.text(trouble === "erased" ? "boot.erased" : "boot.unreadable")}
       layout="failure"
     >
+      {shell && trouble === "erased" ? <p>{words.text("boot.erased-back")}</p> : null}
       <ReloadButton main />
     </Screen>
   );

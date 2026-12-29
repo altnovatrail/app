@@ -15,8 +15,10 @@ import {
 } from "../storage/schema.ts";
 import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { memoryDevice } from "../test/device.ts";
+import { inLanguage } from "../test/language.tsx";
 import { fakeSignIn } from "../test/signin.ts";
 import { Boot, useDeployment, useStorage } from "./Boot.tsx";
+import { StorageGone } from "./Screens.tsx";
 
 /** A button for each language of the device, as the pill and the page Language have. */
 function Choice() {
@@ -416,6 +418,16 @@ describe("Boot and the storage", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Перезагрузить" })).toBeTruthy();
     expect(screen.queryByText("sign-in same")).toBeNull();
+  });
+
+  it("says in the native shell that the work erased comes back, and not of data it could not read", () => {
+    const back = "Unfinished work and pages from paper come back once you sign in";
+    const { rerender } = render(inLanguage(<StorageGone trouble="erased" shell />));
+    expect(screen.getByText(back)).toBeTruthy();
+    rerender(inLanguage(<StorageGone trouble="unreadable" shell />));
+    expect(screen.queryByText(back)).toBeNull();
+    rerender(inLanguage(<StorageGone trouble="erased" />));
+    expect(screen.queryByText(back)).toBeNull();
   });
 
   it("says the data could not be read when the browser closed a connection and the registry is there", async () => {

@@ -70,6 +70,11 @@ Read 2026-11-02. The quotes were checked with `curl` against the text of the pag
 Read 2026-11-23, for erasing the account's data on the device:
 - W3C, [Clear Site Data](https://w3c.github.io/webappsec-clear-site-data/), Editor's Draft, 10 November 2023, the type "storage": "The "storage" type indicates that the server wishes to remove locally stored data associated with the origin of a particular response’s url. This includes storage mechanisms such as (localStorage, sessionStorage, [INDEXEDDB], [WEBDATABASE], etc), as well as tangentially related mechanism such as service worker registrations."; and in the algorithm of clearing site data for a response: "Let origin be response’s url's origin."
 
+### 3.4. An app's web storage on iOS
+
+Read 2026-12-29, for the second copy of the work in the app for iOS:
+- Capacitor, [Data Storage in Capacitor](https://capacitorjs.com/docs/guides/storage), no date on the page: "the OS will reclaim local storage from Web Views if a device is running low on space. The same can be said for IndexedDB at least on iOS".
+
 ## 4. Solving steps and the lesson player
 
 For how `app` leads the solving steps and runs a lesson on the device. What it takes from `canvas`, `api` and `tutor` for them is git: a link to the repository at a commit, beside the claim.

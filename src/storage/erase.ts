@@ -9,6 +9,7 @@ import {
   changeRegistry,
   eraseDatabases,
   liveDatabases,
+  nameCopies,
   type Registry,
   readRegistry,
   type SignIn,
@@ -26,17 +27,24 @@ function accountDatabases(registry: Registry): string[] {
  * "Erase everything on this device", and an account that is no more: every profile's database, the
  * cache, the origin's localStorage and sessionStorage, and last the registry. The sign-out alone
  * erases none of it. Firebase Auth's own `signOut()` comes first, from the sign-in.
- * Gives whether all of it is gone; what is not, the next start erases.
+ * Gives whether all of it is gone; what is not, the next start erases. A copy of the work whose
+ * profile the registry does not name, since the system erased the registry while app was open, goes
+ * too: named first, as all the rest.
  */
 export async function eraseAccount(device: Device): Promise<boolean> {
-  const registry = await readRegistry(device);
+  // Files that could not be looked at hold up none of the rest, and are looked at by the next start.
+  const copied = await (device.backend.copied?.() ?? Promise.resolve([])).catch(() => undefined);
+  const found = await readRegistry(device);
   device.webStorage.clear();
-  if (registry === undefined) return true;
+  if (found === undefined && copied?.length === 0) return true;
   await changeRegistry(device, async (tx) => {
     await tx.delete("registry", "account");
     await tx.put("registry", "ending", true);
   });
-  if (!(await eraseDatabases(device, accountDatabases(registry)))) return false;
+  await nameCopies(device, copied ?? [], true);
+  const registry = await readRegistry(device);
+  const all = registry === undefined ? [] : accountDatabases(registry);
+  if (!(await eraseDatabases(device, all)) || copied === undefined) return false;
   return (await device.remove(REGISTRY)) === "deleted";
 }
 
@@ -80,11 +88,14 @@ export async function accountSeen(device: Device, accountId: string): Promise<bo
 
 /**
  * `CAUSE_NO_ACCESS` while the registry names an account: another account signed in, with no account
- * of NovaTrail, and what is left of the one named goes, the voicing of the device with it.
+ * of NovaTrail, and what is left of the one named goes, the voicing of the device with it. So does
+ * work that came back from its copy (start.ts) and that no account has claimed.
  */
 export async function noAccess(device: Device): Promise<boolean> {
   const registry = await readRegistry(device);
-  if (registry?.account === undefined) return true;
+  if (registry === undefined) return true;
+  if (registry.account === undefined && liveDatabases(registry, "profile").length === 0)
+    return true;
   await changeRegistry(device, async (tx) => {
     await tx.delete("registry", "account");
     await tx.delete("registry", VOICING);

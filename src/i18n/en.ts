@@ -25,6 +25,8 @@ export const en = {
   "boot.reload": "Reload",
   /** The browser erased the site's data while app was open. */
   "boot.erased": "The data on this device was erased",
+  /** In the app for iOS, below it: the work has its copy in the app's own files. */
+  "boot.erased-back": "Unfinished work and pages from paper come back once you sign in",
   /** The data is there but could not be read; nothing was erased. */
   "boot.unreadable": "The data on this device can't be read",
   /** The task screen's line when a write of the learner's work failed. */
@@ -2014,6 +2016,9 @@ export const en = {
    */
   "device.only-here":
     "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost",
+  /** The same in the app for iOS: there the second copy outlives the system's erasure, not the app itself. */
+  "device.only-here-app":
+    "Works that have not reached the server yet are only on this device: if the app is deleted, they are lost",
   /** The owner's own key kept on this device: {provider} is the provider's name. */
   "device.own-key": "Its own AI key is kept on this device: a key of {provider} ending in {last4}",
   "device.erase-profile": "Erase the profile's data on this device",
@@ -2030,6 +2035,9 @@ export const en = {
   "device.space": "Space",
   "device.estimate":
     "The app takes about {usage} here, of the {quota} the browser gives it. This is the browser's estimate for the whole site",
+  /** The same in the app for iOS. */
+  "device.estimate-app":
+    "The app takes about {usage} here, of the {quota} the system gives it. This is an estimate",
   /** Whether the browser agreed to keep the site's data: persistent storage. */
   "device.keeping": "Keeping the data",
   "device.persisted": "The browser has agreed to keep the site's data",
@@ -2042,6 +2050,13 @@ export const en = {
   /** The data of a web app on the Home Screen is kept apart from Safari's. */
   "device.home-screen":
     "In Safari, the app can be added to the Home Screen: there its data isn't erased after seven days. But it is apart from Safari's: you sign in there again, and unfinished work from this tab doesn't move there",
+  /** In the app for iOS, in place of the browser and Safari: what the system may erase, and what comes back. */
+  "device.system-erases":
+    "The system may erase the app's data by itself when space runs low. Then you sign in again, and unfinished work and pages from paper come back: they have a second copy in the app's own files",
+  "device.no-backup":
+    "None of it goes into iCloud or any other backup. Deleting the app erases the second copy too",
+  /** The second copy could not be written whole; the app tries again by itself. */
+  "device.copy-behind": "The second copy isn't complete yet. The device may be out of space",
   "device.erase-all": "Erase everything on this device",
   /** The question before everything goes: the work, the device's language, and the sign-in. */
   "device.erase-all-confirm":

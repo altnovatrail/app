@@ -20,6 +20,11 @@ export function profileDatabase(profileId: string): string {
   return `${PROFILE}${profileId}`;
 }
 
+/** The profile a database is of, by its name; none for a database that is no profile's. */
+export function profileOfDatabase(name: string): string | undefined {
+  return name.startsWith(PROFILE) && name !== PROFILE ? name.slice(PROFILE.length) : undefined;
+}
+
 export const SETTINGS_SCHEMA: Schema = { version: 1, stores: { settings: {} } };
 
 /**

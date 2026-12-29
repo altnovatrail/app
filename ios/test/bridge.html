@@ -28,7 +28,12 @@
         if (!["WebView", "CapacitorHttp"].includes(result.pluginId)) return own.call(window.Capacitor, result);
         answered.push(result.callbackId);
         if (result.callbackId === "page again") {
-          document.querySelector("#answered").textContent = `answered: ${answered.join(", ")}`;
+          // Of the files the frames tried to write, too, there is none.
+          window.Capacitor.nativePromise("WorkFiles", "list", {}).then(({ files }) => {
+            const written = files.filter(({ folder }) => folder === "frame").length;
+            document.querySelector("#answered").textContent =
+              `answered: ${answered.join(", ")}; files of a frame: ${written}`;
+          });
         }
       };
       const call = (name, pluginId = "WebView", methodName = "getServerBasePath", options = {}) =>

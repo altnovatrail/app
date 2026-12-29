@@ -3,8 +3,9 @@
 # ios/test.sh "<device>" <iOS> [short|full], as ios/test.sh "iPhone 18 Pro" 27.2. short, the word by
 # default, opens the app up to the sign-in, built with no client of Google's and with one no Google
 # knows, whose window is closed at the system's question; full also signs in with stand-ins for
-# Google and the sign-in service, opens the app without its /deployment.json, and with a page that
-# tries the bridge to the system from frames. Each is made of the built app itself, signed anew, so
+# Google and the sign-in service, lays work in the app's storage and erases the storage under it,
+# opens the app without its /deployment.json, and with a page that tries the bridge to the system from
+# frames. Each is made of the built app itself, signed anew, so
 # what is tested has no switch for a test in it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
@@ -63,12 +64,17 @@ client 000000000000-synthetic.apps.googleusercontent.com
 sign
 check testAsks
 if [[ "$part" == full ]]; then
-    cp test/signin.js "$app/public/"
-    sed -i '' 's|</head>|<script src="signin.js"></script></head>|' "$app/public/index.html"
-    sign
+    script() { # script <file>: the page as it was built, with a script of the tests before app's own
+        cp "test/$1" "$app/public/"
+        sed "s|</head>|<script src=\"$1\"></script></head>|" "$kept/App.app/public/index.html" > "$app/public/index.html"
+        sign
+    }
+    script work.js
+    check testKeepsWork
+    script signin.js
     check testSignsIn
     cp "$kept/App.app/public/index.html" "$app/public/index.html"
-    rm "$app/public/deployment.json" "$app/public/signin.js"
+    rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/work.js"
     sign
     check testNotSetUp
     cp test/bridge.html test/frame.html "$app/public/"

@@ -10,7 +10,7 @@ The number before a line is its section; a subsection is found by its heading. R
 
 - 1 — what `app` does and does not do, its data and links; 2 — the decisions its card left to take, each with its answer.
 - 3.1 — the framework, the build, the routes and the canvas element in React; the packages, their licenses, the tests and the icons; the recipes, the devcontainer and CI.
-- 3.2 — storage on the device: what lies there and how much; what is erased when, the page "This device" and what goes into the export; its code.
+- 3.2 — storage on the device: what lies there and how much; its second copy in the app for iOS; what is erased when, the page "This device" and what goes into the export; its code.
 - 3.3 — solving a task of a module: its route, the attempt, the check and the marks. 3.4 — the lesson player: a lesson segment by segment, its code, and the lesson by stages with a module's widget.
 - 3.5 — voicing: the choice of the voice and its limits; its code and tests. 3.6 — the own key.
 - 3.7 — the deployment configuration: `/deployment.json`, the CSP, one signed build, the local run; its code and tests, the walk and the check of the deployed site.
@@ -287,6 +287,29 @@ The state of the demo of another version of the module never reaches the element
 - The measurement with a mouse in Chromium is within this estimate: a work of hundreds of strokes is hundreds of KB, and no limit of its own is needed (measurements 1); a pen and a finger give more points a second, and their measurement is Д4.
 - If a write did not go through, `app` tells the learner that the work was not saved on the device, and the page "This device" tells the adult.
 
+#### The second copy, in the app for iOS
+
+The system may erase the web storage of an app when space runs short (sources 3.4), the sign-in with it, and `persist()` answers `false` there (measurements 14). So the app for iOS keeps a second copy of what the server does not have in its own files, which the system does not clear. The site keeps none: a browser gives a page no such files.
+
+**IndexedDB stays the only truth.** `app` writes the copy after the records and from them, and reads it in one case: a profile's database is not there and its files are.
+
+| Copied, a file for each | Not copied |
+|---|---|
+| an unfinished attempt — its record, history and submissions, with what the learner left on a widget —, until the server's mark covers all of it; a widget's state is on no server, so an attempt with one is copied whatever the mark | a work the server has as far as the device holds it |
+| an attempt that ended and whose work the server has not taken | the own key, the sign-in, the registry, the device's language and voices |
+| a page from paper, its photo, each task begun on it | the shared cache |
+| the state of an unfinished lesson | the grade of a course, the map's filter, what the bell has shown |
+
+- **When it is written:** no later than 2 s after a change, and at once when the page is hidden and for what changes while it is. The most that is lost is the last seconds before the app went, and only if the system then erases the storage.
+- **When it is compared.** As a profile's database opens, each file is held against its record by content, and one of no record is erased: a stopped app may have left the two apart. A photo never changes, so its file is right by being there.
+- **How the work comes back.** At launch, before anything else, the registry gets each profile that has files and that it does not name. The database is then made with all its records in one transaction, or not at all. From there the usual rules hold: the 30 days, a profile no longer in the account's list, a sign-in of another account. Whose work it is, the next sign-in tells, and until then no screen shows it.
+- **What does not read.** A file whose text is no copy is left out, and the rest comes back. A file that could not be read fails the opening, and nothing is erased; a copy of a newer schema offers to reload, as a newer database does.
+- **Erasure takes both.** A profile's database counts as erased only once its files are gone too, and what was left the next launch erases. "Erase everything", an account that is gone and "no access" also erase files no registry names.
+- **No backup holds it.** The folder of the copy and WebKit's own, `Library/WebKit`, are marked as left out of backups, iCloud's and a computer's. WebKit marks an origin's data so only while it is new, so without `app`'s mark the learners' works, the sign-in and the own key would go there.
+- **Deleting the app** erases both.
+
+The code: `src/storage/copy.ts`, a backend around the one on IndexedDB, so `profile.ts` and the screens know nothing of it; `src/shell/files.ts`, the page's side of the files; `ios/App/App/WorkFiles.swift`, the system's. Tests: `copy.node.test.ts` — what is copied, each erasure, another account, the 30 days, a full disk, a spoilt file, a change while its file is being written; `idb.browser.test.ts` — a database made with its records in the three engines; the simulator — the whole way, by the app's own code, with WebKit's folder erased between two launches. How the system itself clears the storage no simulator shows.
+
 #### What is erased when, the page "This device" and the export
 
 **What is erased when** — by events:
@@ -302,7 +325,7 @@ The state of the demo of another version of the module never reaches the element
 - the deletion of the account — `api` answers that the account is gone, and `app` erases everything of the account and signs out, while the device settings stay;
 - the buttons of the page "This device" — a profile's data or everything, and at the owner profile also the own key; "Erase everything on this device" erases the device settings too;
 - "Remove key" — on the page "Own AI key" or "This device" —, a replacement of the key and the mark "Keep on this device" taken off — the own key;
-- the browser itself — when space is short, after seven days in Safari without the app being touched, or when the user cleared the site's data. The browser erases the origin's storage whole (sources 3.1), so after that `app` starts with the sign-in. While `app` is open, this shows by the event `close` of the IndexedDB connection. But that event also comes on corrupted data or an I/O error (sources 3.1), so `app` opens the registry anew: no registry — the data on this device was erased, and `app` says just that; the registry is there — the data could not be read, and `app` says that, erasing nothing.
+- the browser itself — when space is short, after seven days in Safari without the app being touched, or when the user cleared the site's data. The browser erases the origin's storage whole (sources 3.1), so after that `app` starts with the sign-in. While `app` is open, this shows by the event `close` of the IndexedDB connection. But that event also comes on corrupted data or an I/O error (sources 3.1), so `app` opens the registry anew: no registry — the data on this device was erased, and `app` says just that; the registry is there — the data could not be read, and `app` says that, erasing nothing. In the app for iOS the unfinished work then comes back from its second copy after the sign-in, and the screen says so.
 
 **The learners of a shared device.** Each one's data is in their own database, and `app` shows only the selected learner's database. This is `app`'s own order, not a security boundary: the origin is one, and whoever holds the device can read all the databases with the browser's tools. The PIN is a barrier of the interface, and what cannot be undone is confirmed by a fresh sign-in.
 
@@ -313,6 +336,7 @@ The state of the demo of another version of the module never reaches the element
 - at each profile — a warning that the works that have not reached the server are only on this device and will be lost if the site's data is erased. It goes by works: `copiedOnServer` in `DevicePage.tsx` lifts it only while the profile's consent names the works kept and every work the device keeps of it — each attempt — is marked as kept on the server as far as the device holds it, or the device keeps nothing of it, and `ListWorks` names it, kept when the mark says; a work over 4 MiB, a refusal and a network that failed leave it;
 - for the whole site — the estimate `navigator.storage.estimate()` (sources 3.1); `navigator.storage.persisted()` and the button `persist()`, while the browser has not agreed, and for a browser without this API neither the line nor the button. An adult presses it, and the first sign-in calls it once by itself: Firefox asks with a window, while Chrome and Safari decide by themselves, by how the site is used (sources 3.1). If the browser refused, the page says just that: the data is kept, but the browser may erase it;
 - a warning: the browser may erase the site's data by itself when space is short, and Safari after seven days without the app being touched. The advice is to add the app to the Home Screen: its web app is exempt from the seven days. The data of the web app from the Home Screen lives apart from Safari, so one has to sign in there anew, and the unfinished works from the tab will not move there (sources 3.1). The warning stands with persistent storage too: whether `persist()` saves a Safari tab from the seven days the primary source does not say (sources 3.1);
+- in the app for iOS, in place of the answer to `persist()`, its button and the words of Safari and the Home Screen: the system may erase the app's data, and then one signs in again and the unfinished work and the pages from paper come back; nothing goes into a backup; deleting the app erases the second copy too. A second copy not written whole has a line of its own;
 - "Erase the profile's data on this device" — its database through the registry, and what the browser did not erase, the next launch erases;
 - "Erase everything on this device" — the sign-out, then everything of the account, as at its deletion — the databases of the profiles, the shared cache, the web storage and the registry last —, and beyond that the device settings and the heartbeat database of `@firebase/app`. Its connection is held by the SDK, whose `openDB` sets no handler of `versionchange`, so the deletion is `blocked` while the tab is open and goes through when the connection closes. After the erasure — the sign-in screen and "home";
 - after the profiles, "Voicing" — the device's voices by language and the permission on Android and Linux;
@@ -1439,11 +1463,12 @@ The words that more than one screen shows, and that every screen takes the same 
 
 ### 3.21. The app for iOS
 
-The app for iPhone and iPad, from iOS 26 on, is the build of this repository inside a native shell, Capacitor: the shell opens the build's files at an address of its own, `capacitor://localhost`, and what the learner sees is the same page. It has neither an icon nor the camera, the voice and the files of the system: each is work of its own.
+The app for iPhone and iPad, from iOS 26 on, is the build of this repository inside a native shell, Capacitor: the shell opens the build's files at an address of its own, `capacitor://localhost`, and what the learner sees is the same page. It has neither an icon nor the camera, the voice and the export of the system: each is work of its own.
 
 **What the shell changes in `app`.** One place knows of it, `src/shell/shell.ts`: `inShell()`, by the page's origin — never by the system or the browser's name, which an iPad gives as a Mac's. The rest of the code asks there:
 - the deployment configuration: a file that does not come is a missing one;
-- the sign-in service starts without the resolver of pop-up windows, and asks Google by the system's window. `src/shell/google.ts` is the page's side of that call.
+- the sign-in service starts without the resolver of pop-up windows, and asks Google by the system's window. `src/shell/google.ts` is the page's side of that call;
+- the storage keeps a second copy of the work the server does not have in the app's own files, by `src/shell/files.ts`; the page "This device" and the screen of erased data say what that means. Both sides of the bridge go through `src/shell/bridge.ts`.
 
 **The web folder**, `ios/App/App/public`, not in git, is what the shell opens. `scripts/shell.ts <build> <deployment.json> <folder>` writes it from a build, this tree's or a release's archive unpacked:
 - the build as it is, and `deployment.json` beside it, byte for byte. The script reads it first by `app`'s own rules for the shell's address, and stops at a file `app` would refuse. It writes over nothing but an earlier web folder;
@@ -1453,7 +1478,7 @@ The app for iPhone and iPad, from iOS 26 on, is the build of this repository ins
 **The project** is `ios/App/App.xcodeproj`:
 - one Swift package, `node_modules/@capacitor/ios`, by its path: so its version, its bytes and its license are the lock file's, checked with the rest. Of the package only the product `Capacitor` is taken, which holds no code of Cordova. Capacitor's command line is not installed: the project and the script do its work here;
 - one more by its address, AppAuth for iOS, which npm does not have: Apache-2.0, no dependencies, the product `AppAuth` alone. The project names its exact version and `Package.resolved` its revision; the build and the tests take the revision and look for no newer one. The license check and Dependabot see neither file: `scripts/ios.test.ts` holds the project, the revision and `NOTICE` together, and a new version is taken by hand;
-- the app's own Swift: `App.swift`, the shell with the app's parts of the bridge, and `GoogleSignIn.swift`, Google's window;
+- the app's own Swift: `App.swift`, the shell with the app's parts of the bridge, `GoogleSignIn.swift`, Google's window, and `WorkFiles.swift`, the texts of the second copy: one folder of `Application Support`, names of one part only, so that no call reaches another file of the app;
 - the bundle ID, the name, the version and the build number are settings of the build — `APP_BUNDLE_ID`, `APP_NAME`, `APP_GOOGLE_CLIENT_ID`, `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` —, so that a copy of the platform builds an app of its own. The tree holds an example's ID, no client of Google's and no signing team;
 - `Info.plist`: every orientation, English and Russian, and `ITSAppUsesNonExemptEncryption` as `NO` — the app uses the system's encryption alone;
 - `capacitor.config.json`: no address of a site, so the app opens only what it holds; no plugins of others, and two of Capacitor's own off, which it otherwise holds whatever the list of plugins says: `CapacitorHttp`, whose requests are the system's and pass both the page's policy and CORS, and `CapacitorCookies`; and `displayFeatures.polyfill` off, a script it otherwise puts into every frame, a widget's too. `loggingBehavior` is `none`: a debug build otherwise writes the start of each answer of the bridge to the log, Google's tokens among them.
@@ -1462,7 +1487,7 @@ The app for iPhone and iPad, from iOS 26 on, is the build of this repository ins
 
 **The tests** run in the simulator, `ios/App/AppUITests/`, by `ios/test.sh`, on the app `ios/build.sh` built. The page's variants are made of the built app and signed anew, so what is tested has no switch for a test in it:
 - short — the app opens, reads its file and shows the sign-in; with no client of Google's the button says that the app isn't set up; with a synthetic one it brings the system's question about the sign-in through google.com, and a "Cancel" there leaves the sign-in as it was. Nothing goes to Google;
-- full — also, with the stand-ins of `ios/test/signin.js` in the page for Google's window and the sign-in service, the sign-in by the SDK itself, kept through a new launch; the app without its file shows "This app isn't set up", not "No connection"; and with a page of the test in place of `app`'s, `ios/test/bridge.html`, a call to the bridge gets its answer in the page and none in two frames: one sandboxed, as a widget's is, the other at `app`'s own address, the most trusted a frame can be. The page's own call for a request to the network, by `CapacitorHttp`, has no answer either.
+- full — also, with the stand-ins of `ios/test/signin.js` in the page for Google's window and the sign-in service, the sign-in by the SDK itself, kept through a new launch; with `ios/test/work.js`, which lays an attempt and a page from paper by `app`'s own code, both back from their files after the test erased WebKit's folder, both gone after an erasure, and the two folders marked as left out of backups; the app without its file shows "This app isn't set up", not "No connection"; and with a page of the test in place of `app`'s, `ios/test/bridge.html`, a call to the bridge gets its answer in the page and none in two frames: one sandboxed, as a widget's is, the other at `app`'s own address, the most trusted a frame can be; neither can write a file. The page's own call for a request to the network, by `CapacitorHttp`, has no answer either.
 
 With no Mac, tests in Node hold the rest: the web folder and its page, opened in the three engines under both policies (`scripts/shell.test.ts`); the project's text — the systems, the devices, the orientations, the one package, the settings (`scripts/ios.test.ts`).
 

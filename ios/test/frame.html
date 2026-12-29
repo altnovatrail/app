@@ -4,6 +4,14 @@
 <script>
   const name = location.hash.slice(1);
   try {
+    // A file of the app's own, which the page looks for after: a frame writes none.
+    window.webkit.messageHandlers.bridge.postMessage({
+      type: "message",
+      pluginId: "WorkFiles",
+      methodName: "write",
+      callbackId: `${name} write`,
+      options: { folder: "frame", name, text: "x" },
+    });
     window.webkit.messageHandlers.bridge.postMessage({
       type: "message",
       pluginId: "WebView",

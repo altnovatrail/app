@@ -1,7 +1,7 @@
 // The Xcode project of the app for iOS, held in its text where no Xcode runs: what the app is
 // promised to be, what it is built from, and when a machine with macOS is taken to check it.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,6 +41,14 @@ describe("the project of the app for iOS", () => {
       "UIInterfaceOrientationPortraitUpsideDown",
     ]);
     expect(held("CFBundleLocalizations")).toEqual(["en", "ru"]);
+  });
+
+  it("compiles every file of the app's own Swift, and gives no two things one ID", () => {
+    const files = readdirSync("ios/App/App").filter((name) => name.endsWith(".swift"));
+    const compiled = [...project.matchAll(/^\t\t\t\t\w+ \/\* (.+\.swift) in Sources \*\/,$/gm)];
+    expect(compiled.map((m) => m[1])).toEqual(expect.arrayContaining(files));
+    const ids = [...project.matchAll(/^\t\t(\w{24}) .*= \{/gm)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("says that it holds no encryption of its own", () => {
