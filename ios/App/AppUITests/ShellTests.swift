@@ -2,8 +2,9 @@ import XCTest
 
 // The app on a simulator, each test on a copy of it that ios/test.sh lays out: with no client of
 // Google's, with a synthetic one, with stand-ins for Google and the sign-in service, without
-// /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits are in minutes: a
-// machine of GitHub's with a simulator running may take that long for what is instant elsewhere.
+// /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits
+// are in minutes: a machine of GitHub's with a simulator running may take that long for what is
+// instant elsewhere.
 final class ShellTests: XCTestCase {
     private let patience: TimeInterval = 300
     /// Where the app keeps the copies of the work, in its Library.
@@ -31,12 +32,25 @@ final class ShellTests: XCTestCase {
         try? app.debugDescription.write(to: file.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
     }
 
+    /// Presses "Sign in with Google" and waits for what comes of it. A press on a page that has only
+    /// just come may be lost on an overloaded machine: one the page took changes the button's words at
+    /// once, so a button that still says the same half a minute later was not pressed, and is once more.
+    private func signIn(_ app: XCUIApplication, until came: XCUIElement) -> Bool {
+        let button = app.webViews.buttons["Sign in with Google"]
+        button.tap()
+        if came.waitForExistence(timeout: 30) { return true }
+        if button.exists {
+            print("the press was lost: once more")
+            button.tap()
+        }
+        return came.waitForExistence(timeout: patience)
+    }
+
     /// The sign-in stands behind the deployment configuration: it comes only once that is read. With
     /// no client of Google's the app says so, and opens no window.
     func testNoClient() {
         let app = open("opens") { $0.buttons["Sign in with Google"] }
-        app.webViews.buttons["Sign in with Google"].tap()
-        let said = app.webViews.staticTexts["This app isn't set up"].waitForExistence(timeout: patience)
+        let said = signIn(app, until: app.webViews.staticTexts["This app isn't set up"])
         keep("no-client", app)
         XCTAssertTrue(said, "the sign-in with no client said nothing")
     }
@@ -46,9 +60,8 @@ final class ShellTests: XCTestCase {
     func testAsks() {
         let app = open("asks") { $0.buttons["Sign in with Google"] }
         let button = app.webViews.buttons["Sign in with Google"]
-        button.tap()
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        let asked = question.waitForExistence(timeout: patience)
+        let asked = signIn(app, until: question)
         keep("asks-question", app)
         XCTAssertTrue(asked, "the system never asked about the sign-in")
         XCTAssertTrue(question.label.contains("google.com"), "the system asks: \(question.label)")
@@ -65,9 +78,8 @@ final class ShellTests: XCTestCase {
     /// stands the wait for api, which is not there.
     func testSignsIn() {
         let app = open("signs-in") { $0.buttons["Sign in with Google"] }
-        app.webViews.buttons["Sign in with Google"].tap()
         let past = app.webViews.staticTexts["No connection"]
-        let signed = past.waitForExistence(timeout: patience)
+        let signed = signIn(app, until: past)
         keep("signs-in-past", app)
         XCTAssertTrue(signed, "the sign-in went nowhere")
         app.terminate()

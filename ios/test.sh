@@ -37,11 +37,17 @@ finish() {
 trap finish EXIT
 
 failed=0
+run() { # run <test>: its log in the file of its name
+    TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
+        -derivedDataPath DerivedData -destination "id=$udid" -destination-timeout 600 \
+        -parallel-testing-enabled NO -only-testing:"AppUITests/ShellTests/$1" > "$out/$1.log" 2>&1
+}
 check() { # check <test>: one test on the app as it lies now
     say "$1"
-    if TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
-        -derivedDataPath DerivedData -destination "id=$udid" -destination-timeout 600 \
-        -parallel-testing-enabled NO -only-testing:"AppUITests/ShellTests/$1" > "$out/$1.log" 2>&1; then
+    # On an overloaded machine Xcode may give up on the launch itself: nothing of the app was tested
+    # then, so the test runs once more. Any other failure stands.
+    if run "$1" || { grep -q "Timed out while launching application" "$out/$1.log" \
+        && mv "$out/$1.log" "$out/$1-not-launched.log" && say "$1 not launched, once more" && run "$1"; }; then
         say "$1 passed"
     else
         failed=1
