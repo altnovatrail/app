@@ -18,6 +18,9 @@
 		A10000000000000000000010 /* SystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* SystemSettings.swift */; };
 		A10000000000000000000012 /* TemporaryFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* TemporaryFiles.swift */; };
 		A10000000000000000000013 /* Dictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* Dictation.swift */; };
+		A10000000000000000000014 /* ShellScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* ShellScreen.swift */; };
+		A10000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* Assets.xcassets */; };
+		A10000000000000000000016 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* LaunchScreen.storyboard */; };
 		A10000000000000000000011 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000005 /* InfoPlist.strings */; };
 		A10000000000000000000007 /* AppAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000004 /* AppAuth */; };
 /* End PBXBuildFile section */
@@ -46,6 +49,9 @@
 		A20000000000000000000011 /* SystemSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettings.swift; sourceTree = "<group>"; };
 		A20000000000000000000014 /* TemporaryFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryFiles.swift; sourceTree = "<group>"; };
 		A20000000000000000000015 /* Dictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dictation.swift; sourceTree = "<group>"; };
+		A20000000000000000000016 /* ShellScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellScreen.swift; sourceTree = "<group>"; };
+		A20000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A20000000000000000000018 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		A20000000000000000000012 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A20000000000000000000013 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -78,10 +84,13 @@
 				A20000000000000000000001 /* App.swift */,
 				A20000000000000000000015 /* Dictation.swift */,
 				A20000000000000000000008 /* GoogleSignIn.swift */,
+				A20000000000000000000016 /* ShellScreen.swift */,
 				A20000000000000000000011 /* SystemSettings.swift */,
 				A20000000000000000000014 /* TemporaryFiles.swift */,
 				A20000000000000000000010 /* TestFlight.swift */,
 				A20000000000000000000009 /* WorkFiles.swift */,
+				A20000000000000000000017 /* Assets.xcassets */,
+				A20000000000000000000018 /* LaunchScreen.storyboard */,
 				A20000000000000000000002 /* capacitor.config.json */,
 				A20000000000000000000004 /* Info.plist */,
 				A30000000000000000000005 /* InfoPlist.strings */,
@@ -193,6 +202,8 @@
 				A10000000000000000000002 /* capacitor.config.json in Resources */,
 				A10000000000000000000003 /* public in Resources */,
 				A10000000000000000000011 /* InfoPlist.strings in Resources */,
+				A10000000000000000000015 /* Assets.xcassets in Resources */,
+				A10000000000000000000016 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -206,6 +217,7 @@
 				A10000000000000000000001 /* App.swift in Sources */,
 				A10000000000000000000013 /* Dictation.swift in Sources */,
 				A10000000000000000000006 /* GoogleSignIn.swift in Sources */,
+				A10000000000000000000014 /* ShellScreen.swift in Sources */,
 				A10000000000000000000010 /* SystemSettings.swift in Sources */,
 				A10000000000000000000012 /* TemporaryFiles.swift in Sources */,
 				A10000000000000000000009 /* TestFlight.swift in Sources */,
@@ -296,6 +308,7 @@
 		A60000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -310,6 +323,7 @@
 		A60000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

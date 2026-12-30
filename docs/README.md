@@ -28,7 +28,7 @@ The app for iPhone and iPad is this repository's build in a native shell, the pr
 
 1. A Mac with an Apple processor, Xcode of the version `.github/workflows/ios.yml` names with a simulator of iOS 26 or later, and `just`, `jq` and Node.js at the versions of `.devcontainer/Dockerfile`. The devcontainer has no Xcode, so this alone is done outside it.
 2. `git clone --recurse-submodules` of this repository, then `just ios-build`. It writes the web folder with `ios/deployment.test.json`, which names no real service: the app opens up to its sign-in. `just ios-build <file>` takes a `deployment.json` of your own, by spec's part [`deployment/`](../spec/deployment/README.md), its `api` at `https`.
-3. `just ios-test "iPhone 18 Pro" 27.2` opens it on that simulator and leaves the pictures in `ios/out/`; `full` at the end adds the other tests. Or open `ios/App/App.xcodeproj` in Xcode and press Run.
+3. `just ios-test "iPhone 18 Pro" 27.2` opens it on that simulator and leaves the pictures in `ios/out/`; `full` at the end adds the other tests, and `screens`, after `just ios-scenes`, takes the pictures of the screens up, on the side and over the keyboard. Or open `ios/App/App.xcodeproj` in Xcode and press Run.
 
 The bundle ID and the name are settings of the build, an example's in the tree: `ios/build.sh APP_BUNDLE_ID=<your ID> APP_NAME=<your name>`. An app of your own takes both of its own.
 
@@ -64,7 +64,7 @@ Work in the devcontainer: open the repository in VS Code and choose "Reopen in C
 - `just mockup-compare [spec] [part]` — the interface mockup of `spec/draft/mockup/` in Chromium, WebKit and Firefox, each state of its first slice against the other engines, and app's screens against it, region by region, with the snapshots and the reports in `mockup/out/`; a folder of a newer spec, a clone, compares with its mockup; a part, `chromium`, `webkit`, `firefox` or `engines`, runs alone; in CI the job Mockup;
 - `just walk` — a grown-up's path through the app, a lesson by its stages included, in Chromium, WebKit and Firefox, against api's `just dev-app`, with no one at the keyboard; not in CI;
 - `just sweep [--lesson <topic>] <module>…` — every step of the lessons of a module, its package or a worktree of `modules`, played in Chromium in both languages on a phone and two iPads: what the card hides and how often it moves at Next; it fails on what `walk/sweep/known.txt` does not name; not in CI;
-- `just ios-web [deployment]` — the web folder of the app for iOS; on a Mac, `just ios-build [deployment]` and `just ios-test <device> <iOS> [short|full]` — the app and its tests on a simulator. In CI, the workflow iOS, where a change touches the shell, and by its button in full;
+- `just ios-web [deployment]` — the web folder of the app for iOS; on a Mac, `just ios-build [deployment]` and `just ios-test <device> <iOS> [short|full|screens]` — the app and its tests on a simulator. In CI, the workflow iOS, where a change touches the shell, and by its button in full;
 - `just build` — the app into `build/`; `just release-files <version>` — the archive of a release into `dist/`; `just dev` — the app on the development server, with a working copy of canvas, built, by `just dev-canvas <folder>`; `just preview` — its build.
 
 A check exits with a non-zero status when it finds a problem. CI runs them all on every pull request and on `main`, and a pull request merges only when they pass. Documents are checked by `just -f spec/justfile docs-check-repo`.

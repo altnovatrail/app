@@ -6,6 +6,7 @@
 // a new task's paper above it, as much smaller as it must, and the sheet scrolls past it.
 
 import { isNarrow } from "../../app/narrow.ts";
+import { viewNow } from "../../app/view.ts";
 import {
   type Aside,
   barOf,
@@ -244,7 +245,7 @@ function middleOf(sheet: HTMLElement): number {
 
 /** Where the sheet in sight ends with no plaque over it, client px. */
 function footOf(viewport: Element): number {
-  return Math.min(viewport.getBoundingClientRect().bottom, document.documentElement.clientHeight);
+  return Math.min(viewport.getBoundingClientRect().bottom, viewNow().height);
 }
 
 /** The parts of the sheet its scroll goes by, client px; none without the element's viewport. */

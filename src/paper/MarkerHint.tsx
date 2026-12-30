@@ -14,6 +14,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { hang } from "../app/hang.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
+import { viewNow } from "../app/view.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { ExplainButton, type ExplainParts } from "../solving/TutorWords.tsx";
 import { heldText } from "./statement.ts";
@@ -94,16 +95,12 @@ export function MarkerHint({
       const marker = sheet.current?.shadowRoot?.querySelector("g.marker")?.getBoundingClientRect();
       const { x, y, width, height } =
         marker === undefined || marker.width === 0 ? pressed.current : marker;
-      const view = {
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      };
       const wide = Math.min(WIDTH, shown.offsetWidth);
       const hung = hang(
         { left: x, top: y, right: x + width, bottom: y + height },
         wide,
         shown.offsetHeight,
-        view,
+        viewNow(),
         false,
         GAP,
       );

@@ -15,6 +15,29 @@ export type Device = keyof typeof SIZES;
 export const DEVICES: readonly Device[] = ["ipad", "phone"];
 
 /**
+ * The boards of the app for iOS: the mockup of a size above in a window the system stands over,
+ * with what of it the mockup says the system keeps, and the height of its keyboard. The mockup of
+ * an earlier spec has none.
+ */
+export const SHELL = {
+  "app-ipad": { of: "ipad", kept: { top: 32, right: 0, foot: 20, left: 0 }, keys: 400 },
+  "app-phone": { of: "phone", kept: { top: 47, right: 0, foot: 34, left: 0 }, keys: 336 },
+} as const satisfies Record<
+  string,
+  { readonly of: Device; readonly kept: object; readonly keys: number }
+>;
+
+export type ShellDevice = keyof typeof SHELL;
+
+/** A board of the mockup: a size of it, or one of the app for iOS. */
+export type Board = Device | ShellDevice;
+
+/** The size of a board, CSS px. */
+export function sizeOf(board: Board): readonly [number, number] {
+  return SIZES[board in SHELL ? SHELL[board as ShellDevice].of : (board as Device)];
+}
+
+/**
  * How a region is found on its side: by its ARIA role and its accessible name, whole; by a part of
  * its text, which a line break does not part; or by CSS.
  */

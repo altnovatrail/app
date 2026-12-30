@@ -132,6 +132,7 @@ import type { PageParts } from "../src/subjects/useModulePage.ts";
 import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
+import { keepBySystem } from "../src/test/insets.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
@@ -152,15 +153,25 @@ import {
   YOUNG_MAP,
 } from "./brief.ts";
 import { LEARNER_GISTS, NEWS } from "./notices.ts";
-import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
+import {
+  type Board,
+  DEVICES,
+  type Device,
+  type Difference,
+  type Region,
+  SHELL,
+  type ShellDevice,
+  SIZES,
+} from "./regions.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
     mockupCompare: (
       state: string,
-      device: Device,
+      device: Board,
       regions: readonly Region[],
     ) => Promise<Difference[]>;
+    mockupDraws: (state: string, device: Board) => Promise<boolean>;
     mouseStroke: (points: readonly (readonly [x: number, y: number])[]) => Promise<void>;
     widgetShown: (card: string) => Promise<void>;
     widgetsDomain: () => Promise<string>;
@@ -10676,23 +10687,90 @@ afterEach(() => {
   for (const letGo of heldWritings.splice(0)) letGo();
 });
 
+/** Draw a screen as the mockup's page is drawn: its fonts loaded, a frame painted. */
+async function drawnAs({ draw, settle }: Compared): Promise<void> {
+  render(draw());
+  // As the mockup's page sets data-ready.
+  await settle?.();
+  await document.fonts.ready;
+  await new Promise((painted) => requestAnimationFrame(painted));
+}
+
 describe.each(Object.keys(SIZES) as Device[])("on %s", (device) => {
   const compared = SCREENS.filter(
     (screen) => screen.devices?.includes(device) ?? DEVICES.includes(device),
   );
-  it.each(compared)("$state as the mockup", async ({ state, draw, regions, until, settle }) => {
+  it.each(compared)("$state as the mockup", async (compared) => {
+    const { state, regions, until } = compared;
     const [width, height] = SIZES[device];
     await page.viewport(width, height);
-    render(draw());
-    // As the mockup's page sets data-ready: the screen drawn, its fonts loaded, a frame painted.
-    await settle?.();
-    await document.fonts.ready;
-    await new Promise((painted) => requestAnimationFrame(painted));
+    await drawnAs(compared);
     const differences = await commands.mockupCompare(
       state,
       device,
       typeof regions === "function" ? regions(device) : regions,
     );
     if (until === undefined) expect(differences.filter((d) => d.by === undefined)).toEqual([]);
+  });
+});
+
+/**
+ * The screens the mockup draws in the app for iOS too, each under its state there; a state with
+ * the keyboard up is the one before it, held above the keys. The launch screen is Xcode's.
+ */
+const IN_SHELL: readonly {
+  readonly state: string;
+  /** The entry of SCREENS that draws it, the state's own by default. */
+  readonly drawn?: string;
+  readonly keys?: boolean;
+  /** What of the entry's regions is otherwise here. */
+  readonly here?: (region: Region, board: ShellDevice) => Region;
+}[] = [
+  { state: "signin" },
+  { state: "invite" },
+  { state: "legal-privacy" },
+  { state: "wait-home" },
+  { state: "who" },
+  { state: "home" },
+  { state: "home-bell" },
+  { state: "module-task" },
+  { state: "module-task-hint" },
+  { state: "app-invite-keys", drawn: "invite", keys: true },
+  {
+    state: "app-tutor-keys",
+    drawn: "module-task-hint",
+    keys: true,
+    here: (region, board) =>
+      board === "app-phone" && region.name === "Thetutor's panel"
+        ? differing(region, ["box"], "app's sheet goes on under the keyboard, to the window's foot")
+        : region,
+  },
+];
+
+describe.each(Object.keys(SHELL) as ShellDevice[])("on %s", (board) => {
+  const { of, kept, keys } = SHELL[board];
+  it.each(IN_SHELL)("$state as the mockup", async ({ state, drawn = state, keys: up, here }) => {
+    // The mockup of an earlier spec draws no app for iOS: nothing to hold the screen by.
+    if (!(await commands.mockupDraws(state, board))) return;
+    const compared = SCREENS.find(
+      (screen) => screen.state === drawn && (screen.devices ?? DEVICES).includes(of),
+    );
+    if (compared === undefined) throw new Error(`no screen ${drawn} on ${of}`);
+    const [width, height] = SIZES[of];
+    await page.viewport(width, height);
+    const letGo = keepBySystem({ ...kept, keys: up ? keys : 0 });
+    try {
+      await drawnAs(compared);
+      const { regions } = compared;
+      const shown = typeof regions === "function" ? regions(of) : regions;
+      const differences = await commands.mockupCompare(
+        state,
+        board,
+        shown.map((region) => here?.(region, board) ?? region),
+      );
+      expect(differences.filter((d) => d.by === undefined)).toEqual([]);
+    } finally {
+      letGo();
+    }
   });
 });

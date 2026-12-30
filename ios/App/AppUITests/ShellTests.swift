@@ -1,11 +1,12 @@
+import UIKit
 import XCTest
 
 // The app on a simulator, each test on a copy of it that ios/test.sh lays out: with no client of
 // Google's, with a synthetic one, with stand-ins for Google and the sign-in service, with a service
 // gone ahead of the build, without /deployment.json, with work laid in its storage, with buttons for
-// what is handed to the system, and with the page that tries the bridge. The waits
-// are in minutes: a machine of GitHub's with a simulator running may take that long for what is
-// instant elsewhere.
+// what is handed to the system, with the page that tries the bridge, and with the screens of
+// src/test/scenes.tsx. The waits are in minutes: a machine of GitHub's with a simulator running may
+// take that long for what is instant elsewhere.
 final class ShellTests: XCTestCase {
     private let patience: TimeInterval = 300
     /// Where the app keeps the copies of the work, in its Library.
@@ -117,16 +118,13 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(closed, "the window did not close")
     }
 
-    /// Presses a button of ios/test/hand.js until what it brings has come: a press may be lost.
+    /// Presses a button of ios/test/hand.js until what it brings has come: a press may be lost. The page
+    /// has long been drawn by now, so these waits are shorter than that of a launch.
     private func press(_ name: String, _ app: XCUIApplication, until came: () -> Bool) -> Bool {
         let button = app.webViews.buttons[name]
-        for _ in 0 ..< 3 {
+        for wait in [30.0, 30, 60] {
             if button.isHittable { button.tap() }
-            let until = Date().addingTimeInterval(patience / 3)
-            while Date() < until {
-                if came() { return true }
-                sleep(1)
-            }
+            if waitUntil(wait, came) { return true }
         }
         return false
     }
@@ -160,13 +158,24 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: patience), "the library never came")
         keep("photo-library", app)
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "the system asked")
-        // The picker takes no tap while it still slides in.
+        // The picker takes no tap while it still slides in, and a photo tapped comes at once or opens a
+        // window over the library, whose tick gives it to the page: iOS 26 the photo large, iOS 27 the
+        // list of the photos picked, where a second tap on it would take it out.
+        let tick = app.buttons["Done"].firstMatch
         for _ in 0 ..< 5 where !photo.exists {
-            if first.exists { first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-            _ = photo.waitForExistence(timeout: patience / 5)
+            if first.exists, !tick.exists {
+                first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                _ = waitUntil(20) { photo.exists || tick.exists }
+            }
+            if tick.exists {
+                keep("photo-looked-at", app)
+                tick.tap()
+                _ = photo.waitForExistence(timeout: 30)
+            }
         }
+        let whole = photo.waitForExistence(timeout: 30)
         keep("photo-came", app)
-        XCTAssertTrue(photo.exists, "no photo came")
+        XCTAssertTrue(whole, "no photo came, or not whole")
         XCTAssertFalse(temporary("WKFileUploadPanel").isEmpty, "the copy of the photo is elsewhere")
         let emptied = said("emptied", app)
         XCTAssertTrue(press("empty the folder", app) { emptied.exists }, "the folder was not emptied")
@@ -178,7 +187,7 @@ final class ShellTests: XCTestCase {
         keep("photo-held", app)
         XCTAssertFalse(offered, "a photo of the page is offered to Photos")
         app.webViews.images["with its menu"].press(forDuration: 3)
-        let shown = menu.waitForExistence(timeout: patience)
+        let shown = menu.waitForExistence(timeout: 60)
         keep("photo-menu", app)
         XCTAssertTrue(shown, "no menu where the page lets it: the test above sees nothing")
     }
@@ -198,7 +207,7 @@ final class ShellTests: XCTestCase {
         for _ in 0 ..< 3 where !closed.exists {
             app.otherElements["PopoverDismissRegion"].firstMatch
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            _ = closed.waitForExistence(timeout: patience / 3)
+            _ = closed.waitForExistence(timeout: 30)
         }
         keep("share-closed", app)
         XCTAssertTrue(closed.exists, "the window did not close")
@@ -221,7 +230,10 @@ final class ShellTests: XCTestCase {
             ("open settings", "com.apple.Preferences"), ("link out", safari), ("link out in a new window", safari),
         ] {
             let other = XCUIApplication(bundleIdentifier: id)
-            let left = press(name, app) { other.state == .runningForeground }
+            // By what is on the screen: XCTest may go on saying for minutes that the other app is not in
+            // front.
+            let left = press(name, app) { app.state != .runningForeground }
+                && waitUntil(60) { other.windows.firstMatch.exists }
             keep("leaves-\(name.replacingOccurrences(of: " ", with: "-"))", other)
             XCTAssertTrue(left, "\(name) opened nothing")
             app.activate()
@@ -230,10 +242,11 @@ final class ShellTests: XCTestCase {
             // So that the next link brings Safari anew.
             other.terminate()
         }
-        let inside = said("at capacitor://localhost/#/hand", app)
-        XCTAssertTrue(press("link inside", app) { inside.exists }, "app's own link led elsewhere")
-        XCTAssertEqual(app.state, .runningForeground)
+        let inside = said("at capacitor://localhost, #/legal", app)
+        let stayed = press("link inside", app) { inside.exists }
         keep("leaves-inside", app)
+        XCTAssertTrue(stayed, "app's own link led elsewhere")
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     /// The voices come, of both languages of the app and all on the device. A language the device does
@@ -274,6 +287,15 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(ended.waitForExistence(timeout: patience), "the refusal never reached the page")
             keep("listens-refused", app)
             XCTAssertEqual(ended.label, "hand: listened: refused")
+            // An app that has asked for nothing has no page in Settings, and the list of them opens. With
+            // a microphone refused it has one: said here, and no failure, for no text of Apple's promises
+            // where Settings open.
+            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+            XCTAssertTrue(press("open settings", app) { app.state != .runningForeground }, "no Settings")
+            let own = settings.switches.matching(NSPredicate(format: "label CONTAINS %@", "Microphone"))
+                .firstMatch.waitForExistence(timeout: 60)
+            keep("listens-settings", settings)
+            print("Settings after a refusal: \(own ? "the app's own page, with its microphone" : "another page")")
         } else {
             let ends = ["preparing", "unprepared", "refused"].map { "hand: listened: \($0)" }
             XCTAssertTrue(ends.contains(ended.label), ended.label)
@@ -328,5 +350,144 @@ final class ShellTests: XCTestCase {
             app.webViews.staticTexts["answered: page, page again; files of a frame: 0"].waitForExistence(timeout: patience),
             "the bridge answered otherwise than the page alone"
         )
+    }
+
+    /// The button of ios/test/scenes.html, whose name says the scene and the window as app counts it.
+    private func scene(_ page: XCUIElement) -> XCUIElement {
+        page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "scene: ")).firstMatch
+    }
+
+    /// The number, or numbers, the scene's button says after a word, as "kept 24 0 20 0".
+    private func told(_ word: String, _ app: XCUIApplication) -> [Double] {
+        let parts = scene(app.webViews.firstMatch).label.components(separatedBy: "; ")
+        let part = parts.first { $0.hasPrefix("\(word) ") } ?? ""
+        return part.split(whereSeparator: { !"0123456789.-".contains($0) }).compactMap { Double($0) }
+    }
+
+    private func waitUntil(_ limit: TimeInterval, _ came: () -> Bool) -> Bool {
+        let until = Date().addingTimeInterval(limit)
+        while !came() {
+            if Date() > until { return false }
+            usleep(500_000)
+        }
+        return true
+    }
+
+    private func at(_ x: CGFloat, _ y: CGFloat, _ app: XCUIApplication) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    /// Goes on to a scene. A press may be lost, and one that is only late is not made again too soon.
+    private func show(_ name: String, _ app: XCUIApplication) {
+        let button = scene(app.webViews.firstMatch)
+        for _ in 0 ..< 5 where !button.label.hasPrefix("scene: \(name);") {
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = waitUntil(patience / 5) { button.label.hasPrefix("scene: \(name);") }
+        }
+        XCTAssertTrue(button.label.hasPrefix("scene: \(name);"), "\(name) never came: \(button.label)")
+        sleep(3)
+    }
+
+    /// Turns the device and waits until the page has the new window.
+    private func turn(_ to: UIDeviceOrientation, _ app: XCUIApplication) {
+        XCUIDevice.shared.orientation = to
+        let wide = to.isLandscape
+        let turned = waitUntil(patience) {
+            let window = told("window", app)
+            return window.count == 2 && (window[0] > window[1]) == wide
+        }
+        XCTAssertTrue(turned, "the page did not turn: \(scene(app.webViews.firstMatch).label)")
+        sleep(3)
+    }
+
+    /// A picture under this name, with what app counts of the window beside it in the log.
+    private func picture(_ name: String, _ app: XCUIApplication) {
+        print("\(name): \(scene(app.webViews.firstMatch).label); screen \(app.frame.size)")
+        keep(name, app)
+    }
+
+    /// Takes the keyboard up by a field and holds the field above its keys.
+    private func keyboard(by field: XCUIElement, as name: String, _ app: XCUIApplication) {
+        XCTAssertTrue(field.waitForExistence(timeout: patience), "\(name): no field")
+        let keys = app.keyboards.firstMatch
+        for _ in 0 ..< 3 where !keys.exists {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = keys.waitForExistence(timeout: patience / 5)
+        }
+        let covered = waitUntil(patience / 5) { (told("keys", app).first ?? 0) > 0 }
+        sleep(2)
+        picture(name, app)
+        print("\(name): the keyboard \(keys.exists ? "\(keys.frame)" : "is not there"), the field \(field.frame)")
+        XCTAssertTrue(keys.exists, "\(name): the keyboard never came")
+        XCTAssertTrue(covered, "\(name): app counts no keyboard")
+        XCTAssertLessThanOrEqual(field.frame.maxY, keys.frame.minY, "\(name): the field is under the keys")
+        XCTAssertEqual(told("page", app).first, 0, "\(name): the system moved the page")
+    }
+
+    /// The screens in the window of this device, up and on its side: pictures for a person to look at,
+    /// with what the system keeps at each edge as app counts it. A stroke is on the sheet before the
+    /// device turns, and the keyboard is up in the fields of the code and of the tutor.
+    func testScreens() {
+        // One screen that fails leaves the pictures of the others.
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+        let app = open("screens-none") { self.scene($0) }
+        // What the launch leaves on the screen goes by itself where no screen of app has come.
+        sleep(10)
+        for name in ["code", "home", "sheet", "lesson"] {
+            show(name, app)
+            if name == "sheet" {
+                at(0.25, 0.6, app).press(forDuration: 0.1, thenDragTo: at(0.5, 0.7, app))
+                sleep(2)
+            }
+            picture("\(name)-up", app)
+            XCTAssertGreaterThan(told("kept", app).first ?? 0, 0, "the system keeps nothing over the page")
+            turn(.landscapeLeft, app)
+            picture("\(name)-side", app)
+            if name == "code" {
+                keyboard(by: app.webViews.textFields.firstMatch, as: "code-side-keys", app)
+            }
+            if name == "sheet" {
+                app.webViews.buttons["Ask"].firstMatch.tap()
+                keyboard(by: app.webViews.textViews.firstMatch, as: "sheet-side-keys", app)
+            }
+            turn(.portrait, app)
+            if name == "code" || name == "sheet" { picture("\(name)-up-keys", app) }
+        }
+    }
+
+    /// The app in a window of an iPad with windows on, as Settings turn them on: pictures alone, of the
+    /// system's own buttons and app's beside them. Settings and the edges of a window change with
+    /// iOS, so what is not found there is said and is no failure.
+    func testWindow() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        let page = settings.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Multitasking & Gestures")).firstMatch
+        for _ in 0 ..< 5 where !page.exists { settings.swipeUp() }
+        if page.waitForExistence(timeout: 30) { page.tap() }
+        let windows = settings.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Windowed Apps")).firstMatch
+        let offered = windows.waitForExistence(timeout: 30)
+        if offered { windows.tap() }
+        sleep(3)
+        keep("window-settings", settings)
+        print("windows in Settings: \(offered ? "turned on" : "not found")")
+        settings.terminate()
+
+        let app = open("window-opens") { self.scene($0) }
+        sleep(10)
+        show("code", app)
+        let whole = app.frame
+        // The window is made smaller by its corner, from the edge of the screen.
+        at(1, 1, app).withOffset(CGVector(dx: -3, dy: -3))
+            .press(forDuration: 0.6, thenDragTo: at(0.52, 0.86, app))
+        sleep(5)
+        print("the window: \(whole) before, \(app.frame) after")
+        for name in ["code", "home", "sheet", "lesson"] {
+            show(name, app)
+            picture("window-\(name)", app)
+        }
     }
 }

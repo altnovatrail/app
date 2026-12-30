@@ -69,8 +69,12 @@ addEventListener("DOMContentLoaded", () => {
     });
   link("link out", "https://example.org/", "");
   link("link out in a new window", "https://example.org/", "_blank");
-  link("link inside", "#/hand", "");
-  addEventListener("hashchange", () => say(`at ${location.href}`));
+  // A page of app that needs no sign-in. The address the shell opens ends without a slash, so the
+  // origin and the route are said apart.
+  link("link inside", "#/legal", "");
+  addEventListener("hashchange", () =>
+    say(`at ${location.protocol}//${location.host}, ${location.hash}`),
+  );
   press("list the voices", async () => {
     // The list comes some time after the page.
     while (speechSynthesis.getVoices().length === 0) await new Promise((r) => setTimeout(r, 200));

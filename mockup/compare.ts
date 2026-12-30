@@ -6,6 +6,7 @@ import type { BrowserCommand } from "vitest/node";
 import {
   compareRegion,
   deviceContext,
+  mockupStates,
   openState,
   outName,
   readRegion,
@@ -14,16 +15,30 @@ import {
   stateUrl,
   writeOut,
 } from "../scripts/mockup.ts";
-import type { Device, Difference, Region } from "./regions.ts";
+import type { Board, Difference, Region } from "./regions.ts";
 
 /** The spec folder whose mockup the run opens. */
 export const SPEC = process.env.NOVATRAIL_MOCKUP_SPEC ?? "spec";
+
+/** The boards of each state of the mockup, read once for the whole run. */
+let drawn: ReturnType<typeof mockupStates> | undefined;
+
+/** Whether the mockup of the run draws a state on a board: that of an earlier spec has no app's. */
+export const mockupDraws: BrowserCommand<[state: string, device: Board]> = async (
+  _,
+  state,
+  device,
+): Promise<boolean> => {
+  drawn ??= mockupStates(SPEC);
+  const found = (await drawn).find((each) => each.state.name === state);
+  return found?.boards.includes(device) ?? false;
+};
 
 /** One server of the mockup for the whole run, started by the first comparison, again after a failure. */
 let served: Promise<{ origin: string }> | undefined;
 
 export const mockupCompare: BrowserCommand<
-  [state: string, device: Device, regions: readonly Region[]]
+  [state: string, device: Board, regions: readonly Region[]]
 > = async (ctx, state, device, regions): Promise<Difference[]> => {
   served ??= serveMockup(SPEC).catch((error: unknown) => {
     served = undefined;

@@ -16,6 +16,7 @@ import { Sk } from "../../app/Skeleton.tsx";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
 import { Phrase } from "../../i18n/Phrase.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
+import { useShellScreen } from "../../shell/useShellScreen.ts";
 import { TechniquePicture } from "../../solving/TechniquePicture.tsx";
 import { Explanation } from "../Explanation.tsx";
 import { STAGE_KEYS } from "./StageBar.tsx";
@@ -60,6 +61,7 @@ const STARS: readonly (readonly [string, string, number, number])[] = [
  */
 export function WalkEnd({ stages, technique, reading, language, media, onHome }: WalkEndProps) {
   const { words } = useLanguage();
+  useShellScreen("sky", true);
   const lang = langOf(language);
   const boxed = reading || technique !== undefined;
   // The panel whose button ended the lesson is gone: the heading takes the focus and is read.

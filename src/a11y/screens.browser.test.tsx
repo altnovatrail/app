@@ -5,7 +5,7 @@ import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import "../theme/theme.css";
 import {
@@ -116,10 +116,12 @@ import {
   overflows,
   settledViolations,
   smallTargets,
+  underSystem,
 } from "../test/a11y.ts";
 import { ability } from "../test/abilities.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
+import { keepBySystem, WINDOWS } from "../test/insets.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
 import { fakeSpeech } from "../test/speech.ts";
@@ -2332,6 +2334,38 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
           .element(button)
           .toHaveAccessibleName(label ?? new RegExp(`^\\s*${spaced(text)}\\s*$`));
         if (label !== null) expect(label).toContain(text);
+      }
+    },
+  );
+});
+
+/** The fields whose text is under 16 px, to which WebKit on iOS zooms the page. */
+function zoomedTo(): string[] {
+  const kinds = ["checkbox", "radio", "range", "file"].map((kind) => `[type="${kind}"]`).join();
+  return [...document.querySelectorAll<HTMLInputElement>(`input:not(${kinds}), textarea, select`)]
+    .filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
+    .map(
+      (field) => `${field.className || field.id}: a text of ${getComputedStyle(field).fontSize}`,
+    );
+}
+
+describe("the screens in the native shell's window", () => {
+  it.each(SCREENS)(
+    "%s has no target under what the system keeps, still fits the width, and has no field iOS would zoom to",
+    async (_, screen, after) => {
+      render(inLanguage(screen(), "en", WORDS.en));
+      await after?.();
+      for (const [name, [width, height, insets]] of Object.entries(WINDOWS)) {
+        await page.viewport(width, height);
+        const free = keepBySystem(insets);
+        onTestFinished(free);
+        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+        await atRest();
+        const found = () => [...underSystem(insets), ...overflows(), ...zoomedTo()];
+        // The sheet comes to its place beside the tutor over several frames.
+        await vi.waitUntil(() => found().length === 0, { timeout: 2000 }).catch(() => {});
+        expect.soft(found(), name).toEqual([]);
+        free();
       }
     },
   );

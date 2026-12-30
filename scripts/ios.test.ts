@@ -1,10 +1,19 @@
 // The Xcode project of the app for iOS, held in its text where no Xcode runs: what the app is
 // promised to be, what it is built from, and when a machine with macOS is taken to check it.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ICON, iconOf, run } from "./ios-icon.ts";
 import { shippedPackages } from "./notice.ts";
 
 const resolved = JSON.parse(
@@ -49,6 +58,23 @@ describe("the project of the app for iOS", () => {
     expect(compiled.map((m) => m[1])).toEqual(expect.arrayContaining(files));
     const ids = [...project.matchAll(/^\t\t(\w{24}) .*= \{/gm)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("tells the bridge of every part in Swift, and gives the window to the shell's own controller", () => {
+    const own = readFileSync("ios/App/App/App.swift", "utf8");
+    const parts = readdirSync("ios/App/App")
+      .filter((name) => name.endsWith(".swift"))
+      .flatMap((name) => [
+        ...readFileSync(`ios/App/App/${name}`, "utf8").matchAll(/class (\w+): CAPPlugin,/g),
+      ])
+      .map((m) => m[1]);
+    const told = [...own.matchAll(/registerPluginInstance\((\w+)\(\)\)/g)].map((m) => m[1]);
+    expect(told).toEqual(parts.sort());
+    const [scene] = held("UISceneDelegateClassName");
+    expect(own).toContain(
+      `final class ${scene?.split(".")[1]}: UIResponder, UIWindowSceneDelegate`,
+    );
+    expect(scene).toMatch(/^\$\(PRODUCT_MODULE_NAME\)\./);
   });
 
   it("asks for the camera and the microphone alone, with the reason in each of its languages", () => {
@@ -143,11 +169,106 @@ describe("the project of the app for iOS", () => {
     expect(config.loggingBehavior).toBe("none");
   });
 
+  it("zooms the page by a pinch, as the browser does", () => {
+    expect(config.ios).toEqual({ backgroundColor: "#F5F5F7", zoomEnabled: true });
+  });
+
   it("puts no script of the shell into the frames of others", () => {
     // Capacitor's polyfill of the display's folds goes into every frame, a widget's too.
     expect(config.displayFeatures).toEqual({ polyfill: false });
     // The shell opens the build inside the app, never a site by its address.
     expect(config.server).toBeUndefined();
+  });
+});
+
+describe("the icon and the launch screen", () => {
+  const CATALOG = "ios/App/App/Assets.xcassets";
+  const launch = readFileSync("ios/App/App/LaunchScreen.storyboard", "utf8");
+  const all = (pattern: RegExp) => [...launch.matchAll(pattern)].map((m) => m[1] as string);
+
+  /** The size of a PNG and whether it has a channel of transparency. */
+  const png = (path: string) => {
+    const bytes = readFileSync(path);
+    expect(bytes.subarray(1, 4).toString("latin1"), path).toBe("PNG");
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), kind: bytes[25] };
+  };
+
+  it("has every picture its catalog names, and names every picture it has", () => {
+    for (const set of readdirSync(CATALOG).filter((name) => name.endsWith("set"))) {
+      const { images } = JSON.parse(readFileSync(`${CATALOG}/${set}/Contents.json`, "utf8"));
+      if (images === undefined) continue;
+      const named = (images as { filename?: string }[]).flatMap(({ filename }) => filename ?? []);
+      const there = readdirSync(`${CATALOG}/${set}`).filter((name) => name !== "Contents.json");
+      expect([...new Set(named)].sort(), set).toEqual(there.sort());
+    }
+    expect(values("ASSETCATALOG_COMPILER_APPICON_NAME")).toEqual(["AppIcon"]);
+    for (const resource of ["Assets.xcassets", "LaunchScreen.storyboard"]) {
+      expect(project).toContain(`/* ${resource} in Resources */,`);
+    }
+  });
+
+  it("has one icon, light and dark, whole and opaque as the store takes it", () => {
+    for (const name of ["light", "dark"]) {
+      // Kind 2 is red, green and blue with nothing transparent.
+      expect(png(`${ICON}/${name}.png`), name).toEqual({ width: 1024, height: 1024, kind: 2 });
+    }
+  });
+
+  it("is the pair the mockup names, where the submodule has it", () => {
+    const pair = iconOf("spec");
+    if (pair === undefined) return;
+    expect(readFileSync(`${ICON}/light.png`).equals(readFileSync(pair.light))).toBe(true);
+    expect(readFileSync(`${ICON}/dark.png`).equals(readFileSync(pair.dark))).toBe(true);
+  });
+
+  it("is copied from the folder of spec named, by the name its icon.json gives", () => {
+    const folder = mkdtempSync(join(tmpdir(), "ios-icon-"));
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    const refused = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(iconOf(folder)).toBeUndefined();
+      expect(run(folder, folder)).toBe(1);
+      expect(refused.mock.lastCall?.[0]).toContain("has no icon");
+      const icon = join(folder, "draft/mockup/icon");
+      mkdirSync(icon, { recursive: true });
+      writeFileSync(join(icon, "icon.json"), `{"chosen":"../x"}`);
+      expect(() => iconOf(folder)).toThrow("names no picture");
+      writeFileSync(join(icon, "icon.json"), `{"chosen":"one"}`);
+      writeFileSync(join(icon, "one.png"), "light");
+      writeFileSync(join(icon, "one-dark.png"), "dark");
+      expect(run(folder, folder)).toBe(0);
+      expect(readFileSync(join(folder, "light.png"), "utf8")).toBe("light");
+      expect(readFileSync(join(folder, "dark.png"), "utf8")).toBe("dark");
+      expect(said).toHaveBeenCalledOnce();
+    } finally {
+      vi.restoreAllMocks();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("opens on a launch screen whose every part, picture and colour is there", () => {
+    expect(held("UILaunchStoryboardName")).toEqual(["LaunchScreen"]);
+    const ids = all(/ id="([^"]+)"/g);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(all(/(?:firstItem|secondItem)="([^"]+)"/g)));
+    expect(ids).toEqual(expect.arrayContaining(all(/initialViewController="([^"]+)"/g)));
+    const pictures = all(/<imageView [^>]*\bimage="([^"]+)"/g);
+    const colours = all(/<color key="\w+" name="([^"]+)"/g);
+    expect(pictures.length).toBeGreaterThan(0);
+    expect(new Set(all(/<image name="([^"]+)"/g))).toEqual(new Set(pictures));
+    expect(new Set(all(/<namedColor name="([^"]+)"/g))).toEqual(new Set(colours));
+    for (const name of pictures) {
+      expect(existsSync(`${CATALOG}/${name}.imageset/Contents.json`), name).toBe(true);
+    }
+    for (const name of colours) {
+      // Each in both looks of the system.
+      const { colors } = JSON.parse(
+        readFileSync(`${CATALOG}/${name}.colorset/Contents.json`, "utf8"),
+      );
+      expect(colors, name).toHaveLength(2);
+    }
+    // The system shows it before any code runs: no text to translate, no class of the app's.
+    expect(launch).not.toMatch(/customClass|<label|<button|userDefinedRuntimeAttribute/);
   });
 });
 

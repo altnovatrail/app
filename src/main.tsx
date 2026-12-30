@@ -12,6 +12,7 @@ import { AccountGate } from "./account/AccountGate.tsx";
 import { App } from "./app/App.tsx";
 import { Boot } from "./boot/Boot.tsx";
 import { install, note } from "./debug/journal.ts";
+import { followKeyboard } from "./shell/keyboard.ts";
 import { inShell } from "./shell/shell.ts";
 import { browserDevice } from "./storage/browser.ts";
 
@@ -24,8 +25,11 @@ note(
   `user agent: ${navigator.userAgent}\norigin: ${window.location.origin}`,
 );
 
-// For the styles that hold in the native shell alone.
-if (inShell()) document.documentElement.dataset.shell = "";
+if (inShell()) {
+  // For the styles that hold in the native shell alone.
+  document.documentElement.dataset.shell = "";
+  followKeyboard();
+}
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no element #root");

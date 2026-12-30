@@ -7,6 +7,7 @@
 // is.
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { MARGIN } from "../app/hang.ts";
+import { viewNow } from "../app/view.ts";
 
 /**
  * Where a dialog hangs inside the card from 600 CSS px: from its right and top edges, and how wide
@@ -86,14 +87,14 @@ function closers(dialog: RefObject<HTMLDialogElement | null>, close: () => void)
  * Places a dialog inside the card's top right, from 600 CSS px, within the window by its margin.
  */
 function place(shown: HTMLDialogElement, card: HTMLElement, corner: Corner): void {
-  const view = document.documentElement;
-  if (view.clientWidth < 600) return;
+  if (document.documentElement.clientWidth < 600) return;
+  const view = viewNow();
   const box = card.getBoundingClientRect();
   const width = Math.min(corner.width, box.width - 2 * corner.right);
   shown.style.setProperty("--nt-pop-width", `${width}px`);
-  const top = Math.min(box.top + corner.top, view.clientHeight - MARGIN - shown.offsetHeight);
+  const top = Math.min(box.top + corner.top, view.height - MARGIN - shown.offsetHeight);
   shown.style.setProperty("--nt-pop-left", `${box.right - corner.right - width}px`);
-  shown.style.setProperty("--nt-pop-top", `${Math.max(MARGIN, top)}px`);
+  shown.style.setProperty("--nt-pop-top", `${Math.max(view.top + MARGIN, top)}px`);
 }
 
 /**

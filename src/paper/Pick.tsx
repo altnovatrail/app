@@ -282,6 +282,8 @@ export function Pick({
     <Screen
       title={words.text("paper.title")}
       layout="task"
+      // Nothing is written on the page photographed.
+      ground="page"
       unseen
       bar={{
         back: (

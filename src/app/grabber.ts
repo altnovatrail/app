@@ -3,6 +3,7 @@
 // to its top, and once let go the sheet stands at whichever of the two is nearer. The sheet's
 // height while dragged is its inline style alone, so React draws nothing in between.
 import { type PointerEvent, useRef } from "react";
+import { insets } from "./view.ts";
 
 /** How far a press goes before it is a drag and not a tap, CSS px. */
 export const DRAG_PX = 6;
@@ -24,9 +25,16 @@ interface Drag {
   moved: boolean;
 }
 
-/** Whether a sheet let go at `height` stands at full: nearer the window's height than half of it. */
-export function fullAt(height: number, window: number): boolean {
-  return height > ((HALF + 1) / 2) * window;
+/** How much of a sheet at half stays above the system's keyboard, as the style's 20rem, CSS px. */
+const OVER_KEYS = 320;
+
+/**
+ * Whether a sheet let go at `height` stands at full: nearer the window's height than half of it, or
+ * than what it has at half with the keyboard under it.
+ */
+export function fullAt(height: number, window: number, keys = 0): boolean {
+  const half = Math.max(HALF * window, keys > 0 ? Math.min(window, keys + OVER_KEYS) : 0);
+  return height > (half + window) / 2;
 }
 
 /**
@@ -54,7 +62,10 @@ export function useGrabber(
     was.sheet.style.removeProperty("block-size");
     if (!was.moved) return;
     dragged.current = performance.now();
-    if (kept) setFull(fullAt(was.height - (event.clientY - was.y), window.innerHeight));
+    if (kept) {
+      const height = was.height - (event.clientY - was.y);
+      setFull(fullAt(height, window.innerHeight, insets().keys));
+    }
   };
   return {
     onPointerDown: (event) => {

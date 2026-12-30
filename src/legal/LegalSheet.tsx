@@ -13,9 +13,11 @@ import { gistPhrases, sentences } from "../account/ownText.ts";
 import type { RequestState } from "../api/ApiContext.tsx";
 import { ReadFailure } from "../api/ReadFailure.tsx";
 import { IconButton } from "../app/IconButton.tsx";
+import { useNarrow } from "../app/narrow.ts";
 import { LEGAL, type Route } from "../app/router.ts";
 import { Sk } from "../app/Skeleton.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { useShellScreen } from "../shell/useShellScreen.ts";
 import { ReadAloud } from "../voice/ReadAloud.tsx";
 import { legalPage, nextPage, useVersions } from "./LegalPages.tsx";
 import { LegalLoading } from "./LegalText.tsx";
@@ -32,6 +34,8 @@ export interface LegalSheetProps {
 
 export function LegalSheet({ id, versions, onClose, onPage }: LegalSheetProps) {
   const { language, words } = useLanguage();
+  // On a phone it fills the window, whatever the screen under it.
+  useShellScreen(useNarrow() ? "page" : undefined, true);
   const dialog = useRef<HTMLDialogElement>(null);
   const caption = useId();
   const hint = useId();

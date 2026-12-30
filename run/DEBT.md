@@ -8,7 +8,7 @@ Table 4 of [RUN.md](../RUN.md): what was put off on purpose, its risk, when to r
 
 ## Table 4. Technical debt
 
-Numbers are not reused: next — Д99.
+Numbers are not reused: next — Д100.
 
 | ID | Debt | From | Risk while open | When to return |
 |---|---|---|---|---|
@@ -43,3 +43,4 @@ Numbers are not reused: next — Д99.
 | Д96 | On a phone some steps of Fork and Key of grade 5 (`motion`, `true-and-false`, `alternation`, `tournaments`, `figure-counting`) show one and a half options of three or four; the rest come by drawing the tutor's panel, and the half-seen option is the only sign (`src/lesson/interactive/plaque.ts`) | T1305 of spec's E63 | Small: the walk passed every step; a hasty child may take the one option in sight | A child seen to choose without drawing the panel: shorter options in `modules`, or options side by side where they are numbers |
 | Д97 | A step of a lesson takes one state as right, so another weighing that settles the question too, in Key 4 and Box of `weighings` of grade 5, hears «Not yet» with the words that it works as well (`src/lesson/interactive/Walk.tsx`) | T1303, T1305 of spec's E63 | Small: the words are true, and the step goes on by the lesson's own way | A second lesson with several right ways: a step judged by the widget's goal, not by one state |
 | Д98 | The tag «Hint» of a lit mark may lie on a label under it: «6 cm» in the Riddle and the Box of `lengths`, numbers in `paths` and `attributes` of grade 5 (`src/paper/MarkerHint.tsx`); and the sweep of the steps, `walk/sweep`, never plays a paper the child has already written on, where a sheet stood taller than the window until T1305 | T1305 of spec's E63 | Small: the tag goes with the next touch; a fault of a held paper is found by eye alone | The next change of the marks or of the sweep |
+| Д99 | On the site, a phone on its side is lower than the 480 px a task's screen and a lesson take at least, so Check and Hint stand below the window until the page is scrolled past its edge, not the sheet (`main.nt-task-screen`, `main.nt-lesson` of `src/theme/theme.css`); the app for iOS fits them into the window | T1319 of spec's E13 | Small: a phone's browser is not where a child solves, and the page does scroll | The site's own look on a phone on its side: the rule of the app for iOS taken for the site |

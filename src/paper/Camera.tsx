@@ -88,6 +88,8 @@ export function Camera({
     <Screen
       title={words.text("paper.camera")}
       layout="task"
+      // Dark round the viewfinder, as the sky is.
+      ground="sky"
       bar={{ back: <IconButton value="close" onClick={onClose} /> }}
     >
       <div className="nt-camera">

@@ -10,6 +10,7 @@ import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { HALF } from "../app/grabber.ts";
 import { isNarrow } from "../app/narrow.ts";
+import { insets } from "../app/view.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
 import { LEAST_LETTERS, PAPER_LETTERS, STEP_LETTERS } from "./statement.ts";
 
@@ -20,9 +21,8 @@ export type Place = "beside" | "below";
 const GAP = 12;
 /** The canvas's bar of tools with its gap at the left, CSS px: it is hidden over a window from below. */
 const TOOLS = 68;
-/** The window beside the card: its width, and with it its gap at the right, rem, as the style's. */
+/** The window beside the card: its width, rem, as the style's; its gap at the right is 1 at least. */
 const WIDE = 25;
-const TAKEN = WIDE + 1;
 /** The least height a window from below is of use at, its head, field and a few lines, rem. */
 const LOW = 20;
 /** How far the sheet is drawn back at most, of the learner's own scale. */
@@ -176,9 +176,10 @@ const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).f
 
 /** The room beside the window: from the bar of tools to the window's left, less a gap at each. */
 function roomBeside(viewport: HTMLElement): { start: number; end: number } {
+  const right = Math.max(rem(), insets().right);
   return {
     start: viewport.getBoundingClientRect().left + TOOLS + GAP,
-    end: document.documentElement.clientWidth - TAKEN * rem() - GAP,
+    end: document.documentElement.clientWidth - right - WIDE * rem() - GAP,
   };
 }
 

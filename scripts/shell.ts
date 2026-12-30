@@ -2,7 +2,9 @@
 // app as it is — of `just build`, or a release's archive unpacked — with the two things a hosting
 // gives it beside. /deployment.json, byte for byte, read by app's own rules for the shell's address
 // first, so that a file app would refuse at its start stops here. And the whole policy of the
-// build's csp.json: the shell sends no header, so the page carries it in a second <meta>.
+// build's csp.json: the shell sends no header, so the page carries it in a second <meta>. The page's
+// viewport also reaches the window's edges, under the clock and the cutout, where the styles keep
+// clear of them by themselves; a site's page keeps the browser's.
 // `node scripts/shell.ts <build> <deployment.json> <folder>` writes the folder anew. Whoever builds
 // the app runs this one script, app's own recipe and the rollout of a deployment alike: it imports
 // nothing but this repository's own code, so Node alone runs it.
@@ -50,6 +52,14 @@ function within(path: string, folder: string): boolean {
   return `${real(path)}${sep}`.startsWith(`${real(folder)}${sep}`);
 }
 
+const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1"';
+
+/** The page with its viewport up to the window's edges; refused for a page of another viewport. */
+function edgeToEdge(html: string): string {
+  if (html.split(VIEWPORT).length !== 2) throw new Error("the page's viewport is not app's");
+  return html.replace(VIEWPORT, `${VIEWPORT.slice(0, -1)}, viewport-fit=cover"`);
+}
+
 /** Whether nothing but an earlier web folder of the shell would go with the folder. */
 function replaceable(folder: string): boolean {
   if (!existsSync(folder)) return true;
@@ -75,11 +85,13 @@ export function writeShell(build: string, deployment: string, folder: string): v
   const template: unknown = JSON.parse(readFileSync(`${build}/csp.json`, "utf8"));
   const problems = templateProblems(template);
   if (problems.length > 0) throw new Error(`csp.json: ${problems.join("; ")}`);
-  const page = withWholePolicy(readFileSync(`${build}/index.html`, "utf8"), template as Template, {
-    api,
-    widgets,
-    authDomain: signIn.authDomain,
-  });
+  const page = edgeToEdge(
+    withWholePolicy(readFileSync(`${build}/index.html`, "utf8"), template as Template, {
+      api,
+      widgets,
+      authDomain: signIn.authDomain,
+    }),
+  );
   rmSync(folder, { recursive: true, force: true });
   cpSync(build, folder, { recursive: true });
   writeFileSync(`${folder}/index.html`, page);

@@ -5,7 +5,9 @@
 #
 # On a pull request that touches the shell, by ios/changed.sh, the short pass: one iPhone opens the
 # app up to its sign-in. By the button, the full one, before a shipment that changes the app: an
-# iPhone and an iPad on each iOS the app is promised for.
+# iPhone and an iPad on each iOS the app is promised for, each on a machine of its own: the two in a
+# row have hung one for good. By the button too, the pictures of the screens on the smallest and the
+# largest iPhone and iPad, for a person to look at, once a change moves what stands near the edges.
 name: iOS
 
 on:
@@ -15,7 +17,7 @@ on:
       pass:
         description: The pass
         type: choice
-        options: [full, short]
+        options: [full, short, screens]
         default: full
 
 permissions:
@@ -40,7 +42,8 @@ jobs:
           persist-credentials: false
 
       # The machines, each by its label, with Xcode by its version and the number of its build — the
-      # machine's image may bring another by itself — and the simulators it runs, one after another.
+      # machine's image may bring another by itself — and the simulators it runs, one after another;
+      # the name is that of the job and of its pictures. No more than four at once: they are few.
       - name: The pass and its machines
         id: pass
         env:
@@ -50,14 +53,26 @@ jobs:
           MACHINES: |
             {
               "short": [
-                { "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
                   "devices": "iPhone 18 Pro" }
               ],
               "full": [
-                { "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
-                  "devices": "iPhone 18 Pro,iPad Air 11-inch (M4)" },
-                { "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
-                  "devices": "iPhone 17,iPad Air 11-inch (M4)" }
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro" },
+                { "name": "ipad-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Air 11-inch (M4)" },
+                { "name": "iphone-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPhone 17" },
+                { "name": "ipad-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPad Air 11-inch (M4)" }
+              ],
+              "screens": [
+                { "name": "small-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPhone SE (3rd generation),iPad mini (A17 Pro)" },
+                { "name": "iphone-max-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro Max" },
+                { "name": "ipad-13-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Pro 13-inch (M5)" }
               ]
             }
         run: |
@@ -73,7 +88,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   # What needs no macOS is made here, in the toolchain stage at its exact versions: the web folder,
-  # with a deployment configuration of no real key, and Capacitor's code from the lock file.
+  # with a deployment configuration of no real key, and Capacitor's code from the lock file; for the
+  # pictures, the page of the screens too.
   web:
     name: Web folder
     needs: pass
@@ -89,9 +105,15 @@ jobs:
         uses: altnovatrail/.github/.github/actions/toolchain@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
 
       - name: just ios-web
+        env:
+          PASS: ${{ needs.pass.outputs.pass }}
         run: |
-          docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
-              --volume "$PWD:/work" --workdir /work novatrail-toolchain just ios-web
+          recipes=(ios-web)
+          if [ "$PASS" = screens ]; then recipes+=(ios-scenes); fi
+          for recipe in "${recipes[@]}"; do
+              docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+                  --volume "$PWD:/work" --workdir /work novatrail-toolchain just "$recipe"
+          done
 
       - name: Web folder and Capacitor
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -99,12 +121,13 @@ jobs:
           name: web
           path: |
             ios/App/App/public/
+            ios/scenes/
             node_modules/@capacitor/ios/
           retention-days: 7
           if-no-files-found: error
 
   shell:
-    name: Shell / ${{ matrix.machine }}
+    name: Shell / ${{ matrix.name }}
     needs: [pass, web]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 90
@@ -143,7 +166,9 @@ jobs:
       - name: Build
         run: ios/build.sh
 
+      # A limit of its own, under the job's: a simulator that hangs leaves its pictures and logs.
       - name: Test
+        timeout-minutes: 60
         env:
           DEVICES: ${{ matrix.devices }}
           IOS: ${{ matrix.ios }}
@@ -160,7 +185,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-${{ matrix.machine }}
+          name: ios-${{ matrix.name }}
           path: ios/out/
           retention-days: 7
           if-no-files-found: warn

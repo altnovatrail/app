@@ -113,7 +113,8 @@ const PAIRS: readonly [string, readonly string[], number][] = GROUPS.flatMap(
  * it is closed; the ring of the owner's rows is no field's edge, as the field has one of its own;
  * the ring of tutor time and its track only add their colour to the number in it, its button's
  * name and the words of its pop-over, which tell the share; a module's colour, on its dot and its
- * part of a bar, only adds to the module's name beside it.
+ * part of a bar, only adds to the module's name beside it; the strip under the clock in the native
+ * shell has no words of ours on it, and iOS draws the clock.
  */
 const EXEMPT = [
   "disabled",
@@ -124,6 +125,7 @@ const EXEMPT = [
   "ring",
   "ring-track",
   "mod",
+  "veil",
 ];
 
 /** The pair as its test names it: the foreground, translucent too, on its layers. */

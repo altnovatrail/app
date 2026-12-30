@@ -11,14 +11,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Browser, BrowserContext, Frame, Locator, Page } from "playwright";
 import {
+  type Board,
   type BoxNumber,
   type ColourProperty,
-  type Device,
   type Difference,
   type Find,
   type Property,
   type Region,
-  SIZES,
+  sizeOf,
 } from "../mockup/regions.ts";
 
 /**
@@ -422,7 +422,7 @@ export async function readRegion(where: Page | Frame, find: Find): Promise<Measu
 }
 
 /** The address of a state on the mockup's page. */
-export function stateUrl(origin: string, state: string, device: Device): string {
+export function stateUrl(origin: string, state: string, device: Board): string {
   return `${origin}/tools/mockup/?screen=${encodeURIComponent(state)}&device=${device}`;
 }
 
@@ -458,8 +458,8 @@ export async function openState(context: BrowserContext, url: string): Promise<O
 }
 
 /** A new context of the browser at a size of the mockup, without motion (its README). */
-export function deviceContext(browser: Browser, device: Device): Promise<BrowserContext> {
-  const [width, height] = SIZES[device];
+export function deviceContext(browser: Browser, device: Board): Promise<BrowserContext> {
+  const [width, height] = sizeOf(device);
   return browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
 }
 
@@ -561,6 +561,28 @@ export function disagreements(byEngine: Readonly<Record<string, readonly Shape[]
   return found;
 }
 
+/** A state of the mockup's table, as far as the comparison reads it. */
+interface MockupState {
+  readonly name: string;
+  readonly slice?: string;
+}
+
+/**
+ * The states of the mockup of a spec folder, each with the boards it is drawn on, by the mockup's
+ * own rule: an earlier spec has no board of the app for iOS.
+ */
+export async function mockupStates(
+  spec: string,
+): Promise<readonly { state: MockupState; boards: readonly Board[] }[]> {
+  const from = async (name: string) =>
+    import(pathToFileURL(join(resolve(spec), "tools/mockup", name)).href);
+  const { STATES } = (await from("states.mjs")) as { STATES: readonly MockupState[] };
+  const { devicesOf } = (await from("page.mjs")) as {
+    devicesOf: (state: MockupState) => readonly Board[];
+  };
+  return STATES.map((state) => ({ state, boards: devicesOf(state) }));
+}
+
 /** The mockup's server, from the spec folder given, on a free port of 127.0.0.1. */
 export async function serveMockup(spec: string): Promise<{ origin: string; server: Server }> {
   const module = (await import(
@@ -578,7 +600,7 @@ export async function serveMockup(spec: string): Promise<{ origin: string; serve
 }
 
 /** The file name of a state's output in a device and an engine. */
-export function outName(state: string, device: Device, engine: string, what: string): string {
+export function outName(state: string, device: Board, engine: string, what: string): string {
   return join(OUT, `${state}.${device}.${engine}.${what}`);
 }
 
@@ -591,7 +613,7 @@ export function writeOut(path: string, content: string | Buffer): void {
 /** The lines of a report: one per difference, with its numbers, and the row that holds it. */
 export function reportLines(
   state: string,
-  device: Device,
+  device: Board,
   engine: string,
   differences: readonly Difference[],
 ): string[] {

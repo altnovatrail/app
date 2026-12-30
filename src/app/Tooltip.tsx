@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 import { tipAt } from "./tip.ts";
+import { viewNow } from "./view.ts";
 
 /** How long the pointer or the focus stays before the tooltip comes, as the mockup's `.tip`. */
 export const TIP_DELAY_MS = 300;
@@ -78,10 +79,8 @@ export function useTooltip<E extends HTMLElement>(
     const layered = typeof drawn.showPopover === "function";
     if (layered && !drawn.matches(":popover-open")) drawn.showPopover();
     const place = () => {
-      const at = tipAt(from.getBoundingClientRect(), drawn.offsetWidth, drawn.offsetHeight, {
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      });
+      const box = from.getBoundingClientRect();
+      const at = tipAt(box, drawn.offsetWidth, drawn.offsetHeight, viewNow());
       drawn.style.left = `${at.left}px`;
       drawn.style.top = `${at.top}px`;
       drawn.dataset.side = at.below ? "below" : "above";

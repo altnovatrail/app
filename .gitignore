@@ -19,9 +19,10 @@ __screenshots__/
 # The deployment configuration of a local run: the parameters of a Firebase project of the
 # author's own, which stay on the machine.
 /deployment.local.json
-# What the app for iOS is built from and into: the web folder `just ios-web` writes, Xcode's own
-# folder, the pictures and the logs of its tests, and what Xcode keeps of a person.
+# What the app for iOS is built from and into: the web folder `just ios-web` writes, the screens of
+# `just ios-scenes` for its simulators, Xcode's own folder, the pictures and the logs of its tests, and what Xcode keeps of a person.
 /ios/App/App/public/
+/ios/scenes/
 /ios/DerivedData/
 /ios/out/
 xcuserdata/

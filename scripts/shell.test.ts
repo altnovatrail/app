@@ -29,6 +29,7 @@ const PAGE = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>x</title>
   </head>
 </html>`;
@@ -76,7 +77,7 @@ describe("shellDeployment", () => {
 });
 
 describe("writeShell", () => {
-  it("writes the build as it is, the file byte for byte and the whole policy after the lower layer", () => {
+  it("writes the build as it is, the file byte for byte and the whole policy after the lower layer, up to the window's edges", () => {
     writeShell(build, TEST_FILE, out);
     // Written anew over an earlier one, of which nothing stays.
     writeFileSync(join(out, "old.js"), "gone");
@@ -90,7 +91,7 @@ describe("writeShell", () => {
         `content="default-src 'none'" />`,
         `content="default-src 'none'" />
     <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://api.example.org; frame-src https://example-project.firebaseapp.com https://widgets.example.net" />`,
-      ),
+      ).replace("initial-scale=1", "initial-scale=1, viewport-fit=cover"),
     );
   });
 
@@ -110,6 +111,7 @@ describe("writeShell", () => {
       PAGE.replace("<title>", `<meta http-equiv="Content-Security-Policy" content="x" /><title>`),
       "has a second policy already",
     );
+    wrong("index.html", PAGE.replace("initial-scale=1", "user-scalable=no"), "the page's viewport");
     writeFileSync(join(build, "deployment.json"), "{}");
     expect(() => writeShell(build, TEST_FILE, out)).toThrow("holds a deployment.json");
     expect(readFileSync(join(out, "old.js"), "utf8")).toBe("kept");

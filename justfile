@@ -97,6 +97,16 @@ _release-version version:
 ios-web deployment="ios/deployment.test.json": build
     node scripts/shell.ts build {{ quote(deployment) }} ios/App/App/public
 
+# The icon of the app for iOS, in its catalog of assets: the pair of pictures the mockup's icon.json
+# names, taken from a folder of spec, the submodule without one named. A folder that has no icon is
+# refused, and scripts/ios.test.ts holds the copy to the submodule's once it has one.
+ios-icon spec="spec":
+    node scripts/ios-icon.ts {{ quote(spec) }}
+
+# Screens of app with synthetic data, in ios/scenes/, for the simulators' part "screens".
+ios-scenes: _install
+    {{ bin }}/vite build --config ios/scenes.config.ts --logLevel warn
+
 # The app for iOS for a simulator, in ios/DerivedData/, on a Mac alone, with Xcode chosen by
 # DEVELOPER_DIR or xcode-select: the web folder, then ios/build.sh.
 # Settings of the build come after the file, as APP_GOOGLE_CLIENT_ID=… for the sign-in.
@@ -104,7 +114,8 @@ ios-build deployment="ios/deployment.test.json" *settings: (ios-web deployment)
     ios/build.sh {{ settings }}
 
 # The tests of the app for iOS on a simulator, on a Mac alone, once ios-build has built it, e.g.
-# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short and full are.
+# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short, full and screens are, and
+# the last takes ios-scenes first.
 ios-test device os part="short":
     ios/test.sh {{ quote(device) }} {{ quote(os) }} {{ quote(part) }}
 

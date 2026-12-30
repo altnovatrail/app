@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="nvt-vc-nTr">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <!--The shell of Home, empty-->
+        <scene sceneID="nvt-sc-nTr">
+            <objects>
+                <viewController id="nvt-vc-nTr" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="nvt-01-nTr">
+                        <rect key="frame" x="0.0" y="0.0" width="834" height="1194"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchGround" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-03-nTr">
+                                <rect key="frame" x="0" y="0" width="834" height="520"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="520" id="cst-14-nTr"/>
+                                </constraints>
+                            </imageView>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-04-nTr">
+                                <rect key="frame" x="32" y="0" width="770" height="1194"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="1120" priority="500" id="cst-15-nTr"/>
+                                    <constraint firstAttribute="width" relation="lessThanOrEqual" constant="1120" id="cst-16-nTr"/>
+                                </constraints>
+                            </view>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-05-nTr">
+                                <rect key="frame" x="32" y="32" width="770" height="52"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="52" id="cst-17-nTr"/>
+                                </constraints>
+                            </view>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchPill" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-06-nTr">
+                                <rect key="frame" x="32" y="32" width="343" height="52"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="343" priority="750" id="cst-18-nTr">
+                                        <variation key="heightClass=regular-widthClass=compact" constant="0"/>
+                                    </constraint>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchMark" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-07-nTr">
+                                <rect key="frame" x="32" y="38" width="0" height="40"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="0" id="cst-19-nTr">
+                                        <variation key="heightClass=regular-widthClass=compact" constant="40"/>
+                                    </constraint>
+                                    <constraint firstAttribute="height" constant="40" id="cst-20-nTr"/>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchPill" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-08-nTr">
+                                <rect key="frame" x="542" y="32" width="260" height="52"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="260" id="cst-21-nTr">
+                                        <variation key="heightClass=regular-widthClass=compact" constant="192"/>
+                                    </constraint>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchCard" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-09-nTr">
+                                <rect key="frame" x="32" y="116" width="770" height="98"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="98" id="cst-22-nTr">
+                                        <variation key="heightClass=regular-widthClass=compact" constant="164"/>
+                                    </constraint>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchTile" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-10-nTr">
+                                <rect key="frame" x="56" y="136" width="56" height="56"/>
+                                <color key="tintColor" name="LaunchFill"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="56" id="cst-23-nTr"/>
+                                    <constraint firstAttribute="height" constant="56" id="cst-24-nTr"/>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchCard" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-11-nTr">
+                                <rect key="frame" x="32" y="246" width="770" height="425"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="425" id="cst-25-nTr">
+                                        <variation key="heightClass=regular-widthClass=compact" constant="900"/>
+                                    </constraint>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchSign" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-12-nTr">
+                                <rect key="frame" x="56" y="280" width="48" height="48"/>
+                                <color key="tintColor" name="LaunchFill"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="48" id="cst-26-nTr"/>
+                                    <constraint firstAttribute="height" constant="48" id="cst-27-nTr"/>
+                                </constraints>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="LaunchBar" translatesAutoresizingMaskIntoConstraints="NO" id="nvt-13-nTr">
+                                <rect key="frame" x="0" y="1394" width="834" height="150"/>
+                                <color key="tintColor" name="LaunchShape"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" constant="150" id="cst-28-nTr"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="nvt-02-nTr"/>
+                        <color key="backgroundColor" name="LaunchPage"/>
+                        <constraints>
+                            <constraint firstItem="nvt-03-nTr" firstAttribute="top" secondItem="nvt-01-nTr" secondAttribute="top" id="cst-29-nTr"/>
+                            <constraint firstItem="nvt-03-nTr" firstAttribute="leading" secondItem="nvt-01-nTr" secondAttribute="leading" id="cst-30-nTr"/>
+                            <constraint firstItem="nvt-03-nTr" firstAttribute="trailing" secondItem="nvt-01-nTr" secondAttribute="trailing" id="cst-31-nTr"/>
+                            <constraint firstItem="nvt-04-nTr" firstAttribute="top" secondItem="nvt-01-nTr" secondAttribute="top" id="cst-32-nTr"/>
+                            <constraint firstItem="nvt-04-nTr" firstAttribute="bottom" secondItem="nvt-01-nTr" secondAttribute="bottom" id="cst-33-nTr"/>
+                            <constraint firstItem="nvt-04-nTr" firstAttribute="centerX" secondItem="nvt-01-nTr" secondAttribute="centerX" id="cst-34-nTr"/>
+                            <constraint firstItem="nvt-04-nTr" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="nvt-01-nTr" secondAttribute="leading" constant="32" id="cst-35-nTr">
+                                <variation key="heightClass=regular-widthClass=compact" constant="16"/>
+                            </constraint>
+                            <constraint firstItem="nvt-04-nTr" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="nvt-02-nTr" secondAttribute="leading" id="cst-36-nTr"/>
+                            <constraint firstItem="nvt-02-nTr" firstAttribute="trailing" relation="greaterThanOrEqual" secondItem="nvt-04-nTr" secondAttribute="trailing" id="cst-37-nTr"/>
+                            <constraint firstItem="nvt-05-nTr" firstAttribute="leading" secondItem="nvt-04-nTr" secondAttribute="leading" id="cst-38-nTr"/>
+                            <constraint firstItem="nvt-05-nTr" firstAttribute="trailing" secondItem="nvt-04-nTr" secondAttribute="trailing" id="cst-39-nTr"/>
+                            <constraint firstItem="nvt-05-nTr" firstAttribute="top" relation="greaterThanOrEqual" secondItem="nvt-01-nTr" secondAttribute="top" constant="32" id="cst-40-nTr">
+                                <variation key="heightClass=regular-widthClass=compact" constant="12"/>
+                            </constraint>
+                            <constraint firstItem="nvt-05-nTr" firstAttribute="top" relation="greaterThanOrEqual" secondItem="nvt-02-nTr" secondAttribute="top" constant="4" id="cst-41-nTr"/>
+                            <constraint firstItem="nvt-05-nTr" firstAttribute="top" secondItem="nvt-01-nTr" secondAttribute="top" priority="250" id="cst-42-nTr"/>
+                            <constraint firstItem="nvt-06-nTr" firstAttribute="leading" secondItem="nvt-05-nTr" secondAttribute="leading" id="cst-43-nTr"/>
+                            <constraint firstItem="nvt-06-nTr" firstAttribute="top" secondItem="nvt-05-nTr" secondAttribute="top" id="cst-44-nTr"/>
+                            <constraint firstItem="nvt-06-nTr" firstAttribute="bottom" secondItem="nvt-05-nTr" secondAttribute="bottom" id="cst-45-nTr"/>
+                            <constraint firstItem="nvt-08-nTr" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="nvt-06-nTr" secondAttribute="trailing" constant="17" id="cst-46-nTr"/>
+                            <constraint firstItem="nvt-07-nTr" firstAttribute="leading" secondItem="nvt-05-nTr" secondAttribute="leading" id="cst-47-nTr"/>
+                            <constraint firstItem="nvt-07-nTr" firstAttribute="centerY" secondItem="nvt-05-nTr" secondAttribute="centerY" id="cst-48-nTr"/>
+                            <constraint firstItem="nvt-08-nTr" firstAttribute="trailing" secondItem="nvt-05-nTr" secondAttribute="trailing" id="cst-49-nTr"/>
+                            <constraint firstItem="nvt-08-nTr" firstAttribute="top" secondItem="nvt-05-nTr" secondAttribute="top" id="cst-50-nTr"/>
+                            <constraint firstItem="nvt-08-nTr" firstAttribute="bottom" secondItem="nvt-05-nTr" secondAttribute="bottom" id="cst-51-nTr"/>
+                            <constraint firstItem="nvt-09-nTr" firstAttribute="top" secondItem="nvt-05-nTr" secondAttribute="bottom" constant="32" id="cst-52-nTr">
+                                <variation key="heightClass=regular-widthClass=compact" constant="20"/>
+                            </constraint>
+                            <constraint firstItem="nvt-09-nTr" firstAttribute="leading" secondItem="nvt-04-nTr" secondAttribute="leading" id="cst-53-nTr"/>
+                            <constraint firstItem="nvt-09-nTr" firstAttribute="trailing" secondItem="nvt-04-nTr" secondAttribute="trailing" id="cst-54-nTr"/>
+                            <constraint firstItem="nvt-10-nTr" firstAttribute="top" secondItem="nvt-09-nTr" secondAttribute="top" constant="20" id="cst-55-nTr"/>
+                            <constraint firstItem="nvt-10-nTr" firstAttribute="leading" secondItem="nvt-09-nTr" secondAttribute="leading" constant="24" id="cst-56-nTr"/>
+                            <constraint firstItem="nvt-11-nTr" firstAttribute="top" secondItem="nvt-09-nTr" secondAttribute="bottom" constant="32" id="cst-57-nTr"/>
+                            <constraint firstItem="nvt-11-nTr" firstAttribute="leading" secondItem="nvt-04-nTr" secondAttribute="leading" id="cst-58-nTr"/>
+                            <constraint firstItem="nvt-11-nTr" firstAttribute="trailing" secondItem="nvt-04-nTr" secondAttribute="trailing" id="cst-59-nTr"/>
+                            <constraint firstItem="nvt-12-nTr" firstAttribute="top" secondItem="nvt-11-nTr" secondAttribute="top" constant="34" id="cst-60-nTr"/>
+                            <constraint firstItem="nvt-12-nTr" firstAttribute="leading" secondItem="nvt-11-nTr" secondAttribute="leading" constant="24" id="cst-61-nTr"/>
+                            <constraint firstItem="nvt-13-nTr" firstAttribute="leading" secondItem="nvt-01-nTr" secondAttribute="leading" id="cst-62-nTr"/>
+                            <constraint firstItem="nvt-13-nTr" firstAttribute="trailing" secondItem="nvt-01-nTr" secondAttribute="trailing" id="cst-63-nTr"/>
+                            <constraint firstItem="nvt-13-nTr" firstAttribute="top" secondItem="nvt-02-nTr" secondAttribute="bottom" constant="200" priority="750" id="cst-64-nTr">
+                                <variation key="heightClass=regular-widthClass=compact" constant="-58"/>
+                            </constraint>
+                            <constraint firstItem="nvt-13-nTr" firstAttribute="top" relation="lessThanOrEqual" secondItem="nvt-01-nTr" secondAttribute="bottom" constant="200" id="cst-65-nTr">
+                                <variation key="heightClass=regular-widthClass=compact" constant="-80"/>
+                            </constraint>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="nvt-fr-nTr" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="LaunchBar" width="45" height="45"/>
+        <image name="LaunchCard" width="57" height="57"/>
+        <image name="LaunchGround" width="1" height="520"/>
+        <image name="LaunchMark" width="27" height="27"/>
+        <image name="LaunchPill" width="53" height="53"/>
+        <image name="LaunchSign" width="29" height="29"/>
+        <image name="LaunchTile" width="33" height="33"/>
+        <namedColor name="LaunchFill">
+            <color red="0.4627450980392157" green="0.4627450980392157" blue="0.5019607843137255" alpha="0.12" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="LaunchPage">
+            <color red="0.9607843137254902" green="0.9607843137254902" blue="0.9686274509803922" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="LaunchShape">
+            <color red="1" green="1" blue="1" alpha="0.85" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>

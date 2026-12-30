@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Stars } from "../account/Stars.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { useShellScreen } from "../shell/useShellScreen.ts";
 import { Spark } from "./Brand.tsx";
 
 /** How long a wait shows its ground alone, ms. */
@@ -14,6 +15,8 @@ export const WAIT_MS = 300;
 export function Waiting({ ground }: { readonly ground: "sky" | "page" }) {
   const { words } = useLanguage();
   const [long, setLong] = useState(false);
+  // A quick read passes under the launch screen of the native shell.
+  useShellScreen(long ? ground : undefined, true);
   useEffect(() => {
     const timer = setTimeout(() => setLong(true), WAIT_MS);
     return () => clearTimeout(timer);
