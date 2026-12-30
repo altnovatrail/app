@@ -152,6 +152,61 @@ describe("the field in use above the keyboard", () => {
     },
   );
 
+  // Between the clock and the keys, in px: what the smallest and the largest iPhone leave on their
+  // side, and every height about them, over which nothing jumps.
+  it.each([
+    ["the smallest iPhone on its side", 667, 375, { top: 0, right: 0, foot: 0, left: 0 }, 101],
+    ["the largest", 956, 440, { top: 18, right: 62, foot: 20, left: 62 }, 152],
+  ] as const)(
+    "the tutor's whole, with Send and the way to close it, where little is left: %s",
+    async (_, width, height, insets, left) => {
+      await windowOf(width, height, { ...insets, keys: 0 });
+      show(taskSheet(await statementPicture()));
+      await userEvent.click(await screen.findByRole("button", { name: "Ask" }));
+      const field = await screen.findByRole("textbox");
+      await userEvent.fill(field, "One line\nand two\nand three\nand four\nand five");
+      const panel = document.querySelector(".nt-tutor-panel") as HTMLElement;
+      const box = (on: Element | null) => (on as Element).getBoundingClientRect();
+      const form = panel.querySelector("form") as HTMLElement;
+      const close = panel.querySelector("button[aria-label=Close]") as HTMLElement;
+      const send = panel.querySelector("button[aria-label=Send]") as HTMLElement;
+      const seen = async (above: number) => {
+        await windowOf(width, height, { ...insets, keys: height - above });
+        await atRest();
+        const [whole, inside, out] = [box(form), box(panel), box(close)];
+        const where = `${above} px`;
+        expect(whole.top, where).toBeGreaterThanOrEqual(inside.top);
+        expect(whole.bottom, where).toBeLessThanOrEqual(above);
+        expect(box(field).top, where).toBeGreaterThanOrEqual(whole.top);
+        expect(box(field).bottom, where).toBeLessThanOrEqual(whole.bottom);
+        expect(box(field).height, where).toBeGreaterThanOrEqual(20);
+        expect(out.top, where).toBeGreaterThanOrEqual(insets.top);
+        expect(out.bottom <= whole.top + 0.5 || out.left >= whole.right, where).toBe(true);
+        for (const key of [close, send]) {
+          const { left: x, top: y, width: w, height: h } = box(key);
+          for (const [across, down] of [
+            [0.1, 0.5],
+            [0.9, 0.5],
+            [0.5, 0.1],
+            [0.5, 0.9],
+          ] as const) {
+            const on = document.elementFromPoint(x + w * across, y + h * down);
+            expect(key.contains(on) || on === form, `${where} ${key.ariaLabel}`).toBe(true);
+          }
+        }
+        return { top: whole.top - inside.top, high: whole.height };
+      };
+      await seen(left);
+      let last = await seen(90 + insets.top);
+      for (let above = 92 + insets.top; above <= 300; above += 2) {
+        const now = await seen(above);
+        expect(Math.abs(now.top - last.top), `${above} px`).toBeLessThanOrEqual(8);
+        expect(Math.abs(now.high - last.high), `${above} px`).toBeLessThanOrEqual(8);
+        last = now;
+      }
+    },
+  );
+
   it.each(Object.entries(COVERED))(
     "the invitation's code, with the button under it where the clock leaves it the room: %s",
     async (_, [width, height, insets]) => {
