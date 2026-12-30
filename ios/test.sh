@@ -62,6 +62,12 @@ for asked in Camera Microphone; do
         say "$asked, the reason, $language: $said"
     done
 done
+# What the app tells Apple about data: App Store Connect reads it in the built app alone.
+if ! said="$(plutil -extract NSPrivacyTracking raw "$app/PrivacyInfo.xcprivacy")"; then
+    failed=1
+    said="NONE"
+fi
+say "The privacy manifest, tracking: $said"
 run() { # run <test>: its log in the file of its name
     TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
         -derivedDataPath DerivedData -destination "id=$udid" -destination-timeout 600 \

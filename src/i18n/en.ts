@@ -2077,7 +2077,7 @@ export const en = {
   "device.system-erases":
     "The system may erase the app's data by itself when space runs low. Then you sign in again, and unfinished work and pages from paper come back: they have a second copy in the app's own files",
   "device.no-backup":
-    "None of it goes into iCloud or any other backup. Deleting the app erases the second copy too",
+    "The app marks all of it to be left out of iCloud and other backups. Deleting the app erases the second copy too",
   /** The second copy could not be written whole; the app tries again by itself. */
   "device.copy-behind": "The second copy isn't complete yet. The device may be out of space",
   "device.erase-all": "Erase everything on this device",

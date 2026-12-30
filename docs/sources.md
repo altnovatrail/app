@@ -183,6 +183,14 @@ Read 2026-12-29:
 - the page of an invitation, [testflight.apple.com/v1/app/899247664](https://testflight.apple.com/v1/app/899247664), opens TestFlight by a link of the scheme `itms-beta://`. No page of Apple's that was read describes the scheme, or an address by which an app opens TestFlight;
 - [TestFlight in the App Store](https://apps.apple.com/app/testflight/id899247664): "Requires iPadOS 16.0 or later.".
 
+### 7.11. Apple's privacy manifest and the mark that keeps files out of a backup
+
+Read 2026-12-30, no dates on the pages:
+- [Optimizing Your App's Data for iCloud Backup](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup): "The `isExcludedFromBackup` resource value exists only to provide guidance to the system about which files and directories it can exclude; it's not a mechanism to guarantee those items never appear in a backup or on a restored device.";
+- [Adding a privacy manifest](https://developer.apple.com/documentation/bundleresources/adding-a-privacy-manifest-to-your-app-or-third-party-sdk): "App Store Connect rejects app submissions that include invalid privacy manifest files";
+- [Describing use of required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api): "apps that don't describe their use of required reason API in their privacy manifest file aren't accepted by App Store Connect";
+- [App privacy details](https://developer.apple.com/app-store/app-privacy-details/): "Data that is processed only on device is not "collected"".
+
 ## 8. Interface languages and accessibility
 
 Standards, laws and pages with no version for the interface languages and accessibility. A library's documentation and code, a package's versions and dependencies, a browser's code and CLDR's data at a version, and the files of the other NovaTrail repositories and of MathTrail at a commit are a link beside the claim; what `Intl` gives in Node, the tests of `src/i18n/`.

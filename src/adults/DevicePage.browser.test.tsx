@@ -130,7 +130,9 @@ describe("the page This device", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText(/The system may erase the app's data by itself/)).toBeTruthy();
-    expect(screen.getByText(/None of it goes into iCloud or any other backup/)).toBeTruthy();
+    expect(
+      screen.getByText(/marks all of it to be left out of iCloud and other backups/),
+    ).toBeTruthy();
     expect(
       within(section("Profile: Ёжик")).getByText(/if the app is deleted, they are lost$/),
     ).toBeTruthy();

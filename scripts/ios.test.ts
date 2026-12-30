@@ -103,6 +103,59 @@ describe("the project of the app for iOS", () => {
     expect(held("ITSAppUsesNonExemptEncryption")).toEqual(["<false/>"]);
   });
 
+  it("tells Apple what data leaves the device, in Apple's words alone, and that nothing tracks", () => {
+    // App Store Connect refuses a manifest with a key or a value it does not know, and only there.
+    const file = readFileSync("ios/App/App/PrivacyInfo.xcprivacy", "utf8");
+    expect(project).toContain("/* PrivacyInfo.xcprivacy in Resources */,");
+    expect(file).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+    expect(file).toMatch(/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/);
+    expect(file).toMatch(/<key>NSPrivacyAccessedAPITypes<\/key>\s*<array\/>/);
+    // Each entry read as its words in order: the kind, tied to a person, not for tracking, its uses.
+    const told = file
+      .split("<dict>")
+      .slice(2)
+      .map((entry) => {
+        const words = [...entry.matchAll(/>(\w+)<|<(true|false)\/>/g)].map((m) => m[1] ?? m[2]);
+        const [key, kind, linked, isLinked, tracking, tracks, purposes, ...uses] = words;
+        expect([key, linked, isLinked, tracking, tracks, purposes]).toEqual([
+          "NSPrivacyCollectedDataType",
+          "NSPrivacyCollectedDataTypeLinked",
+          "true",
+          "NSPrivacyCollectedDataTypeTracking",
+          "false",
+          "NSPrivacyCollectedDataTypePurposes",
+        ]);
+        expect(kind).toMatch(/^NSPrivacyCollectedDataType/);
+        return [
+          kind?.slice("NSPrivacyCollectedDataType".length),
+          uses.map((use) => use?.replace("NSPrivacyCollectedDataTypePurpose", "")),
+        ];
+      });
+    expect(Object.fromEntries(told)).toEqual({
+      Name: ["AppFunctionality"],
+      EmailAddress: ["AppFunctionality"],
+      PhotosorVideos: ["AppFunctionality"],
+      CustomerSupport: ["AppFunctionality"],
+      OtherUserContent: ["AppFunctionality"],
+      UserID: ["AppFunctionality"],
+      ProductInteraction: ["AppFunctionality", "ProductPersonalization"],
+      OtherDiagnosticData: ["AppFunctionality"],
+      OtherDataTypes: ["AppFunctionality", "ProductPersonalization"],
+    });
+  });
+
+  it("calls none of the system's parts that Apple wants a reason for, as its manifest says", () => {
+    // Capacitor and AppAuth answer for theirs in manifests of their own.
+    const asked =
+      /UserDefaults|AppStorage|systemUptime|mach_absolute_time|activeInputModes|[cC]reationDate|[mM]odificationDate|getattrlist|\bf?l?stat(at|v?fs)?\(|[vV]olume\w*Capacity|systemFreeSize|systemSize/;
+    for (const name of readdirSync("ios/App/App").filter((name) => name.endsWith(".swift"))) {
+      expect(readFileSync(`ios/App/App/${name}`, "utf8"), name).not.toMatch(asked);
+    }
+    expect(existsSync("node_modules/@capacitor/ios/Sources/Capacitor/PrivacyInfo.xcprivacy")).toBe(
+      true,
+    );
+  });
+
   it("takes its ID, name and versions from the build, and holds the ID of no real app", () => {
     expect(values("PRODUCT_BUNDLE_IDENTIFIER")).toEqual([
       '"$(APP_BUNDLE_ID)"',

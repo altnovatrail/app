@@ -1,6 +1,6 @@
 // The app's own files in the native shell, where the copy of the work lies: the page's side of the
 // part in Swift, ios/App/App/WorkFiles.swift. It keeps texts by folder and name in one folder of the
-// app, which is in no backup, and knows nothing of what they hold.
+// app, marked to stay out of backups, and knows nothing of what they hold.
 import type { CopyFile, CopyFiles } from "../storage/copy.ts";
 import { askShell, failure } from "./bridge.ts";
 

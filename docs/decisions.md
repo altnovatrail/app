@@ -2298,7 +2298,7 @@
 
 — *Consequence:* `ios/`; `src/shell/`; `src/config/load.ts`, `deployment.ts`; `src/signin/firebase.ts`; `scripts/shell.ts`, `csp.ts`, `pins.ts`, `shell.test.ts`, `ios.test.ts`; `.github/workflows/ios.yml`, `.github/dependabot.yml`; the justfile; `package.json`; `NOTICE`; [architecture.md](architecture.md).
 
-**R102. In the app for iOS the work the server does not have lies twice: IndexedDB is the only truth, and the app's own files hold a copy of it, read only when a profile's database is gone; neither goes into a backup.**
+**R102. In the app for iOS the work the server does not have lies twice: IndexedDB is the only truth, and the app's own files hold a copy of it, read only when a profile's database is gone; both are marked to stay out of backups.**
 - **What is copied:** unfinished attempts, ended ones whose work the server has not taken, pages from paper, the state of unfinished lessons. An attempt the server's mark covers is not, unless a widget's state is on it.
 - **When:** no later than 2 s after a change, and at once when the page is hidden.
 - **A backend around the backend**, `src/storage/copy.ts`: it sees each write that went through, and neither the rules of the storage nor the screens know of it. The site runs without it, and the schema is the same.
@@ -2306,7 +2306,7 @@
 - **All or nothing.** The database is made with its records in one transaction. A file that could not be read fails the opening; one that is no copy is left out.
 - **Erasure takes both**, and the registry remembers it until both are gone.
 - **A part of our own**, `WorkFiles.swift`: list, read, write whole and remove texts in one folder. A frame gets no answer from it, nor does its call reach it.
-- **Out of backups** go the folder of the copy and `Library/WebKit`, marked by the app at each launch.
+- **Out of backups** go the folder of the copy and `Library/WebKit`, marked by the app at each launch; the mark is a guidance to the system, not a guarantee (sources 7.11).
 
 — *Why:* the system may erase an app's web storage when space runs short (sources 3.4), `persist()` gives `false` in the shell (measurements 14), and an unfinished work or a page from paper is nowhere else. With one truth there is nothing to merge: the copy is behind by seconds at most, never ahead. WebKit leaves an origin's data out of a backup only while it is new ([`includeOriginInBackupIfNecessary`](https://github.com/WebKit/WebKit/blob/f32bbbb28817ec81e7c282036d218f84378f4a2a/Source/WebKit/NetworkProcess/storage/NetworkStorageManager.cpp)), and learners' works, the sign-in and the own key have no place in one.
 
