@@ -42,9 +42,9 @@ const LEARNER = {
 };
 
 /** The picture of the task's statement on the tracing paper. */
-export async function statementPicture(): Promise<Blob> {
+export async function statementPicture(height = 200): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  Object.assign(canvas, { width: 960, height: 200 });
+  Object.assign(canvas, { width: 960, height });
   const drawing = canvas.getContext("2d");
   if (drawing === null) throw new Error("no canvas to draw on");
   drawing.fillStyle = "white";

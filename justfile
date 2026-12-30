@@ -117,8 +117,8 @@ ios-build deployment="ios/deployment.test.json" *settings: (ios-web deployment)
     ios/build.sh {{ settings }}
 
 # The tests of the app for iOS on a simulator, on a Mac alone, once ios-build has built it, e.g.
-# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short, full and screens are, and
-# the last takes ios-scenes first.
+# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short, full, screens and walk
+# are; screens takes ios-scenes first, and walk an app built with ios/walk/deployment.json.
 ios-test device os part="short":
     ios/test.sh {{ quote(device) }} {{ quote(os) }} {{ quote(part) }}
 

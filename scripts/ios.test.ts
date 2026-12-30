@@ -326,7 +326,7 @@ describe("the icon and the launch screen", () => {
 });
 
 describe("ios/changed.sh", () => {
-  it("says true for a change of the shell or of Capacitor's version, and false for another", () => {
+  it("says true for a change of the shell or of Capacitor's version, and false for another or the walk's", () => {
     const folder = mkdtempSync(join(tmpdir(), "ios-changed-"));
     const git = (...args: string[]) =>
       execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...args], {
@@ -359,6 +359,8 @@ describe("ios/changed.sh", () => {
       expect(changed(policy, place)).toBe("true\n");
       const shell = commit({ "ios/App/App/App.swift": "1" });
       expect(changed(place, shell)).toBe("true\n");
+      const walk = commit({ "ios/walk/legs.ts": "1" });
+      expect(changed(shell, walk)).toBe("false\n");
       // Against what the branch began from: what main has got since is no change of the branch.
       git("checkout", "--quiet", "-b", "branch", other);
       const branch = commit({ "src/main.tsx": "2" });

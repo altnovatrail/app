@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "api": "https://localhost:8443",
+  "widgets": "https://localhost:8444",
+  "signIn": {
+    "service": "firebase",
+    "apiKey": "synthetic-web-api-key",
+    "authDomain": "example-project.firebaseapp.com",
+    "projectId": "example-project",
+    "appId": "synthetic-web-app-id"
+  }
+}

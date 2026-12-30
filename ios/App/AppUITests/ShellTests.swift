@@ -479,6 +479,21 @@ final class ShellTests: XCTestCase {
     /// iOS, so what is not found there is said and is no failure.
     func testWindow() {
         XCUIDevice.shared.orientation = .landscapeLeft
+        turnWindowsOn()
+
+        let app = open("window-opens") { self.scene($0) }
+        show("code", app)
+        let whole = app.frame
+        narrow(app)
+        print("the window: \(whole) before, \(app.frame) after")
+        for name in ["code", "home", "sheet", "lesson"] {
+            show(name, app)
+            picture("window-\(name)", app)
+        }
+    }
+
+    /// Windows on an iPad, as a person turns them on in Settings.
+    private func turnWindowsOn() {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         let page = settings.descendants(matching: .any)
@@ -493,18 +508,182 @@ final class ShellTests: XCTestCase {
         keep("window-settings", settings)
         print("windows in Settings: \(offered ? "turned on" : "not found")")
         settings.terminate()
+    }
 
-        let app = open("window-opens") { self.scene($0) }
-        show("code", app)
-        let whole = app.frame
-        // The window is made smaller by its corner, from the edge of the screen.
+    /// The window made smaller by its corner, from the edge of the screen.
+    private func narrow(_ app: XCUIApplication) {
         at(1, 1, app).withOffset(CGVector(dx: -3, dy: -3))
             .press(forDuration: 0.6, thenDragTo: at(0.52, 0.86, app))
         sleep(5)
-        print("the window: \(whole) before, \(app.frame) after")
-        for name in ["code", "home", "sheet", "lesson"] {
-            show(name, app)
-            picture("window-\(name)", app)
+    }
+
+    // MARK: The walk
+
+    /// What XCTest had to say against a thing the walk asked for: it goes back to the walk.
+    private var walking = false
+    private var troubles: [String] = []
+
+    override func record(_ issue: XCTIssue) {
+        if walking { troubles.append(issue.compactDescription) } else { super.record(issue) }
+    }
+
+    /// The hand of the walk: ios/walk/machine.ts says what to press, and holds what comes of it. The
+    /// app is launched as it was built, with ios/walk/page.js in its page. What the walk finds is in its
+    /// own list, walk.txt: here a failure is only that nobody asked for anything.
+    func testWalk() {
+        continueAfterFailure = true
+        walking = true
+        defer { walking = false }
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        var told: [String: Any] = [:]
+        var silent = Date()
+        while Date().timeIntervalSince(silent) < patience {
+            // An answer that did not get there is sent again.
+            guard let next = walk(told) else {
+                sleep(1)
+                continue
+            }
+            silent = Date()
+            told = [:]
+            guard let id = next["id"], let look = next["look"] as? String else { continue }
+            if look == "end" { return }
+            troubles = []
+            let seen = act(look, next, app)
+            // A window of the system that never came has taken all of that time, and is no silence.
+            silent = Date()
+            told = ["id": id, "seen": seen]
+            if !troubles.isEmpty { told["failed"] = troubles.joined(separator: "; ") }
         }
+        walking = false
+        XCTFail("the walk went silent")
+    }
+
+    /// Brings the last answer and takes the next thing to do; nil where the server did not answer.
+    private func walk(_ told: [String: Any]) -> [String: Any]? {
+        guard let door = URL(string: "https://localhost:8443/walk/hand") else { return nil }
+        var request = URLRequest(url: door, timeoutInterval: 60)
+        request.httpMethod = "POST"
+        request.httpBody = try? JSONSerialization.data(withJSONObject: told)
+        final class Said: @unchecked Sendable { var words: [String: Any]? }
+        let said = Said()
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: request) { data, answer, reason in
+            defer { done.signal() }
+            guard let status = (answer as? HTTPURLResponse)?.statusCode else {
+                print("the walk's server: \(reason?.localizedDescription ?? "no answer")")
+                return
+            }
+            let words = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            said.words = words ?? ["status": status]
+        }.resume()
+        done.wait()
+        return said.words
+    }
+
+    private func number(_ value: Any?) -> CGFloat { CGFloat((value as? NSNumber)?.doubleValue ?? 0) }
+
+    /// A place of the page, in its px from the corner of its window.
+    private func place(_ x: Any?, _ y: Any?, _ app: XCUIApplication) -> XCUICoordinate {
+        at(0, 0, app).withOffset(CGVector(dx: number(x), dy: number(y)))
+    }
+
+    private func act(_ look: String, _ asked: [String: Any], _ app: XCUIApplication) -> [String: Any] {
+        switch look {
+        case "ready":
+            return ["phone": UIDevice.current.userInterfaceIdiom == .phone]
+        case "launch":
+            let language = asked["language"] as? String ?? "en"
+            app.terminate()
+            app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
+            app.launch()
+        case "tap":
+            place(asked["x"], asked["y"], app).tap()
+        case "drag":
+            let from = asked["from"] as? [Any] ?? [], to = asked["to"] as? [Any] ?? []
+            place(from.first, from.last, app).press(forDuration: 0.1, thenDragTo: place(to.first, to.last, app))
+        case "type":
+            app.typeText(asked["text"] as? String ?? "")
+        case "shot":
+            return shot(asked["name"] as? String ?? "shot", tree: asked["tree"] as? Bool == true, app)
+        case "turn":
+            XCUIDevice.shared.orientation = asked["side"] as? String == "side" ? .landscapeLeft : .portrait
+            sleep(2)
+        case "away":
+            XCUIDevice.shared.press(.home)
+            sleep(UInt32(number(asked["seconds"])))
+            app.activate()
+        case "photo":
+            choosePhoto(app)
+        case "share":
+            closeShare(app)
+        case "half":
+            guard UIDevice.current.userInterfaceIdiom == .pad else { return ["done": false] }
+            turnWindowsOn()
+            XCUIDevice.shared.orientation = .landscapeLeft
+            app.activate()
+            sleep(3)
+            narrow(app)
+            print("the window: \(app.frame)")
+            return ["done": true]
+        default:
+            troubles.append("no such thing: \(look)")
+        }
+        return [:]
+    }
+
+    /// A picture, with the tree where it is asked for, which takes long. A question of the system over the
+    /// app is seen in the picture, said and then agreed to, or the walk would press under it.
+    private func shot(_ name: String, tree: Bool, _ app: XCUIApplication) -> [String: Any] {
+        guard let folder = ProcessInfo.processInfo.environment["SHOTS"] else { return [:] }
+        let file = URL(fileURLWithPath: folder).appendingPathComponent(name)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file.appendingPathExtension("png"))
+        if tree {
+            try? app.debugDescription.write(to: file.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
+        }
+        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        guard question.exists else { return [:] }
+        let words = question.label
+        question.buttons.element(boundBy: question.buttons.count - 1).tap()
+        return ["asked": words]
+    }
+
+    private func named(_ names: [String], in elements: XCUIElementQuery) -> XCUIElement {
+        elements.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+    }
+
+    /// The photo laid into the library last, which stands first there, by the system's own window in
+    /// either language.
+    private func choosePhoto(_ app: XCUIApplication) {
+        let library = named(["Photo Library", "Медиатека", "Фототека"], in: app.buttons)
+        XCTAssertTrue(library.waitForExistence(timeout: patience), "no choice of where the photo is from")
+        library.tap()
+        let photo = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: patience), "the library never came")
+        let tick = named(["Done", "Готово"], in: app.buttons)
+        // As in testPhoto: a photo tapped comes at once, or a window over the library waits for its tick.
+        for _ in 0 ..< 5 where photo.exists || tick.exists {
+            if !tick.exists {
+                photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                _ = waitUntil(20) { !photo.exists || tick.exists }
+            }
+            if tick.exists {
+                tick.tap()
+                _ = tick.waitForNonExistence(timeout: 30)
+            }
+        }
+        XCTAssertFalse(photo.exists || tick.exists, "the library did not close")
+    }
+
+    /// The window "Share" has come; it is pictured and closed, and nothing is sent.
+    private func closeShare(_ app: XCUIApplication) {
+        let window = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: patience), "the window Share never came")
+        for _ in 0 ..< 3 where window.exists {
+            app.otherElements["PopoverDismissRegion"].firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            _ = window.waitForNonExistence(timeout: 30)
+        }
+        XCTAssertFalse(window.exists, "the window Share did not close")
     }
 }

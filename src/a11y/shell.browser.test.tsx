@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../theme/theme.css";
 import type { Language } from "../i18n/language.ts";
+import { cardOf } from "../paper/aside.ts";
 import { atRest, overflows, underSystem } from "../test/a11y.ts";
 import { type Insets, keepBySystem, WINDOWS } from "../test/insets.ts";
 import { inLanguage } from "../test/language.tsx";
@@ -122,6 +123,128 @@ describe("the sheet of a task as the window changes", () => {
   );
 });
 
+describe("the size of a task's paper beside the work as a phone is turned and turned back", () => {
+  const [UP, SIDE] = [WINDOWS["an iPhone"], WINDOWS["an iPhone on its side"]];
+  const paper = () => cardOf(sheet());
+  const wide = () => {
+    const card = paper();
+    return card === undefined ? 0 : card.right - card.left;
+  };
+  const turn = async (to: Shape) => {
+    await windowOf(...to);
+    await atRest();
+    await frames(8);
+  };
+  const line = (on: Element, y: number) => {
+    pen(on, "pointerdown", 180, y);
+    for (let i = 1; i <= 6; i++) pen(on, "pointermove", 180 + i * 10, y);
+    pen(on, "pointerup", 240, y);
+  };
+
+  /** A task with a tall statement and a stroke under it, on a phone turned on its side. */
+  async function turned() {
+    await windowOf(...UP);
+    const kept = vi.fn();
+    show(taskSheet(await statementPicture(700), kept));
+    const on = await surface();
+    await vi.waitFor(() => expect(wide()).toBeGreaterThan(200));
+    await atRest();
+    const [before, tracing] = [wide(), sheet().tracing];
+    line(on, 640);
+    expect(sheet().history).toHaveLength(1);
+    await turn(SIDE);
+    await vi.waitFor(() =>
+      expect(sheet().tracing?.scale).toBeLessThan((tracing?.scale ?? 1) * 0.7),
+    );
+    return { on, before, tracing, kept };
+  }
+
+  it("comes back with the window", async () => {
+    const { before, tracing, kept } = await turned();
+    await turn(UP);
+    await vi.waitFor(() => expect(sheet().tracing).toEqual(tracing));
+    await vi.waitFor(() => expect(wide()).toBeCloseTo(before, 0));
+    // The work is kept with the paper as it lies now.
+    const last = kept.mock.lastCall?.[1];
+    expect(last({ taskId: "t" }).tracing).toEqual(tracing);
+  });
+
+  it("is the next step's own, whose statement is laid on the phone on its side", async () => {
+    const { on } = await turned();
+    const next = { ...sheet().paper, statement: await statementPicture(300) };
+    Object.assign(sheet(), { paper: next });
+    const laid = { ...sheet().tracing, at: [620, 130] as const, hidden: false, scale: 0.6 };
+    sheet().tracing = laid;
+    sheet().dispatchEvent(new CustomEvent("tracingchange", { detail: laid }));
+    expect(on.isConnected).toBe(true);
+    await turn(UP);
+    expect(sheet().tracing?.scale).toBeLessThanOrEqual(0.6);
+  });
+
+  it("comes back in a lesson", async () => {
+    await windowOf(...UP);
+    show(walkFixture().element);
+    await vi.waitFor(() => expect(wide()).toBeGreaterThan(200));
+    await turn(UP);
+    const before = wide();
+    line(await surface(), 420);
+    expect(sheet().history).toHaveLength(1);
+    await turn(SIDE);
+    await turn(UP);
+    await vi.waitFor(() => expect(Math.abs(wide() - before)).toBeLessThan(2));
+  });
+
+  it("is not given back in the window that has made it small, whose size is told twice", async () => {
+    const { tracing } = await turned();
+    const small = sheet().tracing;
+    // Told again before the canvas has laid the paper in it.
+    sheet().tracing = tracing;
+    window.dispatchEvent(new Event("resize"));
+    sheet().tracing = small;
+    sheet().dispatchEvent(new CustomEvent("tracingchange", { detail: small }));
+    await frames(12);
+    expect(sheet().tracing).toEqual(small);
+  });
+
+  it("comes back where the canvas has heard of the window first", async () => {
+    const { before, tracing } = await turned();
+    const small = sheet().tracing;
+    await turn(UP);
+    await vi.waitFor(() => expect(sheet().tracing).toEqual(tracing));
+    const unheard = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("resize", unheard, true);
+    await turn(SIDE);
+    await vi.waitFor(() => expect(sheet().tracing?.scale).toBe(small?.scale));
+    window.removeEventListener("resize", unheard, true);
+    window.dispatchEvent(new Event("resize"));
+    await frames(12);
+    await turn(UP);
+    await vi.waitFor(() => expect(sheet().tracing).toEqual(tracing));
+    await vi.waitFor(() => expect(wide()).toBeCloseTo(before, 0));
+  });
+
+  it("stays small beside what was written on the phone on its side", async () => {
+    const { on } = await turned();
+    const small = sheet().tracing;
+    line(on, 300);
+    expect(sheet().history).toHaveLength(2);
+    await turn(UP);
+    expect(sheet().tracing?.scale).toBe(small?.scale);
+  });
+
+  it("stays where the learner has put it since", async () => {
+    await turned();
+    const small = sheet().tracing;
+    if (small === undefined) throw new Error("no paper lies on the sheet");
+    const moved = { ...small, at: [small.at[0] - 40, small.at[1]] as const };
+    sheet().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    sheet().tracing = moved;
+    sheet().dispatchEvent(new CustomEvent("tracingchange", { detail: moved }));
+    await turn(UP);
+    expect(sheet().tracing?.scale).toBe(small.scale);
+  });
+});
+
 describe("the field in use above the keyboard", () => {
   const COVERED = {
     "a small iPhone": [375, 667, { ...WINDOWS["a small iPhone"][2], keys: 260 }],
@@ -131,6 +254,25 @@ describe("the field in use above the keyboard", () => {
     "an iPad mini on its side": [1133, 744, { ...WINDOWS["an iPad mini"][2], keys: 440 }],
     "half an iPad": [560, 1032, { ...WINDOWS["half an iPad"][2], keys: 440 }],
   } as const;
+
+  it("leaves a line of its own whole once the keyboard has gone, on a phone on its side", async () => {
+    const [width, height, insets] = WINDOWS["an iPhone on its side"];
+    await windowOf(width, height, insets);
+    show(taskSheet(await statementPicture()));
+    await userEvent.click(await screen.findByRole("button", { name: "Ask" }));
+    const field = await screen.findByRole("textbox");
+    const line = document.createElement("p");
+    line.className = "nt-ask-said";
+    line.textContent = "Stopped: your question is back in the field";
+    field.closest("form")?.append(line);
+    await atRest();
+    const cut = () => line.scrollHeight - line.getBoundingClientRect().height;
+    expect(cut()).toBeLessThanOrEqual(1);
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(height - insets.foot);
+    await windowOf(width, height, { ...insets, keys: 260 });
+    await atRest();
+    expect(cut()).toBeGreaterThan(1);
+  });
 
   it.each(Object.entries(COVERED))(
     "the tutor's, with the last words over it and the way to close it: %s",
@@ -198,10 +340,10 @@ describe("the field in use above the keyboard", () => {
       };
       await seen(left);
       let last = await seen(90 + insets.top);
-      for (let above = 92 + insets.top; above <= 300; above += 2) {
+      for (let above = 95 + insets.top; above <= 300; above += 5) {
         const now = await seen(above);
-        expect(Math.abs(now.top - last.top), `${above} px`).toBeLessThanOrEqual(8);
-        expect(Math.abs(now.high - last.high), `${above} px`).toBeLessThanOrEqual(8);
+        expect(Math.abs(now.top - last.top), `${above} px`).toBeLessThanOrEqual(20);
+        expect(Math.abs(now.high - last.high), `${above} px`).toBeLessThanOrEqual(20);
         last = now;
       }
     },

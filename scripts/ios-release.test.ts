@@ -26,7 +26,7 @@ const SITE = { name: `app_${VERSION}.tar.gz`, sha256: "0".repeat(64) };
 
 /** What of ios/ is no part of the app: a new file beside these is the app's, or is named here. */
 const NOT_THE_APP =
-  /^ios\/(?:App\/AppUITests\/|test\/|(?:build|test|changed)\.sh$|deployment\.test\.json$|scenes\.config\.ts$)/;
+  /^ios\/(?:App\/AppUITests\/|test\/|walk\/|(?:build|test|changed)\.sh$|deployment\.test\.json$|scenes\.config\.ts$)/;
 
 const folders: string[] = [];
 const temporary = () => {

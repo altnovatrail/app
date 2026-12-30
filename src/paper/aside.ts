@@ -6,7 +6,7 @@
 // it; above the window from below the card lies whole, drawn back as little as fits it, and one too
 // tall for that has its beginning in sight. As the window closes the sheet goes back, but for what
 // the learner has changed of it since.
-import type { CanvasElement } from "@altnovatrail/spec/canvas";
+import type { CanvasElement, TracingChangeEvent } from "@altnovatrail/spec/canvas";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { HALF } from "../app/grabber.ts";
 import { isNarrow } from "../app/narrow.ts";
@@ -53,7 +53,7 @@ const GOING = 260;
 
 /** The sheet, with the page's zoom where its canvas has it. */
 export type Sheet = HTMLElement &
-  Partial<Pick<CanvasElement, "tracing" | "optionTries">> & { zoom?: number };
+  Partial<Pick<CanvasElement, "tracing" | "optionTries" | "history" | "paper">> & { zoom?: number };
 
 /** How the sheet stands: its zoom, and how far it is scrolled. */
 interface Stand {
@@ -493,12 +493,19 @@ type Tracing = NonNullable<Sheet["tracing"]>;
 /** The papers made smaller for a step: how each lay before that, and as it was left. */
 const shrunk = new WeakMap<Sheet, { readonly before: Tracing; readonly now: Tracing }>();
 
+const scaleOf = ({ tracing }: { readonly tracing: Tracing }): number => tracing.scale ?? 1;
+
+/** Whether the sheet's paper lies as `left`. */
+function liesAs({ tracing }: Sheet, left: Tracing): boolean {
+  const { at, scale = 1 } = tracing ?? {};
+  if (!at || Math.abs(scale - (left.scale ?? 1)) > 0.001) return false;
+  return near(at[0], left.at[0]) && near(at[1], left.at[1]);
+}
+
 /** How a paper made smaller lay before; none where it was not, or lies where the learner has put it since. */
 function laidBefore(sheet: Sheet): Tracing | undefined {
   const { before, now } = shrunk.get(sheet) ?? {};
-  const { at, scale = 1 } = sheet.tracing ?? {};
-  if (!now || !at || Math.abs(scale - (now.scale ?? 1)) > 0.001) return undefined;
-  return near(at[0], now.at[0]) && near(at[1], now.at[1]) ? before : undefined;
+  return now !== undefined && liesAs(sheet, now) ? before : undefined;
 }
 
 /**
@@ -904,7 +911,8 @@ function offRoom(min: number, max: number, from: number, to: number): number {
  * and none while no card says so: the button of the options, or the options open, between the bar at
  * the top and that card, or a line above it, clear of the tools and of the tutor's window. A child
  * who does not know that a sheet taller than the screen goes on would look for the button in vain.
- * By the least scroll, at the learner's own zoom, once: where they go from there is theirs.
+ * By the least scroll, at the learner's own zoom, once, and once more in a window turned: where they
+ * go from there is theirs.
  */
 export function useAnswersInSight(
   element: RefObject<CanvasElement | null>,
@@ -916,7 +924,13 @@ export function useAnswersInSight(
     if (asks === undefined || sheet === null) return;
     let waits: (() => void) | undefined;
     let ended = false;
+    let touched = false;
+    let { innerWidth: width } = window;
+    /** How far across the sheet stood before the answers were brought. */
+    let across: number | undefined;
     const bring = () => {
+      // Of a new width already, and its paper laid by the old one still: the change is yet to be told.
+      if (innerWidth !== width) return;
       const viewport = viewportOf(sheet);
       const answers = optionsOf(sheet) ?? boxOf(sheet, REVEAL);
       const foot = row.current?.parentElement;
@@ -931,20 +945,46 @@ export function useAnswersInSight(
       const { start, end } = roomBeside(viewport);
       const right = place === "beside" ? end + GAP : viewport.getBoundingClientRect().right;
       const now = standOf(sheet, viewport);
-      const across = offRoom(answers.left, answers.right, start - GAP, right);
+      const aside = offRoom(answers.left, answers.right, start - GAP, right);
       const down = offRoom(answers.top, answers.bottom, barOf(sheet), floorOf(foot, place));
-      if (across === 0 && down === 0) return;
-      const left = now.left + Math.ceil(across);
+      if (aside === 0 && down === 0) return;
+      across = now.left;
+      const left = now.left + Math.ceil(aside);
       go(sheet, viewport, { ...now, left, top: now.top + Math.ceil(down) }, true);
     };
     // An attempt begun anew may have just given the canvas its options.
     const later = () => {
+      waits?.();
       waits = onceDrawn(() => whenFree(sheet, bring));
     };
+    // The paper is laid anew by the new width, and a sheet left to the side for the old one would cut it.
+    const turned = () => {
+      if (innerWidth === width) return;
+      width = innerWidth;
+      if (touched) return;
+      const viewport = viewportOf(sheet);
+      if (across !== undefined && viewport !== undefined) {
+        going.get(sheet)?.arrive();
+        viewport.scrollTo({ left: across, behavior: "instant" });
+        across = undefined;
+      }
+      later();
+    };
+    const touch = () => {
+      touched = true;
+    };
     later();
+    window.addEventListener("resize", turned, true);
+    for (const kind of ["pointerdown", "wheel"]) {
+      sheet.addEventListener(kind, touch, { capture: true, passive: true });
+    }
     return () => {
       ended = true;
       waits?.();
+      window.removeEventListener("resize", turned, true);
+      for (const kind of ["pointerdown", "wheel"]) {
+        sheet.removeEventListener(kind, touch, { capture: true });
+      }
     };
   }, [element, row, asks]);
 }
@@ -1095,6 +1135,102 @@ export function useOptionsInSight(
       leaveRoom(sheet);
     };
   }, [element, row, taskId]);
+}
+
+/**
+ * Gives the paper of a task or of a lesson's step its size back as the window has the room for it
+ * again. In a window turned or halved the canvas makes a paper it no longer lays by itself, as one
+ * beside the learner's work, smaller till it is whole in sight, and never larger again: on a phone
+ * turned back it would stay at half its size. A paper the learner has moved since stays theirs, and so
+ * does one they have written beside: grown, it would lie over the work.
+ */
+export function useSizeBack(
+  element: RefObject<CanvasElement | null>,
+  taskId: string | undefined,
+  onBack?: (tracing: Tracing) => void,
+): void {
+  const told = useRef(onBack);
+  told.current = onBack;
+  useLayoutEffect(() => {
+    const sheet: Sheet | null = element.current;
+    if (taskId === undefined || sheet === null) return;
+    /** How the paper lay in each window it has been in, while nobody but the canvas has laid it anew. */
+    let lays: { readonly wide: number; readonly high: number; readonly tracing: Tracing }[] = [];
+    // As it was left last, beside how many acts of the learner's, and in what window.
+    let last = sheet.tracing;
+    let work = sheet.history?.length ?? 0;
+    let wide = innerWidth;
+    let high = innerHeight;
+    // Whether a change of the paper is by the window: the learner's own follows their touch or key.
+    let turned = false;
+    // The statement then: one laid anew for the next step of a lesson has no place from before.
+    let { paper } = sheet;
+    let waits: (() => void) | undefined;
+    // On the way to another window: a turn comes as several changes of size.
+    let going = false;
+    /**
+     * Notes how the paper lay in the window it has left. In the window it has come to, a change of
+     * size tells nothing yet: the canvas may be about to lay the paper there.
+     */
+    const leave = () => {
+      if (going || (innerWidth === wide && innerHeight === high)) return;
+      going = true;
+      const acts = sheet.history?.length ?? 0;
+      if (acts !== work || sheet.paper !== paper) lays = [];
+      lays = lays.filter((lay) => lay.wide !== wide || lay.high !== high);
+      if (last !== undefined) lays.push({ wide, high, tracing: last });
+      work = acts;
+      paper = sheet.paper;
+      turned = true;
+    };
+    const back = () => {
+      waits = undefined;
+      going = false;
+      wide = innerWidth;
+      high = innerHeight;
+      const own = lays.find((lay) => lay.wide === wide && lay.high === high);
+      const fit = lays.filter((lay) => lay.wide <= wide && lay.high <= high);
+      const { tracing: lay } =
+        own ?? fit.sort((one, other) => scaleOf(other) - scaleOf(one))[0] ?? {};
+      const now = sheet.tracing;
+      if (now === undefined || lay === undefined || last === undefined || !liesAs(sheet, last))
+        return;
+      if (sheet.history?.length !== work || (now.scale ?? 1) >= (lay.scale ?? 1)) return;
+      last = { ...now, at: lay.at, scale: lay.scale ?? 1 };
+      sheet.tracing = last;
+      told.current?.(last);
+    };
+    const resized = () => {
+      if (!going) {
+        if (last === undefined || !liesAs(sheet, last)) lays = [];
+        last = sheet.tracing;
+      }
+      leave();
+      turned = true;
+      waits?.();
+      waits = onceDrawn(() => whenFree(sheet, back));
+    };
+    const changed = ({ detail }: TracingChangeEvent) => {
+      // The canvas may hear of the window first.
+      leave();
+      if (!turned || sheet.paper !== paper) lays = [];
+      last = detail;
+    };
+    const touched = () => {
+      turned = false;
+    };
+    window.addEventListener("resize", resized);
+    sheet.addEventListener("tracingchange", changed as EventListener);
+    sheet.addEventListener("pointerdown", touched, true);
+    sheet.addEventListener("keydown", touched, true);
+    return () => {
+      waits?.();
+      window.removeEventListener("resize", resized);
+      sheet.removeEventListener("tracingchange", changed as EventListener);
+      sheet.removeEventListener("pointerdown", touched, true);
+      sheet.removeEventListener("keydown", touched, true);
+    };
+  }, [element, taskId]);
 }
 
 /**

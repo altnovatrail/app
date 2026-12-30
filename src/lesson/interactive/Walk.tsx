@@ -46,7 +46,7 @@ import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
-import { type Aside, giveBack } from "../../paper/aside.ts";
+import { type Aside, giveBack, useSizeBack } from "../../paper/aside.ts";
 import {
   heldText,
   PAPER_LETTERS,
@@ -1240,6 +1240,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
+  // After the room above is given back: each sheet of the walk is one of its own.
+  useSizeBack(sheet, onSheet ? `${nth}` : undefined);
   // The step's picture, as tall as its stage's tallest, whatever words the step has of its own: the
   // strokes and the marks on the widget's parts stand on the paper from step to step, and do not move
   // with the panel under it. The paper shown stays till the picture is drawn, and where it could not

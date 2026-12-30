@@ -7617,7 +7617,8 @@ form.nt-ask > textarea.nt-ask-input:focus-visible {
 }
 form.nt-ask > p.nt-ask-said {
   grid-column: 1 / -1;
-  max-block-size: var(--nt-ask-more);
+  /* It gives way to the field over the keyboard alone, which goes, and the line is whole again. */
+  max-block-size: max(var(--nt-ask-more), 100rem - var(--nt-in-keys, 0px) * 1000);
   margin: 0;
   overflow: clip;
   padding: 0 0.625rem 0.25rem 0;
@@ -8614,7 +8615,7 @@ h2.nt-sheet-caption {
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
-.nt-sheet .nt-gist > p:last-child {
+.nt-sheet-gist > p:last-child {
   margin: 0 0 1rem;
 }
 .nt-sheet-note {

@@ -50,6 +50,8 @@ What moves together:
 - a new file under `ios/` and the release: in `ios/App` it goes into the archive of the app for iOS by itself, beside it `scripts/ios-release.test.ts` asks whose it is; and what `scripts/shell.ts` imports with `paths` of `.github/workflows/release.yml`, which the same test compares;
 - the app's icon and `draft/mockup/icon/icon.json` of the `spec` submodule: `just ios-icon` copies the chosen pair, and `scripts/ios.test.ts` compares it;
 - what stands at an edge of the window, a pop-over's place or a field's — `src/theme/theme.css`, `src/app/view.ts`, `src/shell/keyboard.ts` —, and the pass `screens` of the workflow iOS, whose pictures a person looks at;
+- a button, a field or a step the walk of the app for iOS presses, the contracts and the module it solves, and `ios/walk/`: `node ios/walk/browser.ts replay` in both devices, and a new recording where the requests are others;
+- the Node.js of `.devcontainer/Dockerfile` and `node-version` of `.github/workflows/ios.yml`, which `scripts/walk.test.ts` compares;
 - how a lesson's step is laid — `src/lesson/interactive/`, `src/paper/aside.ts`, the version of `@altnovatrail/canvas` — and `walk/sweep/known.txt`: `just sweep <a worktree of modules>`, by hand, finds nothing new, and what is gone leaves the list by its `--write-known`;
 - the words the screens show, in both `src/i18n/ru.ts` and `src/i18n/en.ts`.
 

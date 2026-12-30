@@ -9,7 +9,9 @@
 # app up to its sign-in. By the button, the full one, before a shipment that changes the app: an
 # iPhone and an iPad on each iOS the app is promised for, each on a machine of its own: the two in a
 # row have hung one for good. By the button too, the pictures of the screens on the smallest and the
-# largest iPhone and iPad, for a person to look at, once a change moves what stands near the edges.
+# largest iPhone and iPad, for a person to look at, once a change moves what stands near the edges;
+# and the walk, which goes through the whole app by recorded answers of api, before a build a person
+# is to have.
 name: iOS
 
 on:
@@ -19,7 +21,7 @@ on:
       pass:
         description: The pass
         type: choice
-        options: [full, short, screens]
+        options: [full, short, screens, walk]
         default: full
 
 permissions:
@@ -75,6 +77,14 @@ jobs:
                   "devices": "iPhone 18 Pro Max" },
                 { "name": "ipad-13-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
                   "devices": "iPad Pro 13-inch (M5)" }
+              ],
+              "walk": [
+                { "name": "ipad-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Air 11-inch (M4)", "languages": "en,ru" },
+                { "name": "ipad-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPad Air 11-inch (M4)", "languages": "ru,en" },
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro", "languages": "en,ru" }
               ]
             }
         run: |
@@ -91,7 +101,8 @@ jobs:
 
   # What needs no macOS is made here, in the toolchain stage at its exact versions: the web folder,
   # with a deployment configuration of no real key, and Capacitor's code from the lock file; for the
-  # pictures, the page of the screens too; for the full pass, the files of a release.
+  # pictures, the page of the screens too; for the walk, the packages its server reads api's contracts
+  # by; for the full pass, the files of a release.
   web:
     name: Web folder
     needs: pass
@@ -110,12 +121,15 @@ jobs:
         env:
           PASS: ${{ needs.pass.outputs.pass }}
         run: |
-          recipes=(ios-web)
-          if [ "$PASS" = screens ]; then recipes+=(ios-scenes); fi
-          for recipe in "${recipes[@]}"; do
+          recipe() {
               docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
-                  --volume "$PWD:/work" --workdir /work novatrail-toolchain just "$recipe"
-          done
+                  --volume "$PWD:/work" --workdir /work novatrail-toolchain just "$@"
+          }
+          case "$PASS" in
+              walk) recipe ios-web ios/walk/deployment.json ;;
+              *) recipe ios-web ;;
+          esac
+          if [ "$PASS" = screens ]; then recipe ios-scenes; fi
 
       - name: Web folder and Capacitor
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -125,6 +139,8 @@ jobs:
             ios/App/App/public/
             ios/scenes/
             node_modules/@capacitor/ios/
+            ${{ needs.pass.outputs.pass == 'walk' && 'node_modules/@altnovatrail/contracts/' || '' }}
+            ${{ needs.pass.outputs.pass == 'walk' && 'node_modules/@bufbuild/protobuf/' || '' }}
           retention-days: 7
           if-no-files-found: error
 
@@ -161,7 +177,7 @@ jobs:
     name: Shell / ${{ matrix.name }}
     needs: [pass, web]
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 90
+    timeout-minutes: ${{ needs.pass.outputs.pass == 'walk' && 140 || 90 }}
     strategy:
       fail-fast: false
       matrix:
@@ -225,15 +241,25 @@ jobs:
               exit 1
           fi
 
+      # The walk's server, at the version of .devcontainer/Dockerfile: scripts/walk.test.ts holds the two together.
+      - name: Node.js
+        if: needs.pass.outputs.pass == 'walk'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
       # A limit of its own, under the job's: a simulator that hangs leaves its pictures and logs.
       # The archive's failure is its own, and leaves the tests to run.
       - name: Test
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 60
+        timeout-minutes: ${{ needs.pass.outputs.pass == 'walk' && 105 || 60 }}
         env:
           DEVICES: ${{ matrix.devices }}
           IOS: ${{ matrix.ios }}
           PASS: ${{ needs.pass.outputs.pass }}
+          WALK_LANGUAGES: ${{ matrix.languages }}
+          WALK_MINUTES: 70
         run: |
           failed=0
           IFS=, read -ra devices <<< "$DEVICES"

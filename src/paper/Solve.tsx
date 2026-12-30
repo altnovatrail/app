@@ -133,7 +133,13 @@ import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import type { Said } from "../tutor/report.ts";
 import { hintPhrases } from "../voice/texts.ts";
 import type { Carry } from "../works/useCarry.ts";
-import { useAnswersInSight, useClearOptions, useOptionsInSight, useTutorPlace } from "./aside.ts";
+import {
+  useAnswersInSight,
+  useClearOptions,
+  useOptionsInSight,
+  useSizeBack,
+  useTutorPlace,
+} from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
 import { CarryLines, CarryNote } from "./CarryNote.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
@@ -721,6 +727,10 @@ export function Solve({
     },
     [taskId, onKeep],
   );
+
+  useSizeBack(element, taskId, (tracing) => {
+    if (taskId !== undefined) onKeep(taskId, (was) => ({ ...was, tracing }));
+  });
 
   const verdict = task?.verdict;
   const checked = task?.checked;

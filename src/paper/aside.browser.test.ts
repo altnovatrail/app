@@ -673,6 +673,56 @@ describe("the answers a Check asks for", () => {
     await expect.poll(() => Math.round(at(".options").right)).toBe(1194 - 26 * 16 - 12);
   });
 
+  /** The sheet laid by a phone's window, as the canvas does once it hears of the new size. */
+  const layNarrow = (host: Host) => {
+    for (const part of [".tracing-cover", ".tracing-choices"]) {
+      const laid = host.shadowRoot?.querySelector(part) as HTMLElement;
+      laid.style.left = "150px";
+    }
+  };
+
+  it("come anew in a window turned, with nothing left of the way across in the old one", async () => {
+    const { host, viewport, at, rerender } = await asked({ left: 1300, width: 200, options: 60 });
+    rerender({ asks: 1, open: false });
+    await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(300);
+    await frames();
+    addEventListener("resize", () => layNarrow(host), { once: true });
+    await page.viewport(390, 844);
+    await settled(viewport, 0);
+    // One the learner has a hand on stays where they have it.
+    pen("pointerdown", host);
+    pen("pointerup", window);
+    viewport.scrollTo({ left: 60, behavior: "instant" });
+    await page.viewport(1194, 834);
+    await frames();
+    expect(viewport.scrollLeft).toBe(60);
+    expect(at(".options").left).toBe(90);
+  });
+
+  it("are not brought by a paper still laid for the window before", async () => {
+    let untold = false;
+    const hold = (event: Event) => {
+      if (untold) event.stopImmediatePropagation();
+    };
+    addEventListener("resize", hold, true);
+    onTestFinished(() => removeEventListener("resize", hold, true));
+    const { host, viewport, rerender } = await asked({ left: 700, width: 200, options: 60 });
+    // A pen on the sheet holds the answers back till the window has turned.
+    pen("pointerdown", host);
+    rerender({ asks: 1, open: false });
+    await frames();
+    untold = true;
+    await page.viewport(390, 844);
+    pen("pointerup", window);
+    await frames();
+    expect(viewport.scrollLeft).toBe(0);
+    untold = false;
+    layNarrow(host);
+    window.dispatchEvent(new Event("resize"));
+    await frames();
+    expect(viewport.scrollLeft).toBe(0);
+  });
+
   it("stay where they are while in sight, or while they fill the room, and show their first ones else", async () => {
     const near = await asked({ left: 554, width: 624, height: 500, options: 60 });
     near.rerender({ asks: 1, open: false });

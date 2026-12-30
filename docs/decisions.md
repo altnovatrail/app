@@ -4,7 +4,7 @@
 >
 > **Rule:** do not propose again what was rejected without new facts. If a decision has to change, ask the author and rewrite its entry in its place, and every entry the change touches: an entry is its text in force — what was decided, why, what was rejected and what a change of it edits —, git keeps the old text, and the commit says why. An entry's number stands in its heading alone: an entry cites no other entry and no section, says in words what it rests on, and carries no date of who decided it and no amendment; a fact that no run of ours checks cites its one record of [sources.md](sources.md). An entry that still has dated amendments, or one marked "Superseded", stays as it is until a task touches it, and that task rewrites it whole, its amendments folded in.
 >
-> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R108.
+> The repository was set up on 2026-10-19 from the template of `spec` v0.1.0; a move to a tag of `spec` is its commit, not an entry. The tag in force is the submodule's, which CLAUDE.md and RUN.md name: what the entries of the earlier moves say of the tag they stood on and of the versions of `spec`'s packages is history. How it comes to differ from the template — tools in the devcontainer, rules in RUN.md — is recorded here as a decision. Next number — R109.
 >
 > Open questions that concern several repositories — О-, П-, Т- — are in the registers of `spec`, in `spec/docs/product.md`, `spec/docs/privacy.md` and `spec/docs/repositories.md`. What is still to decide in the component itself is in [architecture.md](architecture.md).
 
@@ -2386,3 +2386,15 @@
 — *Rejected:* a list of files by hand — the next picture or part in Swift would be left out of it; the app's text written anew with the version — the archive would differ from the tree; `ios/build.sh` in the archive — it builds for a simulator, together with the tests; AppAuth's code inside — it is pinned by its revision, and a copy would be kept and renewed by hand; Capacitor without Cordova's folder — its manifest names the folder; the site inside — the same build twice in a release; a machine with macOS for this build alone — they are few, and a build takes minutes; the build in the short pass — a pull request would wait longer for what only a shipment needs.
 
 — *Consequence:* `scripts/ios-release.ts`, `release.ts`, `archive.ts`, `ios-release.test.ts`; `ios/archive.sh`; `.github/workflows/release.yml`, `ios.yml`; the justfile; `infra`'s rollout; [architecture.md](architecture.md).
+
+**R108. The app for iOS is walked whole on simulators by one script that has two hands, over answers of `api` recorded once; no `api` runs beside a simulator.**
+- **One mind**: the legs are written once, in TypeScript, by the keys of `app`'s dictionaries, for both languages, both devices and both hands, XCTest's and Playwright's.
+- **Eyes in the page, a hand outside it**: the page says where a thing stands, and a real press goes there, so what lies over a button is found.
+- **Recorded answers**, matched loosely, IDs put in place; the recording is in the repository, with synthetic profiles alone, and a test looks through it for what must not be there.
+- **By the button alone**, three machines, never on a pull request.
+
+— *Why:* the machines with macOS have no Docker, so neither `api` nor its database runs there, and a door to a stand from outside would be open to everyone who reads the public log. The same legs in the devcontainer find most mistakes in minutes, with no machine taken, and leave to the simulator what it alone has: the keyboard, the system's windows, the turn, the app left and come back to.
+
+— *Rejected:* XCUITest's own search of the page by its tree — it is slow on a loaded machine, and does not tell what lies over a button; answers made up by hand — they grow stale with no sign, while a recording is read by the contracts in a test; `api` built for macOS with a database of its own — another build to keep for a check of `app` alone; a match by the whole request — every new ID and every clock would break it.
+
+— *Consequence:* `ios/walk/`, `ios/App/AppUITests/ShellTests.swift`, `ios/test.sh`, `ios/changed.sh`, `ios/test/signin.js`; `scripts/walk.test.ts`; `.github/workflows/ios.yml`; [architecture.md](architecture.md).

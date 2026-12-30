@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The tests of the app for iOS on one simulator, once ios/build.sh has built it:
-# ios/test.sh "<device>" <iOS> [short|full|screens], as ios/test.sh "iPhone 18 Pro" 27.2. short, the
+# ios/test.sh "<device>" <iOS> [short|full|screens|walk], as ios/test.sh "iPhone 18 Pro" 27.2. short, the
 # word by default, opens the app up to the sign-in, built with no client of Google's and with one no Google
 # knows, whose window is closed at the system's question; full also signs in with stand-ins for
 # Google and the sign-in service, lays work in the app's storage and erases the storage under it,
@@ -12,6 +12,11 @@
 # screens takes pictures for a person to look at: the launch in the light and in the dark, then the
 # screens of ios/scenes/ — written by `just ios-scenes` — up and on the side, with the keyboard up,
 # and on an iPad in a window of its own. A simulator the machine does not have by itself is made.
+#
+# walk goes through the whole app as a person would, ios/walk/, by the recorded answers of api, in the
+# languages WALK_LANGUAGES names, en,ru by default, for as many minutes as WALK_MINUTES says, 60 by
+# default. Its app is built with ios/walk/deployment.json, and it needs Node.js. What was walked and
+# what is to be looked at is in walk.txt.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,7 +24,8 @@ device="${1:?the name of a device}" os="${2:?the version of iOS}" part="${3:-sho
 case "$part" in
     short | full) ;;
     screens) [[ -f scenes/scenes.html ]] || { echo "ios/test.sh: no ios/scenes: just ios-scenes" >&2; exit 1; } ;;
-    *) echo "ios/test.sh: short, full or screens, not $part" >&2; exit 2 ;;
+    walk) command -v node > /dev/null || { echo "ios/test.sh: the walk needs Node.js" >&2; exit 1; } ;;
+    *) echo "ios/test.sh: short, full, screens or walk, not $part" >&2; exit 2 ;;
 esac
 app="$PWD/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
 [[ -d "$app" ]] || { echo "ios/test.sh: no app is built: ios/build.sh" >&2; exit 1; }
@@ -41,10 +47,13 @@ rm -rf "$out" && mkdir -p "$out"
 say() { echo "$(date +%T) load $(sysctl -n vm.loadavg) $*" | tee -a "$out/run.log"; }
 
 kept="$(mktemp -d)"
+certs="" walk=""
 cp -R "$app" "$kept/App.app"
 # A simulator that ran before this one started keeps running.
 booted=no
 finish() {
+    [[ -z "$walk" ]] || kill "$walk" 2> /dev/null || true
+    [[ -z "$certs" ]] || rm -rf "$certs"
     rm -rf "$app" && cp -R "$kept/App.app" "$app" && rm -rf "$kept"
     [[ "$booted" == no ]] || xcrun simctl shutdown "$udid" || true
 }
@@ -103,6 +112,15 @@ sign() { codesign --force --sign - "$app" 2>> "$out/run.log"; }
 start() { # start <page>: the app opens this page of its web folder in place of its own
     jq --arg page "$1" '.server.appStartPath = $page' "$kept/App.app/capacitor.config.json" > "$app/capacitor.config.json"
 }
+script() { # script <file of ios/…>: the page as it was built, with scripts before app's own
+    local file tags=""
+    for file in "$@"; do
+        cp "$file" "$app/public/"
+        tags+="<script src=\"${file##*/}\"></script>"
+    done
+    sed "s|</head>|$tags</head>|" "$kept/App.app/public/index.html" > "$app/public/index.html"
+    sign
+}
 if [[ "$part" == screens ]]; then
     bundle="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
     # The app as it was built, on its own page: from the launch screen to the first screen, and no
@@ -132,6 +150,25 @@ if [[ "$part" == screens ]]; then
     [[ "$device" != iPad* ]] || check testWindow
     exit "$failed"
 fi
+if [[ "$part" == walk ]]; then
+    certs="$(mktemp -d)"
+    walk/cert.sh "$certs"
+    xcrun simctl keychain "$udid" add-root-cert "$certs/root.crt"
+    xcrun simctl addmedia "$udid" walk/photo.png
+    [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+    xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+    client 000000000000-synthetic.apps.googleusercontent.com
+    script test/signin.js walk/page.js
+    node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "${WALK_MINUTES:-60}" > "$out/walk.log" 2>&1 &
+    walk=$!
+    check testWalk
+    # It ends by itself once the hand is told to, and nobody comes to it if the hand is gone.
+    [[ "$failed" == 0 ]] || kill "$walk" 2> /dev/null || true
+    wait "$walk" || failed=1
+    walk=""
+    tail -200 "$out/walk.log"
+    exit "$failed"
+fi
 client ""
 sign
 check testNoClient
@@ -139,25 +176,16 @@ client 000000000000-synthetic.apps.googleusercontent.com
 sign
 check testAsks
 if [[ "$part" == full ]]; then
-    script() { # script <file…>: the page as it was built, with scripts of the tests before app's own
-        local file tags=""
-        for file in "$@"; do
-            cp "test/$file" "$app/public/"
-            tags+="<script src=\"$file\"></script>"
-        done
-        sed "s|</head>|$tags</head>|" "$kept/App.app/public/index.html" > "$app/public/index.html"
-        sign
-    }
-    script work.js
+    script test/work.js
     check testKeepsWork
-    script hand.js
+    script test/hand.js
     check testPhoto
     check testShares
     check testLeaves
     check testListens
-    script signin.js
+    script test/signin.js
     check testSignsIn
-    script signin.js old.js
+    script test/signin.js test/old.js
     check testOld
     cp "$kept/App.app/public/index.html" "$app/public/index.html"
     rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/old.js" "$app/public/work.js" "$app/public/hand.js"

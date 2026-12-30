@@ -41,9 +41,18 @@ export async function axeViolations(root: Element = document.body): Promise<stri
       include: [root, ...root.querySelectorAll("novatrail-canvas > [slot]")],
       exclude: [["novatrail-canvas"]],
     },
-    { runOnly: { type: "tag", values: STANDARD }, resultTypes: ["violations"] },
+    { runOnly: { type: "tag", values: STANDARD }, resultTypes: ["violations", "incomplete"] },
   );
-  return result.violations.map(
+  // Words of the very colour they stand on are no violation to axe, which takes them for hidden on
+  // purpose: here they are a mistake. In forced colours it reads the page's own, which are not drawn.
+  const forced = matchMedia("(forced-colors: active)").matches;
+  const unseen = (forced ? [] : result.incomplete).flatMap(({ id, nodes }) => {
+    const same = nodes.filter((node) =>
+      node.any.some((check) => check.data?.messageKey === "equalRatio"),
+    );
+    return id === "color-contrast" && same.length > 0 ? [{ id, nodes: same }] : [];
+  });
+  return [...result.violations, ...unseen].map(
     (violation) =>
       `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
   );

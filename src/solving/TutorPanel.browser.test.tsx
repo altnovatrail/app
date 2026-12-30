@@ -190,14 +190,19 @@ describe("the panel that goes from the side to the foot", () => {
     await turned("below");
     expect(talk.scrollTop).toBe(0);
     await turned("beside");
+    // The panel hears of a scroll by its event, which a loaded machine brings late.
+    const scrolled = () =>
+      new Promise((done) => talk.addEventListener("scroll", done, { once: true }));
+    let heard = scrolled();
     talk.scrollTop = -700;
-    await new Promise((done) => setTimeout(done, 100));
+    await heard;
     const line = top();
     expect(line).toBeLessThan(10);
+    heard = scrolled();
     await turned("below");
     expect(talk.scrollTop).toBeLessThan(0);
     expect(top()).toBe(line);
-    await new Promise((done) => setTimeout(done, 100));
+    await heard;
     await turned("beside");
     expect(top()).toBe(line);
   });
