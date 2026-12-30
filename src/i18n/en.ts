@@ -2119,6 +2119,12 @@ export const en = {
   "tutor.stop": "Stop",
   "tutor.dictated": "From your voice: read it, correct it, then send.",
   "tutor.unheard": "Nothing was heard. Try again, or type.",
+  /** In the app for iOS alone, why the device could not listen; the first has "Open Settings" beside it. */
+  "tutor.refused": "This app isn't allowed to use the microphone.",
+  "tutor.preparing":
+    "The device is downloading what it needs to recognize speech, just once. Try again in a few minutes, or type.",
+  "tutor.unprepared":
+    "The device couldn't download what it needs to recognize speech. Check the network and the free space, then try again, or type.",
   "tutor.stopped": "Stopped: your question is back in the field — change it and send it again.",
   "tutor.by-voice": "By voice",
   /** The heading of the page on the tutor. */

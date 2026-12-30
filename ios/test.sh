@@ -4,8 +4,8 @@
 # default, opens the app up to the sign-in, built with no client of Google's and with one no Google
 # knows, whose window is closed at the system's question; full also signs in with stand-ins for
 # Google and the sign-in service, lays work in the app's storage and erases the storage under it,
-# picks a photo, opens the window "Share", the app's page of Settings and links, meets a service that
-# this build is too old for, opens the app without its /deployment.json, and with a page that tries
+# picks a photo, opens the window "Share", the app's page of Settings and links, asks for the voices
+# and for the microphone, meets a service that this build is too old for, opens the app without its /deployment.json, and with a page that tries
 # the bridge to the system from frames. Each is made of the built app itself, signed anew, so what
 # is tested has no switch for a test in it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
@@ -38,14 +38,16 @@ finish() {
 trap finish EXIT
 
 failed=0
-# The camera's reason in the app as built: without it there the system gives no camera, in one
-# language alone it asks a Russian reader in English.
-for language in en ru; do
-    if ! said="$(plutil -extract NSCameraUsageDescription raw "$app/$language.lproj/InfoPlist.strings")"; then
-        failed=1
-        said="NONE"
-    fi
-    say "the camera's reason, $language: $said"
+# The reasons for the camera and the microphone in the app as built: without one there the system
+# gives neither, in one language alone it asks a Russian reader in English.
+for asked in Camera Microphone; do
+    for language in en ru; do
+        if ! said="$(plutil -extract "NS${asked}UsageDescription" raw "$app/$language.lproj/InfoPlist.strings")"; then
+            failed=1
+            said="NONE"
+        fi
+        say "$asked, the reason, $language: $said"
+    done
 done
 run() { # run <test>: its log in the file of its name
     TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
@@ -95,6 +97,7 @@ if [[ "$part" == full ]]; then
     check testPhoto
     check testShares
     check testLeaves
+    check testListens
     script signin.js
     check testSignsIn
     script signin.js old.js

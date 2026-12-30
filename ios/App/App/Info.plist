@@ -33,6 +33,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>To take a photo of a page with tasks. The photo is sent to the AI, which finds the tasks on it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To turn what you say into text. The device does it itself, and the sound never leaves it.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -7379,8 +7379,12 @@ form.nt-ask > p.nt-ask-said {
   grid-column: 1 / -1;
   margin: 0;
   padding: 0 0.625rem 0.25rem 0;
-  color: var(--nt-text-muted);
+  color: var(--nt-text-muted-on-grey);
   font-size: 0.75rem;
+}
+/* A word of the line itself, at its start where the line breaks before it. */
+form.nt-ask > p.nt-ask-said > button.nt-link {
+  padding: 0;
 }
 .nt-ask-buttons button.nt-icon-only.nt-ask-send {
   border-radius: 50%;

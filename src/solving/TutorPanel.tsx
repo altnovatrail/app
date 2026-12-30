@@ -20,6 +20,9 @@ import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
 import { useNarrow } from "../app/narrow.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import type { Missed } from "../shell/dictation.ts";
+import { openSettings } from "../shell/settings.ts";
+import { inShell } from "../shell/shell.ts";
 import { useDictation } from "../voice/dictation.ts";
 import { VoicingToggle } from "../voice/VoicingToggle.tsx";
 import { GrownPin } from "./GrownPin.tsx";
@@ -109,7 +112,8 @@ export interface AskKit {
   readonly off: boolean;
   /**
    * The microphone may stand: for a learner of the category adult. A browser without its
-   * recognition of speech draws none all the same.
+   * recognition of speech, and a device that does not recognise the language itself in the native
+   * shell, draw none all the same.
    */
   readonly microphone: boolean;
   /** The language the browser recognises speech in: that of the screens. */
@@ -235,6 +239,7 @@ export function TutorPanel({
   talk,
   talkRef,
   acts,
+  shell = inShell(),
 }: {
   /** The panel is open; closed, the button at the side stands, if the kit has it. */
   readonly open?: boolean;
@@ -269,6 +274,8 @@ export function TutorPanel({
   readonly talkRef?: RefObject<HTMLElement | null>;
   /** The buttons at the conversation's foot. */
   readonly acts?: ReactNode;
+  /** In the native shell, where the device recognises speech and Settings open the microphone. */
+  readonly shell?: boolean;
 }) {
   const { words } = useLanguage();
   const narrow = useNarrow();
@@ -363,7 +370,7 @@ export function TutorPanel({
             )}
           </div>
         </section>
-        {kit.ask === undefined ? kit.closed : <AskField ask={kit.ask} />}
+        {kit.ask === undefined ? kit.closed : <AskField ask={kit.ask} shell={shell} />}
       </div>
       {pad && grown !== undefined ? (
         <GrownPin
@@ -426,16 +433,18 @@ export function withHeard(before: string, heard: string, max: number): string {
  * with its lines up to five and then scrolls, Enter sends and Shift+Enter breaks the line — but
  * while an input method composes —; the microphone, where the kit and the browser allow it, which
  * listens till Stop and puts what it hears into the field as it hears it, in place of what it left
- * there before and the field still holds as it came; and Send. What came by voice waits in the field to be read and corrected:
- * nothing goes by itself. While an answer is awaited that may be called off, Stop stands in place
- * of the microphone and Send.
+ * there before and the field still holds as it came; and Send. What came by voice waits in the field
+ * to be read and corrected: nothing goes by itself. In the native shell a microphone the device
+ * refused has a button to the system's Settings, the one place where it is allowed again. While an
+ * answer is awaited that may be called off, Stop stands in place of the microphone and Send.
  */
-function AskField({ ask }: { readonly ask: AskKit }) {
+function AskField({ ask, shell }: { readonly ask: AskKit; readonly shell: boolean }) {
   const { words } = useLanguage();
   const [draft, setDraft] = useState("");
   // The text the microphone left in the field, while the field still holds it as it came.
   const [dictated, setDictated] = useState<string | undefined>(undefined);
-  const [unheard, setUnheard] = useState(false);
+  // Why the last listening left nothing in the field.
+  const [unheard, setUnheard] = useState<Missed | "nothing" | undefined>(undefined);
   const [stopped, setStopped] = useState(false);
   // The field before the microphone began, and what it holds with what was heard after it.
   const before = useRef("");
@@ -451,18 +460,19 @@ function AskField({ ask }: { readonly ask: AskKit }) {
   }, [again?.at]);
   const dictation = useDictation({
     language: ask.language,
+    wanted: ask.microphone,
+    shell,
     off: ask.off,
     onText: (heard) => {
       latest.current = withHeard(before.current, heard, ask.max);
       setDraft(latest.current);
     },
-    onEnd: (heard) => {
-      setUnheard(!heard);
+    onEnd: (heard, missed) => {
+      setUnheard(heard ? undefined : (missed ?? "nothing"));
       if (heard) setDictated(latest.current);
     },
   });
   const { listening } = dictation;
-  const microphone = ask.microphone && dictation.available;
   // The field grows down with its lines, up to the height CSS gives it, and then scrolls.
   const field = useRef<HTMLTextAreaElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the height follows the draft.
@@ -477,7 +487,7 @@ function AskField({ ask }: { readonly ask: AskKit }) {
     const voice = dictated !== undefined && draft === dictated;
     setDraft("");
     setDictated(undefined);
-    setUnheard(false);
+    setUnheard(undefined);
     setStopped(false);
     ask.onSend(text, voice);
   };
@@ -502,7 +512,7 @@ function AskField({ ask }: { readonly ask: AskKit }) {
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);
-          setUnheard(false);
+          setUnheard(undefined);
           setStopped(false);
         }}
         onKeyDown={(event) => {
@@ -529,7 +539,7 @@ function AskField({ ask }: { readonly ask: AskKit }) {
           <IconButton value="ask-stop" className="nt-ask-stop-asking" onClick={ask.onStop} />
         ) : (
           <>
-            {microphone ? (
+            {dictation.available ? (
               <IconButton
                 value="ask-voice"
                 className="nt-ask-voice"
@@ -541,7 +551,7 @@ function AskField({ ask }: { readonly ask: AskKit }) {
                   before.current = kept;
                   latest.current = kept;
                   setDraft(kept);
-                  setUnheard(false);
+                  setUnheard(undefined);
                   setDictated(undefined);
                   setStopped(false);
                   dictation.start();
@@ -559,8 +569,17 @@ function AskField({ ask }: { readonly ask: AskKit }) {
       </div>
       {!listening && dictated !== undefined && draft === dictated ? (
         <p className="nt-ask-said">{words.text("tutor.dictated")}</p>
-      ) : unheard ? (
+      ) : unheard === "nothing" ? (
         <p className="nt-ask-said">{words.text("tutor.unheard")}</p>
+      ) : unheard !== undefined ? (
+        <p className="nt-ask-said" role="status">
+          {words.text(`tutor.${unheard}`)}{" "}
+          {unheard === "refused" ? (
+            <button type="button" className="nt-link" onClick={() => void openSettings()}>
+              {words.text("paper.open-settings")}
+            </button>
+          ) : null}
+        </p>
       ) : stopped && ask.onStop === undefined ? (
         <p className="nt-ask-said" role="status">
           {words.text("tutor.stopped")}

@@ -1,7 +1,8 @@
 // The tutor's panel, the one of every screen: on the sheet of a task of a module, over the canvas
 // on a tablet, a sheet over the canvas's bar of tools on a phone, its grabber, its ×, Ask that
 // opens it, and the field of a task from paper; alone with its field, Enter and Shift+Enter, its growing,
-// and its microphone by a fake of the browser's recognition; and the plaque of a lesson's step with no
+// and its microphone by a fake of the browser's recognition, and of the device's in the native shell; and
+// the plaque of a lesson's step with no
 // words in sight.
 import "@altnovatrail/canvas";
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -14,6 +15,7 @@ import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { Solve } from "../paper/Solve.tsx";
+import { axeViolations } from "../test/a11y.ts";
 import { memoryDevice } from "../test/device.ts";
 import { inLanguage } from "../test/language.tsx";
 import {
@@ -300,7 +302,15 @@ describe("the tutor's sheet on a phone", () => {
 });
 
 /** The one panel alone with its field, the kit's microphone as given, and what it sent. */
-function Asking({ microphone = true, max = 500 }: { microphone?: boolean; max?: number }) {
+function Asking({
+  microphone = true,
+  max = 500,
+  shell = false,
+}: {
+  microphone?: boolean;
+  max?: number;
+  shell?: boolean;
+}) {
   const [sent, setSent] = useState<readonly (readonly [string, boolean])[]>([]);
   return (
     <TutorPanel
@@ -316,6 +326,7 @@ function Asking({ microphone = true, max = 500 }: { microphone?: boolean; max?: 
           onSend: (text, voice) => setSent((was) => [...was, [text, voice]]),
         },
       }}
+      shell={shell}
       greeting="Ask about this task by text or voice."
       talk={sent.map(([text, voice]) => <LearnerLine key={text} text={text} voice={voice} />)}
     />
@@ -674,6 +685,138 @@ describe("the field of the tutor's panel", () => {
     render(inLanguage(<Asking microphone={false} />));
     expect(panel().getByRole("button", { name: "Send" })).toBeVisible();
     expect(panel().queryByRole("button", { name: "Dictate" })).toBeNull();
+  });
+});
+
+/**
+ * The native shell as the page sees it, whose device recognises the languages given: what the page
+ * asked of it, and `tell`, its answer to the listening now.
+ */
+function withDevice(languages: readonly string[]) {
+  const asked: string[] = [];
+  let told: ((answer: unknown) => void) | undefined;
+  vi.stubGlobal("Capacitor", {
+    nativePromise: async (plugin: string, method: string, options: { language?: string }) => {
+      asked.push(`${plugin}.${method}`);
+      return { available: languages.includes(options.language ?? "") };
+    },
+    nativeCallback: (
+      plugin: string,
+      method: string,
+      _: object,
+      callback: (answer: unknown) => void,
+    ) => {
+      asked.push(`${plugin}.${method}`);
+      told = callback;
+    },
+  });
+  return { asked, tell: (answer: unknown) => told?.(answer) };
+}
+
+describe("the microphone in the native shell", () => {
+  const dictate = () => panel().findByRole("button", { name: "Dictate" });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is the device's, never the browser's, and listens again after a Stop", async () => {
+    withRecognition(true);
+    const { asked, tell } = withDevice(["en-GB"]);
+    render(inLanguage(<Asking shell />));
+    for (const words of ["why ten", "and why twenty"]) {
+      await userEvent.click(await dictate());
+      tell({ event: "audio" });
+      tell({ event: "text", text: words });
+      await waitFor(() => expect(field()).toHaveValue(words));
+      expect(panel().getByRole("status")).toHaveTextContent("Listening…");
+      await userEvent.click(panel().getByRole("button", { name: "Stop" }));
+      tell({ event: "text", text: `${words}?` });
+      tell({ event: "end" });
+      expect(
+        await panel().findByText("From your voice: read it, correct it, then send."),
+      ).toBeVisible();
+      expect(field()).toHaveValue(`${words}?`);
+    }
+    expect(asked).toEqual([
+      "Dictation.available",
+      "Dictation.listen",
+      "Dictation.stop",
+      "Dictation.listen",
+      "Dictation.stop",
+    ]);
+    expect(FakeRecognition.made).toEqual([]);
+  });
+
+  it("is not there where the device does not recognise the language itself, though the browser would", async () => {
+    withRecognition(true);
+    const { asked } = withDevice(["ru"]);
+    render(inLanguage(<Asking shell />));
+    await waitFor(() => expect(asked).toEqual(["Dictation.available"]));
+    await Promise.resolve();
+    expect(panel().getByRole("button", { name: "Send" })).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Dictate" })).toBeNull();
+  });
+
+  it("is not there for a child, and the device is not even asked", async () => {
+    const { asked } = withDevice(["en-GB"]);
+    render(inLanguage(<Asking shell microphone={false} />));
+    expect(await panel().findByRole("button", { name: "Send" })).toBeVisible();
+    expect(panel().queryByRole("button", { name: "Dictate" })).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("leads to the system's Settings where the device has it closed to the app", async () => {
+    const { asked, tell } = withDevice(["en-GB"]);
+    render(inLanguage(<Asking shell />));
+    await userEvent.click(await dictate());
+    tell({ event: "end", why: "refused" });
+    const said = "This app isn't allowed to use the microphone.";
+    await waitFor(() =>
+      expect(panel().getByRole("status")).toHaveTextContent(`${said} Open Settings`),
+    );
+    expect(await axeViolations()).toEqual([]);
+    await userEvent.click(panel().getByRole("button", { name: "Open Settings" }));
+    expect(asked.at(-1)).toBe("SystemSettings.open");
+    await userEvent.type(field(), "why");
+    expect(panel().queryByText(said)).toBeNull();
+  });
+
+  it.each([
+    [
+      "preparing",
+      "The device is downloading what it needs to recognize speech, just once. Try again in a few minutes, or type.",
+    ],
+    [
+      "unprepared",
+      "The device couldn't download what it needs to recognize speech. Check the network and the free space, then try again, or type.",
+    ],
+  ])("says where the device has not what it recognises speech with: %s", async (why, said) => {
+    const { tell } = withDevice(["en-GB"]);
+    render(inLanguage(<Asking shell />));
+    await userEvent.click(await dictate());
+    tell({ event: "end", why });
+    await waitFor(() => expect(panel().getByRole("status")).toHaveTextContent(said));
+    expect(panel().queryByRole("button", { name: "Open Settings" })).toBeNull();
+    expect(await dictate()).toBeVisible();
+  });
+
+  it("stops the app's voice first, and is put away with the panel", async () => {
+    const { asked, tell } = withDevice(["en-GB"]);
+    const { speech } = fakeSpeech([voice("Daniel", "en-GB")]);
+    const stop = vi.spyOn(speech, "stop");
+    const { unmount } = render(
+      inLanguage(
+        <SpeechProvider value={speech}>
+          <Asking shell />
+        </SpeechProvider>,
+      ),
+    );
+    await userEvent.click(await dictate());
+    expect(stop).toHaveBeenCalled();
+    tell({ event: "audio" });
+    unmount();
+    expect(asked.at(-1)).toBe("Dictation.cancel");
   });
 });
 

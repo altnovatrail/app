@@ -18,6 +18,7 @@ struct NovaTrailApp: App {
 /// Capacitor's own controller, with the app's own parts of the bridge beside Capacitor's.
 final class ShellController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(Dictation())
         bridge?.registerPluginInstance(GoogleSignIn())
         bridge?.registerPluginInstance(SystemSettings())
         bridge?.registerPluginInstance(TemporaryFiles())

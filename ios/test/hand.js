@@ -1,6 +1,7 @@
 // What a page hands to the system and takes from it, in the page of the app as it was built, by the
-// calls app makes: a photo picked and its copy erased, a file given to the window "Share", the app's page of Settings,
-// a link out and one of app's own. Each has a button at the page's bottom, and what came of the last
+// calls app makes: a photo picked and its copy erased, a file given to the window "Share", the app's
+// page of Settings, a link out and one of app's own, the voices, the languages whose speech the device
+// recognizes itself, and a listening to one. Each has a button at the page's bottom, and what came of the last
 // stands under them. No simulator has a camera.
 addEventListener("DOMContentLoaded", () => {
   const box = document.createElement("div");
@@ -70,6 +71,29 @@ addEventListener("DOMContentLoaded", () => {
   link("link out in a new window", "https://example.org/", "_blank");
   link("link inside", "#/hand", "");
   addEventListener("hashchange", () => say(`at ${location.href}`));
+  press("list the voices", async () => {
+    // The list comes some time after the page.
+    while (speechSynthesis.getVoices().length === 0) await new Promise((r) => setTimeout(r, 200));
+    const voices = speechSynthesis.getVoices();
+    const count = (language) => voices.filter((voice) => voice.lang.startsWith(language)).length;
+    const away = voices.filter((voice) => !voice.localService).length;
+    say(`voices of en ${count("en") > 0}, of ru ${count("ru") > 0}, not on the device ${away}`);
+  });
+  press("ask what it recognizes", async () => {
+    const answers = [];
+    // No device recognizes Latin.
+    for (const language of ["en", "ru", "la"]) {
+      const { available } = await window.Capacitor.nativePromise("Dictation", "available", { language });
+      answers.push(`${language} ${available}`);
+    }
+    say(`recognizes ${answers.join(", ")}`);
+  });
+  press("listen", () => {
+    say("listening");
+    window.Capacitor.nativeCallback("Dictation", "listen", { language: "en" }, (answer) =>
+      say(answer.event === "end" ? `listened: ${answer.why ?? "no reason"}` : answer.event),
+    );
+  });
   box.append(said, picker);
   document.body.append(box);
 });

@@ -236,6 +236,50 @@ final class ShellTests: XCTestCase {
         keep("leaves-inside", app)
     }
 
+    /// The voices come, of both languages of the app and all on the device. A language the device does
+    /// not recognize is said so, and a listening there ends with the microphone not asked for. Where
+    /// it does recognize one, the system downloads what it needs or asks for the microphone in the
+    /// app's words, and a refusal reaches the page. No simulator is spoken to.
+    func testListens() {
+        let app = open("listens") { $0.staticTexts["hand: ready"] }
+        let voices = said("voices of en true, of ru true, not on the device 0", app)
+        let listed = press("list the voices", app) { voices.exists }
+        keep("listens-voices", app)
+        XCTAssertTrue(listed, "the voices are not those of both languages, all on the device")
+
+        let saying = { (words: String) in
+            app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "hand: \(words)")).firstMatch
+        }
+        let recognizes = saying("recognizes ")
+        XCTAssertTrue(press("ask what it recognizes", app) { recognizes.exists }, "the device never said")
+        keep("listens-languages", app)
+        let languages = recognizes.label
+        print(languages)
+        XCTAssertTrue(languages.hasSuffix("la false"), languages)
+
+        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        let ended = saying("listened: ")
+        XCTAssertTrue(press("listen", app) { ended.exists || question.exists }, "the listening went nowhere")
+        keep("listens-asked", app)
+        guard languages.contains("en true") else {
+            XCTAssertFalse(question.exists, "the microphone is asked for where nothing is recognized")
+            XCTAssertEqual(ended.label, "hand: listened: no reason")
+            return
+        }
+        if question.exists {
+            let reason = question.staticTexts
+                .matching(NSPredicate(format: "label CONTAINS %@", "the sound never leaves it")).firstMatch
+            XCTAssertTrue(reason.exists, "the system asks in other words: \(question.debugDescription)")
+            question.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch.tap()
+            XCTAssertTrue(ended.waitForExistence(timeout: patience), "the refusal never reached the page")
+            keep("listens-refused", app)
+            XCTAssertEqual(ended.label, "hand: listened: refused")
+        } else {
+            let ends = ["preparing", "unprepared", "refused"].map { "hand: listened: \($0)" }
+            XCTAssertTrue(ends.contains(ended.label), ended.label)
+        }
+    }
+
     func testNotSetUp() {
         let app = open("not-set-up") { $0.staticTexts["This app isn't set up"] }
         let line = app.webViews.staticTexts

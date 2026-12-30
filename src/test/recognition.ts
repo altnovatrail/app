@@ -1,7 +1,7 @@
 // The browser's recognition of speech in a test: a fake that hears what the test says it hears,
 // put in the place of the browser's own — Chromium and WebKit have one, Firefox none —, or none.
 import { vi } from "vitest";
-import type { Recognition, RecognitionEvent } from "../voice/dictation.ts";
+import type { Recognition, RecognitionEvent } from "../voice/recognition.ts";
 
 export class FakeRecognition implements Recognition {
   /** The recognitions made, the last one the one listening. */
