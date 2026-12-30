@@ -31,6 +31,42 @@ export function windowHeight(): number {
   return root.dataset.shell === undefined ? innerHeight : root.clientHeight;
 }
 
+/** The window's width and height as the page is laid out in it, which no keyboard changes. */
+export function layoutOf(): readonly [number, number] {
+  const { clientWidth, clientHeight } = document.documentElement;
+  return [clientWidth, clientHeight];
+}
+
+/**
+ * Calls `call` as the window changes, before the parts of the page hear of it, and again as the page is
+ * laid out in it: a device turned may tell of its new size before the page has it, or give it the page
+ * and tell nothing.
+ */
+export function onWindow(call: () => void): () => void {
+  let of = "";
+  const told = () => {
+    of = layoutOf().join();
+    call();
+  };
+  const observer = new ResizeObserver(() => {
+    if (of !== layoutOf().join()) told();
+  });
+  of = layoutOf().join();
+  observer.observe(document.documentElement);
+  window.addEventListener("resize", told, true);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("resize", told, true);
+  };
+}
+
+/** Whether the system's keyboard stands over the window, or the page has gone up for it. */
+export function slidUp(): boolean {
+  const { offsetTop = 0, scale = 1 } = visualViewport ?? {};
+  // In a page zoomed what is seen is moved by the reader.
+  return insets().keys > 0 || scrollY > 0 || (scale <= 1.01 && offsetTop > 0);
+}
+
 /** The room of the window that is app's own now. */
 export function viewNow(): Required<View> {
   const { clientWidth, clientHeight } = document.documentElement;

@@ -135,6 +135,7 @@ import { hintPhrases } from "../voice/texts.ts";
 import type { Carry } from "../works/useCarry.ts";
 import {
   useAnswersInSight,
+  useCardInSight,
   useClearOptions,
   useOptionsInSight,
   useSizeBack,
@@ -617,6 +618,7 @@ export function Solve({
   const taskPin = useReportPin(adult, true);
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
+  useCardInSight(element, row, taskId);
   useOptionsInSight(element, row, taskId);
   // The cards of a reading, of what a Check misses and of the verdict stand over the row while the
   // window does not, and hide no option.
@@ -728,8 +730,13 @@ export function Solve({
     [taskId, onKeep],
   );
 
-  useSizeBack(element, taskId, (tracing) => {
-    if (taskId !== undefined) onKeep(taskId, (was) => ({ ...was, tracing }));
+  // How many times the canvas has put its marks away for a paper it was not let move.
+  const [helds, setHelds] = useState(0);
+  useSizeBack(element, taskId, {
+    onBack: (tracing) => {
+      if (taskId !== undefined) onKeep(taskId, (was) => ({ ...was, tracing }));
+    },
+    onHeld: () => setHelds((n) => n + 1),
   });
 
   const verdict = task?.verdict;
@@ -749,6 +756,7 @@ export function Solve({
   // gave it in the render, and before the screen is painted with the verdict. Marks it refuses — a
   // submission it cannot place on its strokes — are dropped, not a broken screen: the verdict and
   // the words stand without them.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: given again to a canvas that put them away.
   useLayoutEffect(() => {
     const canvas = element.current;
     if (canvas === null || taskId === undefined) return;
@@ -757,7 +765,7 @@ export function Solve({
     } catch {
       canvas.marks = undefined;
     }
-  }, [marks, taskId]);
+  }, [marks, taskId, helds]);
 
   // The row is fitted once it is drawn, and again with the words; a button that comes or goes in it
   // fits it anew by itself.

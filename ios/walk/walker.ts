@@ -66,6 +66,8 @@ export interface State {
   readonly text: string;
   readonly errors: readonly string[];
   readonly doubts: readonly string[];
+  /** The requests of the page that failed or have waited long, as the browser said it. */
+  readonly lost: readonly string[];
 }
 export interface Part {
   readonly id: string;
@@ -241,8 +243,29 @@ export class Walker {
   word = (id: string) => this.ask<{ x: number; y: number; to: number }>("word", { word: id });
   state = () => this.ask<State>("state");
   has = async (thing: Thing) => (await this.find(thing, false)).count > 0;
+  /** What the page's own language calls a country: the device's words, not this machine's. */
+  region = (code: string) => this.ask<string>("region", { code });
   reads = async (text: string) =>
     (await this.state()).text.replace(/\s+/g, " ").includes(text.replace(/\s+/g, " "));
+
+  /** Takes the service away, and gives it back; what failed meanwhile was to fail. */
+  async service(on: boolean): Promise<void> {
+    this.served.cut = !on;
+    if (on) await this.ask<State>("state", { take: true });
+  }
+
+  /** Something wrong that the leg goes on past. */
+  doubt(words: string): void {
+    const file = `${this.leg}-${String(this.count).padStart(2, "0")}`;
+    this.doubts.push(`${file}: ${words}`);
+    this.say(`  ? ${words}`);
+    this.tellAsked();
+  }
+
+  /** What the page asked last, by the server and by the page itself: why a screen has no answer. */
+  private tellAsked(): void {
+    for (const line of this.served.asked().slice(-40)) this.say(`  asked: ${line}`);
+  }
 
   /** Waits until it is so; false once the time is out. */
   async until(so: Until, seconds = 20): Promise<boolean> {
@@ -338,6 +361,7 @@ export class Walker {
       ...(asked === undefined ? [] : [`the system asks: ${asked}`]),
       ...state.errors.filter((one) => !this.own?.test(one)).map((one) => `error: ${one}`),
       ...state.doubts,
+      ...(this.served.cut ? [] : state.lost).map((one) => `no answer: ${one}`),
       ...(state.lang === this.language ? [] : [`the page speaks ${state.lang}`]),
     ];
     this.say(`${file} ${state.hash} ${state.window.join("x")}`);
@@ -386,6 +410,7 @@ export class Walker {
       this.say(`FAILED ${failed}`);
       const last = `${leg}-${String(this.count).padStart(2, "0")}-FAILED`;
       if (!this.pictured) await this.keep(last).catch(() => {});
+      this.tellAsked();
       await this.hand.turn("up").catch(() => {});
     }
     for (const miss of this.served.misses()) this.say(`  not recorded: ${miss}`);

@@ -5,6 +5,37 @@
 {
   const SERVER = "https://localhost:8443";
   const asked = window.fetch;
+  // What the browser says of a request of the app's that fails, or has had no answer for long: the app
+  // makes of either its words of no connection.
+  const lost = [];
+  const LONG = 10_000;
+  const waits = new Map();
+  const waiting = () =>
+    [...waits.values()]
+      .map(({ name, began }) => ({ name, ms: Date.now() - began }))
+      .filter(({ ms }) => ms > LONG)
+      .map(({ name, ms }) => `${name}: none yet after ${ms} ms`);
+  window.fetch = async (input, init) => {
+    const { origin, pathname } = new URL(
+      input instanceof Request ? input.url : input,
+      location.href,
+    );
+    if (origin !== SERVER) return asked(input, init);
+    const mark = Symbol(pathname);
+    const began = Date.now();
+    const name = pathname.split("/").slice(-2).join("/");
+    waits.set(mark, { name, began });
+    try {
+      return await asked(input, init);
+    } catch (reason) {
+      // One the app called off itself is no loss.
+      if (!init?.signal?.aborted || Date.now() - began > LONG)
+        lost.push(`${name}: ${reason} after ${Date.now() - began} ms`);
+      throw reason;
+    } finally {
+      waits.delete(mark);
+    }
+  };
   const page = Math.random().toString(36).slice(2);
   const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -288,7 +319,8 @@
       return {
         x: box.left + own.x * by,
         to: box.left + (own.x + own.width) * by,
-        y: box.top + (own.y + own.height) * by,
+        // Just under its letters, as one underlines.
+        y: box.top + (own.y + own.height * 0.95) * by,
       };
     },
     async go({ hash }) {
@@ -311,8 +343,11 @@
         text: document.body.innerText,
         errors: take ? errors.splice(0) : [],
         doubts: take ? doubts() : [],
+        lost: take ? [...lost.splice(0), ...waiting()] : [],
       };
     },
+    region: async ({ code }) =>
+      new Intl.DisplayNames([document.documentElement.lang], { type: "region" }).of(code),
     calm: async () => ({ page, calm: calm(), hash: location.hash }),
   };
 

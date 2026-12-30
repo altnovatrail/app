@@ -303,7 +303,8 @@ export function showStatement(plaque: HTMLElement, sheet: Element | null): boole
   const sight = sightOf(plaque, sheet);
   if (sight?.paper === undefined) return false;
   const room = sight.paper.top - sight.top;
-  const over = sight.panel === undefined ? 0 : sight.panel.bottom + GAP - sight.foot;
+  // A step whose widget has not come has its paper alone to show.
+  const over = (sight.panel ?? sight.paper).bottom + GAP - sight.foot;
   if (room < 0) return scrollBy(sight.viewport, room);
   const by =
     over > 0
@@ -421,11 +422,13 @@ export function clearCard(
     standWhole(sheet, foot, was, least === undefined ? how : { ...how, least }) ??
     (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, how));
   const far = { ...step, far: true };
-  // Beside the plaque a paper left large by the step before is made smaller where it lies.
+  // Beside the plaque a paper left large by the step before is made smaller where it lies, but with
+  // work beside it, which would not go with it.
+  const alone = ((sheet as Partial<Sheet>).history?.length ?? 0) === 0;
   const card =
     whole(step) ??
     whole(far) ??
-    (least === undefined || !covered ? undefined : shrinkPaper(sheet, foot, was, step));
+    (least === undefined || !covered || !alone ? undefined : shrinkPaper(sheet, foot, was, step));
   if (card !== undefined || !covered) return card;
   const beside = least === undefined ? far : { ...far, least };
   const part = standWidget(sheet, foot, was, beside, opening && unread);

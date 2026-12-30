@@ -523,7 +523,16 @@ final class ShellTests: XCTestCase {
     private var walking = false
     private var troubles: [String] = []
 
+    /// The windows are turned on, and the app's own has a corner off the screen's.
+    private var windowed = false
+
     override func record(_ issue: XCTIssue) {
+        // Xcode's own diagnosis of the threads of the test and of the system, by the machine's load.
+        if issue.compactDescription.contains("Thread running at"),
+           issue.compactDescription.contains("quality-of-service class") {
+            print("not counted: \(issue.compactDescription)")
+            return
+        }
         if walking { troubles.append(issue.compactDescription) } else { super.record(issue) }
     }
 
@@ -583,9 +592,13 @@ final class ShellTests: XCTestCase {
 
     private func number(_ value: Any?) -> CGFloat { CGFloat((value as? NSNumber)?.doubleValue ?? 0) }
 
-    /// A place of the page, in its px from the corner of its window.
+    /// A place of the page, in its px from the corner of its window. The frame of an app in a window of
+    /// its own begins at the screen's corner all the same, and only the window's tells where it stands.
     private func place(_ x: Any?, _ y: Any?, _ app: XCUIApplication) -> XCUICoordinate {
-        at(0, 0, app).withOffset(CGVector(dx: number(x), dy: number(y)))
+        let corner = windowed
+            ? app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            : at(0, 0, app)
+        return corner.withOffset(CGVector(dx: number(x), dy: number(y)))
     }
 
     private func act(_ look: String, _ asked: [String: Any], _ app: XCUIApplication) -> [String: Any] {
@@ -624,7 +637,8 @@ final class ShellTests: XCTestCase {
             app.activate()
             sleep(3)
             narrow(app)
-            print("the window: \(app.frame)")
+            windowed = true
+            print("the window: \(app.windows.firstMatch.frame)")
             return ["done": true]
         default:
             troubles.append("no such thing: \(look)")

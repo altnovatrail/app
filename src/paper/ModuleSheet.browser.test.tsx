@@ -2094,6 +2094,27 @@ it("sends the strokes on the sheet with the words of an option tapped under Show
   expect(raises).toHaveLength(0);
 });
 
+it("keeps the line marker where the paper is held beside the work in a window turned", async () => {
+  await page.viewport(820, 1180);
+  await renderSheet({ task: WRITTEN, marker: [0, 0, 500, 1000] });
+  await paperLaid();
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  const { tracing } = sheet();
+  if (tracing === undefined) throw new Error("no paper lies on the sheet");
+  window.dispatchEvent(new Event("resize"));
+  // As the canvas brings a paper into sight: its marks go with it, and then it tells.
+  const moved = { ...tracing, at: [tracing.at[0], tracing.at[1] + 80] as const };
+  sheet().tracing = moved;
+  sheet().marks = undefined;
+  sheet().dispatchEvent(new CustomEvent("tracingchange", { detail: moved, bubbles: true }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  expect(sheet().tracing).toEqual(tracing);
+  pressMarker();
+  expect(await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" })).toBeVisible();
+});
+
 /** The words of the module's own a rung has when the own key gave none, and the outcome beside them. */
 const LIMITED = {
   words: "Which month is the last one?",

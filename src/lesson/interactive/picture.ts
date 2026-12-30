@@ -18,6 +18,12 @@ const GAP = 18;
 /** The statement's letters and lines, and the instruction's, px. */
 const SIZE = 44;
 const LINE = 55;
+/**
+ * How far under the middle of its line the box of a word has its own. Canvas gives a stroke to the word
+ * whose middle is nearest: with the letters in the middle of lines that touch, a line drawn just under a
+ * word would be as near the word beneath it.
+ */
+const UNDER = 8;
 const INSTRUCTION = 30;
 const INSTRUCTION_LINE = 41;
 const PEN = 32;
@@ -177,9 +183,9 @@ export function lay(
             id: token.word,
             box: {
               x: PAD + token.x,
-              y: statementTop + token.line * LINE,
+              y: statementTop + (token.line + 0.5) * LINE + UNDER - SIZE / 2,
               width: Math.max(1, token.width),
-              height: LINE,
+              height: SIZE,
             },
           },
         ],

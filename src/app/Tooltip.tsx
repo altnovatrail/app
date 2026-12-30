@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { whileSettles } from "./settles.ts";
 import { tipAt } from "./tip.ts";
 import { viewNow } from "./view.ts";
 
@@ -102,12 +103,12 @@ export function useTooltip<E extends HTMLElement>(
     resized.observe(drawn);
     resized.observe(from);
     window.addEventListener("keydown", dismiss, true);
-    window.addEventListener("resize", place);
+    const settled = whileSettles(place);
     window.addEventListener("scroll", place, true);
     return () => {
       resized.disconnect();
       window.removeEventListener("keydown", dismiss, true);
-      window.removeEventListener("resize", place);
+      settled();
       window.removeEventListener("scroll", place, true);
       if (layered && drawn.matches(":popover-open")) drawn.hidePopover();
     };

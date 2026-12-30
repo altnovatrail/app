@@ -39,6 +39,7 @@ import { LearnerMenu } from "../../app/LearnerMenu.tsx";
 import { isNarrow, useNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
+import { layoutOf, onWindow } from "../../app/view.ts";
 import { useWidgets } from "../../boot/Boot.tsx";
 import { usePens } from "../../canvas/pens.ts";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
@@ -288,6 +289,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const [seed] = useState(() => lessonSeed());
   const [kinds, setKinds] = useState<Readonly<Record<string, Kind | "failed">>>({});
   const [failed, setFailed] = useState<ReadonlySet<number>>(() => new Set());
+  /** The segments whose widget has been loaded a second time by itself. */
+  const again = useRef<Set<number>>(new Set());
+  /** The widget is taken off the sheet for one render, so that the element loads it anew. */
+  const [reloads, setReloads] = useState(false);
+  useLayoutEffect(() => {
+    if (reloads) setReloads(false);
+  }, [reloads]);
+  /** How many times the learner has asked for the kinds again. */
+  const [asks, setAsks] = useState(0);
   const [paper, setPaper] = useState<{ readonly stop: number; readonly paper: PaperTask }>();
   const [unsaved, setUnsaved] = useState(profile === undefined || id === undefined);
   const [note, setNote] = useState<string | undefined>(undefined);
@@ -338,6 +348,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const moduleId = manifest?.id ?? (id === undefined ? undefined : moduleOf(id));
 
   // The kinds of the lesson's widgets, each from the package's device part once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again as the learner asks.
   useEffect(() => {
     let current = true;
     const names = new Set(
@@ -358,7 +369,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return () => {
       current = false;
     };
-  }, [files, digest, lesson]);
+  }, [files, digest, lesson, asks]);
 
   // The class, the techniques and the memo, for the technique's card and the grown-up's; none
   // where the package has none.
@@ -855,10 +866,30 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     [change, words, lesson, fine, answer],
   );
 
-  const onWidgetFail = useCallback((_: WidgetFailEvent) => {
+  const onWidgetFail = useCallback(({ detail }: WidgetFailEvent) => {
     const now = latest.current.stop;
-    if (now?.kind === "step") setFailed((was) => new Set([...was, now.segment]));
+    if (now?.kind !== "step") return;
+    const { segment } = now;
+    // Silent so long, it may only be slow, as at the first load on a busy device: once more, with its
+    // files at hand by then.
+    if (detail.code === "silent" && !again.current.has(segment)) {
+      again.current.add(segment);
+      setReloads(true);
+      return;
+    }
+    setFailed((was) => new Set([...was, segment]));
   }, []);
+  /** Loads anew the widget of the step that has none. */
+  const loadAgain = () => {
+    if (stop?.kind !== "step") return;
+    const { segment } = stop;
+    setFailed((was) => new Set([...was].filter((one) => one !== segment)));
+    if (segmentKind !== "failed") return;
+    setKinds((was) =>
+      Object.fromEntries(Object.entries(was).filter(([, kind]) => kind !== "failed")),
+    );
+    setAsks((n) => n + 1);
+  };
 
   const onHistory = useCallback(
     (event: HistoryChangeEvent) => {
@@ -959,6 +990,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const cover = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
   const answerRound = useRef<(() => void) | undefined>(undefined);
+  /** Asks for one in a window turned, whose paper lies where it lay. */
+  const turnedRound = useRef<(() => void) | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each sheet has parts of its own to watch.
   useEffect(() => {
     if (!onSheet) return;
@@ -968,6 +1001,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     let relaid = false;
     // It was laid anew before the learner's first touch.
     let opens = false;
+    // The window was turned: the card is laid as one that opens, whatever the learner has done on it.
+    let stays = false;
     // The frames till the element has laid its parts by a round's own scroll, or by a new place of its
     // paper: it does so in the frame of the event, after this round's, and a few frames are enough
     // for an event never sent.
@@ -1015,7 +1050,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         const settling =
           now !== undefined &&
           !answered &&
-          (!now.touched || (opens && Math.abs(scrolledTo() - stood) <= 1));
+          (!now.touched || stays || (opens && Math.abs(scrolledTo() - stood) <= 1));
         if (settling && relaid && waited !== stands) {
           if (now.drawn) {
             timer = setTimeout(() => {
@@ -1071,6 +1106,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
       }
       relaid = false;
+      stays = false;
       opens = false;
       resized = false;
       panelResized = false;
@@ -1095,6 +1131,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     const replaced = () => {
       lag = Math.max(lag, 1);
       moved();
+    };
+    turnedRound.current = () => {
+      stays = true;
+      replaced();
     };
     const onScroll = () => {
       if (lag > 0) lag = 1;
@@ -1158,6 +1198,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       round.current = undefined;
       cover.current = undefined;
       answerRound.current = undefined;
+      turnedRound.current = undefined;
       for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
       removeEventListener("resize", again);
@@ -1229,19 +1270,27 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // none.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each widget gives back what it was given.
   useLayoutEffect(() => {
-    let { innerWidth: width } = window;
+    let [width] = layoutOf();
     const turned = () => {
-      if (innerWidth !== width) giveWhole();
-      width = innerWidth;
+      const [now] = layoutOf();
+      if (now !== width) {
+        giveWhole();
+        turnedRound.current?.();
+      }
+      width = now;
     };
-    addEventListener("resize", turned, true);
+    const off = onWindow(turned);
     return () => {
-      removeEventListener("resize", turned, true);
+      off();
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
   // After the room above is given back: each sheet of the walk is one of its own.
-  useSizeBack(sheet, onSheet ? `${nth}` : undefined);
+  useSizeBack(sheet, onSheet ? `${nth}` : undefined, {
+    onHeld: (turned) => {
+      if (turned) turnedRound.current?.();
+    },
+  });
   // The step's picture, as tall as its stage's tallest, whatever words the step has of its own: the
   // strokes and the marks on the widget's parts stand on the paper from step to step, and do not move
   // with the panel under it. The paper shown stays till the picture is drawn, and where it could not
@@ -1577,9 +1626,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.
               widgetActive={laid && step !== undefined && widgetWaits(step)}
-              widget={laid ? hosted : undefined}
+              widget={laid && !reloads ? hosted : undefined}
               widgetView={
-                laid
+                laid && !reloads
                   ? {
                       step: stop.step,
                       ...(state.option === undefined ? {} : { option: state.option }),
@@ -1730,6 +1779,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             {mayHint ? (
               <button type="button" className="nt-walk-hint" onClick={hint}>
                 {words.text("walk.hint")}
+              </button>
+            ) : null}
+            {phase === "walk" && down && origin !== undefined ? (
+              <button type="button" className="nt-walk-again" onClick={loadAgain}>
+                {words.text("boot.retry")}
               </button>
             ) : null}
             <button

@@ -240,6 +240,7 @@ describe("the mind of the walk", () => {
     text: "Home",
     errors: [] as string[],
     doubts: [] as string[],
+    lost: [] as string[],
   };
 
   /** A walker over a page that answers by these. */
@@ -258,7 +259,13 @@ describe("the mind of the walk", () => {
           page[look] ?? { calm: () => ({ calm: true }), names: () => [], state: () => STATE }[look]
         )?.(wanted),
     } as unknown as Door;
-    const served = { begin: () => {}, misses: () => ["s/Get none {}"], cut: true, close: () => {} };
+    const served = {
+      begin: () => {},
+      misses: () => ["s/Get none {}"],
+      asked: () => ["00:01.000 POST s/Get: not answered"],
+      cut: true,
+      close: () => {},
+    };
     const walk = new Walker({
       hand,
       eyes,
@@ -318,6 +325,27 @@ describe("the mind of the walk", () => {
     expect(JSON.parse(readFileSync(join(folder, "en/places-02-two.json"), "utf8")).text).toBe(
       "Home",
     );
+  });
+
+  it("tells of a request lost, with what was asked, but not of one lost with no service", async () => {
+    vi.useFakeTimers();
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const { walk, served } = walker({ state: () => ({ ...STATE, lost: ["s/Get: lost"] }) });
+    const told = walk.walk("task", async () => {
+      await walk.service(false);
+      expect(served.cut).toBe(true);
+      await walk.look("cut");
+      await walk.service(true);
+      await walk.look("whole");
+      walk.doubt("Home had no answer");
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await told).doubts).toEqual([
+      "task-02-whole: no answer: s/Get: lost",
+      "task-02: Home had no answer",
+    ]);
+    expect(lines.filter((line) => line.includes("asked: "))).toHaveLength(1);
   });
 
   it("keeps a picture of a leg that fails between its steps", async () => {

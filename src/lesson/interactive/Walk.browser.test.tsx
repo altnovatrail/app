@@ -2654,9 +2654,35 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(shown).toHaveBeenCalledWith({ handle: "highlight", arguments: { parts: ["bips"] } });
 
     // The widget failed: a step that waits on it says so, and the way goes on.
-    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { reason: "timeout" } }));
+    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "refused" } }));
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
+  });
+
+  it("loads a silent widget once more by itself, and then as the learner asks", async () => {
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    const given: boolean[] = [];
+    const silent = () => {
+      canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "silent" } }));
+    };
+    const element = canvas() as CanvasElement;
+    const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "widget");
+    vi.spyOn(element, "widget", "set").mockImplementation((widget) => {
+      given.push(widget !== undefined);
+      own?.set?.call(element, widget);
+    });
+    silent();
+    await waitFor(() => expect(given).toEqual([false, true]));
+    expect(element.widgetView?.step).toBeDefined();
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    silent();
+    expect(await panel().findByText(/^The cards didn’t load/)).toBeVisible();
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");
+    await userEvent.click(panel().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(element.widget).toBeDefined());
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    expect(panel().queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { hang } from "../app/hang.ts";
 import { Icon } from "../app/Icon.tsx";
 import { IconButton } from "../app/IconButton.tsx";
+import { whileSettles } from "../app/settles.ts";
 import { viewNow } from "../app/view.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import { ExplainButton, type ExplainParts } from "../solving/TutorWords.tsx";
@@ -118,7 +119,7 @@ export function MarkerHint({
     // The sheet scrolls inside its own tree, whose scroll reaches no listener outside it.
     root?.addEventListener("scroll", place, true);
     window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
+    const settled = whileSettles(place);
     // A tap outside is a press and a release both on its backdrop, outside its box.
     const beyond = (event: MouseEvent) => {
       const box = shown.getBoundingClientRect();
@@ -144,7 +145,7 @@ export function MarkerHint({
       grown.disconnect();
       root?.removeEventListener("scroll", place, true);
       window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
+      settled();
       shown.removeEventListener("pointerdown", press);
       shown.removeEventListener("click", outside);
       shown.close();

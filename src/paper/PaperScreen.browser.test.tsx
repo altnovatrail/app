@@ -1329,6 +1329,8 @@ it("brings the rung's words at once with the line marker, whose press opens them
   await screen.findByRole("dialog", { name: "Tutor's hint, hint 3 of 3" });
   await userEvent.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // The learner moves the paper, by its own key.
+  sheet().dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
   sheet().dispatchEvent(
     new CustomEvent("tracingchange", { detail: { at: [200, 90], hidden: false }, bubbles: true }),
   );

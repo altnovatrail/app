@@ -48,17 +48,26 @@ async function signIn(w: Walker): Promise<void> {
 async function enter(w: Walker, who: "owner" | "child"): Promise<void> {
   await signIn(w);
   const learner: Thing = { css: "button.nt-learner", n: who === "owner" ? 0 : 1 };
+  const retry = w.named("boot.retry", { in: "main" });
+  const came = async () => (await w.has(HOME)) || (await w.has(retry));
+  /** A Home that had no answer is told of, with what it asked, and asked once more. */
+  const home = async () => {
+    if (!(await w.has(retry))) return;
+    w.doubt("Home had no answer, and was asked once more");
+    await w.press(retry, HOME, { seconds: 60 });
+  };
   if (who === "child") {
     const got = w.named("notice.ok");
-    await w.press(learner, async () => (await w.has(HOME)) || (await w.has(got)));
+    await w.press(learner, async () => (await came()) || (await w.has(got)));
     if (await w.has(got)) {
       await w.calm();
-      await w.press(got, HOME);
+      await w.press(got, came);
     }
   } else {
     await w.press(learner, PAD);
-    await pin(w, HOME);
+    await pin(w, came);
   }
+  await home();
   await w.calm();
 }
 
@@ -160,7 +169,7 @@ async function tick(w: Walker, box: Thing): Promise<void> {
 async function country(w: Walker): Promise<void> {
   const row = w.named("profile.country", { how: "starts", css: "main button" });
   await w.step("countries", () => w.press(row, { css: ".nt-choice-list button" }));
-  const name = new Intl.DisplayNames([w.language], { type: "region" }).of("US") as string;
+  const name = await w.region("US");
   await w.step("country", () =>
     w.press({ name, css: ".nt-choice-list button" }, { name, how: "has", css: "main button" }),
   );
@@ -274,12 +283,12 @@ async function task(w: Walker): Promise<void> {
   await w.step("home", () => enter(w, "child"));
   const solve: Thing = { css: '.nt-way[data-mode="tasks"] .nt-way-go' };
   // With no service the app says so, and goes on once there is one.
-  w.served.cut = true;
+  await w.service(false);
   await w.step("no-service", async () => {
     await w.press(solve);
     await w.see(() => w.reads(w.text("boot.offline")), "what stands with no service", 60);
   });
-  w.served.cut = false;
+  await w.service(true);
   await w.step("sheet", () => w.press(solve, SHEET, { seconds: 60 }));
   await w.step("stroke", () =>
     draw(w, [
@@ -417,6 +426,8 @@ async function lesson(w: Walker): Promise<void> {
       }
       for (const n of options) await w.press({ css: ".nt-walk-choice", n });
     });
+    // What is written on the card stays on it as the device is turned.
+    if (words.length > 0) await w.both(name);
     if ((await w.find(PRIMARY)).name === w.text("walk.check")) {
       await w.step(`${name}-checked`, () => w.press(PRIMARY, { css: ".nt-walk-verdict" }));
     }

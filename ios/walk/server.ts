@@ -183,6 +183,8 @@ export interface Served {
   begin(leg: string): void;
   /** What asked for more than was recorded, since the leg began. */
   misses(): readonly string[];
+  /** What the page has asked since the leg began, each with how it was answered and how long it took. */
+  asked(): readonly string[];
   /** While cut, no request is answered but the walk's own. */
   cut: boolean;
   close(): void;
@@ -231,6 +233,20 @@ export async function serve(options: {
   let leg = "";
   let replay = new Replay([]);
   const served = { cut: false };
+  let asked: string[] = [];
+  /** Notes a request as it comes, and again as it is over: one that hangs is seen by the first alone. */
+  const noted = (request: IncomingMessage, response: ServerResponse, of = "") => {
+    const { pathname } = new URL(request.url ?? "/", `https://localhost:${API_PORT}`);
+    if (pathname.startsWith("/walk/")) return;
+    const began = Date.now();
+    const what = `${new Date(began).toISOString().slice(14, 23)} ${of}${request.method} ${pathname.split("/").slice(-2).join("/")}`;
+    const mine = asked;
+    const at = mine.push(`${what}: not answered`) - 1;
+    response.once("close", () => {
+      const how = response.writableFinished ? `${response.statusCode}` : "the connection was lost";
+      mine[at] = `${what}: ${how}, ${Date.now() - began} ms`;
+    });
+  };
 
   const file = async (path: string): Promise<{ type: string; body: Buffer } | undefined> => {
     const had = recording.files[path];
@@ -278,6 +294,7 @@ export async function serve(options: {
   }
 
   async function api(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    noted(request, response);
     if (cors(request, response, options.origins)) return;
     const url = new URL(request.url ?? "/", `https://localhost:${API_PORT}`);
     const sent = await bodyOf(request);
@@ -344,19 +361,21 @@ export async function serve(options: {
       // The simulator is on the machine's own network.
       server.listen(port, "127.0.0.1", () => resolve(server));
     });
+  const bundles = handler("https://parts.invalid", async (input) => {
+    const found = await file(new URL(String(input)).pathname);
+    return new Response(found && new Uint8Array(found.body), { status: found ? 200 : 404 });
+  });
   const servers = [
     await listening(API_PORT, api),
-    await listening(
-      WIDGETS_PORT,
-      handler("https://parts.invalid", async (input) => {
-        const found = await file(new URL(String(input)).pathname);
-        return new Response(found && new Uint8Array(found.body), { status: found ? 200 : 404 });
-      }),
-    ),
+    await listening(WIDGETS_PORT, (request, response) => {
+      noted(request, response, "a widget, ");
+      return bundles(request, response);
+    }),
   ];
   return {
     begin(name) {
       leg = name;
+      asked = [];
       if (upstream === undefined) {
         const language = name.slice(0, name.indexOf("/") + 1);
         const others = Object.entries(recording.legs).filter(
@@ -369,6 +388,7 @@ export async function serve(options: {
       } else recording.legs[name] = [];
     },
     misses: () => replay.misses,
+    asked: () => asked,
     get cut() {
       return served.cut;
     },
