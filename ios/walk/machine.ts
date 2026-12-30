@@ -3,13 +3,15 @@
 // recorded ones. The app is the built one, with signin.js and page.js laid into its page, and trusts
 // the certificate because its root is laid into the simulator:
 //   node ios/walk/machine.ts <folder of the certificate> <folder of the pictures> <languages> <minutes>
-// Once the minutes are out no leg begins, and the list at the end says which were not walked.
+// Once the minutes are out no leg begins, and the list at the end says which were not walked. It ends
+// with 0 if every leg was walked and passed, with 3 if the hand gave up on a stuck screen, else with 1.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Language } from "../../src/i18n/language.ts";
 import { machineHand } from "./hand.ts";
 import { LEGS } from "./legs.ts";
+import { type Came, walkRound } from "./round.ts";
 import { readRecording, serve } from "./server.ts";
 import { Door, Walker } from "./walker.ts";
 
@@ -35,11 +37,11 @@ const served = await serve({
 const hand = machineHand(finger);
 const lines: string[] = [];
 /** Written as it goes: the walk may be stopped from outside. */
-const tell = (...more: readonly string[]) => {
+const tell = (...more: string[]) => {
   lines.push(...more);
   writeFileSync(join(out, "walk.txt"), `${lines.join("\n")}\n`);
 };
-let failed = false;
+let came: Came = "failed";
 
 /** The legs in their order, half of the screen last of all: the app stays in it. */
 const rounds = (languages.split(",") as Language[]).flatMap((language, n, all) =>
@@ -51,31 +53,24 @@ const rounds = (languages.split(",") as Language[]).flatMap((language, n, all) =
 const walkers = new Map<Language, Walker>();
 try {
   const { phone } = await finger.ask<{ phone: boolean }>("ready", {}, 15 * 60_000);
-  for (const { language, leg } of rounds) {
-    if (leg === "half" && phone) continue;
-    if (Date.now() > until) {
-      tell(`NOT WALKED ${language}/${leg}: the time was out`);
-      continue;
-    }
-    const walker =
-      walkers.get(language) ?? new Walker({ hand, eyes, served, language, out, phone, slow: SLOW });
-    walkers.set(language, walker);
-    const {
-      steps,
-      doubts,
-      failed: why,
-    } = await walker.walk(leg, () => (LEGS[leg] as (typeof LEGS)[string])(walker, {}));
-    failed ||= why !== undefined;
-    tell(
-      `${why ? "FAILED" : "passed"} ${language}/${leg}, ${steps} steps${why ? `: ${why}` : ""}`,
-      ...doubts.map((one) => `  ? ${one}`),
-    );
-  }
-  await finger.ask("end", {}, 60_000).catch(() => {});
+  came = await walkRound({
+    legs: rounds.filter(({ leg }) => leg !== "half" || !phone),
+    walk({ language, leg }) {
+      const walker =
+        walkers.get(language) ??
+        new Walker({ hand, eyes, served, language, out, phone, slow: SLOW });
+      walkers.set(language, walker);
+      return walker.walk(leg, () => (LEGS[leg] as (typeof LEGS)[string])(walker, {}));
+    },
+    stuck: () => hand.stuck,
+    out: () => Date.now() > until,
+    tell,
+  });
+  // The hand takes it and answers no more.
+  await finger.ask("end", {}, 10_000).catch(() => {});
 } catch (reason) {
-  failed = true;
   tell(`FAILED: ${reason instanceof Error ? reason.message : reason}`);
 }
 served.close();
 console.log(`\n${lines.join("\n")}`);
-process.exit(failed ? 1 : 0);
+process.exit({ passed: 0, failed: 1, stuck: 3 }[came]);

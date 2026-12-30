@@ -14,9 +14,11 @@
 # and on an iPad in a window of its own. A simulator the machine does not have by itself is made.
 #
 # walk goes through the whole app as a person would, ios/walk/, by the recorded answers of api, in the
-# languages WALK_LANGUAGES names, en,ru by default, for as many minutes as WALK_MINUTES says, 60 by
-# default. Its app is built with ios/walk/deployment.json, and it needs Node.js. What was walked and
-# what is to be looked at is in walk.txt.
+# languages WALK_LANGUAGES names, en,ru by default, for as many minutes from the script's start as
+# WALK_MINUTES says, 60 by default. Its app is built with ios/walk/deployment.json, and it needs
+# Node.js. What was walked and what is to be looked at is in walk.txt. On a machine of GitHub's a
+# simulator stuck on the way is erased, and the walk begins anew, once; what it had come to is in the
+# files with -stuck in their names.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -150,23 +152,61 @@ if [[ "$part" == screens ]]; then
     [[ "$device" != iPad* ]] || check testWindow
     exit "$failed"
 fi
-if [[ "$part" == walk ]]; then
-    certs="$(mktemp -d)"
-    walk/cert.sh "$certs"
+# Whether SpringBoard alone, the simulator's own screen, kept XCTest waiting in the last presses of the
+# walk: an app that never goes still is a failure of the app.
+stuck_by_itself() {
+    [[ "$(grep -B1 'notification not received' "$out/testWalk.log" | grep -o 'Wait for [^ ]*' | tail -4 | sort -u)" \
+        == "Wait for com.apple.springboard" ]]
+}
+ready() { # ready: what the walk needs laid into the simulator
     xcrun simctl keychain "$udid" add-root-cert "$certs/root.crt"
     xcrun simctl addmedia "$udid" walk/photo.png
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
     xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-    client 000000000000-synthetic.apps.googleusercontent.com
-    script test/signin.js walk/page.js
-    node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "${WALK_MINUTES:-60}" > "$out/walk.log" 2>&1 &
+}
+walked() { # walked: the whole walk on the simulator as it stands; its word is walk/machine.ts's code
+    local code=0
+    node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "$((${WALK_MINUTES:-60} - SECONDS / 60))" > "$out/walk.log" 2>&1 &
     walk=$!
     check testWalk
-    # It ends by itself once the hand is told to, and nobody comes to it if the hand is gone.
-    [[ "$failed" == 0 ]] || kill "$walk" 2> /dev/null || true
-    wait "$walk" || failed=1
+    # It ends by itself a moment after the hand is told to, and nobody comes to it if the hand is gone.
+    if [[ "$failed" != 0 ]]; then
+        for _ in {1..20}; do
+            kill -0 "$walk" 2> /dev/null || break
+            sleep 1
+        done
+        kill "$walk" 2> /dev/null || true
+    fi
+    wait "$walk" || code=$?
     walk=""
     tail -200 "$out/walk.log"
+    return "$code"
+}
+if [[ "$part" == walk ]]; then
+    certs="$(mktemp -d)"
+    walk/cert.sh "$certs"
+    client 000000000000-synthetic.apps.googleusercontent.com
+    script test/signin.js walk/page.js
+    ready
+    before="$failed" code=0
+    walked || code=$?
+    if [[ "$code" == 3 ]] && stuck_by_itself; then
+        say "THE SIMULATOR IS STUCK, not the app: SpringBoard never goes still, and each press waits a minute for it"
+        if [[ -n "${CI:-}" ]]; then
+            for file in testWalk.log walk.log walk.txt; do
+                mv "$out/$file" "$out/${file%.*}-stuck.${file##*.}"
+            done
+            say "erased, the walk once more"
+            xcrun simctl shutdown "$udid"
+            xcrun simctl erase "$udid"
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b > /dev/null
+            ready
+            failed="$before" code=0
+            walked || code=$?
+        fi
+    fi
+    [[ "$code" == 0 ]] || failed=1
     exit "$failed"
 fi
 client ""

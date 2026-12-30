@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../theme/theme.css";
 import type { Language } from "../i18n/language.ts";
+import { DeviceFiles } from "../packages/files.ts";
 import { cardOf } from "../paper/aside.ts";
 import { atRest, overflows, underSystem } from "../test/a11y.ts";
 import { type Insets, keepBySystem, WINDOWS } from "../test/insets.ts";
@@ -751,6 +752,7 @@ describe("the field in use above the keyboard", () => {
   const COVERED = {
     "a small iPhone": [375, 667, { ...WINDOWS["a small iPhone"][2], keys: 260 }],
     "an iPhone": [402, 874, { ...WINDOWS["an iPhone"][2], keys: 336 }],
+    "an iPhone, the bar over its keys": [402, 874, { ...WINDOWS["an iPhone"][2], keys: 396 }],
     "an iPhone on its side": [874, 402, { ...WINDOWS["an iPhone on its side"][2], keys: 220 }],
     "an iPad mini": [744, 1133, { ...WINDOWS["an iPad mini"][2], keys: 380 }],
     "an iPad mini on its side": [1133, 744, { ...WINDOWS["an iPad mini"][2], keys: 440 }],
@@ -878,11 +880,10 @@ describe("the field in use above the keyboard", () => {
         expect(box(card).top).toBeGreaterThanOrEqual(insets.top);
         expect(box(card?.querySelector(".nt-main")).bottom).toBeLessThanOrEqual(over);
       }
-      // The name is beside the card or has left.
+      // The name is beside the card or above it, clear of the clock, or has left the window whole.
       const name = box(document.querySelector(".nt-welcome-brand"));
-      const apart =
-        name.bottom <= box(card).top || name.right <= box(card).left || name.bottom <= insets.top;
-      expect(apart).toBe(true);
+      const apart = name.bottom <= box(card).top || name.right <= box(card).left;
+      expect(name.bottom <= 0 || (apart && name.top >= insets.top)).toBe(true);
     },
   );
 });
@@ -898,6 +899,38 @@ describe("the interactive lesson in the shell's window", () => {
       await expect.poll(() => [...underSystem(insets), ...overflows()]).toEqual([]);
       const plaque = document.querySelector(".nt-tutor-plaque")?.getBoundingClientRect();
       expect(plaque?.bottom).toBeLessThanOrEqual(height - insets.foot);
+    },
+  );
+});
+
+describe("the skeleton of a lesson's first card", () => {
+  it.each(Object.entries(WINDOWS))(
+    "stands where the card will: %s",
+    async (_, [width, height, insets]) => {
+      await windowOf(width, height, insets);
+      let read = () => {};
+      const late = new Promise<void>((resolve) => {
+        read = resolve;
+      });
+      const { text } = DeviceFiles.prototype;
+      const files = vi.spyOn(DeviceFiles.prototype, "text").mockImplementation(async function (
+        this: DeviceFiles,
+        ...asked
+      ) {
+        if (asked[1].startsWith("widgets/")) await late;
+        return text.apply(this, asked);
+      });
+      onTestFinished(() => files.mockRestore());
+      show(walkFixture().element);
+      const awaited = () => document.querySelector(".nt-walk-card");
+      await vi.waitFor(() => expect(awaited()).toBeTruthy());
+      const box = awaited()?.getBoundingClientRect() as DOMRect;
+      read();
+      await vi.waitFor(() => expect(awaited()).toBeNull());
+      const card = sheet().shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect();
+      expect(Math.abs((card?.right ?? 0) - box.right)).toBeLessThanOrEqual(8);
+      expect(Math.abs((card?.top ?? 0) - box.top)).toBeLessThanOrEqual(8);
+      expect(box.right).toBeLessThanOrEqual(width - insets.right);
     },
   );
 });

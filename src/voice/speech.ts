@@ -6,7 +6,9 @@
 // stops on the one and does nothing on the other. A press after which a text will come is marked at
 // once by an empty utterance: WebKit on an iPhone or iPad lifts its bar on speech only for a
 // `speak()` called within a user's press, and says nothing otherwise. The list of voices is read
-// when it starts and again on `voiceschanged`. A failure of the synthesis is silent: the text is on
+// when it starts and again on `voiceschanged`. An empty one is no answer at first: WebKit gives its
+// list a moment after it is asked, and half a minute after on a loaded device, so it is read again,
+// at growing gaps, for a browser that does not say when it comes. A failure of the synthesis is silent: the text is on
 // the screen.
 import { sentencesOf, spokenText } from "./spoken.ts";
 import type { Phrase } from "./texts.ts";
@@ -53,12 +55,17 @@ export interface Saying {
 }
 
 const NO_VOICES: readonly VoiceLike[] = [];
+/** The list not come yet: another array than the empty list, so that a screen is drawn again by it. */
+const UNHEARD: readonly VoiceLike[] = [];
+/** The first gap before an empty list is read again, ms, each next twice as long, and the last. */
+const GAP = 250;
+const LAST_GAP = 16_000;
 
 export class Speech {
   readonly platform: Platform;
   readonly #synth: SynthLike | undefined;
   readonly #utterance: (text: string) => UtteranceLike;
-  #voices: readonly VoiceLike[] = NO_VOICES;
+  #voices: readonly VoiceLike[] = UNHEARD;
   /** What is being said: the text a `say` began, until its last sentence ends or it is stopped. */
   #current: object | undefined;
   /** The utterances of the current text not ended yet. */
@@ -69,8 +76,32 @@ export class Speech {
     this.platform = options.platform;
     this.#synth = options.synth;
     this.#utterance = options.utterance;
+    if (this.#synth === undefined) {
+      this.#voices = NO_VOICES;
+      return;
+    }
     this.#read();
-    this.#synth?.addEventListener("voiceschanged", () => this.#read());
+    this.#synth.addEventListener("voiceschanged", () => this.#read());
+    this.#readAgain(GAP);
+  }
+
+  /** Whether the browser has told its voices: an empty list is believed after the last gap. */
+  get listed(): boolean {
+    return this.#voices !== UNHEARD;
+  }
+
+  #readAgain(gap: number): void {
+    if (this.listed) return;
+    setTimeout(() => {
+      this.#read();
+      if (this.listed) return;
+      if (gap < LAST_GAP) {
+        this.#readAgain(gap * 2);
+        return;
+      }
+      this.#voices = NO_VOICES;
+      this.#tell();
+    }, gap);
   }
 
   /** Whether the browser has a synthesis at all. */

@@ -38,7 +38,8 @@ export function useSpeech(): Speech {
 
 /**
  * Why a language is not said on this device: the adult's leave not given, no voice for it, or not
- * known yet — the record of the device not read, the module's language not come.
+ * known yet — the record of the device not read, the module's language or the device's voices not
+ * come.
  */
 export type Silent = "leave" | "voice" | "wait";
 
@@ -152,7 +153,8 @@ export function useVoicing() {
     (language: string | undefined): Silent | undefined => {
       if (!ready || language === undefined) return "wait";
       if (waits) return "leave";
-      return speech.voiceOf(language, device.voices) === undefined ? "voice" : undefined;
+      if (speech.voiceOf(language, device.voices) !== undefined) return undefined;
+      return speech.listed ? "voice" : "wait";
     },
     [ready, waits, voices, speech, device],
   );

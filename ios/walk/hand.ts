@@ -5,30 +5,58 @@ import type { Door, Hand } from "./walker.ts";
 /** What a launch, a picture or a window of the system may take on a machine loaded many times over. */
 const LONG = 6 * 60_000;
 
-export function machineHand(door: Door): Hand {
-  const ask = <T>(what: string, wanted: object = {}, limit = LONG) =>
-    door.ask<T>(what, wanted, limit);
+/**
+ * XCTest waits up to a minute for the screen to go still before a press and after a turn. A simulator
+ * whose own screen, SpringBoard's, never does takes that minute each time, and neither a turn, nor
+ * the way home and back, nor the app launched anew has mended it: after this many in a row no more
+ * presses are made.
+ */
+const MINUTE = 55_000;
+const IN_A_ROW = 4;
+
+/** The hand, and why it has given up, once it has. */
+export interface MachineHand extends Hand {
+  readonly stuck: string | undefined;
+}
+
+export function machineHand(door: Door, now: () => number = Date.now): MachineHand {
+  let slow = 0;
+  let stuck: string | undefined;
+  const ask = <T>(what: string, wanted: object = {}, limit = LONG): Promise<T> =>
+    stuck === undefined ? door.ask<T>(what, wanted, limit) : Promise.reject(new Error(stuck));
+  /** A press or a turn, which is a moment's on a simulator that is well, however loaded. */
+  const act = async (what: string, wanted: object) => {
+    const began = now();
+    await ask(what, wanted);
+    slow = now() - began < MINUTE ? 0 : slow + 1;
+    if (slow < IN_A_ROW) return;
+    stuck = `each of the last ${IN_A_ROW} presses took a minute, for a screen that never goes still`;
+    throw new Error(stuck);
+  };
   return {
+    get stuck() {
+      return stuck;
+    },
     async launch(language) {
       await ask("launch", { language });
     },
     async tap([x, y]) {
-      await ask("tap", { x, y });
+      await act("tap", { x, y });
     },
     // XCTest draws one straight line in a press.
     async drag(points) {
       const [from, to] = [points[0], points.at(-1)];
       if (from === undefined || to === undefined) return;
-      await ask("drag", { from, to });
+      await act("drag", { from, to });
     },
     async type(text) {
-      await ask("type", { text });
+      await act("type", { text });
     },
     async shot(name) {
       return (await ask<{ asked?: string }>("shot", { name, tree: name.endsWith("FAILED") })).asked;
     },
     async turn(side) {
-      await ask("turn", { side });
+      await act("turn", { side });
     },
     async away(seconds) {
       await ask("away", { seconds }, LONG + seconds * 1000);

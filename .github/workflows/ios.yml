@@ -259,7 +259,7 @@ jobs:
           IOS: ${{ matrix.ios }}
           PASS: ${{ needs.pass.outputs.pass }}
           WALK_LANGUAGES: ${{ matrix.languages }}
-          WALK_MINUTES: 70
+          WALK_MINUTES: 85
         run: |
           failed=0
           IFS=, read -ra devices <<< "$DEVICES"

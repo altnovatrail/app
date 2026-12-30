@@ -2133,6 +2133,53 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       expect(seen).toEqual([]);
     });
 
+    it.each([
+      [820, 1180],
+      [1180, 820],
+      [390, 844],
+    ])(
+      "has its skeleton in its place till the first stands, however late its widget's kind: %i × %i",
+      async (width, height) => {
+        await page.viewport(width, height);
+        let read = () => {};
+        const late = new Promise<void>((resolve) => {
+          read = resolve;
+        });
+        const { text } = DeviceFiles.prototype;
+        const files = vi.spyOn(DeviceFiles.prototype, "text").mockImplementation(async function (
+          this: DeviceFiles,
+          ...asked
+        ) {
+          if (asked[1].startsWith("widgets/")) await late;
+          return text.apply(this, asked);
+        });
+        onTestFinished(() => files.mockRestore());
+        const widget = byHand();
+        await renderWalk({ files: CARDS, lesson: STATE });
+        const awaited = () => document.querySelector(".nt-walk-card");
+        await waitFor(() => expect(awaited()).toBeVisible());
+        expect(awaited()).toHaveAttribute("aria-busy", "true");
+        await frames();
+        expect(canvas()?.paper).toBeUndefined();
+        const box = awaited()?.getBoundingClientRect() as DOMRect;
+        // The kind has come, and the card is laid out of sight: no blank between the two.
+        read();
+        await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+        await frames();
+        expect(unseen()).toBe(true);
+        expect(awaited()).toBeVisible();
+        widget.says("ready");
+        await waitFor(() => expect(unseen()).toBe(false));
+        await waitFor(() => expect(awaited()).toBeNull());
+        const card = part(".tracing-cover").getBoundingClientRect();
+        const off = (side: "left" | "top" | "right") => Math.abs(card[side] - box[side]);
+        expect(off("top")).toBeLessThanOrEqual(8);
+        expect(off("right")).toBeLessThanOrEqual(8);
+        // In a wide window the card is as wide as its height leaves it, which the engine's text sets.
+        expect(off("left")).toBeLessThanOrEqual(width > height ? 32 : 8);
+      },
+    );
+
     it("comes in sight with the widget still loading once it has waited its longest", async () => {
       const widget = byHand();
       await renderWalk({ files: CARDS, lesson: STATE });
@@ -2163,6 +2210,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       expect(unseen()).toBe(true);
       await frames();
       expect(unseen()).toBe(true);
+      // The skeleton is the first card's alone.
+      expect(document.querySelector(".nt-walk-card")).toBeNull();
       widget.says("ready");
       await waitFor(() => expect(unseen()).toBe(false));
     });

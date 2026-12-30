@@ -1,7 +1,9 @@
 // The Xcode project of the app for iOS, held in its text where no Xcode runs: what the app is
 // promised to be, what it is built from, and when a machine with macOS is taken to check it.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
+  chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -322,6 +324,121 @@ describe("the icon and the launch screen", () => {
     }
     // The system shows it before any code runs: no text to translate, no class of the app's.
     expect(launch).not.toMatch(/customClass|<label|<button|userDefinedRuntimeAttribute/);
+  });
+});
+
+describe("the walk of ios/test.sh", () => {
+  /** What stands for the tools of macOS and for the walk itself, whose codes are given one by one. */
+  const TOOL = `#!/bin/bash
+name="$(basename "$0")"
+echo "$name $*" >> "$FAKES/calls"
+case "$name" in
+    jq) echo THE-ONE ;;
+    plutil) echo said ;;
+    xcodebuild)
+        cat "$FAKES/log"
+        code="$(head -1 "$FAKES/tests")"
+        sed -i.kept 1d "$FAKES/tests"
+        [[ -z "$code" ]] || exit "$code"
+        ;;
+    node)
+        # The walk goes on for a moment after the test.
+        sleep 0.3
+        echo "the list" > "$3/walk.txt"
+        code="$(head -1 "$FAKES/codes")"
+        sed -i.kept 1d "$FAKES/codes"
+        exit "$code"
+        ;;
+esac
+`;
+  const waits = (whose: string, line = "App animations complete notification") =>
+    `t = 1s Wait for ${whose} to idle\nt = 61s ${line} not received, will attempt to continue.\n`;
+  const SYSTEM = "com.apple.springboard";
+
+  /** The script run where the walk ends with these codes, its log holding this, and its tests with those. */
+  function walked(
+    codes: number[],
+    log: string,
+    env: Record<string, string> = { CI: "true" },
+    tests: number[] = [],
+  ) {
+    const folder = mkdtempSync(join(tmpdir(), "ios-test-"));
+    try {
+      const at = (path: string) => join(folder, path);
+      const app = "ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app";
+      for (const path of ["bin", "ios/walk", "ios/test", "ios/App/AppUITests", `${app}/public`]) {
+        mkdirSync(at(path), { recursive: true });
+      }
+      copyFileSync("ios/test.sh", at("ios/test.sh"));
+      copyFileSync(
+        "ios/App/AppUITests/ShellTests.swift",
+        at("ios/App/AppUITests/ShellTests.swift"),
+      );
+      for (const path of ["ios/test/signin.js", "ios/walk/page.js"]) writeFileSync(at(path), "");
+      writeFileSync(at(`${app}/public/index.html`), "<head></head>");
+      const tools = ["xcrun", "xcodebuild", "node", "plutil", "codesign", "sysctl", "defaults"];
+      for (const path of [...tools, "jq"].map((name) => `bin/${name}`).concat("ios/walk/cert.sh")) {
+        writeFileSync(at(path), TOOL);
+        chmodSync(at(path), 0o755);
+      }
+      writeFileSync(at("log"), log);
+      writeFileSync(at("tests"), `${tests.join("\n")}\n`);
+      writeFileSync(at("codes"), `${codes.join("\n")}\n`);
+      const { status, stdout } = spawnSync("bash", [at("ios/test.sh"), "iPad", "27.2", "walk"], {
+        encoding: "utf8",
+        env: {
+          PATH: `${at("bin")}:${process.env.PATH}`,
+          FAKES: folder,
+          WALK_MINUTES: "85",
+          ...env,
+        },
+      });
+      const calls = readFileSync(at("calls"), "utf8");
+      return {
+        status,
+        said: stdout,
+        walks: calls.match(/^node walk\/machine.ts .* en,ru 85$/gm)?.length,
+        laid: calls.match(/^xcrun simctl keychain THE-ONE add-root-cert /gm)?.length,
+        erased: calls.includes("xcrun simctl erase THE-ONE"),
+        files: readdirSync(at("ios/out/iPad-27.2")).sort(),
+      };
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+  const FILES = ["boot.log", "run.log", "testWalk.log", "walk.log", "walk.txt"];
+
+  it("passes with a walk that passed, and fails with one that did not", () => {
+    const passed = { status: 0, walks: 1, laid: 1, erased: false, files: FILES };
+    expect(walked([0], "")).toMatchObject(passed);
+    expect(walked([1], waits(SYSTEM).repeat(5))).toMatchObject({ ...passed, status: 1 });
+  });
+
+  it("erases a simulator stuck by itself, and walks once more, once", { timeout: 60_000 }, () => {
+    const again = {
+      walks: 2,
+      laid: 2,
+      erased: true,
+      files: [...FILES, "testWalk-stuck.log", "walk-stuck.log", "walk-stuck.txt"].sort(),
+    };
+    const log = `${waits("org.example.app", "App event loop idle notification")}${waits(SYSTEM).repeat(4)}`;
+    const mended = walked([3, 0], log);
+    expect(mended).toMatchObject({ ...again, status: 0 });
+    expect(mended.said).toContain("THE SIMULATOR IS STUCK, not the app");
+    expect(walked([3, 3], log)).toMatchObject({ ...again, status: 1 });
+    // The test of the first walk ended badly too: the second alone counts.
+    expect(walked([3, 0], log, { CI: "true" }, [65])).toMatchObject({ ...again, status: 0 });
+    expect(walked([3, 0], log, { CI: "true" }, [65, 65])).toMatchObject({ ...again, status: 1 });
+  });
+
+  it("fails by a stuck app at once, and erases no simulator of a person's own", () => {
+    const failed = { status: 1, walks: 1, erased: false, files: FILES };
+    const app = walked([3], `${waits(SYSTEM).repeat(4)}${waits("org.example.app")}`);
+    expect(app).toMatchObject(failed);
+    expect(app.said).not.toContain("SIMULATOR IS STUCK");
+    const own = walked([3], waits(SYSTEM).repeat(4), {});
+    expect(own).toMatchObject(failed);
+    expect(own.said).toContain("SIMULATOR IS STUCK");
   });
 });
 

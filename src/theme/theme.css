@@ -1007,7 +1007,8 @@ main.nt-welcome {
  * The code of an invitation over the keyboard: the card rises until its button stands 16 above the
  * keys, or, where that would take its head under the clock, until its field does. The field ends 246
  * to 268 below the card's head and the button 356 to 378, from the phone to the iPad. A window too
- * narrow for the name beside the card has it leave by the top, ahead of the card.
+ * narrow for the name beside the card has it leave by the top, whole, as soon as the card rises: a
+ * part of the way would leave it on the clock.
  */
 :root[data-shell] main.nt-welcome:has(.nt-code) {
   --nt-over: max(0px, (100dvh - 52.125rem) / 2);
@@ -1043,7 +1044,13 @@ main.nt-welcome {
   );
 }
 :root[data-shell] main.nt-welcome:has(.nt-code) > .nt-welcome-brand {
-  translate: 0 min(0px, var(--nt-lift) * 2 + max(0px, (100vw - 52rem) * 1000));
+  translate: 0
+    max(
+      var(--nt-in-top) *
+      -1 -
+      4rem,
+      min(0px, var(--nt-lift) * 1000 + max(0px, (100vw - 52rem) * 1000000))
+    );
 }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-shell] main.nt-welcome:has(.nt-code) > :is(.nt-column, .nt-welcome-brand) {
@@ -14973,6 +14980,38 @@ button.nt-walk-primary {
 button.nt-walk-primary[aria-disabled="true"] {
   background: rgba(118, 118, 128, 0.12);
   color: #8e8e93;
+}
+/*
+ * The first card's skeleton lies over the sheet where the card will: under the bar and at the
+ * sheet's right edge, as wide as the tools and the tutor's plaque under it leave the card. The sheet
+ * itself keeps clear of what the system keeps at the sides. It takes no press.
+ */
+.nt-walk .nt-task-work > * {
+  grid-area: 1 / 1;
+}
+.nt-loading.nt-walk-card {
+  z-index: 1;
+  justify-self: end;
+  align-self: start;
+  box-sizing: border-box;
+  inline-size: min(100% - 6.5rem, max(17.5rem, 115dvh - 21.875rem));
+  max-block-size: calc(100% - 5.5rem - var(--nt-at-top));
+  margin-block-start: calc(5.5rem + var(--nt-at-top));
+  margin-inline-end: 1rem;
+  padding: 1.25rem 0 0;
+  overflow: hidden;
+  border: 1px solid #c7c7cc;
+  background: var(--nt-card);
+  pointer-events: none;
+}
+.nt-walk-card > .nt-sk {
+  margin-inline: 1.25rem;
+}
+.nt-walk-card > .nt-walk-card-widget {
+  align-self: stretch;
+  margin-block-start: 0.625rem;
+  margin-inline: 0;
+  aspect-ratio: 3 / 2;
 }
 .nt-walk-sheet {
   box-sizing: border-box;

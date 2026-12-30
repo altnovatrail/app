@@ -10,6 +10,7 @@ import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { machineHand } from "../ios/walk/hand.ts";
 import { LEGS } from "../ios/walk/legs.ts";
+import { type Leg, walkRound } from "../ios/walk/round.ts";
 import {
   kept,
   METHODS,
@@ -188,6 +189,66 @@ describe("the door of the page and of the hand", () => {
   });
 });
 
+describe("the legs of a walk", () => {
+  const legs: Leg[] = [
+    { language: "en", leg: "first" },
+    { language: "ru", leg: "first" },
+  ];
+  const lines: string[] = [];
+  const round = (more: Partial<Parameters<typeof walkRound>[0]>) => {
+    lines.length = 0;
+    return walkRound({
+      legs,
+      walk: async ({ leg }) => ({ leg, steps: 2, doubts: [] }),
+      stuck: () => undefined,
+      out: () => false,
+      tell: (...more) => void lines.push(...more),
+      ...more,
+    });
+  };
+
+  it("pass where each was walked and passed, whatever is to be looked at", async () => {
+    const doubts = ["first-01: a word"];
+    expect(await round({ walk: async ({ leg }) => ({ leg, steps: 2, doubts }) })).toBe("passed");
+    const [one, look] = ["passed en/first, 2 steps", "  ? first-01: a word"];
+    expect(lines).toEqual([one, look, "passed ru/first, 2 steps", look]);
+  });
+
+  it("fail by one that failed, and by one there was no time for", async () => {
+    expect(
+      await round({
+        walk: async ({ language, leg }) => ({
+          leg,
+          steps: 1,
+          doubts: [],
+          ...(language === "en" ? { failed: "no button" } : {}),
+        }),
+      }),
+    ).toBe("failed");
+    expect(lines).toEqual(["FAILED en/first, 1 steps: no button", "passed ru/first, 1 steps"]);
+    let walked = 0;
+    const walk = async ({ leg }: Leg) => {
+      walked += 1;
+      return { leg, steps: 1, doubts: [] };
+    };
+    expect(await round({ walk, out: () => walked > 0 })).toBe("failed");
+    expect(lines).toEqual(["passed en/first, 1 steps", "NOT WALKED ru/first: the time was out"]);
+  });
+
+  it("are left once the hand has given up", async () => {
+    let why: string | undefined;
+    const walk = async ({ leg }: Leg) => {
+      why = "a minute each";
+      return { leg, steps: 1, doubts: [], failed: why };
+    };
+    expect(await round({ walk, stuck: () => why })).toBe("stuck");
+    expect(lines).toEqual([
+      "FAILED en/first, 1 steps: a minute each",
+      "NOT WALKED ru/first: a minute each",
+    ]);
+  });
+});
+
 describe("the hand of a simulator", () => {
   it("asks XCTest for each thing, a line for a stroke and the tree of a failed step", async () => {
     const asked: object[] = [];
@@ -228,6 +289,38 @@ describe("the hand of a simulator", () => {
       { what: "shot", name: "ru/a", tree: false },
       { what: "half" },
     ]);
+  });
+
+  it("gives up once four presses in a row took a minute each, whatever a launch took", async () => {
+    let clock = 0;
+    let takes = 61_000;
+    const ask = vi.fn(async () => {
+      clock += takes;
+      return {};
+    });
+    const hand = machineHand({ ask } as unknown as Door, () => clock);
+    for (let n = 0; n < 3; n += 1) await hand.tap([1, 1]);
+    // Well again: the count begins anew.
+    takes = 2000;
+    await hand.turn("side");
+    takes = 61_000;
+    for (let n = 0; n < 6; n += 1) await hand.launch("en");
+    await hand.tap([1, 1]);
+    await hand.shot("en/a");
+    await hand.turn("up");
+    await hand.type("x");
+    expect(hand.stuck).toBeUndefined();
+    const given = /each of the last 4 presses took a minute/;
+    await expect(
+      hand.drag([
+        [1, 1],
+        [2, 2],
+      ]),
+    ).rejects.toThrow(given);
+    expect(hand.stuck).toMatch(given);
+    ask.mockClear();
+    await expect(hand.shot("en/b")).rejects.toThrow(given);
+    expect(ask).not.toHaveBeenCalled();
   });
 });
 

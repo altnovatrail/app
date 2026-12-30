@@ -39,6 +39,7 @@ import { LearnerMenu } from "../../app/LearnerMenu.tsx";
 import { isNarrow, useNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
+import { Loading, Sk } from "../../app/Skeleton.tsx";
 import { layoutOf, onWindow } from "../../app/view.ts";
 import { useWidgets } from "../../boot/Boot.tsx";
 import { usePens } from "../../canvas/pens.ts";
@@ -260,6 +261,19 @@ const drawingOf = (step: open.WalkthroughStep | undefined) => ({
   letters: statementLetters(statementWidth()),
 });
 
+/** The lesson's first card on its way: the shapes of its chip, its statement and its widget. */
+function CardLoading() {
+  return (
+    <Loading className="nt-walk-card">
+      <Sk width="5rem" height="1.625rem" radius="0.8125rem" />
+      {["94%", "88%", "57%"].map((width) => (
+        <Sk key={width} width={width} height="1.125rem" radius="0.3125rem" />
+      ))}
+      <Sk height="auto" radius="0" className="nt-walk-card-widget" />
+    </Loading>
+  );
+}
+
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -308,6 +322,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   /** How many times the learner has asked for the kinds again. */
   const [asks, setAsks] = useState(0);
   const [paper, setPaper] = useState<{ readonly stop: number; readonly paper: PaperTask }>();
+  /**
+   * A card has stood in sight. Till the lesson's first does, the sheet holds its skeleton: the kind
+   * of its widget comes over the network, for as long as that takes.
+   */
+  const [cardStood, setCardStood] = useState(false);
   const [unsaved, setUnsaved] = useState(profile === undefined || id === undefined);
   const [note, setNote] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
@@ -1049,7 +1068,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     // A new sheet, or one another widget comes to, shows its paper once its card is laid by the size
     // the widget said, so that it stands in its place at once.
     const unseen = () => element?.hasAttribute("paper-hidden") === true;
-    const show = () => element?.removeAttribute("paper-hidden");
+    const show = () => {
+      element?.removeAttribute("paper-hidden");
+      setCardStood(true);
+    };
     const loads = () => element?.widgetStatus === "loading";
     let late: ReturnType<typeof setTimeout> | undefined;
     let told = false;
@@ -1371,7 +1393,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         if (returns) setResumed({ ...resumed, laid: true });
       });
       // Its picture failed: nothing is waited for.
-      if (picture === undefined) sheet.current?.removeAttribute("paper-hidden");
+      if (picture === undefined) {
+        sheet.current?.removeAttribute("paper-hidden");
+        setCardStood(true);
+      }
       if (!another || sheet.current === null) return;
       // The learner's, which no property of app's holds: the new sheet goes on with them.
       sheet.current.tool = old.tool;
@@ -1695,6 +1720,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ) : (
             <div className="nt-walk-sheet" />
           )}
+          {phase === "walk" && stop?.kind === "step" && !cardStood ? <CardLoading /> : null}
         </div>
       </div>
       <TutorPanel
