@@ -2814,6 +2814,46 @@ for (const [width, height, words] of [
     expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);
   });
 
+for (const [width, height, before] of [
+  [390, 844, 1180],
+  [1180, 820, 390],
+] as const)
+  it(`lets the canvas lay the paper of a task opened before the window tells of its size, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    // As a busy browser does: the page is laid out in the new window, and `innerWidth` is the old one's.
+    const late = vi.spyOn(window, "innerWidth", "get").mockReturnValue(before);
+    onTestFinished(() => late.mockRestore());
+    let laid = 0;
+    const lays = () => {
+      laid += 1;
+    };
+    window.addEventListener("tracingchange", lays, true);
+    onTestFinished(() => window.removeEventListener("tracingchange", lays, true));
+    const opened = new MutationObserver(() => {
+      if (document.querySelector("novatrail-canvas") === null) return;
+      opened.disconnect();
+      window.dispatchEvent(new Event("resize"));
+    });
+    opened.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => opened.disconnect());
+    const statement = [...full(110), { text: OF_THESE.en }];
+    await renderSheet({ task: { ...CHOICE, statement }, options: COUNTS });
+    await waitFor(() => expect(laid).toBeGreaterThan(0));
+    late.mockRestore();
+    window.dispatchEvent(new Event("resize"));
+    await paperLaid();
+    await sheetRests();
+    // At the sheet's right edge, its words large enough to read, and an option near the 44 px of a
+    // finger: the canvas measures it by a scale on the way, a few px off. Measured before the paper is laid
+    // at all, it would have 30 px here and 86 on the phone.
+    const { box } = laidOut();
+    expect(Math.abs(width - 16 - box(".tracing-cover").right)).toBeLessThanOrEqual(1);
+    expect(box(".tracing-cover").width).toBeGreaterThan(200);
+    const option = box(".tracing-choices .options button").height;
+    expect(option).toBeGreaterThan(36);
+    expect(option).toBeLessThan(56);
+  });
+
 it("clears the options of a tall sheet from the card of a Check with nothing written, and brings the statement back", async () => {
   await page.viewport(390, 844);
   await renderSheet({ task: { ...COUNT, statement: full(130) }, options: COUNTS });

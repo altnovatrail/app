@@ -471,7 +471,8 @@ export function makeRoom(
  * zoom, as large on the screen as before, and would take back what the zoom has given.
  */
 function holdPaper(sheet: Sheet): void {
-  if (sheet.tracing !== undefined) sheet.tracing = { ...sheet.tracing };
+  const { tracing } = sheet;
+  if (tracing !== undefined && !unlaid(sheet, tracing)) sheet.tracing = { ...tracing };
 }
 
 /**
@@ -513,6 +514,17 @@ const shrunk = new WeakMap<
 >();
 
 const scaleOf = ({ tracing }: { readonly tracing: Tracing }): number => tracing.scale ?? 1;
+
+/** Where every paper is till the canvas lays it, at scale 1: a place of its rule's, and no lay to keep. */
+const UNLAID = [180, 60] as const;
+
+/**
+ * Whether the canvas has yet to lay the paper, with no work beside it. Given back that place, the canvas
+ * takes it for the learner's, and never lays the paper: a window that tells of its size late, or a
+ * keyboard on its way as the task opens, would leave it small and aside.
+ */
+const unlaid = (sheet: Sheet, { at, scale }: Tracing): boolean =>
+  at[0] === UNLAID[0] && at[1] === UNLAID[1] && (scale ?? 1) === 1 && !hasWork(sheet);
 
 /** Whether the sheet's paper lies as `left`. */
 function liesAs({ tracing }: Sheet, left: Tracing): boolean {
@@ -1250,7 +1262,7 @@ export function useSizeBack(
       const acts = sheet.history?.length ?? 0;
       if (acts !== work || sheet.paper !== paper) lays = [];
       lays = lays.filter((lay) => lay.wide !== wide || lay.high !== high);
-      if (last !== undefined) lays.push({ wide, high, tracing: last });
+      if (last !== undefined && !unlaid(sheet, last)) lays.push({ wide, high, tracing: last });
       work = acts;
       paper = sheet.paper;
       turned = true;
@@ -1293,9 +1305,10 @@ export function useSizeBack(
       // Where the page is laid out as before, the window tells of a size it has not come to yet, or of
       // less for the keyboard.
       const ahead = innerWidth !== wide || innerHeight !== high;
-      const held = hasWork(sheet) || (!going && (ahead || slidUp()));
+      const laid = lay !== undefined && !unlaid(sheet, lay);
+      const held = laid && (hasWork(sheet) || (!going && (ahead || slidUp())));
       // One hidden or shown, or made opaque, lies as it did.
-      if (!own && same && held && lay !== undefined && !liesAs(sheet, lay)) {
+      if (!own && same && held && !liesAs(sheet, lay)) {
         // Nobody else hears of it: the paper has not moved.
         event.stopImmediatePropagation();
         last = { ...detail, at: lay.at, scale: lay.scale ?? 1 };
