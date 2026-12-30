@@ -13,9 +13,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { dirname } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
-import { tar, tarEntries } from "./archive.ts";
+import { tar, tarEntries, tarFiles } from "./archive.ts";
+import { iosArchiveProblems } from "./ios-release.ts";
 import { archiveName, archiveProblems, pack, run } from "./release.ts";
 
 const PAGE =
@@ -24,7 +26,21 @@ const NOTICES = { NOTICE: Buffer.from("A notice.\n"), LICENSE: Buffer.from("A li
 
 const roots: string[] = [];
 
-/** A folder of a build, with what each test changes in it, and the repository's notices beside. */
+/** What the archive of the app for iOS cannot be without, in the least of trees. */
+const IOS_FILES = [
+  "ios/archive.sh",
+  "ios/App/App.xcodeproj/project.pbxproj",
+  "ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme",
+  "ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+  "node_modules/@capacitor/ios/Package.swift",
+  "node_modules/@capacitor/ios/LICENSE",
+  "scripts/shell.ts",
+];
+
+/**
+ * A folder of a build, with what each test changes in it, and beside it the repository's notices
+ * and what the app for iOS is built from.
+ */
 function fixture(change: (build: string) => void = () => {}): string {
   const root = mkdtempSync(`${tmpdir()}/release-`);
   roots.push(root);
@@ -36,6 +52,10 @@ function fixture(change: (build: string) => void = () => {}): string {
   writeFileSync(`${build}/assets/index-a.js`, "console.log(1);\n");
   writeFileSync(`${build}/assets/index-b.css`, "a{}\n");
   for (const [name, body] of Object.entries(NOTICES)) writeFileSync(`${root}/${name}`, body);
+  for (const path of IOS_FILES) {
+    mkdirSync(dirname(`${root}/${path}`), { recursive: true });
+    writeFileSync(`${root}/${path}`, "");
+  }
   change(build);
   return root;
 }
@@ -176,7 +196,7 @@ describe("the archive of a release", () => {
 });
 
 describe("the recipe's script", () => {
-  it("writes the archive of build/ into dist/, and checks it against a second build", () => {
+  it("writes both archives and their sums into dist/, and checks it against a second build", () => {
     const root = fixture();
     const again = fixture();
     expect(run("--check", `${again}/build`, root)).toBe(0);
@@ -185,10 +205,26 @@ describe("the recipe's script", () => {
     expect(run("v0.1.0", undefined, root)).toBe(0);
     const archive = readFileSync(`${root}/dist/app_v0.1.0.tar.gz`);
     expect(archiveProblems(archive, NOTICES)).toEqual([]);
-    // Beside it SHA256SUMS, the archive's line as sha256sum writes it, the one other file.
-    const sum = createHash("sha256").update(archive).digest("hex");
-    expect(readFileSync(`${root}/dist/SHA256SUMS`, "utf8")).toBe(`${sum}  app_v0.1.0.tar.gz\n`);
-    expect(readdirSync(`${root}/dist`).sort()).toEqual(["SHA256SUMS", "app_v0.1.0.tar.gz"]);
+    // Beside it the archive of the app for iOS, which names the site's by its sum.
+    const ios = readFileSync(`${root}/dist/app-ios_v0.1.0.tar.gz`);
+    expect(iosArchiveProblems(ios, NOTICES)).toEqual([]);
+    const [sum, iosSum] = [archive, ios].map((bytes) =>
+      createHash("sha256").update(bytes).digest("hex"),
+    );
+    const release = tarFiles(gunzipSync(ios)).get("./release.json")?.toString("utf8");
+    expect(JSON.parse(release ?? "")).toEqual({
+      version: "v0.1.0",
+      site: { name: "app_v0.1.0.tar.gz", sha256: sum },
+    });
+    // And SHA256SUMS, a line for each as sha256sum writes them.
+    expect(readFileSync(`${root}/dist/SHA256SUMS`, "utf8")).toBe(
+      `${iosSum}  app-ios_v0.1.0.tar.gz\n${sum}  app_v0.1.0.tar.gz\n`,
+    );
+    expect(readdirSync(`${root}/dist`).sort()).toEqual([
+      "SHA256SUMS",
+      "app-ios_v0.1.0.tar.gz",
+      "app_v0.1.0.tar.gz",
+    ]);
   });
 
   it("writes nothing for a version not vX.Y.Z, nor for a build out of the layout", () => {
@@ -209,6 +245,12 @@ describe("the recipe's script", () => {
     );
     expect(run("--check", `${other}/build`, root)).toBe(1);
     expect(run("--check", undefined, root)).toBe(1);
+    // The app for iOS without a file of its own: neither archive.
+    const bare = fixture();
+    rmSync(`${bare}/ios/App/App.xcodeproj/project.pbxproj`);
+    expect(run("--check", `${root}/build`, bare)).toBe(1);
+    expect(run("v0.1.0", undefined, bare)).toBe(1);
+    expect(existsSync(`${bare}/dist`)).toBe(false);
     rmSync(`${root}/NOTICE`);
     // A line and the code 1, not a stack.
     expect(run("v0.1.0", undefined, root)).toBe(1);

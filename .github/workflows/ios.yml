@@ -2,6 +2,8 @@
 # machines with macOS, which alone have Apple's tools. A workflow of its own, not a job of CI: the
 # release waits for CI on main, and these machines are few, so that a run may wait for one for long.
 # No check of it is required for a merge, for the same reason. It holds no secret and signs nothing.
+# The full pass also builds the app for devices as a deployment does, out of the two archives of a
+# release in a folder of their own, on one of its machines.
 #
 # On a pull request that touches the shell, by ios/changed.sh, the short pass: one iPhone opens the
 # app up to its sign-in. By the button, the full one, before a shipment that changes the app: an
@@ -58,7 +60,7 @@ jobs:
               ],
               "full": [
                 { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
-                  "devices": "iPhone 18 Pro" },
+                  "devices": "iPhone 18 Pro", "release": true },
                 { "name": "ipad-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
                   "devices": "iPad Air 11-inch (M4)" },
                 { "name": "iphone-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
@@ -89,7 +91,7 @@ jobs:
 
   # What needs no macOS is made here, in the toolchain stage at its exact versions: the web folder,
   # with a deployment configuration of no real key, and Capacitor's code from the lock file; for the
-  # pictures, the page of the screens too.
+  # pictures, the page of the screens too; for the full pass, the files of a release.
   web:
     name: Web folder
     needs: pass
@@ -123,6 +125,35 @@ jobs:
             ios/App/App/public/
             ios/scenes/
             node_modules/@capacitor/ios/
+          retention-days: 7
+          if-no-files-found: error
+
+      # Of a version no release has. The web folder is written of the two archives alone, by the
+      # script one of them carries; it goes on apart, since the archives stay packed: an artifact
+      # keeps no mode of a file.
+      - name: The files of a release, and the web folder out of them
+        if: needs.pass.outputs.pass == 'full'
+        run: |
+          toolchain() { # toolchain <folder> <command…>
+              docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+                  --volume "$1:/work" --workdir /work novatrail-toolchain "${@:2}"
+          }
+          toolchain "$PWD" just release-files v0.0.1
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          clean="$RUNNER_TEMP/release"
+          mkdir -p "$clean/site"
+          tar -xzf dist/app_v0.0.1.tar.gz -C "$clean/site"
+          tar -xzf dist/app-ios_v0.0.1.tar.gz -C "$clean"
+          cp ios/deployment.test.json "$clean/deployment.json"
+          toolchain "$clean" node scripts/shell.ts site deployment.json ios/App/App/public
+          mv "$clean/ios/App/App/public" dist/web
+
+      - name: Release files
+        if: needs.pass.outputs.pass == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
           retention-days: 7
           if-no-files-found: error
 
@@ -164,10 +195,40 @@ jobs:
 
       # Before any simulator runs: the two together overload the machine.
       - name: Build
+        id: build
         run: ios/build.sh
 
+      - name: Release files
+        if: matrix.release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/files
+
+      # The code of a device, optimized, which no simulator runs; unsigned, as a deployment gets it.
+      - name: Archive out of the release's files alone
+        if: matrix.release
+        timeout-minutes: 15
+        run: |
+          clean="$RUNNER_TEMP/release"
+          mkdir -p "$clean" ios/out
+          tar -xzf "$RUNNER_TEMP/files/app-ios_v0.0.1.tar.gz" -C "$clean"
+          mv "$RUNNER_TEMP/files/web" "$clean/ios/App/App/public"
+          cd "$clean"
+          trap 'cp ios/out/archive.log "$GITHUB_WORKSPACE/ios/out/" || true' EXIT
+          ios/archive.sh App.xcarchive CURRENT_PROJECT_VERSION=27
+          app=App.xcarchive/Products/Applications/App.app
+          diff -r ios/App/App/public "$app/public"
+          said="$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist") $(plutil -extract CFBundleVersion raw "$app/Info.plist")"
+          if [ "$said" != "0.0.1 27" ]; then
+              echo "::error::The app is of the version and build $said, not 0.0.1 27"
+              exit 1
+          fi
+
       # A limit of its own, under the job's: a simulator that hangs leaves its pictures and logs.
+      # The archive's failure is its own, and leaves the tests to run.
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 60
         env:
           DEVICES: ${{ matrix.devices }}

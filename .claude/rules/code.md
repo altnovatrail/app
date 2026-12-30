@@ -47,6 +47,7 @@ What moves together:
 - `@capacitor/core` and `@capacitor/ios`, one version, with `NOTICE`: after a new one, the full pass of the workflow iOS, whose test holds that the bridge answers no frame;
 - AppAuth for iOS, by hand, since Dependabot does not see it: its version in `ios/App/App.xcodeproj/project.pbxproj`, its version and revision in `Package.resolved`, read from the tag's commit, and its line in `NOTICE`; then the full pass of the workflow iOS;
 - the machines, Xcode's versions and build numbers and the simulators of `.github/workflows/ios.yml`, and `IPHONEOS_DEPLOYMENT_TARGET` of `ios/App/App.xcodeproj/project.pbxproj`;
+- a new file under `ios/` and the release: in `ios/App` it goes into the archive of the app for iOS by itself, beside it `scripts/ios-release.test.ts` asks whose it is; and what `scripts/shell.ts` imports with `paths` of `.github/workflows/release.yml`, which the same test compares;
 - the app's icon and `draft/mockup/icon/icon.json` of the `spec` submodule: `just ios-icon` copies the chosen pair, and `scripts/ios.test.ts` compares it;
 - what stands at an edge of the window, a pop-over's place or a field's — `src/theme/theme.css`, `src/app/view.ts`, `src/shell/keyboard.ts` —, and the pass `screens` of the workflow iOS, whose pictures a person looks at;
 - how a lesson's step is laid — `src/lesson/interactive/`, `src/paper/aside.ts`, the version of `@altnovatrail/canvas` — and `walk/sweep/known.txt`: `just sweep <a worktree of modules>`, by hand, finds nothing new, and what is gone leaves the list by its `--write-known`;

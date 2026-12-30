@@ -1,9 +1,9 @@
 # The release of app's build by .github's shared release.yml, pinned to a release
 # of .github by SHA with its version beside it; Dependabot moves both. It builds the files with
 # `just release-files <version>` in the stage toolchain-core, without the browsers, on the
-# tree of the commit alone — the archive of the build, app_<version>.tar.gz,
-# with NOTICE and LICENSE at its root, and SHA256SUMS, its sum —, signs them and checks the
-# signatures. The version is the next patch of RELEASE_LINE. infra's rollout takes the archive by
+# tree of the commit alone — the archive of the build, app_<version>.tar.gz, that of the app for
+# iOS, app-ios_<version>.tar.gz, each with NOTICE and LICENSE at its root, and SHA256SUMS, their
+# sums —, signs them and checks the signatures. The version is the next patch of RELEASE_LINE. infra's rollout takes an archive by
 # its name and its sum, once release-verify has accepted it, and its pins take the sum from
 # SHA256SUMS.
 #
@@ -51,14 +51,18 @@ jobs:
       actions: read
     uses: altnovatrail/.github/.github/workflows/release.yml@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
     with:
-      # What the archive is built from: the app's code without its tests, the page, the CSP
-      # template and spec's part the build reads, the scripts of the build and of the archive, the
+      # What the archives are built from: the app's code without its tests, the page, the CSP
+      # template and spec's part the build reads, the project of the app for iOS without its tests,
+      # the scripts of the build, of the web folder in that app and of the archives, the
       # configuration, the packages, the notices, the recipe, the toolchain and this file.
       paths: |
         src/**
         :(exclude)src/**/*.test.ts
         :(exclude)src/**/*.test.tsx
         :(exclude)src/test/**
+        ios/App/**
+        :(exclude)ios/App/AppUITests/**
+        ios/archive.sh
         index.html
         csp.json
         parts/deployment-2.tar.gz
@@ -66,7 +70,9 @@ jobs:
         scripts/canvas-dev.ts
         scripts/csp.ts
         scripts/deployment-plugin.ts
+        scripts/ios-release.ts
         scripts/release.ts
+        scripts/shell.ts
         vite.config.ts
         tsconfig.json
         tsconfig.base.json

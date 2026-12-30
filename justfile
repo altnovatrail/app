@@ -34,7 +34,8 @@ ci-lint: _install
 # typescript.yml sends to Codecov; the screens in WebKit and Firefox are ci-engines'. The build
 # comes first: typescript.yml runs no build of its own, so a build that fails fails this check.
 # Then the release's archive of that build and of a second build of the same tree, in a
-# folder of its own: the same bytes, in the layout infra's rollout reads.
+# folder of its own: the same bytes, in the layout infra's rollout reads; and the archive of the app
+# for iOS, with all its build needs.
 ci-test: build
     {{ bin }}/vitest run --coverage --project node --project '*(chromium)'
     again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; VITE_APP_VERSION= {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
@@ -80,9 +81,11 @@ build version="": _install
 
 # The files of a release, for .github's release.yml, which runs this in the stage toolchain-core,
 # without the browsers, on the tree of the commit alone — no git, no spec submodule, no token —
-# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, with NOTICE and
-# LICENSE at its root, checked before it is written, and SHA256SUMS, its sum, by which infra's pins
-# take it. The build reads spec's part from parts/, which git holds.
+# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, and that of what the
+# app for iOS is built from but the site, app-ios_<version>.tar.gz, each with NOTICE and LICENSE at
+# its root and checked before it is written, and SHA256SUMS, their sums, by which infra's pins take
+# them. The build reads spec's part from parts/, which git holds, and Capacitor's code comes with
+# the packages.
 release-files version: (_release-version version) (build version)
     rm -rf dist
     node scripts/release.ts {{ quote(version) }}

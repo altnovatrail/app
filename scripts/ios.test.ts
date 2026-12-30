@@ -140,10 +140,10 @@ describe("the project of the app for iOS", () => {
     ]);
     expect(readFileSync("NOTICE", "utf8")).toContain(`AppAuth for iOS ${version}, `);
     // The builds take the revisions of the file, never a newer answer of the address.
-    for (const script of ["ios/build.sh", "ios/test.sh"]) {
+    for (const script of ["ios/build.sh", "ios/test.sh", "ios/archive.sh"]) {
       const text = readFileSync(script, "utf8");
       expect(text.match(/-onlyUsePackageVersionsFromResolvedFile/g), script).toHaveLength(1);
-      expect(text.match(/xcodebuild [bt]/g), script).toHaveLength(1);
+      expect(text.match(/xcodebuild [abt]/g), script).toHaveLength(1);
     }
     const shipped = shippedPackages(JSON.parse(readFileSync("package-lock.json", "utf8")));
     const paths = [...project.matchAll(/relativePath = "(.+)";/g)].map((m) =>
