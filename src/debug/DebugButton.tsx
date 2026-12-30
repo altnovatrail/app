@@ -26,6 +26,8 @@ import {
 import { createPortal } from "react-dom";
 import { useApi } from "../api/ApiContext.tsx";
 import { useGrabber } from "../app/grabber.ts";
+import { saveFile } from "../shell/save.ts";
+import { inShell } from "../shell/shell.ts";
 import { RowLine } from "../solving/parts.tsx";
 import {
   actionKey,
@@ -285,30 +287,22 @@ function Call({
   );
 }
 
-/** The file saved by the browser, as a download. */
-function save(name: string, json: string): void {
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
 /**
  * The export of a Check as a case of tutor-eval: the truth, filled in from what the calls gave, for
  * the developer to correct before the file is saved.
  */
-function Export({
+export function Export({
   action,
   sent,
   begin,
   onDone,
+  shell = inShell(),
 }: {
   readonly action: DebugAction;
   readonly sent: Sent;
   readonly begin: Truth;
   readonly onDone: () => void;
+  readonly shell?: boolean;
 }) {
   const [truth, setTruth] = useState(begin);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -390,14 +384,17 @@ function Export({
         <button
           type="button"
           className="nt-debug-primary"
-          onClick={() => {
+          onClick={async () => {
             const file = exportOf(action, sent, truth);
             if ("error" in file) {
               setError(file.error);
               return;
             }
-            save(file.name, file.json);
-            onDone();
+            const json = new Blob([file.json], { type: "application/json" });
+            const handed = await saveFile(json, file.name, shell);
+            // The system's window closed with nothing chosen leaves the case as it is.
+            if (handed === "handed") onDone();
+            else setError(handed === "failed" ? "The window to save it didn't open" : undefined);
           }}
         >
           Save case

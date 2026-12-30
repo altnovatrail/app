@@ -230,6 +230,15 @@ body {
 }
 
 /*
+ * In the native shell a long press on a picture or a link brings no menu of the system: "Save to
+ * Photos" on a page photographed would put a child's work among the photos of the device. Inherited,
+ * so it holds inside the elements of the packages too.
+ */
+:root[data-shell] {
+  -webkit-touch-callout: none;
+}
+
+/*
  * The weights: 400, 500 and 600, bold being 600, as the mockup's «The style» names them; a heading
  * 700, as its template draws every heading.
  */
@@ -4347,6 +4356,12 @@ main.nt-task-screen:has(> .nt-camera) .nt-top-pill.nt-glass {
   max-inline-size: 28rem;
   margin: 0;
   text-align: center;
+}
+.nt-camera-none > p {
+  margin: 0;
+}
+.nt-camera-none > button {
+  margin-block-start: 1.25rem;
 }
 .nt-camera > p.nt-camera-names,
 .nt-camera > p.nt-camera-alert {

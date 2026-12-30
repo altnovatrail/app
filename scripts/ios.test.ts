@@ -51,6 +51,26 @@ describe("the project of the app for iOS", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("asks for the camera alone, with the reason in each of its languages", () => {
+    // The reason stands in Info.plist too: WebKit gives no camera to an app without it there. For
+    // the photos there is none: the system's own picker asks nothing, and a reason to add to them
+    // would offer to save a child's work there.
+    const asked = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((m) => m[1]);
+    expect(asked).toEqual(["NSCameraUsageDescription"]);
+    const said = held("CFBundleLocalizations").map((language) => {
+      const text = readFileSync(`ios/App/App/${language}.lproj/InfoPlist.strings`, "utf8");
+      const strings = [...text.matchAll(/^"(\w+)" = "([^"]+)";$/gm)];
+      expect(
+        strings.map((m) => m[1]),
+        language,
+      ).toEqual(asked);
+      expect(project).toContain(`path = ${language}.lproj/InfoPlist.strings;`);
+      return strings[0]?.[2];
+    });
+    expect(new Set(said).size).toBe(said.length);
+    expect(said[0]).toBe(held("NSCameraUsageDescription")[0]);
+  });
+
   it("says that it holds no encryption of its own", () => {
     expect(held("ITSAppUsesNonExemptEncryption")).toEqual(["<false/>"]);
   });

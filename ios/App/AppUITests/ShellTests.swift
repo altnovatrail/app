@@ -2,7 +2,8 @@ import XCTest
 
 // The app on a simulator, each test on a copy of it that ios/test.sh lays out: with no client of
 // Google's, with a synthetic one, with stand-ins for Google and the sign-in service, with a service
-// gone ahead of the build, without /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits
+// gone ahead of the build, without /deployment.json, with work laid in its storage, with buttons for
+// what is handed to the system, and with the page that tries the bridge. The waits
 // are in minutes: a machine of GitHub's with a simulator running may take that long for what is
 // instant elsewhere.
 final class ShellTests: XCTestCase {
@@ -114,6 +115,125 @@ final class ShellTests: XCTestCase {
         let closed = later.waitForNonExistence(timeout: patience)
         keep("old-put-off", app)
         XCTAssertTrue(closed, "the window did not close")
+    }
+
+    /// Presses a button of ios/test/hand.js until what it brings has come: a press may be lost.
+    private func press(_ name: String, _ app: XCUIApplication, until came: () -> Bool) -> Bool {
+        let button = app.webViews.buttons[name]
+        for _ in 0 ..< 3 {
+            if button.isHittable { button.tap() }
+            let until = Date().addingTimeInterval(patience / 3)
+            while Date() < until {
+                if came() { return true }
+                sleep(1)
+            }
+        }
+        return false
+    }
+
+    private func said(_ words: String, _ app: XCUIApplication) -> XCUIElement {
+        app.webViews.staticTexts["hand: \(words)"]
+    }
+
+    /// The files in the temporary folder of any app of this simulator, by their names.
+    private func temporary(_ name: String) -> [String] {
+        let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let files = FileManager.default
+        let homes = (try? files.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)) ?? []
+        return homes.flatMap { home -> [String] in
+            let left = files.enumerator(atPath: home.appendingPathComponent("tmp").path)
+            return left?.compactMap { $0 as? String }.filter { $0.contains(name) } ?? []
+        }
+    }
+
+    /// A photo comes from the library whole, and the system asks for no access to it. A long press on
+    /// it in the page brings no menu that would save it to Photos, and does where the page lets it. The
+    /// copy WebKit made of it goes by the call the page makes once it has read it.
+    func testPhoto() {
+        let app = open("photo") { $0.staticTexts["hand: ready"] }
+        let library = app.buttons["Photo Library"]
+        XCTAssertTrue(press("pick a photo", app) { library.exists }, "no choice of where the photo is from")
+        keep("photo-choice", app)
+        library.tap()
+        let first = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo, ")).firstMatch
+        let photo = said("a photo, whole", app)
+        XCTAssertTrue(first.waitForExistence(timeout: patience), "the library never came")
+        keep("photo-library", app)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "the system asked")
+        // The picker takes no tap while it still slides in.
+        for _ in 0 ..< 5 where !photo.exists {
+            if first.exists { first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            _ = photo.waitForExistence(timeout: patience / 5)
+        }
+        keep("photo-came", app)
+        XCTAssertTrue(photo.exists, "no photo came")
+        XCTAssertFalse(temporary("WKFileUploadPanel").isEmpty, "the copy of the photo is elsewhere")
+        let emptied = said("emptied", app)
+        XCTAssertTrue(press("empty the folder", app) { emptied.exists }, "the folder was not emptied")
+        XCTAssertEqual(temporary("WKFileUploadPanel"), [])
+
+        let menu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Photos")).firstMatch
+        app.webViews.images["as in app"].press(forDuration: 3)
+        let offered = menu.waitForExistence(timeout: 15)
+        keep("photo-held", app)
+        XCTAssertFalse(offered, "a photo of the page is offered to Photos")
+        app.webViews.images["with its menu"].press(forDuration: 3)
+        let shown = menu.waitForExistence(timeout: patience)
+        keep("photo-menu", app)
+        XCTAssertTrue(shown, "no menu where the page lets it: the test above sees nothing")
+    }
+
+    /// A file goes to the system's window, which can save it to Files and offers no Photos for it;
+    /// closed, the window leaves the page as it was and nothing in the temporary folder. What an app
+    /// stopped with the window open leaves there goes at the next launch.
+    func testShares() {
+        let app = open("share") { $0.staticTexts["hand: ready"] }
+        let files = app.staticTexts["Save to Files"].firstMatch
+        let came = press("share a file", app) { files.exists }
+        keep("share-window", app)
+        XCTAssertTrue(came, "the window never came with Save to Files")
+        XCTAssertFalse(app.staticTexts["Save Image"].exists, "the file is offered to Photos")
+        XCTAssertFalse(temporary("novatrail-test.zip").isEmpty, "the file for the window is elsewhere")
+        let closed = said("share ended by AbortError", app)
+        for _ in 0 ..< 3 where !closed.exists {
+            app.otherElements["PopoverDismissRegion"].firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+            _ = closed.waitForExistence(timeout: patience / 3)
+        }
+        keep("share-closed", app)
+        XCTAssertTrue(closed.exists, "the window did not close")
+        XCTAssertEqual(temporary("novatrail-test.zip"), [])
+
+        XCTAssertTrue(press("share a file", app) { files.exists }, "the window never came again")
+        app.terminate()
+        XCTAssertFalse(temporary("novatrail-test.zip").isEmpty, "nothing was left to erase")
+        app.launch()
+        XCTAssertTrue(said("ready", app).waitForExistence(timeout: patience))
+        XCTAssertEqual(temporary("novatrail-test.zip"), [])
+    }
+
+    /// The app's page of Settings and a link out open outside the app, and the page stays as it was; a
+    /// link of app's own stays inside.
+    func testLeaves() {
+        let app = open("leaves") { $0.staticTexts["hand: ready"] }
+        let safari = "com.apple.mobilesafari"
+        for (name, id) in [
+            ("open settings", "com.apple.Preferences"), ("link out", safari), ("link out in a new window", safari),
+        ] {
+            let other = XCUIApplication(bundleIdentifier: id)
+            let left = press(name, app) { other.state == .runningForeground }
+            keep("leaves-\(name.replacingOccurrences(of: " ", with: "-"))", other)
+            XCTAssertTrue(left, "\(name) opened nothing")
+            app.activate()
+            let words = name == "open settings" ? "ready" : "pressed \(name)"
+            XCTAssertTrue(said(words, app).waitForExistence(timeout: patience), "\(name) took the page away")
+            // So that the next link brings Safari anew.
+            other.terminate()
+        }
+        let inside = said("at capacitor://localhost/#/hand", app)
+        XCTAssertTrue(press("link inside", app) { inside.exists }, "app's own link led elsewhere")
+        XCTAssertEqual(app.state, .runningForeground)
+        keep("leaves-inside", app)
     }
 
     func testNotSetUp() {

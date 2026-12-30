@@ -1869,6 +1869,12 @@ export const en = {
   "export.saved": "Check your downloads",
   "export.saved-line":
     "The app can’t see whether the file got there: make sure that it is there and opens. Once this window is closed, the file is made anew.",
+  /** The same in the app for iOS, once something was chosen in the system's window. */
+  "export.saved-app": "Check that the file is saved",
+  "export.saved-app-line":
+    "The app can’t see where the file went: find it and open it. Once this window is closed, the file is made anew.",
+  /** The system's window did not come. */
+  "export.unopened": "The window to save the file didn’t open. Try again.",
   "export.done": "Done",
   "export.back": "Back to the question",
   "export.save-again": "Save again",
@@ -2269,6 +2275,8 @@ export const en = {
   "paper.camera": "Photo of a page",
   /** The device has no camera, or the browser was not let use it: the photos are the way in. */
   "paper.no-camera": "The camera isn't available here. Choose a photo of the page instead",
+  /** In the app for iOS, where the camera was refused: opens the system's own app, by its name. */
+  "paper.open-settings": "Open Settings",
   "paper.unreadable": "This picture can't be read. Take another photo, or choose one",
   /** The heading of the screen where the learner picks the tasks of the page. */
   "paper.title": "Your page",

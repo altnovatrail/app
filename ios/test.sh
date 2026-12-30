@@ -4,9 +4,10 @@
 # default, opens the app up to the sign-in, built with no client of Google's and with one no Google
 # knows, whose window is closed at the system's question; full also signs in with stand-ins for
 # Google and the sign-in service, lays work in the app's storage and erases the storage under it,
-# meets a service that this build is too old for, opens the app without its /deployment.json, and with a page that tries the bridge to the system from
-# frames. Each is made of the built app itself, signed anew, so
-# what is tested has no switch for a test in it.
+# picks a photo, opens the window "Share", the app's page of Settings and links, meets a service that
+# this build is too old for, opens the app without its /deployment.json, and with a page that tries
+# the bridge to the system from frames. Each is made of the built app itself, signed anew, so what
+# is tested has no switch for a test in it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -37,6 +38,15 @@ finish() {
 trap finish EXIT
 
 failed=0
+# The camera's reason in the app as built: without it there the system gives no camera, in one
+# language alone it asks a Russian reader in English.
+for language in en ru; do
+    if ! said="$(plutil -extract NSCameraUsageDescription raw "$app/$language.lproj/InfoPlist.strings")"; then
+        failed=1
+        said="NONE"
+    fi
+    say "the camera's reason, $language: $said"
+done
 run() { # run <test>: its log in the file of its name
     TEST_RUNNER_SHOTS="$out" xcodebuild test-without-building -onlyUsePackageVersionsFromResolvedFile -project App/App.xcodeproj -scheme App \
         -derivedDataPath DerivedData -destination "id=$udid" -destination-timeout 600 \
@@ -81,12 +91,16 @@ if [[ "$part" == full ]]; then
     }
     script work.js
     check testKeepsWork
+    script hand.js
+    check testPhoto
+    check testShares
+    check testLeaves
     script signin.js
     check testSignsIn
     script signin.js old.js
     check testOld
     cp "$kept/App.app/public/index.html" "$app/public/index.html"
-    rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/old.js" "$app/public/work.js"
+    rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/old.js" "$app/public/work.js" "$app/public/hand.js"
     sign
     check testNotSetUp
     cp test/bridge.html test/frame.html "$app/public/"

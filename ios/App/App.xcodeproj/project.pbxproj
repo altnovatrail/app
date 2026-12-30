@@ -15,6 +15,9 @@
 		A10000000000000000000006 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* GoogleSignIn.swift */; };
 		A10000000000000000000008 /* WorkFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* WorkFiles.swift */; };
 		A10000000000000000000009 /* TestFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* TestFlight.swift */; };
+		A10000000000000000000010 /* SystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* SystemSettings.swift */; };
+		A10000000000000000000012 /* TemporaryFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* TemporaryFiles.swift */; };
+		A10000000000000000000011 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000005 /* InfoPlist.strings */; };
 		A10000000000000000000007 /* AppAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000004 /* AppAuth */; };
 /* End PBXBuildFile section */
 
@@ -39,6 +42,10 @@
 		A20000000000000000000008 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		A20000000000000000000009 /* WorkFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFiles.swift; sourceTree = "<group>"; };
 		A20000000000000000000010 /* TestFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestFlight.swift; sourceTree = "<group>"; };
+		A20000000000000000000011 /* SystemSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettings.swift; sourceTree = "<group>"; };
+		A20000000000000000000014 /* TemporaryFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemporaryFiles.swift; sourceTree = "<group>"; };
+		A20000000000000000000012 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A20000000000000000000013 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,10 +75,13 @@
 			children = (
 				A20000000000000000000001 /* App.swift */,
 				A20000000000000000000008 /* GoogleSignIn.swift */,
+				A20000000000000000000011 /* SystemSettings.swift */,
+				A20000000000000000000014 /* TemporaryFiles.swift */,
 				A20000000000000000000010 /* TestFlight.swift */,
 				A20000000000000000000009 /* WorkFiles.swift */,
 				A20000000000000000000002 /* capacitor.config.json */,
 				A20000000000000000000004 /* Info.plist */,
+				A30000000000000000000005 /* InfoPlist.strings */,
 				A20000000000000000000003 /* public */,
 			);
 			path = App;
@@ -179,6 +189,7 @@
 			files = (
 				A10000000000000000000002 /* capacitor.config.json in Resources */,
 				A10000000000000000000003 /* public in Resources */,
+				A10000000000000000000011 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -191,6 +202,8 @@
 			files = (
 				A10000000000000000000001 /* App.swift in Sources */,
 				A10000000000000000000006 /* GoogleSignIn.swift in Sources */,
+				A10000000000000000000010 /* SystemSettings.swift in Sources */,
+				A10000000000000000000012 /* TemporaryFiles.swift in Sources */,
 				A10000000000000000000009 /* TestFlight.swift in Sources */,
 				A10000000000000000000008 /* WorkFiles.swift in Sources */,
 			);
@@ -213,6 +226,18 @@
 			targetProxy = A70000000000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A30000000000000000000005 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A20000000000000000000012 /* en */,
+				A20000000000000000000013 /* ru */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		A60000000000000000000001 /* Debug */ = {

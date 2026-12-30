@@ -12,6 +12,7 @@ import { AccountGate } from "./account/AccountGate.tsx";
 import { App } from "./app/App.tsx";
 import { Boot } from "./boot/Boot.tsx";
 import { install, note } from "./debug/journal.ts";
+import { inShell } from "./shell/shell.ts";
 import { browserDevice } from "./storage/browser.ts";
 
 // The app's log begins with the tab, so that an error before the debug mode is known is kept too.
@@ -22,6 +23,9 @@ note(
   `Started · ${window.innerWidth} × ${window.innerHeight} @${window.devicePixelRatio}x`,
   `user agent: ${navigator.userAgent}\norigin: ${window.location.origin}`,
 );
+
+// For the styles that hold in the native shell alone.
+if (inShell()) document.documentElement.dataset.shell = "";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no element #root");

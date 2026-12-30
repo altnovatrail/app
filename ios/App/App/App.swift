@@ -3,6 +3,11 @@ import SwiftUI
 
 @main
 struct NovaTrailApp: App {
+    /// What the last run left, before there is a page to use the folder.
+    init() {
+        TemporaryFiles.empty()
+    }
+
     var body: some Scene {
         WindowGroup {
             ShellView().ignoresSafeArea()
@@ -14,6 +19,8 @@ struct NovaTrailApp: App {
 final class ShellController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GoogleSignIn())
+        bridge?.registerPluginInstance(SystemSettings())
+        bridge?.registerPluginInstance(TemporaryFiles())
         bridge?.registerPluginInstance(TestFlight())
         bridge?.registerPluginInstance(WorkFiles())
     }

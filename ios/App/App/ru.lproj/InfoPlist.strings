@@ -1,0 +1,2 @@
+/* The system's question about the camera, asked as a page of tasks is about to be photographed. */
+"NSCameraUsageDescription" = "Чтобы снять страницу с задачами. Снимок отправляется ИИ, который находит на нём задачи.";

@@ -191,6 +191,44 @@ describe("the window of an export", () => {
     expect(on.onClose).not.toHaveBeenCalled();
   });
 
+  it("in the native shell gives the file to the system's window, and stays ready until something is chosen there", async () => {
+    let end = "AbortError";
+    const share = vi.fn((_: ShareData) =>
+      end === "" ? Promise.resolve() : Promise.reject(new DOMException("refused", end)),
+    );
+    // Firefox has none of its own to spy on.
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      const on = open(undefined, true);
+      await screen.findByRole("dialog", { name: "The file is ready" });
+      await press("Save the file");
+      await vi.waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(share.mock.calls[0]?.[0].files?.map(({ name }) => name)).toEqual([NAME]);
+      expect(screen.getByRole("dialog")).toHaveAccessibleName("The file is ready");
+      expect(status()).toMatch(/^It holds Comet’s work/);
+      end = "NotAllowedError";
+      await press("Save the file");
+      await vi.waitFor(() =>
+        expect(status()).toBe("The window to save the file didn’t open. Try again."),
+      );
+      await accessible();
+      end = "";
+      await press("Save the file");
+      await screen.findByRole("dialog", { name: "Check that the file is saved" });
+      expect(status()).toMatch(/^The app can’t see where the file went/);
+      await accessible();
+      // Another copy given up leaves the first one saved.
+      end = "AbortError";
+      await press("Save again");
+      await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(4));
+      await press("Done");
+      expect(on.onSaved).toHaveBeenCalledExactlyOnceWith(NAME);
+      expect(saved).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+    }
+  });
+
   it("closes by Cancel with no file, and what api still gives moves nothing", async () => {
     let give = () => {};
     at.work = () =>

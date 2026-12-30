@@ -45,6 +45,19 @@ it("says a picture the browser cannot read could not be read", async () => {
   expect(await failure(photoOfFile(file))).toBe("the picture could not be read");
 });
 
+it("leaves no copy of a picked file in the shell, read or not", async () => {
+  const nativePromise = vi.fn(async () => {});
+  vi.stubGlobal("Capacitor", { nativePromise });
+  try {
+    release(await photoOfFile(await picture()));
+    expect(nativePromise).toHaveBeenCalledExactlyOnceWith("TemporaryFiles", "empty", {});
+    await failure(photoOfFile(new Blob(["not a picture"], { type: "image/png" })));
+    expect(nativePromise).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("says a frame of the video with no size has none", async () => {
   expect(await failure(photoOfVideo(document.createElement("video")))).toBe(
     "the picture has no size",
