@@ -533,7 +533,26 @@ final class ShellTests: XCTestCase {
             print("not counted: \(issue.compactDescription)")
             return
         }
+        // The tree of the screen, asked for on a machine loaded many times over: `asking` asks once more.
+        if asked == .first, issue.compactDescription.contains("Timed out while evaluating UI query") {
+            asked = .late
+            print("asked once more: \(issue.compactDescription)")
+            return
+        }
         if walking { troubles.append(issue.compactDescription) } else { super.record(issue) }
+    }
+
+    /// Whether what the walk asks of the screen now may be asked once more, and whether it is to be.
+    private enum Asked { case no, first, late }
+    private var asked = Asked.no
+
+    /// What is asked of the screen, once more where the system had no time to answer.
+    private func asking<Seen>(_ ask: () -> Seen) -> Seen {
+        asked = .first
+        let seen = ask()
+        let late = asked == .late
+        asked = .no
+        return late ? ask() : seen
     }
 
     /// The hand of the walk: ios/walk/machine.ts says what to press, and holds what comes of it. The
@@ -656,7 +675,7 @@ final class ShellTests: XCTestCase {
             try? app.debugDescription.write(to: file.appendingPathExtension("txt"), atomically: true, encoding: .utf8)
         }
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        guard question.exists else { return [:] }
+        guard asking({ question.exists }) else { return [:] }
         let words = question.label
         question.buttons.element(boundBy: question.buttons.count - 1).tap()
         return ["asked": words]
@@ -670,34 +689,34 @@ final class ShellTests: XCTestCase {
     /// either language.
     private func choosePhoto(_ app: XCUIApplication) {
         let library = named(["Photo Library", "Медиатека", "Фототека"], in: app.buttons)
-        XCTAssertTrue(library.waitForExistence(timeout: patience), "no choice of where the photo is from")
+        XCTAssertTrue(asking { library.waitForExistence(timeout: patience) }, "no choice of where the photo is from")
         library.tap()
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: patience), "the library never came")
+        XCTAssertTrue(asking { photo.waitForExistence(timeout: patience) }, "the library never came")
         let tick = named(["Done", "Готово"], in: app.buttons)
         // As in testPhoto: a photo tapped comes at once, or a window over the library waits for its tick.
-        for _ in 0 ..< 5 where photo.exists || tick.exists {
-            if !tick.exists {
+        for _ in 0 ..< 5 where asking({ photo.exists || tick.exists }) {
+            if !asking({ tick.exists }) {
                 photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                _ = waitUntil(20) { !photo.exists || tick.exists }
+                _ = waitUntil(20) { asking { !photo.exists || tick.exists } }
             }
-            if tick.exists {
+            if asking({ tick.exists }) {
                 tick.tap()
-                _ = tick.waitForNonExistence(timeout: 30)
+                _ = asking { tick.waitForNonExistence(timeout: 30) }
             }
         }
-        XCTAssertFalse(photo.exists || tick.exists, "the library did not close")
+        XCTAssertFalse(asking { photo.exists || tick.exists }, "the library did not close")
     }
 
     /// The window "Share" has come; it is pictured and closed, and nothing is sent.
     private func closeShare(_ app: XCUIApplication) {
         let window = app.otherElements["ActivityListView"].firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: patience), "the window Share never came")
-        for _ in 0 ..< 3 where window.exists {
+        XCTAssertTrue(asking { window.waitForExistence(timeout: patience) }, "the window Share never came")
+        for _ in 0 ..< 3 where asking({ window.exists }) {
             app.otherElements["PopoverDismissRegion"].firstMatch
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            _ = window.waitForNonExistence(timeout: 30)
+            _ = asking { window.waitForNonExistence(timeout: 30) }
         }
-        XCTAssertFalse(window.exists, "the window Share did not close")
+        XCTAssertFalse(asking { window.exists }, "the window Share did not close")
     }
 }

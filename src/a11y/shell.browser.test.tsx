@@ -189,6 +189,7 @@ describe("the size of a task's paper as a phone is turned and turned back", () =
     const on = await surface();
     await vi.waitFor(() => expect(wide()).toBeGreaterThan(200));
     await atRest();
+    await frames(8);
     const [tracing, zoom, lay] = [sheet().tracing, sheet().zoom, paper()];
     line(on, 640);
     expect(sheet().history).toHaveLength(1);
@@ -358,7 +359,10 @@ describe("the size of a task's paper as a phone is turned and turned back", () =
   });
 });
 
-describe("the paper of a phone that turns in steps", () => {
+// Several windows and strokes in one test, each waited for: long on a loaded machine.
+const MANY = { timeout: 60_000 };
+
+describe("the paper of a phone that turns in steps", MANY, () => {
   const [UP, SIDE] = [WINDOWS["an iPhone"], WINDOWS["an iPhone on its side"]];
   const sizes = ["innerWidth", "innerHeight"] as const;
   /** The window tells of `size`, whatever the page is laid out in; what it gives back ends that. */
@@ -481,7 +485,7 @@ describe("the paper of a phone that turns in steps", () => {
   });
 });
 
-describe("the work beside a task's card, over the tutor's field in use", () => {
+describe("the work beside a task's card, over the tutor's field in use", MANY, () => {
   const UP = [820, 1180, { top: 32, right: 0, foot: 20, left: 0 }] as const;
   const SIDE = [1180, 820, { top: 32, right: 0, foot: 20, left: 0 }] as const;
   const card = () => cardOf(sheet());
@@ -596,6 +600,150 @@ describe("the work beside a task's card, over the tutor's field in use", () => {
     await windowBy(UP, 0);
     expect(view()).toEqual(before);
     expect(JSON.stringify(await sheet().exportWork())).toBe(JSON.stringify(work));
+  });
+});
+
+describe("the sheet as the learner has left it", MANY, () => {
+  const UP = [820, 1180, { top: 32, right: 0, foot: 20, left: 0 }] as const;
+  const SIDE = [1180, 820, { top: 32, right: 0, foot: 20, left: 0 }] as const;
+  const port = () => sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+  const settled = async () => {
+    await frames(8);
+    await atRest();
+    await frames(8);
+  };
+  const turn = async (to: Shape) => {
+    await windowOf(...to);
+    await settled();
+  };
+  const scrollTo = async (top: number) => {
+    port().dispatchEvent(new WheelEvent("wheel", { bubbles: true, composed: true }));
+    port().scrollTo({ top, behavior: "instant" });
+    await settled();
+  };
+  const underCard = async () => {
+    const on = await surface();
+    await vi.waitFor(() => expect(cardOf(sheet())).toBeDefined());
+    await settled();
+    const { bottom = 0, left = 0 } = cardOf(sheet()) ?? {};
+    pen(on, "pointerdown", left + 40, bottom + 24);
+    for (let i = 1; i <= 6; i++) pen(on, "pointermove", left + 40 + i * 10, bottom + 24);
+    pen(on, "pointerup", left + 100, bottom + 24);
+    expect(sheet().history).toHaveLength(1);
+    await settled();
+  };
+  const close = async () => {
+    const panel = document.querySelector(".nt-tutor-panel") as HTMLElement;
+    await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
+    await settled();
+  };
+
+  it.each(["zoomed", "scrolled"])(
+    "is as %s under the tutor's window once turned there and back",
+    async (how) => {
+      await turn(UP);
+      show(taskSheet(await statementPicture(420)));
+      await underCard();
+      const act = async () => {
+        if (how === "scrolled") return scrollTo(port().scrollTop + 90);
+        const now = sheet() as CanvasElement & { zoom: number };
+        now.zoom *= 1.3;
+        await scrollTo(port().scrollTop + 1);
+      };
+      const now = () => [
+        (sheet() as CanvasElement & { zoom: number }).zoom,
+        Math.round(port().scrollTop),
+      ];
+      await userEvent.click(await screen.findByRole("button", { name: "Ask" }));
+      await settled();
+      await act();
+      const left = now();
+      await turn(SIDE);
+      await turn(UP);
+      const back = now();
+      await close();
+      expect([back, now()]).toEqual([left, left]);
+    },
+  );
+
+  it("stays in a window a little narrower, its card partly scrolled away: a task", async () => {
+    await page.viewport(1200, 820);
+    show(taskSheet(await statementPicture(420)));
+    await underCard();
+    await scrollTo(150);
+    const top = port().scrollTop;
+    expect(top).toBeGreaterThan(100);
+    await page.viewport(1190, 820);
+    await settled();
+    expect(Math.abs(port().scrollTop - top)).toBeLessThanOrEqual(3);
+  });
+
+  it("stays in a window a little narrower, its card partly scrolled away: a lesson", async () => {
+    await page.viewport(1200, 820);
+    show(walkFixture().element);
+    await underCard();
+    await scrollTo(150);
+    const top = port().scrollTop;
+    expect(top).toBeGreaterThan(50);
+    await page.viewport(1190, 820);
+    await settled();
+    await settled();
+    expect(Math.abs(port().scrollTop - top)).toBeLessThanOrEqual(3);
+  });
+
+  it("sends what was written under the card, over which its options have opened since", async () => {
+    await turn(UP);
+    // With nothing dark but the stroke.
+    const blank = document.createElement("canvas");
+    Object.assign(blank, { width: 960, height: 420 });
+    const drawing = blank.getContext("2d") as CanvasRenderingContext2D;
+    drawing.fillStyle = "white";
+    drawing.fillRect(0, 0, 960, 420);
+    show(taskSheet(await new Promise<Blob>((done) => blank.toBlob((to) => done(to as Blob)))));
+    await vi.waitFor(() => expect(cardOf(sheet())).toBeDefined());
+    const paper = sheet().paper as NonNullable<CanvasElement["paper"]>;
+    sheet().paper = { ...paper, source: "module", options: ["7", "8", "9"] };
+    await underCard();
+    const wrote = (cardOf(sheet())?.bottom ?? 0) + 24;
+    /** The darkest columns of the picture sent: how wide the stroke is there. */
+    const inked = async () => {
+      const work = await sheet().exportWork();
+      if (work === null || work.statement === undefined) throw new Error("no work of a paper");
+      return Promise.all(
+        [work.strokes, work.png].map(async (picture) => {
+          const image = await createImageBitmap(picture as Blob);
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D;
+          context.drawImage(image, 0, 0);
+          const { data } = context.getImageData(0, 0, image.width, image.height);
+          const columns = new Set<number>();
+          for (let i = 0; i < data.length; i += 4) {
+            const [red = 255, green = 255, blue = 255, alpha = 0] = data.subarray(i, i + 4);
+            if (alpha > 200 && red + green + blue < 150) columns.add((i / 4) % image.width);
+          }
+          return columns.size;
+        }),
+      );
+    };
+    const before = await inked();
+    expect(Math.min(...before)).toBeGreaterThan(30);
+    await userEvent.click(sheet().shadowRoot?.querySelector("button.reveal") as Element);
+    await settled();
+    expect(cardOf(sheet())?.bottom).toBeGreaterThan(wrote);
+    const after = await inked();
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBeGreaterThanOrEqual((before[1] ?? 0) * 0.9);
+  });
+
+  it("has its card laid by a new window once what was written is taken off", async () => {
+    const [up, side] = [WINDOWS["an iPhone"], WINDOWS["an iPhone on its side"]];
+    await turn(up);
+    show(taskSheet(await statementPicture(700)));
+    await underCard();
+    const scale = sheet().tracing?.scale ?? 1;
+    expect((sheet() as CanvasElement & { undo(): boolean }).undo()).toBe(true);
+    await turn(side);
+    expect(sheet().tracing?.scale).toBeLessThan(scale * 0.7);
   });
 });
 

@@ -243,7 +243,7 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText("Step 4 of 4")).toBeVisible();
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
     expect((canvas() as CanvasElement).tapOn).toHaveLength(10);
-  });
+  }, 30_000);
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
     // A stage after the one reached is shut: the walk opens at the first task of practice.
@@ -2660,7 +2660,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     ).toBeVisible();
   });
 
-  it("loads a silent widget once more by itself, and then as the learner asks", async () => {
+  it("loads a silent widget anew by itself while its page may be on its way, and then as the learner asks", async () => {
     await renderWalk({ files: CARDS });
     await waitFor(() => expect(canvas()?.widget).toBeDefined());
     const given: boolean[] = [];
@@ -2677,12 +2677,52 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     await waitFor(() => expect(given).toEqual([false, true]));
     expect(element.widgetView?.step).toBeDefined();
     expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    // Its page is opened out of sight, to stay while the element takes its own frame out.
+    const page = () => document.querySelector<HTMLIFrameElement>("body > iframe[hidden]");
+    expect(page()?.src).toBe(element.widget?.src);
+    silent();
+    await waitFor(() => expect(given).toEqual([false, true, false, true]));
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(Date.now() + 61_000);
     silent();
     expect(await panel().findByText(/^The cards didn’t load/)).toBeVisible();
     expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");
     await userEvent.click(panel().getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(element.widget).toBeDefined());
     expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    expect(panel().queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offers a widget that failed again on a step that goes on without it, the row whole on a phone", async () => {
+    await page.viewport(320, 720);
+    onTestFinished(() => page.viewport(1194, 834));
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    const fails = () => {
+      canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "refused" } }));
+    };
+    fails();
+    await userEvent.click(await primary("Next"));
+    // Key's first step is marked on the statement's words.
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    fails();
+    const again = await panel().findByRole("button", { name: "Try again" });
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    const row = again.parentElement as HTMLElement;
+    const { left, right } = row.getBoundingClientRect();
+    for (const name of ["Hint", "Try again", "Check"]) {
+      const box = panel().getByRole("button", { name }).getBoundingClientRect();
+      expect(box.left, name).toBeGreaterThanOrEqual(left - 1);
+      expect(box.right, name).toBeLessThanOrEqual(right + 1);
+    }
+    const given = vi.spyOn(canvas() as CanvasElement, "widget", "set");
+    await userEvent.click(again);
+    await waitFor(() =>
+      expect(given.mock.calls.map(([widget]) => widget !== undefined)).toEqual([false, true]),
+    );
     expect(panel().queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

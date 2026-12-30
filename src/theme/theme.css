@@ -14941,6 +14941,10 @@ button.nt-walk-choice[aria-pressed="true"] {
   flex-wrap: nowrap;
   gap: 0.625rem;
 }
+/* Three buttons are wider than a phone. */
+.nt-tutor-panel .nt-tutor-acts:has(.nt-walk-hint):has(.nt-walk-again) {
+  flex-wrap: wrap;
+}
 button.nt-walk-hint,
 button.nt-walk-again {
   flex: none;

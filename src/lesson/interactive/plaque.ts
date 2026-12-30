@@ -11,8 +11,10 @@ import {
   type Aside,
   barOf,
   type Drawing,
+  hasWork,
   leastHeight,
   type Sheet,
+  shareOf,
   shrinkPaper,
   standWhole,
   standWidget,
@@ -313,6 +315,15 @@ export function showStatement(plaque: HTMLElement, sheet: Element | null): boole
   return scrollBy(sight.viewport, by);
 }
 
+/** How much of the step's card is in sight between the rail's top and the plaque or the foot, of the whole. */
+export function cardSeen(plaque: HTMLElement, sheet: Element | null): number {
+  const sight = sightOf(plaque, sheet);
+  const card = columnOf(sheet);
+  if (sight === undefined || card === undefined) return 0;
+  const { left, right } = sight.viewport.getBoundingClientRect();
+  return shareOf(card, { left, top: sight.top, right, bottom: sight.foot });
+}
+
 /**
  * Whether the step's card, its paper and the widget's panel, fits whole between the top of the rail of
  * tools and the plaque in the middle or the viewport's foot, wherever the sheet is scrolled.
@@ -424,7 +435,7 @@ export function clearCard(
   const far = { ...step, far: true };
   // Beside the plaque a paper left large by the step before is made smaller where it lies, but with
   // work beside it, which would not go with it.
-  const alone = ((sheet as Partial<Sheet>).history?.length ?? 0) === 0;
+  const alone = !hasWork(sheet);
   const card =
     whole(step) ??
     whole(far) ??

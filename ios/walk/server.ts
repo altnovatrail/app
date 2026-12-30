@@ -234,12 +234,13 @@ export async function serve(options: {
   let replay = new Replay([]);
   const served = { cut: false };
   let asked: string[] = [];
+  const clock = () => new Date().toISOString().slice(14, 23);
   /** Notes a request as it comes, and again as it is over: one that hangs is seen by the first alone. */
   const noted = (request: IncomingMessage, response: ServerResponse, of = "") => {
     const { pathname } = new URL(request.url ?? "/", `https://localhost:${API_PORT}`);
     if (pathname.startsWith("/walk/")) return;
     const began = Date.now();
-    const what = `${new Date(began).toISOString().slice(14, 23)} ${of}${request.method} ${pathname.split("/").slice(-2).join("/")}`;
+    const what = `${clock()} ${of}${request.method} ${pathname.split("/").slice(-2).join("/")}`;
     const mine = asked;
     const at = mine.push(`${what}: not answered`) - 1;
     response.once("close", () => {
@@ -372,6 +373,13 @@ export async function serve(options: {
       return bundles(request, response);
     }),
   ];
+  // A widget that never comes: whether the system came for it at all, and whether it took the certificate.
+  const widgets = servers[1] as Server;
+  widgets.on("connection", () => asked.push(`${clock()} a widget, a connection`));
+  widgets.on("secureConnection", () => asked.push(`${clock()} a widget, the certificate taken`));
+  widgets.on("tlsClientError", (reason: Error) => {
+    asked.push(`${clock()} a widget, no secure connection: ${reason.message}`);
+  });
   return {
     begin(name) {
       leg = name;

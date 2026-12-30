@@ -20,10 +20,10 @@ const SIZE = 44;
 const LINE = 55;
 /**
  * How far under the middle of its line the box of a word has its own. Canvas gives a stroke to the word
- * whose middle is nearest: with the letters in the middle of lines that touch, a line drawn just under a
- * word would be as near the word beneath it.
+ * whose middle is nearest: so the gap between two lines, down to the capitals of the lower, is the word's
+ * above it, as a word is far more often underlined than overlined, and a stroke on the letters is theirs.
  */
-const UNDER = 8;
+const UNDER = 5;
 const INSTRUCTION = 30;
 const INSTRUCTION_LINE = 41;
 const PEN = 32;

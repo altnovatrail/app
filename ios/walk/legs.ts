@@ -367,6 +367,27 @@ const STEPS: readonly Act[] = [
   { name: "box-why", options: [1] },
 ];
 
+/**
+ * Waits for the widget of a step. One that did not load is pictured and asked for again by the button, as a
+ * learner would: that it came then stays a doubt, and only one that did not come fails the leg.
+ */
+async function widget(w: Walker): Promise<void> {
+  const there = async () => (await w.parts()).parts.length > 0;
+  const failed = () => w.reads(w.text("walk.failed"));
+  // The app goes on trying for over a minute.
+  await w.until(async () => (await there()) || (await failed()), 90);
+  if (await there()) return;
+  await w.look("no-widget");
+  await w.sayFrames();
+  w.doubt("the widget did not load");
+  await w.press(w.named("boot.retry", { css: ".nt-walk-again" }));
+  const came = await w.until(there, 90);
+  await w.sayFrames();
+  if (!came) throw new Error("the widget did not load, nor when asked for again");
+  w.doubt("the widget came when asked for again");
+  await w.calm();
+}
+
 async function tapPart(w: Walker, id: string): Promise<void> {
   let last = "it is not there";
   const came = await w.until(async () => {
@@ -413,6 +434,7 @@ async function lesson(w: Walker): Promise<void> {
       await w.calm();
       continue;
     }
+    if (tap.length > 0) await widget(w);
     await w.step(name, async () => {
       for (const id of tap) await tapPart(w, id);
       for (const id of words) {
@@ -435,6 +457,7 @@ async function lesson(w: Walker): Promise<void> {
     await w.press(PRIMARY, async () => (await where()) !== before);
     await w.calm();
   }
+  await w.sayFrames();
   await w.step("end", async () => {});
 }
 

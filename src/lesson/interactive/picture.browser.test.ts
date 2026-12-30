@@ -101,7 +101,7 @@ describe("a step's picture", () => {
     const laid = lay(notice, key, "Key", measure, 1200);
     expect(laid.words.map((word) => word.id)).toEqual(["horns", "no-hat"]);
     const [horns] = laid.words;
-    expect(horns?.box).toEqual({ x: 40 + 190, y: laid.statementTop + 13.5, width: 50, height: 44 });
+    expect(horns?.box).toEqual({ x: 40 + 190, y: laid.statementTop + 10.5, width: 50, height: 44 });
     expect(laid.chip).toEqual({ text: "Key", width: 70 });
     expect(lay(record, key, "Key", measure, 1200).height).toBe(laid.height);
     // On a narrow picture the statement takes more lines, and the stage is taller.
@@ -135,12 +135,15 @@ describe("a step's picture", () => {
     const [above, under] = words;
     expect((under?.box.y ?? 0) - (above?.box.y ?? 0)).toBe(55);
     const line = (y: number) => [0, 20, 40].map((x) => [44 + x, y] as const);
-    // From the foot of its letters to the top of the letters of the next line.
-    for (const y of [44, 50, 55, 60]) {
+    // From the foot of its letters to the capitals of the next line, which begin 5 px down it.
+    for (const y of [44, 50, 55, 59]) {
       expect(readMarks(words, [line(statementTop + y)]), `${y} px`).toEqual(["above"]);
     }
     expect(readMarks(words, [line(statementTop + 27)])).toEqual(["above"]);
-    expect(readMarks(words, [line(statementTop + 55 + 27)])).toEqual(["under"]);
+    // A line on the tops of the letters is theirs.
+    for (const y of [6, 8, 27]) {
+      expect(readMarks(words, [line(statementTop + 55 + y)]), `${y} px`).toEqual(["under"]);
+    }
     expect(readMarks(words, [line(statementTop + 55 + 50)])).toEqual(["under"]);
   });
 

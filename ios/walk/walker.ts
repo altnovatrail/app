@@ -245,6 +245,10 @@ export class Walker {
   has = async (thing: Thing) => (await this.find(thing, false)).count > 0;
   /** What the page's own language calls a country: the device's words, not this machine's. */
   region = (code: string) => this.ask<string>("region", { code });
+  /** What came of each frame of the page, a widget's among them, in the log. */
+  async sayFrames(): Promise<void> {
+    for (const line of await this.ask<string[]>("frames")) this.say(`  frame: ${line}`);
+  }
   reads = async (text: string) =>
     (await this.state()).text.replace(/\s+/g, " ").includes(text.replace(/\s+/g, " "));
 

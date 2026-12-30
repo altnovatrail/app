@@ -74,7 +74,7 @@ describe("the recorded answers", () => {
     // The operator's own, which the texts in force give everyone.
     const texts = all.filter(([, { method }]) => method.endsWith("/GetLegalTexts"));
     const found = (from: unknown) =>
-      new Set(JSON.stringify(from).match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi));
+      new Set(JSON.stringify(from).match(/(?<![\w.+-])[\w.+-]+@[\w-]+\.[a-z]{2,}/gi));
     expect(found(all)).toEqual(found(texts));
     expect(found(texts).size).toBeLessThanOrEqual(1);
   });

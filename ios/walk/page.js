@@ -52,10 +52,38 @@
       moving = told.moving === true;
     }
   };
+  // Each frame of the page: when it was placed, when its document came, when a widget in it first spoke.
+  const frames = [];
+  let loaded;
+  const make = Document.prototype.createElement;
+  Document.prototype.createElement = function (...named) {
+    const element = make.apply(this, named);
+    if (element.localName !== "iframe") return element;
+    const frame = { element, placed: Date.now() };
+    frames.push(frame);
+    element.addEventListener("load", () => {
+      frame.load ??= Date.now();
+      loaded = frame;
+    });
+    return element;
+  };
+  const framed = ({ element, placed, load, spoke }) => {
+    const after = (what, at) =>
+      at === undefined ? `no ${what}` : `${what} after ${at - placed} ms`;
+    const name = element.src.split("/").at(-1).split("?")[0];
+    const now = element.isConnected ? "there" : "gone";
+    return `${new Date(placed).toISOString().slice(14, 23)} ${name}: ${after("load", load)}, ${after("word", spoke)}, ${now}`;
+  };
   const Channel = window.MessageChannel;
   window.MessageChannel = class extends Channel {
     constructor() {
       super();
+      // The page makes one as a widget's frame loads.
+      const frame = loaded;
+      loaded = undefined;
+      this.port1.addEventListener("message", () => {
+        if (frame !== undefined) frame.spoke ??= Date.now();
+      });
       this.port1.addEventListener("message", heard);
       this.port2.addEventListener("message", heard);
     }
@@ -346,6 +374,7 @@
         lost: take ? [...lost.splice(0), ...waiting()] : [],
       };
     },
+    frames: async () => frames.map(framed),
     region: async ({ code }) =>
       new Intl.DisplayNames([document.documentElement.lang], { type: "region" }).of(code),
     calm: async () => ({ page, calm: calm(), hash: location.hash }),

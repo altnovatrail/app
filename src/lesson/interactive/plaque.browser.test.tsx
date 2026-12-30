@@ -629,11 +629,30 @@ describe("the step's whole card over a plaque in the middle, on a phone", () => 
     panel.style.height = `${panel.offsetHeight + 60}px`;
     clearCard(plaque, host, { ...opening, was });
     expect(host.tracing).toEqual(tracing);
-    // Given back, as before a window of another width, it lies as it did.
     if (was === undefined) throw new Error("no room made");
+    // With a stroke beside it now, it stays where it is by it, and the stroke gone, goes back.
+    const stroke = { id: 1, pointer: "pen", points: [] };
+    const written = { kind: "write", t: 1, stroke };
+    Object.assign(host, { history: [written] });
+    giveBack(host, was, true);
+    expect(host.tracing).toEqual(tracing);
+    Object.assign(host, { history: [written, { kind: "keep", t: 2, ids: [1], words: ["a"] }] });
+    // Given back, as before a window of another width, it lies as it did.
     giveBack(host, was, true);
     expect(host.tracing).toMatchObject({ at: [364, 102], scale: 1 });
     host.closest("main")?.remove();
+    // It is made smaller beside strokes that are gone, and not beside one that is there.
+    for (const [ids, smaller] of [
+      [[1], true],
+      [[], false],
+    ] as const) {
+      const other = laid(760).host;
+      Object.assign(other, { history: [written, { kind: "keep", t: 2, ids, words: ["a"] }] });
+      placePlaque(plaque, other);
+      clearCard(plaque, other, opening);
+      expect(other.tracing.scale < 1).toBe(smaller);
+      other.closest("main")?.remove();
+    }
     // One whose letters would be too small so stays as it was laid.
     const tall = laid(1600).host;
     placePlaque(plaque, tall);
