@@ -56,9 +56,36 @@
     // Last: the app of this opening, still starting, opens no database the registry does not name.
     await register(false);
   };
+  const until = async (test) => {
+    while (!(await test())) await new Promise((resolve) => setTimeout(resolve, 500));
+  };
   const there = async () => (await indexedDB.databases()).some(({ name }) => name === PROFILE);
+  /**
+   * The database once the app has made it. An opening of our own never makes it: that one would have
+   * no stores, and the app would take it for its own and bring nothing back.
+   */
+  const made = async () => {
+    for (;;) {
+      await until(there);
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open(PROFILE);
+        let absent = false;
+        request.onupgradeneeded = () => {
+          absent = true;
+          request.transaction.abort();
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => (absent ? resolve(undefined) : reject(request.error));
+      });
+      if (db !== undefined) return db;
+    }
+  };
   const read = async () => {
-    const db = await open(PROFILE, []);
+    const db = await made();
+    const stores = [...db.objectStoreNames];
+    if (!STORES.every((store) => stores.includes(store))) {
+      throw new Error(`version ${db.version} has only the stores [${stores}]`);
+    }
     const tx = db.transaction(STORES);
     const [events, photo, tasks] = await Promise.all([
       got(tx.objectStore("history").count()),
@@ -67,9 +94,6 @@
     ]);
     db.close();
     return `${events} events, a photo of ${photo?.bytes.byteLength} bytes, ${tasks} task`;
-  };
-  const until = async (test) => {
-    while (!(await test())) await new Promise((resolve) => setTimeout(resolve, 500));
   };
   const step = async () => {
     const laid = localStorage.getItem("work");
@@ -87,7 +111,6 @@
       location.reload();
       return "laid";
     }
-    await until(there);
     return `back, ${await read()}`;
   };
   addEventListener("DOMContentLoaded", () => {
