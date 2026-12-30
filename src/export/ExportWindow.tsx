@@ -21,10 +21,12 @@ import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useStorage } from "../boot/Boot.tsx";
+import { useTestFlight } from "../boot/UpdateApp.tsx";
 import { note } from "../debug/journal.ts";
 import { sizeText } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
+import { inShell } from "../shell/shell.ts";
 import type { Copied, Ordered, Outcome } from "./build.ts";
 import { exportName } from "./name.ts";
 
@@ -85,6 +87,7 @@ export function ExportWindow({
   onFailed,
   onClose,
   onReload = () => window.location.reload(),
+  shell = inShell(),
 }: {
   readonly of: Exported;
   /** Opened from a question, which it goes back to. */
@@ -96,10 +99,13 @@ export function ExportWindow({
   /** The window closed with no file handed over. */
   readonly onClose: () => void;
   readonly onReload?: () => void;
+  /** In the native shell, where a reload opens the same build. */
+  readonly shell?: boolean;
 }) {
   const api = useApi();
   const { device } = useStorage();
   const { language, words } = useLanguage();
+  const testFlight = useTestFlight();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const copied = useRef<Copied>(new Map());
@@ -125,8 +131,11 @@ export function ExportWindow({
       if (signal.aborted) return;
       outcome =
         buildExport === undefined
-          ? // The chunk did not come: no network, or a deployment that no longer has it.
-            { kind: navigator.onLine ? "old" : "stopped" }
+          ? // The chunk did not come: no network, or a deployment that no longer has it; the shell
+            // carries it.
+            shell
+            ? { kind: "failed", why: "the chunk of the export did not load" }
+            : { kind: navigator.onLine ? "old" : "stopped" }
           : await buildExport({
               api,
               device,
@@ -156,7 +165,7 @@ export function ExportWindow({
         ? { step: "refused", failure: outcome.failure }
         : { step: outcome.kind },
     );
-  }, [api, device, ordered, pseudonym]);
+  }, [api, device, ordered, pseudonym, shell]);
 
   useEffect(() => {
     void start();
@@ -230,6 +239,12 @@ export function ExportWindow({
       main = again;
       break;
     case "old":
+      if (shell) {
+        title = words.text("boot.update");
+        line = words.text(testFlight.unopened ? "boot.update-unopened" : "export.old-app-line");
+        main = { label: words.text("boot.update-open"), onPress: testFlight.open };
+        break;
+      }
       title = words.text("export.old");
       line = words.text("export.old-line");
       main = { label: words.text("export.reload"), onPress: onReload };

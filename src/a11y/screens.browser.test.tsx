@@ -72,10 +72,12 @@ import {
   Held,
   Offline,
   OtherTab,
+  ReadFailed,
   ReloadOffer,
   StorageGone,
   Unconfigured,
 } from "../boot/Screens.tsx";
+import { UpdateApp } from "../boot/UpdateApp.tsx";
 import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
 import { areaItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
@@ -1120,6 +1122,28 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         <App />
       </>
     ),
+  ],
+  [
+    "home under the app's update",
+    () => (
+      <>
+        <UpdateApp onLater={() => {}} />
+        <App />
+      </>
+    ),
+  ],
+  [
+    "home under the app's update where the storage is a newer build's",
+    () => (
+      <>
+        <UpdateApp why="storage" onLater={() => {}} />
+        <App />
+      </>
+    ),
+  ],
+  [
+    "the app's update on a screen whose read failed",
+    () => <ReadFailed failure={{ kind: "stale" }} onRetry={() => {}} home shell />,
   ],
   ["another tab", () => <OtherTab />],
   [

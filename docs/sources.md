@@ -165,6 +165,13 @@ Read 2026-12-29:
 - [OAuth 2.0 Policies](https://developers.google.com/identity/protocols/oauth2/policies): "A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control";
 - [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), the parameters of the request: `select_account` — "The authorization server prompts the user to select a user account"; `hl` — "A BCP 47 language tag used to specify the display language for the sign-in, account chooser, and consent screens".
 
+### 7.10. TestFlight: a newer build, its term and its address
+
+Read 2026-12-29:
+- [testflight.apple.com](https://testflight.apple.com/): "Each build is available to test for up to 90 days, starting from the day the developer uploads their build."; "When the testing period is over, you'll no longer be able to open the beta build."; "TestFlight will notify you each time a new build is available"; "you can turn on automatic updates to have the latest beta builds install automatically". What the device shows when such a build is opened, no page read says;
+- the page of an invitation, [testflight.apple.com/v1/app/899247664](https://testflight.apple.com/v1/app/899247664), opens TestFlight by a link of the scheme `itms-beta://`. No page of Apple's that was read describes the scheme, or an address by which an app opens TestFlight;
+- [TestFlight in the App Store](https://apps.apple.com/app/testflight/id899247664): "Requires iPadOS 16.0 or later.".
+
 ## 8. Interface languages and accessibility
 
 Standards, laws and pages with no version for the interface languages and accessibility. A library's documentation and code, a package's versions and dependencies, a browser's code and CLDR's data at a version, and the files of the other NovaTrail repositories and of MathTrail at a commit are a link beside the claim; what `Intl` gives in Node, the tests of `src/i18n/`.

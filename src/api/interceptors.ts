@@ -23,8 +23,11 @@ import type { Tokens } from "./tokens.ts";
 
 /** What the device does on the refusals that touch it. */
 export interface ApiEvents {
-  /** api no longer has a method: the build is older, and a reload is offered. */
-  readonly stale: () => void;
+  /**
+   * api no longer has a method: the build is older, and a newer one is offered; `said`, when the
+   * window that called says so by itself.
+   */
+  readonly stale: (said: boolean) => void;
   /** The account is no more: everything of it is erased, and the device signs out. */
   readonly accountGone: () => Promise<void>;
   /** The user has no account: what is left of the one the registry names is erased. */
@@ -70,6 +73,14 @@ const MAY_BE_ABSENT = new Set([
   "novatrail.api.v1.PackageService/GetExamples",
   "novatrail.api.v1.PackageService/GetSkillExamples",
 ]);
+
+/** Whether the window that calls says by itself that the build is too old: not by default. */
+const SAYS_STALE = createContextKey(false, { description: "the window says the build is old" });
+
+/** The options of a call whose window says by itself that api no longer has the method. */
+export function sayingStale(): { readonly contextValues: ContextValues } {
+  return { contextValues: createContextValues().set(SAYS_STALE, true) };
+}
 
 /** The pauses before each repeat, ms: 7.5 s in all, "for a short while". */
 export const PAUSES = [500, 1000, 2000, 4000] as const;
@@ -131,7 +142,7 @@ export function effects(on: ApiEvents): Interceptor {
       // What the device does cannot take the refusal's place: the screen still learns of it.
       const method = `${request.service.typeName}/${request.method.name}`;
       if (error.code === Code.Unimplemented) {
-        if (!MAY_BE_ABSENT.has(method)) on.stale();
+        if (!MAY_BE_ABSENT.has(method)) on.stale(request.contextValues.get(SAYS_STALE));
       } else if (cause === Cause.ACCOUNT_GONE) await on.accountGone().catch(() => {});
       else if (cause === Cause.NO_ACCESS) await on.noAccess().catch(() => {});
       else if (cause === Cause.VERSION_NOT_GIVEN && !NOT_WITHDRAWN.has(method)) on.withdrawn?.();

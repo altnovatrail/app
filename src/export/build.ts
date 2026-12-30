@@ -16,6 +16,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
 import type { Api } from "../api/client.ts";
 import { ApiError, type Failure, parseFailure, refusedWith } from "../api/failure.ts";
+import { sayingStale } from "../api/interceptors.ts";
 import { base64, PAPER_FORMAT, paperFile } from "../paper/export.ts";
 import type { Device } from "../storage/device.ts";
 import { openProfile } from "../storage/profile.ts";
@@ -225,10 +226,10 @@ async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "
     kept.set(profileId, await deviceParts(device, profileId));
   }
   const { part, exportFormatVersion } = account
-    ? await api.account.exportAccount({}, { signal })
+    ? await api.account.exportAccount({}, { ...sayingStale(), signal })
     : await api.account.exportProfile(
         { profileId: ordered.profileId, action: Action.ADULT },
-        { signal },
+        { ...sayingStale(), signal },
       );
   if (exportFormatVersion !== String(FORMAT)) return { kind: "old" };
   const bytes = new Uint8Array(part);
@@ -258,7 +259,7 @@ async function begin(options: BuildOptions, again: boolean): Promise<Outcome | "
     try {
       ({ work } = await api.work.getWork(
         { profileId, attemptId, action: Action.ADULT },
-        { signal },
+        { ...sayingStale(), signal },
       ));
     } catch (reason) {
       if (refusedWith(parseFailure(reason), Cause.NOT_FOUND)) return "changed";

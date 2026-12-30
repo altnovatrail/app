@@ -23,6 +23,20 @@ export const en = {
   /** Over any screen once the hosting has a newer build. */
   "boot.new-version": "There is a new version of the app",
   "boot.reload": "Reload",
+  /**
+   * In the app for iOS, where a reload opens the same build: over any screen once the server no
+   * longer understands it. A grown-up updates it: TestFlight is not for children.
+   */
+  "boot.update": "Update the app",
+  "boot.update-line":
+    "This version is out of date. A grown-up can update it in TestFlight. If the update isn't there yet, look again later. Everything done is saved.",
+  /** The same where a newer version was here before: this one can keep no work on the device. */
+  "boot.update-storage":
+    "A newer version was here before, and this one can't open its work. A grown-up can update the app in TestFlight. Nothing is erased: the work is there after the update.",
+  "boot.update-open": "Open TestFlight",
+  "boot.update-later": "Not now",
+  /** Below the line, after a press that opened nothing. */
+  "boot.update-unopened": "TestFlight didn't open. Open it from the Home Screen",
   /** The browser erased the site's data while app was open. */
   "boot.erased": "The data on this device was erased",
   /** In the app for iOS, below it: the work has its copy in the app's own files. */
@@ -1835,6 +1849,9 @@ export const en = {
   "export.old-line":
     "This page is of an earlier version, which can’t make the file any more. Reload it, then export again.",
   "export.reload": "Reload",
+  /** The same in the app for iOS, under the heading "Update the app". */
+  "export.old-app-line":
+    "This version of the app can’t make the file any more. Update it in TestFlight, then export again. If the update isn’t there yet, look again later.",
   "export.failed": "The file could not be made",
   "export.failed-line":
     "Something kept on this device could not be read, so the file would not be whole. Nothing is lost or deleted.",

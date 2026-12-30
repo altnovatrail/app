@@ -14,6 +14,7 @@
 		A10000000000000000000005 /* ShellTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* ShellTests.swift */; };
 		A10000000000000000000006 /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* GoogleSignIn.swift */; };
 		A10000000000000000000008 /* WorkFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* WorkFiles.swift */; };
+		A10000000000000000000009 /* TestFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* TestFlight.swift */; };
 		A10000000000000000000007 /* AppAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A90000000000000000000004 /* AppAuth */; };
 /* End PBXBuildFile section */
 
@@ -37,6 +38,7 @@
 		A20000000000000000000007 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000008 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		A20000000000000000000009 /* WorkFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFiles.swift; sourceTree = "<group>"; };
+		A20000000000000000000010 /* TestFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestFlight.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -66,6 +68,7 @@
 			children = (
 				A20000000000000000000001 /* App.swift */,
 				A20000000000000000000008 /* GoogleSignIn.swift */,
+				A20000000000000000000010 /* TestFlight.swift */,
 				A20000000000000000000009 /* WorkFiles.swift */,
 				A20000000000000000000002 /* capacitor.config.json */,
 				A20000000000000000000004 /* Info.plist */,
@@ -188,6 +191,7 @@
 			files = (
 				A10000000000000000000001 /* App.swift in Sources */,
 				A10000000000000000000006 /* GoogleSignIn.swift in Sources */,
+				A10000000000000000000009 /* TestFlight.swift in Sources */,
 				A10000000000000000000008 /* WorkFiles.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

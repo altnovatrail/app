@@ -283,6 +283,7 @@ h2 {
 }
 /* A screen's heading takes the focus to be read, not pressed: no ring, whatever the browser decides. */
 h1[tabindex="-1"]:focus,
+h2.nt-pin-title[tabindex="-1"]:focus,
 h2.nt-walk-end-title:focus {
   outline: none;
 }
@@ -7458,6 +7459,10 @@ main.nt-failure .nt-column > * {
 main.nt-failure .nt-column > * + * {
   margin-block-start: 0.75rem;
 }
+/* A status with nothing to say yet: it is there for assistive technology and takes no room. */
+main.nt-failure .nt-column > p:empty {
+  margin: 0;
+}
 main.nt-failure .nt-column > [data-operator] {
   color: var(--nt-text-muted);
   font-size: var(--nt-size-caption);
@@ -10631,6 +10636,9 @@ dialog.nt-pin.nt-ask > p.nt-ask-said {
   margin: 0.5rem 0 0;
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+dialog.nt-pin.nt-ask > p.nt-ask-said:empty {
+  margin: 0;
 }
 .nt-ask-actions {
   display: flex;

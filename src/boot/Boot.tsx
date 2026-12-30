@@ -1,7 +1,8 @@
 // The start of the app: in a frame of another page, a static screen, no request and no
 // storage; otherwise /deployment.json first, before any other request, then the start of the
 // storage on the device, and the app only once both are done. A failed preload after a
-// rollout, or a database a newer build has opened, offers a reload over whatever is shown; storage
+// rollout, or a database a newer build has opened, offers a reload over whatever is shown, and in the
+// native shell, where a reload opens the same build, the app's update; storage
 // erased or unreadable while app is open is a screen of its own. Below it the app has the client of
 // api for the file's api: an account that is gone it signs out of and erases, on no access it
 // erases what is left of the account before, and when api no longer has a method it offers the
@@ -39,15 +40,18 @@ import { PackageChecks } from "../packages/checks.ts";
 import { DeviceFiles } from "../packages/files.ts";
 import { type Packages, PackagesProvider } from "../packages/PackagesContext.tsx";
 import { OpenViews } from "../packages/views.ts";
+import { inShell } from "../shell/shell.ts";
 import { firebaseSignIn } from "../signin/firebase.ts";
 import { SignInProvider } from "../signin/SignInContext.tsx";
 import type { SignInService } from "../signin/service.ts";
 import type { Device } from "../storage/device.ts";
 import { eraseAccount, noAccess, type SignInCheck } from "../storage/erase.ts";
+import { CACHE, SETTINGS } from "../storage/schema.ts";
 import { readLanguage, writeLanguage } from "../storage/settings.ts";
 import { startStorage } from "../storage/start.ts";
 import { Framed, Offline, OtherTab, ReloadOffer, StorageGone, Unconfigured } from "./Screens.tsx";
 import { type Trouble, troubleOf } from "./storage.ts";
+import { type Outdated, UpdateApp } from "./UpdateApp.tsx";
 
 const DeploymentContext = createContext<Deployment | undefined>(undefined);
 
@@ -153,7 +157,26 @@ export function Boot({
   const language = chosen ?? deviceLanguage(languages);
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
-  const [stale, setStale] = useState(false);
+  const [stale, setStale] = useState<Outdated | undefined>(undefined);
+  const shell = inShell(origin);
+  // "Not now" holds until the app has been out of sight: each request refused would ask again. It
+  // holds for the refusals alone: work that this build cannot keep is never put off.
+  const putOff = useRef(false);
+  const outdated = useCallback((why: Outdated = "refused") => {
+    if (why === "storage") setStale(why);
+    else if (!putOff.current) setStale((now) => now ?? why);
+  }, []);
+  const notNow = useCallback(() => {
+    putOff.current = true;
+    setStale(undefined);
+  }, []);
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") putOff.current = false;
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, []);
   const [storage, setStorage] = useState<DeviceStorage | undefined>(undefined);
   const [trouble, setTrouble] = useState<Exclude<Trouble, "newer"> | undefined>(undefined);
   const [service, setService] = useState<SignInService | undefined>(undefined);
@@ -230,7 +253,10 @@ export function Boot({
       tokens: current,
       fetch: (input, init) => (given.current.apiFetch ?? globalThis.fetch)(input, init),
       on: {
-        stale: () => setStale(true),
+        stale: (said) => {
+          // Two windows of the shell would say the same, one over the other.
+          if (!shell || !said) outdated();
+        },
         accountGone: () => {
           // Signed out first, as erase.ts has it; what is not erased, the next start erases.
           leaving ??= current
@@ -250,7 +276,7 @@ export function Boot({
         withdrawn: () => void checking.current?.check(),
       },
     });
-  }, [apiOrigin, device]);
+  }, [apiOrigin, device, shell, outdated]);
 
   // The packages, once the client is there: their open views, the files of their device parts and
   // the check of what api no longer gives.
@@ -264,7 +290,7 @@ export function Boot({
       views: new OpenViews({
         api,
         device,
-        stale: () => setStale(true),
+        stale: outdated,
         withdrawn: (digest) => checks.withdrawn.has(digest),
         stopped: (digest) => checks.stoppedTasks.get(digest),
       }),
@@ -274,7 +300,7 @@ export function Boot({
         fetch: (input, init) => (given.current.apiFetch ?? globalThis.fetch)(input, init),
       }),
     };
-  }, [api, apiOrigin, device]);
+  }, [api, apiOrigin, device, outdated]);
 
   const state = useMemo<LanguageState>(
     () => ({ language, words: WORDS[language], choose }),
@@ -288,14 +314,16 @@ export function Boot({
   );
 
   useEffect(() => {
-    // Vite tells of a module of the build that is not on the hosting any more.
+    // Vite tells of a module of the build that is not on the hosting any more. The shell carries
+    // every file of its build, so there it is no sign of a newer one.
+    if (shell) return;
     const onPreloadError = (event: Event) => {
       event.preventDefault();
-      setStale(true);
+      outdated();
     };
     window.addEventListener("vite:preloadError", onPreloadError);
     return () => window.removeEventListener("vite:preloadError", onPreloadError);
-  }, []);
+  }, [shell, outdated]);
 
   useEffect(() => {
     if (framed) return;
@@ -304,8 +332,11 @@ export function Boot({
       // Once a screen says the storage is gone, nothing more is asked of it.
       if (gone) return;
       void troubleOf(device, event).then((found) => {
-        if (found === "newer") setStale(true);
-        else if (found !== undefined && !gone) {
+        if (found === "newer") {
+          // The cache is read again from api, and the settings are the device's: no work is in them.
+          const work = event.database !== CACHE && event.database !== SETTINGS;
+          outdated(work ? "storage" : "refused");
+        } else if (found !== undefined && !gone) {
           gone = true;
           stop();
           setTrouble(found);
@@ -313,7 +344,7 @@ export function Boot({
       });
     });
     return stop;
-  }, [framed, device]);
+  }, [framed, device, outdated]);
 
   const signIn = loaded?.kind === "ready" ? loaded.deployment.signIn : undefined;
   // The factory as first given: the service of a page is made once.
@@ -389,8 +420,14 @@ export function Boot({
     );
   }
 
+  /** What a build that is too old offers over the screen: a reload, in the shell the update. */
+  function offered(): ReactNode {
+    if (stale === undefined) return null;
+    return shell ? <UpdateApp why={stale} onLater={notNow} /> : <ReloadOffer />;
+  }
+
   function screen(): ReactNode {
-    const offer = stale ? <ReloadOffer /> : null;
+    const offer = offered();
     if (framed) return <Framed />;
     if (trouble !== undefined) return <StorageGone trouble={trouble} />;
     // The first screen waits for the device's settings: its language does not change under a finger.

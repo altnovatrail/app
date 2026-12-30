@@ -1,6 +1,6 @@
 # The documents of app
 
-What the [README](../README.md) of the repository leaves out, which says only what the component is and where it stands in NovaTrail: the index of the documents, how to run app against a local api, how to build the app for iOS on a Mac, how a release comes out and what it holds, and how to contribute.
+What the [README](../README.md) of the repository leaves out, which says only what the component is and where it stands in NovaTrail: the index of the documents, how to run app against a local api, how to build the app for iOS on a Mac, what a new and an old build of it do on a device, how a release comes out and what it holds, and how to contribute.
 
 ## Documents
 
@@ -33,6 +33,14 @@ The app for iPhone and iPad is this repository's build in a native shell, the pr
 The bundle ID and the name are settings of the build, an example's in the tree: `ios/build.sh APP_BUNDLE_ID=<your ID> APP_NAME=<your name>`. An app of your own takes both of its own.
 
 It signs in by Google's client of the type iOS, made for its bundle ID in your deployment's Firebase project: Google Auth Platform → Clients → Create client → iOS. The client's ID, no secret, is one more setting: `just ios-build <file> APP_BUNDLE_ID=<your ID> APP_GOOGLE_CLIENT_ID=<the client's ID>`, the words of a setting without spaces. Without it, "Sign in with Google" says that the app isn't set up.
+
+## The app on your iPad: a new build and an old one
+
+The app for iPhone and iPad comes to a device through TestFlight, Apple's app for test versions.
+
+- **A new build.** TestFlight tells of each one and installs it on "Update", or by itself where automatic updates are on. The work on the device stays: the update changes the app, not its data.
+- **"Update the app".** The app says so when the service has gone ahead of it. The service does not wait for the app's build, so the update may come to TestFlight an hour or a day later. "Not now" closes the window: what the service has not changed goes on working. The site always has the new version.
+- **After 90 days** a build's term is over, and the system no longer opens it: the app itself can then say nothing. Update it in TestFlight; the work on the device waits there, so do not delete the app. If TestFlight has no newer build, whoever deploys the app has to send one, and until then there is the site. What the system shows at such a launch, Apple's pages do not say, and nobody here has seen it yet.
 
 ## Releases
 

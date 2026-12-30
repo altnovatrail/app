@@ -136,9 +136,9 @@ function shown(children: ReactNode) {
   );
 }
 
-function open(of: Exported = { what: "profile", profile: COMET }) {
+function open(of: Exported = { what: "profile", profile: COMET }, shell = false) {
   const on = { onSaved: vi.fn(), onFailed: vi.fn(), onClose: vi.fn(), onReload: vi.fn() };
-  shown(<ExportWindow of={of} {...on} />);
+  shown(<ExportWindow of={of} shell={shell} {...on} />);
   return on;
 }
 
@@ -246,6 +246,24 @@ describe("the window of an export", () => {
     await screen.findByRole("dialog", { name: "NovaTrail has been updated" });
     await press("Reload");
     expect(on.onReload).toHaveBeenCalledOnce();
+  });
+
+  it("in the native shell offers the app's update there, and never a reload", async () => {
+    at.version = "16";
+    const nativePromise = vi.fn(async () => ({ opened: false }));
+    vi.stubGlobal("Capacitor", { nativePromise });
+    const on = open(undefined, true);
+    await screen.findByRole("dialog", { name: "Update the app" });
+    expect(status()).toMatch(/Update it in TestFlight, then export again/);
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+    await accessible();
+    await press("Open TestFlight");
+    expect(nativePromise).toHaveBeenCalledExactlyOnceWith("TestFlight", "open", {});
+    await vi.waitFor(() => expect(status()).toMatch(/^TestFlight didn't open/));
+    await press("Cancel");
+    expect(on.onClose).toHaveBeenCalledOnce();
+    expect(on.onReload).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("says that the file could not be made, for a part of it or by api's refusal, which the session hears", async () => {

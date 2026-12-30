@@ -14,6 +14,7 @@ struct NovaTrailApp: App {
 final class ShellController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GoogleSignIn())
+        bridge?.registerPluginInstance(TestFlight())
         bridge?.registerPluginInstance(WorkFiles())
     }
 }

@@ -1,8 +1,8 @@
 import XCTest
 
 // The app on a simulator, each test on a copy of it that ios/test.sh lays out: with no client of
-// Google's, with a synthetic one, with stand-ins for Google and the sign-in service, without
-// /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits
+// Google's, with a synthetic one, with stand-ins for Google and the sign-in service, with a service
+// gone ahead of the build, without /deployment.json, with work laid in its storage, and with the page that tries the bridge. The waits
 // are in minutes: a machine of GitHub's with a simulator running may take that long for what is
 // instant elsewhere.
 final class ShellTests: XCTestCase {
@@ -87,6 +87,33 @@ final class ShellTests: XCTestCase {
         let still = past.waitForExistence(timeout: patience)
         keep("signs-in-again", app)
         XCTAssertTrue(still, "the new launch did not keep the sign-in")
+    }
+
+    /// A service that no longer knows what this build asks: the app asks to be updated, over the
+    /// screen, and its button leads out of the app. No simulator has TestFlight, so what opens is the
+    /// second address, TestFlight's page in the App Store. Back in the app the window still stands, and
+    /// "Not now" closes it.
+    func testOld() {
+        // The launch after testSignsIn finds the person signed in, and one with nothing kept does not.
+        let either = NSPredicate(format: "label IN %@", ["Open TestFlight", "Sign in with Google"])
+        let app = open("old") { $0.buttons.matching(either).firstMatch }
+        let button = app.webViews.buttons["Open TestFlight"].firstMatch
+        let asked = button.exists || signIn(app, until: button)
+        keep("old-update", app)
+        XCTAssertTrue(asked, "the app never asked to be updated")
+        XCTAssertFalse(app.webViews.buttons["Reload"].exists, "a reload opens the same build")
+        button.tap()
+        let left = expectation(for: NSPredicate { _, _ in app.state != .runningForeground }, evaluatedWith: nil)
+        let went = XCTWaiter.wait(for: [left], timeout: patience) == .completed
+        keep("old-opened", app)
+        XCTAssertTrue(went, "the button opened nothing")
+        app.activate()
+        let later = app.webViews.buttons["Not now"]
+        XCTAssertTrue(later.waitForExistence(timeout: patience), "the window did not wait")
+        later.tap()
+        let closed = later.waitForNonExistence(timeout: patience)
+        keep("old-put-off", app)
+        XCTAssertTrue(closed, "the window did not close")
     }
 
     func testNotSetUp() {

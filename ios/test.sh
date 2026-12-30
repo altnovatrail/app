@@ -4,7 +4,7 @@
 # default, opens the app up to the sign-in, built with no client of Google's and with one no Google
 # knows, whose window is closed at the system's question; full also signs in with stand-ins for
 # Google and the sign-in service, lays work in the app's storage and erases the storage under it,
-# opens the app without its /deployment.json, and with a page that tries the bridge to the system from
+# meets a service that this build is too old for, opens the app without its /deployment.json, and with a page that tries the bridge to the system from
 # frames. Each is made of the built app itself, signed anew, so
 # what is tested has no switch for a test in it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
@@ -70,17 +70,23 @@ client 000000000000-synthetic.apps.googleusercontent.com
 sign
 check testAsks
 if [[ "$part" == full ]]; then
-    script() { # script <file>: the page as it was built, with a script of the tests before app's own
-        cp "test/$1" "$app/public/"
-        sed "s|</head>|<script src=\"$1\"></script></head>|" "$kept/App.app/public/index.html" > "$app/public/index.html"
+    script() { # script <file…>: the page as it was built, with scripts of the tests before app's own
+        local file tags=""
+        for file in "$@"; do
+            cp "test/$file" "$app/public/"
+            tags+="<script src=\"$file\"></script>"
+        done
+        sed "s|</head>|$tags</head>|" "$kept/App.app/public/index.html" > "$app/public/index.html"
         sign
     }
     script work.js
     check testKeepsWork
     script signin.js
     check testSignsIn
+    script signin.js old.js
+    check testOld
     cp "$kept/App.app/public/index.html" "$app/public/index.html"
-    rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/work.js"
+    rm "$app/public/deployment.json" "$app/public/signin.js" "$app/public/old.js" "$app/public/work.js"
     sign
     check testNotSetUp
     cp test/bridge.html test/frame.html "$app/public/"
