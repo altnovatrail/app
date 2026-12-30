@@ -1,40 +1,65 @@
 // The keyboard over the shell's window, on a stand-in for what of the window it moves: how much it
 // covers is told in the root's property, and a page the system slid up is put back where its field
 // has risen by itself.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { insets } from "../app/view.ts";
 import { coveredBy, followKeyboard, type KeyboardWindow } from "./keyboard.ts";
 
+beforeEach(() => page.viewport(1000, 800));
 afterEach(() => {
   document.body.replaceChildren();
   document.body.style.blockSize = "";
 });
 
-/** A window 800 high whose keyboard, zoom and scroll the test sets. */
+/**
+ * A window as high as the page's own, whose keyboard, zoom and scroll the test sets. As in WebKit on
+ * iOS, `innerHeight` and what is seen end where the page does: slid up, both are shorter by what of
+ * them lies past its foot.
+ */
 class FakeWindow extends EventTarget implements KeyboardWindow {
-  readonly innerHeight = 800;
   readonly document = document;
   readonly scrollX = 0;
   scrollY = 0;
+  /** What the keyboard leaves of the window. */
+  private left = this.high;
   readonly visualViewport = Object.assign(new EventTarget(), {
-    height: 800,
+    height: this.left,
     scale: 1,
     offsetTop: 0,
   }) as unknown as VisualViewport & { height: number; scale: number; offsetTop: number };
   readonly scrolled = vi.fn();
+  get high(): number {
+    return document.documentElement.clientHeight;
+  }
+  get innerHeight(): number {
+    const { scrollHeight } = document.documentElement;
+    return Math.min(this.high, scrollHeight - this.scrollY);
+  }
   scrollTo(_: number, y: number): void {
     this.scrolled(y);
     this.scrollY = y;
     this.visualViewport.offsetTop = 0;
+    this.visualViewport.height = this.left;
+    this.visualViewport.dispatchEvent(new Event("scroll"));
   }
   requestAnimationFrame(call: () => void): number {
     call();
     return 0;
   }
-  /** The keyboard covers this much, and the system slides the page up by `slid`. */
+  /** The keyboard covers this much, and the system slides what is seen up by `slid`. */
   covers(keys: number, slid = 0): void {
-    this.visualViewport.height = 800 - keys;
+    this.left = this.high - keys;
+    this.visualViewport.height = this.left;
     this.visualViewport.offsetTop = slid;
+    this.visualViewport.dispatchEvent(new Event("resize"));
+  }
+  /** The same on a page no longer than the window: all of it goes up, past its own foot. */
+  slides(keys: number, by: number): void {
+    this.left = this.high - keys;
+    this.scrollY = by;
+    this.visualViewport.offsetTop = by;
+    this.visualViewport.height = Math.min(this.left, this.high - by);
     this.visualViewport.dispatchEvent(new Event("resize"));
   }
 }
@@ -125,24 +150,70 @@ it("leaves a page to the learner's own scroll, once the keyboard stands", () => 
   expect(on.scrollY).toBe(90);
 });
 
+it.each([
+  ["the tutor's field on an iPad on its side", 1376, 1032, "nt-tutor-panel", 498, 498],
+  ["the tutor's field on an iPhone on its side", 956, 440, "nt-tutor-panel", 224, 288],
+  ["the code on an iPad on its side", 1376, 1032, "welcome", 498, 224],
+  ["the code on an iPhone on its side", 956, 440, "welcome", 224, 74],
+  ["the tutor's field on an iPad turned with the keys up", 1032, 1376, "nt-tutor-panel", 403, 16],
+])(
+  "counts the whole keyboard under a page slid before it was told of: %s",
+  async (_, width, height, inside, keys, slid) => {
+    // The numbers are those of the simulators.
+    await page.viewport(width, height);
+    const on = new FakeWindow();
+    follow(on);
+    const input = field(inside);
+    if (inside === "welcome") {
+      const main = document.createElement("main");
+      main.className = "nt-welcome";
+      main.append(...document.body.childNodes);
+      document.body.append(main);
+    }
+    input.focus();
+    on.slides(keys, slid);
+    expect(insets().keys).toBe(keys);
+    expect(on.scrollY).toBe(0);
+  },
+);
+
+it("leaves a page the learner scrolls past its foot, over the keyboard, and counts no higher one", () => {
+  document.body.style.blockSize = "4000px";
+  const now = vi.spyOn(performance, "now").mockReturnValue(5000);
+  const on = new FakeWindow();
+  follow(on);
+  field("nt-tutor-panel").focus();
+  on.covers(336);
+  now.mockReturnValue(7000);
+  // Its foot comes to 64 above the keys.
+  const foot = document.documentElement.scrollHeight - 400;
+  on.scrollY = foot;
+  on.visualViewport.height = 400;
+  on.visualViewport.dispatchEvent(new Event("scroll"));
+  now.mockRestore();
+  expect(insets().keys).toBe(336);
+  expect(on.scrollY).toBe(foot);
+});
+
 it("puts a page of one window's height back at its top, but for a field that would be under the keys", () => {
   const on = new FakeWindow();
-  const height = document.documentElement.scrollHeight + 10;
-  Object.assign(on, { innerHeight: height });
   follow(on);
   const input = field();
   input.focus();
   const box = vi.spyOn(input, "getBoundingClientRect");
-  const covers = (bottom: number) => {
+  // As the page is slid, its layout stays, and so does the field in it.
+  const slid = (bottom: number) => {
     box.mockReturnValue(new DOMRect(0, bottom - 40, 100, 40));
-    on.scrollY = 80;
-    on.visualViewport.height = height - 336;
-    on.visualViewport.dispatchEvent(new Event("resize"));
+    on.slides(336, 80);
     return on.scrollY;
   };
-  // 80 lower with the page at its top.
-  expect(covers(height - 336 - 90)).toBe(0);
-  expect(covers(height - 336 - 70)).toBe(80);
+  expect(slid(800 - 336 - 10)).toBe(0);
+  expect(slid(800 - 336 + 10)).toBe(80);
+  // The layout may go up with the page too: the field is then 80 higher in the window.
+  on.visualViewport.offsetTop = 0;
+  box.mockReturnValue(new DOMRect(0, 800 - 336 - 90 - 40, 100, 40));
+  on.visualViewport.dispatchEvent(new Event("scroll"));
+  expect(on.scrollY).toBe(0);
 });
 
 it("does nothing in a browser that does not tell what is seen", () => {

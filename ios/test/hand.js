@@ -13,6 +13,8 @@ addEventListener("DOMContentLoaded", () => {
     zIndex: "9",
     background: "white",
     textAlign: "center",
+    // A long press on a photo may bring a menu, never a selection, which would take the next press.
+    webkitUserSelect: "none",
   });
   const say = (words) => {
     said.textContent = `hand: ${words}`;

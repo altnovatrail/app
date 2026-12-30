@@ -10,7 +10,7 @@ import type { CanvasElement } from "@altnovatrail/spec/canvas";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { HALF } from "../app/grabber.ts";
 import { isNarrow } from "../app/narrow.ts";
-import { insets } from "../app/view.ts";
+import { insets, windowHeight } from "../app/view.ts";
 import { CARD_ROOM } from "../solving/parts.tsx";
 import { LEAST_LETTERS, PAPER_LETTERS, STEP_LETTERS } from "./statement.ts";
 
@@ -216,7 +216,8 @@ export function placeOver(sheet: Sheet, learner = sheet.zoom): Place | undefined
   if (viewport === undefined) return undefined;
   const card = cardOf(sheet);
   if (card === undefined && sheet.tracing?.hidden !== true) return undefined;
-  if (!isNarrow() && innerWidth > innerHeight && innerHeight * HALF < LOW * rem()) return "beside";
+  if (!isNarrow() && innerWidth > windowHeight() && windowHeight() * HALF < LOW * rem())
+    return "beside";
   const { start, end } = roomBeside(viewport);
   const by = learner === undefined || sheet.zoom === undefined ? 1 : learner / sheet.zoom;
   const least =
@@ -407,7 +408,7 @@ function standAbove(
   opened: boolean,
 ): void {
   if (card.bottom <= barOf(sheet)) return;
-  const floor = innerHeight * (1 - HALF) - GAP;
+  const floor = windowHeight() * (1 - HALF) - GAP;
   const options = opened ? optionsOf(sheet) : undefined;
   standOver(sheet, viewport, card, learner, { floor, options });
 }
@@ -886,7 +887,7 @@ function floorOf(foot: Element, place: Place | undefined): number {
     .filter((part) => !part.matches(".nt-hidden-label, .nt-card-room"))
     .map((part) => part.getBoundingClientRect())
     .flatMap(({ top, height }) => (height > 0 ? [top] : []));
-  return Math.min(innerHeight * (place === "below" ? 1 - HALF : 1), ...tops);
+  return Math.min(windowHeight() * (place === "below" ? 1 - HALF : 1), ...tops);
 }
 
 /** How far a part from `min` to `max` is from its room: none in sight, or while it fills the room. */

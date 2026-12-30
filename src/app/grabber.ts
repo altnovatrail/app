@@ -3,7 +3,7 @@
 // to its top, and once let go the sheet stands at whichever of the two is nearer. The sheet's
 // height while dragged is its inline style alone, so React draws nothing in between.
 import { type PointerEvent, useRef } from "react";
-import { insets } from "./view.ts";
+import { insets, windowHeight } from "./view.ts";
 
 /** How far a press goes before it is a drag and not a tap, CSS px. */
 export const DRAG_PX = 6;
@@ -64,7 +64,7 @@ export function useGrabber(
     dragged.current = performance.now();
     if (kept) {
       const height = was.height - (event.clientY - was.y);
-      setFull(fullAt(height, window.innerHeight, insets().keys));
+      setFull(fullAt(height, windowHeight(), insets().keys));
     }
   };
   return {
@@ -92,10 +92,7 @@ export function useGrabber(
       const by = event.clientY - was.y;
       if (!was.moved && Math.abs(by) < DRAG_PX) return;
       was.moved = true;
-      const height = Math.min(
-        window.innerHeight,
-        Math.max(window.innerHeight * LOWEST, was.height - by),
-      );
+      const height = Math.min(windowHeight(), Math.max(windowHeight() * LOWEST, was.height - by));
       was.sheet.style.blockSize = `${height}px`;
     },
     onPointerUp: (event) => end(event, true),

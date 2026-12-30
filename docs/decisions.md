@@ -2361,7 +2361,7 @@
 - **The page lays itself out**, by properties that are nought on the site, and the shell does not make the window smaller for it.
 - **The strip under the clock is the page's own**, in the colour of the screen's ground, none over the sky; the system's own effect there is off.
 - **The clock's look follows the screen**, not the device: the app has the light look alone.
-- **The launch screen stays until the first screen of the page tells of itself**, five seconds after the load at most.
+- **The launch screen stays until the first screen of the page tells of itself**; a page that tells of none is shown five seconds after the load, once it has words, and a blank one never is.
 - **On the sheet** the page has no zoom, for two fingers and a double tap are the sheet's; the first swipe from the top or the foot goes to the pen. Everywhere else the system's gestures stay.
 - **An iPad's window** is moved clear of the system's buttons as a whole, by the safe area, not each screen by its own rule.
 - **The root of the app is UIKit's**, a scene with one window.

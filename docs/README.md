@@ -40,7 +40,7 @@ The app for iPhone and iPad comes to a device through TestFlight, Apple's app fo
 
 - **A new build.** TestFlight tells of each one and installs it on "Update", or by itself where automatic updates are on. The work on the device stays: the update changes the app, not its data.
 - **"Update the app".** The app says so when the service has gone ahead of it. The service does not wait for the app's build, so the update may come to TestFlight an hour or a day later. "Not now" closes the window: what the service has not changed goes on working. The site always has the new version.
-- **The camera** is asked for once. Refused, it is allowed again in the system's Settings, on the app's page, which "Open Settings" on the camera's screen opens.
+- **The camera** is asked for once. Refused, it is allowed again in the system's Settings, on the app's page. "Open Settings" on the camera's screen opens Settings; where they open on their list, the page is under Apps, NovaTrail.
 - **The microphone**, for an adult, turns speech into text on the device itself: the sound never leaves it. The first press may only start a download of what the device needs for that, once for each language; try again in a few minutes. A device that cannot do it itself has no microphone in the field. Refused, it is allowed again in the system's Settings, by "Open Settings" under the field.
 - **The voice** may be silent while the device is in its silent mode. Every word it says is on the screen.
 - **An export** goes through the system's window "Share": "Save to Files" keeps it on the device or in iCloud Drive, whichever is chosen there.

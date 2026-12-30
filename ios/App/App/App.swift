@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import WebKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -109,12 +110,21 @@ final class ShellController: CAPBridgeViewController {
         view.addSubview(picture)
         cover.didMove(toParent: self)
         self.cover = cover
-        // A page that never tells of a screen must be seen too: it says what failed.
+        // A page that never tells of a screen must be seen too, as it may say what failed; with no
+        // word on it yet it would be a blank sheet, and the launch screen stays, however long that is.
         Task { [weak self] in
             while self?.webView?.isLoading == true { try? await Task.sleep(for: .milliseconds(500)) }
             try? await Task.sleep(for: .seconds(5))
+            while self?.cover != nil, await self?.pageHasWords() == false {
+                try? await Task.sleep(for: .seconds(1))
+            }
             self?.uncover()
         }
+    }
+
+    private func pageHasWords() async -> Bool {
+        let said = try? await webView?.evaluateJavaScript("document.body.innerText.trim() !== ''")
+        return said as? Bool ?? false
     }
 
     private func uncover() {

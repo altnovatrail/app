@@ -5,7 +5,7 @@ import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
 import "@altnovatrail/skill-map/week";
 import { createRoot } from "react-dom/client";
-import { insets } from "../app/view.ts";
+import { insets, windowHeight } from "../app/view.ts";
 import "../theme/theme.css";
 import { followKeyboard } from "../shell/keyboard.ts";
 import { inLanguage } from "./language.tsx";
@@ -22,19 +22,24 @@ button.type = "button";
 Object.assign(button.style, {
   position: "fixed",
   insetBlockStart: "45%",
-  insetInlineEnd: "0",
+  insetInlineStart: "0",
   inlineSize: "44px",
   blockSize: "44px",
-  zIndex: "9",
+  // Over everything of app's: a press on it never lands on a window that stands there.
+  zIndex: "2147483647",
   opacity: "0.01",
 });
+// What is held at the window's right edge: WebKit has left it where the edge was before a turn.
+const edge = document.createElement("div");
+Object.assign(edge.style, { position: "fixed", insetBlockStart: "0", insetInlineEnd: "0" });
 
 const say = () => {
   const { top, right, foot, left, keys } = insets();
   const seen = window.visualViewport;
   const name = [
     `scene: ${names[at] ?? "none"}`,
-    `window ${innerWidth} × ${innerHeight}`,
+    `window ${innerWidth} × ${windowHeight()}`,
+    `edge ${Math.round(edge.getBoundingClientRect().right)}`,
     `kept ${top} ${right} ${foot} ${left}`,
     `keys ${keys}`,
     `seen ${Math.round(seen?.height ?? 0)} at ${Math.round(seen?.offsetTop ?? 0)}`,
@@ -50,6 +55,6 @@ button.addEventListener("click", async () => {
   root.render(<div key={at}>{inLanguage(scene)}</div>);
   say();
 });
-document.body.append(button);
+document.body.append(button, edge);
 say();
 setInterval(say, 500);

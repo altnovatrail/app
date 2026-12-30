@@ -3,11 +3,13 @@
 // window, the pop-overs and the sheets rise above it by themselves. WebKit also slides the whole page
 // up to show the field, by where it stood before that: with a field that has risen itself the page
 // is put back, else its top would be out of the window. A page whose field would be under the keys
-// again, and one the learner scrolls, are left to WebKit.
+// again, and one the learner scrolls, are left to WebKit. The slide may come first, before a word of
+// the keyboard, and past the page's own foot: `innerHeight` and what is seen then end where the page
+// does, so the window's height is that of the layout, which no slide changes, and the keyboard is
+// reckoned anew at every move.
 
 /** What of the browser this reads and moves. */
 export interface KeyboardWindow extends EventTarget {
-  readonly innerHeight: number;
   readonly document: Document;
   readonly visualViewport: VisualViewport | null;
   readonly scrollX: number;
@@ -27,10 +29,10 @@ const SLIDES_MS = 1000;
  * page zoomed, and a zoom alone covers nothing.
  */
 export function coveredBy(
-  innerHeight: number,
+  windowHeight: number,
   { height, scale }: Pick<VisualViewport, "height" | "scale">,
 ): number {
-  const covered = Math.round(innerHeight - height * scale);
+  const covered = Math.round(windowHeight - height * scale);
   // What is left of rounding is no keyboard.
   return covered > 2 ? covered : 0;
 }
@@ -50,12 +52,12 @@ export function followKeyboard(on: KeyboardWindow = window): () => void {
     const field = on.document.activeElement;
     // Once the page is zoomed, where it stands is the reader's.
     if (keys === 0 || seen.scale > 1.01 || field === null) return;
-    const still = root.scrollHeight <= on.innerHeight + 1;
+    const still = root.scrollHeight <= root.clientHeight + 1;
     const risen = field.closest(RISES) !== null;
     // A field that has not risen may need the slide: where the page stands at its top, it would be
-    // under the keys.
-    const foot = field.getBoundingClientRect().bottom + on.scrollY;
-    if (!risen && !(still && foot <= on.innerHeight - keys)) return;
+    // under the keys. What is seen may have gone up alone, and the layout stayed.
+    const foot = field.getBoundingClientRect().bottom + on.scrollY - seen.offsetTop;
+    if (!risen && !(still && foot <= root.clientHeight - keys)) return;
     if (!still && performance.now() - movedAt > SLIDES_MS) return;
     const top = still ? 0 : stood;
     if (seen.offsetTop > 0 || on.scrollY !== top) on.scrollTo(on.scrollX, top);
@@ -66,9 +68,11 @@ export function followKeyboard(on: KeyboardWindow = window): () => void {
     // After the page is laid out by the new height.
     on.requestAnimationFrame(() => on.requestAnimationFrame(putBack));
   };
-  const resized = () => {
-    const now = coveredBy(on.innerHeight, seen);
-    if (now !== keys) {
+  const moved = () => {
+    const now = coveredBy(root.clientHeight, seen);
+    // Past the page's foot this is the most the keyboard may be: one already counted is no higher.
+    const past = on.scrollY + seen.height * seen.scale >= root.scrollHeight - 1;
+    if (now !== keys && !(past && keys > 0 && now > keys)) {
       keys = now;
       movedAt = performance.now();
       root.style.setProperty("--nt-in-keys", `${keys}px`);
@@ -88,14 +92,14 @@ export function followKeyboard(on: KeyboardWindow = window): () => void {
     else if (!on.document.activeElement?.matches("input, textarea, select")) stood = on.scrollY;
   };
 
-  seen.addEventListener("resize", resized);
-  seen.addEventListener("scroll", soon);
+  seen.addEventListener("resize", moved);
+  seen.addEventListener("scroll", moved);
   on.addEventListener("scroll", scrolled);
   on.document.addEventListener("focusin", focused);
-  resized();
+  moved();
   return () => {
-    seen.removeEventListener("resize", resized);
-    seen.removeEventListener("scroll", soon);
+    seen.removeEventListener("resize", moved);
+    seen.removeEventListener("scroll", moved);
     on.removeEventListener("scroll", scrolled);
     on.document.removeEventListener("focusin", focused);
     root.style.removeProperty("--nt-in-keys");

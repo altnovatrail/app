@@ -104,23 +104,25 @@ start() { # start <page>: the app opens this page of its web folder in place of 
     jq --arg page "$1" '.server.appStartPath = $page' "$kept/App.app/capacitor.config.json" > "$app/capacitor.config.json"
 }
 if [[ "$part" == screens ]]; then
-    cp -R scenes/. "$app/public/"
-    start scenes.html
-    sign
     bundle="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+    # The app as it was built, on its own page: from the launch screen to the first screen, and no
+    # blank between the two.
+    client ""
+    sign
     xcrun simctl install "$udid" "$app"
-    # The page of the scenes opens on none, which tells the app nothing of its ground: what the launch
-    # leaves on the screen stays there for the seconds the app waits for that word.
     for look in dark light; do
         xcrun simctl ui "$udid" appearance "$look"
         sleep 3
         xcrun simctl launch "$udid" "$bundle" > /dev/null
-        for moment in 1 2 3 4; do
+        for moment in 1 2 3 4 5 6; do
             sleep 1
             xcrun simctl io "$udid" screenshot "$out/launch-$look-$moment.png" 2>> "$out/run.log"
         done
         xcrun simctl terminate "$udid" "$bundle" || true
     done
+    cp -R scenes/. "$app/public/"
+    start scenes.html
+    sign
     # The keyboard of the machine takes the place of the one on the screen; a person's own Mac is left
     # as it is set.
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

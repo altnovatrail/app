@@ -22,6 +22,15 @@ export function insets() {
   };
 }
 
+/**
+ * The window's height as the page is laid out in it. In the shell `innerHeight` is shorter by as much
+ * as WebKit has the page slid up for the keyboard; on the site it is the height.
+ */
+export function windowHeight(): number {
+  const root = document.documentElement;
+  return root.dataset.shell === undefined ? innerHeight : root.clientHeight;
+}
+
 /** The room of the window that is app's own now. */
 export function viewNow(): Required<View> {
   const { clientWidth, clientHeight } = document.documentElement;
