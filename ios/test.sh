@@ -18,7 +18,8 @@
 # WALK_MINUTES says, 60 by default. Its app is built with ios/walk/deployment.json, and it needs
 # Node.js. What was walked and what is to be looked at is in walk.txt. On a machine of GitHub's a
 # simulator stuck on the way is erased, and the walk begins anew, once; what it had come to is in the
-# files with -stuck in their names.
+# files with -stuck in their names. ps.log has the machine's load and its busiest programs every half a
+# minute, and sample-*.txt what the app's threads did while a press waited for it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -49,12 +50,13 @@ rm -rf "$out" && mkdir -p "$out"
 say() { echo "$(date +%T) load $(sysctl -n vm.loadavg) $*" | tee -a "$out/run.log"; }
 
 kept="$(mktemp -d)"
-certs="" walk=""
+certs="" walk="" watch=""
 cp -R "$app" "$kept/App.app"
 # A simulator that ran before this one started keeps running.
 booted=no
 finish() {
     [[ -z "$walk" ]] || kill "$walk" 2> /dev/null || true
+    [[ -z "$watch" ]] || kill "$watch" 2> /dev/null || true
     [[ -z "$certs" ]] || rm -rf "$certs"
     rm -rf "$app" && cp -R "$kept/App.app" "$app" && rm -rf "$kept"
     [[ "$booted" == no ]] || xcrun simctl shutdown "$udid" || true
@@ -164,6 +166,14 @@ ready() { # ready: what the walk needs laid into the simulator
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
     xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 }
+busy() { # busy: the load and the busiest programs, with those of speech wherever they stand, until it is killed
+    while true; do
+        echo "$(date +%T) load $(sysctl -n vm.loadavg)"
+        # Each column by itself: ps on macOS takes all after the first "=" for a heading.
+        ps -Acr -o pcpu= -o time= -o pid= -o comm= | awk 'NR <= 5 || tolower($0) ~ /speech|voice|tts|siri/' || true
+        sleep 30
+    done
+}
 walked() { # walked: the whole walk on the simulator as it stands; its word is walk/machine.ts's code
     local code=0
     node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "$((${WALK_MINUTES:-60} - SECONDS / 60))" > "$out/walk.log" 2>&1 &
@@ -187,6 +197,8 @@ if [[ "$part" == walk ]]; then
     walk/cert.sh "$certs"
     client 000000000000-synthetic.apps.googleusercontent.com
     script test/signin.js walk/page.js
+    busy > "$out/ps.log" 2>&1 &
+    watch=$!
     ready
     before="$failed" code=0
     walked || code=$?

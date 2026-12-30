@@ -19,6 +19,7 @@ import {
   type Taken,
   writeRecording,
 } from "../ios/walk/server.ts";
+import { warmUp } from "../ios/walk/voice.ts";
 import { Door, type Hand, Walker } from "../ios/walk/walker.ts";
 
 const RECORDED = "ios/walk/recorded.json.gz";
@@ -166,6 +167,15 @@ describe("the door of the page and of the hand", () => {
     await expect(two).rejects.toThrow("the page: no such thing");
   });
 
+  it("takes what the page tells of itself once, though it is told again", async () => {
+    const door = new Door("the page");
+    const notes = [{ what: "the page stood still", at: 1, ms: 3000 }];
+    void door.come({ page: "a", notes, own: 7 });
+    void door.come({ page: "a", notes });
+    expect(door.notes).toEqual(notes);
+    expect([door.page, door.own]).toEqual(["a", 0]);
+  });
+
   it("gives a question again to a page opened anew, which has lost it", async () => {
     const door = new Door("the page");
     const answer = door.ask("state", {}, 1000);
@@ -298,7 +308,7 @@ describe("the hand of a simulator", () => {
       clock += takes;
       return {};
     });
-    const hand = machineHand({ ask } as unknown as Door, () => clock);
+    const hand = machineHand({ ask } as unknown as Door, undefined, () => clock);
     for (let n = 0; n < 3; n += 1) await hand.tap([1, 1]);
     // Well again: the count begins anew.
     takes = 2000;
@@ -321,6 +331,165 @@ describe("the hand of a simulator", () => {
     ask.mockClear();
     await expect(hand.shot("en/b")).rejects.toThrow(given);
     expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe("a press that takes long", () => {
+  it("is told of while it is still waited for, and a quick one is not", async () => {
+    vi.useFakeTimers();
+    const held = vi.fn();
+    const door = new Door("the hand");
+    const hand = machineHand(door, held);
+    void door.come({});
+    const quick = hand.tap([1, 1]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    void door.come({ id: 1, seen: {} });
+    await quick;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(held).not.toHaveBeenCalled();
+    const long = hand.turn("up");
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(held.mock.calls).toEqual([["turn"]]);
+    void door.come({});
+    await vi.advanceTimersByTimeAsync(0);
+    void door.come({ id: 2, seen: {} });
+    await long;
+  });
+});
+
+describe("the voice before the walk", () => {
+  const tried = async (ask: () => Promise<unknown>) => {
+    const lines: string[] = [];
+    const asked = vi.fn(ask);
+    await warmUp({ ask: asked } as unknown as Door, ["en", "ru"], (line) => lines.push(line));
+    return { lines, asked };
+  };
+
+  it("says a word in each language, and how long each part of it took", async () => {
+    const said = { voices: 21, listed: 3200, returned: 3300, began: 90_000, ended: 94_000 };
+    const { lines, asked } = await tried(async () => said);
+    expect(asked.mock.calls).toEqual([
+      ["speak", { language: "en", seconds: 300 }, 360_000],
+      ["speak", { language: "ru", seconds: 300 }, 360_000],
+    ]);
+    expect(lines[0]).toBe(
+      "the voice before the walk, en: 21 voices after 3.2 s, speak() back after 3.3 s, the word began after 90.0 s, ended after 94.0 s",
+    );
+  });
+
+  it("leaves a word that never ends, or a hand that never answers, to be looked at", async () => {
+    vi.useFakeTimers();
+    const never = await tried(async () => {
+      vi.setSystemTime(Date.now() + 300_000);
+      return { voices: 0, listed: 10, returned: 20 };
+    });
+    expect(never.asked).toHaveBeenCalledTimes(1);
+    expect(never.lines).toEqual([
+      "  ? the voice before the walk, en: 0 voices after 0.0 s, speak() back after 0.0 s, the word began after never, ended after never",
+      "  ? the voice before the walk, ru: no time was left to try it",
+    ]);
+    const gone = await tried(async () => {
+      throw new Error("the hand never answered");
+    });
+    expect(gone.lines[0]).toContain("  ? the voice before the walk, en: Error: the hand never");
+  });
+});
+
+describe("the eyes of the walk", () => {
+  /** page.js in a page of nothing but what it takes at its start, by the clock of the test. */
+  function opened() {
+    const told: { notes: { what: string; ms: number }[] }[] = [];
+    const frames: (() => void)[] = [];
+    const on: Record<string, () => void> = {};
+    const page = { visibilityState: "visible", readyState: "complete" };
+    const synth = {
+      speaking: false,
+      pending: false,
+      speak: () => {},
+      cancel: () => void vi.setSystemTime(Date.now() + 300),
+      getVoices: () => [],
+    };
+    const window = {
+      fetch: async (_: string, { body }: { body: string }) => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        told.push(JSON.parse(body));
+        return { status: 204 };
+      },
+      speechSynthesis: Object.create(synth) as typeof synth,
+      MessageChannel,
+    };
+    const document = {
+      ...page,
+      addEventListener: (type: string, listener: () => void) => {
+        on[type] = listener;
+      },
+    };
+    class Document {
+      createElement() {}
+    }
+    const names = "window,document,Document,addEventListener,requestAnimationFrame";
+    new Function(...names.split(","), readFileSync("ios/walk/page.js", "utf8"))(
+      window,
+      document,
+      Document,
+      () => {},
+      (draw: () => void) => void frames.push(draw),
+    );
+    return {
+      document,
+      on,
+      synth: window.speechSynthesis,
+      draw: () => {
+        for (const one of frames.splice(0)) one();
+      },
+      /** What was late since the last look. */
+      async late() {
+        await vi.advanceTimersByTimeAsync(300);
+        return told.splice(0).flatMap(({ notes }) => notes.map(({ what, ms }) => [what, ms]));
+      },
+    };
+  }
+
+  it("tell of a page that stood still and of a screen not drawn, but not of one out of sight", async () => {
+    vi.useFakeTimers();
+    const { document, on, draw, late } = opened();
+    await vi.advanceTimersByTimeAsync(1_000);
+    draw();
+    expect(await late()).toEqual([]);
+    vi.setSystemTime(Date.now() + 60_000);
+    await vi.advanceTimersByTimeAsync(500);
+    const [stood] = await late();
+    expect(stood?.[0]).toBe("the page stood still");
+    expect(stood?.[1]).toBeGreaterThan(60_000);
+    draw();
+    await vi.advanceTimersByTimeAsync(5_000);
+    draw();
+    expect((await late()).map(([what]) => what)).toEqual(["nothing was drawn"]);
+    document.visibilityState = "hidden";
+    on.visibilitychange?.();
+    vi.setSystemTime(Date.now() + 20_000);
+    await vi.advanceTimersByTimeAsync(500);
+    document.visibilityState = "visible";
+    on.visibilitychange?.();
+    draw();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await late()).toEqual([]);
+  });
+
+  it("tell of a slow call of speech, and of a word whose first news is late", async () => {
+    vi.useFakeTimers();
+    const { synth, late } = opened();
+    const word = new EventTarget();
+    synth.getVoices();
+    synth.cancel();
+    (synth.speak as (word: EventTarget) => void)(word);
+    vi.setSystemTime(Date.now() + 700);
+    word.dispatchEvent(new Event("start"));
+    word.dispatchEvent(new Event("end"));
+    expect(await late()).toEqual([
+      ["speech.cancel() to its return", 300],
+      ['speech.speak() to its "start"', 700],
+    ]);
   });
 });
 
@@ -347,6 +516,9 @@ describe("the mind of the walk", () => {
       shot: async (name: string) => void shots.push(name),
     } as unknown as Hand;
     const eyes = {
+      own: 0,
+      page: undefined as unknown,
+      notes: [],
       ask: async (look: string, wanted: object) =>
         (
           page[look] ?? { calm: () => ({ calm: true }), names: () => [], state: () => STATE }[look]
@@ -368,7 +540,7 @@ describe("the mind of the walk", () => {
       phone: true,
       slow: 1,
     });
-    return { walk, taps, shots, served };
+    return { walk, taps, shots, served, eyes };
   }
 
   it("presses again what an overloaded machine has lost", async () => {
@@ -381,6 +553,60 @@ describe("the mind of the walk", () => {
       [10, 20],
       [10, 20],
     ]);
+  });
+
+  it("counts no stop of the page in a wait, up to a limit, and lists each long one", async () => {
+    vi.useFakeTimers();
+    let slow = 30_000;
+    const slowly = async () => {
+      await new Promise((resolve) => setTimeout(resolve, slow));
+      slow = 0;
+      return { ...FOUND, count: 0 };
+    };
+    const { walk, eyes } = walker({ find: slowly });
+    const began = Date.now();
+    const told = walk.walk("task", async () => {
+      expect(await walk.until({ name: "OK" }, 20)).toBe(false);
+      // The page's 30 s and the wait's own 20.
+      expect(Date.now() - began).toBeGreaterThan(50_000);
+      // An answer the page itself was long about is no stop.
+      slow = 15_000;
+      eyes.own = 14_500;
+      await walk.has({ name: "OK" });
+      eyes.own = 0;
+      eyes.notes.push(
+        { what: "the page stood still", at: 0, ms: 12_000 },
+        { what: "nothing was drawn", at: 0, ms: 3_000 },
+      );
+      await walk.has({ name: "OK" });
+      slow = 1_000_000;
+      const again = Date.now();
+      expect(await walk.until({ name: "OK" }, 20)).toBe(false);
+      expect(Date.now() - again).toBeLessThan(1_001_000);
+    });
+    await vi.advanceTimersByTimeAsync(1_200_000);
+    expect(await told).toMatchObject({
+      doubts: [
+        expect.stringMatching(/^task-00: stopped: the page's answer to "find": 30.0 s from /),
+        "task-00: stopped: the page stood still: 12.0 s from 00:00:00",
+        expect.stringMatching(/"find": 1000.0 s from /),
+      ],
+    });
+    // What was left is spent: the next leg waits as long as it says.
+    slow = 40_000;
+    const next = walk.walk("lesson", async () => {
+      eyes.page = "old";
+      const again = Date.now();
+      setTimeout(() => {
+        eyes.page = "new";
+      }, 1_000);
+      expect(await walk.until({ name: "OK" }, 20)).toBe(false);
+      expect(Date.now() - again).toBeLessThan(41_000);
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await next).toMatchObject({
+      doubts: [expect.stringMatching(/^lesson-00: stopped: the page opened anew: 40.0 s from /)],
+    });
   });
 
   it("says what lies over a button it cannot press, with a picture of that", async () => {

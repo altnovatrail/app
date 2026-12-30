@@ -13,13 +13,20 @@ const LONG = 6 * 60_000;
  */
 const MINUTE = 55_000;
 const IN_A_ROW = 4;
+/** A press that takes longer, ms, waits for a screen that is not still: what the app does then is looked at. */
+const HELD = 20_000;
 
 /** The hand, and why it has given up, once it has. */
 export interface MachineHand extends Hand {
   readonly stuck: string | undefined;
 }
 
-export function machineHand(door: Door, now: () => number = Date.now): MachineHand {
+/** `held` is called while a press is still being waited for, once it has taken long. */
+export function machineHand(
+  door: Door,
+  held: (what: string) => void = () => {},
+  now: () => number = Date.now,
+): MachineHand {
   let slow = 0;
   let stuck: string | undefined;
   const ask = <T>(what: string, wanted: object = {}, limit = LONG): Promise<T> =>
@@ -27,7 +34,8 @@ export function machineHand(door: Door, now: () => number = Date.now): MachineHa
   /** A press or a turn, which is a moment's on a simulator that is well, however loaded. */
   const act = async (what: string, wanted: object) => {
     const began = now();
-    await ask(what, wanted);
+    const long = setTimeout(() => held(what), HELD);
+    await ask(what, wanted).finally(() => clearTimeout(long));
     slow = now() - began < MINUTE ? 0 : slow + 1;
     if (slow < IN_A_ROW) return;
     stuck = `each of the last ${IN_A_ROW} presses took a minute, for a screen that never goes still`;

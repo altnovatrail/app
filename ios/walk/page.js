@@ -39,6 +39,65 @@
   const page = Math.random().toString(36).slice(2);
   const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // What was late, told at the next coming for a question: a timer of a page that stood still, a
+  // frame the app did not draw while the page itself went on, and a call of the system's speech. A
+  // page out of sight is stopped by the system, and is not late.
+  const notes = [];
+  const note = (what, at) => notes.push({ what, at, ms: Date.now() - at });
+  const LATE = 2_000;
+  let beat = Date.now();
+  let stood = 0;
+  let drawing;
+  const beats = () => {
+    if (document.visibilityState === "hidden") {
+      drawing = undefined;
+    } else if (Date.now() - beat > LATE) {
+      note("the page stood still", beat);
+      stood += Date.now() - beat;
+    }
+    beat = Date.now();
+  };
+  const anew = () => {
+    beat = Date.now();
+    drawing = undefined;
+  };
+  document.addEventListener("visibilitychange", anew);
+  setInterval(() => {
+    beats();
+    if (drawing !== undefined || document.visibilityState === "hidden") return;
+    const mine = { at: beat };
+    drawing = mine;
+    // One frame at a time: a page that draws without end is never still for XCTest.
+    requestAnimationFrame(() => {
+      if (drawing !== mine) return;
+      drawing = undefined;
+      if (Date.now() - mine.at > LATE) note("nothing was drawn", mine.at);
+    });
+  }, 500);
+  const SLOW = 200;
+  const speech = window.speechSynthesis;
+  const calls = speech ? Object.getPrototypeOf(speech) : {};
+  for (const name of speech ? ["speak", "cancel", "getVoices"] : []) {
+    const call = calls[name];
+    calls[name] = function (...given) {
+      const at = Date.now();
+      // One behind another waits for its turn, and is not late.
+      if (name === "speak" && !this.speaking && !this.pending) {
+        let heard = false;
+        const word = ({ type }) => {
+          if (!heard && Date.now() - at > SLOW) note(`speech.speak() to its "${type}"`, at);
+          heard = true;
+        };
+        for (const type of ["start", "end", "error"]) given[0]?.addEventListener(type, word);
+      }
+      try {
+        return call.apply(this, given);
+      } finally {
+        if (Date.now() - at > SLOW) note(`speech.${name}() to its return`, at);
+      }
+    };
+  }
+
   // A widget says where its parts stand over the port the page hands it.
   let parts = [];
   let moving = false;
@@ -384,19 +443,27 @@
     let told = { page };
     for (;;) {
       try {
+        const taken = notes.length;
         // Of the type a form may send, so that it asks no preflight.
         const answer = await asked(`${SERVER}/walk/eyes`, {
           method: "POST",
-          body: JSON.stringify(told),
+          body: JSON.stringify({ ...told, notes }),
         });
+        notes.splice(0, taken);
         told = { page };
         if (answer.status !== 200) continue;
         const { id, look, ...wanted } = await answer.json();
+        beats();
+        const began = Date.now();
+        const before = stood;
         try {
           told = { page, id, seen: await looks[look](wanted) };
         } catch (reason) {
           told = { page, id, failed: String(reason) };
         }
+        beats();
+        // A look waits by itself for what moves: that is no stop of the page.
+        told.own = Date.now() - began - (stood - before);
       } catch {
         await later(500);
       }

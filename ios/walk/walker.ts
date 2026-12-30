@@ -79,6 +79,13 @@ export interface Part {
 /** What a press is to bring: a thing that comes, or anything asked of the page. */
 export type Until = Thing | (() => Promise<boolean>);
 
+/** Something of the page that was late: what, since when, and for how long. */
+interface Note {
+  readonly what: string;
+  readonly at: number;
+  readonly ms: number;
+}
+
 interface Question {
   readonly id: number;
   readonly asked: object;
@@ -100,6 +107,13 @@ export class Door {
   private latest = 0;
   /** When it last came for a question; 0 before the first time. */
   seen = 0;
+  /** The page that came last: another one after the app is opened anew. */
+  page: unknown;
+  /** What was late, as the page told it, till someone takes it. */
+  readonly notes: Note[] = [];
+  private readonly noted = new Set<string>();
+  /** How long the page itself was busy with the last answer, ms: the rest it was silent. */
+  own = 0;
 
   constructor(name: string) {
     this.name = name;
@@ -107,6 +121,14 @@ export class Door {
 
   readonly come = async (said: Record<string, unknown>): Promise<unknown> => {
     this.seen = Date.now();
+    this.page = said.page;
+    this.own = typeof said.own === "number" ? said.own : 0;
+    for (const note of (said.notes ?? []) as Note[]) {
+      // Told again by a page that had no answer.
+      const key = `${said.page} ${note.at} ${note.what}`;
+      if (!this.noted.has(key)) this.notes.push(note);
+      this.noted.add(key);
+    }
     const answered = this.given.get(said.id as number);
     if (answered !== undefined) {
       this.given.delete(answered.id);
@@ -163,6 +185,14 @@ export class Door {
   }
 }
 
+/** A page silent for longer has stood still, ms. */
+const QUICK = 2_000;
+/** A stop that is told in the list, not in the log alone, ms. */
+const LONG_STOP = 10_000;
+/** What the page may stand still over the limits of the waits, s in the container: once in a language, or a page that is dead would take it in every leg. */
+const MERCY = 120;
+
+const clock = (at: number) => new Date(at).toISOString().slice(11, 19);
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface WalkerOptions {
@@ -205,6 +235,8 @@ export class Walker {
   /** Whether the step that failed has left its picture. */
   private pictured = false;
   private doubts: string[] = [];
+  /** How long the page has stood still, ms: no wait counts it. */
+  private stood = 0;
 
   constructor(options: WalkerOptions) {
     this.language = options.language;
@@ -221,7 +253,7 @@ export class Walker {
   }
 
   say(words: string): void {
-    console.log(`${new Date().toISOString().slice(11, 19)} ${this.language} ${words}`);
+    console.log(`${clock(Date.now())} ${this.language} ${words}`);
   }
 
   /** A string of the dictionary; the places of its values matter only to its type. */
@@ -234,8 +266,31 @@ export class Walker {
     return { name: this.text(key), ...more };
   }
 
-  private ask<T>(look: string, wanted: object = {}): Promise<T> {
-    return this.eyes.ask<T>(look, wanted, 15_000 * this.slow);
+  private async ask<T>(look: string, wanted: object = {}): Promise<T> {
+    const { page } = this.eyes;
+    const began = Date.now();
+    const mercy = MERCY * 1000 * this.slow - this.stood;
+    let own = 0;
+    try {
+      const seen = await this.eyes.ask<T>(look, wanted, 15_000 * this.slow + mercy);
+      own = this.eyes.own;
+      return seen;
+    } finally {
+      const ms = Date.now() - began - own;
+      if (ms > QUICK) {
+        this.stood += Math.min(ms, mercy);
+        const what =
+          this.eyes.page === page ? `the page's answer to "${look}"` : "the page opened anew";
+        this.late({ what, at: began, ms });
+      }
+      for (const note of this.eyes.notes.splice(0)) this.late(note);
+    }
+  }
+  /** Tells what was late, in the log, and a long stop in the list too. */
+  private late({ what, at, ms }: Note): void {
+    if (ms > LONG_STOP)
+      this.note(`stopped: ${what}: ${(ms / 1000).toFixed(1)} s from ${clock(at)}`);
+    else this.say(`  late: ${what}: ${ms} ms from ${clock(at)}`);
   }
   find = (thing: Thing, bring = true) => this.ask<Found>("find", { ...thing, bring });
   names = (thing: Thing = {}) => this.ask<string[]>("names", thing);
@@ -260,10 +315,13 @@ export class Walker {
 
   /** Something wrong that the leg goes on past. */
   doubt(words: string): void {
+    this.note(words);
+    this.tellAsked();
+  }
+  private note(words: string): void {
     const file = `${this.leg}-${String(this.count).padStart(2, "0")}`;
     this.doubts.push(`${file}: ${words}`);
     this.say(`  ? ${words}`);
-    this.tellAsked();
   }
 
   /** What the page asked last, by the server and by the page itself: why a screen has no answer. */
@@ -271,13 +329,13 @@ export class Walker {
     for (const line of this.served.asked().slice(-40)) this.say(`  asked: ${line}`);
   }
 
-  /** Waits until it is so; false once the time is out. */
+  /** Waits until it is so; false once the time is out, but for what the page stood still. */
   async until(so: Until, seconds = 20): Promise<boolean> {
-    const end = Date.now() + seconds * 1000 * this.slow;
+    const end = Date.now() - this.stood + seconds * 1000 * this.slow;
     const is = typeof so === "function" ? so : () => this.has(so);
     for (;;) {
       if (await is().catch(() => false)) return true;
-      if (Date.now() > end) return false;
+      if (Date.now() - this.stood > end) return false;
       await wait(250);
     }
   }

@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import XCTest
 
@@ -624,6 +625,8 @@ final class ShellTests: XCTestCase {
         switch look {
         case "ready":
             return ["phone": UIDevice.current.userInterfaceIdiom == .phone]
+        case "speak":
+            return speak(asked["language"] as? String ?? "en", within: Double(number(asked["seconds"])))
         case "launch":
             let language = asked["language"] as? String ?? "en"
             app.terminate()
@@ -663,6 +666,36 @@ final class ShellTests: XCTestCase {
             troubles.append("no such thing: \(look)")
         }
         return [:]
+    }
+
+    /// A word said by the system's synthesis, waited for to its end: how long each part of it took, ms.
+    private func speak(_ language: String, within seconds: TimeInterval) -> [String: Any] {
+        final class Listener: NSObject, AVSpeechSynthesizerDelegate {
+            var began: Date?
+            var ended: Date?
+            func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+                began = Date()
+            }
+            func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+                ended = Date()
+            }
+        }
+        let start = Date()
+        func after(_ moment: Date) -> Int { Int(moment.timeIntervalSince(start) * 1000) }
+        var seen: [String: Any] = ["voices": AVSpeechSynthesisVoice.speechVoices().count, "listed": after(Date())]
+        let word = AVSpeechUtterance(string: language == "ru" ? "Привет" : "Hello")
+        word.voice = AVSpeechSynthesisVoice(language: language == "ru" ? "ru-RU" : "en-US")
+        let listener = Listener(), synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = listener
+        synthesizer.speak(word)
+        seen["returned"] = after(Date())
+        // The system tells the listener on this thread, which so must not sleep.
+        while listener.ended == nil, Date().timeIntervalSince(start) < seconds {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        if let began = listener.began { seen["began"] = after(began) }
+        if let ended = listener.ended { seen["ended"] = after(ended) }
+        return seen
     }
 
     /// A picture, with the tree where it is asked for, which takes long. A question of the system over the

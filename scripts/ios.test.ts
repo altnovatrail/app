@@ -335,6 +335,7 @@ echo "$name $*" >> "$FAKES/calls"
 case "$name" in
     jq) echo THE-ONE ;;
     plutil) echo said ;;
+    ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n busy$n"; done; echo "0.1 0:00.10 7 speechsynthesisd" ;;
     xcodebuild)
         cat "$FAKES/log"
         code="$(head -1 "$FAKES/tests")"
@@ -376,7 +377,16 @@ esac
       );
       for (const path of ["ios/test/signin.js", "ios/walk/page.js"]) writeFileSync(at(path), "");
       writeFileSync(at(`${app}/public/index.html`), "<head></head>");
-      const tools = ["xcrun", "xcodebuild", "node", "plutil", "codesign", "sysctl", "defaults"];
+      const tools = [
+        "xcrun",
+        "xcodebuild",
+        "node",
+        "plutil",
+        "codesign",
+        "sysctl",
+        "defaults",
+        "ps",
+      ];
       for (const path of [...tools, "jq"].map((name) => `bin/${name}`).concat("ios/walk/cert.sh")) {
         writeFileSync(at(path), TOOL);
         chmodSync(at(path), 0o755);
@@ -401,17 +411,25 @@ esac
         laid: calls.match(/^xcrun simctl keychain THE-ONE add-root-cert /gm)?.length,
         erased: calls.includes("xcrun simctl erase THE-ONE"),
         files: readdirSync(at("ios/out/iPad-27.2")).sort(),
+        busy: readFileSync(at("ios/out/iPad-27.2/ps.log"), "utf8"),
       };
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
   }
-  const FILES = ["boot.log", "run.log", "testWalk.log", "walk.log", "walk.txt"];
+  const FILES = ["boot.log", "ps.log", "run.log", "testWalk.log", "walk.log", "walk.txt"];
 
   it("passes with a walk that passed, and fails with one that did not", () => {
     const passed = { status: 0, walks: 1, laid: 1, erased: false, files: FILES };
     expect(walked([0], "")).toMatchObject(passed);
     expect(walked([1], waits(SYSTEM).repeat(5))).toMatchObject({ ...passed, status: 1 });
+  });
+
+  it("keeps the load, the five busiest programs and those of speech beside its log", () => {
+    const { busy } = walked([0], "");
+    expect(busy).toMatch(/^\d\d:\d\d:\d\d load /);
+    expect(busy.match(/busy\d/g)).toEqual(["busy1", "busy2", "busy3", "busy4", "busy5"]);
+    expect(busy).toContain("speechsynthesisd");
   });
 
   it("erases a simulator stuck by itself, and walks once more, once", { timeout: 60_000 }, () => {

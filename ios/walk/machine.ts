@@ -5,6 +5,7 @@
 //   node ios/walk/machine.ts <folder of the certificate> <folder of the pictures> <languages> <minutes>
 // Once the minutes are out no leg begins, and the list at the end says which were not walked. It ends
 // with 0 if every leg was walked and passed, with 3 if the hand gave up on a stuck screen, else with 1.
+import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ import { machineHand } from "./hand.ts";
 import { LEGS } from "./legs.ts";
 import { type Came, walkRound } from "./round.ts";
 import { readRecording, serve } from "./server.ts";
+import { warmUp } from "./voice.ts";
 import { Door, Walker } from "./walker.ts";
 
 const [certs, out, languages, minutes] = process.argv.slice(2);
@@ -34,7 +36,22 @@ const served = await serve({
   recording: readRecording(fileURLToPath(new URL("recorded.json.gz", import.meta.url))),
   doors: { eyes: eyes.come, hand: finger.come },
 });
-const hand = machineHand(finger);
+/** What the app's threads do while a press waits for it, a few times a walk: a look costs the machine. */
+const LOOKS = 4;
+let looks = 0;
+const hand = machineHand(finger, (what) => {
+  looks += 1;
+  console.log(`  held: the hand's "${what}" is not done after 20 s`);
+  if (looks > LOOKS) return;
+  const file = join(
+    out,
+    `sample-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.txt`,
+  );
+  const look = 'sample "$(pgrep -nx App)" 3 -file "$1"';
+  execFile("bash", ["-c", look, "bash", file], (reason) => {
+    if (reason) console.log(`  no look at the app's threads: ${reason.message}`);
+  });
+});
 const lines: string[] = [];
 /** Written as it goes: the walk may be stopped from outside. */
 const tell = (...more: string[]) => {
@@ -53,6 +70,7 @@ const rounds = (languages.split(",") as Language[]).flatMap((language, n, all) =
 const walkers = new Map<Language, Walker>();
 try {
   const { phone } = await finger.ask<{ phone: boolean }>("ready", {}, 15 * 60_000);
+  await warmUp(finger, languages.split(","), tell);
   came = await walkRound({
     legs: rounds.filter(({ leg }) => leg !== "half" || !phone),
     walk({ language, leg }) {
