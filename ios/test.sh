@@ -161,17 +161,34 @@ stuck_by_itself() {
     [[ "$(grep -B1 'notification not received' "$out/testWalk.log" | grep -o 'Wait for [^ ]*' | tail -4 | sort -u)" \
         == "Wait for com.apple.springboard" ]]
 }
+# The simulator studies each photo laid into its library, for minutes and on every core, some minutes
+# after it was laid, when the walk is on its way: requests are then not answered in the app's 30 s.
+unstudied() { # unstudied: the simulator's study of photos off, by whichever domain its launchd has it in
+    [[ -n "${CI:-}" ]] || return 0
+    local domain study=com.apple.mediaanalysisd
+    for domain in system "user/$(id -u)"; do
+        xcrun simctl spawn "$udid" launchctl disable "$domain/$study" >> "$out/run.log" 2>&1 || true
+        xcrun simctl spawn "$udid" launchctl bootout "$domain/$study" >> "$out/run.log" 2>&1 || true
+    done
+    if xcrun simctl spawn "$udid" launchctl list 2>> "$out/run.log" | grep -F "$study"; then
+        say "THE STUDY OF PHOTOS IS STILL THERE"
+    else
+        say "the study of photos is off"
+    fi
+}
 ready() { # ready: what the walk needs laid into the simulator
+    unstudied
     xcrun simctl keychain "$udid" add-root-cert "$certs/root.crt"
     xcrun simctl addmedia "$udid" walk/photo.png
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
     xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 }
-busy() { # busy: the load and the busiest programs, with those of speech wherever they stand, until it is killed
+busy() { # busy: the load and the busiest programs, with those of speech and of the study of photos wherever they stand, until it is killed
     while true; do
         echo "$(date +%T) load $(sysctl -n vm.loadavg)"
-        # Each column by itself: ps on macOS takes all after the first "=" for a heading.
-        ps -Acr -o pcpu= -o time= -o pid= -o comm= | awk 'NR <= 5 || tolower($0) ~ /speech|voice|tts|siri/' || true
+        # Each column by itself: ps on macOS takes all after the first "=" for a heading. The parent
+        # tells a simulator's program, a child of its launchd_sim, from the machine's own.
+        ps -Acr -o pcpu= -o time= -o pid= -o ppid= -o comm= | awk 'NR <= 5 || tolower($0) ~ /speech|voice|tts|siri|mediaanalysis|launchd_sim/' || true
         sleep 30
     done
 }
