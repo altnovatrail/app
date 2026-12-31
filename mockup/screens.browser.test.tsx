@@ -139,7 +139,13 @@ import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { WorksServer } from "../src/test/works.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
-import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
+import {
+  ABILITY_MODULES,
+  abilityMap,
+  abilityModules,
+  abilityProfile,
+  unsolvedProfile,
+} from "./abilities.ts";
 import {
   BRIEF_GOAL,
   BRIEF_HISTORY,
@@ -150,6 +156,7 @@ import {
   briefSkill,
   FRESH_HISTORY,
   FRESH_MAP,
+  UNSOLVED_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
 import { LEARNER_GISTS, NEWS } from "./notices.ts";
@@ -4440,7 +4447,7 @@ function goalOn(area: string): Goal {
 }
 
 function cognitiveMap(
-  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
+  answer: "brief" | "none" | "held" | "fresh" | "unsolved" | "young" | Stage,
   goal: Goal | null = BRIEF_GOAL,
   history: "brief" | "held" | "failed" = "brief",
   indicators: "brief" | "held" | "failed" = "brief",
@@ -4465,7 +4472,7 @@ function cognitiveMap(
 
 /** The api of the cognitive map, as `cognitiveMap` has it, and its screen. */
 function cognitiveParts(
-  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
+  answer: "brief" | "none" | "held" | "fresh" | "unsolved" | "young" | Stage,
   goal: Goal | null,
   history: "brief" | "held" | "failed",
   indicators: "brief" | "held" | "failed",
@@ -4484,23 +4491,27 @@ function cognitiveParts(
             ? {}
             : answer === "fresh"
               ? FRESH_MAP
-              : answer === "young"
-                ? YOUNG_MAP
-                : typeof answer === "number"
-                  ? abilityMap(answer)
-                  : BRIEF_MAP,
+              : answer === "unsolved"
+                ? UNSOLVED_MAP
+                : answer === "young"
+                  ? YOUNG_MAP
+                  : typeof answer === "number"
+                    ? abilityMap(answer)
+                    : BRIEF_MAP,
       // The tab Skills of the brief at its stage; Progress and Portrait keep RAW's map.
       getAbilityProfile: () =>
         answer === "held"
           ? new Promise<never>(() => {})
           : answer === "none"
             ? {}
-            : {
-                abilities: abilityProfile(
-                  typeof answer === "number" ? answer : 4,
-                  answer === "fresh",
-                ),
-              },
+            : answer === "unsolved"
+              ? { abilities: unsolvedProfile() }
+              : {
+                  abilities: abilityProfile(
+                    typeof answer === "number" ? answer : 4,
+                    answer === "fresh",
+                  ),
+                },
       getMapHistory: () => {
         if (history === "failed") throw new ConnectError("down", Code.Unavailable);
         if (history === "held") return new Promise<never>(() => {});
@@ -4565,7 +4576,11 @@ function cognitiveParts(
           profileId="p1"
           owner={!child}
           child={child}
-          goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
+          goal={
+            answer === "none" || answer === "fresh" || answer === "unsolved" || goal === null
+              ? undefined
+              : goal
+          }
         />
       </TaskOpeningProvider>
     </PackagesProvider>
@@ -4646,6 +4661,11 @@ async function profileDrawn() {
 /** The profile drawn, and on the phone the first skill toward the goal on the goal's card. */
 async function goalDrawn() {
   await profileDrawn();
+  await nextDrawn();
+}
+
+/** On the phone, the row Next of the goal's card read. */
+async function nextDrawn() {
   await waitFor(() => expect(document.querySelector(".nt-goal-next .nt-sk")).toBeNull(), {
     timeout: 5000,
   });
@@ -6293,6 +6313,36 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       ...cogHead(device, true),
       ...cogGoal(device, false),
       ...cogProfile(device, { filter: false }),
+    ],
+  },
+  {
+    state: "cog-unsolved",
+    devices: [device],
+    draw: cognitiveMap("unsolved"),
+    settle: async () => {
+      await screen.findByRole("heading", { name: "No tasks solved yet" });
+      await nextDrawn();
+    },
+    regions: [
+      ...cogHead(device, true),
+      ...cogGoal(device, false),
+      {
+        name: "the card",
+        mockup: { css: "section:has(#cm-unsolved-title)" },
+        app: { css: ".nt-cog-empty" },
+      },
+      {
+        name: "the card's title",
+        mockup: { css: "#cm-unsolved-title" },
+        app: { css: ".nt-cog-empty-title" },
+        followsText: "centre",
+      },
+      {
+        name: "Go to tasks",
+        mockup: { css: "section:has(#cm-unsolved-title) .cm-change" },
+        app: { css: "button.nt-cog-open" },
+        followsText: "centre",
+      },
     ],
   },
   {

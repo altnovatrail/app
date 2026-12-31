@@ -26,7 +26,8 @@
 // that did not go through says so over the map, with Try again. While
 // the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
 // to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
-// skills on the map yet".
+// skills on the map yet"; with modules and no task solved in any, "No tasks solved yet" on Skills
+// in the profile's place, a card that leads to Home, where each module's tasks start.
 import "./jsx.ts";
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
@@ -38,6 +39,7 @@ import { type MosaicCounts, mosaicCounts } from "@altnovatrail/skill-map/mosaic-
 import { create } from "@bufbuild/protobuf";
 import {
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -59,6 +61,7 @@ import { useNarrow } from "../app/narrow.ts";
 import { PopOver } from "../app/PopOver.tsx";
 import {
   COGNITIVE_MAP,
+  HOME,
   navigate,
   type Route,
   redirect,
@@ -361,12 +364,20 @@ function Legend({
   );
 }
 
-/**
- * The map of a profile with nothing to show: no module connected, or none of those connected on
- * it, which it does not name.
- */
-function Empty({ connected }: { readonly connected: boolean }) {
-  const { words } = useLanguage();
+/** A card in place of what is not there yet: its picture, its words and the button to what brings it. */
+function EmptyCard({
+  picture,
+  title: name,
+  text,
+  open,
+  to,
+}: {
+  readonly picture: ReactNode;
+  readonly title: string;
+  readonly text: string;
+  readonly open: string;
+  readonly to: Route;
+}) {
   const title = useId();
   return (
     <section className="nt-cog-empty" aria-labelledby={title}>
@@ -377,24 +388,59 @@ function Empty({ connected }: { readonly connected: boolean }) {
           fill="none"
           stroke="currentColor"
           strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           aria-hidden="true"
         >
-          <rect x="4" y="4" width="7" height="7" rx="2" strokeLinejoin="round" />
-          <rect x="13" y="4" width="7" height="7" rx="2" strokeLinejoin="round" />
-          <rect x="4" y="13" width="7" height="7" rx="2" strokeLinejoin="round" />
-          <path d="M16.5 13.5v6M13.5 16.5h6" strokeLinecap="round" />
+          {picture}
         </svg>
       </span>
       <h2 id={title} className="nt-cog-empty-title">
-        {words.text(connected ? "cognitive.none-title" : "cognitive.empty-title")}
+        {name}
       </h2>
-      <p className="nt-cog-empty-text">
-        {words.text(connected ? "cognitive.none-text" : "cognitive.empty-text")}
-      </p>
-      <button type="button" className="nt-cog-open" onClick={() => navigate(SUBJECTS)}>
-        {words.text("cognitive.empty-open")}
+      <p className="nt-cog-empty-text">{text}</p>
+      <button type="button" className="nt-cog-open" onClick={() => navigate(to)}>
+        {open}
       </button>
     </section>
+  );
+}
+
+/**
+ * The map of a profile with nothing to show: no module connected, or none of those connected on
+ * it, which it does not name.
+ */
+function Empty({ connected }: { readonly connected: boolean }) {
+  const { words } = useLanguage();
+  return (
+    <EmptyCard
+      picture={
+        <>
+          <rect x="4" y="4" width="7" height="7" rx="2" />
+          <rect x="13" y="4" width="7" height="7" rx="2" />
+          <rect x="4" y="13" width="7" height="7" rx="2" />
+          <path d="M16.5 13.5v6M13.5 16.5h6" />
+        </>
+      }
+      title={words.text(connected ? "cognitive.none-title" : "cognitive.empty-title")}
+      text={words.text(connected ? "cognitive.none-text" : "cognitive.empty-text")}
+      open={words.text("cognitive.empty-open")}
+      to={SUBJECTS}
+    />
+  );
+}
+
+/** Skills of a profile with modules and no task solved in any: no ability has a level yet. */
+function Unsolved() {
+  const { words } = useLanguage();
+  return (
+    <EmptyCard
+      picture={<path d="M4 19h4v-4.5h4V10h4V5.5h4" />}
+      title={words.text("cognitive.unsolved-title")}
+      text={words.text("cognitive.unsolved-text")}
+      open={words.text("cognitive.unsolved-open")}
+      to={HOME}
+    />
   );
 }
 
@@ -890,6 +936,8 @@ export function CognitiveMapScreen({
           )}
           {profile === undefined || shown === undefined || drawn === undefined ? (
             <ProfileLoading />
+          ) : whole?.rows.length === 0 ? (
+            <Unsolved />
           ) : (
             <AbilityProfile
               card={card}

@@ -809,7 +809,7 @@ const AREAS_MAPPED = {
  * An api of a profile with one module on the cognitive map, with none connected, or with one
  * connected and none on the map; the indicators of Portrait, the Russian words longest.
  */
-function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
+function cognitiveApi(profile: "map" | "unsolved" | "none" | "fell-out"): Api {
   return {
     module: {
       listConnectedModules: async () => ({
@@ -832,16 +832,27 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
                 ability("logic", "example/more-shares", 48, 9),
                 ability("numbers", "example/fair-shares", 85, 25),
               ].map((pair) => create(ModuleAbilitySchema, pair))
-            : [],
+            : profile === "unsolved"
+              ? [
+                  create(ModuleAbilitySchema, {
+                    area: "logic",
+                    moduleId: "example/fair-shares",
+                    skillCount: 2,
+                  }),
+                ]
+              : [],
       }),
       getCognitiveMap: async () =>
-        profile === "map"
+        profile === "map" || profile === "unsolved"
           ? {
               modules: [
                 {
                   moduleId: "example/fair-shares",
                   packageDigest: D1,
-                  skills: [{ skill: "counting", evidenceCount: 6, masteryBand: "b1" }],
+                  skills:
+                    profile === "map"
+                      ? [{ skill: "counting", evidenceCount: 6, masteryBand: "b1" }]
+                      : [],
                 },
               ],
               windowStart: { masteredSkills: [] },
@@ -2164,6 +2175,19 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     "the cognitive map with no subject connected",
     () => (
       <ApiProvider value={cognitiveApi("none")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelector(".nt-cog-empty")).not.toBeNull());
+    },
+  ],
+  [
+    "the cognitive map with a subject connected and no task solved",
+    () => (
+      <ApiProvider value={cognitiveApi("unsolved")}>
         <PackagesProvider value={AREAS_MAPPED}>
           <CognitiveMapScreen profileId="p1" />
         </PackagesProvider>

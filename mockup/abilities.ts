@@ -344,6 +344,16 @@ export function abilityProfile(stage = 4, fresh = false): Pair[] {
   });
 }
 
+/** The pairs of a new profile with no task solved, the mockup's `cog-unsolved`: no task, no level. */
+export function unsolvedProfile(): Pair[] {
+  return abilityProfile(1, true).map(({ area, moduleId, packageDigest, skillCount }) => ({
+    area,
+    moduleId,
+    packageDigest,
+    skillCount,
+  }));
+}
+
 /**
  * A new profile's own pairs of the olympiad module: the level, the tasks, none at the window's
  * start, the shares.

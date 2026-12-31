@@ -1103,6 +1103,9 @@ export const ru = {
   "cognitive.none-title": "На карте пока нет навыков",
   "cognitive.none-text":
     "У подключённых предметов сейчас нет навыков, которые карта может показать. Подключите предмет с навыками в разделе «Предметы», и его навыки появятся здесь",
+  "cognitive.unsolved-title": "Пока нет решённых задач",
+  "cognitive.unsolved-text": "Уровень каждого навыка появится здесь после первых задач",
+  "cognitive.unsolved-open": "К задачам",
   "cognitive.goal": "Цель для наставника",
   "cognitive.goal-until": "до {day}",
   "cognitive.goal-none": "Без цели — наставник ведёт все предметы ровно",

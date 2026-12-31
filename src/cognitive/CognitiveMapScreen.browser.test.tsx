@@ -5,8 +5,8 @@
 // without the start of the month, the learner's action and the device's time zone in each request
 // and "UTC" in place of a zone api does not know, the tabs and the arrows among them, the legend of
 // each tab, the letter's Review — the task skill of its module and the next task of that module,
-// with a warning while an attempt is open —, the map of a profile with no module, the modules it
-// leaves out, a failure with Try again, and the profile across the widths — with api on
+// with a warning while an attempt is open —, the map of a profile with no module and of one with no
+// task solved, the modules it leaves out, a failure with Try again, and the profile across the widths — with api on
 // connect-es's router and the open views on the device's memory.
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import { Action } from "@altnovatrail/contracts/novatrail/api/v1/attempt_pb.js";
@@ -37,7 +37,7 @@ import { page, userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import { type Api, createApi } from "../api/client.ts";
 import { formatHash } from "../app/hash.ts";
-import { COGNITIVE_MAP, SUBJECTS, TASK } from "../app/router.ts";
+import { COGNITIVE_MAP, HOME, SUBJECTS, TASK } from "../app/router.ts";
 import { TaskOpeningProvider } from "../app/TaskOpening.tsx";
 import { LessonProvider } from "../lesson/LessonContext.tsx";
 import { PackageChecks } from "../packages/checks.ts";
@@ -1116,6 +1116,38 @@ describe("the map with nothing to show, or not read", () => {
     for (const name of [GONE, "Слова", "Paper set", "Not on the map"]) {
       expect(shown).not.toContain(name);
     }
+  });
+
+  /** A pair of an area no task was solved in, as api answers it. */
+  const unsolved = (area: string, moduleId: string): AbilityInit => ({
+    area,
+    moduleId,
+    skillCount: 4,
+  });
+
+  it("says no task is solved yet in place of a table with no row, and leads to Home", async () => {
+    // An empty address is Home's already.
+    window.location.hash = formatHash(COGNITIVE_MAP);
+    await renderMap({
+      maps: [() => MAP_THREE],
+      abilities: [unsolved("logic", SHARES), unsolved("numbers", OTHER)],
+    });
+    const card = await screen.findByRole("region", { name: "No tasks solved yet" });
+    expect(card.querySelector(".nt-cog-empty-text")?.textContent).toBe(
+      "Each skill's level appears here after its first tasks",
+    );
+    // Neither the heads of the table nor the filter, though there are modules to choose among.
+    expect(document.querySelector(".nt-cog-prof")).toBeNull();
+    expect(document.querySelector("button.nt-cog-filter")).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    await userEvent.click(within(card).getByRole("button", { name: "Go to tasks" }));
+    expect(window.location.hash).toBe(formatHash(HOME));
+  });
+
+  it("keeps the table once one area has a task, the others not shown", async () => {
+    await renderMap({ abilities: [ability("logic", SHARES, 70, 1), unsolved("numbers", SHARES)] });
+    expect(rows(await drawnProfile())).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "No tasks solved yet" })).toBeNull();
   });
 
   it("tells an empty answer with subjects connected from one with none, by the list of them", async () => {
