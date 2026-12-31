@@ -350,8 +350,7 @@ case "$name" in
             *) exec /bin/sleep "$@" ;;
         esac
         ;;
-    ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n busy$n"; done; echo "0.1 0:00.10 7 speechsynthesisd"; echo "0.1 0:00.10 8 mediaanalysisd" ;;
-    launchctl) [[ "$1" != print || -f "$FAKES/studies" ]] || exit 113 ;;
+    ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n 1 busy$n"; done; echo "0.1 0:00.10 7 1 speechsynthesisd"; cat "$FAKES/studies" ;;
     xcodebuild)
         cat "$FAKES/log"
         code="$(head -1 "$FAKES/tests")"
@@ -383,7 +382,7 @@ esac
     env: Record<string, string> = { CI: "true" },
     tests: number[] = [],
     loads: number[] = [40],
-    studies = false,
+    studies = "0.0 0:02.60 8 1 mediaanalysisd\n",
   ) {
     const folder = mkdtempSync(join(tmpdir(), "ios-test-"));
     try {
@@ -408,14 +407,13 @@ esac
         "sysctl",
         "sleep",
         "defaults",
-        "launchctl",
         "ps",
       ];
       for (const path of [...tools, "jq"].map((name) => `bin/${name}`).concat("ios/walk/cert.sh")) {
         writeFileSync(at(path), TOOL);
         chmodSync(at(path), 0o755);
       }
-      if (studies) writeFileSync(at("studies"), "");
+      writeFileSync(at("studies"), studies);
       writeFileSync(at("log"), log);
       writeFileSync(at("loads"), `${loads.map((load) => load.toFixed(2)).join("\n")}\n`);
       writeFileSync(at("tests"), `${tests.join("\n")}\n`);
@@ -440,10 +438,12 @@ esac
           .split(/^node .*$/m)
           .slice(0, -1)
           .map((part) => part.match(/^sleep 20$/gm)?.length ?? 0),
-        // Where the machine's study of photos was put off before the walk.
+        // Where the simulator's study of photos was put off before the walk.
         unstudied: calls
           .split(/^node .*$/m)[0]
-          ?.match(/(?<=^launchctl bootout )[a-z]+(?=\/\d+\/com\.apple\.mediaanalysisd$)/gm),
+          ?.match(
+            /(?<=^xcrun simctl spawn THE-ONE launchctl bootout )[a-z]+(?=(\/\d+)?\/com\.apple\.mediaanalysisd$)/gm,
+          ),
         erased: calls.includes("xcrun simctl erase THE-ONE"),
         files: readdirSync(at("ios/out/iPad-27.2")).sort(),
         busy: readFileSync(at("ios/out/iPad-27.2/ps.log"), "utf8"),
@@ -469,14 +469,15 @@ esac
     expect(busy).toContain("mediaanalysisd");
   });
 
-  it("puts the machine's own study of photos off before the walk, and says where it could not", () => {
+  it("puts the simulator's study of photos off before the walk, and says what it took all the same", () => {
     const off = walked([0], "");
-    expect(off).toMatchObject({ status: 0, unstudied: ["gui", "user"] });
-    expect(off.said).toContain("the study of photos is off");
-    const still = walked([0], "", undefined, [], undefined, true);
-    expect(still).toMatchObject({ status: 0, walks: 1 });
-    expect(still.said).toContain("THE STUDY OF PHOTOS IS STILL THERE");
-    // A person's own machine is left as it is.
+    expect(off).toMatchObject({ status: 0, unstudied: ["system", "user"] });
+    expect(off.said).toContain("took 0 s of the processor in the simulator, 3 s on the machine");
+    const studies = "205.0 1:11.26 9 4 mediaanalysisd\n0.0 0:02.60 8 1 mediaanalysisd\n";
+    const all = walked([0], "", undefined, [], undefined, studies);
+    expect(all).toMatchObject({ status: 0, walks: 1 });
+    expect(all.said).toContain("took 71 s of the processor in the simulator, 3 s on the machine");
+    // A person's own simulator is left as it is.
     expect(walked([0], "", {}).unstudied).toBeNull();
   });
 

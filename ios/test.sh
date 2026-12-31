@@ -161,18 +161,26 @@ stuck_by_itself() {
     [[ "$(grep -B1 'notification not received' "$out/testWalk.log" | grep -o 'Wait for [^ ]*' | tail -4 | sort -u)" \
         == "Wait for com.apple.springboard" ]]
 }
-# It comes in the middle of the walk, and requests are then not answered in the app's 30 s.
-unstudied() { # unstudied: the machine's own study of photos off, which takes its cores for minutes
+# The simulator studies each photo laid into its library, for minutes and on two cores, some minutes
+# after it was laid, when the walk is on its way: requests are then not answered in the app's 30 s.
+unstudied() { # unstudied: the simulator's study of photos off, by whichever domain its launchd has it in
     [[ -n "${CI:-}" ]] || return 0
-    local domain study=com.apple.mediaanalysisd still=""
-    for domain in "gui/$(id -u)" "user/$(id -u)"; do
-        launchctl disable "$domain/$study" >> "$out/run.log" 2>&1 || true
-        launchctl bootout "$domain/$study" >> "$out/run.log" 2>&1 || true
-        if launchctl print "$domain/$study" > /dev/null 2>&1; then still=1; fi
+    local domain study=com.apple.mediaanalysisd
+    for domain in system "user/$(id -u)"; do
+        xcrun simctl spawn "$udid" launchctl disable "$domain/$study" >> "$out/run.log" 2>&1 || true
+        xcrun simctl spawn "$udid" launchctl bootout "$domain/$study" >> "$out/run.log" 2>&1 || true
     done
-    if [[ -n "$still" ]]; then say "THE STUDY OF PHOTOS IS STILL THERE"; else say "the study of photos is off"; fi
+}
+# launchctl lists a service put off as well as one that runs, so the programs seen are asked instead.
+studied() { # studied: what the study of photos took of the processor in the walk, the simulator's and the machine's own
+    awk '$NF ~ /mediaanalysisd/ && NF == 5 {
+        split($2, t, ":"); whose = $4 == 1 ? "machine" : "simulator"
+        key = whose SUBSEP $3; now = t[1] * 60 + t[2]
+        if (now > took[key]) { sum[whose] += now - took[key]; took[key] = now }
+    } END { printf "the study of photos took %.0f s of the processor in the simulator, %.0f s on the machine\n", sum["simulator"], sum["machine"] }' "$out/ps.log"
 }
 ready() { # ready: what the walk needs laid into the simulator
+    unstudied
     xcrun simctl keychain "$udid" add-root-cert "$certs/root.crt"
     xcrun simctl addmedia "$udid" walk/photo.png
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
@@ -223,7 +231,6 @@ if [[ "$part" == walk ]]; then
     script test/signin.js walk/page.js
     busy > "$out/ps.log" 2>&1 &
     watch=$!
-    unstudied
     ready
     calm
     before="$failed" code=0
@@ -246,6 +253,7 @@ if [[ "$part" == walk ]]; then
         fi
     fi
     [[ "$code" == 0 ]] || failed=1
+    say "$(studied)"
     exit "$failed"
 fi
 client ""
