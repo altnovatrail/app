@@ -400,6 +400,18 @@ export class Walker {
     throw new Error(`pressed ${what}, and what it brings never came`);
   }
 
+  /**
+   * Waits for what the app has asked its service for. A machine at a standstill cuts a request short, and
+   * the app then offers to ask again: it is asked once, as a learner would, and that stays a doubt.
+   */
+  async answered(brings: Thing, retry: Thing, what: string, seconds = 60): Promise<void> {
+    const came = async () => (await this.has(brings)) || (await this.has(retry));
+    await this.see(came, what, seconds);
+    if (await this.has(brings)) return;
+    this.doubt(`${what}: no answer, and asked for once more`);
+    await this.press(retry, brings, { seconds });
+  }
+
   /** Types into a field, which takes the focus by a press. */
   async write(field: Thing, text: string, shown: Until): Promise<void> {
     await this.press(field);

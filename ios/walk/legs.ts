@@ -44,18 +44,14 @@ async function signIn(w: Walker): Promise<void> {
   if (!(await past(w))) await w.press(google, () => past(w), { seconds: 60 });
 }
 
+/** The button that asks again for a screen that had no answer. */
+const again = (w: Walker) => w.named("boot.retry", { in: "main" });
+
 /** From the launch to a learner's Home: the owner's card stands first, the child's after it. */
 async function enter(w: Walker, who: "owner" | "child"): Promise<void> {
   await signIn(w);
   const learner: Thing = { css: "button.nt-learner", n: who === "owner" ? 0 : 1 };
-  const retry = w.named("boot.retry", { in: "main" });
-  const came = async () => (await w.has(HOME)) || (await w.has(retry));
-  /** A Home that had no answer is told of, with what it asked, and asked once more. */
-  const home = async () => {
-    if (!(await w.has(retry))) return;
-    w.doubt("Home had no answer, and was asked once more");
-    await w.press(retry, HOME, { seconds: 60 });
-  };
+  const came = async () => (await w.has(HOME)) || (await w.has(again(w)));
   if (who === "child") {
     const got = w.named("notice.ok");
     await w.press(learner, async () => (await came()) || (await w.has(got)));
@@ -67,7 +63,7 @@ async function enter(w: Walker, who: "owner" | "child"): Promise<void> {
     await w.press(learner, PAD);
     await pin(w, came);
   }
-  await home();
+  await w.answered(HOME, again(w), "Home");
   await w.calm();
 }
 
@@ -101,13 +97,13 @@ async function child(w: Walker): Promise<void> {
   const names = NAMES[w.language];
   await signIn(w);
   await w.step("pin", () => w.press(w.named("choose.add", { how: "starts" }), PAD));
-  const again = w.named("pin.again", { css: "h1, h2" });
+  const repeat = w.named("pin.again", { css: "h1, h2" });
   const naming = w.named("add.title", { css: "h1" });
   // Where the account has its PIN already, once is enough.
   await w.step("pin-again", () =>
-    pin(w, async () => (await w.has(again)) || (await w.has(naming))),
+    pin(w, async () => (await w.has(repeat)) || (await w.has(naming))),
   );
-  if (await w.has(again)) await w.step("child", () => pin(w, naming));
+  if (await w.has(repeat)) await w.step("child", () => pin(w, naming));
   await w.step("child-name", () =>
     w.write({ css: 'main input[type="text"]' }, names.child, async () => true),
   );
@@ -136,9 +132,15 @@ async function child(w: Walker): Promise<void> {
     }),
   );
   const own: Thing = { css: "button.nt-learner", n: 1 };
-  await w.step("notice", () => w.press(own, w.named("notice.ok")));
+  await w.step("notice", async () => {
+    await w.answered(own, again(w), "the cards of the learners");
+    await w.press(own, w.named("notice.ok"));
+  });
   await w.both("notice");
-  await w.step("home", () => w.press(w.named("notice.ok"), HOME));
+  await w.step("home", async () => {
+    await w.press(w.named("notice.ok"), async () => (await w.has(HOME)) || (await w.has(again(w))));
+    await w.answered(HOME, again(w), "Home");
+  });
 }
 
 const DIALOG: Thing = { css: "dialog[open]" };
@@ -490,7 +492,10 @@ async function paper(w: Walker): Promise<void> {
     await w.see(w.named("paper.start"), "the page", 40);
   });
   const found: Thing = { name: w.text("paper.deselect", { n: 1 }) };
-  await w.step("found", () => w.see(found, "the tasks on the page", 60));
+  // The app waits for the tasks of a page for a minute and a half.
+  await w.step("found", () =>
+    w.answered(found, w.named("paper.find-again"), "the tasks on the page", 100),
+  );
   await w.both("found");
   await w.step("sheet", () => w.press(w.named("paper.start"), SHEET, { seconds: 60 }));
   await w.step("solution", () =>

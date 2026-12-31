@@ -161,23 +161,18 @@ stuck_by_itself() {
     [[ "$(grep -B1 'notification not received' "$out/testWalk.log" | grep -o 'Wait for [^ ]*' | tail -4 | sort -u)" \
         == "Wait for com.apple.springboard" ]]
 }
-# The simulator studies each photo laid into its library, for minutes and on every core, some minutes
-# after it was laid, when the walk is on its way: requests are then not answered in the app's 30 s.
-unstudied() { # unstudied: the simulator's study of photos off, by whichever domain its launchd has it in
+# It comes in the middle of the walk, and requests are then not answered in the app's 30 s.
+unstudied() { # unstudied: the machine's own study of photos off, which takes its cores for minutes
     [[ -n "${CI:-}" ]] || return 0
-    local domain study=com.apple.mediaanalysisd
-    for domain in system "user/$(id -u)"; do
-        xcrun simctl spawn "$udid" launchctl disable "$domain/$study" >> "$out/run.log" 2>&1 || true
-        xcrun simctl spawn "$udid" launchctl bootout "$domain/$study" >> "$out/run.log" 2>&1 || true
+    local domain study=com.apple.mediaanalysisd still=""
+    for domain in "gui/$(id -u)" "user/$(id -u)"; do
+        launchctl disable "$domain/$study" >> "$out/run.log" 2>&1 || true
+        launchctl bootout "$domain/$study" >> "$out/run.log" 2>&1 || true
+        if launchctl print "$domain/$study" > /dev/null 2>&1; then still=1; fi
     done
-    if xcrun simctl spawn "$udid" launchctl list 2>> "$out/run.log" | grep -F "$study"; then
-        say "THE STUDY OF PHOTOS IS STILL THERE"
-    else
-        say "the study of photos is off"
-    fi
+    if [[ -n "$still" ]]; then say "THE STUDY OF PHOTOS IS STILL THERE"; else say "the study of photos is off"; fi
 }
 ready() { # ready: what the walk needs laid into the simulator
-    unstudied
     xcrun simctl keychain "$udid" add-root-cert "$certs/root.crt"
     xcrun simctl addmedia "$udid" walk/photo.png
     [[ -z "${CI:-}" ]] || defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
@@ -228,6 +223,7 @@ if [[ "$part" == walk ]]; then
     script test/signin.js walk/page.js
     busy > "$out/ps.log" 2>&1 &
     watch=$!
+    unstudied
     ready
     calm
     before="$failed" code=0

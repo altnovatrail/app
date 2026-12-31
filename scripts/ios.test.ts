@@ -351,7 +351,7 @@ case "$name" in
         esac
         ;;
     ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n busy$n"; done; echo "0.1 0:00.10 7 speechsynthesisd"; echo "0.1 0:00.10 8 mediaanalysisd" ;;
-    xcrun) [[ "$*" != *"launchctl list" || ! -f "$FAKES/studies" ]] || echo "17 0 com.apple.mediaanalysisd" ;;
+    launchctl) [[ "$1" != print || -f "$FAKES/studies" ]] || exit 113 ;;
     xcodebuild)
         cat "$FAKES/log"
         code="$(head -1 "$FAKES/tests")"
@@ -408,6 +408,7 @@ esac
         "sysctl",
         "sleep",
         "defaults",
+        "launchctl",
         "ps",
       ];
       for (const path of [...tools, "jq"].map((name) => `bin/${name}`).concat("ios/walk/cert.sh")) {
@@ -439,11 +440,10 @@ esac
           .split(/^node .*$/m)
           .slice(0, -1)
           .map((part) => part.match(/^sleep 20$/gm)?.length ?? 0),
-        // What was asked of the study of photos before each photo was laid.
+        // Where the machine's study of photos was put off before the walk.
         unstudied: calls
-          .split(/^xcrun simctl addmedia .*$/m)
-          .slice(0, -1)
-          .map((part) => part.match(/launchctl disable .*mediaanalysisd$/gm)?.length ?? 0),
+          .split(/^node .*$/m)[0]
+          ?.match(/(?<=^launchctl bootout )[a-z]+(?=\/\d+\/com\.apple\.mediaanalysisd$)/gm),
         erased: calls.includes("xcrun simctl erase THE-ONE"),
         files: readdirSync(at("ios/out/iPad-27.2")).sort(),
         busy: readFileSync(at("ios/out/iPad-27.2/ps.log"), "utf8"),
@@ -469,15 +469,15 @@ esac
     expect(busy).toContain("mediaanalysisd");
   });
 
-  it("puts the simulator's study of photos off before it lays one, and says where it could not", () => {
+  it("puts the machine's own study of photos off before the walk, and says where it could not", () => {
     const off = walked([0], "");
-    expect(off).toMatchObject({ status: 0, unstudied: [2] });
+    expect(off).toMatchObject({ status: 0, unstudied: ["gui", "user"] });
     expect(off.said).toContain("the study of photos is off");
     const still = walked([0], "", undefined, [], undefined, true);
     expect(still).toMatchObject({ status: 0, walks: 1 });
     expect(still.said).toContain("THE STUDY OF PHOTOS IS STILL THERE");
-    // A person's own simulator is left as it is.
-    expect(walked([0], "", {}).unstudied).toEqual([0]);
+    // A person's own machine is left as it is.
+    expect(walked([0], "", {}).unstudied).toBeNull();
   });
 
   it("begins on a machine calm twice in a row, or after a quarter of an hour, and at once on a person's own", () => {

@@ -607,6 +607,42 @@ describe("the mind of the walk", () => {
     ]);
   });
 
+  it("asks once more for what had no answer, by the app's own button, and lists that", async () => {
+    vi.useFakeTimers();
+    const [tasks, retry] = [{ name: "Tasks" }, { name: "Again" }];
+    /** What the app shows: the button that asks again, and after so many presses the tasks. */
+    const asked = async (needed: number) => {
+      const seen = walker({
+        find: (thing) => {
+          const there =
+            ((thing as { name: string }).name === "Tasks") === seen.taps.length >= needed;
+          return { ...FOUND, count: there ? 1 : 0 };
+        },
+      });
+      const walked = seen.walk.walk("paper", () =>
+        seen.walk.answered(tasks, retry, "the tasks", 5),
+      );
+      await vi.advanceTimersByTimeAsync(120_000);
+      return { ...(await walked), taps: seen.taps.length };
+    };
+    expect(await asked(0)).toMatchObject({ doubts: [], taps: 0 });
+    const once = await asked(1);
+    expect(once).toMatchObject({ taps: 1 });
+    expect(once.failed).toBeUndefined();
+    expect(once.doubts).toEqual(["paper-00: the tasks: no answer, and asked for once more"]);
+    expect((await asked(9)).failed).toContain("what it brings never came");
+  });
+
+  it("says what never came where the app does not offer to ask again", async () => {
+    vi.useFakeTimers();
+    const { walk } = walker({ find: () => ({ ...FOUND, count: 0 }) });
+    const walked = walk.walk("paper", () =>
+      walk.answered({ name: "A" }, { name: "B" }, "the tasks", 5),
+    );
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect((await walked).failed).toBe("never came: the tasks");
+  });
+
   it("counts no stop of the page in a wait, up to a limit, and lists each long one", async () => {
     vi.useFakeTimers();
     let slow = 30_000;
