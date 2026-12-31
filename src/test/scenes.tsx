@@ -10,7 +10,7 @@ import { InviteScreen } from "../account/InviteScreen.tsx";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { ShellBar } from "../app/Shell.tsx";
-import { Solve } from "../paper/Solve.tsx";
+import { type ModuleSide, Solve } from "../paper/Solve.tsx";
 import { HomeScreen } from "../subjects/MySubjects.tsx";
 import { walkFixture } from "./walk.tsx";
 
@@ -61,6 +61,7 @@ export async function statementPicture(height = 200): Promise<Blob> {
 export function taskSheet(
   crop: Blob,
   onKeep: ComponentProps<typeof Solve>["onKeep"] = () => {},
+  answers: Pick<ModuleSide, "options" | "optionsOpen"> = {},
 ): ReactNode {
   return (
     <ApiProvider value={{} as Api}>
@@ -83,6 +84,7 @@ export function taskSheet(
           onSolved: () => {},
           onNext: () => {},
           nexting: false,
+          ...answers,
         }}
       />
     </ApiProvider>

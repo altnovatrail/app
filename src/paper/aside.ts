@@ -157,6 +157,36 @@ interface Box {
   readonly bottom: number;
 }
 
+/**
+ * Whether the sheet of the task has its size, by which the canvas lays the paper: till then its options
+ * are not to open by themselves. The canvas would open them in its first frame before it lays the paper,
+ * where the picture was read first, as on a busy device, and size them for a paper not laid: twice as
+ * large on a phone, and smaller than a finger in a wide window.
+ */
+export function useSized(
+  element: RefObject<CanvasElement | null>,
+  taskId: string | undefined,
+): boolean {
+  // Each task has a sheet of its own.
+  const [sized, setSized] = useState<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const sheet = element.current;
+    if (sheet === null || taskId === undefined) return;
+    // Told after the canvas, which has observed itself since it was made.
+    const observer = new ResizeObserver(() => {
+      if (sheet.clientWidth === 0) return;
+      observer.disconnect();
+      setSized(taskId);
+    });
+    observer.observe(sheet);
+    return () => {
+      observer.disconnect();
+      setSized(undefined);
+    };
+  }, [element, taskId]);
+  return sized !== undefined && sized === taskId;
+}
+
 /** The box round the parts of the sheet laid, client px; none while none is. */
 function boxOf(sheet: Sheet, ...parts: string[]): Box | undefined {
   const boxes = parts
@@ -1246,8 +1276,9 @@ export function useSizeBack(
     let turned = false;
     // A pointer is being lifted: a paper it has moved is told of now, whatever the window did meanwhile.
     let lifts = false;
-    // The statement then: one laid anew for the next step of a lesson has no place from before.
-    let { paper } = sheet;
+    // The statement then: one laid anew for the next step of a lesson has no place from before. Other
+    // options, or the same ones open, come in another paper of the same statement.
+    let statement = sheet.paper?.statement;
     let waits: (() => void) | undefined;
     // On the way to another window: a turn comes as several changes of size.
     let going = false;
@@ -1260,11 +1291,11 @@ export function useSizeBack(
       if (going || (nowWide === wide && nowHigh === high)) return;
       going = true;
       const acts = sheet.history?.length ?? 0;
-      if (acts !== work || sheet.paper !== paper) lays = [];
+      if (acts !== work || sheet.paper?.statement !== statement) lays = [];
       lays = lays.filter((lay) => lay.wide !== wide || lay.high !== high);
       if (last !== undefined && !unlaid(sheet, last)) lays.push({ wide, high, tracing: last });
       work = acts;
-      paper = sheet.paper;
+      statement = sheet.paper?.statement;
       turned = true;
     };
     const back = () => {
@@ -1301,7 +1332,7 @@ export function useSizeBack(
       const lay = laidFor.get(sheet) ?? last;
       laidFor.delete(sheet);
       const own = !turned || lifts;
-      const same = sheet.paper === paper;
+      const same = sheet.paper?.statement === statement;
       // Where the page is laid out as before, the window tells of a size it has not come to yet, or of
       // less for the keyboard.
       const ahead = innerWidth !== wide || innerHeight !== high;

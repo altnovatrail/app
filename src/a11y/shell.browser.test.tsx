@@ -520,9 +520,9 @@ describe("the work beside a task's card, over the tutor's field in use", MANY, (
   };
 
   /** A task with a line written under its card. */
-  async function written() {
+  async function written(answers: Parameters<typeof taskSheet>[2] = {}) {
     await windowBy(UP, 0);
-    show(taskSheet(await statementPicture(420)));
+    show(taskSheet(await statementPicture(420), undefined, answers));
     const on = await surface();
     await vi.waitFor(() => expect(card()).toBeDefined());
     await settled();
@@ -544,8 +544,15 @@ describe("the work beside a task's card, over the tutor's field in use", MANY, (
     await settled();
   };
 
-  it("lies as it was written while the keyboard comes and goes", async () => {
-    const { lies, before, work } = await written();
+  const OPEN = {
+    options: { item: 0, slot: 0, options: ["5", "6", "7"], bound: true },
+    optionsOpen: true,
+  };
+  it.each([
+    ["", {}],
+    [", its options open by themselves", OPEN],
+  ])("lies as it was written while the keyboard comes and goes%s", async (_, answers) => {
+    const { lies, before, work } = await written(answers);
     await ask();
     const over = view();
     (await screen.findByRole("textbox")).focus();

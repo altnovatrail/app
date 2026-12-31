@@ -1492,7 +1492,8 @@ it("opens the options at once on a task answered by a tap, and Check asks for on
   });
   // api says how the answer goes by the way the profile's work would go: the key held here.
   expect(opened[0]?.ownKeyProvider).toBe("anthropic");
-  expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true });
+  // As soon as the sheet has its size, by which they open.
+  await waitFor(() => expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true }));
   // A draft on the sheet is no answer.
   writeOn(sheet());
   await userEvent.click(row().getByRole("button", { name: "Check" }));
@@ -1519,7 +1520,7 @@ it("has no Check once a tap has answered right, where a tap alone is the answer,
 it("opens the options of a choice at once for a profile that answers by a tap, api saying nothing of it", async () => {
   const { opened } = await renderSheet({ answersByTap: true });
   expect(opened[0]?.ownKeyProvider).toBe("");
-  expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true });
+  await waitFor(() => expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true }));
 });
 
 /** Statements that ask for one of "these", which are the options themselves. */
@@ -2809,6 +2810,54 @@ for (const [width, height, words] of [
     await screen.findByText("Not yet");
     await sheetRests();
     if (width < 600) expect(clear(CARD)[1]).toBeGreaterThanOrEqual(-1);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await sheetRests();
+    expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);
+  });
+
+for (const [width, height, words] of [
+  [390, 844, 110],
+  [1180, 820, 190],
+] as const)
+  it(`opens the options by the paper as it is laid, its picture read before the browser tells of the sheet's size, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    // As on a busy device, whose first frame comes after the picture: nobody is told of a size till then.
+    let told = false;
+    const waits: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class extends ResizeObserver {
+        constructor(call: ResizeObserverCallback) {
+          super((entries, observer) => {
+            if (told) call(entries, observer);
+            else waits.push(() => call(entries, observer));
+          });
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const statement = [...full(words), { text: OF_THESE.en }];
+    await renderSheet({ task: { ...CHOICE, statement }, options: COUNTS });
+    await waitFor(() => expect(sheet().paper).toBeDefined());
+    const picture = sheet().paper?.statement as Blob;
+    // The element has begun to read it already, and reads its pixels after that.
+    for (let n = 0; n < 3; n += 1) (await createImageBitmap(picture)).close();
+    await new Promise((done) => setTimeout(done, 200));
+    told = true;
+    for (const tell of waits) tell();
+    await paperLaid();
+    await sheetRests();
+    const { box, at } = laidOut();
+    const option = box(".tracing-choices .options button").height;
+    expect(option).toBeGreaterThanOrEqual(43);
+    expect(option).toBeLessThan(56);
+    // A card that comes and goes leaves the sheet at its statement.
+    const stood = at();
+    tap(0);
+    await screen.findByText("Not yet");
+    await sheetRests();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await sheetRests();
     expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);

@@ -139,6 +139,7 @@ import {
   useClearOptions,
   useOptionsInSight,
   useSizeBack,
+  useSized,
   useTutorPlace,
 } from "./aside.ts";
 import { BarButton, fitRow, useBarFit } from "./BarFit.tsx";
@@ -618,6 +619,7 @@ export function Solve({
   const taskPin = useReportPin(adult, true);
   // Where the open window stands over the sheet, which makes room for it.
   const tutorAt = useTutorPlace(element, taskId, open);
+  const sized = useSized(element, taskId);
   useCardInSight(element, row, taskId);
   useOptionsInSight(element, row, taskId);
   // The cards of a reading, of what a Check misses and of the verdict stand over the row while the
@@ -2197,7 +2199,7 @@ export function Solve({
               from,
               shown?.options,
               module?.goalSign,
-              module?.optionsOpen === true && shown !== undefined,
+              module?.optionsOpen === true && shown !== undefined && sized,
             )}
             {...(style === undefined ? {} : { style })}
             {...(shown === undefined
