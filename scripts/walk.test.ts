@@ -334,19 +334,20 @@ describe("the hand of a simulator", () => {
   });
 });
 
-describe("the app opened by the hand", () => {
-  it("is opened once more where the system was late, and fails by the second time or by another reason", async () => {
-    const late = new Error("the hand: Failed to launch org.example.app: Timed out while launching");
-    const ask = vi.fn();
-    const hand = machineHand({ ask } as unknown as Door);
-    ask.mockRejectedValueOnce(late).mockResolvedValueOnce({});
-    await hand.launch("en");
-    expect(ask).toHaveBeenCalledTimes(2);
-    ask.mockRejectedValueOnce(late).mockRejectedValueOnce(late);
-    await expect(hand.launch("en")).rejects.toThrow("Timed out");
-    ask.mockClear().mockRejectedValueOnce(new Error("the hand never answered"));
-    await expect(hand.launch("en")).rejects.toThrow("never answered");
-    expect(ask).toHaveBeenCalledTimes(1);
+describe("the door of a page", () => {
+  it("tells once another page than the last comes, and asks with no limit where there is none", async () => {
+    vi.useFakeTimers();
+    const door = new Door("the page");
+    void door.come({ page: "a" });
+    const came = vi.fn();
+    void door.another().then(came);
+    const asked = door.ask("launch", {}, Number.POSITIVE_INFINITY);
+    void door.come({ page: "a" });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(came).not.toHaveBeenCalled();
+    void door.come({ page: "b", id: 1, seen: "opened" });
+    expect(await asked).toBe("opened");
+    expect(came).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -522,11 +523,18 @@ describe("the mind of the walk", () => {
   };
 
   /** A walker over a page that answers by these. */
-  function walker(page: Record<string, (wanted: object) => unknown>) {
+  function walker(
+    page: Record<string, (wanted: object) => unknown>,
+    {
+      launch = async () => {},
+      another = async () => {},
+      until = undefined as number | undefined,
+    } = {},
+  ) {
     const taps: (readonly number[])[] = [];
     const shots: string[] = [];
     const hand = {
-      launch: async () => {},
+      launch,
       turn: async () => {},
       tap: async (at: readonly number[]) => void taps.push(at),
       shot: async (name: string) => void shots.push(name),
@@ -535,6 +543,7 @@ describe("the mind of the walk", () => {
       own: 0,
       page: undefined as unknown,
       notes: [],
+      another,
       ask: async (look: string, wanted: object) =>
         (
           page[look] ?? { calm: () => ({ calm: true }), names: () => [], state: () => STATE }[look]
@@ -555,9 +564,33 @@ describe("the mind of the walk", () => {
       out: folder,
       phone: true,
       slow: 1,
+      ...(until === undefined ? {} : { until }),
     });
     return { walk, taps, shots, served, eyes };
   }
+
+  it("waits for the app and its page for as long as they take, but not over the walk's end, and tells of a long wait", async () => {
+    vi.useFakeTimers();
+    const taking = (ms: number) => () => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    const work = vi.fn(async () => {});
+    const slow = walker({}, { launch: taking(300_000), another: taking(600_000) });
+    const opened = slow.walk.walk("first", work);
+    await vi.advanceTimersByTimeAsync(599_000);
+    expect(work).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const { failed, doubts } = await opened;
+    expect(failed).toBeUndefined();
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(doubts.join()).toContain("the app was opening: 600.0 s");
+
+    const never = walker({}, { another: () => new Promise(() => {}), until: Date.now() + 900_000 });
+    const over = never.walk.walk("first", work);
+    await vi.advanceTimersByTimeAsync(960_000);
+    expect((await over).failed).toBe("the app had not opened by the end of the walk");
+    const broken = walker({}, { launch: () => Promise.reject(new Error("the app closed")) });
+    expect((await broken.walk.walk("first", work)).failed).toBe("the app closed");
+    expect(work).toHaveBeenCalledTimes(1);
+  });
 
   it("presses again what an overloaded machine has lost", async () => {
     vi.useFakeTimers();

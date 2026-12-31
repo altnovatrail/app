@@ -17,10 +17,35 @@ final class ShellTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Whether an app is being opened now, and whether XCTest has given its launch up.
+    private var opening = false
+    private var givenUp = false
+
+    /// Opens an app and comes back once the system shows it. XCTest gives a launch up after minutes of its
+    /// own while a loaded machine is still at it, and the app opens a moment later: that is no failure,
+    /// and the app is waited for with no limit but the machine's for the whole run. A launch that failed
+    /// in another way is told of at once, and so is an app that closes as it opens.
+    private func launch(_ app: XCUIApplication) {
+        let goesOn = continueAfterFailure
+        continueAfterFailure = true
+        opening = true
+        givenUp = false
+        app.launch()
+        opening = false
+        continueAfterFailure = goesOn
+        guard givenUp else { return }
+        var ran = false
+        while app.state != .runningForeground {
+            if app.state != .notRunning { ran = true } else if ran { return XCTFail("the app closed as it opened") }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        print("the app is open")
+    }
+
     /// Opens the app and waits for an element of its page, with a picture of what came.
     private func open(_ name: String, until element: (XCUIElement) -> XCUIElement) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launch()
+        launch(app)
         let came = element(app.webViews.firstMatch).waitForExistence(timeout: patience)
         keep(name, app)
         XCTAssertTrue(came, "\(name): what the page shows never came")
@@ -86,7 +111,7 @@ final class ShellTests: XCTestCase {
         keep("signs-in-past", app)
         XCTAssertTrue(signed, "the sign-in went nowhere")
         app.terminate()
-        app.launch()
+        launch(app)
         let still = past.waitForExistence(timeout: patience)
         keep("signs-in-again", app)
         XCTAssertTrue(still, "the new launch did not keep the sign-in")
@@ -232,7 +257,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(press("share a file", app) { files.exists }, "the window never came again")
         app.terminate()
         XCTAssertFalse(temporary("novatrail-test.zip").isEmpty, "nothing was left to erase")
-        app.launch()
+        launch(app)
         XCTAssertTrue(said("ready", app).waitForExistence(timeout: patience))
         XCTAssertEqual(temporary("novatrail-test.zip"), [])
     }
@@ -344,7 +369,7 @@ final class ShellTests: XCTestCase {
         // The page's processes go a moment after the app.
         sleep(10)
         try FileManager.default.removeItem(at: library.appendingPathComponent("WebKit"))
-        app.launch()
+        launch(app)
         let back = app.webViews.staticTexts["work: back, 2 events, a photo of 256 bytes, 1 task"]
         let came = back.waitForExistence(timeout: patience)
         keep("work-back", app)
@@ -496,7 +521,7 @@ final class ShellTests: XCTestCase {
     /// Windows on an iPad, as a person turns them on in Settings.
     private func turnWindowsOn() {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        settings.launch()
+        launch(settings)
         let page = settings.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Multitasking & Gestures")).firstMatch
         for _ in 0 ..< 5 where !page.exists { settings.swipeUp() }
@@ -538,6 +563,11 @@ final class ShellTests: XCTestCase {
         if asked == .first, issue.compactDescription.contains("Timed out while evaluating UI query") {
             asked = .late
             print("asked once more: \(issue.compactDescription)")
+            return
+        }
+        if opening, issue.compactDescription.contains("Timed out while launching") {
+            givenUp = true
+            print("still waited for: \(issue.compactDescription)")
             return
         }
         if walking { troubles.append(issue.compactDescription) } else { super.record(issue) }
@@ -631,7 +661,7 @@ final class ShellTests: XCTestCase {
             let language = asked["language"] as? String ?? "en"
             app.terminate()
             app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
-            app.launch()
+            launch(app)
         case "tap":
             place(asked["x"], asked["y"], app).tap()
         case "drag":

@@ -105,6 +105,7 @@ export class Door {
   private wake: () => void = () => {};
   private next = 0;
   private latest = 0;
+  private opened: (() => void)[] = [];
   /** When it last came for a question; 0 before the first time. */
   seen = 0;
   /** The page that came last: another one after the app is opened anew. */
@@ -121,6 +122,7 @@ export class Door {
 
   readonly come = async (said: Record<string, unknown>): Promise<unknown> => {
     this.seen = Date.now();
+    if (this.page !== said.page) for (const come of this.opened.splice(0)) come();
     this.page = said.page;
     this.own = typeof said.own === "number" ? said.own : 0;
     for (const note of (said.notes ?? []) as Note[]) {
@@ -158,16 +160,23 @@ export class Door {
     return { id: question.id, ...question.asked };
   };
 
+  /** Till another page than the one that came last comes: the app opened anew. */
+  another(): Promise<void> {
+    return new Promise((resolve) => this.opened.push(resolve));
+  }
+
+  /** The limit is in ms; an infinite one is none. */
   ask<T>(look: string, wanted: object, limit: number): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.next += 1;
       const id = this.next;
-      const timer = setTimeout(() => {
+      const late = () => {
         this.given.delete(id);
         const at = this.waiting.findIndex((one) => one.id === id);
         if (at >= 0) this.waiting.splice(at, 1);
         reject(new Error(`${this.name} never answered "${look}" in ${limit / 1000} s`));
-      }, limit);
+      };
+      const timer = Number.isFinite(limit) ? setTimeout(late, limit) : undefined;
       this.waiting.push({
         id,
         asked: { look, ...wanted },
@@ -206,6 +215,8 @@ export interface WalkerOptions {
   readonly phone: boolean;
   /** How many times longer than in the container everything may take. */
   readonly slow: number;
+  /** When the walk is over, by the clock. */
+  readonly until?: number;
   readonly upstream?: Upstream;
   /** An error that the hand itself makes. */
   readonly own?: RegExp;
@@ -229,6 +240,7 @@ export class Walker {
   private readonly eyes: Door;
   private readonly out: string;
   private readonly slow: number;
+  private readonly end: number | undefined;
   private readonly own: RegExp | undefined;
   private leg = "";
   private count = 0;
@@ -248,6 +260,7 @@ export class Walker {
     this.upstream = options.upstream;
     this.out = join(options.out, options.language);
     this.slow = options.slow;
+    this.end = options.until;
     this.own = options.own;
     mkdirSync(this.out, { recursive: true });
   }
@@ -454,6 +467,28 @@ export class Walker {
     await this.see(async () => (await this.state()).hash === hash, hash);
   }
 
+  /**
+   * Opens the app, and goes on once its page is there, however long the system is about it: nothing but
+   * the end of the whole walk ends this wait. A long one is told of.
+   */
+  private async open(): Promise<void> {
+    const at = Date.now();
+    let over: ReturnType<typeof setTimeout> | undefined;
+    const end = new Promise<never>((_, reject) => {
+      if (this.end === undefined) return;
+      const why = "the app had not opened by the end of the walk";
+      over = setTimeout(() => reject(new Error(why)), this.end - at);
+    });
+    const page = this.eyes.another();
+    try {
+      await Promise.race([Promise.all([this.hand.launch(this.language), page]), end]);
+    } finally {
+      clearTimeout(over);
+    }
+    const ms = Date.now() - at;
+    if (ms > LONG_STOP) this.late({ what: "the app was opening", at, ms });
+  }
+
   /** A leg of the walk, on the app opened anew; what fails in it leaves the other legs. */
   async walk(leg: string, work: () => Promise<void>): Promise<Outcome> {
     this.leg = leg;
@@ -465,7 +500,7 @@ export class Walker {
     try {
       this.served.begin(`${this.language}/${leg}`);
       this.served.cut = false;
-      await this.hand.launch(this.language);
+      await this.open();
       await work();
     } catch (reason) {
       failed = reason instanceof Error ? reason.message : String(reason);

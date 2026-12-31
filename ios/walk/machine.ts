@@ -76,7 +76,7 @@ try {
     walk({ language, leg }) {
       const walker =
         walkers.get(language) ??
-        new Walker({ hand, eyes, served, language, out, phone, slow: SLOW });
+        new Walker({ hand, eyes, served, language, out, phone, slow: SLOW, until });
       walkers.set(language, walker);
       return walker.walk(leg, () => (LEGS[leg] as (typeof LEGS)[string])(walker, {}));
     },
