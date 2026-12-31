@@ -328,6 +328,8 @@ describe("the icon and the launch screen", () => {
 });
 
 describe("the walk of ios/test.sh", () => {
+  /** In place of a code: the walk waits for its hand till it is told to end. */
+  const WAITS = 99;
   /** What stands for the tools of macOS and for the walk itself, whose codes are given one by one. */
   const TOOL = `#!/bin/bash
 name="$(basename "$0")"
@@ -341,7 +343,13 @@ case "$name" in
         [[ -n "$line" ]] || line="$(tail -1 "$FAKES/loads")"
         echo "{ $line 300.00 200.00 }"
         ;;
-    sleep) [[ "$1" == 20 ]] || exec /bin/sleep "$@" ;;
+    sleep)
+        case "$1" in
+            20) ;;
+            1) exec /bin/sleep 0.1 ;;
+            *) exec /bin/sleep "$@" ;;
+        esac
+        ;;
     ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n busy$n"; done; echo "0.1 0:00.10 7 speechsynthesisd" ;;
     xcodebuild)
         cat "$FAKES/log"
@@ -355,6 +363,10 @@ case "$name" in
         echo "the list" > "$3/walk.txt"
         code="$(head -1 "$FAKES/codes")"
         sed -i.kept 1d "$FAKES/codes"
+        if [[ "$code" == ${WAITS} ]]; then
+            trap 'echo told >> "$3/walk.txt"; exit 1' TERM
+            while true; do /bin/sleep 0.1; done
+        fi
         exit "$code"
         ;;
 esac
@@ -427,6 +439,7 @@ esac
         erased: calls.includes("xcrun simctl erase THE-ONE"),
         files: readdirSync(at("ios/out/iPad-27.2")).sort(),
         busy: readFileSync(at("ios/out/iPad-27.2/ps.log"), "utf8"),
+        list: readFileSync(at("ios/out/iPad-27.2/walk.txt"), "utf8"),
       };
     } finally {
       rmSync(folder, { recursive: true, force: true });
@@ -455,6 +468,14 @@ esac
     expect(never).toMatchObject({ status: 0, walks: 1, waited: [45] });
     expect(never.said).toContain("THE MACHINE IS NOT CALM");
     expect(walked([0], "", {}, [], [500]).waited).toEqual([0]);
+  });
+
+  it("ends a walk whose hand is gone, though its test passed, and says so", () => {
+    const { status, said, walks, list } = walked([WAITS], "");
+    expect({ status, walks, list }).toEqual({ status: 1, walks: 1, list: "the list\ntold\n" });
+    expect(said).toContain("testWalk passed");
+    expect(said).toContain("THE HAND IS GONE");
+    expect(walked([0], "").said).not.toContain("THE HAND IS GONE");
   });
 
   it("erases a simulator stuck by itself, and walks once more, once", { timeout: 60_000 }, () => {

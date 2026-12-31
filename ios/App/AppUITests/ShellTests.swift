@@ -204,8 +204,8 @@ final class ShellTests: XCTestCase {
         // list of the photos picked, where a second tap on it would take it out.
         let tick = app.buttons["Done"].firstMatch
         for _ in 0 ..< 5 where !photo.exists {
-            if first.exists, !tick.exists {
-                first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if !tick.exists {
+                pick(first, app)
                 _ = waitUntil(20) { photo.exists || tick.exists }
             }
             if tick.exists {
@@ -435,6 +435,14 @@ final class ShellTests: XCTestCase {
 
     private func at(_ x: CGFloat, _ y: CGFloat, _ app: XCUIApplication) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    /// Taps a photo of the library where it stands now. A library that is closing takes its photos away
+    /// between the question and the tap, and a tap on a photo that is gone ends the whole test, by an
+    /// exception of XCTest's that nothing here can catch: the app's own coordinates are always there.
+    private func pick(_ photo: XCUIElement, _ app: XCUIApplication) {
+        guard let frame = try? photo.snapshot().frame, !frame.isEmpty, !frame.isInfinite else { return }
+        at(0, 0, app).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     /// Goes on to a scene. A press may be lost, and one that is only late is not made again too soon.
@@ -784,14 +792,15 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(waitUntil(patience) { photo.exists }, "the library never came")
         let tick = named(["Done", "Готово"], in: app.buttons)
         // As in testPhoto: a photo tapped comes at once, or a window over the library waits for its tick.
+        // The library slides away after either, its photos still there: only one that stays is tapped again.
         for _ in 0 ..< 5 where asking({ photo.exists || tick.exists }) {
             if !asking({ tick.exists }) {
-                photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                _ = waitUntil(20) { !photo.exists || tick.exists }
+                pick(photo, app)
+                _ = waitUntil(30) { !photo.exists || tick.exists }
             }
             if asking({ tick.exists }) {
                 tick.tap()
-                _ = waitUntil(30) { !tick.exists }
+                _ = waitUntil(30) { !photo.exists && !tick.exists }
             }
         }
         XCTAssertFalse(asking { photo.exists || tick.exists }, "the library did not close")

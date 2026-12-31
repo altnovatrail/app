@@ -5,6 +5,7 @@
 //   node ios/walk/machine.ts <folder of the certificate> <folder of the pictures> <languages> <minutes>
 // Once the minutes are out no leg begins, and the list at the end says which were not walked. It ends
 // with 0 if every leg was walked and passed, with 3 if the hand gave up on a stuck screen, else with 1.
+// SIGTERM tells it that the hand is gone: it says so in the list and ends.
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,6 +60,17 @@ const tell = (...more: string[]) => {
   writeFileSync(join(out, "walk.txt"), `${lines.join("\n")}\n`);
 };
 let came: Came = "failed";
+const end = (): never => {
+  console.log(`\n${lines.join("\n")}`);
+  process.exit({ passed: 0, failed: 1, stuck: 3 }[came]);
+};
+process.once("SIGTERM", () => {
+  came = "failed";
+  tell(
+    "FAILED: the hand is gone, XCTest's test over before the walk: no leg after these was walked",
+  );
+  end();
+});
 
 /** The legs in their order, half of the screen last of all: the app stays in it. */
 const rounds = (languages.split(",") as Language[]).flatMap((language, n, all) =>
@@ -90,5 +102,4 @@ try {
   tell(`FAILED: ${reason instanceof Error ? reason.message : reason}`);
 }
 served.close();
-console.log(`\n${lines.join("\n")}`);
-process.exit({ passed: 0, failed: 1, stuck: 3 }[came]);
+end();

@@ -1,9 +1,11 @@
 // The walk of the app for iOS, ios/walk/, where neither a browser nor a simulator runs: what it takes
 // a request for, what its mind does when a question or a press is lost, and that what it was recorded
 // from left nothing of an account in the repository.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { X509Certificate } from "node:crypto";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
@@ -12,6 +14,7 @@ import { machineHand } from "../ios/walk/hand.ts";
 import { LEGS } from "../ios/walk/legs.ts";
 import { type Leg, walkRound } from "../ios/walk/round.ts";
 import {
+  API_PORT,
   kept,
   METHODS,
   Replay,
@@ -738,6 +741,30 @@ describe("ios/walk/cert.sh", () => {
     expect(leaf.verify(root.publicKey)).toBe(true);
     expect(leaf.checkHost("localhost")).toBe("localhost");
     expect(existsSync(join(folder, "root.key"))).toBe(false);
+  });
+});
+
+describe("ios/walk/machine.ts", () => {
+  it("says in its list that the hand is gone, and ends", { timeout: 60_000 }, async () => {
+    execFileSync("ios/walk/cert.sh", [folder], { stdio: "pipe" });
+    const walk = spawn(process.execPath, ["ios/walk/machine.ts", folder, folder, "en", "1"], {
+      stdio: "ignore",
+    });
+    try {
+      const over = once(walk, "exit");
+      const open = () =>
+        new Promise<boolean>((resolve) => {
+          const socket = connect(API_PORT, "127.0.0.1", () => resolve(true));
+          socket.once("error", () => resolve(false)).unref();
+          socket.once("connect", () => socket.destroy());
+        });
+      await vi.waitFor(async () => expect(await open()).toBe(true), 40_000);
+      walk.kill("SIGTERM");
+      expect(await over).toEqual([1, null]);
+      expect(readFileSync(join(folder, "walk.txt"), "utf8")).toContain("the hand is gone");
+    } finally {
+      walk.kill("SIGKILL");
+    }
   });
 });
 

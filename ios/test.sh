@@ -192,14 +192,13 @@ walked() { # walked: the whole walk on the simulator as it stands; its word is w
     node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "$((${WALK_MINUTES:-60} - SECONDS / 60))" > "$out/walk.log" 2>&1 &
     walk=$!
     check testWalk
-    # It ends by itself a moment after the hand is told to, and nobody comes to it if the hand is gone.
-    if [[ "$failed" != 0 ]]; then
-        for _ in {1..20}; do
-            kill -0 "$walk" 2> /dev/null || break
-            sleep 1
-        done
-        kill "$walk" 2> /dev/null || true
-    fi
+    # It ends by itself a moment after the hand is told to. If the hand is gone nobody comes to it, and
+    # the test may have passed all the same: an exception of XCTest's own ends it with no failure.
+    for _ in {1..20}; do
+        kill -0 "$walk" 2> /dev/null || break
+        sleep 1
+    done
+    if kill "$walk" 2> /dev/null; then say "THE HAND IS GONE: testWalk ended before the walk"; fi
     wait "$walk" || code=$?
     walk=""
     tail -200 "$out/walk.log"
