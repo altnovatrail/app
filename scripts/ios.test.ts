@@ -335,6 +335,13 @@ echo "$name $*" >> "$FAKES/calls"
 case "$name" in
     jq) echo THE-ONE ;;
     plutil) echo said ;;
+    sysctl)
+        # The machine's load after each wait for its calm.
+        line="$(sed -n "$(($(grep -c '^sleep 20$' "$FAKES/calls") + 1))p" "$FAKES/loads")"
+        [[ -n "$line" ]] || line="$(tail -1 "$FAKES/loads")"
+        echo "{ $line 300.00 200.00 }"
+        ;;
+    sleep) [[ "$1" == 20 ]] || exec /bin/sleep "$@" ;;
     ps) for n in 1 2 3 4 5 6; do echo "9.0 0:01.00 $n busy$n"; done; echo "0.1 0:00.10 7 speechsynthesisd" ;;
     xcodebuild)
         cat "$FAKES/log"
@@ -362,6 +369,7 @@ esac
     log: string,
     env: Record<string, string> = { CI: "true" },
     tests: number[] = [],
+    loads: number[] = [40],
   ) {
     const folder = mkdtempSync(join(tmpdir(), "ios-test-"));
     try {
@@ -384,6 +392,7 @@ esac
         "plutil",
         "codesign",
         "sysctl",
+        "sleep",
         "defaults",
         "ps",
       ];
@@ -392,6 +401,7 @@ esac
         chmodSync(at(path), 0o755);
       }
       writeFileSync(at("log"), log);
+      writeFileSync(at("loads"), `${loads.map((load) => load.toFixed(2)).join("\n")}\n`);
       writeFileSync(at("tests"), `${tests.join("\n")}\n`);
       writeFileSync(at("codes"), `${codes.join("\n")}\n`);
       const { status, stdout } = spawnSync("bash", [at("ios/test.sh"), "iPad", "27.2", "walk"], {
@@ -409,6 +419,11 @@ esac
         said: stdout,
         walks: calls.match(/^node walk\/machine.ts .* en,ru 85$/gm)?.length,
         laid: calls.match(/^xcrun simctl keychain THE-ONE add-root-cert /gm)?.length,
+        // How many times it waited for the machine's calm before each walk.
+        waited: calls
+          .split(/^node .*$/m)
+          .slice(0, -1)
+          .map((part) => part.match(/^sleep 20$/gm)?.length ?? 0),
         erased: calls.includes("xcrun simctl erase THE-ONE"),
         files: readdirSync(at("ios/out/iPad-27.2")).sort(),
         busy: readFileSync(at("ios/out/iPad-27.2/ps.log"), "utf8"),
@@ -430,6 +445,16 @@ esac
     expect(busy).toMatch(/^\d\d:\d\d:\d\d load /);
     expect(busy.match(/busy\d/g)).toEqual(["busy1", "busy2", "busy3", "busy4", "busy5"]);
     expect(busy).toContain("speechsynthesisd");
+  });
+
+  it("begins on a machine calm twice in a row, or after a quarter of an hour, and at once on a person's own", () => {
+    const calm = walked([0], "", undefined, [], [60, 500, 119.9, 300, 90, 80]);
+    expect(calm.waited).toEqual([5]);
+    expect(calm.said).toContain("the machine is calm");
+    const never = walked([0], "", undefined, [], [500]);
+    expect(never).toMatchObject({ status: 0, walks: 1, waited: [45] });
+    expect(never.said).toContain("THE MACHINE IS NOT CALM");
+    expect(walked([0], "", {}, [], [500]).waited).toEqual([0]);
   });
 
   it("erases a simulator stuck by itself, and walks once more, once", { timeout: 60_000 }, () => {

@@ -16,6 +16,9 @@ const IN_A_ROW = 4;
 /** A press that takes longer, ms, waits for a screen that is not still: what the app does then is looked at. */
 const HELD = 20_000;
 
+/** What XCTest says of an app that the system did not open in time: it is asked once more. */
+const NOT_OPENED = /Failed to launch|Timed out while launching/;
+
 /** The hand, and why it has given up, once it has. */
 export interface MachineHand extends Hand {
   readonly stuck: string | undefined;
@@ -46,7 +49,11 @@ export function machineHand(
       return stuck;
     },
     async launch(language) {
-      await ask("launch", { language });
+      await ask("launch", { language }).catch((reason: unknown) => {
+        if (!NOT_OPENED.test(String(reason))) throw reason;
+        console.log("  the app was not opened in time, once more");
+        return ask("launch", { language });
+      });
     },
     async tap([x, y]) {
       await act("tap", { x, y });

@@ -334,6 +334,22 @@ describe("the hand of a simulator", () => {
   });
 });
 
+describe("the app opened by the hand", () => {
+  it("is opened once more where the system was late, and fails by the second time or by another reason", async () => {
+    const late = new Error("the hand: Failed to launch org.example.app: Timed out while launching");
+    const ask = vi.fn();
+    const hand = machineHand({ ask } as unknown as Door);
+    ask.mockRejectedValueOnce(late).mockResolvedValueOnce({});
+    await hand.launch("en");
+    expect(ask).toHaveBeenCalledTimes(2);
+    ask.mockRejectedValueOnce(late).mockRejectedValueOnce(late);
+    await expect(hand.launch("en")).rejects.toThrow("Timed out");
+    ask.mockClear().mockRejectedValueOnce(new Error("the hand never answered"));
+    await expect(hand.launch("en")).rejects.toThrow("never answered");
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a press that takes long", () => {
   it("is told of while it is still waited for, and a quick one is not", async () => {
     vi.useFakeTimers();

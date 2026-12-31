@@ -16,10 +16,11 @@
 # walk goes through the whole app as a person would, ios/walk/, by the recorded answers of api, in the
 # languages WALK_LANGUAGES names, en,ru by default, for as many minutes from the script's start as
 # WALK_MINUTES says, 60 by default. Its app is built with ios/walk/deployment.json, and it needs
-# Node.js. What was walked and what is to be looked at is in walk.txt. On a machine of GitHub's a
-# simulator stuck on the way is erased, and the walk begins anew, once; what it had come to is in the
-# files with -stuck in their names. ps.log has the machine's load and its busiest programs every half a
-# minute, and sample-*.txt what the app's threads did while a press waited for it.
+# Node.js. What was walked and what is to be looked at is in walk.txt. On a machine of GitHub's it
+# begins once the machine is calm, or after a quarter of an hour, and a simulator stuck on the way is
+# erased, and the walk begins anew, once; what it had come to is in the files with -stuck in their
+# names. ps.log has the machine's load and its busiest programs every half a minute, and sample-*.txt
+# what the app's threads did while a press waited for it.
 # The pictures and the logs go to ios/out/<device>-<iOS>/.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -174,6 +175,18 @@ busy() { # busy: the load and the busiest programs, with those of speech whereve
         sleep 30
     done
 }
+calm() { # calm: until the new simulator has done its own first work; its load stops an app for minutes
+    [[ -n "${CI:-}" ]] || return 0
+    local load low=0 n
+    for ((n = 0; n < 45; n++)); do
+        load="$(sysctl -n vm.loadavg | awk '{ print int($2) }')"
+        low=$((load < 120 ? low + 1 : 0))
+        # Twice in a row: the load of a simulator just started is still on its way up.
+        [[ "$low" -lt 2 ]] || { say "the machine is calm"; return 0; }
+        sleep 20
+    done
+    say "THE MACHINE IS NOT CALM, the walk begins all the same"
+}
 walked() { # walked: the whole walk on the simulator as it stands; its word is walk/machine.ts's code
     local code=0
     node walk/machine.ts "$certs" "$out" "${WALK_LANGUAGES:-en,ru}" "$((${WALK_MINUTES:-60} - SECONDS / 60))" > "$out/walk.log" 2>&1 &
@@ -200,6 +213,7 @@ if [[ "$part" == walk ]]; then
     busy > "$out/ps.log" 2>&1 &
     watch=$!
     ready
+    calm
     before="$failed" code=0
     walked || code=$?
     if [[ "$code" == 3 ]] && stuck_by_itself; then
@@ -214,6 +228,7 @@ if [[ "$part" == walk ]]; then
             xcrun simctl boot "$udid"
             xcrun simctl bootstatus "$udid" -b > /dev/null
             ready
+            calm
             failed="$before" code=0
             walked || code=$?
         fi
