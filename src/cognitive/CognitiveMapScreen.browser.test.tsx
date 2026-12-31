@@ -1132,7 +1132,9 @@ describe("the map with nothing to show, or not read", () => {
       maps: [() => MAP_THREE],
       abilities: [unsolved("logic", SHARES), unsolved("numbers", OTHER)],
     });
-    const card = await screen.findByRole("region", { name: "No tasks solved yet" });
+    const card = await screen.findByRole("region", {
+      name: "No tasks solved in these subjects yet",
+    });
     expect(card.querySelector(".nt-cog-empty-text")?.textContent).toBe(
       "Each skill's level appears here after its first tasks",
     );
@@ -1147,7 +1149,9 @@ describe("the map with nothing to show, or not read", () => {
   it("keeps the table once one area has a task, the others not shown", async () => {
     await renderMap({ abilities: [ability("logic", SHARES, 70, 1), unsolved("numbers", SHARES)] });
     expect(rows(await drawnProfile())).toHaveLength(1);
-    expect(screen.queryByRole("heading", { name: "No tasks solved yet" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "No tasks solved in these subjects yet" }),
+    ).toBeNull();
   });
 
   it("tells an empty answer with subjects connected from one with none, by the list of them", async () => {

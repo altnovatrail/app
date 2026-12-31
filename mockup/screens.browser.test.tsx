@@ -6320,7 +6320,7 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
     devices: [device],
     draw: cognitiveMap("unsolved"),
     settle: async () => {
-      await screen.findByRole("heading", { name: "No tasks solved yet" });
+      await screen.findByRole("heading", { name: "No tasks solved in these subjects yet" });
       await nextDrawn();
     },
     regions: [

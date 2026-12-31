@@ -1458,7 +1458,7 @@ export const en = {
   "cognitive.none-text":
     "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
   /** Skills of a profile with subjects and no task solved yet, and the way to Home. */
-  "cognitive.unsolved-title": "No tasks solved yet",
+  "cognitive.unsolved-title": "No tasks solved in these subjects yet",
   "cognitive.unsolved-text": "Each skill's level appears here after its first tasks",
   "cognitive.unsolved-open": "Go to tasks",
   /**

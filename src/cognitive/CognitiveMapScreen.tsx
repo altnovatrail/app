@@ -26,8 +26,9 @@
 // that did not go through says so over the map, with Try again. While
 // the map is read, the profile's shapes; a failure, with Try again, in their place; with no module
 // to show, a card that leads to Subjects, "No subjects yet" or, where some are connected, "No
-// skills on the map yet"; with modules and no task solved in any, "No tasks solved yet" on Skills
-// in the profile's place, a card that leads to Home, where each module's tasks start.
+// skills on the map yet"; with modules and no task solved in any, "No tasks solved in these
+// subjects yet" on Skills in the profile's place, a card that leads to Home, where each module's
+// tasks start.
 import "./jsx.ts";
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import {
