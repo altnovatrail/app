@@ -2,10 +2,14 @@
 // calls app makes: a photo picked and its copy erased, a file given to the window "Share", the app's
 // page of Settings, a link out and one of app's own, the voices, the languages whose speech the device
 // recognizes itself, and a listening to one. Each has a button at the page's bottom, and what came of the last
-// stands under them. No simulator has a camera.
+// stands under them, with the count of the presses: a test makes again only one that is not in it.
+// No simulator has a camera.
 addEventListener("DOMContentLoaded", () => {
   const box = document.createElement("div");
   const said = document.createElement("p");
+  const heard = document.createElement("p");
+  let presses = 0;
+  heard.textContent = "heard 0";
   Object.assign(box.style, {
     position: "fixed",
     insetInline: "0",
@@ -23,7 +27,11 @@ addEventListener("DOMContentLoaded", () => {
   const press = (name, act) => {
     const button = document.createElement("button");
     button.textContent = name;
-    button.addEventListener("click", act);
+    button.addEventListener("click", () => {
+      presses += 1;
+      heard.textContent = `heard ${presses}`;
+      act();
+    });
     box.append(button);
   };
 
@@ -100,6 +108,6 @@ addEventListener("DOMContentLoaded", () => {
       say(answer.event === "end" ? `listened: ${answer.why ?? "no reason"}` : answer.event),
     );
   });
-  box.append(said, picker);
+  box.append(said, heard, picker);
   document.body.append(box);
 });

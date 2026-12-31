@@ -144,13 +144,16 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(closed, "the window did not close")
     }
 
-    /// Presses a button of ios/test/hand.js until what it brings has come: a press may be lost. The page
-    /// has long been drawn by now, so these waits are shorter than that of a launch.
+    /// Presses a button of ios/test/hand.js and waits for what it brings. A press may be lost, and one the
+    /// page has counted was not: only one it has not is made again, however long the rest takes.
     private func press(_ name: String, _ app: XCUIApplication, until came: () -> Bool) -> Bool {
         let button = app.webViews.buttons[name]
-        for wait in [30.0, 30, 60] {
+        let counts = app.webViews.staticTexts
+        let last = counts.matching(NSPredicate(format: "label BEGINSWITH %@", "heard ")).firstMatch.label
+        let heard = counts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", "heard ", last)).firstMatch
+        for _ in 0 ..< 4 {
             if button.isHittable { button.tap() }
-            if waitUntil(wait, came) { return true }
+            if waitUntil(30, { came() || heard.exists }) { return waitUntil(patience, came) }
         }
         return false
     }
@@ -162,7 +165,7 @@ final class ShellTests: XCTestCase {
         if other.state != .notRunning { other.terminate() }
         let content = other.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", words)).firstMatch
         let came = press(name, app) { other.state != .notRunning } && content.waitForExistence(timeout: patience)
-        print("\(name): \(came ? "came, to be pressed \(content.isHittable)" : "never came"), its state \(other.state.rawValue), app's own \(app.state.rawValue)")
+        print("\(name): \(came ? "came, at \(content.frame)" : "never came"), its state \(other.state.rawValue), app's own \(app.state.rawValue)")
         return came
     }
 
@@ -404,11 +407,13 @@ final class ShellTests: XCTestCase {
         return part.split(whereSeparator: { !"0123456789.-".contains($0) }).compactMap { Double($0) }
     }
 
+    /// The pause runs the main loop: a sleep would hold it, and with it the news that another app has
+    /// opened, which XCTest takes there.
     private func waitUntil(_ limit: TimeInterval, _ came: () -> Bool) -> Bool {
         let until = Date().addingTimeInterval(limit)
         while !came() {
             if Date() > until { return false }
-            usleep(500_000)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         return true
     }
