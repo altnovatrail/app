@@ -46,7 +46,7 @@ final class ShellTests: XCTestCase {
     private func open(_ name: String, until element: (XCUIElement) -> XCUIElement) -> XCUIApplication {
         let app = XCUIApplication()
         launch(app)
-        let came = element(app.webViews.firstMatch).waitForExistence(timeout: patience)
+        let came = waitUntil(patience) { element(app.webViews.firstMatch).exists }
         keep(name, app)
         XCTAssertTrue(came, "\(name): what the page shows never came")
         return app
@@ -66,12 +66,12 @@ final class ShellTests: XCTestCase {
     private func signIn(_ app: XCUIApplication, until came: XCUIElement) -> Bool {
         let button = app.webViews.buttons["Sign in with Google"]
         button.tap()
-        if came.waitForExistence(timeout: 30) { return true }
+        if waitUntil(30, { came.exists }) { return true }
         if button.exists {
             print("the press was lost: once more")
             button.tap()
         }
-        return came.waitForExistence(timeout: patience)
+        return waitUntil(patience) { came.exists }
     }
 
     /// The sign-in stands behind the deployment configuration: it comes only once that is read. With
@@ -95,7 +95,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(question.label.contains("google.com"), "the system asks: \(question.label)")
         XCTAssertTrue(question.label.contains("NovaTrail"), "the system asks: \(question.label)")
         question.buttons["Cancel"].tap()
-        let back = button.waitForExistence(timeout: patience)
+        let back = waitUntil(patience) { button.exists }
         keep("asks-closed", app)
         XCTAssertTrue(back, "the button never came back")
         XCTAssertFalse(app.webViews.alerts.firstMatch.exists, "a closed window is said as a failure")
@@ -112,7 +112,7 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(signed, "the sign-in went nowhere")
         app.terminate()
         launch(app)
-        let still = past.waitForExistence(timeout: patience)
+        let still = waitUntil(patience) { past.exists }
         keep("signs-in-again", app)
         XCTAssertTrue(still, "the new launch did not keep the sign-in")
     }
@@ -137,9 +137,9 @@ final class ShellTests: XCTestCase {
         XCTAssertTrue(went, "the button opened nothing")
         app.activate()
         let later = app.webViews.buttons["Not now"]
-        XCTAssertTrue(later.waitForExistence(timeout: patience), "the window did not wait")
+        XCTAssertTrue(waitUntil(patience) { later.exists }, "the window did not wait")
         later.tap()
-        let closed = later.waitForNonExistence(timeout: patience)
+        let closed = waitUntil(patience) { !later.exists }
         keep("old-put-off", app)
         XCTAssertTrue(closed, "the window did not close")
     }
@@ -164,8 +164,8 @@ final class ShellTests: XCTestCase {
     private func opens(_ other: XCUIApplication, showing words: [String], by name: String, _ app: XCUIApplication) -> Bool {
         if other.state != .notRunning { other.terminate() }
         let content = other.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", words)).firstMatch
-        let came = press(name, app) { other.state != .notRunning } && content.waitForExistence(timeout: patience)
-        print("\(name): \(came ? "came, at \(content.frame)" : "never came"), its state \(other.state.rawValue), app's own \(app.state.rawValue)")
+        let came = press(name, app) { other.state != .notRunning } && waitUntil(patience) { content.exists }
+        print("\(name): \(came ? "came" : "never came"), its state \(other.state.rawValue), app's own \(app.state.rawValue)")
         return came
     }
 
@@ -196,7 +196,7 @@ final class ShellTests: XCTestCase {
         library.tap()
         let first = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo, ")).firstMatch
         let photo = said("a photo, whole", app)
-        XCTAssertTrue(first.waitForExistence(timeout: patience), "the library never came")
+        XCTAssertTrue(waitUntil(patience) { first.exists }, "the library never came")
         keep("photo-library", app)
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "the system asked")
         // The picker takes no tap while it still slides in, and a photo tapped comes at once or opens a
@@ -211,10 +211,10 @@ final class ShellTests: XCTestCase {
             if tick.exists {
                 keep("photo-looked-at", app)
                 tick.tap()
-                _ = photo.waitForExistence(timeout: 30)
+                _ = waitUntil(30) { photo.exists }
             }
         }
-        let whole = photo.waitForExistence(timeout: 30)
+        let whole = waitUntil(30) { photo.exists }
         keep("photo-came", app)
         XCTAssertTrue(whole, "no photo came, or not whole")
         XCTAssertFalse(temporary("WKFileUploadPanel").isEmpty, "the copy of the photo is elsewhere")
@@ -227,11 +227,11 @@ final class ShellTests: XCTestCase {
         ).firstMatch
         XCTAssertFalse(menu.exists, "the page has the words of a menu itself: \(menu.debugDescription)")
         app.webViews.images["as in app"].press(forDuration: 3)
-        let offered = menu.waitForExistence(timeout: 15)
+        let offered = waitUntil(15) { menu.exists }
         keep("photo-held", app)
         XCTAssertFalse(offered, "a photo of the page has a menu")
         app.webViews.images["with its menu"].press(forDuration: 3)
-        let shown = menu.waitForExistence(timeout: 30)
+        let shown = waitUntil(30) { menu.exists }
         keep("photo-menu", app)
         print("a photo with its menu let back: \(shown ? "a menu, with \(menu.label)" : "no menu")")
     }
@@ -251,7 +251,7 @@ final class ShellTests: XCTestCase {
         for _ in 0 ..< 3 where !closed.exists {
             app.otherElements["PopoverDismissRegion"].firstMatch
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            _ = closed.waitForExistence(timeout: 30)
+            _ = waitUntil(30) { closed.exists }
         }
         keep("share-closed", app)
         XCTAssertTrue(closed.exists, "the window did not close")
@@ -261,7 +261,7 @@ final class ShellTests: XCTestCase {
         app.terminate()
         XCTAssertFalse(temporary("novatrail-test.zip").isEmpty, "nothing was left to erase")
         launch(app)
-        XCTAssertTrue(said("ready", app).waitForExistence(timeout: patience))
+        XCTAssertTrue(waitUntil(patience) { said("ready", app).exists })
         XCTAssertEqual(temporary("novatrail-test.zip"), [])
     }
 
@@ -281,7 +281,7 @@ final class ShellTests: XCTestCase {
             XCTAssertTrue(left, "\(name) opened nothing")
             app.activate()
             let words = name == "open settings" ? "ready" : "pressed \(name)"
-            XCTAssertTrue(said(words, app).waitForExistence(timeout: patience), "\(name) took the page away")
+            XCTAssertTrue(waitUntil(patience) { said(words, app).exists }, "\(name) took the page away")
             // So that the next link brings Safari anew.
             other.terminate()
         }
@@ -327,7 +327,7 @@ final class ShellTests: XCTestCase {
                 .matching(NSPredicate(format: "label CONTAINS %@", "the sound never leaves it")).firstMatch
             XCTAssertTrue(reason.exists, "the system asks in other words: \(question.debugDescription)")
             question.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch.tap()
-            XCTAssertTrue(ended.waitForExistence(timeout: patience), "the refusal never reached the page")
+            XCTAssertTrue(waitUntil(patience) { ended.exists }, "the refusal never reached the page")
             keep("listens-refused", app)
             XCTAssertEqual(ended.label, "hand: listened: refused")
             // An app that has asked for nothing has no page in Settings, and the list of them opens. With
@@ -335,8 +335,8 @@ final class ShellTests: XCTestCase {
             // where Settings open.
             let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
             XCTAssertTrue(opens(settings, showing: ["General", "Microphone"], by: "open settings", app), "no Settings")
-            let own = settings.switches.matching(NSPredicate(format: "label CONTAINS %@", "Microphone"))
-                .firstMatch.waitForExistence(timeout: 15)
+            let microphone = settings.switches.matching(NSPredicate(format: "label CONTAINS %@", "Microphone")).firstMatch
+            let own = waitUntil(15) { microphone.exists }
             keep("listens-settings", settings)
             print("Settings after a refusal: \(own ? "the app's own page, with its microphone" : "another page")")
         } else {
@@ -374,11 +374,11 @@ final class ShellTests: XCTestCase {
         try FileManager.default.removeItem(at: library.appendingPathComponent("WebKit"))
         launch(app)
         let back = app.webViews.staticTexts["work: back, 2 events, a photo of 256 bytes, 1 task"]
-        let came = back.waitForExistence(timeout: patience)
+        let came = waitUntil(patience) { back.exists }
         keep("work-back", app)
         XCTAssertTrue(came, "the work did not come back")
         app.webViews.buttons["erase the work"].tap()
-        let gone = app.webViews.staticTexts["work: erased"].waitForExistence(timeout: patience)
+        let gone = waitUntil(patience) { app.webViews.staticTexts["work: erased"].exists }
         keep("work-erased", app)
         XCTAssertTrue(gone, "the erasure left the work in the databases or in the files")
         let folder = library.appendingPathComponent(work)
@@ -390,7 +390,7 @@ final class ShellTests: XCTestCase {
     func testBridge() {
         let app = open("bridge") { $0.staticTexts["tried: own, sandboxed"] }
         XCTAssertTrue(
-            app.webViews.staticTexts["answered: page, page again; files of a frame: 0"].waitForExistence(timeout: patience),
+            waitUntil(patience) { app.webViews.staticTexts["answered: page, page again; files of a frame: 0"].exists },
             "the bridge answered otherwise than the page alone"
         )
     }
@@ -407,15 +407,30 @@ final class ShellTests: XCTestCase {
         return part.split(whereSeparator: { !"0123456789.-".contains($0) }).compactMap { Double($0) }
     }
 
-    /// The pause runs the main loop: a sleep would hold it, and with it the news that another app has
-    /// opened, which XCTest takes there.
+    /// Whether something is being waited for now, and whether the system had no time to answer.
+    private var waiting = false
+    private var late = false
+
+    /// Waits for what is asked of the screen, and every wait here is this one. XCTest gives a question up
+    /// after half a minute of its own, while an app that opens on a loaded machine has no time to answer:
+    /// that is no failure and no answer, and the question is put again. The pause runs the main loop: a
+    /// sleep would hold it, and with it the news that another app has opened, which XCTest takes there.
     private func waitUntil(_ limit: TimeInterval, _ came: () -> Bool) -> Bool {
+        let goesOn = continueAfterFailure
+        continueAfterFailure = true
+        waiting = true
+        defer {
+            waiting = false
+            continueAfterFailure = goesOn
+        }
         let until = Date().addingTimeInterval(limit)
-        while !came() {
+        while true {
+            late = false
+            let seen = came()
+            if seen, !late { return true }
             if Date() > until { return false }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
-        return true
     }
 
     private func at(_ x: CGFloat, _ y: CGFloat, _ app: XCUIApplication) -> XCUICoordinate {
@@ -454,11 +469,11 @@ final class ShellTests: XCTestCase {
 
     /// Takes the keyboard up by a field and holds the field above its keys.
     private func keyboard(by field: XCUIElement, as name: String, _ app: XCUIApplication) {
-        XCTAssertTrue(field.waitForExistence(timeout: patience), "\(name): no field")
+        XCTAssertTrue(waitUntil(patience) { field.exists }, "\(name): no field")
         let keys = app.keyboards.firstMatch
         for _ in 0 ..< 3 where !keys.exists {
             field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            _ = keys.waitForExistence(timeout: patience / 5)
+            _ = waitUntil(patience / 5) { keys.exists }
         }
         let covered = waitUntil(patience / 5) { (told("keys", app).first ?? 0) > 0 }
         sleep(2)
@@ -530,10 +545,10 @@ final class ShellTests: XCTestCase {
         let page = settings.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Multitasking & Gestures")).firstMatch
         for _ in 0 ..< 5 where !page.exists { settings.swipeUp() }
-        if page.waitForExistence(timeout: 30) { page.tap() }
+        if waitUntil(30, { page.exists }) { page.tap() }
         let windows = settings.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Windowed Apps")).firstMatch
-        let offered = windows.waitForExistence(timeout: 30)
+        let offered = waitUntil(30) { windows.exists }
         if offered { windows.tap() }
         sleep(3)
         keep("window-settings", settings)
@@ -564,7 +579,13 @@ final class ShellTests: XCTestCase {
             print("not counted: \(issue.compactDescription)")
             return
         }
-        // The tree of the screen, asked for on a machine loaded many times over: `asking` asks once more.
+        // The tree of the screen, asked for on a machine loaded many times over: a wait goes on, and
+        // `asking` asks once more.
+        if waiting, issue.compactDescription.contains("Timed out while evaluating UI query") {
+            late = true
+            print("asked again: \(issue.compactDescription)")
+            return
+        }
         if asked == .first, issue.compactDescription.contains("Timed out while evaluating UI query") {
             asked = .late
             print("asked once more: \(issue.compactDescription)")
@@ -757,20 +778,20 @@ final class ShellTests: XCTestCase {
     /// either language.
     private func choosePhoto(_ app: XCUIApplication) {
         let library = named(["Photo Library", "Медиатека", "Фототека"], in: app.buttons)
-        XCTAssertTrue(asking { library.waitForExistence(timeout: patience) }, "no choice of where the photo is from")
+        XCTAssertTrue(waitUntil(patience) { library.exists }, "no choice of where the photo is from")
         library.tap()
         let photo = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
-        XCTAssertTrue(asking { photo.waitForExistence(timeout: patience) }, "the library never came")
+        XCTAssertTrue(waitUntil(patience) { photo.exists }, "the library never came")
         let tick = named(["Done", "Готово"], in: app.buttons)
         // As in testPhoto: a photo tapped comes at once, or a window over the library waits for its tick.
         for _ in 0 ..< 5 where asking({ photo.exists || tick.exists }) {
             if !asking({ tick.exists }) {
                 photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                _ = waitUntil(20) { asking { !photo.exists || tick.exists } }
+                _ = waitUntil(20) { !photo.exists || tick.exists }
             }
             if asking({ tick.exists }) {
                 tick.tap()
-                _ = asking { tick.waitForNonExistence(timeout: 30) }
+                _ = waitUntil(30) { !tick.exists }
             }
         }
         XCTAssertFalse(asking { photo.exists || tick.exists }, "the library did not close")
@@ -779,11 +800,11 @@ final class ShellTests: XCTestCase {
     /// The window "Share" has come; it is pictured and closed, and nothing is sent.
     private func closeShare(_ app: XCUIApplication) {
         let window = app.otherElements["ActivityListView"].firstMatch
-        XCTAssertTrue(asking { window.waitForExistence(timeout: patience) }, "the window Share never came")
+        XCTAssertTrue(waitUntil(patience) { window.exists }, "the window Share never came")
         for _ in 0 ..< 3 where asking({ window.exists }) {
             app.otherElements["PopoverDismissRegion"].firstMatch
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
-            _ = asking { window.waitForNonExistence(timeout: 30) }
+            _ = waitUntil(30) { !window.exists }
         }
         XCTAssertFalse(asking { window.exists }, "the window Share did not close")
     }
