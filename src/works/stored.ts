@@ -37,13 +37,7 @@ export const MAX_WORK = 4_194_304;
  * answer; another refusal; or another device's work is there, from which it parted.
  */
 export type Put =
-  | "kept"
-  | "too-large"
-  | "not-in-consent"
-  | "absent"
-  | "offline"
-  | "refused"
-  | "other-work";
+  "kept" | "too-large" | "not-in-consent" | "absent" | "offline" | "refused" | "other-work";
 
 /** The picture of a history: the PNG the canvas draws of the strokes it holds. */
 export type Draw = (history: readonly HistoryEvent[]) => Promise<Blob>;

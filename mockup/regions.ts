@@ -48,13 +48,7 @@ export type Find =
 
 /** A property of a region that the comparison reads. */
 export type Property =
-  | "box"
-  | "background"
-  | "border"
-  | "radius"
-  | "colour"
-  | "font-size"
-  | "font-weight";
+  "box" | "background" | "border" | "radius" | "colour" | "font-size" | "font-weight";
 
 /** A number of a region's box: its x — of the edge `followsText` names —, y, width and height. */
 export type BoxNumber = "x" | "y" | "width" | "height";

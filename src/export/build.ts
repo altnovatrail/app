@@ -41,8 +41,7 @@ const AGAIN_AT_MOST = 3;
 
 /** Whose data an export holds: the request is an adult's. */
 export type Ordered =
-  | { readonly what: "account" }
-  | { readonly what: "profile"; readonly profileId: string };
+  { readonly what: "account" } | { readonly what: "profile"; readonly profileId: string };
 
 /** How far the works are copied; `again`, begun again since one of them changed. */
 export interface Progress {

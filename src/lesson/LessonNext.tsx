@@ -33,8 +33,7 @@ export interface LessonNextProps {
 }
 
 type Read =
-  | { readonly status: "loading" }
-  | { readonly status: "done"; readonly next: string | undefined };
+  { readonly status: "loading" } | { readonly status: "done"; readonly next: string | undefined };
 
 export function LessonNext({ profileId, device, moduleId, lesson, choice }: LessonNextProps) {
   const api = useApi();

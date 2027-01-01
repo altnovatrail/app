@@ -34,8 +34,7 @@ import { exportName } from "./name.ts";
 
 /** What is exported, by an adult: the account or a profile. */
 export type Exported =
-  | { readonly what: "account" }
-  | { readonly what: "profile"; readonly profile: Profile };
+  { readonly what: "account" } | { readonly what: "profile"; readonly profile: Profile };
 
 /** The version of this build, as the release's build gives it; one made otherwise has none. */
 const APP_VERSION: string = import.meta.env.VITE_APP_VERSION || "dev";
