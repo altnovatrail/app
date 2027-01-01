@@ -20,6 +20,8 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { initializeApp } from "@firebase/app";
+import { initializeAuth, inMemoryPersistence, signInWithCustomToken } from "@firebase/auth";
 import { type Browser, type Page, webkit } from "playwright";
 import type { Language } from "../../src/i18n/language.ts";
 import { LEGS } from "./legs.ts";
@@ -145,22 +147,14 @@ await new Promise<void>((ready) => pages.listen(PAGE_PORT, "127.0.0.1", ready));
 
 /** The token of the test account, by the custom token `just dev-app` lays, for this process alone. */
 function tokens(): () => Promise<string> {
+  const { signIn } = JSON.parse(readFileSync(here("../../deployment.local.json"), "utf8"));
+  const auth = initializeAuth(initializeApp(signIn), { persistence: inMemoryPersistence });
   let token = "";
   let until = 0;
   return async () => {
     if (Date.now() < until) return token;
-    const local = JSON.parse(readFileSync(here("../../deployment.local.json"), "utf8"));
     const custom = readFileSync("/home/vscode/.novatrail-token/custom-token", "utf8").trim();
-    const answer = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${local.signIn.apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: custom, returnSecureToken: true }),
-      },
-    );
-    if (!answer.ok) throw new Error(`no token: ${answer.status}`);
-    token = ((await answer.json()) as { idToken: string }).idToken;
+    token = await (await signInWithCustomToken(auth, custom)).user.getIdToken();
     // A fresh sign-in is asked for by what erases: a token is never older than two minutes.
     until = Date.now() + 120_000;
     return token;

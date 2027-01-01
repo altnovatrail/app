@@ -42,10 +42,12 @@ addEventListener("DOMContentLoaded", () => {
   picker.addEventListener("change", async () => {
     const file = picker.files[0];
     const { width, height } = await createImageBitmap(file);
+    // By its bytes, as app keeps and shows one.
+    const photo = new Blob([await file.arrayBuffer()], { type: "image/jpeg" });
     // The photo as app shows one, and the same with the menu of the system let back.
     for (const alt of ["as in app", "with its menu"]) {
       const image = document.createElement("img");
-      image.src = URL.createObjectURL(file);
+      image.src = URL.createObjectURL(photo);
       image.alt = alt;
       Object.assign(image.style, { width: "120px", height: "120px", margin: "8px" });
       if (alt === "with its menu") image.style.webkitTouchCallout = "default";

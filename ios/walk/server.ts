@@ -356,7 +356,7 @@ export async function serve(options: {
       const server = createServer(options.tls, (request, response) => {
         Promise.resolve(work(request, response)).catch((reason: unknown) => {
           const what = `${request.url?.slice(0, 120)}: ${String(reason)}`;
-          console.log(`server: ${what.replace(/[\r\n]/g, " ")}`);
+          console.log(`server: ${what.replace(/\n|\r/g, "")}`);
           response.destroy();
         });
       });

@@ -48,9 +48,12 @@ const hand = machineHand(finger, (what) => {
     out,
     `sample-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.txt`,
   );
-  const look = 'sample "$(pgrep -nx App)" 3 -file "$1"';
-  execFile("/bin/bash", ["-c", look, "bash", file], (reason) => {
-    if (reason) console.log(`  no look at the app's threads: ${reason.message}`);
+  const none = (reason: Error) => console.log(`  no look at the app's threads: ${reason.message}`);
+  execFile("/usr/bin/pgrep", ["-nx", "App"], (gone, app) => {
+    if (gone) return none(gone);
+    execFile("/usr/bin/sample", [app.trim(), "3", "-file", file], (reason) => {
+      if (reason) none(reason);
+    });
   });
 });
 const lines: string[] = [];

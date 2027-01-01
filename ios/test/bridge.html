@@ -45,7 +45,9 @@
           options,
         });
       const tried = [];
+      const frames = [];
       addEventListener("message", (event) => {
+        if (!frames.map((frame) => frame.contentWindow).includes(event.source)) return;
         tried.push(event.data);
         if (tried.length < 2) return;
         document.querySelector("#tried").textContent = `tried: ${tried.sort().join(", ")}`;
@@ -58,6 +60,7 @@
         const frame = document.createElement("iframe");
         if (name === "sandboxed") frame.setAttribute("sandbox", "allow-scripts");
         frame.src = `frame.html#${name}`;
+        frames.push(frame);
         document.body.append(frame);
       }
     </script>

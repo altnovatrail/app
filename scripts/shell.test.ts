@@ -174,14 +174,20 @@ describe("the page of the shell", () => {
 
   beforeAll(async () => {
     writeShell("build", TEST_FILE, web);
+    const files = new Map(
+      readdirSync(web, { recursive: true, withFileTypes: true })
+        .filter((one) => one.isFile())
+        .map((one) => join(one.parentPath, one.name))
+        .map((file) => [file.slice(web.length), file]),
+    );
     server = createServer((request, response) => {
-      const path = request.url === "/" ? "/index.html" : (request.url ?? "");
-      try {
-        const body = readFileSync(join(web, path));
-        response.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "" }).end(body);
-      } catch {
+      const file = files.get(request.url === "/" ? "/index.html" : (request.url ?? ""));
+      if (file === undefined) {
         response.writeHead(404).end();
+        return;
       }
+      const type = TYPES[extname(file)] ?? "";
+      response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
     });
     await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -210,9 +216,10 @@ describe("the page of the shell", () => {
         const early = hostsAtStart(engine, FILE);
         expect([...hosts].filter((host) => !early.has(host))).toEqual([]);
         // The lower layer lets any https through: it is the second policy that refuses.
-        await page.evaluate(`fetch("https://elsewhere.example.org/").catch(() => {})`);
+        const away = "https://elsewhere.example.org/";
+        await page.evaluate(`fetch("${away}").catch(() => {})`);
         await expect
-          .poll(() => violations.some((line) => line.includes("elsewhere.example.org")))
+          .poll(() => violations.some((line) => line.split(" ").some((word) => word === away)))
           .toBe(true);
       } finally {
         await browser.close();
