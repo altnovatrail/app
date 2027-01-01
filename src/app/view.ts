@@ -42,12 +42,10 @@ const laidOut = new Set<() => void>();
 
 // A browser tells its observers of a size in the order they were made. This one is made as app loads,
 // before any canvas: a canvas that heard first would lay its sheet for the new window while the sheet
-// still stands aside for what was open in the old one. Node has no page to watch.
-if (typeof ResizeObserver !== "undefined") {
-  new ResizeObserver(() => {
-    for (const call of [...laidOut]) call();
-  }).observe(document.documentElement);
-}
+// still stands aside for what was open in the old one.
+new ResizeObserver(() => {
+  for (const call of [...laidOut]) call();
+}).observe(document.documentElement);
 
 /**
  * Calls `call` as the window changes, before the parts of the page hear of it, and again as the page is
