@@ -37,25 +37,34 @@ export function layoutOf(): readonly [number, number] {
   return [clientWidth, clientHeight];
 }
 
+/** What hears of the page laid out anew, in the order it asked. */
+const laidOut = new Set<() => void>();
+
+// A browser tells its observers of a size in the order they were made. This one is made as app loads,
+// before any canvas: a canvas that heard first would lay its sheet for the new window while the sheet
+// still stands aside for what was open in the old one.
+new ResizeObserver(() => {
+  for (const call of [...laidOut]) call();
+}).observe(document.documentElement);
+
 /**
  * Calls `call` as the window changes, before the parts of the page hear of it, and again as the page is
  * laid out in it: a device turned may tell of its new size before the page has it, or give it the page
  * and tell nothing.
  */
 export function onWindow(call: () => void): () => void {
-  let of = "";
+  let of = layoutOf().join();
   const told = () => {
     of = layoutOf().join();
     call();
   };
-  const observer = new ResizeObserver(() => {
+  const laid = () => {
     if (of !== layoutOf().join()) told();
-  });
-  of = layoutOf().join();
-  observer.observe(document.documentElement);
+  };
+  laidOut.add(laid);
   window.addEventListener("resize", told, true);
   return () => {
-    observer.disconnect();
+    laidOut.delete(laid);
     window.removeEventListener("resize", told, true);
   };
 }

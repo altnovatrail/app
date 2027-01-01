@@ -365,6 +365,7 @@ const MANY = { timeout: 60_000 };
 
 describe("the paper of a phone that turns in steps", MANY, () => {
   const [UP, SIDE] = [WINDOWS["an iPhone"], WINDOWS["an iPhone on its side"]];
+  const IPAD: Insets = { top: 32, right: 0, foot: 20, left: 0 };
   const sizes = ["innerWidth", "innerHeight"] as const;
   /** The window tells of `size`, whatever the page is laid out in; what it gives back ends that. */
   const tells = (size: readonly [number, number]) => {
@@ -465,6 +466,59 @@ describe("the paper of a phone that turns in steps", MANY, () => {
       await frames(8);
       expect(sheet().tracing).toEqual(tracing);
       expect(cardOf(sheet())).toEqual(lay);
+    },
+  );
+
+  it.each([
+    ["beside the card, the turn told before it is laid out", 1032, 1376, "beside", true],
+    ["beside the card, the turn told after", 1032, 1376, "beside", false],
+    ["from below, the turn told before it is laid out", 820, 1180, "below", true],
+    ["from below, the turn told after", 820, 1180, "below", false],
+  ] as const)(
+    "is where it was on an iPad turned with nothing written and the tutor %s",
+    async (_, short, long, place, first) => {
+      const turn = await turner(first);
+      const up: Shape = [short, long, IPAD];
+      const side: Shape = [long, short, IPAD];
+      await turn(up);
+      const options = { item: 0, slot: 0, options: ["5", "6", "7"], bound: true };
+      show(taskSheet(await statementPicture(320), undefined, { options }));
+      await surface();
+      await vi.waitFor(() => expect(cardOf(sheet())).toBeDefined());
+      await frames(8);
+      const viewport = sheet().shadowRoot?.querySelector(".viewport") as HTMLElement;
+      const stands = () => {
+        const { left = 0, right = 0, top = 0 } = cardOf(sheet()) ?? {};
+        return [viewport.scrollLeft, viewport.scrollTop, left, right, top].map(Math.round);
+      };
+      /** Where the sheet has come to rest: the same through more frames than any of its ways takes. */
+      const rested = async () => {
+        for (let was = ""; was !== stands().join(); ) {
+          was = stands().join();
+          await frames(24);
+          await atRest();
+        }
+        return stands();
+      };
+      const before = await rested();
+      // By the element: Firefox loses a press low in a window that has just grown past its own.
+      (await screen.findByRole("button", { name: "Ask" })).click();
+      await atRest();
+      await frames(8);
+      const panel = await vi.waitFor(() => {
+        const shown = document.querySelector<HTMLElement>(".nt-tutor-panel");
+        if (shown === null) throw new Error("the tutor's window has not opened");
+        return shown;
+      });
+      for (let i = 0; i < 2; i++) {
+        await turn(side);
+        await vi.waitFor(() => expect(panel.dataset.place).toBe(place));
+        await rested();
+        await turn(up);
+        await rested();
+      }
+      await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
+      await vi.waitFor(() => expect(stands()).toEqual(before));
     },
   );
 
@@ -937,6 +991,8 @@ describe("the skeleton of a lesson's first card", () => {
       const box = awaited()?.getBoundingClientRect() as DOMRect;
       read();
       await vi.waitFor(() => expect(awaited()).toBeNull());
+      // The canvas lays the card in the frame that first shows it, and no later.
+      await frames(1);
       const card = sheet().shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect();
       expect(Math.abs((card?.right ?? 0) - box.right)).toBeLessThanOrEqual(8);
       expect(Math.abs((card?.top ?? 0) - box.top)).toBeLessThanOrEqual(8);

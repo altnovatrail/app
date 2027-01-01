@@ -281,7 +281,57 @@ async function draw(w: Walker, points: readonly (readonly [number, number])[]): 
   await w.hand.drag(points.map(([x, y]) => [x * wide, y * high]));
 }
 
-/** A task of a module: a stroke, a hint, the app left and come back to, the answers tapped, the next. */
+/** The task as it lies on the sheet, with the room of its options, and the row of buttons at the foot. */
+const PAPER: Thing = { css: ".tracing-cover" };
+const ROOM: Thing = { css: ".tracing-choices" };
+const ROW: Thing = { css: ".nt-task-row" };
+/** There is a stroke to take back. */
+const WRITTEN: Thing = { css: 'button:has(> svg[data-icon^="undo"]):not([aria-disabled="true"])' };
+
+/** A line under the task's card, where a learner writes: on the card and in the room of its options none stays. */
+async function strokeUnder(w: Walker): Promise<void> {
+  const foot = async (thing: Thing) => {
+    const { count, box } = await w.find(thing, false);
+    return count === 0 ? 0 : (box[1] ?? 0) + (box[3] ?? 0);
+  };
+  const card = Math.max(await foot(PAPER), await foot(ROOM));
+  const row = (await w.find(ROW, false)).box[1] ?? 0;
+  if (card === 0 || row - card < 40) throw new Error(`no room to write from ${card} to ${row}`);
+  const [wide, high] = (await w.state()).window;
+  const y = (card + row) / 2 / high;
+  await draw(w, [
+    [0.3, y],
+    [0.45, y + 6 / high],
+    [0.6, y],
+  ]);
+  await w.see(WRITTEN, `the stroke at ${Math.round(y * high)} of ${wide} × ${high}`);
+}
+
+/**
+ * The tutor's window opened over a sheet with nothing written, its keyboard up where the device has one,
+ * and the device turned on its side and back: closed again, it leaves the card where it lay.
+ */
+async function turnedEmpty(w: Walker): Promise<void> {
+  const lies = async () => (await w.find(PAPER, false)).box;
+  const before = await lies();
+  const back = async () =>
+    (await lies()).every((side, n) => Math.abs(side - (before[n] ?? 0)) <= 2);
+  await w.step("empty-tutor", () =>
+    w.press(w.named("paper.ask", { css: "button" }), { css: "textarea.nt-ask-input" }),
+  );
+  await w.both("empty-tutor");
+  const close = w.named("common.close", { in: ".nt-tutor-panel" });
+  await w.step("empty-closed", async () => {
+    await w.press(close, async () => !(await w.has(close)));
+    if (!(await w.until(back, 10)))
+      throw new Error(`the card lay at ${before}, and lies at ${await lies()} after the turns`);
+  });
+}
+
+/**
+ * A task of a module: the device turned over an empty sheet, a stroke, a hint, the app left and come back
+ * to, the answers tapped, the next.
+ */
 async function task(w: Walker): Promise<void> {
   await w.step("home", () => enter(w, "child"));
   const solve: Thing = { css: '.nt-way[data-mode="tasks"] .nt-way-go' };
@@ -293,13 +343,8 @@ async function task(w: Walker): Promise<void> {
   });
   await w.service(true);
   await w.step("sheet", () => w.press(solve, SHEET, { seconds: 60 }));
-  await w.step("stroke", () =>
-    draw(w, [
-      [0.3, 0.55],
-      [0.45, 0.6],
-      [0.6, 0.55],
-    ]),
-  );
+  await turnedEmpty(w);
+  await w.step("stroke", () => strokeUnder(w));
   await w.both("stroke");
   await w.step("away", () => w.hand.away(20));
   await w.step("hint", () =>

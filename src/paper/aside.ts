@@ -1609,10 +1609,11 @@ export function useTutorPlace(
       at = undefined;
       afterDrawn(lay);
     };
-    // The keyboard covers a part of the same window: nothing on the sheet goes for it.
+    // The keyboard covers a part of the same window: nothing on the sheet goes for it. The width the window
+    // tells of counts beside the page's: the canvas lays its paper by either, whichever comes later.
     const windowNow = () => {
       const { top, right, foot, left } = insets();
-      return [...layoutOf(), top, right, foot, left].join();
+      return [innerWidth, ...layoutOf(), top, right, foot, left].join();
     };
     let of = windowNow();
     const resized = () => {
