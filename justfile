@@ -42,9 +42,11 @@ ci-test: build
 
 # The screens in WebKit and Firefox, without the coverage: Vitest's v8 coverage works in Chromium
 # alone. typescript.yml runs this as the check "TypeScript / engines", beside ci-test, so that the
-# two take their time side by side. No build: no test in a browser reads build/.
+# two take their time side by side. No build: no test in a browser reads build/. An engine gets a page
+# a core but one, as Vitest gives it, and eight at most: with more, on a large machine, the two engines
+# crowd each other and Firefox's clicks outlast their limits.
 ci-engines: _install
-    {{ bin }}/vitest run --project '*(webkit)' --project '*(firefox)'
+    cores="$(nproc)"; {{ bin }}/vitest run --project '*(webkit)' --project '*(firefox)' --maxWorkers="$(( cores > 8 ? 8 : cores > 1 ? cores - 1 : 1 ))"
 
 # npm audit reads the lock file and asks the registry, so nothing is installed first. Only what
 # ships: the tools of development do not reach a learner.
