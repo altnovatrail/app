@@ -291,7 +291,7 @@ export const en = {
   "accessibility.options-criteria":
     "2.5.5 Target Size (Enhanced), level AAA; 2.5.8 Target Size (Minimum), level AA",
   "accessibility.options-why":
-    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
+    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, or a fifth smaller at most where a long task is drawn smaller to stand whole on the screen, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
   "accessibility.options-instead":
     "Larger and Fit on the task, and Zoom in, make the options bigger, and the keyboard reaches each of them at any size",
   "accessibility.options-when": "There is no date: the options stay the size of the task's text",

@@ -5683,6 +5683,17 @@ function progressCard(failed: boolean): Region[] {
 }
 
 /**
+ * Draws on the board's day, 3 December: the words of a letter being written name the month of the
+ * day they are read on, and a shorter month takes one line of the phone where December takes two.
+ */
+function inDecember(draw: () => ReactNode): () => ReactNode {
+  return () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 10));
+    return draw();
+  };
+}
+
+/**
  * Portrait's letter in its states, on the iPad, the phone and the computer's window: the letter,
  * its shapes while read or written, why Refresh is shut, its failure, and the cards in its place.
  */
@@ -5719,20 +5730,24 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-writing",
       devices: [device],
-      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
-        read: { letter: briefLetter("dec") },
-        write: "held",
-      }),
+      draw: inDecember(
+        cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+          read: { letter: briefLetter("dec") },
+          write: "held",
+        }),
+      ),
       settle: refreshed(".nt-letter-why"),
       regions: portraitLetter(true, "why"),
     },
     {
       state: "cog-portrait-letter-month",
       devices: [device],
-      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
-        read: { letter: briefLetter("nov"), due: true },
-        write: "held",
-      }),
+      draw: inDecember(
+        cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+          read: { letter: briefLetter("nov"), due: true },
+          write: "held",
+        }),
+      ),
       settle: letterOpen(".nt-letter-why"),
       regions: portraitLetter(true, "why"),
     },

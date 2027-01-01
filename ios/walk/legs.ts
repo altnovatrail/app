@@ -271,7 +271,8 @@ async function places(w: Walker): Promise<void> {
 }
 
 const SHEET: Thing = { css: "novatrail-canvas" };
-const OPTION: Thing = { css: 'div.options button[role="radio"]' };
+// Laid out unseen in their band till the learner opens them.
+const OPTION: Thing = { css: '.tracing-choices.open .options button[role="radio"]' };
 const CARD: Thing = { css: '.nt-task-foot > .nt-card-verdict:not([data-kind="reading"])' };
 
 /** A line drawn on the sheet, by parts of its window. */

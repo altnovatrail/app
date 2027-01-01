@@ -2713,17 +2713,18 @@ for (const [width, height] of [
     expect(sheet().zoom).toBe(1);
   });
 
-it("opens the options of a task drawn back so no smaller than a finger's target, in sight", async () => {
+it("opens the options of a task drawn back so where it stands, a finger's target there still", async () => {
   await page.viewport(390, 844);
   await renderSheet({ task: { ...CHOICE, statement: full(160) }, options: ["5", "6", "7"] });
   await paperLaid();
   await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  await sheetRests();
+  const { at, box } = laidOut();
+  const stood = [at(), box(".tracing-cover"), box(".tracing-choices")];
   const reveal = sheet().shadowRoot?.querySelector(".tracing-choices .reveal") as HTMLElement;
   await userEvent.click(reveal);
-  const { box } = laidOut();
-  await expect.poll(() => box(".tracing-choices .options").height).toBeGreaterThan(0);
-  await expect.poll(() => sheet().zoom).toBe(1);
-  // Once the element has drawn its parts by that zoom, and brought them into its room.
+  await sheetRests();
+  expect([at(), box(".tracing-cover"), box(".tracing-choices")]).toEqual(stood);
   await waitFor(() => {
     const options = [
       ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
@@ -2731,11 +2732,13 @@ it("opens the options of a task drawn back so no smaller than a finger's target,
     expect(options).toHaveLength(3);
     const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
     for (const { width, height, bottom } of options) {
-      expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44 * 0.8);
       expect(bottom).toBeLessThanOrEqual(foot);
     }
   });
-  expect(sheet().zoom).toBe(1);
+  expect(sheet().shadowRoot?.querySelector(".tracing-choices.open")).not.toBeNull();
+  cleanup();
+  expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
 });
 
 /** How far the paper begins under the top bar, and the options end above `over`, px. */
@@ -2753,13 +2756,14 @@ for (const [width, height, words] of [
   [390, 844, 130],
   [1180, 820, 190],
 ] as const)
-  it(`keeps the statement under the top bar as its options open into the room of a card, at ${width} × ${height} of ${words} words`, async () => {
+  it(`moves neither the paper nor the sheet as the options open, into the room of a card too, at ${width} × ${height} of ${words} words`, async () => {
     await page.viewport(width, height);
     await renderSheet({ task: { ...CHOICE, statement: full(words) }, options: COUNTS });
     await paperLaid();
     const { at } = laidOut();
     const room = sheet().style.getPropertyValue(CARD_ROOM);
-    // What each frame shows on the way: the sheet is never past the place it comes to.
+    await sheetRests();
+    // What each frame shows on the way.
     const shown: number[] = [];
     let looks = true;
     const look = () => {
@@ -2777,8 +2781,7 @@ for (const [width, height, words] of [
     const [top, foot] = clear(ROW);
     expect(top).toBeGreaterThanOrEqual(-8);
     expect(foot).toBeGreaterThanOrEqual(0);
-    expect(Math.min(...shown)).toBeGreaterThanOrEqual(laidOut().box(".tracing-cover").top - 1);
-    // The room of the cards is the sheet's again, for a window turned.
+    expect(Math.max(...shown) - Math.min(...shown)).toBeLessThanOrEqual(0.01);
     expect(sheet().style.getPropertyValue(CARD_ROOM)).toBe(room);
     // A card that comes hides no option, and as it is put away the statement is back.
     const [, , stood] = at();

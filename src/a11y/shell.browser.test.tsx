@@ -699,7 +699,7 @@ describe("the sheet as the learner has left it", MANY, () => {
     expect(Math.abs(port().scrollTop - top)).toBeLessThanOrEqual(3);
   });
 
-  it("sends what was written under the card, over which its options have opened since", async () => {
+  it("leaves what was written right under the card in sight as its options open, and sends it", async () => {
     await turn(UP);
     // With nothing dark but the stroke.
     const blank = document.createElement("canvas");
@@ -713,6 +713,7 @@ describe("the sheet as the learner has left it", MANY, () => {
     sheet().paper = { ...paper, source: "module", options: ["7", "8", "9"] };
     await underCard();
     const wrote = (cardOf(sheet())?.bottom ?? 0) + 24;
+    const stood = [port().scrollTop, sheet().tracing, cardOf(sheet())];
     /** The darkest columns of the picture sent: how wide the stroke is there. */
     const inked = async () => {
       const work = await sheet().exportWork();
@@ -737,7 +738,9 @@ describe("the sheet as the learner has left it", MANY, () => {
     expect(Math.min(...before)).toBeGreaterThan(30);
     await userEvent.click(sheet().shadowRoot?.querySelector("button.reveal") as Element);
     await settled();
-    expect(cardOf(sheet())?.bottom).toBeGreaterThan(wrote);
+    expect(sheet().shadowRoot?.querySelector(".tracing-choices.open .options")).toBeTruthy();
+    expect(cardOf(sheet())?.bottom).toBeLessThan(wrote - 20);
+    expect([port().scrollTop, sheet().tracing, cardOf(sheet())]).toEqual(stood);
     const after = await inked();
     expect(after[0]).toBe(before[0]);
     expect(after[1]).toBeGreaterThanOrEqual((before[1] ?? 0) * 0.9);
