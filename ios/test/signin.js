@@ -7,7 +7,7 @@
     plugin === "GoogleSignIn" && method === "open"
       ? Promise.resolve({ idToken: "synthetic-id-token", accessToken: "synthetic-access-token" })
       : native(plugin, method, options);
-  const part = (value) => btoa(JSON.stringify(value)).replace(/=+$/, "");
+  const part = (value) => btoa(JSON.stringify(value)).replaceAll("=", "");
   const now = Math.floor(Date.now() / 1000);
   const claims = { sub: "synthetic", user_id: "synthetic", iat: now, auth_time: now, exp: now + 3600 };
   const idToken = `${part({ alg: "none" })}.${part(claims)}.x`;

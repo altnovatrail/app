@@ -101,10 +101,9 @@ ios-web deployment="ios/deployment.test.json": build
     node scripts/shell.ts build {{ quote(deployment) }} ios/App/App/public
 
 # The icon of the app for iOS, in its catalog of assets: the pair of pictures the mockup's icon.json
-# names, taken from a folder of spec, the submodule without one named. A folder that has no icon is
-# refused, and scripts/ios.test.ts holds the copy to the submodule's once it has one.
-ios-icon spec="spec":
-    node scripts/ios-icon.ts {{ quote(spec) }}
+# names, taken from the spec submodule; scripts/ios.test.ts holds the copy to it.
+ios-icon:
+    node scripts/ios-icon.ts
 
 # Screens of app with synthetic data, in ios/scenes/, for the simulators' part "screens".
 ios-scenes: _install

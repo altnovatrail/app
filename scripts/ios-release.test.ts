@@ -55,7 +55,7 @@ const paths = [...files.keys()].sort();
 
 describe("the archive of the app for iOS", () => {
   it("is named by its version, holds its layout and is the same bytes twice", () => {
-    expect(iosArchiveName(VERSION)).toBe("app-ios_v0.1.2.tar.gz");
+    expect(iosArchiveName(SITE.name)).toBe("app-ios_v0.1.2.tar.gz");
     expect(iosArchiveProblems(archive, NOTICES)).toEqual([]);
     expect(packIos(".", VERSION, SITE, NOTICES).equals(archive)).toBe(true);
     expect(JSON.parse(files.get("release.json")?.toString() ?? "")).toEqual({

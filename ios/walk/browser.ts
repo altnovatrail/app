@@ -37,7 +37,6 @@ const { values, positionals } = parseArgs({
     device: { type: "string", default: "ipad" },
     language: { type: "string", multiple: true, default: ["en", "ru"] },
     leg: { type: "string", multiple: true },
-    out: { type: "string", default: here("../out/walk") },
     api: { type: "string", default: "http://api:8080" },
     /** A file with the code of an invitation, for the first leg of a recording. */
     code: { type: "string" },
@@ -50,10 +49,12 @@ const DEVICES = {
   ipad: { size: [820, 1180], up: [24, 0, 20, 0], side: [24, 0, 20, 0], half: [585, 820] },
   phone: { size: [402, 874], up: [62, 0, 34, 0], side: [20, 62, 21, 62], half: undefined },
 } as const;
-const device = DEVICES[values.device as keyof typeof DEVICES];
+const kind = (["ipad", "phone"] as const).find((one) => one === values.device);
+if (kind === undefined) throw new Error("--device ipad or phone");
+const device = DEVICES[kind];
 
 const certs = mkdtempSync(join(tmpdir(), "walk-"));
-execFileSync("bash", [here("cert.sh"), certs]);
+execFileSync("/bin/bash", [here("cert.sh"), certs]);
 const tls = {
   key: readFileSync(join(certs, "leaf.key")),
   cert: readFileSync(join(certs, "leaf.crt")),
@@ -123,15 +124,22 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
 };
+/** The files of the folder by their paths on the site: nothing else is read for a request. */
+const files = new Map(
+  readdirSync(web, { recursive: true, withFileTypes: true })
+    .filter((one) => one.isFile())
+    .map((one) => join(one.parentPath, one.name))
+    .map((file) => [file.slice(web.length), file]),
+);
 const pages = createServer(tls, (request, response) => {
   const { pathname } = new URL(request.url ?? "/", ORIGIN);
-  try {
-    const path = pathname === "/" ? "/index.html" : pathname;
-    const body = readFileSync(join(web, path));
-    response.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "text/plain" }).end(body);
-  } catch {
+  const file = files.get(pathname === "/" ? "/index.html" : pathname);
+  if (file === undefined) {
     response.writeHead(404).end();
+    return;
   }
+  const type = TYPES[extname(file)] ?? "text/plain";
+  response.writeHead(200, { "Content-Type": type }).end(readFileSync(file));
 });
 await new Promise<void>((ready) => pages.listen(PAGE_PORT, "127.0.0.1", ready));
 
@@ -163,7 +171,7 @@ const upstream: Upstream | undefined =
 const recording: Recording = existsSync(RECORDING)
   ? readRecording(RECORDING)
   : { legs: {}, files: {} };
-const out = join(values.out as string, `${mode}-${values.device}`);
+const out = here(`../out/walk/${mode === "record" ? "record" : "replay"}-${kind}`);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
@@ -267,7 +275,7 @@ for (const language of values.language as Language[]) {
     served,
     language,
     out,
-    phone: values.device === "phone",
+    phone: kind === "phone",
     slow: 1,
     own: /style-src-elem inline/,
     ...(upstream ? { upstream } : {}),

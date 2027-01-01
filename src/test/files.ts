@@ -1,5 +1,6 @@
 // The shell's files in memory, for the tests of the work's copy: with what they make happen — a
 // full disk, files that cannot be listed or erased, one that cannot be read.
+import { byCodeUnits } from "../export/schema.ts";
 import type { CopyFile, CopyFiles } from "../storage/copy.ts";
 
 export class MemoryFiles implements CopyFiles {
@@ -41,6 +42,6 @@ export class MemoryFiles implements CopyFiles {
 
   /** The names of a folder's files, in order. */
   names(folder: string): string[] {
-    return [...(this.folders.get(folder)?.keys() ?? [])].sort();
+    return [...(this.folders.get(folder)?.keys() ?? [])].sort(byCodeUnits);
   }
 }

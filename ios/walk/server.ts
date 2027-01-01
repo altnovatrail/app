@@ -108,7 +108,7 @@ export function kept(value: JsonValue, method: DescMethod["input"]): JsonValue {
 const keyOf = (ask: JsonValue): string =>
   JSON.stringify(ask, (name, value) => {
     if (typeof value !== "string") return typeof value === "number" ? 0 : value;
-    if (TIME.test(value) || /^[\d.]+s$/.test(value) || /millis|ms$/i.test(name)) return "";
+    if (TIME.test(value) || /^[\d.]+s$/.test(value) || /(?:millis)|(?:ms$)/i.test(name)) return "";
     return value.replace(ID, "");
   });
 
@@ -203,8 +203,8 @@ function cors(
   origins: readonly string[],
 ): boolean {
   response.setHeader("Vary", "Origin");
-  const { origin } = request.headers;
-  if (origin === undefined || !origins.includes(origin)) return false;
+  const origin = origins.find((one) => one === request.headers.origin);
+  if (origin === undefined) return false;
   response.setHeader("Access-Control-Allow-Origin", origin);
   if (request.method === "OPTIONS" && request.headers["access-control-request-method"]) {
     response
@@ -253,7 +253,8 @@ export async function serve(options: {
     const had = recording.files[path];
     if (had !== undefined) return { type: had.type, body: Buffer.from(had.body, "base64") };
     if (upstream === undefined) return undefined;
-    const got = await fetch(`${upstream.url}${path}`);
+    const safe = path.split("/").map(encodeURIComponent).join("/");
+    const got = await fetch(new URL(safe, upstream.url));
     if (!got.ok) return undefined;
     const body = Buffer.from(await got.arrayBuffer());
     const type = got.headers.get("content-type") ?? "application/octet-stream";
@@ -269,7 +270,7 @@ export async function serve(options: {
       Object.assign(message, { lesson, choiceId: "" });
       body = Buffer.from(toBinary(desc.input, message as never));
     }
-    const got = await fetch(`${url}/${method}`, {
+    const got = await fetch(`${url}/${desc.parent.typeName}/${desc.name}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/proto",
@@ -354,7 +355,8 @@ export async function serve(options: {
     new Promise<Server>((resolve, reject) => {
       const server = createServer(options.tls, (request, response) => {
         Promise.resolve(work(request, response)).catch((reason: unknown) => {
-          console.log(`server: ${request.url?.slice(0, 120)}: ${String(reason)}`);
+          const what = `${request.url?.slice(0, 120)}: ${String(reason)}`;
+          console.log(`server: ${what.replace(/[\r\n]/g, " ")}`);
           response.destroy();
         });
       });

@@ -49,7 +49,7 @@ const hand = machineHand(finger, (what) => {
     `sample-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.txt`,
   );
   const look = 'sample "$(pgrep -nx App)" 3 -file "$1"';
-  execFile("bash", ["-c", look, "bash", file], (reason) => {
+  execFile("/bin/bash", ["-c", look, "bash", file], (reason) => {
     if (reason) console.log(`  no look at the app's threads: ${reason.message}`);
   });
 });

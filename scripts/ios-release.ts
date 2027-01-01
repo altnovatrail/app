@@ -42,16 +42,24 @@ const NEEDED = [
   WEB_FOLDER_SCRIPT,
 ];
 
-/** The archive's name for a version, `app-ios_v0.1.0.tar.gz`. */
-export function iosArchiveName(version: string): string {
-  return `app-ios_${version}.tar.gz`;
+/** The archive's name beside the site's, `app-ios_v0.1.0.tar.gz` for `app_v0.1.0.tar.gz`. */
+export function iosArchiveName(site: string): string {
+  return site.replace(/^app_/, "app-ios_");
 }
 
+/** An import or an export with a string at its end, as Biome keeps each: what it names, and the string. */
+const STATEMENT = /^(?:import|export)\b([^"';]*)"([^"]+)";$/gm;
+
 /**
- * A module of a value, by an import or an export: one of types alone Node strips, and so nothing
- * is taken for it. Biome keeps each such statement in this form.
+ * The modules a text takes values from: an import of types alone Node strips, and so nothing is
+ * taken for it.
  */
-const TAKES = /^(?:import|export)\s+(?!type\b)(?:[^"';]*?\bfrom\s+)?"([^"]+)";$/gm;
+function modulesOf(text: string): string[] {
+  return [...text.matchAll(STATEMENT)]
+    .map(([, names = "", module = ""]) => ({ names: names.trim(), module }))
+    .filter(({ names }) => names === "" || (/\bfrom$/.test(names) && !/^type\b/.test(names)))
+    .map(({ module }) => module);
+}
 
 /** A script and every file it imports, by their paths in the repository; a package is refused. */
 export function withImports(script: string, root = "."): string[] {
@@ -59,7 +67,7 @@ export function withImports(script: string, root = "."): string[] {
   const take = (path: string) => {
     if (found.has(path)) return;
     found.add(path);
-    for (const [, module = ""] of readFileSync(`${root}/${path}`, "utf8").matchAll(TAKES)) {
+    for (const module of modulesOf(readFileSync(`${root}/${path}`, "utf8"))) {
       if (module.startsWith("node:")) continue;
       if (!module.startsWith(".")) {
         throw new Error(`${path} takes the package ${module}, which the archive does not hold`);

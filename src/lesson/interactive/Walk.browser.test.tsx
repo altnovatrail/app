@@ -2734,7 +2734,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => void vi.useRealTimers());
-    vi.setSystemTime(Date.now() + 61_000);
+    vi.advanceTimersByTime(61_000);
     silent();
     expect(await panel().findByText(/^The cards didn’t load/)).toBeVisible();
     expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");

@@ -439,36 +439,37 @@
     calm: async () => ({ page, calm: calm(), hash: location.hash }),
   };
 
+  let told = { page };
+  /** One question of the walk's, answered with the next one's asking; then the next turn. */
   async function watch() {
-    let told = { page };
-    for (;;) {
-      try {
-        const taken = notes.length;
-        // Of the type a form may send, so that it asks no preflight.
-        const answer = await asked(`${SERVER}/walk/eyes`, {
-          method: "POST",
-          body: JSON.stringify({ ...told, notes }),
-        });
-        notes.splice(0, taken);
-        told = { page };
-        if (answer.status !== 200) continue;
-        const { id, look, ...wanted } = await answer.json();
-        beats();
-        const began = Date.now();
-        const before = stood;
-        try {
-          told = { page, id, seen: await looks[look](wanted) };
-        } catch (reason) {
-          told = { page, id, failed: String(reason) };
-        }
-        beats();
-        // A look waits by itself for what moves: that is no stop of the page.
-        told.own = Date.now() - began - (stood - before);
-      } catch {
-        await later(500);
-      }
+    try {
+      const taken = notes.length;
+      // Of the type a form may send, so that it asks no preflight.
+      const answer = await asked(`${SERVER}/walk/eyes`, {
+        method: "POST",
+        body: JSON.stringify({ ...told, notes }),
+      });
+      notes.splice(0, taken);
+      told = { page };
+      if (answer.status === 200) await answered(await answer.json());
+    } catch {
+      await later(500);
     }
+    void watch();
+  }
+  async function answered({ id, look, ...wanted }) {
+    beats();
+    const began = Date.now();
+    const before = stood;
+    try {
+      told = { page, id, seen: await looks[look](wanted) };
+    } catch (reason) {
+      told = { page, id, failed: String(reason) };
+    }
+    beats();
+    // A look waits by itself for what moves: that is no stop of the page.
+    told.own = Date.now() - began - (stood - before);
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", watch);
-  else watch();
+  else void watch();
 }

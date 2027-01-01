@@ -130,7 +130,7 @@ export function run(argument: string | undefined, other: string | undefined, roo
       console.log("release: ok");
       return 0;
     }
-    const iosName = iosArchiveName(version);
+    const iosName = iosArchiveName(name);
     const sums = `${createHash("sha256").update(ios).digest("hex")}  ${iosName}\n${site.sha256}  ${name}\n`;
     mkdirSync(`${root}/dist`, { recursive: true });
     writeFileSync(`${root}/dist/${name}`, archive);

@@ -8,6 +8,7 @@
   const PROFILE = "novatrail-profile-synthetic";
   const STORES = ["attempts", "history", "submissions", "pages", "photos", "paperTasks"];
   const list = async () => (await window.Capacitor.nativePromise("WorkFiles", "list", {})).files;
+  const failed = ({ error }) => new Error(String(error), { cause: error });
   const open = (name, stores) =>
     new Promise((resolve, reject) => {
       const request = indexedDB.open(name);
@@ -18,17 +19,17 @@
         request.result.onversionchange = () => request.result.close();
         resolve(request.result);
       };
-      request.onerror = () => reject(request.error);
+      request.onerror = () => reject(failed(request));
     });
   const done = (tx) =>
     new Promise((resolve, reject) => {
       tx.oncomplete = resolve;
-      tx.onabort = () => reject(tx.error);
+      tx.onabort = () => reject(failed(tx));
     });
   const got = (request) =>
     new Promise((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onerror = () => reject(failed(request));
     });
   /** Marks the profile in the registry: to be kept, or to be erased. */
   const register = async (erase) => {
@@ -75,7 +76,7 @@
           request.transaction.abort();
         };
         request.onsuccess = () => resolve(request.result);
-        request.onerror = () => (absent ? resolve(undefined) : reject(request.error));
+        request.onerror = () => (absent ? resolve(undefined) : reject(failed(request)));
       });
       if (db !== undefined) return db;
     }
