@@ -991,6 +991,8 @@ describe("the skeleton of a lesson's first card", () => {
       const box = awaited()?.getBoundingClientRect() as DOMRect;
       read();
       await vi.waitFor(() => expect(awaited()).toBeNull());
+      // The canvas lays the card in the frame that first shows it, and no later.
+      await frames(1);
       const card = sheet().shadowRoot?.querySelector(".tracing-cover")?.getBoundingClientRect();
       expect(Math.abs((card?.right ?? 0) - box.right)).toBeLessThanOrEqual(8);
       expect(Math.abs((card?.top ?? 0) - box.top)).toBeLessThanOrEqual(8);
