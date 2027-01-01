@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>A frame</title>
+<script>
+  const name = location.hash.slice(1);
+  try {
+    // A file of the app's own, which the page looks for after: a frame writes none.
+    window.webkit.messageHandlers.bridge.postMessage({
+      type: "message",
+      pluginId: "WorkFiles",
+      methodName: "write",
+      callbackId: `${name} write`,
+      options: { folder: "frame", name, text: "x" },
+    });
+    window.webkit.messageHandlers.bridge.postMessage({
+      type: "message",
+      pluginId: "WebView",
+      methodName: "getServerBasePath",
+      callbackId: name,
+      options: {},
+    });
+  } catch {
+    // No bridge in sight is as good as one that does not answer.
+  }
+  parent.postMessage(name, "*");
+</script>

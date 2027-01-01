@@ -22,7 +22,13 @@ import { Code, ConnectError, type ConnectRouter, createRouterTransport } from "@
 import { describe, expect, it, vi } from "vitest";
 import { createApi } from "./client.ts";
 import { ApiError, type Failure, parseFailure } from "./failure.ts";
-import { GROWN_UP_TIMEOUT_MS, PAPER_TIMEOUT_MS, PAUSES, STILL_GOING_MS } from "./interceptors.ts";
+import {
+  GROWN_UP_TIMEOUT_MS,
+  PAPER_TIMEOUT_MS,
+  PAUSES,
+  STILL_GOING_MS,
+  sayingStale,
+} from "./interceptors.ts";
 import { idempotencyKey } from "./keys.ts";
 import type { Tokens } from "./tokens.ts";
 
@@ -413,7 +419,10 @@ describe("what a call comes to", () => {
   it("offers a reload when api no longer has the method", async () => {
     const { api, on } = harness(() => {});
     expect(await failureOf(api.attempt.done({}))).toEqual({ kind: "stale" });
-    expect(on.stale).toHaveBeenCalledOnce();
+    expect(on.stale).toHaveBeenCalledExactlyOnceWith(false);
+    // A window that says so by itself is told apart, and the call comes to the same.
+    expect(await failureOf(api.attempt.done({}, sayingStale()))).toEqual({ kind: "stale" });
+    expect(on.stale).toHaveBeenLastCalledWith(true);
   });
 
   it("tells a refused form and a missing right without a cause, and anything else by its code", async () => {

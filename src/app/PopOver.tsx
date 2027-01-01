@@ -22,6 +22,7 @@ import {
 import { beside as besideOf, hang, type Side } from "./hang.ts";
 import { type Captionless, IconButton } from "./IconButton.tsx";
 import { TIP_DELAY_MS, useTooltip } from "./Tooltip.tsx";
+import { viewNow } from "./view.ts";
 
 /** How long the pointer may be off both the button and a pop-over opened on hover before it closes. */
 const LEAVE_MS = 200;
@@ -408,14 +409,11 @@ function place(
   },
 ) {
   if (own === null) return;
-  const view = {
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight,
-  };
+  const view = viewNow();
   const by = next.current;
   // Below 600 CSS px it is the sheet, whatever it would hang beside.
   const side =
-    by === undefined || !by.element.isConnected || view.width < 600
+    by === undefined || !by.element.isConnected || document.documentElement.clientWidth < 600
       ? undefined
       : besideOf(
           by.element.getBoundingClientRect(),

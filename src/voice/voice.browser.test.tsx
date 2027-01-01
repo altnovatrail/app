@@ -6,7 +6,7 @@
 import { ProfileSchema } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { create } from "@bufbuild/protobuf";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -114,10 +114,31 @@ describe("Read aloud", () => {
     );
   });
 
+  it("says nothing of the voice while the list of voices is on its way, and reads once it has come", async () => {
+    const said = fakeSpeech("late");
+    withSpeech(said.speech, <ReadAloud phrases={PHRASES} language="en" />);
+    expect(readAloud()).toHaveAttribute("aria-disabled", "true");
+    expect(readAloud()).not.toHaveAccessibleDescription();
+    said.list([SAMANTHA]);
+    await waitFor(() => expect(readAloud()).toHaveAttribute("aria-disabled", "false"));
+    await userEvent.click(readAloud());
+    expect(said.texts()).toHaveLength(1);
+    cleanup();
+
+    const quiet = fakeSpeech("late");
+    withSpeech(quiet.speech, <ReadAloud phrases={PHRASES} language="en" />);
+    quiet.gather([SAMANTHA]);
+    await waitFor(() => expect(readAloud()).toHaveAttribute("aria-disabled", "false"));
+  });
+
   it("says no voice on the engine's own synthesis, which has none here it may use", async () => {
     // The container's engines list no voice app may use: the path is the one of a device with none.
     expect(speechSynthesis.getVoices().filter(mayUse)).toEqual([]);
-    withSpeech(ownSynthesis(), <ReadAloud phrases={PHRASES} language="en" />);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const own = ownSynthesis();
+    vi.advanceTimersByTime(32_000);
+    vi.useRealTimers();
+    withSpeech(own, <ReadAloud phrases={PHRASES} language="en" />);
     expect(readAloud()).toHaveAttribute("aria-disabled", "true");
     expect(readAloud()).toHaveAccessibleDescription("This device has no voice for English");
     await userEvent.click(readAloud(), { force: true });

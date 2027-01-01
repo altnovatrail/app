@@ -1,8 +1,9 @@
 // The window of an export, as the mockup's `settings-export*`: over the screen dimmed, the bar and
 // the works copied one at a time, begun again when one changed on another device; what stopped it,
 // each in its words, with the way on; and the file ready, its name and size, handed to the
-// browser's downloads by a press of its own, since a browser takes a download from a press alone.
-// The app cannot see whether the file got there, so the window says to look. Closed, the file is
+// browser's downloads, or in the native shell to the system's window "Share", by a press of its own,
+// since neither comes without one. The app cannot see whether the file got there, so the window says
+// to look; the system's window closed with nothing chosen leaves the file ready. Closed, the file is
 // gone from the memory, and the next export makes it anew. The code that puts it together, with the
 // format's schemas, is a chunk loaded here. The window opened from a question goes back to it.
 import type { Profile } from "@altnovatrail/contracts/novatrail/api/v1/account_pb.js";
@@ -21,22 +22,22 @@ import type { Failure } from "../api/failure.ts";
 import { failureText } from "../api/words.ts";
 import { Icon } from "../app/Icon.tsx";
 import { useStorage } from "../boot/Boot.tsx";
+import { useTestFlight } from "../boot/UpdateApp.tsx";
 import { note } from "../debug/journal.ts";
 import { sizeText } from "../i18n/intl.ts";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
 import type { Words } from "../i18n/words.ts";
+import { saveFile } from "../shell/save.ts";
+import { inShell } from "../shell/shell.ts";
 import type { Copied, Ordered, Outcome } from "./build.ts";
 import { exportName } from "./name.ts";
 
 /** What is exported, by an adult: the account or a profile. */
 export type Exported =
-  | { readonly what: "account" }
-  | { readonly what: "profile"; readonly profile: Profile };
+  { readonly what: "account" } | { readonly what: "profile"; readonly profile: Profile };
 
 /** The version of this build, as the release's build gives it; one made otherwise has none. */
 const APP_VERSION: string = import.meta.env.VITE_APP_VERSION || "dev";
-/** How long the file outlives the press that saved it: a browser may read it a moment later. */
-const REVOKED_AFTER_MS = 60_000;
 
 type Shown =
   | {
@@ -47,7 +48,13 @@ type Shown =
     }
   | { readonly step: "stopped" | "changing" | "old" | "failed" }
   | { readonly step: "refused"; readonly failure: Failure }
-  | { readonly step: "ready" | "saved"; readonly file: Blob; readonly name: string };
+  | {
+      readonly step: "ready" | "saved";
+      readonly file: Blob;
+      readonly name: string;
+      /** The last press opened no window of the system's. */
+      readonly unopened?: boolean;
+    };
 
 const BEGUN: Extract<Shown, { readonly step: "build" }> = {
   step: "build",
@@ -55,16 +62,6 @@ const BEGUN: Extract<Shown, { readonly step: "build" }> = {
   done: 0,
   total: 0,
 };
-
-/** Saves a file by the browser, as a download. */
-function save(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKED_AFTER_MS);
-}
 
 /** The title while the file is made, and the line of what it holds, by whose it is. */
 function wordsOf(of: Exported, words: Words): { readonly title: string; readonly holds: string } {
@@ -85,21 +82,25 @@ export function ExportWindow({
   onFailed,
   onClose,
   onReload = () => window.location.reload(),
+  shell = inShell(),
 }: {
   readonly of: Exported;
   /** Opened from a question, which it goes back to. */
   readonly question?: boolean;
-  /** The window closed once the file was handed to the downloads: its name. */
+  /** The window closed once the file was handed over: its name. */
   readonly onSaved: (file: string) => void;
   /** api refused a request, for the session: a failure that is its own moves it. */
   readonly onFailed: (failure: Failure) => void;
   /** The window closed with no file handed over. */
   readonly onClose: () => void;
   readonly onReload?: () => void;
+  /** In the native shell, where a reload opens the same build and no link downloads. */
+  readonly shell?: boolean;
 }) {
   const api = useApi();
   const { device } = useStorage();
   const { language, words } = useLanguage();
+  const testFlight = useTestFlight();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const copied = useRef<Copied>(new Map());
@@ -125,8 +126,11 @@ export function ExportWindow({
       if (signal.aborted) return;
       outcome =
         buildExport === undefined
-          ? // The chunk did not come: no network, or a deployment that no longer has it.
-            { kind: navigator.onLine ? "old" : "stopped" }
+          ? // The chunk did not come: no network, or a deployment that no longer has it; the shell
+            // carries it.
+            shell
+            ? { kind: "failed", why: "the chunk of the export did not load" }
+            : { kind: navigator.onLine ? "old" : "stopped" }
           : await buildExport({
               api,
               device,
@@ -156,7 +160,7 @@ export function ExportWindow({
         ? { step: "refused", failure: outcome.failure }
         : { step: outcome.kind },
     );
-  }, [api, device, ordered, pseudonym]);
+  }, [api, device, ordered, pseudonym, shell]);
 
   useEffect(() => {
     void start();
@@ -187,6 +191,11 @@ export function ExportWindow({
   const close = () => {
     if (shown.step === "saved") onSaved(shown.name);
     else onClose();
+  };
+  const save = async (file: Blob, name: string) => {
+    const handed = await saveFile(file, name, shell);
+    if (handed === "handed") setShown({ step: "saved", file, name });
+    else setShown((now) => ({ ...now, unopened: handed === "failed" }));
   };
   const again = { label: words.text("export.retry"), onPress: () => void start() };
   let title: string;
@@ -230,6 +239,12 @@ export function ExportWindow({
       main = again;
       break;
     case "old":
+      if (shell) {
+        title = words.text("boot.update");
+        line = words.text(testFlight.unopened ? "boot.update-unopened" : "export.old-app-line");
+        main = { label: words.text("boot.update-open"), onPress: testFlight.open };
+        break;
+      }
       title = words.text("export.old");
       line = words.text("export.old-line");
       main = { label: words.text("export.reload"), onPress: onReload };
@@ -248,8 +263,10 @@ export function ExportWindow({
     case "saved": {
       const { file, name } = shown;
       const ready = shown.step === "ready";
-      title = words.text(ready ? "export.ready" : "export.saved");
-      line = ready ? holds : words.text("export.saved-line");
+      title = words.text(ready ? "export.ready" : shell ? "export.saved-app" : "export.saved");
+      if (shown.unopened) line = words.text("export.unopened");
+      else if (ready) line = holds;
+      else line = words.text(shell ? "export.saved-app-line" : "export.saved-line");
       body = (
         <div className="nt-export-file">
           <span className="nt-export-tile" aria-hidden="true">
@@ -266,10 +283,7 @@ export function ExportWindow({
       main = ready
         ? {
             label: words.text("export.save"),
-            onPress: () => {
-              save(file, name);
-              setShown({ step: "saved", file, name });
-            },
+            onPress: () => void save(file, name),
           }
         : { label: words.text(question ? "export.back" : "export.done"), onPress: close };
       break;
@@ -310,7 +324,7 @@ export function ExportWindow({
             type="button"
             className="nt-ask-act"
             data-tone="link"
-            onClick={() => save(shown.file, shown.name)}
+            onClick={() => void save(shown.file, shown.name)}
           >
             {words.text("export.save-again")}
           </button>

@@ -8,6 +8,8 @@
     "vite.config.ts",
     "vitest.config.ts",
     "scripts/**/*.ts",
+    "ios/*.ts",
+    "ios/walk/**/*.ts",
     "walk/**/*.ts",
     "mockup/**/*.ts",
     "src/**/*.node.test.ts"

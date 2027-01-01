@@ -1,5 +1,6 @@
 // The fetch of /deployment.json at every start, before any other request: what the answer has
 // to be, and what the learner sees when it is not. No DOM beyond fetch and its Response.
+import { inShell } from "../shell/shell.ts";
 import { type Deployment, readDeployment } from "./deployment.ts";
 
 /** The path of the file: from the root of the origin, wherever the document is. */
@@ -50,7 +51,9 @@ function unconfigured(detail: string): Loaded {
 
 /**
  * Fetches and reads the file for app open at an origin. A network failure, a 5xx or a body cut
- * off is "offline"; any other answer that is not the file is "unconfigured".
+ * off is "offline"; any other answer that is not the file is "unconfigured". In the native shell the
+ * file lies in the app itself, with no network on the way: the shell fails the request for a file
+ * that is not there, and no try after it would find one.
  */
 export async function loadDeployment(
   appOrigin: string,
@@ -61,7 +64,7 @@ export async function loadDeployment(
     // "no-cache" asks the hosting again each time, so a rolled-out file is seen at the next start.
     response = await fetcher(PATH, { cache: "no-cache" });
   } catch {
-    return { kind: "offline" };
+    return inShell(appOrigin) ? unconfigured(`${PATH} is not in the app`) : { kind: "offline" };
   }
   // A hosting that is down, timed out or holds back for a while answers again later.
   const later = response.status === 408 || response.status === 429;

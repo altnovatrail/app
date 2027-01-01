@@ -11,7 +11,15 @@ import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { DEPLOYMENT_ARCHIVE, deploymentPart, partText } from "./archive.ts";
-import { header, lowerLayer, type Places, type Template, templateProblems } from "./csp.ts";
+import {
+  header,
+  layerIsFirst,
+  lowerLayer,
+  type Places,
+  policyTag,
+  type Template,
+  templateProblems,
+} from "./csp.ts";
 import { WIDGETS_PORT } from "./widgets-dev.ts";
 
 /** Where the plugin reads from, from the repository's root unless given. */
@@ -29,12 +37,10 @@ export interface Options {
 }
 
 const CHARSET = /^(\s*<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta charset="UTF-8"\s*\/?>)/i;
-const LAYER_FIRST =
-  /^\s*<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta charset="UTF-8"\s*\/?>\s*<meta http-equiv="Content-Security-Policy" content="[^"]*"\s*\/?>/i;
 
 /** The <meta> of the lower layer. */
 export function layerTag(template: Template): string {
-  return `<meta http-equiv="Content-Security-Policy" content="${lowerLayer(template)}" />`;
+  return policyTag(lowerLayer(template));
 }
 
 /** index.html with the lower layer right after <meta charset>; refused without that start. */
@@ -43,11 +49,6 @@ export function withLayer(html: string, template: Template): string {
     throw new Error('index.html does not begin its <head> with <meta charset="UTF-8">');
   }
   return html.replace(CHARSET, (start) => `${start}\n    ${layerTag(template)}`);
-}
-
-/** Whether the lower layer is the first thing in <head> after <meta charset>. */
-export function layerIsFirst(html: string): boolean {
-  return LAYER_FIRST.test(html);
 }
 
 /**

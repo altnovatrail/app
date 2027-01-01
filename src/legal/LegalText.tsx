@@ -60,7 +60,7 @@ export function LegalContent({
   return (
     <>
       <section
-        className="nt-gist"
+        className="nt-sheet-gist"
         {...(captioned
           ? { "aria-labelledby": caption }
           : { "aria-label": words.text("legal.gist") })}

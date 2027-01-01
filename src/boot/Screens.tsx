@@ -10,6 +10,8 @@ import { failureText } from "../api/words.ts";
 import { HomeButton } from "../app/HomeButton.tsx";
 import { Screen } from "../app/Screen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { inShell } from "../shell/shell.ts";
+import { useTestFlight } from "./UpdateApp.tsx";
 
 /** The line for whoever deployed the copy, in English, with what is wrong. */
 export function operatorLine(detail: string): string {
@@ -51,6 +53,27 @@ export function Offline({
   );
 }
 
+/** The build is too old for this screen, in the native shell: its update, and Try again after it. */
+function ReadOutdated({ onRetry, home }: { readonly onRetry: () => void; readonly home: boolean }) {
+  const { words } = useLanguage();
+  const { open, unopened } = useTestFlight();
+  return (
+    <Screen title={words.text("boot.update")} layout="failure">
+      <p>{words.text("boot.update-line")}</p>
+      <p role="status">{unopened ? words.text("boot.update-unopened") : null}</p>
+      <div className="nt-buttons">
+        <button type="button" className="nt-main" onClick={open}>
+          {words.text("boot.update-open")}
+        </button>
+        <button type="button" className="nt-secondary" onClick={onRetry}>
+          {words.text("boot.retry")}
+        </button>
+        {home ? <HomeButton /> : null}
+      </div>
+    </Screen>
+  );
+}
+
 /**
  * A screen's read did not answer: no connection, or the words of what it came to, and Try again —
  * with the way back to Home on a screen that is not the home itself.
@@ -59,13 +82,16 @@ export function ReadFailed({
   failure,
   onRetry,
   home = false,
+  shell = inShell(),
 }: {
   readonly failure: Failure;
   readonly onRetry: () => void;
   readonly home?: boolean;
+  readonly shell?: boolean;
 }) {
   const { words } = useLanguage();
   if (failure.kind === "offline") return <Offline onRetry={onRetry} home={home} />;
+  if (shell && failure.kind === "stale") return <ReadOutdated onRetry={onRetry} home={home} />;
   return (
     <Screen title={failureText(failure, words)} layout="failure">
       <Retry onRetry={onRetry} home={home} />
@@ -98,15 +124,23 @@ export function Unconfigured({ detail }: { readonly detail: string }) {
 
 /**
  * The storage taken away while app was open: the browser erased this origin's data,
- * or the data is there but could not be read, and nothing of it was erased.
+ * or the data is there but could not be read, and nothing of it was erased. In the native shell the
+ * work erased has its copy, and the screen says that it comes back.
  */
-export function StorageGone({ trouble }: { readonly trouble: "erased" | "unreadable" }) {
+export function StorageGone({
+  trouble,
+  shell = inShell(),
+}: {
+  readonly trouble: "erased" | "unreadable";
+  readonly shell?: boolean;
+}) {
   const { words } = useLanguage();
   return (
     <Screen
       title={words.text(trouble === "erased" ? "boot.erased" : "boot.unreadable")}
       layout="failure"
     >
+      {shell && trouble === "erased" ? <p>{words.text("boot.erased-back")}</p> : null}
       <ReloadButton main />
     </Screen>
   );

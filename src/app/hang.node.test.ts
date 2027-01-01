@@ -119,3 +119,26 @@ describe("beside", () => {
     expect(beside(cell(600, 200), 400, 900, VIEW, "left")?.top).toBe(MARGIN);
   });
 });
+
+describe("in a window the system keeps a part of", () => {
+  // A phone on its side: the cutout at the left, a keyboard over the foot.
+  const KEPT = { left: 62, top: 20, width: 812, height: 402 };
+
+  it("hangs clear of the near edges as of the far ones", () => {
+    expect(hang(button(62, 60), 300, 700, KEPT)).toMatchObject({
+      left: 62 + MARGIN,
+      top: 20 + MARGIN,
+    });
+    // Above the button it would run under the clock: it stands inside the margin over it.
+    expect(hang(button(62, 210), 300, 180, KEPT).top).toBe(20 + MARGIN);
+  });
+
+  it("goes beside a box only where the side is free of them", () => {
+    const box = { left: 400, top: 100, right: 440, bottom: 140 };
+    expect(beside(box, 300, 200, KEPT, "left")).toMatchObject({ left: 400 - GAP - 300 });
+    expect(beside({ ...box, left: 380 }, 300, 200, KEPT, "left")).toMatchObject({
+      left: 440 + GAP,
+    });
+    expect(beside({ ...box, top: 0 }, 300, 200, KEPT, "left")?.top).toBe(20 + MARGIN);
+  });
+});

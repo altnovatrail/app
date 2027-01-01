@@ -195,6 +195,30 @@
   --nt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /*
+   * What the system keeps of the native shell's window: the clock, the cutout, the bar of its
+   * gesture, an iPad window's own buttons, and at the foot the height its keyboard covers. A site
+   * has none of it: there each is nothing, and what is reckoned from them is the size the mockup
+   * gives a browser's window.
+   */
+  --nt-in-top: 0px;
+  --nt-in-right: 0px;
+  --nt-in-foot: 0px;
+  --nt-in-left: 0px;
+  --nt-in-keys: 0px;
+  /* Where what floats at an edge of the window stands: the top bar and how much lower than on the
+     site, the sides, the foot, a card's top, and the foot of what keeps clear of the keyboard. */
+  --nt-at-top: max(0.875rem, var(--nt-in-top) + 0.25rem);
+  --nt-at-right: max(1rem, var(--nt-in-right));
+  --nt-at-foot: max(1rem, var(--nt-in-foot));
+  --nt-at-left: max(1rem, var(--nt-in-left));
+  --nt-lower: calc(var(--nt-at-top) - 0.875rem);
+  --nt-higher: calc(var(--nt-at-foot) - 1rem);
+  --nt-at-card: max(1rem, var(--nt-in-top) + 0.25rem);
+  --nt-at-keys: max(var(--nt-at-foot), var(--nt-in-keys) + 0.5rem);
+  /* A sheet from the bottom ends this far under the window's top, so that what it is over shows. */
+  --nt-at-sheet: max(3rem, var(--nt-in-top) + 0.75rem);
+
+  /*
    * The canvas in the same colours (its custom properties): the tutor's
    * marks in the colour of its words on the sheet; the accent and the glass of its bar of tools.
    * The bar stands in the middle of the band below --novatrail-canvas-top, the height of a sticky
@@ -230,6 +254,75 @@ body {
 }
 
 /*
+ * In the native shell a long press on a picture or a link brings no menu of the system: "Save to
+ * Photos" on a page photographed would put a child's work among the photos of the device. Inherited,
+ * so it holds inside the elements of the packages too.
+ */
+:root[data-shell] {
+  -webkit-touch-callout: none;
+  /* A pinch zooms the page, as on the site; two quick taps on a key or a button never do. */
+  touch-action: manipulation;
+  --nt-in-top: env(safe-area-inset-top, 0px);
+  --nt-in-right: env(safe-area-inset-right, 0px);
+  --nt-in-foot: env(safe-area-inset-bottom, 0px);
+  --nt-in-left: env(safe-area-inset-left, 0px);
+  --nt-veil: var(--nt-page);
+}
+/*
+ * What scrolls under the clock fades out below it: a strip of the screen's own ground over it, as
+ * high as the clock's inset, which takes no press. Under every bar and window over the screen.
+ */
+:root[data-shell] body::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  block-size: var(--nt-in-top);
+  background: linear-gradient(var(--nt-veil) 55%, transparent);
+  pointer-events: none;
+  content: "";
+}
+:root[data-shell] .nt-mp {
+  touch-action: pan-y pinch-zoom;
+}
+:root[data-shell]:has(.nt-shell) {
+  --nt-veil: #eaf1fb;
+}
+:root[data-shell]:has(main.nt-task-screen) {
+  --nt-veil: var(--nt-card);
+}
+:root[data-shell]:has(main.nt-task-screen novatrail-canvas) {
+  /* A pinch is the sheet's own, over the bars that float on it too. */
+  touch-action: pan-x pan-y;
+}
+/* iOS zooms the page to a field whose text is under 16 px, and on the sheet no pinch would undo it. */
+:root[data-shell] form.nt-ask > textarea.nt-ask-input {
+  max-block-size: min(1rem * 1.4 * 5, 1rem * 1.4 + var(--nt-ask-more));
+  font-size: 1rem;
+}
+:root[data-shell]:has(main:is(.nt-welcome, .nt-who, .nt-wait-sky), .nt-walk-end) {
+  /* A strip of one colour would show on the sky, and what scrolls there is as dark as it. */
+  --nt-veil: transparent;
+}
+:root[data-shell]:has(main.nt-task-screen > .nt-camera) {
+  --nt-veil: #0b0908;
+}
+/* The page under a sheet never scrolls here — the pen has it —, so a phone on its side holds the
+   whole screen in its height, the row at the foot too. */
+:root[data-shell] main:is(.nt-task-screen, .nt-lesson) {
+  min-block-size: 0;
+}
+/* A window in the middle stands in the middle of what the clock and the keyboard leave. */
+:where(:root[data-shell]) dialog {
+  inset-block: var(--nt-in-top) max(var(--nt-in-foot), var(--nt-in-keys));
+  max-block-size: calc(
+    100dvh -
+    var(--nt-in-top) -
+    max(var(--nt-in-foot), var(--nt-in-keys)) -
+    2rem
+  );
+}
+
+/*
  * The weights: 400, 500 and 600, bold being 600, as the mockup's «The style» names them; a heading
  * 700, as its template draws every heading.
  */
@@ -255,7 +348,7 @@ h3 {
 main {
   box-sizing: border-box;
   margin-inline: auto;
-  padding: 1rem;
+  padding: var(--nt-at-card) var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
 }
 @media (width >= 600px) {
   main {
@@ -263,7 +356,7 @@ main {
   }
   main.nt-reference {
     max-inline-size: 74.625rem;
-    padding-inline: 2.5rem;
+    padding-inline: max(2.5rem, var(--nt-in-left)) max(2.5rem, var(--nt-in-right));
   }
   main.nt-canvas {
     max-inline-size: none;
@@ -283,6 +376,7 @@ h2 {
 }
 /* A screen's heading takes the focus to be read, not pressed: no ring, whatever the browser decides. */
 h1[tabindex="-1"]:focus,
+h2.nt-pin-title[tabindex="-1"]:focus,
 h2.nt-walk-end-title:focus {
   outline: none;
 }
@@ -405,7 +499,7 @@ button[data-tapped]:focus-visible {
     inset: var(--nt-pop-top, 1rem) auto auto var(--nt-pop-left, 1rem);
     min-inline-size: 16rem;
     max-inline-size: min(27.5rem, calc(100vw - 2rem));
-    max-block-size: calc(100dvh - 2rem);
+    max-block-size: calc(100dvh - var(--nt-at-card) - var(--nt-at-keys));
     border-radius: 1.25rem;
     transform-origin: var(--nt-pop-origin, top left);
   }
@@ -419,10 +513,10 @@ button[data-tapped]:focus-visible {
 }
 @media (width < 600px) {
   dialog.nt-pop {
-    inset: auto 0 0;
+    inset: auto 0 var(--nt-in-keys);
     inline-size: auto;
     max-inline-size: none;
-    max-block-size: calc(100dvh - 3rem);
+    max-block-size: calc(100dvh - var(--nt-at-sheet) - var(--nt-in-keys));
     border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.16);
   }
@@ -435,7 +529,7 @@ button[data-tapped]:focus-visible {
     background: rgba(0, 0, 0, 0.22);
   }
   .nt-pop-body {
-    padding: 3.5rem 1rem 1.75rem;
+    padding: 3.5rem 1rem max(1.75rem, var(--nt-in-foot) + 0.25rem);
   }
   .nt-pop-close {
     position: absolute;
@@ -494,7 +588,7 @@ summary {
 /* The offer to reload, over the screen, as a card. */
 .nt-offer {
   box-sizing: border-box;
-  padding: 1rem;
+  padding: var(--nt-at-card) var(--nt-at-right) 1rem var(--nt-at-left);
   background: var(--nt-card);
   box-shadow: var(--nt-card-shadow);
 }
@@ -885,6 +979,12 @@ button.nt-link.nt-quiet {
   line-height: 1.45;
 }
 main.nt-welcome {
+  /* The card's head under the window's, or under the middle's in a window higher than that: as on the
+     site, and clear of the name, which the clock may have moved down. */
+  --nt-card-head: max(clamp(4.4375rem, 9.925vw + 31.9px, 9.375rem), 4.4375rem + var(--nt-rise));
+  --nt-rise: max(0px, var(--nt-in-top) + 0.25rem - clamp(1rem, 1.005vw + 12.04px, 1.5rem));
+  /* How far the card rises over the keyboard: none but for the code below. */
+  --nt-lift: 0px;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 74.625rem);
@@ -902,6 +1002,60 @@ main.nt-welcome {
     radial-gradient(circle at 88% 42%, #0a6bd6 0, rgba(10, 107, 214, 0) 34%),
     radial-gradient(circle at 8% 100%, #b8325a 0, rgba(184, 50, 90, 0) 34%),
     radial-gradient(circle at 58% 108%, #e0901e 0, rgba(224, 144, 30, 0) 44%);
+}
+/*
+ * The code of an invitation over the keyboard: the card rises until its button stands 16 above the
+ * keys, or, where that would take its head under the clock, until its field does. The field ends 246
+ * to 268 below the card's head and the button 356 to 378, from the phone to the iPad. A window too
+ * narrow for the name beside the card has it leave by the top, whole, as soon as the card rises: a
+ * part of the way would leave it on the clock.
+ */
+:root[data-shell] main.nt-welcome:has(.nt-code) {
+  --nt-over: max(0px, (100dvh - 52.125rem) / 2);
+  --nt-room: calc(100dvh - var(--nt-in-keys) - 1rem - var(--nt-over) - var(--nt-card-head));
+  --nt-lift: max(
+    var(--nt-in-keys) *
+    -1000,
+    min(
+      0px,
+      var(--nt-room) -
+      clamp(15.375rem, 2.736vw + 235.3px, 16.75rem),
+      max(
+        var(--nt-in-top) +
+        0.5rem -
+        var(--nt-over) -
+        var(--nt-card-head),
+        var(--nt-room) -
+        clamp(22.25rem, 2.736vw + 345.3px, 23.625rem)
+      )
+    )
+  );
+  align-content: start;
+  padding-block-start: var(--nt-over);
+}
+:root[data-shell] main.nt-welcome:has(.nt-code) > .nt-column {
+  translate: 0 var(--nt-lift);
+  margin-block-end: max(
+    clamp(1rem, 2.01vw + 8.08px, 2rem),
+    var(--nt-in-foot),
+    var(--nt-in-keys) +
+    1rem +
+    var(--nt-lift)
+  );
+}
+:root[data-shell] main.nt-welcome:has(.nt-code) > .nt-welcome-brand {
+  translate: 0
+    max(
+      var(--nt-in-top) *
+      -1 -
+      4rem,
+      min(0px, var(--nt-lift) * 1000 + max(0px, (100vw - 52rem) * 1000000))
+    );
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-shell] main.nt-welcome:has(.nt-code) > :is(.nt-column, .nt-welcome-brand) {
+    transition: translate 0.25s var(--nt-ease);
+  }
 }
 :where(main.nt-welcome) > * {
   grid-row: 1;
@@ -940,14 +1094,14 @@ main.nt-welcome > .nt-welcome-brand,
 main.nt-welcome > .nt-welcome-corner {
   position: absolute;
   grid-area: auto / 1 / auto / 2;
-  inset-block-start: clamp(1rem, 1.005vw + 12.04px, 1.5rem);
+  inset-block-start: max(clamp(1rem, 1.005vw + 12.04px, 1.5rem), var(--nt-in-top) + 0.25rem);
   margin: 0;
 }
 main.nt-welcome > .nt-welcome-corner {
-  inset-inline-end: clamp(1rem, 7.035vw - 11.72px, 4.5rem);
+  inset-inline-end: max(clamp(1rem, 7.035vw - 11.72px, 4.5rem), var(--nt-in-right));
 }
 main.nt-welcome > .nt-welcome-brand {
-  inset-inline-start: clamp(1rem, 5.025vw - 3.799px, 3.5rem);
+  inset-inline-start: max(clamp(1rem, 5.025vw - 3.799px, 3.5rem), var(--nt-in-left));
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -988,7 +1142,7 @@ button.nt-lang-pill {
   flex-direction: column;
   box-sizing: border-box;
   inline-size: min(27.5rem, 100% - 2rem);
-  margin-block: clamp(4.4375rem, 9.925vw + 31.9px, 9.375rem) clamp(1rem, 2.01vw + 8.08px, 2rem);
+  margin-block: var(--nt-card-head) max(clamp(1rem, 2.01vw + 8.08px, 2rem), var(--nt-in-foot));
   margin-inline: 0 clamp(1rem, (100% - 27.5rem) / 2, 4.5rem);
   padding: clamp(1.5rem, 2.01vw + 16.08px, 2.5rem) clamp(1.25rem, 2.513vw + 10.1px, 2.5rem);
   border-radius: clamp(1.75rem, 0.5025vw + 26.02px, 2rem);
@@ -1347,8 +1501,8 @@ button.nt-link.nt-back {
 .nt-sky-first ~ .nt-column {
   --nt-welcome-heading: 2.5rem;
   align-self: center;
-  margin-block: clamp(4.4375rem, 1.633vw + 64.57px, 5.25rem)
-    clamp(0.6875rem, 10.622vw - 30.85px, 5.972rem);
+  margin-block: max(clamp(4.4375rem, 1.633vw + 64.57px, 5.25rem), 4.4375rem + var(--nt-rise))
+    max(clamp(0.6875rem, 10.622vw - 30.85px, 5.972rem), var(--nt-in-foot));
   padding: 2.5rem;
   border-radius: 2rem;
 }
@@ -1357,7 +1511,7 @@ main.nt-profiles {
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
-  padding: 0 0 2.125rem;
+  padding: 0 0 max(2.125rem, var(--nt-in-foot));
   background-color: var(--nt-page-owner);
   background-image:
     radial-gradient(70% 55% at 50% 0%, rgba(94, 92, 230, 0.14) 0%, rgba(94, 92, 230, 0) 70%),
@@ -1380,7 +1534,7 @@ main.nt-profiles {
   color: #5e5ce6;
 }
 .nt-profiles > .nt-brand {
-  padding-block-start: 2.125rem;
+  padding-block-start: max(2.125rem, var(--nt-in-top) + 0.25rem);
 }
 .nt-profiles .nt-column {
   font-size: 1rem;
@@ -2265,7 +2419,8 @@ p.nt-pages-kept {
   gap: 1rem;
   max-inline-size: 74rem;
   margin-inline: auto;
-  padding: 2rem 2rem 0;
+  padding: max(2rem, var(--nt-in-top) + 0.25rem) max(2rem, var(--nt-in-right)) 0
+    max(2rem, var(--nt-in-left));
 }
 .nt-nav {
   box-sizing: border-box;
@@ -2374,7 +2529,7 @@ p.nt-pages-kept {
     inset-block-end: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 0.375rem 0.25rem max(1.375rem, env(safe-area-inset-bottom));
+    padding: 0.375rem 0.25rem max(1.375rem, env(safe-area-inset-bottom), var(--nt-in-foot));
     background: rgba(255, 255, 255, 0.96);
     box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.14);
   }
@@ -2410,7 +2565,7 @@ p.nt-pages-kept {
     font-size: 1.5rem;
   }
   .nt-shell-bar {
-    padding: 0.75rem 1rem 0;
+    padding: max(0.75rem, var(--nt-in-top) + 0.25rem) 1rem 0;
   }
   .nt-shell-top {
     flex: 1 1 auto;
@@ -3140,7 +3295,7 @@ div.nt-way-row {
   dialog.nt-pop.nt-pick {
     inline-size: min(var(--nt-pop-width, 35rem), calc(100vw - 2rem));
     max-inline-size: none;
-    max-block-size: min(36.25rem, calc(100dvh - 2rem));
+    max-block-size: min(36.25rem, calc(100dvh - var(--nt-at-card) - var(--nt-at-keys)));
   }
   dialog.nt-pick .nt-pop-body {
     padding: 1.0625rem;
@@ -4192,7 +4347,9 @@ button.nt-skill-more {
   gap: 0.875rem;
 }
 button.nt-back-link {
-  margin: -0.625rem 0 -0.25rem -0.5rem;
+  /* Its target reaches past the screen's margins, but never under what the system keeps. */
+  margin: calc(max(0px, var(--nt-in-top) + 0.625rem - var(--nt-at-card)) - 0.625rem) 0 -0.25rem
+    calc(max(0px, var(--nt-in-left) + 0.5rem - var(--nt-at-left)) - 0.5rem);
   padding-inline: 0.25rem 0.625rem;
   font-size: 0.9375rem;
 }
@@ -4346,6 +4503,12 @@ main.nt-task-screen:has(> .nt-camera) .nt-top-pill.nt-glass {
   max-inline-size: 28rem;
   margin: 0;
   text-align: center;
+}
+.nt-camera-none > p {
+  margin: 0;
+}
+.nt-camera-none > button {
+  margin-block-start: 1.25rem;
 }
 .nt-camera > p.nt-camera-names,
 .nt-camera > p.nt-camera-alert {
@@ -5491,7 +5654,7 @@ main.nt-map {
   flex-direction: column;
   min-block-size: 100dvh;
   max-inline-size: none;
-  padding: 0.875rem 1rem 1rem;
+  padding: var(--nt-at-top) var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
 }
 .nt-map-frame {
   box-sizing: border-box;
@@ -5524,7 +5687,7 @@ main.nt-lesson {
   block-size: 100dvh;
   min-block-size: 30rem;
   max-inline-size: none;
-  padding: 0.875rem 1rem 1rem;
+  padding: var(--nt-at-top) var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
 }
 /*
  * A heading with a line under it gives way to the row's width, the pill round it too, so that a long
@@ -5619,11 +5782,12 @@ main.nt-lesson .nt-lesson-lines > p:not(:empty) {
  * sheet: its bar of tools 16 from the left, its row 16 from the bottom.
  */
 main.nt-lesson:has(> .nt-segment-body[data-kind="example"]) {
-  padding-block-end: 0;
+  padding-block-end: var(--nt-higher);
   background: var(--nt-card);
 }
 .nt-segment-body[data-kind="example"] {
-  margin-inline: -1rem;
+  margin-inline: calc(var(--nt-in-left) - var(--nt-at-left))
+    calc(var(--nt-in-right) - var(--nt-at-right));
 }
 /* In the second row with or without "Read aloud" above it, which has no phrases to read at times. */
 .nt-example > novatrail-canvas {
@@ -5878,7 +6042,8 @@ main.nt-end {
   box-sizing: border-box;
   min-block-size: 100dvh;
   max-inline-size: none;
-  padding: 4.5rem 1rem;
+  padding: calc(4.5rem + var(--nt-lower)) var(--nt-at-right) calc(4.5rem + var(--nt-higher))
+    var(--nt-at-left);
 }
 .nt-end > .nt-column {
   display: flex;
@@ -5985,8 +6150,8 @@ main.nt-end .nt-result > svg {
 /* The profile's pill at the end of a lesson: at the top, where the bar of a lesson stood. */
 .nt-end-bar {
   position: absolute;
-  inset-block-start: 0.875rem;
-  inset-inline-start: 1rem;
+  inset-block-start: var(--nt-at-top);
+  inset-inline-start: var(--nt-at-left);
 }
 /* The place of a segment passed, beside its tick: its name reads it, the eye has the list's order. */
 .nt-segment-place {
@@ -6014,7 +6179,7 @@ main.nt-task-screen {
   block-size: 100dvh;
   min-block-size: 30rem;
   max-inline-size: none;
-  padding: 0.875rem 1rem 1rem;
+  padding: var(--nt-at-top) var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
   background: var(--nt-card);
 }
 main.nt-task-screen > .nt-top {
@@ -6080,9 +6245,9 @@ main.nt-task-screen > .nt-top {
    which it overrides. */
 main.nt-task-screen:has(> .nt-task) {
   position: relative;
-  --novatrail-canvas-top: 4.25rem;
-  --novatrail-canvas-pad-top: 4.25rem;
-  --novatrail-canvas-pad-bottom: 5rem;
+  --novatrail-canvas-top: calc(4.25rem + var(--nt-lower));
+  --novatrail-canvas-pad-top: calc(4.25rem + var(--nt-lower));
+  --novatrail-canvas-pad-bottom: calc(5rem + var(--nt-higher));
 }
 /* A task from paper has no statement to keep clear of the top bar: its sheet runs up under the bar,
    to be written on between its pills and to take the tracing paper there. */
@@ -6091,7 +6256,9 @@ main.nt-task-screen:has(> .nt-task-paper) {
 }
 main.nt-task-screen > .nt-task {
   position: absolute;
-  inset: 0;
+  /* The canvas stands its bar of tools and its tracing paper 16 from its own edges: past the cutout
+     of a phone on its side. */
+  inset: 0 calc(var(--nt-at-right) - 1rem) 0 calc(var(--nt-at-left) - 1rem);
   margin: 0;
 }
 /* The bars float over the canvas; the tutor's button and panel stand fixed, over both. */
@@ -6513,7 +6680,11 @@ button.nt-card-button[data-main] {
 .nt-carry-lines {
   --nt-carry-width: clamp(11.875rem, 6.25rem + 24.8vw - 0.4rem, 18.75rem);
   position: absolute;
-  inset-block-start: max(clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem), var(--nt-carry-under, 0px));
+  inset-block-start: max(
+    clamp(20.625rem, 19.5rem + 4.5vw, 21.875rem) +
+    var(--nt-lower),
+    var(--nt-carry-under, 0px)
+  );
   inset-inline-start: clamp(6rem, 61.7vw - 9.05rem, 23.125rem);
   display: grid;
   gap: clamp(1.5rem, 0.85rem + 2.7vw, 2.25rem);
@@ -6585,8 +6756,24 @@ button.nt-card-button[data-main] {
  */
 .nt-tutor-panel {
   position: fixed;
-  inset-block: 4.625rem 1rem;
-  inset-inline-end: 1rem;
+  /*
+   * With the keyboard, 12.5rem of it stay above the keys too, up over the top bar where it must, as on
+   * a phone on its side; on a tablet on its side they end under the bar.
+   */
+  inset-block-start: max(
+    var(--nt-in-top) +
+    0.25rem,
+    min(
+      4.625rem +
+      var(--nt-lower),
+      100dvh -
+      var(--nt-at-keys) -
+      12.5rem +
+      max(0px, 100rem - var(--nt-in-keys) * 1000)
+    )
+  );
+  inset-block-end: var(--nt-at-keys);
+  inset-inline-end: var(--nt-at-right);
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -6595,16 +6782,66 @@ button.nt-card-button[data-main] {
   overflow: hidden;
   border-radius: var(--nt-radius-panel);
 }
+/*
+ * A panel too low for all of it, as over the keyboard of a phone on its side, keeps the field whole:
+ * the conversation gives way first, to nothing where the panel is as low as its head and a field of
+ * one line; below that the head's own margins; then the head goes up under the field, all but its
+ * buttons, which the field stands beside. Every size follows the panel's height with no step. The
+ * plaque of a lesson's step, as high as its own words, has none of it.
+ */
+.nt-tutor-panel:not(.nt-tutor-plaque) {
+  container-type: size;
+}
+.nt-tutor-plaque > * {
+  --nt-tutor-room: 100rem;
+  --nt-tutor-lack: 0rem;
+  --nt-tutor-give: 1rem;
+  --nt-tutor-rise: 0rem;
+}
+.nt-tutor-panel:not(.nt-tutor-plaque) > * {
+  /* The height of the head and of a field of one line, and what the head's margins can give of it. */
+  --nt-tutor-need: 8rem;
+  --nt-tutor-give: 0.875rem;
+  --nt-tutor-room: max(0rem, 100cqb - var(--nt-tutor-need));
+  --nt-tutor-lack: max(0rem, var(--nt-tutor-need) - 100cqb);
+  --nt-tutor-rise: clamp(0rem, (var(--nt-tutor-lack) - var(--nt-tutor-give)) * 3, 3rem);
+}
+.nt-tutor-panel:not(.nt-tutor-plaque)[data-place="below"] > * {
+  --nt-tutor-need: 8.625rem;
+  --nt-tutor-give: 1.5rem;
+}
 .nt-tutor-panel[data-place="below"] {
   inset: auto 0 0;
   inline-size: auto;
-  block-size: 51dvh;
+  /*
+   * With the keyboard, 20rem of it stay above the keys, or as much as there is under the top bar; where
+   * that is less than 12.5rem, up over the bar to the clock.
+   */
+  block-size: max(
+    51dvh,
+    min(
+      100dvh -
+      var(--nt-in-top) -
+      0.25rem,
+      max(var(--nt-in-keys) + 12.5rem, 100dvh - 4.625rem - var(--nt-lower)),
+      var(--nt-in-keys) +
+      20rem,
+      var(--nt-in-keys) *
+      1000
+    )
+  );
+  padding-inline: var(--nt-in-left) var(--nt-in-right);
+  padding-block-end: max(var(--nt-in-foot), var(--nt-in-keys));
   border-radius: var(--nt-radius-panel) var(--nt-radius-panel) 0 0;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
 }
 .nt-tutor-panel[data-place="below"][data-size="full"] {
   block-size: 100dvh;
+  padding-block-start: var(--nt-in-top);
+}
+.nt-tutor-panel[data-place="below"][data-size="full"] > .nt-tip-host > button.nt-tutor-grab {
+  margin-block-start: var(--nt-in-top);
 }
 .nt-tutor-panel[data-place="below"] .nt-talk-end {
   margin-inline: max(0rem, (100% - 40rem) / 2);
@@ -6642,7 +6879,8 @@ button.nt-card-button[data-main] {
 .nt-tutor-panel > .nt-tip-host > button.nt-tutor-grab:hover {
   touch-action: none;
   position: absolute;
-  inset-block-start: 0;
+  /* It leaves with the head, or it would lie over the field. */
+  inset-block-start: calc(var(--nt-tutor-rise) * -1);
   inset-inline-start: calc(50% - 2.75rem);
   z-index: 1;
   align-items: flex-start;
@@ -6660,7 +6898,10 @@ button.nt-card-button[data-main] {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.5rem;
-  padding: 0.625rem 0.375rem 0.5rem 0.875rem;
+  --nt-tutor-over: 0.625rem;
+  margin-block-end: calc(var(--nt-tutor-rise) * -1);
+  padding: max(0.25rem, var(--nt-tutor-over) - max(0rem, var(--nt-tutor-lack) - 0.5rem)) 0.375rem
+    max(0rem, 0.5rem - var(--nt-tutor-lack)) 0.875rem;
   background:
     linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)) no-repeat center bottom /
     calc(100% - 1.75rem) 0.5px;
@@ -6671,7 +6912,12 @@ button.nt-card-button[data-main] {
   -webkit-touch-callout: none;
 }
 .nt-tutor-panel[data-place="below"] > .nt-tutor-head {
-  padding-block-start: 1.25rem;
+  --nt-tutor-over: 1.25rem;
+}
+/* Gone from the foot up before the field is over them; the margin is for an outline of the focus. */
+.nt-tutor-sign,
+.nt-tutor-names {
+  clip-path: inset(-0.5rem -0.5rem calc(var(--nt-tutor-rise) * 8 - 0.5rem));
 }
 .nt-tutor-sign {
   display: flex;
@@ -6713,10 +6959,33 @@ button.nt-card-button[data-main] {
 .nt-tutor-panel .nt-tutor-head > .nt-voicing > p {
   flex: 1 1 100%;
   order: 1;
-  margin: 0.25rem 0 0;
+  max-block-size: var(--nt-tutor-room);
+  margin: min(0.25rem, var(--nt-tutor-room)) 0 0;
+  overflow: clip;
 }
-/* On a short sheet the conversation scrolls, 44 at least; a pull at its end moves no page under it. */
+/*
+ * On a short sheet the conversation scrolls, 44 at least but where the field needs them; a pull at
+ * its end moves no page under it. Beside the head's buttons it stands clear of them.
+ */
+.nt-tutor-panel {
+  --nt-tutor-key-grown: 0rem;
+  --nt-tutor-key-voice: 0rem;
+}
+.nt-tutor-panel:has(> .nt-tutor-head .nt-grown-key) {
+  --nt-tutor-key-grown: 3.25rem;
+}
+.nt-tutor-panel:has(> .nt-tutor-head .nt-voicing) {
+  --nt-tutor-key-voice: 3.25rem;
+}
 .nt-tutor-body {
+  margin-inline-end: clamp(
+    0rem,
+    (var(--nt-tutor-lack) - var(--nt-tutor-give) + 0.5rem) *
+    20,
+    3.125rem +
+    var(--nt-tutor-key-grown) +
+    var(--nt-tutor-key-voice)
+  );
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -6736,7 +7005,7 @@ button.nt-card-button[data-main] {
   display: flex;
   flex: 1 1 0;
   flex-direction: column-reverse;
-  min-block-size: var(--nt-target);
+  min-block-size: min(var(--nt-target), var(--nt-tutor-room));
   overflow-y: auto;
   overscroll-behavior: contain;
   mask-image: linear-gradient(to bottom, transparent, #000 0.625rem);
@@ -6892,10 +7161,13 @@ p.nt-report {
  */
 @media (width >= 600px) {
   dialog.nt-pop.nt-pop-report {
-    inset: 2.5rem auto auto calc(50% - 13.75rem);
+    inset: max(2.5rem, var(--nt-in-top) + 0.5rem) auto auto calc(50% - 13.75rem);
     inline-size: 27.5rem;
     min-inline-size: 0;
-    max-block-size: min(47.5rem, calc(100dvh - 3.5rem));
+    max-block-size: min(
+      47.5rem,
+      calc(100dvh - max(2.5rem, var(--nt-in-top) + 0.5rem) - var(--nt-at-keys))
+    );
     transform-origin: 50% 0;
   }
   dialog.nt-pop-report .nt-pop-body {
@@ -6905,8 +7177,8 @@ p.nt-report {
 /* Of a task: hung from its flag at the bar's end, 16 from the window's right and 70 from its top. */
 @media (width >= 600px) {
   dialog.nt-pop.nt-pop-report-task {
-    inset: 4.375rem 1rem auto auto;
-    max-block-size: min(46.75rem, calc(100dvh - 5.375rem));
+    inset: calc(4.375rem + var(--nt-lower)) var(--nt-at-right) auto auto;
+    max-block-size: min(46.75rem, calc(100dvh - 4.375rem - var(--nt-lower) - var(--nt-at-keys)));
     transform-origin: 100% 0;
   }
 }
@@ -7094,7 +7366,7 @@ button.nt-marker-more {
   .nt-pop-marker > .nt-marker {
     position: relative;
     padding: 0.3125rem 0.3125rem 0.5625rem 0.8125rem;
-    max-block-size: calc(100dvh - 2rem);
+    max-block-size: calc(100dvh - var(--nt-at-card) - var(--nt-at-keys));
     overflow: auto;
     overscroll-behavior: contain;
   }
@@ -7105,7 +7377,7 @@ button.nt-marker-more {
 .nt-marker {
   display: flex;
   flex-direction: column;
-  padding: 0.375rem 0.375rem 0.625rem 0.875rem;
+  padding: 0.375rem 0.375rem max(0.625rem, var(--nt-in-foot) + 0.25rem) 0.875rem;
 }
 .nt-marker:focus {
   outline: none;
@@ -7277,6 +7549,12 @@ button.nt-marker-more {
  * on what came by voice, at 12 in the muted grey.
  */
 form.nt-ask {
+  /* In sight whatever else stands in a low panel, which scrolls under it. */
+  position: sticky;
+  inset-block-end: 0.625rem;
+  z-index: 1;
+  /* What the panel leaves the field above its one line, once the conversation has its own. */
+  --nt-ask-more: max(0rem, var(--nt-tutor-room, 100rem) - var(--nt-target));
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -7286,12 +7564,12 @@ form.nt-ask {
   padding: 0.25rem 0.25rem 0.25rem 1rem;
   border: 0.125rem solid var(--nt-accent);
   border-radius: 1.625rem;
-  background: var(--nt-grey-12);
+  background: linear-gradient(var(--nt-grey-12), var(--nt-grey-12)) var(--nt-card);
 }
 form.nt-ask > textarea.nt-ask-input {
   box-sizing: border-box;
   inline-size: 100%;
-  max-block-size: calc(0.9375rem * 1.4 * 5);
+  max-block-size: min(0.9375rem * 1.4 * 5, 0.9375rem * 1.4 + var(--nt-ask-more));
   align-self: center;
   margin: 0.5rem 0;
   padding: 0 0.625rem 0 0;
@@ -7361,10 +7639,17 @@ form.nt-ask > textarea.nt-ask-input:focus-visible {
 }
 form.nt-ask > p.nt-ask-said {
   grid-column: 1 / -1;
+  /* It gives way to the field over the keyboard alone, which goes, and the line is whole again. */
+  max-block-size: max(var(--nt-ask-more), 100rem - var(--nt-in-keys, 0px) * 1000);
   margin: 0;
+  overflow: clip;
   padding: 0 0.625rem 0.25rem 0;
-  color: var(--nt-text-muted);
+  color: var(--nt-text-muted-on-grey);
   font-size: 0.75rem;
+}
+/* A word of the line itself, at its start where the line breaks before it. */
+form.nt-ask > p.nt-ask-said > button.nt-link {
+  padding: 0;
 }
 .nt-ask-buttons button.nt-icon-only.nt-ask-send {
   border-radius: 50%;
@@ -7398,12 +7683,12 @@ form.nt-ask > p.nt-ask-said {
 .nt-tutor-call {
   position: fixed;
   inset-block-start: calc(50% - 1.75rem);
-  inset-inline-end: 1rem;
+  inset-inline-end: var(--nt-at-right);
   z-index: 5;
 }
 @media (width < 600px) {
   .nt-tutor-call {
-    inset-block: auto 10.75rem;
+    inset-block: auto calc(10.75rem + var(--nt-higher));
   }
 }
 button.nt-icon-only.nt-tutor-button,
@@ -7430,7 +7715,7 @@ main.nt-failure {
   box-sizing: border-box;
   min-block-size: 100dvh;
   max-inline-size: none;
-  padding: 1rem;
+  padding: var(--nt-at-card) var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
 }
 * + main.nt-failure,
 * + * > main.nt-failure {
@@ -7457,6 +7742,10 @@ main.nt-failure .nt-column > * {
 }
 main.nt-failure .nt-column > * + * {
   margin-block-start: 0.75rem;
+}
+/* A status with nothing to say yet: it is there for assistive technology and takes no room. */
+main.nt-failure .nt-column > p:empty {
+  margin: 0;
 }
 main.nt-failure .nt-column > [data-operator] {
   color: var(--nt-text-muted);
@@ -7485,8 +7774,8 @@ main.nt-over {
 /* The profile's pill at the top right, over the ground the card is in the middle of. */
 .nt-over-bar {
   position: absolute;
-  inset-block-start: 0.875rem;
-  inset-inline-end: 1rem;
+  inset-block-start: var(--nt-at-top);
+  inset-inline-end: var(--nt-at-right);
   z-index: 1;
 }
 main.nt-over > .nt-column {
@@ -7549,12 +7838,12 @@ main.nt-over .nt-column .nt-buttons > button.nt-secondary {
  */
 main.nt-sheet {
   max-inline-size: none;
-  padding: 0 1rem 1rem;
+  padding: 0 var(--nt-at-right) var(--nt-at-foot) var(--nt-at-left);
 }
 .nt-sheet > .nt-column {
   box-sizing: border-box;
   inline-size: min(35rem, 100%);
-  margin: max(1rem, calc(50dvh - 18.125rem)) auto 0;
+  margin: max(var(--nt-at-card), calc(50dvh - 18.125rem)) auto 0;
   padding: calc(1.625rem - 0.0625rem) calc(1.75rem - 0.0625rem) calc(1.375rem - 0.0625rem);
   border: 0.0625rem solid transparent;
   border-radius: var(--nt-radius-panel);
@@ -7573,7 +7862,8 @@ main.nt-sheet {
     inline-size: 100%;
     min-block-size: 100dvh;
     margin: 0;
-    padding: calc(3.25rem - 0.0625rem) calc(1.25rem - 0.0625rem) calc(1.25rem - 0.0625rem);
+    padding: calc(3.1875rem + max(0px, var(--nt-in-top) - 0.5rem)) calc(1.25rem - 0.0625rem)
+      calc(max(1.25rem, var(--nt-in-foot)) - 0.0625rem);
     border-radius: 0;
     box-shadow: none;
   }
@@ -7612,14 +7902,14 @@ main.nt-settings {
   box-sizing: border-box;
   max-inline-size: none;
   min-block-size: 100dvh;
-  padding: 0 1rem 2.5rem;
+  padding: 0 var(--nt-at-right) max(2.5rem, var(--nt-in-foot) + 1rem) var(--nt-at-left);
 }
 main.nt-settings:has(> .nt-column) {
   padding: 0;
 }
 .nt-settings > .nt-column {
   min-inline-size: 0;
-  padding: 0 1rem 2.5rem;
+  padding: 0 var(--nt-at-right) max(2.5rem, var(--nt-in-foot) + 1rem) var(--nt-at-left);
 }
 @media (width >= 600px) {
   /* The list and the page beside it; a page drawn without the list, as a test draws one,
@@ -7629,8 +7919,11 @@ main.nt-settings:has(> .nt-column) {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
   }
+  .nt-settings > .nt-set-side ~ .nt-column {
+    padding-inline-start: 1.5rem;
+  }
   .nt-settings > .nt-column {
-    padding-inline: 1.5rem;
+    padding-inline: max(1.5rem, var(--nt-in-left)) max(1.5rem, var(--nt-in-right));
   }
   .nt-settings > .nt-column > :not(.nt-sheet-head) {
     max-inline-size: 37rem;
@@ -7643,21 +7936,21 @@ main.nt-settings:has(> .nt-column) {
  * profile's name aside, which may run long without a space and breaks where it must.
  */
 .nt-set-side {
-  inline-size: clamp(17.5rem, 32vw, 23.4375rem);
+  inline-size: calc(clamp(17.5rem, 32vw, 23.4375rem) + var(--nt-at-left) - 1rem);
   min-inline-size: min-content;
   position: sticky;
   inset-block-start: 0;
   box-sizing: border-box;
   block-size: 100dvh;
   overflow-y: auto;
-  padding: 0 1rem 1.5rem;
+  padding: 0 1rem max(1.5rem, var(--nt-in-foot)) var(--nt-at-left);
   border-inline-end: 0.0625rem solid rgba(60, 60, 67, 0.2);
 }
 .nt-set-side-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 0.25rem 0.875rem;
+  padding: max(1.25rem, var(--nt-in-top) + 0.25rem) 0.25rem 0.875rem;
 }
 .nt-set-side-title {
   margin: 0;
@@ -7673,7 +7966,9 @@ main.nt-settings:has(> .nt-column) {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
-  min-block-size: 3.5rem;
+  box-sizing: border-box;
+  min-block-size: calc(3.5rem + var(--nt-in-top));
+  padding-block-start: var(--nt-in-top);
   margin-inline: -0.5rem;
   margin-block-end: 0.75rem;
   background: rgba(242, 242, 247, 0.92);
@@ -7704,7 +7999,7 @@ main.nt-settings .nt-sheet-title > h1 {
   min-block-size: 0;
   margin-inline: 0;
   margin-block-end: 0;
-  padding-block: 1.375rem 0.875rem;
+  padding-block: max(1.375rem, var(--nt-in-top) + 0.25rem) 0.875rem;
   background: var(--nt-page);
 }
 .nt-settings-list .nt-sheet-head > .nt-sheet-title {
@@ -8342,7 +8637,7 @@ h2.nt-sheet-caption {
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
-.nt-sheet .nt-gist > p:last-child {
+.nt-sheet-gist > p:last-child {
   margin: 0 0 1rem;
 }
 .nt-sheet-note {
@@ -8449,7 +8744,7 @@ main.nt-sheet .nt-column .nt-sheet-note > button.nt-link {
 main.nt-who {
   position: relative;
   overflow: hidden;
-  padding-block-end: 1.75rem;
+  padding-block-end: max(1.75rem, var(--nt-in-foot));
   background-color: var(--nt-sky);
   background-image:
     radial-gradient(circle at 18% 28%, #5b5fe0 0, rgba(91, 95, 224, 0) 38%),
@@ -8474,7 +8769,8 @@ main.nt-who {
 }
 .nt-who .nt-profiles-top {
   grid-template-areas: ". brand out";
-  padding: 3.125rem 2.5rem 0;
+  padding: max(3.125rem, var(--nt-in-top) + 0.25rem) max(2.5rem, var(--nt-in-right)) 0
+    max(2.5rem, var(--nt-in-left));
 }
 main.nt-profiles.nt-who .nt-profiles-top > button.nt-who-out {
   display: flex;
@@ -8616,7 +8912,7 @@ main.nt-who .nt-avatar.nt-avatar-add > svg {
   .nt-who .nt-profiles-top {
     grid-template-columns: 1fr auto 1fr;
     grid-template-areas: ". brand out";
-    padding: 0.75rem 1rem 0;
+    padding: max(0.75rem, var(--nt-in-top) + 0.25rem) 1rem 0;
   }
   main.nt-profiles.nt-who .nt-profiles-top > button.nt-who-out {
     padding: 0 0.875rem 0 0.75rem;
@@ -8638,7 +8934,7 @@ main.nt-who .nt-avatar.nt-avatar-add > svg {
     font-size: 0.9375rem;
   }
   main.nt-who {
-    padding-block-end: 0.875rem;
+    padding-block-end: max(0.875rem, var(--nt-in-foot));
   }
   .nt-who .nt-learners {
     gap: 1rem;
@@ -8965,7 +9261,8 @@ dialog.nt-pin-sheet > button.nt-pin-forgot {
   dialog.nt-pin-sheet {
     inline-size: 100%;
     margin: auto 0 0;
-    padding: 3.5rem 1rem 1.75rem;
+    inset-block-end: 0;
+    padding: 3.5rem 1rem max(1.75rem, var(--nt-in-foot) + 0.25rem);
     border-radius: 1.75rem 1.75rem 0 0;
     background: rgba(255, 255, 255, 0.98);
   }
@@ -9697,7 +9994,13 @@ dialog.nt-legal-sheet {
   box-sizing: border-box;
   inline-size: min(35rem, calc(100vw - 2rem));
   max-inline-size: none;
-  max-block-size: calc(100dvh - max(1rem, calc(50dvh - 18.125rem)) - 1rem);
+  max-block-size: calc(
+    100dvh -
+    max(1rem, calc(50dvh - 18.125rem)) -
+    1rem -
+    var(--nt-in-top) -
+    var(--nt-in-foot)
+  );
   margin: max(1rem, calc(50dvh - 18.125rem)) auto auto;
   padding: calc(1.625rem - 0.0625rem) calc(1.75rem - 0.0625rem) calc(1.375rem - 0.0625rem);
   border: 0.0625rem solid transparent;
@@ -9778,10 +10081,12 @@ dialog.nt-legal-sheet .nt-legal-body .nt-legal-foot > button.nt-link {
 @media (width < 600px) {
   dialog.nt-legal-sheet {
     inline-size: 100%;
+    inset-block: 0;
     block-size: 100dvh;
     max-block-size: none;
     margin: 0;
-    padding: calc(3.25rem - 0.0625rem) calc(1.25rem - 0.0625rem) calc(1.25rem - 0.0625rem);
+    padding: calc(3.1875rem + max(0px, var(--nt-in-top) - 0.5rem)) calc(1.25rem - 0.0625rem)
+      calc(max(1.25rem, var(--nt-in-foot)) - 0.0625rem);
     border-radius: 0;
     box-shadow: none;
   }
@@ -9849,7 +10154,8 @@ dialog.nt-legal-sheet .nt-legal-body .nt-legal-foot > button.nt-link {
 .nt-sheet-loading {
   block-size: 100%;
   box-sizing: border-box;
-  padding: 5.5rem 1.5rem 1.5rem 5.5rem;
+  padding: calc(5.5rem + var(--nt-lower)) calc(0.5rem + var(--nt-at-right))
+    calc(0.5rem + var(--nt-at-foot)) calc(4.5rem + var(--nt-at-left));
   justify-content: space-between;
 }
 .nt-sheet-loading > .nt-sheet-row {
@@ -10161,12 +10467,12 @@ nav.nt-nav button.nt-nav-item[aria-disabled="true"] {
   box-sizing: border-box;
   max-inline-size: 74rem;
   margin-inline: auto;
-  padding: 2rem 2rem 4rem;
+  padding: 2rem max(2rem, var(--nt-in-right)) 4rem max(2rem, var(--nt-in-left));
 }
 @media (width < 600px) {
   .nt-shell > main,
   .nt-shell > main.nt-map {
-    padding: 1.25rem 1rem 7.5rem;
+    padding: 1.25rem 1rem calc(6.125rem + max(1.375rem, var(--nt-in-foot)));
   }
 }
 /* biome-ignore lint/style/noDescendingSpecificity: no profile's screen stands in the frame. */
@@ -10631,6 +10937,9 @@ dialog.nt-pin.nt-ask > p.nt-ask-said {
   margin: 0.5rem 0 0;
   font-size: 0.8125rem;
   line-height: 1.35;
+}
+dialog.nt-pin.nt-ask > p.nt-ask-said:empty {
+  margin: 0;
 }
 .nt-ask-actions {
   display: flex;
@@ -11179,7 +11488,7 @@ dialog.nt-pop.nt-pop-bell .nt-pop-content {
   align-items: center;
   justify-content: space-between;
   gap: 0.625rem;
-  padding: 0.875rem 2rem;
+  padding: var(--nt-at-top) max(2rem, var(--nt-in-right)) 0.875rem max(2rem, var(--nt-in-left));
   background: rgba(242, 242, 247, 0.86);
   backdrop-filter: blur(20px);
 }
@@ -11200,7 +11509,7 @@ button.nt-mp-pill {
   gap: 2.5rem;
   max-inline-size: 74.625rem;
   margin: 0 auto;
-  padding: 0.5rem 4.5rem 3.5rem;
+  padding: 0.5rem max(4.5rem, var(--nt-in-right)) 3.5rem max(4.5rem, var(--nt-in-left));
 }
 .nt-mp-col.nt-mp-wait {
   gap: 1.75rem;
@@ -11574,12 +11883,12 @@ button.nt-mp-off {
 }
 @media (width < 600px) {
   .nt-mp-bar {
-    padding: 0.625rem 1rem;
+    padding: max(0.625rem, var(--nt-in-top) + 0.25rem) 1rem 0.625rem;
   }
   .nt-mp-col,
   .nt-mp-col.nt-mp-wait {
     gap: 1.875rem;
-    padding: 0.25rem 1rem 2.5rem;
+    padding: 0.25rem 1rem max(2.5rem, var(--nt-in-foot));
   }
   .nt-mp-head {
     flex-direction: column;
@@ -12273,6 +12582,16 @@ dialog.nt-pop.nt-cog-flist {
   padding: clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem)
     clamp(0.9375rem, 0.2488vw + 14.03px, 1.0625rem) clamp(1.0625rem, 31.85px - 1.2438vw, 1.6875rem);
 }
+@media (width < 600px) {
+  dialog.nt-pop.nt-cog-abpop,
+  dialog.nt-pop.nt-cog-flist {
+    padding-block-end: max(
+      clamp(1.0625rem, 31.85px - 1.2438vw, 1.6875rem),
+      var(--nt-in-foot) +
+      0.5rem
+    );
+  }
+}
 dialog.nt-pop.nt-cog-abpop {
   gap: clamp(0.75rem, 0.2488vw + 11.03px, 0.875rem);
 }
@@ -12463,7 +12782,7 @@ dialog.nt-cog-sheet {
   flex-direction: column;
   inline-size: min(35rem, calc(100vw - 3rem));
   max-inline-size: none;
-  block-size: min(42.5rem, calc(100dvh - 3rem));
+  block-size: min(42.5rem, calc(100dvh - 3rem - var(--nt-in-top) - var(--nt-in-foot)));
   max-block-size: none;
   margin: auto;
   padding: 0;
@@ -12484,7 +12803,8 @@ dialog.nt-cog-sheet::backdrop {
 @media (width < 600px) {
   dialog.nt-cog-sheet {
     inline-size: 100vw;
-    block-size: calc(100dvh - 3rem);
+    inset-block-end: 0;
+    block-size: calc(100dvh - var(--nt-at-sheet));
     margin: auto 0 0;
     border-radius: 1.25rem 1.25rem 0 0;
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
@@ -12511,7 +12831,7 @@ dialog.nt-cog-sheet::backdrop {
   flex-direction: column;
   gap: 1.125rem;
   min-block-size: 0;
-  padding: 0 1.25rem 1.25rem;
+  padding: 0 1.25rem max(1.25rem, var(--nt-in-foot));
   overflow-y: auto;
 }
 .nt-cog-skm {
@@ -12899,7 +13219,7 @@ button.nt-goal-next {
  */
 @media (width < 600px) {
   .nt-cog-queue .nt-pop-body {
-    padding: 0.9375rem 0.9375rem 1.6875rem;
+    padding: 0.9375rem 0.9375rem max(1.6875rem, var(--nt-in-foot));
   }
   .nt-cog-queue .nt-pop-content {
     display: flex;
@@ -12979,7 +13299,7 @@ button.nt-cog-go {
 }
 @media (width < 600px) {
   .nt-cog-legend .nt-pop-body {
-    padding: 1rem 0.9375rem 1.75rem;
+    padding: 1rem 0.9375rem max(1.75rem, var(--nt-in-foot));
   }
   /* The rows begin under the close, 38 below the body's top. */
   .nt-cog-legend-title {
@@ -14436,18 +14756,18 @@ button.nt-stage-adult .nt-stage-name {
   dialog.nt-pop-segments.nt-pop-stages.nt-pop-adult {
     inline-size: 28.75rem;
     max-inline-size: calc(100vw - 2rem);
-    max-block-size: min(43.75rem, calc(100dvh - 2rem));
+    max-block-size: min(43.75rem, calc(100dvh - var(--nt-at-card) - var(--nt-at-keys)));
   }
 }
 @media (width < 600px) {
   dialog.nt-pop-stages {
-    max-block-size: min(40rem, calc(100dvh - 3rem));
+    max-block-size: min(40rem, calc(100dvh - var(--nt-at-sheet)));
     box-shadow:
       0 0 0 0.5px rgba(0, 0, 0, 0.08),
       0 -10px 40px rgba(0, 0, 0, 0.16);
   }
   .nt-pop-stages .nt-pop-body {
-    padding-block-end: max(1.125rem, env(safe-area-inset-bottom));
+    padding-block-end: max(1.125rem, var(--nt-in-foot));
   }
   .nt-pop-stages .nt-pop-close {
     inset-block-start: 1.125rem;
@@ -14628,7 +14948,12 @@ button.nt-walk-choice[aria-pressed="true"] {
   flex-wrap: nowrap;
   gap: 0.625rem;
 }
-button.nt-walk-hint {
+/* Three buttons are wider than a phone. */
+.nt-tutor-panel .nt-tutor-acts:has(.nt-walk-hint):has(.nt-walk-again) {
+  flex-wrap: wrap;
+}
+button.nt-walk-hint,
+button.nt-walk-again {
   flex: none;
   min-block-size: 3.25rem;
   padding: 0 1rem;
@@ -14637,6 +14962,11 @@ button.nt-walk-hint {
   color: var(--nt-hint-text);
   font-size: 0.9375rem;
   font-weight: var(--nt-weight-bold);
+}
+/* The cards that did not load are asked for again: a way beside the main one, no hint. */
+button.nt-walk-again {
+  background: var(--nt-accent-tint);
+  color: var(--nt-accent-text);
 }
 button.nt-walk-primary {
   flex: 1 1 auto;
@@ -14650,6 +14980,38 @@ button.nt-walk-primary {
 button.nt-walk-primary[aria-disabled="true"] {
   background: rgba(118, 118, 128, 0.12);
   color: #8e8e93;
+}
+/*
+ * The first card's skeleton lies over the sheet where the card will: under the bar and at the
+ * sheet's right edge, as wide as the tools and the tutor's plaque under it leave the card. The sheet
+ * itself keeps clear of what the system keeps at the sides. It takes no press.
+ */
+.nt-walk .nt-task-work > * {
+  grid-area: 1 / 1;
+}
+.nt-loading.nt-walk-card {
+  z-index: 1;
+  justify-self: end;
+  align-self: start;
+  box-sizing: border-box;
+  inline-size: min(100% - 6.5rem, max(17.5rem, 115dvh - 21.875rem));
+  max-block-size: calc(100% - 5.5rem - var(--nt-at-top));
+  margin-block-start: calc(5.5rem + var(--nt-at-top));
+  margin-inline-end: 1rem;
+  padding: 1.25rem 0 0;
+  overflow: hidden;
+  border: 1px solid #c7c7cc;
+  background: var(--nt-card);
+  pointer-events: none;
+}
+.nt-walk-card > .nt-sk {
+  margin-inline: 1.25rem;
+}
+.nt-walk-card > .nt-walk-card-widget {
+  align-self: stretch;
+  margin-block-start: 0.625rem;
+  margin-inline: 0;
+  aspect-ratio: 3 / 2;
 }
 .nt-walk-sheet {
   box-sizing: border-box;
@@ -14667,11 +15029,11 @@ button.nt-walk-primary[aria-disabled="true"] {
  * from the window's edges. What stands over its row scrolls once the window has no more room.
  */
 main .nt-tutor-panel.nt-tutor-plaque {
-  inset: auto 0 1rem;
+  inset: auto 0 var(--nt-at-keys);
   margin-inline: auto;
-  inline-size: min(44rem, 100vw - 1rem);
+  inline-size: min(44rem, 100vw - 2 * max(0.5rem, var(--nt-in-left), var(--nt-in-right)));
   block-size: auto;
-  max-block-size: calc(100dvh - 6rem);
+  max-block-size: calc(100dvh - 5rem - var(--nt-lower) - var(--nt-at-keys));
   padding: 0.75rem;
   border-radius: 1.5rem;
 }
@@ -14683,7 +15045,7 @@ main .nt-tutor-panel.nt-tutor-plaque[data-at="side"] {
 }
 @media (width < 600px) {
   main .nt-tutor-panel.nt-tutor-plaque {
-    inset: auto 0.5rem 0.5rem;
+    inset: auto 0.5rem max(0.5rem, var(--nt-in-foot), var(--nt-in-keys) + 0.5rem);
     inline-size: auto;
     background: rgba(255, 255, 255, 0.96);
     box-shadow:
@@ -14894,16 +15256,17 @@ main.nt-task-screen:has(> .nt-walk-end)
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  padding: clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) 1rem 0;
+  padding: calc(clamp(5.25rem, 61.69px + 5.721vw, 8.125rem) + var(--nt-lower)) var(--nt-at-right) 0
+    var(--nt-at-left);
   overflow: hidden auto;
-  --nt-end-foot: 1rem;
+  --nt-end-foot: var(--nt-at-foot);
   background-color: var(--nt-card);
   background-image: radial-gradient(circle, #c7c7cc 1.1px, rgba(199, 199, 204, 0) 1.4px);
   background-size: 26px 26px;
 }
 /* A line at the screen's foot, that the lesson is not saved, stands under the button. */
 main.nt-task-screen:has(> .nt-task-foot > :not(:empty)) > .nt-walk-end {
-  --nt-end-foot: 5rem;
+  --nt-end-foot: calc(5rem + var(--nt-higher));
 }
 .nt-walk-end > :is(.nt-walk-end-title, .nt-walk-end-stages, .nt-walk-end-box) {
   flex: none;
@@ -14924,7 +15287,7 @@ main.nt-task-screen:has(> .nt-task-foot > :not(:empty)) > .nt-walk-end {
   position: absolute;
   inset-block-start: 0;
   inset-inline: -2.5rem;
-  block-size: clamp(30rem, 460.6px + 4.975vw, 32.5rem);
+  block-size: calc(clamp(30rem, 460.6px + 4.975vw, 32.5rem) + var(--nt-lower));
   border-radius:
     0 0 50% 50% / 0 0 clamp(60px, 45.45px + 3.731vw, 90px) clamp(60px, 45.45px + 3.731vw, 90px);
   background-color: var(--nt-sky);
@@ -15187,7 +15550,7 @@ button.nt-adult-memo {
 @media (width >= 600px) {
   dialog.nt-pop-walk {
     inline-size: 25rem;
-    max-block-size: min(40rem, calc(100dvh - 2rem));
+    max-block-size: min(40rem, calc(100dvh - var(--nt-at-card) - var(--nt-at-keys)));
     overflow: auto;
   }
 }

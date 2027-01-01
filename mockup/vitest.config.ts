@@ -9,7 +9,7 @@ import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { FONTS } from "../scripts/mockup.ts";
-import { mockupCompare } from "./compare.ts";
+import { mockupCompare, mockupDraws } from "./compare.ts";
 import { mouseStroke, widgetShown, widgetsDomain, widgetTap } from "./widgets.ts";
 
 /** The browsers' environment: the system's, with the fonts of the comparison, as engines.node.test.ts launches its own. */
@@ -47,7 +47,14 @@ export default defineConfig({
               browser,
               name: `mockup (${browser})`,
             })),
-            commands: { mockupCompare, mouseStroke, widgetShown, widgetsDomain, widgetTap },
+            commands: {
+              mockupCompare,
+              mockupDraws,
+              mouseStroke,
+              widgetShown,
+              widgetsDomain,
+              widgetTap,
+            },
           },
         },
       },

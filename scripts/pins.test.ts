@@ -60,6 +60,20 @@ describe("pinProblems", () => {
     ]);
   });
 
+  it("names the two sides of the native shell at different versions", () => {
+    const shell = (core: string) => ({
+      dependencies: { ...app.dependencies, "@capacitor/core": core, "@capacitor/ios": "9.2.1" },
+    });
+    expect(pinProblems(shell("9.2.1"), installed({}), lock)).toEqual([]);
+    expect(pinProblems(shell("9.2.0"), installed({}), lock)).toEqual([
+      "@capacitor/core is 9.2.0, but @capacitor/ios is 9.2.1",
+    ]);
+    const one = { dependencies: { "@capacitor/ios": "9.2.1" } };
+    expect(pinProblems(one, installed({}), lock)).toEqual([
+      "@capacitor/core is missing, but @capacitor/ios is 9.2.1",
+    ]);
+  });
+
   it("names a link to a folder and a second copy of a package of @firebase", () => {
     const linked = {
       packages: {

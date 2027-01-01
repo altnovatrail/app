@@ -3,10 +3,10 @@
 // ci-licenses has release-verify accept — the code and its tests read spec's
 // files from its releases, not from the spec submodule, which CI checks out for the licenses job
 // alone; that archive is git's, a tar gzipped under one folder — and the archive of a
-// release, which scripts/release.ts checks. Written: ustar, every time and owner 0, a file of the
-// mode 0644 and a folder of 0755.
-import { readFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
+// release, which scripts/release.ts and ios-release.ts check. Written: ustar gzipped, every time and
+// owner 0, a file of the mode 0644, a script of the shell and a folder of 0755.
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 /** The file of the release, and the folder its part lies in within the archive. */
 export const DEPLOYMENT_ARCHIVE = "parts/deployment-2.tar.gz";
@@ -140,12 +140,17 @@ function split(path: string): { readonly prefix: string; readonly name: string }
   throw new Error(`a path of the archive is too long for ustar: ${path}`);
 }
 
+/** The mode of an entry: a script of the shell, by its name, is run as it lies unpacked. */
+function modeOf(path: string, folder: boolean): number {
+  return folder || path.endsWith(".sh") ? 0o755 : 0o644;
+}
+
 /** The ustar header of an entry. */
 function header(path: string, size: number, folder: boolean): Buffer {
   const block = Buffer.alloc(BLOCK);
   const { prefix, name } = split(path);
   put(block, 0, 100, name);
-  putOctal(block, 100, 8, folder ? 0o755 : 0o644);
+  putOctal(block, 100, 8, modeOf(path, folder));
   putOctal(block, 108, 8, 0);
   putOctal(block, 116, 8, 0);
   putOctal(block, 124, 12, size);
@@ -173,4 +178,88 @@ export function tar(entries: readonly { path: string; body?: Buffer | undefined 
   }
   blocks.push(Buffer.alloc(2 * BLOCK));
   return Buffer.concat(blocks);
+}
+
+/** Paths in the order of their code points: the same on every machine, whatever its locale. */
+export const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The byte of a gzip header that names the system it was made on: "unknown", on every one. */
+const GZIP_OS = 9;
+const UNKNOWN_OS = 0xff;
+
+/** The files and folders of a folder, by their paths within it, sorted; a link is refused. */
+export function walk(root: string, within = ""): { path: string; folder: boolean }[] {
+  const found: { path: string; folder: boolean }[] = [];
+  for (const name of readdirSync(`${root}/${within}`).sort(byCodePoint)) {
+    const path = `${within}${name}`;
+    const stat = lstatSync(`${root}/${path}`);
+    if (stat.isDirectory()) {
+      found.push({ path: `${path}/`, folder: true }, ...walk(root, `${path}/`));
+    } else if (stat.isFile()) {
+      found.push({ path, folder: false });
+    } else {
+      throw new Error(`${root}/${path} is neither a file nor a folder`);
+    }
+  }
+  return found;
+}
+
+/**
+ * The archive of files and folders by their paths within it, under `./` and sorted: a folder has no
+ * body. The same bytes give the same archive on any machine.
+ */
+export function packed(bodies: ReadonlyMap<string, Buffer | undefined>): Buffer {
+  const sorted = [...bodies.keys()].sort(byCodePoint);
+  const entries = sorted.map((path) => ({ path: `./${path}`, body: bodies.get(path) }));
+  const archive = gzipSync(tar([{ path: "./" }, ...entries]), { level: 9 });
+  archive[GZIP_OS] = UNKNOWN_OS;
+  return archive;
+}
+
+/** An entry's path within the build: without its `./`, and without the slash of a folder. */
+function within(entry: TarEntry): string {
+  return entry.path.replace(/^\.\//, "").replace(/\/$/, "");
+}
+
+/** What an archive holds, by the paths within it, and what is wrong with its entries whatever they are. */
+export interface Archived {
+  /** The files; undefined for what is no archive at all. */
+  readonly files: ReadonlyMap<string, Buffer> | undefined;
+  readonly folders: ReadonlySet<string>;
+  readonly problems: string[];
+}
+
+/** An archive of a release read: nothing but files and folders in it, none out of it, as `packed` writes them. */
+export function archived(archive: Buffer): Archived {
+  const folders = new Set<string>();
+  let entries: TarEntry[];
+  try {
+    entries = tarEntries(gunzipSync(archive));
+  } catch {
+    return { files: undefined, folders, problems: ["the archive is no gzipped tar"] };
+  }
+  const files = new Map<string, Buffer>();
+  const problems: string[] = [];
+  for (const entry of entries) {
+    const path = within(entry);
+    if (entry.path.startsWith("/") || path.split("/").includes("..")) {
+      problems.push(`${entry.path} is a path out of the build`);
+      continue;
+    }
+    if (entry.mtime !== 0 || entry.uid !== 0 || entry.gid !== 0) {
+      problems.push(
+        `${entry.path} has a time or an owner, and the archive would not be the same twice`,
+      );
+    }
+    const folder = entry.type === "5";
+    if (!folder && entry.type !== "0" && entry.type !== "") {
+      problems.push(`${entry.path} is neither a file nor a folder`);
+      continue;
+    }
+    const mode = modeOf(path, folder);
+    if (entry.mode !== mode) problems.push(`${entry.path} is not of the mode 0${mode.toString(8)}`);
+    if (!folder) files.set(path, entry.body);
+    else if (path !== "") folders.add(path);
+  }
+  return { files, folders, problems };
 }

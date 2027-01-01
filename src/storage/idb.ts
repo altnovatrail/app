@@ -145,6 +145,14 @@ export function indexedDbBackend(factory: IDBFactory = indexedDB): Backend {
             return;
           }
           upgrade(request.result, tx, schema);
+          if (event.oldVersion > 0) return;
+          try {
+            for (const { store, key, value } of options.records ?? [])
+              tx.objectStore(store).put(value, key as IDBValidKey);
+          } catch {
+            // A record IndexedDB does not take: no database is made, and the open is refused.
+            tx.abort();
+          }
         };
         request.onerror = (event) => {
           // Handled here: the error goes no further, to window's onerror.

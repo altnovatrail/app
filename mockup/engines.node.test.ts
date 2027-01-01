@@ -1,17 +1,16 @@
 // The mockup in the three engines: every state of the first slice of its table «Screens and
-// states», on the iPad and on the phone, opens in Chromium, WebKit and Firefox at once, reaches
-// data-ready="true" with no error in the console, and draws the same shapes in each — the same
-// count, boxes within 2 CSS px, the same styles. Each engine leaves a snapshot of the frame in
-// mockup/out/. A state that fails, or engines that part, is a row «В реестр spec» of
-// run/QUESTIONS.md naming the run, not an edit of app's screen.
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+// states», on the iPad and the phone and on the boards of the app for iOS it is drawn on, opens in
+// Chromium, WebKit and Firefox at once, reaches data-ready="true" with no error in the console, and
+// draws the same shapes in each — the same count, boxes within 2 CSS px, the same styles. Each engine
+// leaves a snapshot of the frame in mockup/out/. A state that fails, or engines that part, is a row
+// «В реестр spec» of run/QUESTIONS.md naming the run, not an edit of app's screen.
 import { type Browser, chromium, firefox, webkit } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   deviceContext,
   disagreements,
   FONTS,
+  mockupStates,
   openState,
   outName,
   readShapes,
@@ -21,17 +20,19 @@ import {
   writeOut,
 } from "../scripts/mockup.ts";
 import { SPEC } from "./compare.ts";
-import { DEVICES } from "./regions.ts";
+import { type Board, DEVICES, SHELL } from "./regions.ts";
 
 const ENGINES = { chromium, webkit, firefox };
 
-const { STATES } = (await import(
-  pathToFileURL(join(resolve(SPEC), "tools/mockup/states.mjs")).href
-)) as {
-  STATES: { name: string; slice?: string }[];
-};
 /** The states of the first slice: those not under "Later". */
-const FIRST = STATES.filter((state) => state.slice !== "later").map((state) => state.name);
+const FIRST = (await mockupStates(SPEC)).filter(({ state }) => state.slice !== "later");
+/** The boards the engines are held on, each with its states; the computer's is app's screens' alone. */
+const BOARDS = ([...DEVICES, ...Object.keys(SHELL)] as Board[])
+  .map((device): [Board, string[]] => [
+    device,
+    FIRST.filter(({ boards }) => boards.includes(device)).map(({ state }) => state.name),
+  ])
+  .filter(([, states]) => states.length > 0);
 
 const browsers: Record<string, Browser> = {};
 let origin = "";
@@ -46,8 +47,8 @@ afterAll(async () => {
   for (const browser of Object.values(browsers)) await browser.close();
 });
 
-describe.each(DEVICES)("the mockup on %s", (device) => {
-  it.each(FIRST)("%s in the three engines", async (state) => {
+describe.each(BOARDS)("the mockup on %s", (device, states) => {
+  it.each(states)("%s in the three engines", async (state) => {
     const shapes: Record<string, Shape[]> = {};
     const problems: string[] = [];
     // Each engine to its end, so that one that fails leaves the others' snapshots and the report.

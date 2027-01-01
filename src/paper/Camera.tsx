@@ -1,21 +1,29 @@
 // The camera of a task from paper: app's own, the device's camera at the back in a video,
 // "Take photo" its shutter and "Choose from photos" a picture the device keeps, with the line to
 // keep names out of the photo; no finding of the page while it is held, no flash. With no camera,
-// or none the browser may use, the photos are the way in. The camera stops once the screen goes.
+// or none the browser may use, the photos are the way in; in the native shell a camera refused has a
+// button to the system's Settings, the one place where it is allowed again. The camera stops once
+// the screen goes.
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "../app/IconButton.tsx";
 import { Screen } from "../app/Screen.tsx";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import { openSettings } from "../shell/settings.ts";
+import { inShell } from "../shell/shell.ts";
 import { type Photo, photoOfFile, photoOfVideo } from "./capture.ts";
 
-type CameraState = "starting" | "live" | "none";
+/** `refused` — whoever holds the device said no to the camera, or its Settings do; `none` — any other want of one. */
+type CameraState = "starting" | "live" | "none" | "refused";
 
 export function Camera({
   onPhoto,
   onClose,
+  shell = inShell(),
 }: {
   readonly onPhoto: (photo: Photo) => void;
   readonly onClose: () => void;
+  /** In the native shell, which can open the app's page of the system's Settings. */
+  readonly shell?: boolean;
 }) {
   const { words } = useLanguage();
   const video = useRef<HTMLVideoElement>(null);
@@ -56,8 +64,11 @@ export function Camera({
           }
           setState("live");
         },
-        () => {
-          if (!gone) setState("none");
+        (error: unknown) => {
+          if (gone) return;
+          setState(
+            (error as Partial<Error> | null)?.name === "NotAllowedError" ? "refused" : "none",
+          );
         },
       );
     return () => {
@@ -72,15 +83,25 @@ export function Camera({
     made.then(onPhoto, () => setUnreadable(true)).finally(() => setTaking(false));
   };
 
+  const without = state === "none" || state === "refused";
   return (
     <Screen
       title={words.text("paper.camera")}
       layout="task"
+      // Dark round the viewfinder, as the sky is.
+      ground="sky"
       bar={{ back: <IconButton value="close" onClick={onClose} /> }}
     >
       <div className="nt-camera">
-        {state === "none" ? (
-          <p className="nt-camera-none">{words.text("paper.no-camera")}</p>
+        {without ? (
+          <div className="nt-camera-none">
+            <p>{words.text("paper.no-camera")}</p>
+            {shell && state === "refused" ? (
+              <button type="button" onClick={() => void openSettings()}>
+                {words.text("paper.open-settings")}
+              </button>
+            ) : null}
+          </div>
         ) : (
           // The viewfinder is the page alone, with no sound: nothing to hear or caption.
           <video ref={video} className="nt-viewfinder" muted playsInline />
@@ -100,7 +121,7 @@ export function Camera({
               if (!taking) picker.current?.click();
             }}
           />
-          {state === "none" ? null : (
+          {without ? null : (
             <IconButton
               value="take-photo"
               className="nt-shutter"

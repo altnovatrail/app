@@ -4,14 +4,8 @@ import { join } from "node:path";
 import { createServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { deploymentPart, partText } from "./archive.ts";
-import {
-  deployment,
-  layerIsFirst,
-  layerTag,
-  localProblem,
-  placesOf,
-  withLayer,
-} from "./deployment-plugin.ts";
+import { layerIsFirst } from "./csp.ts";
+import { deployment, layerTag, localProblem, placesOf, withLayer } from "./deployment-plugin.ts";
 
 const PAGE = `<!doctype html>
 <html lang="en">

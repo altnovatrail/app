@@ -39,6 +39,8 @@ import { LearnerMenu } from "../../app/LearnerMenu.tsx";
 import { isNarrow, useNarrow } from "../../app/narrow.ts";
 import { HOME, navigate } from "../../app/router.ts";
 import { Screen } from "../../app/Screen.tsx";
+import { Loading, Sk } from "../../app/Skeleton.tsx";
+import { layoutOf, onWindow } from "../../app/view.ts";
 import { useWidgets } from "../../boot/Boot.tsx";
 import { usePens } from "../../canvas/pens.ts";
 import { useLanguage } from "../../i18n/LanguageContext.tsx";
@@ -46,7 +48,7 @@ import type { Key } from "../../i18n/words.ts";
 import { useKeyHolder } from "../../ownkey/OwnKeyContext.tsx";
 import { usePackages } from "../../packages/PackagesContext.tsx";
 import { canvasManifest } from "../../packages/views.ts";
-import { type Aside, giveBack } from "../../paper/aside.ts";
+import { type Aside, giveBack, lessSeen, useSizeBack } from "../../paper/aside.ts";
 import {
   heldText,
   PAPER_LETTERS,
@@ -62,6 +64,7 @@ import { endChoiceOf, moduleOf, type Over, overOf, overSaid, runEndOf } from "..
 import { ForAdult, WalkEnd } from "./Done.tsx";
 import { type StepPicture, stepPicture } from "./picture.ts";
 import {
+  cardSeen,
   clearCard,
   clearPanel,
   clearTools,
@@ -76,6 +79,7 @@ import {
 } from "./plaque.ts";
 import { SelfTask } from "./SelfTask.tsx";
 import { STAGE_KEYS, StageBar } from "./StageBar.tsx";
+import { type Slow, slowWidget } from "./slow.ts";
 import {
   CHIPS,
   forkPick,
@@ -257,6 +261,19 @@ const drawingOf = (step: open.WalkthroughStep | undefined) => ({
   letters: statementLetters(statementWidth()),
 });
 
+/** The lesson's first card on its way: the shapes of its chip, its statement and its widget. */
+function CardLoading() {
+  return (
+    <Loading className="nt-walk-card">
+      <Sk width="5rem" height="1.625rem" radius="0.8125rem" />
+      {["94%", "88%", "57%"].map((width) => (
+        <Sk key={width} width={width} height="1.125rem" radius="0.3125rem" />
+      ))}
+      <Sk height="auto" radius="0" className="nt-walk-card-widget" />
+    </Loading>
+  );
+}
+
 export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const api = useApi();
   const holder = useKeyHolder();
@@ -288,7 +305,28 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const [seed] = useState(() => lessonSeed());
   const [kinds, setKinds] = useState<Readonly<Record<string, Kind | "failed">>>({});
   const [failed, setFailed] = useState<ReadonlySet<number>>(() => new Set());
+  /** The widgets that have been silent, by their segments. */
+  const slow = useRef<Map<number, Slow>>(new Map());
+  useEffect(() => {
+    const { current } = slow;
+    return () => {
+      for (const one of current.values()) one.end();
+      current.clear();
+    };
+  }, []);
+  /** The widget is taken off the sheet for one render, so that the element loads it anew. */
+  const [reloads, setReloads] = useState(false);
+  useLayoutEffect(() => {
+    if (reloads) setReloads(false);
+  }, [reloads]);
+  /** How many times the learner has asked for the kinds again. */
+  const [asks, setAsks] = useState(0);
   const [paper, setPaper] = useState<{ readonly stop: number; readonly paper: PaperTask }>();
+  /**
+   * A card has stood in sight. Till the lesson's first does, the sheet holds its skeleton: the kind
+   * of its widget comes over the network, for as long as that takes.
+   */
+  const [cardStood, setCardStood] = useState(false);
   const [unsaved, setUnsaved] = useState(profile === undefined || id === undefined);
   const [note, setNote] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
@@ -338,6 +376,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const moduleId = manifest?.id ?? (id === undefined ? undefined : moduleOf(id));
 
   // The kinds of the lesson's widgets, each from the package's device part once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again as the learner asks.
   useEffect(() => {
     let current = true;
     const names = new Set(
@@ -358,7 +397,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     return () => {
       current = false;
     };
-  }, [files, digest, lesson]);
+  }, [files, digest, lesson, asks]);
 
   // The class, the techniques and the memo, for the technique's card and the grown-up's; none
   // where the package has none.
@@ -404,16 +443,19 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     stop?.kind === "step" ? lesson.segments[stop.segment - 1]?.interactive?.kind : undefined;
   const segmentKind = kindName === undefined ? undefined : kinds[kindName];
   const widget = stop?.kind === "step" ? widgets[stop.segment] : undefined;
+  const widgetSrc = useRef<string | undefined>(undefined);
+  widgetSrc.current = widget?.src;
   // The step's paper comes to the sheet with its widget, once the widget's kind is read: the element
   // fits the two together, and a paper laid alone before would give the widget another width. Till
   // then the sheet keeps the paper it has: the strokes on it stand on no other.
   const kindAwaited = kindName !== undefined && segmentKind === undefined;
-  // The widget cannot serve the step — its kind unread, or it failed — and the
+  // The widget cannot serve the step — its kind unread, or it failed — and, as `down` says, the
   // step needs it: it waits on the widget, or its marks name a part of it.
+  const broken = stop?.kind === "step" && (segmentKind === "failed" || failed.has(stop.segment));
   const down =
     stop?.kind === "step" &&
     step !== undefined &&
-    (origin === undefined || segmentKind === "failed" || failed.has(stop.segment)) &&
+    (origin === undefined || broken) &&
     (widgetWaits(step) || (step.marks !== undefined && !marksOnWords(step)));
 
   // Each stage has its own strokes: a new stage gives the sheet the ones it left there. A stage
@@ -855,10 +897,37 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     [change, words, lesson, fine, answer],
   );
 
-  const onWidgetFail = useCallback((_: WidgetFailEvent) => {
+  const onWidgetFail = useCallback(({ detail }: WidgetFailEvent) => {
     const now = latest.current.stop;
-    if (now?.kind === "step") setFailed((was) => new Set([...was, now.segment]));
+    if (now?.kind !== "step") return;
+    const { segment } = now;
+    // Silent so long, it may only be slow, as at the first load on a busy device.
+    const src = widgetSrc.current;
+    if (detail.code === "silent" && src !== undefined && navigator.onLine) {
+      const known = slow.current.get(segment);
+      const one = known ?? slowWidget(src);
+      slow.current.set(segment, one);
+      if (known === undefined || one.again()) {
+        setReloads(true);
+        return;
+      }
+    }
+    setFailed((was) => new Set([...was, segment]));
   }, []);
+  /** Loads anew the widget of the step that has none. */
+  const loadAgain = () => {
+    if (stop?.kind !== "step") return;
+    const { segment } = stop;
+    setFailed((was) => new Set([...was].filter((one) => one !== segment)));
+    slow.current.get(segment)?.asked();
+    // On a step that does not wait for it, the widget that failed is on the sheet still.
+    setReloads(true);
+    if (segmentKind !== "failed") return;
+    setKinds((was) =>
+      Object.fromEntries(Object.entries(was).filter(([, kind]) => kind !== "failed")),
+    );
+    setAsks((n) => n + 1);
+  };
 
   const onHistory = useCallback(
     (event: HistoryChangeEvent) => {
@@ -959,6 +1028,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   const cover = useRef<(() => void) | undefined>(undefined);
   /** Asks for such a round for an act just answered. */
   const answerRound = useRef<(() => void) | undefined>(undefined);
+  /** Asks for one in a window turned, whose paper lies where it lay; `room`: its room is given back. */
+  const turnedRound = useRef<((room?: boolean) => void) | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each sheet has parts of its own to watch.
   useEffect(() => {
     if (!onSheet) return;
@@ -968,6 +1039,15 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     let relaid = false;
     // It was laid anew before the learner's first touch.
     let opens = false;
+    // The window was turned: the card is laid as one that opens, whatever the learner has done on it, but
+    // where they see as much of it as before, with no room of its own given back.
+    let stays = false;
+    let gave = false;
+    // Whether the learner has scrolled the card since it was laid, and how much of it they had in sight,
+    // now and in the window turned last.
+    let strayed = false;
+    let seenLast = 0;
+    let turn: { readonly wide: number; readonly seen: number } | undefined;
     // The frames till the element has laid its parts by a round's own scroll, or by a new place of its
     // paper: it does so in the frame of the event, after this round's, and a few frames are enough
     // for an event never sent.
@@ -988,7 +1068,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     // A new sheet, or one another widget comes to, shows its paper once its card is laid by the size
     // the widget said, so that it stands in its place at once.
     const unseen = () => element?.hasAttribute("paper-hidden") === true;
-    const show = () => element?.removeAttribute("paper-hidden");
+    const show = () => {
+      element?.removeAttribute("paper-hidden");
+      setCardStood(true);
+    };
     const loads = () => element?.widgetStatus === "loading";
     let late: ReturnType<typeof setTimeout> | undefined;
     let told = false;
@@ -1012,11 +1095,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
         // A touch that comes before the opening card is laid does not leave it as it came, unless it
         // has scrolled the sheet.
-        const settling =
+        const settles =
           now !== undefined &&
           !answered &&
-          (!now.touched || (opens && Math.abs(scrolledTo() - stood) <= 1));
-        if (settling && relaid && waited !== stands) {
+          (!now.touched || stays || (opens && Math.abs(scrolledTo() - stood) <= 1));
+        if (settles && relaid && waited !== stands) {
           if (now.drawn) {
             timer = setTimeout(() => {
               waited = stands;
@@ -1025,10 +1108,17 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           }
           return;
         }
+        const element = sheet.current;
+        const asItWas =
+          stays &&
+          strayed &&
+          !gave &&
+          !lessSeen(cardSeen(plaque.current, element), turn?.seen ?? seenLast);
+        const settling = settles && !asItWas;
+        if (settling) strayed = false;
         // The element may lay the step's paper anew where the sheet stands, its panel as tall.
         const laid = settling && relaid && !now.onWords && !isNarrow();
         let scrolled = false;
-        const element = sheet.current;
         const { unread = false } = now ?? {};
         const was = whole.current?.room;
         const words = drawingOf(now?.shown);
@@ -1055,6 +1145,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           const changed = panelResized || laid || answered;
           scrolled = clearPanel(plaque.current, element, changed, settling, words.tapped, answered);
         }
+        if (!scrolled) seenLast = cardSeen(plaque.current, element);
         if (scrolled) lag = 4;
         // Where its parts are drawn already: a round of a new zoom is measured by the next.
         // One the learner has zoomed since is theirs, and has its tools.
@@ -1071,6 +1162,8 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         }
       }
       relaid = false;
+      stays = false;
+      gave = false;
       opens = false;
       resized = false;
       panelResized = false;
@@ -1096,11 +1189,21 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       lag = Math.max(lag, 1);
       moved();
     };
+    turnedRound.current = (room = false) => {
+      stays = true;
+      gave ||= room;
+      const [wide] = layoutOf();
+      if (turn?.wide !== wide) turn = { wide, seen: seenLast };
+      replaced();
+    };
     const onScroll = () => {
       if (lag > 0) lag = 1;
       // No scroll of a round's own: the learner's, which an answer leaves as it is. Within a pixel,
       // as a browser keeps a scroll to its own fraction.
-      else if (Math.abs(scrolledTo() - stood) > 1) answered = false;
+      else if (Math.abs(scrolledTo() - stood) > 1) {
+        answered = false;
+        strayed = true;
+      }
       // One they made before the act, told of only after it, as where frames come late: the answer
       // stands, and is measured once the element has laid its parts by that scroll.
       else if (answered) lag = 1;
@@ -1129,6 +1232,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
     };
     const touch = () => {
       stood = scrolledTo();
+      turn = undefined;
       if (laying.current !== undefined) laying.current.touched = true;
     };
     const observer = new ResizeObserver((entries) => {
@@ -1158,6 +1262,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
       round.current = undefined;
       cover.current = undefined;
       answerRound.current = undefined;
+      turnedRound.current = undefined;
       for (const kind of TOUCHES) removeEventListener(kind, touch, { capture: true });
       observer.disconnect();
       removeEventListener("resize", again);
@@ -1229,17 +1334,28 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   // none.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each widget gives back what it was given.
   useLayoutEffect(() => {
-    let { innerWidth: width } = window;
+    let [width] = layoutOf();
     const turned = () => {
-      if (innerWidth !== width) giveWhole();
-      width = innerWidth;
+      const [now] = layoutOf();
+      if (now !== width) {
+        const room = whole.current !== undefined;
+        giveWhole();
+        turnedRound.current?.(room);
+      }
+      width = now;
     };
-    addEventListener("resize", turned, true);
+    const off = onWindow(turned);
     return () => {
-      removeEventListener("resize", turned, true);
+      off();
       giveWhole();
     };
   }, [onSheet, standing, giveWhole]);
+  // After the room above is given back: each sheet of the walk is one of its own.
+  useSizeBack(sheet, onSheet ? `${nth}` : undefined, {
+    onHeld: (turned) => {
+      if (turned) turnedRound.current?.();
+    },
+  });
   // The step's picture, as tall as its stage's tallest, whatever words the step has of its own: the
   // strokes and the marks on the widget's parts stand on the paper from step to step, and do not move
   // with the panel under it. The paper shown stays till the picture is drawn, and where it could not
@@ -1277,7 +1393,10 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
         if (returns) setResumed({ ...resumed, laid: true });
       });
       // Its picture failed: nothing is waited for.
-      if (picture === undefined) sheet.current?.removeAttribute("paper-hidden");
+      if (picture === undefined) {
+        sheet.current?.removeAttribute("paper-hidden");
+        setCardStood(true);
+      }
       if (!another || sheet.current === null) return;
       // The learner's, which no property of app's holds: the new sheet goes on with them.
       sheet.current.tool = old.tool;
@@ -1575,9 +1694,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
               // which widgetActive refuses. Who takes the pointers comes before the widget, so that
               // its init says whether the moves are the learner's.
               widgetActive={laid && step !== undefined && widgetWaits(step)}
-              widget={laid ? hosted : undefined}
+              widget={laid && !reloads ? hosted : undefined}
               widgetView={
-                laid
+                laid && !reloads
                   ? {
                       step: stop.step,
                       ...(state.option === undefined ? {} : { option: state.option }),
@@ -1601,6 +1720,7 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           ) : (
             <div className="nt-walk-sheet" />
           )}
+          {phase === "walk" && stop?.kind === "step" && !cardStood ? <CardLoading /> : null}
         </div>
       </div>
       <TutorPanel
@@ -1728,6 +1848,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             {mayHint ? (
               <button type="button" className="nt-walk-hint" onClick={hint}>
                 {words.text("walk.hint")}
+              </button>
+            ) : null}
+            {phase === "walk" && broken && origin !== undefined ? (
+              <button type="button" className="nt-walk-again" onClick={loadAgain}>
+                {words.text("boot.retry")}
               </button>
             ) : null}
             <button

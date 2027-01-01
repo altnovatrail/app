@@ -29,7 +29,8 @@ export function useSilentLine() {
 /**
  * What a speaker button reads and how it stands: `press` reads the text or, while it reads, stops it;
  * `why` it cannot be said, and the line that says so, under `id` — none while it is only not known yet:
- * the device's record still read, the module's language not come, whose line would only flash.
+ * the device's record still read, the module's language or the device's voices not come, whose line
+ * would only flash.
  */
 export function useReadAloud(phrases: readonly Phrase[], language: string | undefined) {
   const voicing = useVoicing();

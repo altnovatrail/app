@@ -1,0 +1,10 @@
+{
+  "loggingBehavior": "none",
+  "displayFeatures": { "polyfill": false },
+  "packageClassList": [],
+  "ios": { "backgroundColor": "#F5F5F7", "zoomEnabled": true },
+  "plugins": {
+    "CapacitorHttp": { "disabled": true },
+    "CapacitorCookies": { "disabled": true }
+  }
+}

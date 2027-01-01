@@ -1,0 +1,278 @@
+# The app for iOS: ios/ built around this tree's build of app and opened on simulators, on GitHub's
+# machines with macOS, which alone have Apple's tools. A workflow of its own, not a job of CI: the
+# release waits for CI on main, and these machines are few, so that a run may wait for one for long.
+# No check of it is required for a merge, for the same reason. It holds no secret and signs nothing.
+# The full pass also builds the app for devices as a deployment does, out of the two archives of a
+# release in a folder of their own, on one of its machines.
+#
+# On a pull request that touches the shell, by ios/changed.sh, the short pass: one iPhone opens the
+# app up to its sign-in. By the button, the full one, before a shipment that changes the app: an
+# iPhone and an iPad on each iOS the app is promised for, each on a machine of its own: the two in a
+# row have hung one for good. By the button too, the pictures of the screens on the smallest and the
+# largest iPhone and iPad, for a person to look at, once a change moves what stands near the edges;
+# and the walk, which goes through the whole app by recorded answers of api, before a build a person
+# is to have.
+name: iOS
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pass:
+        description: The pass
+        type: choice
+        options: [full, short, screens, walk]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pass:
+    name: Pass
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pass: ${{ steps.pass.outputs.pass }}
+      machines: ${{ steps.pass.outputs.machines }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The machines, each by its label, with Xcode by its version and the number of its build — the
+      # machine's image may bring another by itself — and the simulators it runs, one after another;
+      # the name is that of the job and of its pictures. No more than four at once: they are few.
+      - name: The pass and its machines
+        id: pass
+        env:
+          ASKED: ${{ inputs.pass }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MACHINES: |
+            {
+              "short": [
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro" }
+              ],
+              "full": [
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro", "release": true },
+                { "name": "ipad-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Air 11-inch (M4)" },
+                { "name": "iphone-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPhone 17" },
+                { "name": "ipad-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPad Air 11-inch (M4)" }
+              ],
+              "screens": [
+                { "name": "small-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPhone SE (3rd generation),iPad mini (A17 Pro)" },
+                { "name": "iphone-max-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro Max" },
+                { "name": "ipad-13-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Pro 13-inch (M5)" }
+              ],
+              "walk": [
+                { "name": "ipad-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPad Air 11-inch (M4)", "languages": "en,ru" },
+                { "name": "ipad-26", "machine": "macos-26", "xcode": "26.6", "build": "17F113", "ios": "26.5",
+                  "devices": "iPad Air 11-inch (M4)", "languages": "ru,en" },
+                { "name": "iphone-27", "machine": "xcode-27", "xcode": "27.2", "build": "27B52", "ios": "27.2",
+                  "devices": "iPhone 18 Pro", "languages": "en,ru" }
+              ]
+            }
+        run: |
+          pass="$ASKED"
+          if [ -z "$pass" ]; then
+              changed="$(ios/changed.sh "$BASE" "$HEAD")"
+              if [ "$changed" = true ]; then pass=short; else pass=none; fi
+          fi
+          echo "The pass: $pass"
+          {
+              echo "pass=$pass"
+              echo "machines=$(jq -c --arg pass "$pass" '.[$pass] // []' <<< "$MACHINES")"
+          } >> "$GITHUB_OUTPUT"
+
+  # What needs no macOS is made here, in the toolchain stage at its exact versions: the web folder,
+  # with a deployment configuration of no real key, and Capacitor's code from the lock file; for the
+  # pictures, the page of the screens too; for the walk, the packages its server reads api's contracts
+  # by; for the full pass, the files of a release.
+  web:
+    name: Web folder
+    needs: pass
+    if: needs.pass.outputs.pass != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain image
+        uses: altnovatrail/.github/.github/actions/toolchain@87371f5b89a78c54847e2034c766a3a77393144c # v0.1.39
+
+      - name: just ios-web
+        env:
+          PASS: ${{ needs.pass.outputs.pass }}
+        run: |
+          recipe() {
+              docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+                  --volume "$PWD:/work" --workdir /work novatrail-toolchain just "$@"
+          }
+          case "$PASS" in
+              walk) recipe ios-web ios/walk/deployment.json ;;
+              *) recipe ios-web ;;
+          esac
+          if [ "$PASS" = screens ]; then recipe ios-scenes; fi
+
+      - name: Web folder and Capacitor
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: |
+            ios/App/App/public/
+            ios/scenes/
+            node_modules/@capacitor/ios/
+            ${{ needs.pass.outputs.pass == 'walk' && 'node_modules/@altnovatrail/contracts/' || '' }}
+            ${{ needs.pass.outputs.pass == 'walk' && 'node_modules/@bufbuild/protobuf/' || '' }}
+          retention-days: 7
+          if-no-files-found: error
+
+      # Of a version no release has. The web folder is written of the two archives alone, by the
+      # script one of them carries; it goes on apart, since the archives stay packed: an artifact
+      # keeps no mode of a file.
+      - name: The files of a release, and the web folder out of them
+        if: needs.pass.outputs.pass == 'full'
+        run: |
+          toolchain() { # toolchain <folder> <command…>
+              docker run --rm --init --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI \
+                  --volume "$1:/work" --workdir /work novatrail-toolchain "${@:2}"
+          }
+          toolchain "$PWD" just release-files v0.0.1
+          (cd dist && sha256sum --check --strict SHA256SUMS)
+          clean="$RUNNER_TEMP/release"
+          mkdir -p "$clean/site"
+          tar -xzf dist/app_v0.0.1.tar.gz -C "$clean/site"
+          tar -xzf dist/app-ios_v0.0.1.tar.gz -C "$clean"
+          cp ios/deployment.test.json "$clean/deployment.json"
+          toolchain "$clean" node scripts/shell.ts site deployment.json ios/App/App/public
+          mv "$clean/ios/App/App/public" dist/web
+
+      - name: Release files
+        if: needs.pass.outputs.pass == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  shell:
+    name: Shell / ${{ matrix.name }}
+    needs: [pass, web]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: ${{ needs.pass.outputs.pass == 'walk' && 140 || 90 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pass.outputs.machines) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      # Before anything else: another build of Xcode is another compiler of what ships.
+      - name: Xcode ${{ matrix.xcode }}, ${{ matrix.build }}
+        env:
+          WANTED: |-
+            Xcode ${{ matrix.xcode }}
+            Build version ${{ matrix.build }}
+        run: |
+          got="$(xcodebuild -version)"
+          sw_vers
+          echo "$got"
+          if [ "$got" != "$WANTED" ]; then
+              echo "::error::The machine's Xcode is another than the one named here: ${got//$'\n'/, }"
+              exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Web folder and Capacitor
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web
+
+      # Before any simulator runs: the two together overload the machine.
+      - name: Build
+        id: build
+        run: ios/build.sh
+
+      - name: Release files
+        if: matrix.release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/files
+
+      # The code of a device, optimized, which no simulator runs; unsigned, as a deployment gets it.
+      - name: Archive out of the release's files alone
+        if: matrix.release
+        timeout-minutes: 15
+        run: |
+          clean="$RUNNER_TEMP/release"
+          mkdir -p "$clean" ios/out
+          tar -xzf "$RUNNER_TEMP/files/app-ios_v0.0.1.tar.gz" -C "$clean"
+          mv "$RUNNER_TEMP/files/web" "$clean/ios/App/App/public"
+          cd "$clean"
+          trap 'cp ios/out/archive.log "$GITHUB_WORKSPACE/ios/out/" || true' EXIT
+          ios/archive.sh App.xcarchive CURRENT_PROJECT_VERSION=27
+          app=App.xcarchive/Products/Applications/App.app
+          diff -r ios/App/App/public "$app/public"
+          said="$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist") $(plutil -extract CFBundleVersion raw "$app/Info.plist")"
+          if [ "$said" != "0.0.1 27" ]; then
+              echo "::error::The app is of the version and build $said, not 0.0.1 27"
+              exit 1
+          fi
+
+      # The walk's server, at the version of .devcontainer/Dockerfile: scripts/walk.test.ts holds the two together.
+      - name: Node.js
+        if: needs.pass.outputs.pass == 'walk'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      # A limit of its own, under the job's: a simulator that hangs leaves its pictures and logs.
+      # The archive's failure is its own, and leaves the tests to run.
+      - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: ${{ needs.pass.outputs.pass == 'walk' && 105 || 60 }}
+        env:
+          DEVICES: ${{ matrix.devices }}
+          IOS: ${{ matrix.ios }}
+          PASS: ${{ needs.pass.outputs.pass }}
+          WALK_LANGUAGES: ${{ matrix.languages }}
+          WALK_MINUTES: 85
+        run: |
+          failed=0
+          IFS=, read -ra devices <<< "$DEVICES"
+          for device in "${devices[@]}"; do
+              ios/test.sh "$device" "$IOS" "$PASS" || failed=1
+          done
+          exit "$failed"
+
+      - name: Pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-${{ matrix.name }}
+          path: ios/out/
+          retention-days: 7
+          if-no-files-found: warn

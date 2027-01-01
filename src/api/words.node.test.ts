@@ -302,6 +302,10 @@ describe("the words of what a call came to", () => {
       [{ kind: "unknown", code: Code.Internal }, "Эта версия приложения этого ещё не знает"],
     ];
     for (const [failure, text] of cases) expect(failureText(failure, WORDS.ru)).toBe(text);
+    // In the native shell a newer build comes by the app's update, not by a reload.
+    const now = new Date();
+    expect(failureText({ kind: "stale" }, WORDS.ru, now, true)).toBe("Обновите приложение");
+    expect(failureText({ kind: "offline" }, WORDS.ru, now, true)).toBe("Нет связи");
     // The refusal says the same as the outcome, by the device's calendar.
     const midnight = new Date(2026, 10, 13, 0, 0);
     const quota = refused(Cause.QUOTA, {

@@ -132,13 +132,20 @@ import type { PageParts } from "../src/subjects/useModulePage.ts";
 import { Task } from "../src/task/TaskRoute.tsx";
 import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
+import { keepBySystem } from "../src/test/insets.ts";
 import { inLanguage } from "../src/test/language.tsx";
 import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
 import { WorksServer } from "../src/test/works.ts";
 import { SpeechProvider, VoicingProvider } from "../src/voice/VoicingContext.tsx";
-import { ABILITY_MODULES, abilityMap, abilityModules, abilityProfile } from "./abilities.ts";
+import {
+  ABILITY_MODULES,
+  abilityMap,
+  abilityModules,
+  abilityProfile,
+  unsolvedProfile,
+} from "./abilities.ts";
 import {
   BRIEF_GOAL,
   BRIEF_HISTORY,
@@ -149,18 +156,29 @@ import {
   briefSkill,
   FRESH_HISTORY,
   FRESH_MAP,
+  UNSOLVED_MAP,
   YOUNG_MAP,
 } from "./brief.ts";
 import { LEARNER_GISTS, NEWS } from "./notices.ts";
-import { DEVICES, type Device, type Difference, type Region, SIZES } from "./regions.ts";
+import {
+  type Board,
+  DEVICES,
+  type Device,
+  type Difference,
+  type Region,
+  SHELL,
+  type ShellDevice,
+  SIZES,
+} from "./regions.ts";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
     mockupCompare: (
       state: string,
-      device: Device,
+      device: Board,
       regions: readonly Region[],
     ) => Promise<Difference[]>;
+    mockupDraws: (state: string, device: Board) => Promise<boolean>;
     mouseStroke: (points: readonly (readonly [x: number, y: number])[]) => Promise<void>;
     widgetShown: (card: string) => Promise<void>;
     widgetsDomain: () => Promise<string>;
@@ -4429,7 +4447,7 @@ function goalOn(area: string): Goal {
 }
 
 function cognitiveMap(
-  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
+  answer: "brief" | "none" | "held" | "fresh" | "unsolved" | "young" | Stage,
   goal: Goal | null = BRIEF_GOAL,
   history: "brief" | "held" | "failed" = "brief",
   indicators: "brief" | "held" | "failed" = "brief",
@@ -4454,7 +4472,7 @@ function cognitiveMap(
 
 /** The api of the cognitive map, as `cognitiveMap` has it, and its screen. */
 function cognitiveParts(
-  answer: "brief" | "none" | "held" | "fresh" | "young" | Stage,
+  answer: "brief" | "none" | "held" | "fresh" | "unsolved" | "young" | Stage,
   goal: Goal | null,
   history: "brief" | "held" | "failed",
   indicators: "brief" | "held" | "failed",
@@ -4473,23 +4491,27 @@ function cognitiveParts(
             ? {}
             : answer === "fresh"
               ? FRESH_MAP
-              : answer === "young"
-                ? YOUNG_MAP
-                : typeof answer === "number"
-                  ? abilityMap(answer)
-                  : BRIEF_MAP,
+              : answer === "unsolved"
+                ? UNSOLVED_MAP
+                : answer === "young"
+                  ? YOUNG_MAP
+                  : typeof answer === "number"
+                    ? abilityMap(answer)
+                    : BRIEF_MAP,
       // The tab Skills of the brief at its stage; Progress and Portrait keep RAW's map.
       getAbilityProfile: () =>
         answer === "held"
           ? new Promise<never>(() => {})
           : answer === "none"
             ? {}
-            : {
-                abilities: abilityProfile(
-                  typeof answer === "number" ? answer : 4,
-                  answer === "fresh",
-                ),
-              },
+            : answer === "unsolved"
+              ? { abilities: unsolvedProfile() }
+              : {
+                  abilities: abilityProfile(
+                    typeof answer === "number" ? answer : 4,
+                    answer === "fresh",
+                  ),
+                },
       getMapHistory: () => {
         if (history === "failed") throw new ConnectError("down", Code.Unavailable);
         if (history === "held") return new Promise<never>(() => {});
@@ -4554,7 +4576,11 @@ function cognitiveParts(
           profileId="p1"
           owner={!child}
           child={child}
-          goal={answer === "none" || answer === "fresh" || goal === null ? undefined : goal}
+          goal={
+            answer === "none" || answer === "fresh" || answer === "unsolved" || goal === null
+              ? undefined
+              : goal
+          }
         />
       </TaskOpeningProvider>
     </PackagesProvider>
@@ -4635,6 +4661,11 @@ async function profileDrawn() {
 /** The profile drawn, and on the phone the first skill toward the goal on the goal's card. */
 async function goalDrawn() {
   await profileDrawn();
+  await nextDrawn();
+}
+
+/** On the phone, the row Next of the goal's card read. */
+async function nextDrawn() {
   await waitFor(() => expect(document.querySelector(".nt-goal-next .nt-sk")).toBeNull(), {
     timeout: 5000,
   });
@@ -5652,6 +5683,17 @@ function progressCard(failed: boolean): Region[] {
 }
 
 /**
+ * Draws on the board's day, 3 December: the words of a letter being written name the month of the
+ * day they are read on, and a shorter month takes one line of the phone where December takes two.
+ */
+function inDecember(draw: () => ReactNode): () => ReactNode {
+  return () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 10));
+    return draw();
+  };
+}
+
+/**
  * Portrait's letter in its states, on the iPad, the phone and the computer's window: the letter,
  * its shapes while read or written, why Refresh is shut, its failure, and the cards in its place.
  */
@@ -5688,20 +5730,24 @@ const LETTER: readonly Compared[] = (Object.keys(SIZES) as Device[]).flatMap(
     {
       state: "cog-portrait-writing",
       devices: [device],
-      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
-        read: { letter: briefLetter("dec") },
-        write: "held",
-      }),
+      draw: inDecember(
+        cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+          read: { letter: briefLetter("dec") },
+          write: "held",
+        }),
+      ),
       settle: refreshed(".nt-letter-why"),
       regions: portraitLetter(true, "why"),
     },
     {
       state: "cog-portrait-letter-month",
       devices: [device],
-      draw: cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
-        read: { letter: briefLetter("nov"), due: true },
-        write: "held",
-      }),
+      draw: inDecember(
+        cognitiveMap("brief", BRIEF_GOAL, "brief", "brief", {
+          read: { letter: briefLetter("nov"), due: true },
+          write: "held",
+        }),
+      ),
       settle: letterOpen(".nt-letter-why"),
       regions: portraitLetter(true, "why"),
     },
@@ -6282,6 +6328,36 @@ const COGNITIVE: readonly Compared[] = DEVICES.flatMap((device): Compared[] => [
       ...cogHead(device, true),
       ...cogGoal(device, false),
       ...cogProfile(device, { filter: false }),
+    ],
+  },
+  {
+    state: "cog-unsolved",
+    devices: [device],
+    draw: cognitiveMap("unsolved"),
+    settle: async () => {
+      await screen.findByRole("heading", { name: "No tasks solved in these subjects yet" });
+      await nextDrawn();
+    },
+    regions: [
+      ...cogHead(device, true),
+      ...cogGoal(device, false),
+      {
+        name: "the card",
+        mockup: { css: "section:has(#cm-unsolved-title)" },
+        app: { css: ".nt-cog-empty" },
+      },
+      {
+        name: "the card's title",
+        mockup: { css: "#cm-unsolved-title" },
+        app: { css: ".nt-cog-empty-title" },
+        followsText: "centre",
+      },
+      {
+        name: "Go to tasks",
+        mockup: { css: "section:has(#cm-unsolved-title) .cm-change" },
+        app: { css: "button.nt-cog-open" },
+        followsText: "centre",
+      },
     ],
   },
   {
@@ -10676,23 +10752,90 @@ afterEach(() => {
   for (const letGo of heldWritings.splice(0)) letGo();
 });
 
+/** Draw a screen as the mockup's page is drawn: its fonts loaded, a frame painted. */
+async function drawnAs({ draw, settle }: Compared): Promise<void> {
+  render(draw());
+  // As the mockup's page sets data-ready.
+  await settle?.();
+  await document.fonts.ready;
+  await new Promise((painted) => requestAnimationFrame(painted));
+}
+
 describe.each(Object.keys(SIZES) as Device[])("on %s", (device) => {
   const compared = SCREENS.filter(
     (screen) => screen.devices?.includes(device) ?? DEVICES.includes(device),
   );
-  it.each(compared)("$state as the mockup", async ({ state, draw, regions, until, settle }) => {
+  it.each(compared)("$state as the mockup", async (compared) => {
+    const { state, regions, until } = compared;
     const [width, height] = SIZES[device];
     await page.viewport(width, height);
-    render(draw());
-    // As the mockup's page sets data-ready: the screen drawn, its fonts loaded, a frame painted.
-    await settle?.();
-    await document.fonts.ready;
-    await new Promise((painted) => requestAnimationFrame(painted));
+    await drawnAs(compared);
     const differences = await commands.mockupCompare(
       state,
       device,
       typeof regions === "function" ? regions(device) : regions,
     );
     if (until === undefined) expect(differences.filter((d) => d.by === undefined)).toEqual([]);
+  });
+});
+
+/**
+ * The screens the mockup draws in the app for iOS too, each under its state there; a state with
+ * the keyboard up is the one before it, held above the keys. The launch screen is Xcode's.
+ */
+const IN_SHELL: readonly {
+  readonly state: string;
+  /** The entry of SCREENS that draws it, the state's own by default. */
+  readonly drawn?: string;
+  readonly keys?: boolean;
+  /** What of the entry's regions is otherwise here. */
+  readonly here?: (region: Region, board: ShellDevice) => Region;
+}[] = [
+  { state: "signin" },
+  { state: "invite" },
+  { state: "legal-privacy" },
+  { state: "wait-home" },
+  { state: "who" },
+  { state: "home" },
+  { state: "home-bell" },
+  { state: "module-task" },
+  { state: "module-task-hint" },
+  { state: "app-invite-keys", drawn: "invite", keys: true },
+  {
+    state: "app-tutor-keys",
+    drawn: "module-task-hint",
+    keys: true,
+    here: (region, board) =>
+      board === "app-phone" && region.name === "Thetutor's panel"
+        ? differing(region, ["box"], "app's sheet goes on under the keyboard, to the window's foot")
+        : region,
+  },
+];
+
+describe.each(Object.keys(SHELL) as ShellDevice[])("on %s", (board) => {
+  const { of, kept, keys } = SHELL[board];
+  it.each(IN_SHELL)("$state as the mockup", async ({ state, drawn = state, keys: up, here }) => {
+    // The mockup of an earlier spec draws no app for iOS: nothing to hold the screen by.
+    if (!(await commands.mockupDraws(state, board))) return;
+    const compared = SCREENS.find(
+      (screen) => screen.state === drawn && (screen.devices ?? DEVICES).includes(of),
+    );
+    if (compared === undefined) throw new Error(`no screen ${drawn} on ${of}`);
+    const [width, height] = SIZES[of];
+    await page.viewport(width, height);
+    const letGo = keepBySystem({ ...kept, keys: up ? keys : 0 });
+    try {
+      await drawnAs(compared);
+      const { regions } = compared;
+      const shown = typeof regions === "function" ? regions(of) : regions;
+      const differences = await commands.mockupCompare(
+        state,
+        board,
+        shown.map((region) => here?.(region, board) ?? region),
+      );
+      expect(differences.filter((d) => d.by === undefined)).toEqual([]);
+    } finally {
+      letGo();
+    }
   });
 });

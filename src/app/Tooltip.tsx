@@ -16,7 +16,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { whileSettles } from "./settles.ts";
 import { tipAt } from "./tip.ts";
+import { viewNow } from "./view.ts";
 
 /** How long the pointer or the focus stays before the tooltip comes, as the mockup's `.tip`. */
 export const TIP_DELAY_MS = 300;
@@ -78,10 +80,8 @@ export function useTooltip<E extends HTMLElement>(
     const layered = typeof drawn.showPopover === "function";
     if (layered && !drawn.matches(":popover-open")) drawn.showPopover();
     const place = () => {
-      const at = tipAt(from.getBoundingClientRect(), drawn.offsetWidth, drawn.offsetHeight, {
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      });
+      const box = from.getBoundingClientRect();
+      const at = tipAt(box, drawn.offsetWidth, drawn.offsetHeight, viewNow());
       drawn.style.left = `${at.left}px`;
       drawn.style.top = `${at.top}px`;
       drawn.dataset.side = at.below ? "below" : "above";
@@ -103,12 +103,12 @@ export function useTooltip<E extends HTMLElement>(
     resized.observe(drawn);
     resized.observe(from);
     window.addEventListener("keydown", dismiss, true);
-    window.addEventListener("resize", place);
+    const settled = whileSettles(place);
     window.addEventListener("scroll", place, true);
     return () => {
       resized.disconnect();
       window.removeEventListener("keydown", dismiss, true);
-      window.removeEventListener("resize", place);
+      settled();
       window.removeEventListener("scroll", place, true);
       if (layered && drawn.matches(":popover-open")) drawn.hidePopover();
     };

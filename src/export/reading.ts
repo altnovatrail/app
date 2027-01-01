@@ -10,8 +10,7 @@ export type Files = Readonly<Record<string, unknown>>;
 
 /** What a reader makes of an export: accepted, or the step that refuses it and the places it names. */
 export type Reading =
-  | { readonly accepted: true }
-  | { readonly refused_by: string; readonly names: readonly string[] };
+  { readonly accepted: true } | { readonly refused_by: string; readonly names: readonly string[] };
 
 export const MANIFEST = "manifest.json";
 const ACCOUNT = "api/account.json";

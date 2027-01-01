@@ -7,6 +7,7 @@ import axe from "axe-core";
 import { CAPTIONLESS, INSTEAD, type Instead } from "../app/IconButton.tsx";
 import { ICONS, VALUES } from "../app/icons.ts";
 import { pieces, type Words } from "../i18n/words.ts";
+import type { Insets } from "./insets.ts";
 
 /**
  * Whether an element is app's to check: outside the canvas element, or app's own child of it in a
@@ -40,9 +41,18 @@ export async function axeViolations(root: Element = document.body): Promise<stri
       include: [root, ...root.querySelectorAll("novatrail-canvas > [slot]")],
       exclude: [["novatrail-canvas"]],
     },
-    { runOnly: { type: "tag", values: STANDARD }, resultTypes: ["violations"] },
+    { runOnly: { type: "tag", values: STANDARD }, resultTypes: ["violations", "incomplete"] },
   );
-  return result.violations.map(
+  // Words of the very colour they stand on are no violation to axe, which takes them for hidden on
+  // purpose: here they are a mistake. In forced colours it reads the page's own, which are not drawn.
+  const forced = matchMedia("(forced-colors: active)").matches;
+  const unseen = (forced ? [] : result.incomplete).flatMap(({ id, nodes }) => {
+    const same = nodes.filter((node) =>
+      node.any.some((check) => check.data?.messageKey === "equalRatio"),
+    );
+    return id === "color-contrast" && same.length > 0 ? [{ id, nodes: same }] : [];
+  });
+  return [...result.violations, ...unseen].map(
     (violation) =>
       `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
   );
@@ -143,6 +153,60 @@ export function smallTargets(root: ParentNode = document): string[] {
       return whole === null || isSmall(whole.getBoundingClientRect());
     })
     .map(({ target, box }) => `${target.textContent ?? ""} ${box.width}×${box.height}`);
+}
+
+/** The box an element stands in: its parent, or the host of the shadow tree it is the top of. */
+function above(element: Element): Element | null {
+  const root = element.getRootNode();
+  return element.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+}
+
+/** The boxes that scroll an element up and down, the page itself last. */
+function scrollers(element: Element): Element[] {
+  const found: Element[] = [];
+  for (let box = above(element); box !== null; box = above(box)) {
+    const { overflowY, position } = getComputedStyle(box);
+    if (overflowY === "auto" || overflowY === "scroll") found.push(box);
+    // What is fixed moves with no scroll of the page under it.
+    if (position === "fixed" || box.matches("dialog")) return found;
+  }
+  return [...found, document.documentElement];
+}
+
+/**
+ * The targets the system stands over in the native shell — its clock and window buttons, the cutout,
+ * the bar of its gesture, the keyboard —, by `insets` and the window's size: those no scroll brings
+ * out from under it. Under a modal window only its own count.
+ */
+export function underSystem(insets: Insets): string[] {
+  const modal = [...document.querySelectorAll("dialog:modal")].at(-1) ?? document;
+  const canvases = [...modal.querySelectorAll("novatrail-canvas")];
+  const targets = [
+    ...modal.querySelectorAll<HTMLElement>(TARGETS),
+    // The canvas's own buttons: the sheet itself, a target too, lies under all of it on purpose.
+    ...canvases.flatMap((canvas) => [...(canvas.shadowRoot?.querySelectorAll("button") ?? [])]),
+  ];
+  const foot = Math.max(insets.foot, insets.keys ?? 0);
+  return targets.flatMap((target) => {
+    const box = target.getBoundingClientRect();
+    const seen = target.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    if (box.width === 0 || !seen || target.closest("[inert]") !== null) return [];
+    const boxes = scrollers(target);
+    const down = Math.max(0, ...boxes.map((each) => each.scrollTop));
+    const up = Math.max(
+      0,
+      ...boxes.map((each) => each.scrollHeight - each.clientHeight - each.scrollTop),
+    );
+    const over = [
+      insets.top - box.top - down,
+      box.bottom - (innerHeight - foot) - up,
+      insets.left - box.left,
+      box.right - (innerWidth - insets.right),
+    ].map((by) => Math.round(by));
+    if (Math.max(...over) <= 0) return [];
+    const name = target.getAttribute("aria-label") ?? target.textContent ?? "";
+    return [`${name}: ${over.join(", ")} under the top, the foot, the left, the right`];
+  });
 }
 
 /**

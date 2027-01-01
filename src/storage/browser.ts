@@ -1,4 +1,10 @@
-// The device's storage as the browser has it: IndexedDB, the origin's web storage and its clock.
+// The device's storage as the browser has it: IndexedDB, the origin's web storage and its clock. In
+// the native shell the system may clear all of it and grants no persistent storage, so the work has
+// its copy in the app's own files there (copy.ts).
+import { workFiles } from "../shell/files.ts";
+import { inShell } from "../shell/shell.ts";
+import type { Backend } from "./backend.ts";
+import { type CopyFiles, copiedBackend } from "./copy.ts";
 import { Device } from "./device.ts";
 import { indexedDbBackend } from "./idb.ts";
 
@@ -11,9 +17,21 @@ function clear(storage: () => Storage): void {
   }
 }
 
-export function browserDevice(): Device {
+/** The copy's backend, brought up to date as the page goes out of sight. */
+function copiedInFiles(backend: Backend, files: CopyFiles): Backend {
+  const hidden = () => document.visibilityState === "hidden";
+  const copied = copiedBackend(backend, { files, hidden });
+  document.addEventListener("visibilitychange", () => {
+    if (hidden()) void copied.settle?.();
+  });
+  return copied;
+}
+
+/** The device's storage; `files` hold the copy of the work, the shell's in the shell alone. */
+export function browserDevice(files: CopyFiles | undefined = inShell() ? workFiles : undefined) {
+  const backend = indexedDbBackend(indexedDB);
   return new Device({
-    backend: indexedDbBackend(indexedDB),
+    backend: files === undefined ? backend : copiedInFiles(backend, files),
     webStorage: {
       clear() {
         clear(() => localStorage);

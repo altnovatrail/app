@@ -211,6 +211,31 @@ describe("its tooltip", () => {
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
   });
 
+  it("stays at its button where that moves some frames after the window's change", async () => {
+    render(
+      inLanguage(
+        <div data-testid="place" style={{ padding: "2rem" }}>
+          <IconButton value="help" />
+        </div>,
+      ),
+    );
+    const help = page.getByRole("button", { name: "Help" });
+    // By the focus: the pointer would be left behind.
+    await userEvent.tab();
+    const tip = await tooltipShown("Help");
+    const middle = (on: Element) => {
+      const { left, width, top, bottom } = on.getBoundingClientRect();
+      return { across: Math.round(left + width / 2), top, bottom };
+    };
+    const before = middle(help.element()).across;
+    window.dispatchEvent(new Event("resize"));
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    page.getByTestId("place").element().style.translate = "120px 60px";
+    expect(middle(help.element()).across).toBe(before + 120);
+    await expect.poll(() => middle(tip).across).toBe(before + 120);
+    expect(Math.round(middle(tip).top)).toBe(Math.round(middle(help.element()).bottom));
+  });
+
   it("is dismissed by Escape in a pop-over, which stays open", async () => {
     await page.viewport(390, 844);
     render(

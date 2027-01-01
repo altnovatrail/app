@@ -28,8 +28,8 @@ import { userEvent } from "vitest/browser";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import { routedApi } from "../test/api.ts";
-import DebugButton from "./DebugButton.tsx";
-import { reset, take } from "./debug.ts";
+import DebugButton, { Export } from "./DebugButton.tsx";
+import { reset, take, truthOf } from "./debug.ts";
 import * as journal from "./journal.ts";
 import { theMonitor } from "./Perf.tsx";
 
@@ -355,6 +355,42 @@ describe("the debug button", () => {
     await userEvent.click(window_.getByRole("button", { name: "Clear" }), { force: true });
     await userEvent.click(window_.getByRole("tab", { name: "Models" }));
     expect(window_.getByRole("region", { name: "Models" })).toBeVisible();
+  });
+
+  it("keeps the case open where the shell's window took no file", async () => {
+    let end = "AbortError";
+    const share = vi.fn((_: ShareData) =>
+      end === "" ? Promise.resolve() : Promise.reject(new DOMException("refused", end)),
+    );
+    // Firefox has none of its own to spy on.
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      const sent = {
+        attemptId: "attempt-1",
+        statement: new Uint8Array(),
+        crop: new Uint8Array(),
+        outcomes: [DebugOutcome.CORRECT],
+      };
+      const done = vi.fn();
+      const begin = truthOf([CHECK], CHECK, sent);
+      render(<Export action={CHECK} sent={sent} begin={begin} onDone={done} shell />);
+      const press = () => userEvent.click(screen.getByRole("button", { name: "Save case" }));
+      await press();
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(share.mock.calls[0]?.[0].files?.[0]?.name).toMatch(/^case-.+\.json$/);
+      expect(screen.queryByRole("alert")).toBeNull();
+      end = "NotAllowedError";
+      await press();
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "The window to save it didn't open",
+      );
+      expect(done).not.toHaveBeenCalled();
+      end = "";
+      await press();
+      await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+    }
   });
 
   it("shows the app's lines among the actions, the errors alone, a filter and a copy", async () => {

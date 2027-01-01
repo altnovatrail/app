@@ -1,6 +1,6 @@
 // The one synthesis, on a synthesis of the test: what it is asked to say and to cancel,
 // sentence by sentence, by the voice of each phrase's language.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fakeSpeech, voice } from "../test/speech.ts";
 import { Speech, type SynthLike, speechOf, type UtteranceLike } from "./speech.ts";
 
@@ -146,6 +146,37 @@ describe("the synthesis", () => {
     expect(fake.speech.voiceOf(undefined, NONE)).toBeUndefined();
   });
 
+  it("believes an empty list only half a minute on, and reads it again till then", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const none = fakeSpeech("late");
+    const heard = vi.fn();
+    none.speech.subscribe(heard);
+    none.list([]);
+    vi.advanceTimersByTime(30_000);
+    expect(none.speech.listed).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+    const before = none.speech.voices();
+    vi.advanceTimersByTime(2000);
+    expect(none.speech.listed).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(none.speech.voices()).toEqual([]);
+    expect(none.speech.voices()).not.toBe(before);
+    expect(vi.getTimerCount()).toBe(0);
+    // One that comes later still, said by the browser, is taken.
+    none.list([EN]);
+    expect(none.speech.voiceOf("en", NONE)).toBe(EN);
+
+    // A browser that says nothing of its voices as they come.
+    const quiet = fakeSpeech("late");
+    vi.advanceTimersByTime(1000);
+    quiet.gather([EN]);
+    vi.advanceTimersByTime(1000);
+    expect(quiet.speech.listed).toBe(true);
+    expect(quiet.speech.voiceOf("en", NONE)).toBe(EN);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("is silent when the synthesis fails", () => {
     const synth: SynthLike = {
       speak: () => {
@@ -198,6 +229,7 @@ describe("the synthesis", () => {
       platform: "other",
     });
     expect(speech.supported).toBe(false);
+    expect(speech.listed).toBe(true);
     expect(
       speech.say([{ text: "One.", language: "en" }], { rate: 1, chosen: NONE }),
     ).toBeUndefined();

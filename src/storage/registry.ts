@@ -4,7 +4,7 @@
 // again at the next start.
 import type { Transaction } from "./backend.ts";
 import type { Device } from "./device.ts";
-import { REGISTRY, REGISTRY_SCHEMA } from "./schema.ts";
+import { profileOfDatabase, REGISTRY, REGISTRY_SCHEMA } from "./schema.ts";
 
 /** The project of the sign-in service the session was made with. */
 export interface SignIn {
@@ -81,6 +81,26 @@ export function addDatabase(
   return changeRegistry(device, async (tx) => {
     const held = (await tx.get("databases", name)) as DatabaseEntry | undefined;
     if (held === undefined) await tx.put("databases", name, { ...entry, erase: false });
+  });
+}
+
+/**
+ * Names the profiles whose copy of the work is there and whose database the registry does not name:
+ * to be erased while an erasure of the account is under way or as asked, else to be opened.
+ */
+export async function nameCopies(
+  device: Device,
+  names: readonly string[],
+  erase = false,
+): Promise<void> {
+  await changeRegistry(device, async (tx) => {
+    const ending = (await tx.get("registry", "ending")) === true;
+    for (const name of names) {
+      const profileId = profileOfDatabase(name);
+      if (profileId === undefined || (await tx.get("databases", name)) !== undefined) continue;
+      const entry: DatabaseEntry = { kind: "profile", profileId, erase: erase || ending };
+      await tx.put("databases", name, entry);
+    }
   });
 }
 

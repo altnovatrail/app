@@ -62,17 +62,25 @@ function renderPage(
     storage = site(),
     onEraseAll = async () => "erased" as const,
     server = new WorksServer(),
+    shell = false,
   }: {
     profiles?: readonly Profile[];
     storage?: SiteStorage;
     onEraseAll?: () => Promise<"erased" | "left" | "failed">;
     server?: WorksServer;
+    shell?: boolean;
   } = {},
 ) {
   return render(
     inLanguage(
       <ApiProvider value={routedApi(server.routes)}>
-        <DevicePage device={device} profiles={profiles} onEraseAll={onEraseAll} site={storage} />
+        <DevicePage
+          device={device}
+          profiles={profiles}
+          onEraseAll={onEraseAll}
+          site={storage}
+          shell={shell}
+        />
       </ApiProvider>,
     ),
   );
@@ -109,6 +117,37 @@ describe("the page This device", () => {
     ).toBeTruthy();
     expect(screen.getByText(/Safari erases it after seven days of use/)).toBeTruthy();
     expect(screen.getByText(/added to the Home Screen/)).toBeTruthy();
+  });
+
+  it("in the native shell speaks of the system and the second copy, not of a browser", async () => {
+    const { device, backend } = await deviceWithWork();
+    const settle = vi.fn(async () => true);
+    Object.assign(backend, { settle });
+    renderPage(device, { shell: true });
+    expect(
+      await screen.findByText(
+        "The app takes about 1.5 MB here, of the 120 GB the system gives it. This is an estimate",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/The system may erase the app's data by itself/)).toBeTruthy();
+    expect(
+      screen.getByText(/marks all of it to be left out of iCloud and other backups/),
+    ).toBeTruthy();
+    expect(
+      within(section("Profile: Ёжик")).getByText(/if the app is deleted, they are lost$/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ask the browser to keep it" })).toBeNull();
+    // The device's voices have words of their own, on Android and Linux alone.
+    for (const name of ["Profile: Ёжик", "Profile: Аня", "Space", "Keeping the data"])
+      expect(section(name).textContent).not.toMatch(/browser|Safari|Home Screen|site's/);
+    await vi.waitFor(() => expect(settle).toHaveBeenCalled());
+    const behind = "The second copy isn't complete yet. The device may be out of space";
+    expect(screen.queryByText(behind)).toBeNull();
+    cleanup();
+    // A copy that could not be written whole is said.
+    settle.mockResolvedValue(false);
+    renderPage(device, { shell: true });
+    expect(await screen.findByText(behind)).toBeTruthy();
   });
 
   it("warns of no loss once the server keeps each work as far as this device holds it", async () => {

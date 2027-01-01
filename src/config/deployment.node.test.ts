@@ -115,6 +115,22 @@ describe("readDeployment", () => {
       fields: ["api"],
     });
   });
+
+  it("takes a native shell's address for no loopback address, though its host is localhost", () => {
+    const shell = "capacitor://localhost";
+    expect(readDeployment(file, shell)).toEqual({ ok: true, deployment: file });
+    expect(
+      readDeployment(
+        { ...file, api: "http://localhost:8080", widgets: "http://localhost:5174" },
+        shell,
+      ),
+    ).toEqual({ ok: false, refusedBy: "deployment.loopback", fields: ["api"] });
+    expect(readDeployment({ ...file, widgets: "http://localhost:5174" }, shell)).toEqual({
+      ok: false,
+      refusedBy: "deployment.widgets-loopback",
+      fields: ["widgets"],
+    });
+  });
 });
 
 describe("isLoopback", () => {
@@ -123,9 +139,13 @@ describe("isLoopback", () => {
       [true, true, true],
     );
     expect(
-      ["http://127.0.0.2", "http://dev.localhost", "https://app.example.org", "nonsense"].map(
-        isLoopback,
-      ),
-    ).toEqual([false, false, false, false]);
+      [
+        "http://127.0.0.2",
+        "http://dev.localhost",
+        "https://app.example.org",
+        "capacitor://localhost",
+        "nonsense",
+      ].map(isLoopback),
+    ).toEqual([false, false, false, false, false]);
   });
 });

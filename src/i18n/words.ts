@@ -10,8 +10,7 @@ export type Key = keyof typeof en;
 
 /** The places a key's string takes, and `count` for the forms of a number. */
 export type PlacesOf<K extends Key> =
-  | EntryPlaces<(typeof en)[K]>
-  | ((typeof en)[K] extends Forms ? "count" : never);
+  EntryPlaces<(typeof en)[K]> | ((typeof en)[K] extends Forms ? "count" : never);
 
 /** The values of a key's places, by name. */
 export type Values<K extends Key> = Readonly<Record<PlacesOf<K>, string | number>>;

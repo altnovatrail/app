@@ -15,8 +15,16 @@ export function voice(
 /** What the synthesis was asked: an utterance said, or a cancel. */
 export type Asked = { readonly said: UtteranceLike } | { readonly cancel: true };
 
-export function fakeSpeech(voices: readonly VoiceLike[] = [], platform: Platform = "other") {
-  let listed = voices;
+/**
+ * A synthesis with these voices, its list already told, though it holds none; "late" is a list still
+ * to come, empty till `list` or `gather`.
+ */
+export function fakeSpeech(
+  voices: readonly VoiceLike[] | "late" = [],
+  platform: Platform = "other",
+) {
+  // An empty list is believed at once only after one that was not.
+  let listed: readonly VoiceLike[] = voices === "late" ? [] : [voice("Before", "zxx")];
   const asked: Asked[] = [];
   const listeners: (() => void)[] = [];
   const synth: SynthLike = {
@@ -30,6 +38,11 @@ export function fakeSpeech(voices: readonly VoiceLike[] = [], platform: Platform
     utterance: (text) => ({ text, voice: null, lang: "", rate: 1, onend: null, onerror: null }),
     platform,
   });
+  const list = (next: readonly VoiceLike[]) => {
+    listed = next;
+    for (const listener of listeners) listener();
+  };
+  if (voices !== "late") list(voices);
   return {
     speech,
     asked,
@@ -39,9 +52,10 @@ export function fakeSpeech(voices: readonly VoiceLike[] = [], platform: Platform
     texts: () =>
       asked.flatMap((each) => ("said" in each && each.said.text !== "" ? [each.said.text] : [])),
     /** The browser lists other voices, and says so. */
-    list(next: readonly VoiceLike[]) {
+    list,
+    /** The browser lists other voices, and says nothing of it. */
+    gather(next: readonly VoiceLike[]) {
       listed = next;
-      for (const listener of listeners) listener();
     },
   };
 }

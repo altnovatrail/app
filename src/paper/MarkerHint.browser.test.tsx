@@ -5,7 +5,7 @@
 // stands under the head.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createRef, StrictMode, useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "../theme/theme.css";
 import {
@@ -17,7 +17,8 @@ import { create } from "@bufbuild/protobuf";
 import { ApiProvider } from "../api/ApiContext.tsx";
 import type { Api } from "../api/client.ts";
 import type { Language } from "../i18n/language.ts";
-import { smallTargets } from "../test/a11y.ts";
+import { smallTargets, underSystem } from "../test/a11y.ts";
+import { keepBySystem } from "../test/insets.ts";
 import { inLanguage } from "../test/language.tsx";
 import { ReportProblem } from "../tutor/ReportProblem.tsx";
 import { MarkerHint } from "./MarkerHint.tsx";
@@ -52,6 +53,19 @@ function Host() {
     </>
   );
 }
+
+it("keeps its buttons clear of the bar of the gesture in the native shell on a phone", async () => {
+  await page.viewport(402, 874);
+  const insets = { top: 62, right: 0, foot: 34, left: 0 };
+  onTestFinished(keepBySystem(insets));
+  render(inLanguage(<Host />));
+  await userEvent.click(screen.getByRole("button", { name: "Marker" }));
+  const dialog = screen.getByRole("dialog");
+  // The sheet rises: its buttons are measured where it stops.
+  await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+  expect(dialog).toBeVisible();
+  expect(underSystem(insets)).toEqual([]);
+});
 
 /** The tasks the browser queued have run: a dialog's close event among them. */
 const settled = () => new Promise((done) => setTimeout(done, 100));

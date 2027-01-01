@@ -12,6 +12,8 @@
 // line under its heading, as the cognitive map its counts beside its tabs.
 import { type ReactNode, useEffect, useRef } from "react";
 import { useLanguage } from "../i18n/LanguageContext.tsx";
+import type { ShellGround } from "../shell/screen.ts";
+import { useShellScreen } from "../shell/useShellScreen.ts";
 
 /** The name of the app, which a screen of that heading does not repeat in the title. */
 export const APP_NAME = "NovaTrail";
@@ -60,6 +62,14 @@ const LAYOUT_CLASS: Readonly<Record<ScreenLayout, string | undefined>> = {
 
 /** The layouts whose column is a card on the page's colour: the screen is framed by it. */
 const CARDS: ReadonlySet<ScreenLayout> = new Set(["sheet", "failure", "over"]);
+
+/** What the layouts on the sky and the sheet of a task are to the native shell, where the screen names nothing else. */
+const GROUNDS: Partial<Record<ScreenLayout, ShellGround>> = {
+  welcome: "sky",
+  profiles: "sky",
+  who: "sky",
+  task: "sheet",
+};
 
 /** The top bar of a screen: its way back, and what stands at its other end. */
 export interface TopBar {
@@ -127,6 +137,8 @@ export interface ScreenProps {
   readonly unseen?: boolean;
   /** Another screen stands over this one: nothing of it takes a press, the focus or a reader. */
   readonly inert?: boolean;
+  /** What the screen is to the native shell, where its layout does not say. */
+  readonly ground?: ShellGround;
 }
 
 export function Screen({
@@ -144,10 +156,12 @@ export function Screen({
   under,
   unseen = false,
   inert = false,
+  ground = GROUNDS[layout] ?? "page",
 }: ScreenProps) {
   const { language, words } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
   const token = useRef(Symbol("screen"));
+  useShellScreen(ground);
 
   useEffect(() => {
     document.title =

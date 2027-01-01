@@ -15,7 +15,7 @@ bin := "node_modules/.bin"
 
 # The tag of the spec submodule, whose release the file in parts/ comes from: it moves with the
 # submodule, by the task that moves to a new tag.
-spec_tag := "v0.38.3"
+spec_tag := "v0.38.5"
 
 # Run the five checks CI runs, before a pull request.
 ci: ci-lint ci-test ci-engines ci-vuln ci-licenses
@@ -34,7 +34,8 @@ ci-lint: _install
 # typescript.yml sends to Codecov; the screens in WebKit and Firefox are ci-engines'. The build
 # comes first: typescript.yml runs no build of its own, so a build that fails fails this check.
 # Then the release's archive of that build and of a second build of the same tree, in a
-# folder of its own: the same bytes, in the layout infra's rollout reads.
+# folder of its own: the same bytes, in the layout infra's rollout reads; and the archive of the app
+# for iOS, with all its build needs.
 ci-test: build
     {{ bin }}/vitest run --coverage --project node --project '*(chromium)'
     again="$(mktemp -d)"; trap 'rm -rf "$again"' EXIT; VITE_APP_VERSION= {{ bin }}/vite build --outDir "$again" --emptyOutDir --logLevel warn && node scripts/release.ts --check "$again"
@@ -80,9 +81,11 @@ build version="": _install
 
 # The files of a release, for .github's release.yml, which runs this in the stage toolchain-core,
 # without the browsers, on the tree of the commit alone — no git, no spec submodule, no token —
-# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, with NOTICE and
-# LICENSE at its root, checked before it is written, and SHA256SUMS, its sum, by which infra's pins
-# take it. The build reads spec's part from parts/, which git holds.
+# with the version as v0.1.0: the archive of the build, app_<version>.tar.gz, and that of what the
+# app for iOS is built from but the site, app-ios_<version>.tar.gz, each with NOTICE and LICENSE at
+# its root and checked before it is written, and SHA256SUMS, their sums, by which infra's pins take
+# them. The build reads spec's part from parts/, which git holds, and Capacitor's code comes with
+# the packages.
 release-files version: (_release-version version) (build version)
     rm -rf dist
     node scripts/release.ts {{ quote(version) }}
@@ -90,6 +93,33 @@ release-files version: (_release-version version) (build version)
 # A version of a release, vX.Y.Z, checked before anything is built.
 _release-version version:
     @node scripts/release.ts --name {{ quote(version) }} > /dev/null
+
+# The web folder of the app for iOS, ios/App/App/public: the build, with a deployment configuration
+# beside it and the whole policy in its page, by scripts/shell.ts. Without a file named, one of no
+# real service, enough to open the app up to its sign-in. Its path is from the repository's root.
+ios-web deployment="ios/deployment.test.json": build
+    node scripts/shell.ts build {{ quote(deployment) }} ios/App/App/public
+
+# The icon of the app for iOS, in its catalog of assets: the pair of pictures the mockup's icon.json
+# names, taken from the spec submodule; scripts/ios.test.ts holds the copy to it.
+ios-icon:
+    node scripts/ios-icon.ts
+
+# Screens of app with synthetic data, in ios/scenes/, for the simulators' part "screens".
+ios-scenes: _install
+    {{ bin }}/vite build --config ios/scenes.config.ts --logLevel warn
+
+# The app for iOS for a simulator, in ios/DerivedData/, on a Mac alone, with Xcode chosen by
+# DEVELOPER_DIR or xcode-select: the web folder, then ios/build.sh.
+# Settings of the build come after the file, as APP_GOOGLE_CLIENT_ID=… for the sign-in.
+ios-build deployment="ios/deployment.test.json" *settings: (ios-web deployment)
+    ios/build.sh {{ settings }}
+
+# The tests of the app for iOS on a simulator, on a Mac alone, once ios-build has built it, e.g.
+# just ios-test "iPhone 18 Pro" 27.2 full; ios/test.sh says what short, full, screens and walk
+# are; screens takes ios-scenes first, and walk an app built with ios/walk/deployment.json.
+ios-test device os part="short":
+    ios/test.sh {{ quote(device) }} {{ quote(os) }} {{ quote(part) }}
 
 # The development server, on 127.0.0.1, with canvas from npm whatever the shell has set.
 dev: _install

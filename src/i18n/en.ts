@@ -23,8 +23,24 @@ export const en = {
   /** Over any screen once the hosting has a newer build. */
   "boot.new-version": "There is a new version of the app",
   "boot.reload": "Reload",
+  /**
+   * In the app for iOS, where a reload opens the same build: over any screen once the server no
+   * longer understands it. A grown-up updates it: TestFlight is not for children.
+   */
+  "boot.update": "Update the app",
+  "boot.update-line":
+    "This version is out of date. A grown-up can update it in TestFlight. If the update isn't there yet, look again later. Everything done is saved.",
+  /** The same where a newer version was here before: this one can keep no work on the device. */
+  "boot.update-storage":
+    "A newer version was here before, and this one can't open its work. A grown-up can update the app in TestFlight. Nothing is erased: the work is there after the update.",
+  "boot.update-open": "Open TestFlight",
+  "boot.update-later": "Not now",
+  /** Below the line, after a press that opened nothing. */
+  "boot.update-unopened": "TestFlight didn't open. Open it from the Home Screen",
   /** The browser erased the site's data while app was open. */
   "boot.erased": "The data on this device was erased",
+  /** In the app for iOS, below it: the work has its copy in the app's own files. */
+  "boot.erased-back": "Unfinished work and pages from paper come back once you sign in",
   /** The data is there but could not be read; nothing was erased. */
   "boot.unreadable": "The data on this device can't be read",
   /** The task screen's line when a write of the learner's work failed. */
@@ -275,7 +291,7 @@ export const en = {
   "accessibility.options-criteria":
     "2.5.5 Target Size (Enhanced), level AAA; 2.5.8 Target Size (Minimum), level AA",
   "accessibility.options-why":
-    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
+    "The options of a subject's task are part of its text over the sheet and grow and shrink with it. As the task opens, each is at least 44 by 44 pixels, or a fifth smaller at most where a long task is drawn smaller to stand whole on the screen, but it becomes smaller once the learner makes the task smaller or zooms the sheet out",
   "accessibility.options-instead":
     "Larger and Fit on the task, and Zoom in, make the options bigger, and the keyboard reaches each of them at any size",
   "accessibility.options-when": "There is no date: the options stay the size of the task's text",
@@ -1441,6 +1457,10 @@ export const en = {
   "cognitive.none-title": "No skills on the map yet",
   "cognitive.none-text":
     "The subjects connected have no skills the map can show now. Connect a subject with skills in Subjects, and its skills come here",
+  /** Skills of a profile with subjects and no task solved yet, and the way to Home. */
+  "cognitive.unsolved-title": "No tasks solved in these subjects yet",
+  "cognitive.unsolved-text": "Each skill's level appears here after its first tasks",
+  "cognitive.unsolved-open": "Go to tasks",
   /**
    * The goal for the tutor over the map: its name, the day its month ends, {day} "3 January", the
    * line with no goal, Remove the goal, and on the phone the first skill toward the goal.
@@ -1833,6 +1853,9 @@ export const en = {
   "export.old-line":
     "This page is of an earlier version, which can’t make the file any more. Reload it, then export again.",
   "export.reload": "Reload",
+  /** The same in the app for iOS, under the heading "Update the app". */
+  "export.old-app-line":
+    "This version of the app can’t make the file any more. Update it in TestFlight, then export again. If the update isn’t there yet, look again later.",
   "export.failed": "The file could not be made",
   "export.failed-line":
     "Something kept on this device could not be read, so the file would not be whole. Nothing is lost or deleted.",
@@ -1850,6 +1873,12 @@ export const en = {
   "export.saved": "Check your downloads",
   "export.saved-line":
     "The app can’t see whether the file got there: make sure that it is there and opens. Once this window is closed, the file is made anew.",
+  /** The same in the app for iOS, once something was chosen in the system's window. */
+  "export.saved-app": "Check that the file is saved",
+  "export.saved-app-line":
+    "The app can’t see where the file went: find it and open it. Once this window is closed, the file is made anew.",
+  /** The system's window did not come. */
+  "export.unopened": "The window to save the file didn’t open. Try again.",
   "export.done": "Done",
   "export.back": "Back to the question",
   "export.save-again": "Save again",
@@ -2014,6 +2043,9 @@ export const en = {
    */
   "device.only-here":
     "Works that have not reached the server yet are only on this device: if the site's data is erased, they are lost",
+  /** The same in the app for iOS: there the second copy outlives the system's erasure, not the app itself. */
+  "device.only-here-app":
+    "Works that have not reached the server yet are only on this device: if the app is deleted, they are lost",
   /** The owner's own key kept on this device: {provider} is the provider's name. */
   "device.own-key": "Its own AI key is kept on this device: a key of {provider} ending in {last4}",
   "device.erase-profile": "Erase the profile's data on this device",
@@ -2030,6 +2062,9 @@ export const en = {
   "device.space": "Space",
   "device.estimate":
     "The app takes about {usage} here, of the {quota} the browser gives it. This is the browser's estimate for the whole site",
+  /** The same in the app for iOS. */
+  "device.estimate-app":
+    "The app takes about {usage} here, of the {quota} the system gives it. This is an estimate",
   /** Whether the browser agreed to keep the site's data: persistent storage. */
   "device.keeping": "Keeping the data",
   "device.persisted": "The browser has agreed to keep the site's data",
@@ -2042,6 +2077,13 @@ export const en = {
   /** The data of a web app on the Home Screen is kept apart from Safari's. */
   "device.home-screen":
     "In Safari, the app can be added to the Home Screen: there its data isn't erased after seven days. But it is apart from Safari's: you sign in there again, and unfinished work from this tab doesn't move there",
+  /** In the app for iOS, in place of the browser and Safari: what the system may erase, and what comes back. */
+  "device.system-erases":
+    "The system may erase the app's data by itself when space runs low. Then you sign in again, and unfinished work and pages from paper come back: they have a second copy in the app's own files",
+  "device.no-backup":
+    "The app marks all of it to be left out of iCloud and other backups. Deleting the app erases the second copy too",
+  /** The second copy could not be written whole; the app tries again by itself. */
+  "device.copy-behind": "The second copy isn't complete yet. The device may be out of space",
   "device.erase-all": "Erase everything on this device",
   /** The question before everything goes: the work, the device's language, and the sign-in. */
   "device.erase-all-confirm":
@@ -2081,6 +2123,12 @@ export const en = {
   "tutor.stop": "Stop",
   "tutor.dictated": "From your voice: read it, correct it, then send.",
   "tutor.unheard": "Nothing was heard. Try again, or type.",
+  /** In the app for iOS alone, why the device could not listen; the first has "Open Settings" beside it. */
+  "tutor.refused": "This app isn't allowed to use the microphone.",
+  "tutor.preparing":
+    "The device is downloading what it needs to recognize speech, just once. Try again in a few minutes, or type.",
+  "tutor.unprepared":
+    "The device couldn't download what it needs to recognize speech. Check the network and the free space, then try again, or type.",
   "tutor.stopped": "Stopped: your question is back in the field — change it and send it again.",
   "tutor.by-voice": "By voice",
   /** The heading of the page on the tutor. */
@@ -2237,6 +2285,8 @@ export const en = {
   "paper.camera": "Photo of a page",
   /** The device has no camera, or the browser was not let use it: the photos are the way in. */
   "paper.no-camera": "The camera isn't available here. Choose a photo of the page instead",
+  /** In the app for iOS, where the camera was refused: opens the system's own app, by its name. */
+  "paper.open-settings": "Open Settings",
   "paper.unreadable": "This picture can't be read. Take another photo, or choose one",
   /** The heading of the screen where the learner picks the tasks of the page. */
   "paper.title": "Your page",

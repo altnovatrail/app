@@ -1492,7 +1492,8 @@ it("opens the options at once on a task answered by a tap, and Check asks for on
   });
   // api says how the answer goes by the way the profile's work would go: the key held here.
   expect(opened[0]?.ownKeyProvider).toBe("anthropic");
-  expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true });
+  // As soon as the sheet has its size, by which they open.
+  await waitFor(() => expect(sheet().paper).toMatchObject({ options: COUNTS, optionsOpen: true }));
   // A draft on the sheet is no answer.
   writeOn(sheet());
   await userEvent.click(row().getByRole("button", { name: "Check" }));
@@ -1519,7 +1520,7 @@ it("has no Check once a tap has answered right, where a tap alone is the answer,
 it("opens the options of a choice at once for a profile that answers by a tap, api saying nothing of it", async () => {
   const { opened } = await renderSheet({ answersByTap: true });
   expect(opened[0]?.ownKeyProvider).toBe("");
-  expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true });
+  await waitFor(() => expect(sheet().paper).toMatchObject({ options: MONTHS, optionsOpen: true }));
 });
 
 /** Statements that ask for one of "these", which are the options themselves. */
@@ -2092,6 +2093,27 @@ it("sends the strokes on the sheet with the words of an option tapped under Show
   const hint = await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" });
   expect(within(hint).getByText("Count the months from January.")).toBeVisible();
   expect(raises).toHaveLength(0);
+});
+
+it("keeps the line marker where the paper is held beside the work in a window turned", async () => {
+  await page.viewport(820, 1180);
+  await renderSheet({ task: WRITTEN, marker: [0, 0, 500, 1000] });
+  await paperLaid();
+  writeOn(sheet());
+  await userEvent.click(row().getByRole("button", { name: "Check" }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  const { tracing } = sheet();
+  if (tracing === undefined) throw new Error("no paper lies on the sheet");
+  window.dispatchEvent(new Event("resize"));
+  // As the canvas brings a paper into sight: its marks go with it, and then it tells.
+  const moved = { ...tracing, at: [tracing.at[0], tracing.at[1] + 80] as const };
+  sheet().tracing = moved;
+  sheet().marks = undefined;
+  sheet().dispatchEvent(new CustomEvent("tracingchange", { detail: moved, bubbles: true }));
+  await waitFor(() => expect(sheet().marks?.marks[0]?.kind).toBe("line_marker"));
+  expect(sheet().tracing).toEqual(tracing);
+  pressMarker();
+  expect(await screen.findByRole("dialog", { name: "Tutor's hint, hint 1 of 3" })).toBeVisible();
 });
 
 /** The words of the module's own a rung has when the own key gave none, and the outcome beside them. */
@@ -2691,17 +2713,18 @@ for (const [width, height] of [
     expect(sheet().zoom).toBe(1);
   });
 
-it("opens the options of a task drawn back so no smaller than a finger's target, in sight", async () => {
+it("opens the options of a task drawn back so where it stands, a finger's target there still", async () => {
   await page.viewport(390, 844);
   await renderSheet({ task: { ...CHOICE, statement: full(160) }, options: ["5", "6", "7"] });
   await paperLaid();
   await expect.poll(() => sheet().zoom).toBeLessThan(1);
+  await sheetRests();
+  const { at, box } = laidOut();
+  const stood = [at(), box(".tracing-cover"), box(".tracing-choices")];
   const reveal = sheet().shadowRoot?.querySelector(".tracing-choices .reveal") as HTMLElement;
   await userEvent.click(reveal);
-  const { box } = laidOut();
-  await expect.poll(() => box(".tracing-choices .options").height).toBeGreaterThan(0);
-  await expect.poll(() => sheet().zoom).toBe(1);
-  // Once the element has drawn its parts by that zoom, and brought them into its room.
+  await sheetRests();
+  expect([at(), box(".tracing-cover"), box(".tracing-choices")]).toEqual(stood);
   await waitFor(() => {
     const options = [
       ...(sheet().shadowRoot?.querySelectorAll(".tracing-choices .options button") ?? []),
@@ -2709,11 +2732,13 @@ it("opens the options of a task drawn back so no smaller than a finger's target,
     expect(options).toHaveLength(3);
     const foot = document.querySelector(".nt-task-row")?.getBoundingClientRect().top ?? 0;
     for (const { width, height, bottom } of options) {
-      expect(Math.min(width, height)).toBeGreaterThanOrEqual(43.99);
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44 * 0.8);
       expect(bottom).toBeLessThanOrEqual(foot);
     }
   });
-  expect(sheet().zoom).toBe(1);
+  expect(sheet().shadowRoot?.querySelector(".tracing-choices.open")).not.toBeNull();
+  cleanup();
+  expect((document.createElement("novatrail-canvas") as CanvasElement).zoom).toBe(1);
 });
 
 /** How far the paper begins under the top bar, and the options end above `over`, px. */
@@ -2731,13 +2756,14 @@ for (const [width, height, words] of [
   [390, 844, 130],
   [1180, 820, 190],
 ] as const)
-  it(`keeps the statement under the top bar as its options open into the room of a card, at ${width} × ${height} of ${words} words`, async () => {
+  it(`moves neither the paper nor the sheet as the options open, into the room of a card too, at ${width} × ${height} of ${words} words`, async () => {
     await page.viewport(width, height);
     await renderSheet({ task: { ...CHOICE, statement: full(words) }, options: COUNTS });
     await paperLaid();
     const { at } = laidOut();
     const room = sheet().style.getPropertyValue(CARD_ROOM);
-    // What each frame shows on the way: the sheet is never past the place it comes to.
+    await sheetRests();
+    // What each frame shows on the way.
     const shown: number[] = [];
     let looks = true;
     const look = () => {
@@ -2755,8 +2781,7 @@ for (const [width, height, words] of [
     const [top, foot] = clear(ROW);
     expect(top).toBeGreaterThanOrEqual(-8);
     expect(foot).toBeGreaterThanOrEqual(0);
-    expect(Math.min(...shown)).toBeGreaterThanOrEqual(laidOut().box(".tracing-cover").top - 1);
-    // The room of the cards is the sheet's again, for a window turned.
+    expect(Math.max(...shown) - Math.min(...shown)).toBeLessThanOrEqual(0.01);
     expect(sheet().style.getPropertyValue(CARD_ROOM)).toBe(room);
     // A card that comes hides no option, and as it is put away the statement is back.
     const [, , stood] = at();
@@ -2791,6 +2816,94 @@ for (const [width, height, words] of [
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await sheetRests();
     expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);
+  });
+
+for (const [width, height, words] of [
+  [390, 844, 110],
+  [1180, 820, 190],
+] as const)
+  it(`opens the options by the paper as it is laid, its picture read before the browser tells of the sheet's size, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    // As on a busy device, whose first frame comes after the picture: nobody is told of a size till then.
+    let told = false;
+    const waits: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class extends ResizeObserver {
+        constructor(call: ResizeObserverCallback) {
+          super((entries, observer) => {
+            if (told) call(entries, observer);
+            else waits.push(() => call(entries, observer));
+          });
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const statement = [...full(words), { text: OF_THESE.en }];
+    await renderSheet({ task: { ...CHOICE, statement }, options: COUNTS });
+    await waitFor(() => expect(sheet().paper).toBeDefined());
+    const picture = sheet().paper?.statement as Blob;
+    // The element has begun to read it already, and reads its pixels after that.
+    for (let n = 0; n < 3; n += 1) (await createImageBitmap(picture)).close();
+    await new Promise((done) => setTimeout(done, 200));
+    told = true;
+    for (const tell of waits) tell();
+    await paperLaid();
+    await sheetRests();
+    const { box, at } = laidOut();
+    const option = box(".tracing-choices .options button").height;
+    expect(option).toBeGreaterThanOrEqual(43);
+    expect(option).toBeLessThan(56);
+    // A card that comes and goes leaves the sheet at its statement.
+    const stood = at();
+    tap(0);
+    await screen.findByText("Not yet");
+    await sheetRests();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await sheetRests();
+    expect(Math.abs((at()[2] ?? 0) - (stood[2] ?? 0))).toBeLessThanOrEqual(1);
+  });
+
+for (const [width, height, before] of [
+  [390, 844, 1180],
+  [1180, 820, 390],
+] as const)
+  it(`lets the canvas lay the paper of a task opened before the window tells of its size, at ${width} × ${height}`, async () => {
+    await page.viewport(width, height);
+    // As a busy browser does: the page is laid out in the new window, and `innerWidth` is the old one's.
+    const late = vi.spyOn(window, "innerWidth", "get").mockReturnValue(before);
+    onTestFinished(() => late.mockRestore());
+    let laid = 0;
+    const lays = () => {
+      laid += 1;
+    };
+    window.addEventListener("tracingchange", lays, true);
+    onTestFinished(() => window.removeEventListener("tracingchange", lays, true));
+    const opened = new MutationObserver(() => {
+      if (document.querySelector("novatrail-canvas") === null) return;
+      opened.disconnect();
+      window.dispatchEvent(new Event("resize"));
+    });
+    opened.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => opened.disconnect());
+    const statement = [...full(110), { text: OF_THESE.en }];
+    await renderSheet({ task: { ...CHOICE, statement }, options: COUNTS });
+    await waitFor(() => expect(laid).toBeGreaterThan(0));
+    late.mockRestore();
+    window.dispatchEvent(new Event("resize"));
+    await paperLaid();
+    await sheetRests();
+    // At the sheet's right edge, its words large enough to read, and an option near the 44 px of a
+    // finger: the canvas measures it by a scale on the way, a few px off. Measured before the paper is laid
+    // at all, it would have 30 px here and 86 on the phone.
+    const { box } = laidOut();
+    expect(Math.abs(width - 16 - box(".tracing-cover").right)).toBeLessThanOrEqual(1);
+    expect(box(".tracing-cover").width).toBeGreaterThan(200);
+    const option = box(".tracing-choices .options button").height;
+    expect(option).toBeGreaterThan(36);
+    expect(option).toBeLessThan(56);
   });
 
 it("clears the options of a tall sheet from the card of a Check with nothing written, and brings the statement back", async () => {

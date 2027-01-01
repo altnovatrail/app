@@ -7,6 +7,7 @@
 // A kept page's thumbnail, for "Your pages", is made from its photo in memory too, and never kept:
 // the device's records go into the profile's export as they are.
 import { note } from "../debug/journal.ts";
+import { emptyTemporary } from "../shell/temporary.ts";
 import { cropRect, type Frame } from "./frame.ts";
 import { cropFitted, MAX_PHOTO, QUALITY, tries, turnedSize } from "./photo.ts";
 
@@ -86,9 +87,17 @@ export function photoOfVideo(video: HTMLVideoElement): Promise<Photo> {
 
 /**
  * A picture the learner picked: upright by its own orientation, as the camera held it. One the
- * browser cannot read is a PhotoError.
+ * browser cannot read is a PhotoError. Read or not, no copy of the file stays behind in the shell.
  */
 export async function photoOfFile(file: Blob): Promise<Photo> {
+  try {
+    return await read(file);
+  } finally {
+    void emptyTemporary();
+  }
+}
+
+async function read(file: Blob): Promise<Photo> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

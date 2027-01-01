@@ -230,13 +230,13 @@ describe("the theme", () => {
           </div>
         </main>,
       );
-      const value = styleOf(container.querySelector(".sheet"))
-        .getPropertyValue("--novatrail-canvas-pad-top")
-        .trim();
+      const sheet = container.querySelector(".sheet") as HTMLElement;
+      sheet.style.paddingBlockStart = "var(--novatrail-canvas-pad-top)";
+      const value = styleOf(sheet).paddingBlockStart;
       unmount();
       return value;
     };
-    expect(pad(false)).toBe("4.25rem");
+    expect(pad(false)).toBe("68px");
     expect(pad(true)).toBe("0px");
   });
 

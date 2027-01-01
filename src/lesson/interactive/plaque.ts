@@ -6,12 +6,15 @@
 // a new task's paper above it, as much smaller as it must, and the sheet scrolls past it.
 
 import { isNarrow } from "../../app/narrow.ts";
+import { viewNow } from "../../app/view.ts";
 import {
   type Aside,
   barOf,
   type Drawing,
+  hasWork,
   leastHeight,
   type Sheet,
+  shareOf,
   shrinkPaper,
   standWhole,
   standWidget,
@@ -244,7 +247,7 @@ function middleOf(sheet: HTMLElement): number {
 
 /** Where the sheet in sight ends with no plaque over it, client px. */
 function footOf(viewport: Element): number {
-  return Math.min(viewport.getBoundingClientRect().bottom, document.documentElement.clientHeight);
+  return Math.min(viewport.getBoundingClientRect().bottom, viewNow().height);
 }
 
 /** The parts of the sheet its scroll goes by, client px; none without the element's viewport. */
@@ -302,13 +305,23 @@ export function showStatement(plaque: HTMLElement, sheet: Element | null): boole
   const sight = sightOf(plaque, sheet);
   if (sight?.paper === undefined) return false;
   const room = sight.paper.top - sight.top;
-  const over = sight.panel === undefined ? 0 : sight.panel.bottom + GAP - sight.foot;
+  // A step whose widget has not come has its paper alone to show.
+  const over = (sight.panel ?? sight.paper).bottom + GAP - sight.foot;
   if (room < 0) return scrollBy(sight.viewport, room);
   const by =
     over > 0
       ? Math.min(over, room)
       : Math.min(0, Math.max(over, room - LAID, -heldBy(sight.viewport)));
   return scrollBy(sight.viewport, by);
+}
+
+/** How much of the step's card is in sight between the rail's top and the plaque or the foot, of the whole. */
+export function cardSeen(plaque: HTMLElement, sheet: Element | null): number {
+  const sight = sightOf(plaque, sheet);
+  const card = columnOf(sheet);
+  if (sight === undefined || card === undefined) return 0;
+  const { left, right } = sight.viewport.getBoundingClientRect();
+  return shareOf(card, { left, top: sight.top, right, bottom: sight.foot });
 }
 
 /**
@@ -420,11 +433,13 @@ export function clearCard(
     standWhole(sheet, foot, was, least === undefined ? how : { ...how, least }) ??
     (least === undefined ? undefined : standWhole(sheet, middleOf(sheet), was, how));
   const far = { ...step, far: true };
-  // Beside the plaque a paper left large by the step before is made smaller where it lies.
+  // Beside the plaque a paper left large by the step before is made smaller where it lies, but with
+  // work beside it, which would not go with it.
+  const alone = !hasWork(sheet);
   const card =
     whole(step) ??
     whole(far) ??
-    (least === undefined || !covered ? undefined : shrinkPaper(sheet, foot, was, step));
+    (least === undefined || !covered || !alone ? undefined : shrinkPaper(sheet, foot, was, step));
   if (card !== undefined || !covered) return card;
   const beside = least === undefined ? far : { ...far, least };
   const part = standWidget(sheet, foot, was, beside, opening && unread);

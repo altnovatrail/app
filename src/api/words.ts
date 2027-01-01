@@ -12,6 +12,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { keyFor } from "../i18n/codes.ts";
 import { dateTimeFormat } from "../i18n/intl.ts";
 import type { Key, PlacesOf, Words } from "../i18n/words.ts";
+import { inShell } from "../shell/shell.ts";
 import type { Failure } from "./failure.ts";
 import type { ReadOutcome } from "./outcome.ts";
 
@@ -159,7 +160,12 @@ export function outcomeText(outcome: ReadOutcome, words: Words, now: Date = new 
 }
 
 /** The words of a call that did not answer, as of `now`. */
-export function failureText(failure: Failure, words: Words, now: Date = new Date()): string {
+export function failureText(
+  failure: Failure,
+  words: Words,
+  now: Date = new Date(),
+  shell: boolean = inShell(),
+): string {
   switch (failure.kind) {
     case "refused": {
       const { data } = failure;
@@ -181,7 +187,7 @@ export function failureText(failure: Failure, words: Words, now: Date = new Date
     case "no-access":
       return words.text("api.no-access");
     case "stale":
-      return words.text("boot.new-version");
+      return words.text(shell ? "boot.update" : "boot.new-version");
     default:
       return words.text("common.unknown");
   }

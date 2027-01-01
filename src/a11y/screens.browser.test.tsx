@@ -5,7 +5,7 @@ import "@altnovatrail/canvas";
 import "@altnovatrail/skill-map";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import "../theme/theme.css";
 import {
@@ -72,10 +72,12 @@ import {
   Held,
   Offline,
   OtherTab,
+  ReadFailed,
   ReloadOffer,
   StorageGone,
   Unconfigured,
 } from "../boot/Screens.tsx";
+import { UpdateApp } from "../boot/UpdateApp.tsx";
 import { CognitiveMapScreen } from "../cognitive/CognitiveMapScreen.tsx";
 import { areaItem } from "../cognitive/goal.ts";
 import type { Language } from "../i18n/language.ts";
@@ -114,10 +116,12 @@ import {
   overflows,
   settledViolations,
   smallTargets,
+  underSystem,
 } from "../test/a11y.ts";
 import { ability } from "../test/abilities.ts";
 import { routedApi } from "../test/api.ts";
 import { memoryDevice } from "../test/device.ts";
+import { keepBySystem, WINDOWS } from "../test/insets.ts";
 import { inLanguage } from "../test/language.tsx";
 import { PSEUDO } from "../test/pseudo.ts";
 import { fakeSpeech } from "../test/speech.ts";
@@ -805,7 +809,7 @@ const AREAS_MAPPED = {
  * An api of a profile with one module on the cognitive map, with none connected, or with one
  * connected and none on the map; the indicators of Portrait, the Russian words longest.
  */
-function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
+function cognitiveApi(profile: "map" | "unsolved" | "none" | "fell-out"): Api {
   return {
     module: {
       listConnectedModules: async () => ({
@@ -828,16 +832,27 @@ function cognitiveApi(profile: "map" | "none" | "fell-out"): Api {
                 ability("logic", "example/more-shares", 48, 9),
                 ability("numbers", "example/fair-shares", 85, 25),
               ].map((pair) => create(ModuleAbilitySchema, pair))
-            : [],
+            : profile === "unsolved"
+              ? [
+                  create(ModuleAbilitySchema, {
+                    area: "logic",
+                    moduleId: "example/fair-shares",
+                    skillCount: 2,
+                  }),
+                ]
+              : [],
       }),
       getCognitiveMap: async () =>
-        profile === "map"
+        profile === "map" || profile === "unsolved"
           ? {
               modules: [
                 {
                   moduleId: "example/fair-shares",
                   packageDigest: D1,
-                  skills: [{ skill: "counting", evidenceCount: 6, masteryBand: "b1" }],
+                  skills:
+                    profile === "map"
+                      ? [{ skill: "counting", evidenceCount: 6, masteryBand: "b1" }]
+                      : [],
                 },
               ],
               windowStart: { masteredSkills: [] },
@@ -1120,6 +1135,28 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
         <App />
       </>
     ),
+  ],
+  [
+    "home under the app's update",
+    () => (
+      <>
+        <UpdateApp onLater={() => {}} />
+        <App />
+      </>
+    ),
+  ],
+  [
+    "home under the app's update where the storage is a newer build's",
+    () => (
+      <>
+        <UpdateApp why="storage" onLater={() => {}} />
+        <App />
+      </>
+    ),
+  ],
+  [
+    "the app's update on a screen whose read failed",
+    () => <ReadFailed failure={{ kind: "stale" }} onRetry={() => {}} home shell />,
   ],
   ["another tab", () => <OtherTab />],
   [
@@ -2148,6 +2185,19 @@ const SCREENS: readonly [string, () => ReactNode, (() => Promise<void>)?][] = [
     },
   ],
   [
+    "the cognitive map with a subject connected and no task solved",
+    () => (
+      <ApiProvider value={cognitiveApi("unsolved")}>
+        <PackagesProvider value={AREAS_MAPPED}>
+          <CognitiveMapScreen profileId="p1" />
+        </PackagesProvider>
+      </ApiProvider>
+    ),
+    async () => {
+      await vi.waitFor(() => expect(document.querySelector(".nt-cog-empty")).not.toBeNull());
+    },
+  ],
+  [
     "the cognitive map with subjects connected and none on it",
     () => (
       <ApiProvider value={cognitiveApi("fell-out")}>
@@ -2308,6 +2358,38 @@ describe.each(LANGUAGES)("the screens in %s", (_, language, words) => {
           .element(button)
           .toHaveAccessibleName(label ?? new RegExp(`^\\s*${spaced(text)}\\s*$`));
         if (label !== null) expect(label).toContain(text);
+      }
+    },
+  );
+});
+
+/** The fields whose text is under 16 px, to which WebKit on iOS zooms the page. */
+function zoomedTo(): string[] {
+  const kinds = ["checkbox", "radio", "range", "file"].map((kind) => `[type="${kind}"]`).join();
+  return [...document.querySelectorAll<HTMLInputElement>(`input:not(${kinds}), textarea, select`)]
+    .filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
+    .map(
+      (field) => `${field.className || field.id}: a text of ${getComputedStyle(field).fontSize}`,
+    );
+}
+
+describe("the screens in the native shell's window", () => {
+  it.each(SCREENS)(
+    "%s has no target under what the system keeps, still fits the width, and has no field iOS would zoom to",
+    async (_, screen, after) => {
+      render(inLanguage(screen(), "en", WORDS.en));
+      await after?.();
+      for (const [name, [width, height, insets]] of Object.entries(WINDOWS)) {
+        await page.viewport(width, height);
+        const free = keepBySystem(insets);
+        onTestFinished(free);
+        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+        await atRest();
+        const found = () => [...underSystem(insets), ...overflows(), ...zoomedTo()];
+        // The sheet comes to its place beside the tutor over several frames.
+        await vi.waitUntil(() => found().length === 0, { timeout: 2000 }).catch(() => {});
+        expect.soft(found(), name).toEqual([]);
+        free();
       }
     },
   );

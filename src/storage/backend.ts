@@ -75,9 +75,19 @@ export interface Connection {
  */
 export type Lost = "versionchange" | "closed";
 
+/** A record to put into a store. */
+export interface StoreRecord extends Entry {
+  readonly store: string;
+}
+
 export interface OpenOptions {
   /** Whether a database that is not there is made; if not, `open` gives `undefined`. */
   readonly create: boolean;
+  /**
+   * The records a database that is not there is made with, in the one transaction that makes it: it
+   * is there with all of them, or not at all. One that is there stays as it is.
+   */
+  readonly records?: readonly StoreRecord[];
   readonly onLost: (reason: Lost) => void;
 }
 
@@ -98,6 +108,13 @@ export class NewerSchemaError extends Error {
 export interface Backend {
   open(name: string, schema: Schema, options: OpenOptions): Promise<Connection | undefined>;
   remove(name: string): Promise<Removal>;
+  /**
+   * The databases that have a copy of their work beside them, whether or not they are there
+   * themselves; no such method where no copy is kept.
+   */
+  copied?(): Promise<readonly string[]>;
+  /** Brings the copies up to the databases now; whether they hold all that is to be copied. */
+  settle?(): Promise<boolean>;
 }
 
 /** Whether a query of `delete` is a range and not one key. */

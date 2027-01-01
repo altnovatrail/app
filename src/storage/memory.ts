@@ -229,6 +229,9 @@ export class MemoryBackend implements Backend {
     let database = this.databases.get(name);
     if (database === undefined) {
       if (!options.create) return undefined;
+      if (this.refuseWrites && options.records !== undefined) {
+        throw new DOMException("the quota is exceeded", "QuotaExceededError");
+      }
       database = {
         version: 0,
         stores: new Map(),
@@ -249,6 +252,10 @@ export class MemoryBackend implements Backend {
       for (const [store, indexes] of Object.entries(schema.stores)) {
         if (!database.stores.has(store)) database.stores.set(store, new Map());
         database.indexes.set(store, indexes);
+      }
+      if (database.version === 0) {
+        for (const { store, key, value } of options.records ?? [])
+          database.stores.get(store)?.set(id(key), structuredClone({ key, value }));
       }
       database.version = schema.version;
       for (const connection of older) connection.lose("versionchange");

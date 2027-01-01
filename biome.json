@@ -4,6 +4,8 @@
     "includes": [
       "src/**",
       "scripts/**",
+      "ios/*.ts",
+      "ios/walk/**",
       "walk/**",
       "mockup/**",
       "!mockup/out",

@@ -29,7 +29,11 @@ interface Card {
   readonly widget?: { readonly left: number; readonly width: number };
 }
 
-type Host = HTMLElement & { zoom?: number; tracing?: { at: [number, number]; hidden: boolean } };
+type Host = HTMLElement & {
+  zoom?: number;
+  tracing?: { at: [number, number]; hidden: boolean };
+  optionTries?: CanvasElement["optionTries"];
+};
 
 /** A sheet as the element lays it: the bar of tools to 68, the card, and a zoom that scales it all. */
 function sheetWith(card: Card, zooms = true) {
@@ -43,7 +47,7 @@ function sheetWith(card: Card, zooms = true) {
   root.innerHTML = `<div class="viewport" style="position: absolute; inset: 0; overflow: auto">
       <div class="column" style="position: relative">
         <div class="tracing-cover"></div><div class="widget-panel"></div>
-        <div class="tracing-choices"><div class="options"></div></div>
+        <div class="tracing-choices open"><div class="options"></div></div>
       </div>
     </div>`;
   const { left, width, top = 100, height = 300, options = 0, widget } = card;
@@ -471,34 +475,66 @@ describe("the sheet over a window from below", () => {
     expect(viewport.scrollTop).toBe(1500);
   });
 
-  it("raises the options a learner opens over the window, and not those that come with the paper", async () => {
+  it("moves nothing as the options open over the window, and raises them as the last answer's line makes them taller", async () => {
     await page.viewport(390, 844);
-    const { host, at } = sheetWith({ left: 87, width: 287, height: 600 });
-    const reveal = document.createElement("div");
-    reveal.className = "reveal";
-    reveal.style.cssText = "width: 40px; height: 40px";
-    host.shadowRoot?.querySelector(".tracing-choices")?.append(reveal);
+    const { host, viewport, at } = sheetWith({ left: 87, width: 287, height: 220, options: 100 });
+    const band = host.shadowRoot?.querySelector(".tracing-choices") as HTMLElement;
+    band.classList.remove("open");
+    const option = document.createElement("button");
+    option.style.cssText = "width: 44px; height: 44px";
+    band.querySelector(".options")?.append(option);
+    held(host);
+    await expect.poll(() => Math.abs(at(".options").bottom - (844 * 0.49 - 12))).toBeLessThan(1);
+    await frames();
+    const stood = [host.zoom, viewport.scrollLeft, viewport.scrollTop];
+    band.classList.add("open");
+    await frames();
+    expect([host.zoom, viewport.scrollLeft, viewport.scrollTop]).toEqual(stood);
+    expect(at(".options").bottom).toBeLessThan(844 * 0.49);
+    host.optionTries = { tries: 2, line: "One more try", state: "last" };
+    sized(host, ".options", 287, 130);
+    sized(host, ".tracing-choices", 287, 130);
+    await expect.poll(() => Math.abs(at(".options").bottom - (844 * 0.49 - 12))).toBeLessThan(1);
+  });
+
+  it("raises the options a key opens behind the window, and not those that come with the paper", async () => {
+    await page.viewport(390, 844);
+    const behind = (buttoned: boolean) => {
+      const made = sheetWith({ left: 87, width: 287, height: 600, options: 100 });
+      const band = made.host.shadowRoot?.querySelector(".tracing-choices") as HTMLElement;
+      band.classList.remove("open");
+      const option = document.createElement("button");
+      option.style.cssText = "width: 44px; height: 44px";
+      band.querySelector(".options")?.append(option);
+      const reveal = document.createElement("div");
+      reveal.className = "reveal";
+      reveal.style.cssText = "position: absolute; bottom: 20px; width: 40px; height: 40px";
+      if (buttoned) band.append(reveal);
+      const open = () => {
+        reveal.remove();
+        band.classList.add("open");
+      };
+      return { ...made, open };
+    };
+    const { host, at, open } = behind(true);
     held(host);
     await expect.poll(() => Math.round(at().top)).toBe(72);
     await frames();
-    reveal.style.display = "none";
-    sized(host, ".options", 287, 100);
-    sized(host, ".tracing-choices", 287, 100);
+    open();
     await expect.poll(() => Math.abs(at(".options").bottom - (844 * 0.49 - 12))).toBeLessThan(1);
     cleanup();
     document.body.replaceChildren();
-    const came = sheetWith({ left: 87, width: 287, height: 600 });
+    const came = behind(false);
     held(came.host);
     await expect.poll(() => Math.round(came.at().top)).toBe(72);
     await frames();
-    sized(came.host, ".options", 287, 100);
-    sized(came.host, ".tracing-choices", 287, 100);
+    came.open();
     await frames();
     await frames();
     expect(Math.round(came.at().top)).toBe(72);
   });
 
-  it("keeps the card's first words in sight where no options stand open, and raises them as they open", async () => {
+  it("keeps the card's first words in sight where its options are not looked for, and raises them as they grow", async () => {
     await page.viewport(390, 664);
     const card = { left: 97, width: 277, height: 400 };
     const { host, viewport, at } = sheetWith(card);
@@ -526,7 +562,7 @@ describe("the sheet of a task whose options' button opens under the row", () => 
     reveal.style.cssText = "position: absolute; inset: 0";
     const band = made.host.shadowRoot?.querySelector(".tracing-choices") as HTMLElement;
     band.append(reveal);
-    (band.querySelector(".options") as HTMLElement).style.display = "none";
+    band.classList.remove("open");
     const row = document.createElement("div");
     row.style.cssText = "position: fixed; top: 760px; height: 60px";
     document.body.append(row);
@@ -599,8 +635,8 @@ describe("the sheet of a task whose options' button opens under the row", () => 
     expect(host.zoom).toBe(1.25);
   });
 
-  it("gives the zoom back as the window is turned or the options open, under the open window too", async () => {
-    const { host, over, reveal, band } = await both(true);
+  it("gives the zoom back as the window is turned, under the open window too, and not as the options open", async () => {
+    const { host, viewport, over, reveal, band } = await both(true);
     await expect.poll(over).toBeGreaterThan(0);
     await frames();
     await page.viewport(834, 1194);
@@ -610,11 +646,12 @@ describe("the sheet of a task whose options' button opens under the row", () => 
     await page.viewport(1194, 834);
     await expect.poll(over).toBeGreaterThan(0);
     await frames();
+    const stood = [host.zoom, viewport.scrollLeft, viewport.scrollTop];
+    expect(stood[0]).toBeLessThan(1);
     reveal.style.display = "none";
-    (band.querySelector(".options") as HTMLElement).style.display = "";
     band.classList.add("open");
-    await Promise.resolve();
-    expect(host.zoom).toBe(1);
+    await frames();
+    expect([host.zoom, viewport.scrollLeft, viewport.scrollTop]).toEqual(stood);
   });
 });
 
@@ -671,6 +708,56 @@ describe("the answers a Check asks for", () => {
     viewport.scrollTo({ left: 400, behavior: "instant" });
     rerender({ asks: 3, open: true });
     await expect.poll(() => Math.round(at(".options").right)).toBe(1194 - 26 * 16 - 12);
+  });
+
+  /** The sheet laid by a phone's window, as the canvas does once it hears of the new size. */
+  const layNarrow = (host: Host) => {
+    for (const part of [".tracing-cover", ".tracing-choices"]) {
+      const laid = host.shadowRoot?.querySelector(part) as HTMLElement;
+      laid.style.left = "150px";
+    }
+  };
+
+  it("come anew in a window turned, with nothing left of the way across in the old one", async () => {
+    const { host, viewport, at, rerender } = await asked({ left: 1300, width: 200, options: 60 });
+    rerender({ asks: 1, open: false });
+    await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(300);
+    await frames();
+    addEventListener("resize", () => layNarrow(host), { once: true });
+    await page.viewport(390, 844);
+    await settled(viewport, 0);
+    // One the learner has a hand on stays where they have it.
+    pen("pointerdown", host);
+    pen("pointerup", window);
+    viewport.scrollTo({ left: 60, behavior: "instant" });
+    await page.viewport(1194, 834);
+    await frames();
+    expect(viewport.scrollLeft).toBe(60);
+    expect(at(".options").left).toBe(90);
+  });
+
+  it("are not brought by a paper still laid for the window before", async () => {
+    let untold = false;
+    const hold = (event: Event) => {
+      if (untold) event.stopImmediatePropagation();
+    };
+    addEventListener("resize", hold, true);
+    onTestFinished(() => removeEventListener("resize", hold, true));
+    const { host, viewport, rerender } = await asked({ left: 700, width: 200, options: 60 });
+    // A pen on the sheet holds the answers back till the window has turned.
+    pen("pointerdown", host);
+    rerender({ asks: 1, open: false });
+    await frames();
+    untold = true;
+    await page.viewport(390, 844);
+    pen("pointerup", window);
+    await frames();
+    expect(viewport.scrollLeft).toBe(0);
+    untold = false;
+    layNarrow(host);
+    window.dispatchEvent(new Event("resize"));
+    await frames();
+    expect(viewport.scrollLeft).toBe(0);
   });
 
   it("stay where they are while in sight, or while they fill the room, and show their first ones else", async () => {

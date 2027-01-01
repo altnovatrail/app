@@ -321,6 +321,11 @@ export const FRESH_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> =
   modules: modulesAt(1),
 };
 
+/** A new profile with no task solved, the mockup's `cog-unsolved`: its modules, no skill practised. */
+export const UNSOLVED_MAP: MessageInitShape<typeof GetCognitiveMapResponseSchema> = {
+  modules: modulesAt(1).map((module) => ({ ...module, skills: [] })),
+};
+
 export const FRESH_HISTORY: MessageInitShape<typeof GetMapHistoryResponseSchema> = {
   weeks: [{ beginsAt: timestampFromDate(mondayOf(WEEKS)), modules: modulesAt(1) }],
 };

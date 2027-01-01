@@ -70,6 +70,11 @@ Read 2026-11-02. The quotes were checked with `curl` against the text of the pag
 Read 2026-11-23, for erasing the account's data on the device:
 - W3C, [Clear Site Data](https://w3c.github.io/webappsec-clear-site-data/), Editor's Draft, 10 November 2023, the type "storage": "The "storage" type indicates that the server wishes to remove locally stored data associated with the origin of a particular response’s url. This includes storage mechanisms such as (localStorage, sessionStorage, [INDEXEDDB], [WEBDATABASE], etc), as well as tangentially related mechanism such as service worker registrations."; and in the algorithm of clearing site data for a response: "Let origin be response’s url's origin."
 
+### 3.4. An app's web storage on iOS
+
+Read 2026-12-29, for the second copy of the work in the app for iOS:
+- Capacitor, [Data Storage in Capacitor](https://capacitorjs.com/docs/guides/storage), no date on the page: "the OS will reclaim local storage from Web Views if a device is running low on space. The same can be said for IndexedDB at least on iOS".
+
 ## 4. Solving steps and the lesson player
 
 For how `app` leads the solving steps and runs a lesson on the device. What it takes from `canvas`, `api` and `tutor` for them is git: a link to the repository at a commit, beside the claim.
@@ -90,6 +95,17 @@ Read 2026-11-02, the Web Speech API 2026-11-12. The quotes were checked with `cu
 - [RFC 4647](https://www.rfc-editor.org/rfc/rfc4647), section 3.3.1, Basic Filtering: "A language range matches a particular language tag if, in a case-insensitive comparison, it exactly equals the tag, or if it exactly equals a prefix of the tag such that the first character following the prefix is "-"."
 - WICG, [User-Agent Client Hints](https://wicg.github.io/ua-client-hints/), "Draft Community Group Report, 26 October 2026", `Sec-CH-UA-Platform`: "Its value SHOULD match one of the following common platform values: "Android", "Chrome OS", "Fuchsia", "iOS", "Linux", "macOS", "Windows", or "Unknown"."
 - Google, [Chromebook: text-to-speech voices](https://support.google.com/chromebook/answer/11221616?hl=en): "Chrome OS TTS: Voices have a more human-sounding quality and are very responsive."; "eSpeak: Voices have a more computer-generated sound and are available in a wider variety of languages."
+
+### 5.2. Recognition of speech and the voice in the app for iOS
+
+Read 2026-12-30, Apple's documentation by its JSON, word for word:
+- Apple, [Asking Permission to Use Speech Recognition](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition): "This process only applies to speech recognition using `SFSpeechRecognizer`. `SpeechAnalyzer` transcriber modules don’t send audio data of the user’s voice to Apple’s servers."
+- Apple, [DictationTranscriber](https://developer.apple.com/documentation/speech/dictationtranscriber), from iOS 26 on: "This transcriber uses the same speech-to-text machine learning models as system dictation features do, or as `SFSpeechRecognizer` does when it is configured for on-device operation. This transcriber does not support languages or locales that `SFSpeechRecognizer` only supports via network access."
+- Apple, [AssetInventory](https://developer.apple.com/documentation/speech/assetinventory): "These assets are machine-learning models downloaded from Apple’s servers and managed by the system. Once you download, install, or use an asset, the system retains and updates it automatically, and shares it with other apps."
+- Apple, [SFSpeechRecognizer](https://developer.apple.com/documentation/speech/sfspeechrecognizer): "Because speech recognition is a network-based service, limits are enforced so that the service can remain freely available to all apps"; "the framework stops speech recognition tasks that last longer than one minute".
+- Apple, [NSSpeechRecognitionUsageDescription](https://developer.apple.com/documentation/bundleresources/information-property-list/nsspeechrecognitionusagedescription): "A message that tells people why the app is requesting to send user data to Apple’s speech recognition servers." Also: "Include this key if your app uses the Speech framework", and "If this key isn’t present, your app crashes when it calls `requestAuthorization(_:)`", which `app` does not call. Whether App Store Connect asks a build that uses `SpeechAnalyzer` alone for the key, no page said.
+- Apple, [iOS feature availability](https://www.apple.com/ios/feature-availability/): "Dictation: On-Device and Modeless Dictation" names English of fifteen regions and "Russian (Russia)"; "Dictation: Auto-Punctuation" names English and no Russian.
+- Apple, [soloAmbient](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/soloambient), "The default audio session category.": "Your audio is silenced by screen locking and by the Silent switch". [usesApplicationAudioSession](https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer/usesapplicationaudiosession): "If you set this value to `false`, the system creates a separate audio session to automatically manage speech, interruptions, and mixing and ducking the speech with other audio sources." WebKit's voice used the app's session until its commit [561aa74083](https://github.com/WebKit/WebKit/commit/561aa74083) of 2026-11-07, and a session apart from it on.
 
 ## 6. Own key
 
@@ -153,6 +169,27 @@ Read 2026-11-24. Google publishes neither the source of the iframe's script nor 
 
 Read 2026-12-22, [Manage links between your Google Account and apps or services](https://support.google.com/accounts/answer/13533235), in English and in Russian: the page's own name, and where the owner removes the link "Sign in with Google" by hand.
 - In English: "linked apps page", its button "View your linked apps"; in Russian: «страница связанных приложений», «Посмотреть связанные приложения»; both lead to `https://myaccount.google.com/linkedapps`.
+
+### 7.9. Google's sign-in in the app for iOS
+
+Read 2026-12-29:
+- [OAuth 2.0 Policies](https://developers.google.com/identity/protocols/oauth2/policies): "A developer must not direct a Google OAuth 2.0 authorization request to an embedded user-agent under the developer's control";
+- [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), the parameters of the request: `select_account` — "The authorization server prompts the user to select a user account"; `hl` — "A BCP 47 language tag used to specify the display language for the sign-in, account chooser, and consent screens".
+
+### 7.10. TestFlight: a newer build, its term and its address
+
+Read 2026-12-29:
+- [testflight.apple.com](https://testflight.apple.com/): "Each build is available to test for up to 90 days, starting from the day the developer uploads their build."; "When the testing period is over, you'll no longer be able to open the beta build."; "TestFlight will notify you each time a new build is available"; "you can turn on automatic updates to have the latest beta builds install automatically". What the device shows when such a build is opened, no page read says;
+- the page of an invitation, [testflight.apple.com/v1/app/899247664](https://testflight.apple.com/v1/app/899247664), opens TestFlight by a link of the scheme `itms-beta://`. No page of Apple's that was read describes the scheme, or an address by which an app opens TestFlight;
+- [TestFlight in the App Store](https://apps.apple.com/app/testflight/id899247664): "Requires iPadOS 16.0 or later.".
+
+### 7.11. Apple's privacy manifest and the mark that keeps files out of a backup
+
+Read 2026-12-30, no dates on the pages:
+- [Optimizing Your App's Data for iCloud Backup](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup): "The `isExcludedFromBackup` resource value exists only to provide guidance to the system about which files and directories it can exclude; it's not a mechanism to guarantee those items never appear in a backup or on a restored device.";
+- [Adding a privacy manifest](https://developer.apple.com/documentation/bundleresources/adding-a-privacy-manifest-to-your-app-or-third-party-sdk): "App Store Connect rejects app submissions that include invalid privacy manifest files";
+- [Describing use of required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api): "apps that don't describe their use of required reason API in their privacy manifest file aren't accepted by App Store Connect";
+- [App privacy details](https://developer.apple.com/app-store/app-privacy-details/): "Data that is processed only on device is not "collected"".
 
 ## 8. Interface languages and accessibility
 

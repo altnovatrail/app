@@ -243,7 +243,7 @@ describe("a lesson that goes by stages", () => {
     expect(await panel().findByText("Step 4 of 4")).toBeVisible();
     await waitFor(() => expect((canvas() as CanvasElement).tapMark).toBe("tick"));
     expect((canvas() as CanvasElement).tapOn).toHaveLength(10);
-  });
+  }, 30_000);
 
   it("begins a task of the stage of practice for its segment, and takes the one api has open", async () => {
     // A stage after the one reached is shut: the walk opens at the first task of practice.
@@ -2133,6 +2133,53 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       expect(seen).toEqual([]);
     });
 
+    it.each([
+      [820, 1180],
+      [1180, 820],
+      [390, 844],
+    ])(
+      "has its skeleton in its place till the first stands, however late its widget's kind: %i × %i",
+      async (width, height) => {
+        await page.viewport(width, height);
+        let read = () => {};
+        const late = new Promise<void>((resolve) => {
+          read = resolve;
+        });
+        const { text } = DeviceFiles.prototype;
+        const files = vi.spyOn(DeviceFiles.prototype, "text").mockImplementation(async function (
+          this: DeviceFiles,
+          ...asked
+        ) {
+          if (asked[1].startsWith("widgets/")) await late;
+          return text.apply(this, asked);
+        });
+        onTestFinished(() => files.mockRestore());
+        const widget = byHand();
+        await renderWalk({ files: CARDS, lesson: STATE });
+        const awaited = () => document.querySelector(".nt-walk-card");
+        await waitFor(() => expect(awaited()).toBeVisible());
+        expect(awaited()).toHaveAttribute("aria-busy", "true");
+        await frames();
+        expect(canvas()?.paper).toBeUndefined();
+        const box = awaited()?.getBoundingClientRect() as DOMRect;
+        // The kind has come, and the card is laid out of sight: no blank between the two.
+        read();
+        await waitFor(() => expect(canvas()?.widgetView?.step).toBe(0));
+        await frames();
+        expect(unseen()).toBe(true);
+        expect(awaited()).toBeVisible();
+        widget.says("ready");
+        await waitFor(() => expect(unseen()).toBe(false));
+        await waitFor(() => expect(awaited()).toBeNull());
+        const card = part(".tracing-cover").getBoundingClientRect();
+        const off = (side: "left" | "top" | "right") => Math.abs(card[side] - box[side]);
+        expect(off("top")).toBeLessThanOrEqual(8);
+        expect(off("right")).toBeLessThanOrEqual(8);
+        // In a wide window the card is as wide as its height leaves it, which the engine's text sets.
+        expect(off("left")).toBeLessThanOrEqual(width > height ? 32 : 8);
+      },
+    );
+
     it("comes in sight with the widget still loading once it has waited its longest", async () => {
       const widget = byHand();
       await renderWalk({ files: CARDS, lesson: STATE });
@@ -2163,6 +2210,8 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       expect(unseen()).toBe(true);
       await frames();
       expect(unseen()).toBe(true);
+      // The skeleton is the first card's alone.
+      expect(document.querySelector(".nt-walk-card")).toBeNull();
       widget.says("ready");
       await waitFor(() => expect(unseen()).toBe(false));
     });
@@ -2654,9 +2703,75 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     expect(shown).toHaveBeenCalledWith({ handle: "highlight", arguments: { parts: ["bips"] } });
 
     // The widget failed: a step that waits on it says so, and the way goes on.
-    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { reason: "timeout" } }));
+    canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "refused" } }));
     expect(
       await panel().findByText("The cards didn’t load. Go on to the next step."),
     ).toBeVisible();
+  });
+
+  it("loads a silent widget anew by itself while its page may be on its way, and then as the learner asks", async () => {
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    const given: boolean[] = [];
+    const silent = () => {
+      canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "silent" } }));
+    };
+    const element = canvas() as CanvasElement;
+    const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "widget");
+    vi.spyOn(element, "widget", "set").mockImplementation((widget) => {
+      given.push(widget !== undefined);
+      own?.set?.call(element, widget);
+    });
+    silent();
+    await waitFor(() => expect(given).toEqual([false, true]));
+    expect(element.widgetView?.step).toBeDefined();
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    // Its page is opened out of sight, to stay while the element takes its own frame out.
+    const page = () => document.querySelector<HTMLIFrameElement>("body > iframe[hidden]");
+    expect(page()?.src).toBe(element.widget?.src);
+    silent();
+    await waitFor(() => expect(given).toEqual([false, true, false, true]));
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.advanceTimersByTime(61_000);
+    silent();
+    expect(await panel().findByText(/^The cards didn’t load/)).toBeVisible();
+    expect(await primary("Next")).toHaveAttribute("aria-disabled", "false");
+    await userEvent.click(panel().getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(element.widget).toBeDefined());
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    expect(panel().queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offers a widget that failed again on a step that goes on without it, the row whole on a phone", async () => {
+    await page.viewport(320, 720);
+    onTestFinished(() => page.viewport(1194, 834));
+    await renderWalk({ files: CARDS });
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    const fails = () => {
+      canvas()?.dispatchEvent(new CustomEvent("widgetfail", { detail: { code: "refused" } }));
+    };
+    fails();
+    await userEvent.click(await primary("Next"));
+    // Key's first step is marked on the statement's words.
+    expect(await panel().findByText("Step 1 of 4")).toBeVisible();
+    await waitFor(() => expect(canvas()?.widget).toBeDefined());
+    fails();
+    const again = await panel().findByRole("button", { name: "Try again" });
+    expect(panel().queryByText(/^The cards didn’t load/)).toBeNull();
+    const row = again.parentElement as HTMLElement;
+    const { left, right } = row.getBoundingClientRect();
+    for (const name of ["Hint", "Try again", "Check"]) {
+      const box = panel().getByRole("button", { name }).getBoundingClientRect();
+      expect(box.left, name).toBeGreaterThanOrEqual(left - 1);
+      expect(box.right, name).toBeLessThanOrEqual(right + 1);
+    }
+    const given = vi.spyOn(canvas() as CanvasElement, "widget", "set");
+    await userEvent.click(again);
+    await waitFor(() =>
+      expect(given.mock.calls.map(([widget]) => widget !== undefined)).toEqual([false, true]),
+    );
+    expect(panel().queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

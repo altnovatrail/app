@@ -1,0 +1,4 @@
+/* The system's question about the camera, asked as a page of tasks is about to be photographed. */
+"NSCameraUsageDescription" = "To take a photo of a page with tasks. The photo is sent to the AI, which finds the tasks on it.";
+/* The system's question about the microphone, asked as an adult is about to dictate to the tutor. */
+"NSMicrophoneUsageDescription" = "To turn what you say into text. The device does it itself, and the sound never leaves it.";

@@ -136,9 +136,9 @@ function shown(children: ReactNode) {
   );
 }
 
-function open(of: Exported = { what: "profile", profile: COMET }) {
+function open(of: Exported = { what: "profile", profile: COMET }, shell = false) {
   const on = { onSaved: vi.fn(), onFailed: vi.fn(), onClose: vi.fn(), onReload: vi.fn() };
-  shown(<ExportWindow of={of} {...on} />);
+  shown(<ExportWindow of={of} shell={shell} {...on} />);
   return on;
 }
 
@@ -189,6 +189,44 @@ describe("the window of an export", () => {
     await userEvent.keyboard("{Escape}");
     expect(on.onSaved).toHaveBeenCalledExactlyOnceWith(NAME);
     expect(on.onClose).not.toHaveBeenCalled();
+  });
+
+  it("in the native shell gives the file to the system's window, and stays ready until something is chosen there", async () => {
+    let end = "AbortError";
+    const share = vi.fn((_: ShareData) =>
+      end === "" ? Promise.resolve() : Promise.reject(new DOMException("refused", end)),
+    );
+    // Firefox has none of its own to spy on.
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      const on = open(undefined, true);
+      await screen.findByRole("dialog", { name: "The file is ready" });
+      await press("Save the file");
+      await vi.waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(share.mock.calls[0]?.[0].files?.map(({ name }) => name)).toEqual([NAME]);
+      expect(screen.getByRole("dialog")).toHaveAccessibleName("The file is ready");
+      expect(status()).toMatch(/^It holds Comet’s work/);
+      end = "NotAllowedError";
+      await press("Save the file");
+      await vi.waitFor(() =>
+        expect(status()).toBe("The window to save the file didn’t open. Try again."),
+      );
+      await accessible();
+      end = "";
+      await press("Save the file");
+      await screen.findByRole("dialog", { name: "Check that the file is saved" });
+      expect(status()).toMatch(/^The app can’t see where the file went/);
+      await accessible();
+      // Another copy given up leaves the first one saved.
+      end = "AbortError";
+      await press("Save again");
+      await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(4));
+      await press("Done");
+      expect(on.onSaved).toHaveBeenCalledExactlyOnceWith(NAME);
+      expect(saved).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+    }
   });
 
   it("closes by Cancel with no file, and what api still gives moves nothing", async () => {
@@ -246,6 +284,24 @@ describe("the window of an export", () => {
     await screen.findByRole("dialog", { name: "NovaTrail has been updated" });
     await press("Reload");
     expect(on.onReload).toHaveBeenCalledOnce();
+  });
+
+  it("in the native shell offers the app's update there, and never a reload", async () => {
+    at.version = "16";
+    const nativePromise = vi.fn(async () => ({ opened: false }));
+    vi.stubGlobal("Capacitor", { nativePromise });
+    const on = open(undefined, true);
+    await screen.findByRole("dialog", { name: "Update the app" });
+    expect(status()).toMatch(/Update it in TestFlight, then export again/);
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+    await accessible();
+    await press("Open TestFlight");
+    expect(nativePromise).toHaveBeenCalledExactlyOnceWith("TestFlight", "open", {});
+    await vi.waitFor(() => expect(status()).toMatch(/^TestFlight didn't open/));
+    await press("Cancel");
+    expect(on.onClose).toHaveBeenCalledOnce();
+    expect(on.onReload).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("says that the file could not be made, for a part of it or by api's refusal, which the session hears", async () => {
