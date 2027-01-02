@@ -1,5 +1,69 @@
 # What `just sweep` finds in the lessons of the modules and is known to be left: a run fails on what is
 # not here, or is worse. A line is the lesson, the language, the window, the step and the moment, then
-# what is hidden, px, of the statement down to its first line or of the picture; or, at Next, how many
-# times the card moves, where it is more than three. `just sweep --write-known <modules>` writes the
-# lines anew for the lessons it plays, and these words stay.
+# what is hidden, px, of the statement down to its first line or of the picture, or how many words of
+# the widget lie under the tag of a hint; or, at Next, how many times the card moves, where it is more
+# than three. A window ending in /written has a sheet the learner wrote on.
+# `just sweep --write-known <modules>` writes the lines anew for the lessons it plays, and these words
+# stay.
+olympiad-tasks-1/calendar ru 1180x820/written box-1 hint statement 10
+olympiad-tasks-1/calendar ru 1180x820/written box-2 hint statement 11
+olympiad-tasks-1/clocks ru 1180x820/written box-2 hint statement 12
+olympiad-tasks-1/enumeration en 1180x820/written box-2 hint statement 11
+olympiad-tasks-1/enumeration en 1180x820/written box-2 opening statement 11
+olympiad-tasks-1/enumeration en 1180x820/written box-2 right statement 11
+olympiad-tasks-1/enumeration en 1180x820/written box-2 wrong statement 11
+olympiad-tasks-2/enumeration en 1180x820/written box-1 hint statement 136
+olympiad-tasks-2/enumeration en 1180x820/written box-1 opening picture 206
+olympiad-tasks-2/enumeration en 1180x820/written box-1 right statement 136
+olympiad-tasks-2/enumeration en 1180x820/written box-1 wrong statement 136
+olympiad-tasks-2/enumeration en 1180x820/written box-2 hint picture 19
+olympiad-tasks-2/enumeration en 1180x820/written box-2 hint statement 163
+olympiad-tasks-2/enumeration en 1180x820/written box-2 opening picture 19
+olympiad-tasks-2/enumeration en 1180x820/written box-2 opening statement 163
+olympiad-tasks-2/enumeration en 1180x820/written box-2 right picture 19
+olympiad-tasks-2/enumeration en 1180x820/written box-2 right statement 163
+olympiad-tasks-2/enumeration en 1180x820/written box-2 wrong picture 19
+olympiad-tasks-2/enumeration en 1180x820/written box-2 wrong statement 163
+olympiad-tasks-2/enumeration ru 1180x820/written box-1 hint statement 173
+olympiad-tasks-2/enumeration ru 1180x820/written box-1 opening picture 243
+olympiad-tasks-2/enumeration ru 1180x820/written box-1 right statement 173
+olympiad-tasks-2/enumeration ru 1180x820/written box-1 wrong statement 173
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 hint picture 19
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 hint statement 200
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 opening picture 19
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 opening statement 200
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 right picture 19
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 right statement 200
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 wrong picture 19
+olympiad-tasks-2/enumeration ru 1180x820/written box-2 wrong statement 200
+olympiad-tasks-2/figure-counting ru 1180x820/written box-1 hint statement 13
+olympiad-tasks-2/figure-counting ru 1180x820/written box-2 hint statement 12
+olympiad-tasks-2/patterns en 1180x820/written key-2 hint statement 28
+olympiad-tasks-2/patterns en 1180x820/written key-2 opening statement 28
+olympiad-tasks-2/patterns en 1180x820/written key-2 right statement 28
+olympiad-tasks-2/patterns en 1180x820/written key-2 wrong statement 28
+olympiad-tasks-3/area en 1180x820/written box-2 hint statement 44
+olympiad-tasks-3/area en 1180x820/written box-2 wrong statement 17
+olympiad-tasks-3/area ru 1180x820/written box-2 hint statement 44
+olympiad-tasks-3/area ru 1180x820/written box-2 wrong statement 17
+olympiad-tasks-3/attributes en 1180x820/written box-1 hint statement 110
+olympiad-tasks-3/attributes en 1180x820/written box-1 opening picture 180
+olympiad-tasks-3/attributes en 1180x820/written box-1 right statement 110
+olympiad-tasks-3/attributes en 1180x820/written box-1 wrong statement 110
+olympiad-tasks-3/attributes en 1180x820/written box-2 opening statement 22
+olympiad-tasks-3/attributes en 1180x820/written box-2 right statement 22
+olympiad-tasks-3/attributes en 1180x820/written box-2 wrong statement 22
+olympiad-tasks-3/attributes ru 1180x820/written box-1 hint statement 134
+olympiad-tasks-3/attributes ru 1180x820/written box-1 opening picture 204
+olympiad-tasks-3/attributes ru 1180x820/written box-1 right statement 134
+olympiad-tasks-3/attributes ru 1180x820/written box-1 wrong statement 134
+olympiad-tasks-3/attributes ru 1180x820/written box-2 opening statement 44
+olympiad-tasks-3/attributes ru 1180x820/written box-2 right statement 44
+olympiad-tasks-3/attributes ru 1180x820/written box-2 wrong statement 44
+olympiad-tasks-3/enumeration ru 1180x820/written box-2 hint statement 31
+olympiad-tasks-3/legs-and-ears en 1180x820/written key-3 hint statement 143
+olympiad-tasks-3/legs-and-ears en 1180x820/written key-3 opening statement 143
+olympiad-tasks-3/legs-and-ears en 1180x820/written key-3 right statement 143
+olympiad-tasks-3/legs-and-ears en 1180x820/written key-3 wrong statement 143
+olympiad-tasks-4/attributes en 1180x820/written box-1 hint statement 23
+olympiad-tasks-4/attributes ru 1180x820/written recognize-1 next moves 4

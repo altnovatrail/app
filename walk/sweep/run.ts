@@ -15,12 +15,13 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import react from "@vitejs/plugin-react";
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Page } from "playwright";
 import { build } from "vite";
 import { canvasCopy } from "../../scripts/canvas-dev.ts";
 import {
   actsOf,
   against,
+  isWritten,
   kindsOf,
   knownOf,
   LANGUAGES,
@@ -38,7 +39,7 @@ import {
   summaryOf,
 } from "../../scripts/sweep.ts";
 import { handler } from "../../scripts/widgets-dev.ts";
-import type { Moment, Setup, Shown, Stand } from "./stand.ts";
+import type { Moment, Setup, Shown, Stand, Tagged } from "./stand.ts";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const KNOWN = join(HERE, "known.txt");
@@ -214,6 +215,72 @@ async function hosted(
   };
 }
 
+/** What a hint's tag says, in both languages. */
+const SAYS = ["Hint", "Подсказка"];
+
+/**
+ * Longer than the longest motion of a widget's parts, ms: a widget lays its tag once they stand, and
+ * the last answer before a hint may have set them going.
+ */
+const TAG_WAITS = 5_000;
+
+/** In the app's page, the labels of a hint the element has laid over its widget: a second tag each. */
+const LABELLED = `[...(document.querySelector("novatrail-canvas")?.shadowRoot?.querySelectorAll(".overlay *") ?? [])]
+  .filter((each) => each.childElementCount === 0 && ${JSON.stringify(SAYS)}.includes(each.textContent.trim()))
+  .length`;
+
+/**
+ * In a widget's document, its tags by the parts a hint shows and the words under one: everything
+ * written in sight, a text of an SVG by its letters alone, less its face's room for accents. The
+ * words a canvas has painted are no text: a tag over them tells by `data-over` that it is.
+ */
+const TAGGED = `(() => {
+  const laid = [...document.querySelectorAll(".hint-tag")];
+  const tags = laid.map((tag) => tag.getBoundingClientRect());
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const words = [];
+  while (texts.nextNode()) {
+    const { parentElement: element, textContent } = texts.currentNode;
+    const text = textContent.trim();
+    if (text === "" || element.closest(".hint-tag, script, style")) continue;
+    if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const { left, right, top, bottom, height } = element.getBoundingClientRect();
+    const lead = element instanceof SVGElement ? height * 0.15 : 0;
+    const under = (tag) =>
+      Math.min(right, tag.right) - Math.max(left, tag.left) > 0.5 &&
+      Math.min(bottom - lead, tag.bottom) - Math.max(top + lead, tag.top) > 0.5;
+    if (height > 1 && tags.some(under)) words.push(text);
+  }
+  if (words.length === 0 && laid.some((tag) => tag.hasAttribute("data-over"))) words.push("…");
+  return { tags: tags.length, words };
+})()`;
+
+/**
+ * The tags of a hint by a part of the widget of the step on the page, once its parts stand: the
+ * widget's own and the element's. None where neither lays one, as a bundle older than the tag.
+ */
+async function taggedOn(page: Page, widgets: string): Promise<Tagged | undefined> {
+  const frame = page.frames().find((each) => each.url().startsWith(`${widgets}/`));
+  if (frame === undefined) return undefined;
+  await frame.waitForSelector(".hint-tag", { timeout: TAG_WAITS }).catch(() => undefined);
+  const { tags, words } = (await frame.evaluate(TAGGED)) as Tagged;
+  const all = tags + ((await page.evaluate(LABELLED)) as number);
+  return all === 0 ? undefined : { tags: all, words };
+}
+
+/** A stroke of the learner's in the corner of the step's paper, beside its stage's name. */
+async function written(page: Page, { paper, line }: Stand): Promise<void> {
+  if (paper === null) throw new Error("no paper to write on");
+  const [, top, right] = paper;
+  const before = (await page.evaluate("sweep.strokes()")) as number;
+  const y = (top + line[1]) / 2;
+  await page.mouse.move(right - 40, y);
+  await page.mouse.down();
+  await page.mouse.move(right - 16, y + 4, { steps: 6 });
+  await page.mouse.up();
+  if ((await page.evaluate("sweep.strokes()")) === before) throw new Error("no stroke is written");
+}
+
 /** One lesson played from its first stop to its last on a page of its own. */
 async function played(browser: Browser, job: Job, hosts: Hosts, shots: boolean): Promise<Played[]> {
   const { module, topic, lesson, language, size } = job;
@@ -254,6 +321,8 @@ async function played(browser: Browser, job: Job, hosts: Hosts, shots: boolean):
     // The card of the step to come, where Next has led to it: none past a task, which has a sheet of
     // its own, nor past a step that failed. The lesson is opened at such a step.
     let came: Stand | undefined;
+    /** The stage whose sheet has been written on since the page was opened. */
+    let inked: string | undefined;
     for (let i = 0; i < stops.length; i += 1) {
       const { name, step, place } = stops[i] ?? {};
       if (name === undefined || step === undefined) {
@@ -276,13 +345,25 @@ async function played(browser: Browser, job: Job, hosts: Hosts, shots: boolean):
       rows.push(row);
       const see = async (at: Moment, stand: Stand) => {
         if (stand.step !== place) throw new Error(`the page stands at step ${stand.step}`);
-        row.stands.push({ at, stand });
+        const tagged =
+          at === "hint" && step.hint?.handle === "highlight"
+            ? await taggedOn(page, hosts.widgets[hosts.modules.indexOf(module)] ?? "")
+            : undefined;
+        row.stands.push({ at, stand, ...(tagged === undefined ? {} : { tagged }) });
         if (!shots) return;
-        const file = [module.name, topic, language, size, name, row.stands.length, at].join("-");
+        const window = size.replace("/", "-");
+        const file = [module.name, topic, language, window, name, row.stands.length, at].join("-");
         await page.screenshot({ path: join(SHOTS, `${file}.png`) });
       };
       try {
-        await see("opening", came ?? (await open(i)));
+        if (came === undefined) inked = undefined;
+        let opening = came ?? (await open(i));
+        if (isWritten(size) && inked !== step.stage) {
+          await written(page, opening);
+          inked = step.stage;
+          opening = await sweep<Stand>("still()");
+        }
+        await see("opening", opening);
         for (const act of actsOf(step)) {
           const stand = await sweep<Stand | null>(`play(${JSON.stringify(act)})`);
           if (stand !== null) await see(act.to, stand);

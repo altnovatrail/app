@@ -12,6 +12,7 @@ import {
   against,
   findingsOf,
   hiddenOf,
+  isWritten,
   kindsOf,
   knownOf,
   lineOf,
@@ -330,6 +331,27 @@ describe("the findings", () => {
     expect(told(`${moves} 3`, [row({ next })])).toEqual({ fresh: [`${moves} 5`], gone: [] });
   });
 
+  it("of a hint's tag are the words under it and every tag past the first, each of them new", () => {
+    const tagged = (tags: number, ...words: string[]) =>
+      row({ stands: [{ at: "hint", stand: WHOLE, tagged: { tags, words } }] });
+    expect(told("", [tagged(1)])).toEqual({ fresh: [], gone: [] });
+    const words = "small/a en 390x844 key-1 hint words";
+    const tags = "small/a en 390x844 key-1 hint tags";
+    expect(told("", [tagged(3, "6 cm", "4")])).toEqual({
+      fresh: [`${tags} 2`, `${words} 2`],
+      gone: [],
+    });
+    expect(told(`${words} 1`, [tagged(1, "6 cm")]).fresh).toEqual([]);
+    expect(told(`${words} 1`, [tagged(1, "6 cm", "4")]).fresh).toEqual([`${words} 2`]);
+  });
+
+  it("of a sheet written on are its own, by the height of its window", () => {
+    const size = "390x844/written";
+    expect(told("", [row({ ...hint(42), size })]).fresh).toEqual([
+      `small/a en ${size} key-1 hint statement 42`,
+    ]);
+  });
+
   it("are gone where the lesson was played and shows none, or has no such step", () => {
     const known = [
       "small/a en 390x844 key-1 hint statement 42",
@@ -389,6 +411,9 @@ describe("the findings", () => {
   it("refuse a line that is none, and a size that is none", () => {
     expect(() => knownOf("small/a en")).toThrow("not a line");
     expect(sizeOf("1194x834")).toEqual([1194, 834]);
+    expect(isWritten("1194x834")).toBe(false);
+    expect(sizeOf("390x844/written")).toEqual([390, 844]);
+    expect(isWritten("390x844/written")).toBe(true);
     expect(() => sizeOf("390")).toThrow("no size");
   });
 });

@@ -8,11 +8,24 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type * as open from "@altnovatrail/spec/formatv0/open";
 import { parse } from "yaml";
-import type { Act, Moment, Shown, Stand } from "../walk/sweep/stand.ts";
+import type { Act, Moment, Shown, Stand, Tagged } from "../walk/sweep/stand.ts";
 
-/** The languages a lesson is swept in, and the windows, CSS px: a phone's and two iPads', of 10.9 and 11 inches. */
+/** What a window's size ends in where the learner has written on the sheet of each stage at its opening. */
+const WRITTEN = "/written";
+
+/**
+ * The languages a lesson is swept in, and the windows, CSS px: a phone's and two iPads', of 10.9 and
+ * 11 inches, a phone's and an iPad's once more with a sheet the learner has written on, which app
+ * lays no more but holds where the strokes are.
+ */
 export const LANGUAGES = ["en", "ru"] as const;
-export const SIZES = ["390x844", "1180x820", "1194x834"] as const;
+export const SIZES = [
+  "390x844",
+  "1180x820",
+  "1194x834",
+  `390x844${WRITTEN}`,
+  `1180x820${WRITTEN}`,
+] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 
@@ -25,7 +38,12 @@ export interface Played {
   readonly step: string;
   /** It has a statement, whose first line may be hidden. */
   readonly worded: boolean;
-  readonly stands: { readonly at: Moment; readonly stand: Stand }[];
+  readonly stands: {
+    readonly at: Moment;
+    readonly stand: Stand;
+    /** At Hint, the tags by the parts it shows; none where no widget lays one. */
+    readonly tagged?: Tagged;
+  }[];
   /** What the screen showed from Next on till the next step was still; none before a task or the end. */
   next?: readonly Shown[];
   /** Why the step could not be played. */
@@ -322,10 +340,12 @@ export function findingsOf(played: readonly Played[]): readonly Finding[] {
   for (const each of played) {
     const key = stepOf(each);
     const height = heightOf(each.size);
-    for (const { at, stand } of each.stands) {
+    for (const { at, stand, tagged } of each.stands) {
       const hidden = hiddenOf(stand, each.worded, height);
       add(`${key} ${at} statement`, hidden.statement);
       add(`${key} ${at} picture`, hidden.picture);
+      add(`${key} ${at} words`, tagged?.words.length ?? 0);
+      add(`${key} ${at} tags`, Math.max(0, (tagged?.tags ?? 0) - 1));
     }
     const moves = movesOf(each.next ?? []);
     if (moves > MOVES) add(`${key} next moves`, moves);
@@ -335,9 +355,13 @@ export function findingsOf(played: readonly Played[]): readonly Finding[] {
 
 const byKey = (a: Finding, b: Finding) => byUnits(a.key, b.key);
 
+/** Whether a size is one with a sheet the learner has written on, as `390x844/written`. */
+export const isWritten = (size: string): boolean => size.endsWith(WRITTEN);
+
 /** The width and the height a size names, as `390x844`. */
 export function sizeOf(size: string): readonly [width: number, height: number] {
-  const [, width, height] = /^([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(size) ?? [];
+  const window = isWritten(size) ? size.slice(0, -WRITTEN.length) : size;
+  const [, width, height] = /^([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(window) ?? [];
   if (width === undefined || height === undefined) throw new Error(`no size of a window: ${size}`);
   return [Number(width), Number(height)];
 }
@@ -346,9 +370,13 @@ const heightOf = (size: string) => sizeOf(size)[1];
 
 // --- What is known ---
 
-/** How much worse than its line a finding may be, px or moves: as much differs from run to run. */
+/**
+ * How much worse than its line a finding may be, as much as differs from run to run: px, and moves;
+ * the tags and the words under one do not differ.
+ */
 const SLACK = 8;
-const SLACK_MOVES = 1;
+const SLACK_OF: Readonly<Record<string, number>> = { moves: 1, words: 0, tags: 0 };
+const slackOf = (key: string): number => SLACK_OF[key.slice(key.lastIndexOf(" ") + 1)] ?? SLACK;
 
 /** The lines of the list, `#` beginning a word for people. */
 export function knownOf(text: string): ReadonlyMap<string, number> {
@@ -425,7 +453,7 @@ export function against(known: ReadonlyMap<string, number>, outcome: Outcome): T
   return {
     fresh: findings.filter(({ key, amount }) => {
       const was = known.get(key);
-      return was === undefined || amount > was + (key.endsWith(" moves") ? SLACK_MOVES : SLACK);
+      return was === undefined || amount > was + slackOf(key);
     }),
     gone: [...known]
       .filter(

@@ -209,6 +209,7 @@ async function done(act: Act): Promise<boolean> {
 }
 
 const sweep: SweepPage = {
+  strokes: () => (canvas()?.history ?? []).filter(({ kind }) => kind === "write").length,
   still: () => still(STILL_OPENS),
   play: async (act) => ((await done(act)) ? still(STILL_ACTS) : null),
   next: async () => {

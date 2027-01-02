@@ -513,11 +513,9 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
   }, []);
 
   /**
-   * What a hint showed goes: the widget's highlights and showings, by the shell's handle `clear`,
-   * and the element's outline round them, as `clear` sent as a hint names no part. A highlight holds
-   * while its part does not change, and the element's outline goes by itself only with another view
-   * or a "right" of marks, so both would stay on a step judged right, and on the next where its view
-   * is the same.
+   * What a hint showed goes: the widget's highlights, with their tag, and its showings, by the
+   * shell's handle `clear`. A highlight holds while its part does not change, so it would stay on a
+   * step judged right, and on the next where its view is the same.
    */
   const unhint = useCallback(() => {
     const kind = segmentKind;

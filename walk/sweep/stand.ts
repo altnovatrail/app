@@ -22,6 +22,13 @@ export interface Stand {
   readonly letters: number;
 }
 
+/** The tags by the parts a hint shows, as the widget laid them. */
+export interface Tagged {
+  readonly tags: number;
+  /** What the widget has written under a tag. */
+  readonly words: readonly string[];
+}
+
 /** The card in one frame: its picture and its panel, each "" while it is out of sight. */
 export type Shown = readonly [paper: string, panel: string];
 
@@ -57,6 +64,8 @@ export type Act =
 
 /** The page's own hand on the sheet, `sweep` of its window. */
 export interface SweepPage {
+  /** How many strokes the learner's sheet has. */
+  readonly strokes: () => number;
   /** Where the card stands once it is still; refused where it never is, or its widget failed. */
   readonly still: () => Promise<Stand>;
   /** Does an act, and says where the card stands after it; null where the step has none such. */
