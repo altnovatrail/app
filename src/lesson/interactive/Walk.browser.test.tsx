@@ -538,7 +538,7 @@ describe("a lesson that goes by stages", () => {
         kept: 12,
       });
       await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-      const choices = within(await panel().findByRole("group", { name: "Choose" }));
+      const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
       await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
       await userEvent.click(await primary("Put it in the box"));
       await waitFor(() => expect(begun.map(segmentOf)).toEqual([5]));
@@ -586,7 +586,7 @@ describe("a lesson that goes by stages", () => {
     expect((canvas() as CanvasElement).tapOn).toEqual(["A", "B", "C", "D", "E"]);
     // The Box's marks are on the cards: on without the widget.
     await userEvent.click(await primary("Next"));
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     // The why has no words of its own: the question it is about stands, and what was to be done is gone.
     expect(panel().getByText(/Which one is a Bip\?$/)).toHaveClass("nt-hidden-label");
     expect(panel().queryByText(/tap away the others, one by one\.$/)).toBeNull();
@@ -664,7 +664,7 @@ describe("a lesson that goes by stages", () => {
   ] as const)("lays a fork's %s", async (_, short) => {
     await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: short ? SHORT : SIGNS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const group = await panel().findByRole("group", { name: "Choose" });
+    const group = await panel().findByRole("group", { name: /^Choose · / });
     const boxes = within(group)
       .getAllByRole("button")
       .map((button) => button.getBoundingClientRect());
@@ -677,10 +677,146 @@ describe("a lesson that goes by stages", () => {
     } else expect(rows).toBe(boxes.length);
   });
 
+  /** The last fork of the lesson on signs, its options as given, the first right; told in `language`. */
+  async function forkOf(texts: readonly string[], language: "en" | "ru" = "en") {
+    const lesson: open.Lesson = structuredClone(SIGNS);
+    const why = lesson.segments.at(-1)?.interactive?.walkthrough.steps.at(-1) as unknown as {
+      fork: { options: { text: string; right?: boolean; reply: string }[] };
+    };
+    why.fork.options = texts.map((text, i) => ({
+      text,
+      right: i === 0,
+      reply: "Look at the eyes.",
+    }));
+    const fixture = walkFixture({ ended: [2, 3, 4, 5], kept: 12, lesson });
+    render(inLanguage(fixture.element, language));
+    await fixture.ready;
+    const group = await screen.findByRole("group", { name: /^(?:Choose|Выбор) · / });
+    const buttons = within(group).getAllByRole("button");
+    /** The options' places on the screen, a line of numbers for each line of theirs. */
+    const lines = () => {
+      const tops = [...new Set(buttons.map((button) => button.offsetTop))];
+      return tops.map((top) => buttons.flatMap((one, i) => (one.offsetTop === top ? [i] : [])));
+    };
+    return { group, buttons, lines };
+  }
+
+  it.each([
+    [
+      "four short ones two by two",
+      Array(4).fill("Anna is first"),
+      [
+        [0, 1],
+        [2, 3],
+      ],
+    ],
+    ["three that fit in one row", ["4", "5", "6"], [[0, 1, 2]]],
+    [
+      "four words two by two, and never three and one",
+      Array(4).fill("the car wins"),
+      [
+        [0, 1],
+        [2, 3],
+      ],
+    ],
+    [
+      "a long one on a line of its own, and two short beside each other",
+      ["It starts at Ilya and ends at Maya", "by 60 km more", "by 60 km less"],
+      [[0], [1, 2]],
+    ],
+    [
+      "a short one alone over the whole line",
+      ["by 60 km more", "It starts at Ilya and ends at Maya"],
+      [[0], [1]],
+    ],
+  ])("lays a fork's options on a phone: %s", async (_, texts, expected) => {
+    await page.viewport(390, 844);
+    const { group, buttons, lines } = await forkOf(texts);
+    expect(lines()).toEqual(expected);
+    for (const line of expected) {
+      const row = line.map((i) => buttons[i] as HTMLElement);
+      // A line is filled from edge to edge, its options as wide as each other.
+      const widths = row.map((button) => button.offsetWidth);
+      if (row.length === 2) expect(Math.abs((widths[0] ?? 0) - (widths[1] ?? 0))).toBeLessThan(2);
+      const filled = widths.reduce((sum, width) => sum + width, 6 * (row.length - 1));
+      expect(Math.abs(filled - group.offsetWidth)).toBeLessThan(3);
+    }
+    for (const button of buttons) expect(button.offsetHeight).toBe(44);
+  });
+
+  it.each([
+    [320, "100%"],
+    [390, "200%"],
+  ])("keeps short options within the panel %i wide with letters of %s", async (width, size) => {
+    document.documentElement.style.fontSize = size;
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    await page.viewport(width, 844);
+    const { group, buttons } = await forkOf(Array(4).fill("the car wins"));
+    const over = document.querySelector(".nt-plaque-over") as HTMLElement;
+    expect(over.scrollWidth).toBeLessThanOrEqual(over.clientWidth);
+    for (const button of buttons) {
+      expect(button.offsetLeft + button.offsetWidth).toBeLessThanOrEqual(
+        group.offsetLeft + group.offsetWidth + 1,
+      );
+    }
+  });
+
+  it("begins three long options over the fold of a phone, 6 apart, under their number", async () => {
+    await page.viewport(390, 844);
+    const { buttons, lines } = await forkOf([
+      "It starts at Ilya and ends at Maya",
+      "It starts at Maya and ends at Ilya",
+      "It starts and ends at the tree",
+    ]);
+    expect(lines()).toEqual([[0], [1], [2]]);
+    expect(buttons.map((button) => button.offsetTop - (buttons[0]?.offsetTop ?? 0))).toEqual([
+      0, 50, 100,
+    ]);
+    expect(screen.getByText("Choose · 3 options")).toBeVisible();
+    const over = document.querySelector<HTMLElement>(".nt-plaque-over");
+    const fold = () => over?.getBoundingClientRect().bottom ?? 0;
+    await waitFor(() =>
+      expect(fold() - (buttons[2]?.getBoundingClientRect().top ?? 0)).toBeGreaterThan(4),
+    );
+  });
+
+  it.each([
+    [2, "Выбор · 2 варианта"],
+    [5, "Выбор · 5 вариантов"],
+  ])("counts %i options in Russian", async (count, told) => {
+    const { group } = await forkOf(Array(count).fill("5"), "ru");
+    expect(group).toHaveAccessibleName(told);
+  });
+
+  it("keeps the step's role on the line of its bars however many steps the stage has", async () => {
+    await page.viewport(390, 844);
+    const lesson: open.Lesson = structuredClone(SIGNS);
+    const walkthrough = lesson.segments[0]?.interactive?.walkthrough as unknown as {
+      steps: open.WalkthroughStep[];
+    };
+    const first = walkthrough.steps.find(({ stage }) => stage === "key") as open.WalkthroughStep;
+    walkthrough.steps = Array.from({ length: 9 }, () => structuredClone(first));
+    await renderWalk({ lesson });
+    const row = (await screen.findByText(/^Step 1 of 9$/)).parentElement as HTMLElement;
+    const bars = row.querySelector<HTMLElement>(".nt-walk-step-bars");
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    const middles = Array.from(row.children, (child) => {
+      const { top, bottom } = child.getBoundingClientRect();
+      return Math.round((top + bottom) / 2);
+    });
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2);
+    expect(bars?.childElementCount).toBe(9);
+    for (const bar of bars?.children ?? []) {
+      expect((bar as HTMLElement).offsetWidth).toBeGreaterThanOrEqual(6);
+    }
+  });
+
   it("says a fork's praise at the pick that ends it where every right option is to be picked", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: SHORT });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     const putIn = await primary("Put it in the box");
     await userEvent.click(choices.getByRole("button", { name: "I told" }));
     expect(panel().getByText("That’s it — say the signs, one at a time.")).toBeVisible();
@@ -816,7 +952,7 @@ describe("a lesson that goes by stages", () => {
   it("lights the chip at a fork's option that is a trap, and the pick still counts for nothing", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], kept: 12, lesson: TRAPS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     const putIn = await primary("Put it in the box");
     await userEvent.click(choices.getByRole("button", { name: "It has stripes, so it’s a Bip" }));
     expect(await panel().findByText("Trap")).toBeVisible();
@@ -867,7 +1003,7 @@ describe("a lesson that goes by stages", () => {
       over: RunEndReason.ABANDONED,
     });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
     expect(await screen.findByText("The lesson wasn't opened for 30 days")).toBeVisible();
@@ -883,7 +1019,7 @@ describe("a lesson that goes by stages", () => {
       kept: 12,
     });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
     // Task 3 of the stage, the segment 4, is still to do: its attempt begins.
@@ -896,7 +1032,7 @@ describe("a lesson that goes by stages", () => {
   it("reads the run again where lesson done is refused naming no task, and says so where none is left", async () => {
     const { asked } = await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, kept: 12 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     const before = asked.filter((each) => each === "run r1").length;
     await userEvent.click(await primary("Put it in the box"));
@@ -910,7 +1046,7 @@ describe("a lesson that goes by stages", () => {
     async (reread) => {
       await renderWalk({ ended: [2, 3, 4, 5], unsaid: true, reread, kept: 12 });
       await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-      const choices = within(await panel().findByRole("group", { name: "Choose" }));
+      const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
       await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
       await userEvent.click(await primary("Put it in the box"));
       if (reread === "gone") {
@@ -922,7 +1058,7 @@ describe("a lesson that goes by stages", () => {
   it("ends with no box where the package's catalogs cannot be read", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], noCatalogs: true, kept: 12 });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    const choices = within(await panel().findByRole("group", { name: "Choose" }));
+    const choices = within(await panel().findByRole("group", { name: /^Choose · / }));
     await userEvent.click(choices.getByRole("button", { name: "I told my grown-up" }));
     await userEvent.click(await primary("Put it in the box"));
     expect(await screen.findByRole("heading", { level: 2, name: "Lesson complete" })).toBeVisible();
@@ -2565,7 +2701,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
     marks.mockRestore();
     // Why, a step with no instruction on its paper: its words stay under a wrong option's.
     await userEvent.click(await primary("Next"));
-    const reasons = await panel().findByRole("group", { name: "Choose" });
+    const reasons = await panel().findByRole("group", { name: /^Choose · / });
     const why = plaque.querySelector(".nt-bubble")?.textContent ?? "no words";
     const [wrong, right] = [false, true].map((held) => {
       const steps = SIGNS.segments.flatMap((each) => each.interactive?.walkthrough.steps ?? []);
@@ -2636,7 +2772,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
       await userEvent.click(await primary("Check"));
       judge.mockRestore();
       await userEvent.click(await primary("Next"));
-      await panel().findByRole("group", { name: "Choose" });
+      await panel().findByRole("group", { name: /^Choose · / });
       await waitFor(() => expect(canvas()?.paper?.statement).not.toBe(picture));
       await frames();
       expect(canvas()).toBe(sheet);
@@ -2652,7 +2788,7 @@ describe("a lesson that goes by stages, with its widget's files", () => {
   it("puts the technique in the box at the Box's last choice alone", async () => {
     await renderWalk({ ended: [2, 3, 4, 5], kept: 11, lesson: TWO_WHYS });
     await screen.findByRole("heading", { level: 1, name: "Find it by its signs" });
-    expect(await panel().findByRole("group", { name: "Choose" })).toBeVisible();
+    expect(await panel().findByRole("group", { name: /^Choose · / })).toBeVisible();
     expect(await primary("Next")).toBeVisible();
     expect(panel().queryByRole("button", { name: "Put it in the box" })).toBeNull();
     const right = "It has stripes and two eyes, like every Bip";

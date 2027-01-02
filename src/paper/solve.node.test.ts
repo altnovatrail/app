@@ -300,6 +300,13 @@ describe("what a Check of a task from paper came to", () => {
       line: "Answer removed",
       gone: "October",
     });
+    const named = { kind: "not-yet", read: "October", parts: [], chose: true };
+    expect(paperCard(named as PaperVerdict, en)).toEqual({
+      kind: "not-yet",
+      title: "Not yet",
+      line: "You chose October",
+      chose: true,
+    });
     expect(paperCard({ kind: "used-up" }, WORDS.ru)).toEqual({
       kind: "used-up",
       title: "Пока не получилось",

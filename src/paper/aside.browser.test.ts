@@ -905,6 +905,39 @@ describe("the sheet over a lesson's plaque", () => {
     expect([host.zoom, viewport.scrollTop]).toEqual([1, 0]);
   });
 
+  it("draws a tapped card with work on its sheet back till its letters are a phone's, and a clean one less", async () => {
+    await page.viewport(1180, 820);
+    const wide = { left: 360, width: 800, height: 1000, widget: { left: 360, width: 800 } };
+    // Letters of 29 on a paper of 800; 72 to 659, for 1000 of the card.
+    const step = { tapped: true, letters: 14.5 };
+    const stroke = { id: 1, kind: "pen", points: [{ x: 1, y: 1, t: 1, p: 0.5 }] };
+    const written = { kind: "write", t: 1, stroke };
+    const clean = sheetWith(wide);
+    expect(standWhole(clean.host, 671, undefined, step)).toBeUndefined();
+    const { host, at } = sheetWith(wide);
+    Object.assign(host, { history: [written] });
+    expect(standWhole(host, 671, undefined, step)).toBeDefined();
+    expect(host.zoom).toBe(0.587);
+    expect(at().bottom).toBeLessThanOrEqual(659);
+    // To 16 and no less: 0.552 of it.
+    const tall = sheetWith({ ...wide, height: 1100 });
+    Object.assign(tall.host, { history: [written] });
+    expect(standWhole(tall.host, 671, undefined, step)).toBeUndefined();
+  });
+
+  it("keeps a card grown again clear of the room a plaque has beside it", async () => {
+    await page.viewport(1180, 820);
+    const { host, viewport } = sheetWith({ left: 420, width: 700, height: 800 });
+    const step = { tapped: false, least: 0.8 };
+    const first = standWhole(host, 760, undefined, step) as Aside;
+    expect([host.zoom, viewport.scrollLeft]).toEqual([0.845, 0]);
+    const more = standWhole(host, 800, first, { ...step, anew: true }) as Aside;
+    // About its middle it would go to the sheet's start as it grows, over that room.
+    expect(host.zoom).toBeCloseTo(0.895, 3);
+    expect(viewport.scrollLeft).toBe(0);
+    expect(more.from.left).toBe(0);
+  });
+
   it("leaves the sheet as it stood under a card too tall, or zoomed by the learner since", async () => {
     await page.viewport(390, 844);
     const { host, viewport } = sheetWith({ ...card, height: 580 });

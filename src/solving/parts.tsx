@@ -143,6 +143,7 @@ export function VerdictCard({
   kind,
   title,
   line,
+  chose,
   gone,
   tail,
   track,
@@ -151,9 +152,11 @@ export function VerdictCard({
   readonly kind: CardKind;
   readonly title: string;
   readonly line?: string | undefined;
+  /** The line names the option chosen, which stands on the sheet: no more than its first words. */
+  readonly chose?: boolean | undefined;
   /** An option taken out of the band, struck out after the line. */
   readonly gone?: string | undefined;
-  /** Words after the option struck out. */
+  /** Words after the option struck out, or after the one chosen, which then has one line. */
   readonly tail?: string | undefined;
   /** A reading's track, once it went on to a later model. */
   readonly track?: CardTrack | undefined;
@@ -168,7 +171,7 @@ export function VerdictCard({
       </span>
       <div className="nt-card-words">
         <span className="nt-card-title">{title}</span>
-        <CardLine line={line} gone={gone} tail={tail} />
+        <CardLine line={line} chose={chose} gone={gone} tail={tail} />
         {kind === "reading" && track !== undefined ? <ModelTrack {...track} /> : null}
       </div>
       {children}
@@ -179,17 +182,20 @@ export function VerdictCard({
 /** A card's line, and the option taken out of the band after it, struck out. */
 function CardLine({
   line,
+  chose,
   gone,
   tail,
 }: {
   readonly line?: string | undefined;
+  readonly chose?: boolean | undefined;
   readonly gone?: string | undefined;
   readonly tail?: string | undefined;
 }) {
   if (line === undefined || line === "") return null;
+  const cut = chose === true && tail !== undefined;
   return (
-    <span className="nt-card-line">
-      {line}
+    <span className="nt-card-line" data-chose={chose === true && !cut ? true : undefined}>
+      {cut ? <span className="nt-card-chosen">{line}</span> : line}
       {gone === undefined ? null : (
         <>
           {" "}
@@ -240,6 +246,8 @@ export interface RoomCard {
   readonly kind: Exclude<CardKind, "grown">;
   readonly title: string;
   readonly line: string;
+  /** The line names the option chosen, and keeps to its first words. */
+  readonly chose?: boolean;
   /** An option taken out of the band, struck out after the line. */
   readonly gone?: string;
   /** A reading's track, of as many models. */
@@ -321,7 +329,7 @@ export function CardRoom({
           </span>
           <div className="nt-card-words">
             <span className="nt-card-title" data-word={card.title} />
-            <span className="nt-card-line" data-word={card.line}>
+            <span className="nt-card-line" data-word={card.line} data-chose={card.chose}>
               {card.gone === undefined ? null : (
                 <>
                   {" "}

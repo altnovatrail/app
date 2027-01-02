@@ -19,7 +19,9 @@ import {
   marksOnWords,
   offersUnsure,
   openingStop,
+  optionInHalf,
   optionsInRow,
+  pairsOf,
   pastStopped,
   picksAtTap,
   pickWords,
@@ -312,6 +314,20 @@ describe("a step judged on the device", () => {
     expect(optionsInRow(short("Zoe is first!", "Jon first"))).toBe(false);
     expect(optionsInRow(short("Ema first", "the helicopter"))).toBe(false);
     expect(optionsInRow(interactive(5).walkthrough.steps[2]?.fork as open.Fork)).toBe(false);
+  });
+
+  it("lets an option share its line while it is no longer than half a phone's", () => {
+    expect(optionInHalf({ text: "by 60 km more" })).toBe(true);
+    // Twenty characters, by what is read and not by code units, and one more.
+    expect(optionInHalf({ text: "🙂".repeat(20) })).toBe(true);
+    expect(optionInHalf({ text: "x".repeat(21) })).toBe(false);
+  });
+
+  it("takes a fork's options two by two, in their order", () => {
+    const fork = (...texts: string[]): open.Fork => ({ options: texts.map((text) => ({ text })) });
+    const told = (each: open.Fork) => pairsOf(each).map((pair) => pair.map(({ text }) => text));
+    expect(told(fork("4", "5"))).toEqual([["4", "5"]]);
+    expect(told(fork("4", "5", "6", "7", "8"))).toEqual([["4", "5"], ["6", "7"], ["8"]]);
   });
 
   it("reads what the widget's state says is chosen", () => {

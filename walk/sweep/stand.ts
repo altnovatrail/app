@@ -17,6 +17,8 @@ export interface Stand {
   readonly plaque: Box | null;
   /** The plaque stands in the middle, over the sheet's foot, and not beside the card. */
   readonly over: boolean;
+  /** The choices over the plaque's row, in their order: how much of each is in sight, of its height, px. */
+  readonly choices: readonly (readonly [seen: number, height: number])[];
   /** Where the first line of the statement begins, and how tall its letters are drawn. */
   readonly line: readonly [left: number, top: number];
   readonly letters: number;

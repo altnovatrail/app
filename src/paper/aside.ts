@@ -40,7 +40,11 @@ const TARGET = 44;
  * nothing on it is tapped, and its picture is what is spoken of.
  */
 const LEAST_SEEN = 0.6;
-/** And one tapped on the sheet, where its statement's letters stay a phone's 16 CSS px. */
+/**
+ * And one tapped on the sheet, where its statement's letters stay a phone's 16 CSS px. A sheet with work
+ * on it goes back as far as they stay so: its paper lies as large as a step before left it, and the
+ * tallest card on an iPad's stands whole at no more.
+ */
 const LEAST_TAPPED = 0.8;
 /** The statement's letters of a card drawn back `far`, CSS px: a little larger where the widget is tapped. */
 const SEEN_LETTERS = 9;
@@ -308,9 +312,8 @@ function leastOfStep(
   }
   const size = (((paper.right - paper.left) * letters) / 400) * (learner / sheet.zoom);
   const seen = far ? (wordless ? 0 : SEEN_LETTERS) : STEP_LETTERS;
-  const [least, read] = tapped
-    ? [LEAST_TAPPED, far ? SEEN_TAPPED : READ_LETTERS]
-    : [LEAST_SEEN, seen];
+  const touched = hasWork(sheet) ? Math.min(LEAST_TAPPED, READ_LETTERS / size) : LEAST_TAPPED;
+  const [least, read] = tapped ? [touched, far ? SEEN_TAPPED : READ_LETTERS] : [LEAST_SEEN, seen];
   // A paper laid small already goes no further back than its instruction is read at.
   const small = instructed && !far ? Math.min(1, STEP_LETTERS / size) : 0;
   return Math.max(kept, small, Math.min(LEAST, Math.max(least, read / size)));
@@ -512,8 +515,11 @@ export function standWhole(
   const room = { floor: foot - GAP, step };
   if (!standOver(sheet, viewport, card, from.zoom, room)) return undefined;
   if (sheet.zoom !== from.zoom) holdPaper(sheet);
-  // Grown again to the learner's zoom, it lies across where they had it.
-  if (sheet.zoom === from.zoom) viewport.scrollTo({ left: from.left, behavior: "instant" });
+  // Grown again to the learner's zoom, it lies across where they had it; and no further to the sheet's
+  // start than that where the plaque has its room beside it there.
+  if (sheet.zoom === from.zoom || (step.least !== undefined && viewport.scrollLeft > from.left)) {
+    viewport.scrollTo({ left: from.left, behavior: "instant" });
+  }
   return { from, to: standOf(sheet, viewport) };
 }
 

@@ -2505,13 +2505,13 @@ export function Solve({
 }
 
 /** A card's line with the marker's after it, " · " between. */
-function withLine<T extends { readonly line: string | undefined; readonly gone?: string }>(
-  card: T,
+function withLine(
+  card: ReturnType<typeof paperCard>,
   more: string | undefined,
-): T & { readonly tail?: string } {
+): typeof card & { readonly tail?: string } {
   if (more === undefined) return card;
-  // After an option struck out, the words go on after its chip.
-  if (card.gone !== undefined) return { ...card, tail: ` · ${more}` };
+  // After an option struck out, the words go on after its chip, and after one chosen, after its first words.
+  if (card.gone !== undefined || card.chose) return { ...card, tail: ` · ${more}` };
   return { ...card, line: card.line === undefined ? more : `${card.line} · ${more}` };
 }
 
@@ -2556,6 +2556,7 @@ function optionCards(
       kind: "not-yet",
       title: words.text("task.not-yet"),
       line: words.text(key, { text }),
+      chose: key === "paper.chose",
       buttons: again,
     }));
   const lastTry: RoomCard[] = [

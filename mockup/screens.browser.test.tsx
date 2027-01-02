@@ -134,6 +134,7 @@ import { routedApi } from "../src/test/api.ts";
 import { memoryDevice } from "../src/test/device.ts";
 import { keepBySystem } from "../src/test/insets.ts";
 import { inLanguage } from "../src/test/language.tsx";
+import { SIGNS } from "../src/test/lesson.ts";
 import { fakeSignIn } from "../src/test/signin.ts";
 import { fakeSpeech, voice } from "../src/test/speech.ts";
 import { type WalkSetup, walkFixture } from "../src/test/walk.tsx";
@@ -368,6 +369,22 @@ function signs(setup: WalkSetup = {}) {
   return () => inLanguage(speaking(walkFixture({ widgets, files, ...setup }).element));
 }
 
+/** The same with options on its Fork, in place of its marks, and the tutor's words of them. */
+function signsFork(line: string, texts: readonly string[], right: number) {
+  const lesson = structuredClone(SIGNS);
+  const steps = lesson.segments[0]?.interactive?.walkthrough
+    .steps as unknown as open.WalkthroughStep[];
+  const at = steps.findIndex(({ stage }) => stage === "fork");
+  const { marks: _, ...step } = steps[at] as open.WalkthroughStep;
+  const options = texts.map((text, i) => ({
+    text,
+    right: i === right,
+    reply: "Check both signs.",
+  }));
+  steps[at] = { ...step, lines: [line], fork: { options } } as unknown as open.WalkthroughStep;
+  return signs({ kept: 5, lesson });
+}
+
 /** The lesson's sheet. */
 const signsSheet = () => document.querySelector("novatrail-canvas") as CanvasElement;
 
@@ -555,6 +572,10 @@ const SIGNS_WHY =
 const SIGNS_SIGNALS =
   "app says the signals of the class in the plaque, over the tutor's words: the widget's scene has no place for them, as the mockup's panel has";
 
+/** The phone's plaque held low over options of a line each. */
+const SIGNS_HELD =
+  "app holds the plaque low only under a card that needs its room, as this one does not; the mockup draws it held, so that the fold is seen";
+
 /** The phone's plaque with no words of the tutor in its row, its verdict over it. */
 const SIGNS_WORDLESS =
   "with no words in its row app draws no tutor's sign beside nothing, and the switch of voicing shares the row of the buttons; the mockup keeps the sign and the switch on a row of their own";
@@ -625,6 +646,21 @@ const SIGNS_VERDICT: readonly Region[] = [
     app: { css: ".nt-walk-verdict-title" },
     followsText: "start",
   },
+];
+
+/** The options of a step, under their count: the first `shown` of them. */
+const signsChoices = (shown: number): readonly Region[] => [
+  {
+    name: "the count of the options",
+    mockup: { css: '[role="group"] > span:first-child' },
+    app: { css: ".nt-walk-choices > legend" },
+    followsText: "start",
+  },
+  ...Array.from({ length: shown }, (_, i) => ({
+    name: `option ${i + 1}`,
+    mockup: { css: `[role="group"] button >> nth=${i}` },
+    app: { css: `button.nt-walk-choice >> nth=${i}` },
+  })),
 ];
 
 /** The step's place in Key, and the chip of its role. */
@@ -10670,6 +10706,33 @@ const SCREENS: readonly Compared[] = [
       await signsCheck("Correct");
     },
     regions: signsRegions([...SIGNS_VERDICT], false, true),
+  },
+  {
+    state: "signs-fork-short",
+    draw: signsFork(
+      "How many creatures have spots and two eyes? Choose the number.",
+      ["None of them", "One of them", "Two of them", "All of them"],
+      2,
+    ),
+    settle: () => signsShown(),
+    regions: signsRegions([...signsChoices(4), SIGNS_HINT]),
+  },
+  {
+    state: "signs-fork-long",
+    draw: signsFork(
+      "Which way finds every one of them, and no other?",
+      [
+        "Check the spots, then count the eyes",
+        "Take every card that has two eyes",
+        "Take the cards that look alike",
+      ],
+      0,
+    ),
+    settle: () => signsShown(),
+    regions: (device) =>
+      signsRegions([...signsChoices(2), SIGNS_HINT])(device).map((region, i) =>
+        device === "ipad" || i < 3 ? region : differing(region, ["y", "height"], SIGNS_HELD),
+      ),
   },
   {
     state: "signs-recognize-wrong",

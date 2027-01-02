@@ -1124,9 +1124,10 @@ it("opens the options as the attempt's last submission left them", async () => {
 /**
  * The answers of `CHOICE` as api gives them under its last answer: October, the first wrong option,
  * taken out, January and December left in that order; the key solves, and a wrong last answer — or
- * on a choice of two, `two`, the first wrong tap — uses the answers up, with the engine's next.
+ * on a choice of two, `two`, the first wrong tap — uses the answers up, with the engine's next. Of
+ * other options than the months, `left` are those left.
  */
-function lastAnswered(two = false) {
+function lastAnswered(two = false, left: readonly string[] = ["January", "December"]) {
   let wrong = 0;
   return (request: SubmitWorkRequest): MessageInitShape<typeof SubmitWorkResponseSchema> => {
     const value = request.tappedChoices[0]?.value ?? "";
@@ -1142,7 +1143,7 @@ function lastAnswered(two = false) {
       ...(right
         ? { solved: {}, closed: CloseReason.CORRECT, next }
         : wrong === 1 && !two
-          ? { lastAnswer: { answerOptions: ["January", "December"], removedOption: value } }
+          ? { lastAnswer: { answerOptions: [...left], removedOption: value } }
           : { closed: CloseReason.ANSWERS_USED_UP, next }),
     };
   };
@@ -1172,6 +1173,91 @@ it("gives the last answer on a wrong option: it leaves the band, the others blue
   expect(await screen.findByText("Correct")).toBeVisible();
   expect(sheet().optionTries).toBeUndefined();
   expect(sheet().optionVerdicts).toEqual([null, "correct"]);
+});
+
+describe("options that are an answer with its reason", () => {
+  const REASONS = {
+    en: [
+      "Possible: first cut two rows of three, then build the last corner from the rest.",
+      "Impossible: there are two more black cells, and each piece takes one of a colour.",
+      "Impossible: we tried six different ways, and two cells were left over every time.",
+      "Possible: there are 62 cells, an even number, so the pieces cover the whole board.",
+      "Impossible: two corners are cut off, and no piece can lie beside a missing corner.",
+    ],
+    ru: [
+      "Можно: сначала отрезать два ряда по три, а из остатка сложить последний уголок.",
+      "Нельзя: чёрных клеток на две больше, а каждая фигурка берёт их поровну с белыми.",
+      "Нельзя: мы пробовали шесть разных способов, и каждый раз оставались две клетки.",
+      "Можно: клеток 62, это делится на два, значит, фигурок хватит на всю эту доску.",
+      "Нельзя: у доски вырезаны два угла, и фигурку рядом с вырезом не положить никак.",
+    ],
+  };
+  const TEXT = {
+    en: "A board with two corner cells cut off. Do 31 dominoes cover it?",
+    ru: "Доска без двух угловых клеток. Закроют ли её 31 костяшка домино?",
+  };
+
+  /** The five of them on a phone, their band open, and how many stand whole over the screen's foot. */
+  async function reasoned(language: "en" | "ru", answer: Setup["answer"]) {
+    onScreen(390, 844);
+    await page.viewport(390, 844);
+    await renderSheet({
+      task: { ...CHOICE, statement: [{ text: TEXT[language] }] },
+      options: REASONS[language],
+      textLanguage: language,
+      answer,
+    });
+    await paperLaid();
+    sheet().shadowRoot?.querySelector<HTMLElement>(".tracing-choices .reveal")?.click();
+    return () => {
+      const foot = document.querySelector(".nt-task-foot")?.getBoundingClientRect().top ?? 0;
+      const options = sheet().shadowRoot?.querySelectorAll(".options button") ?? [];
+      return Array.from(options, (one) => one.getBoundingClientRect()).filter(
+        ({ top, bottom, height }) => height > 0 && top >= 0 && bottom <= foot,
+      ).length;
+    };
+  }
+
+  it.each(["en", "ru"] as const)(
+    "are all in sight on a phone, and the card of the one taken out stays as low (%s)",
+    async (language) => {
+      const inSight = await reasoned(language, lastAnswered(false, REASONS[language].slice(1)));
+      await expect.poll(inSight).toBe(5);
+      tap(0);
+      expect(await screen.findByText("Answer removed")).toBeVisible();
+      await expect.poll(inSight).toBe(4);
+      const gone = document.querySelector(".nt-card-verdict del.nt-card-gone") as HTMLElement;
+      // Its first words on one line, the rest cut by "…"; a screen reader has them all.
+      expect(gone.textContent).toBe(REASONS[language][0]);
+      expect(gone.offsetHeight).toBe(22);
+      expect(gone.scrollWidth).toBeGreaterThan(gone.clientWidth);
+      const words = gone.closest(".nt-card-words") as HTMLElement;
+      expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+    },
+  );
+
+  it("are named on the card by no more than two lines", async () => {
+    const inSight = await reasoned("en", (request) => ({
+      items: [
+        {
+          verdict: "not_yet",
+          answerSlots: [
+            {
+              answerSlot: { item: 1, slot: 1 },
+              verdict: "not_yet",
+              value: request.tappedChoices[0]?.value ?? "",
+            },
+          ],
+        },
+      ],
+      wrongAnswers: 1,
+    }));
+    tap(0);
+    const line = await screen.findByText(`You chose ${REASONS.en[0]}`);
+    expect(line.scrollHeight).toBeGreaterThan(line.clientHeight);
+    expect(line.clientHeight).toBeLessThan(40);
+    await expect.poll(inSight).toBe(5);
+  });
 });
 
 it("uses the answers up on a wrong last answer: a calm card with Next task alone, the band grey, Check reading nothing", async () => {

@@ -948,7 +948,12 @@ export const ru = {
   "walk.next": "Дальше",
   "walk.to-box": "Положить в шкатулку",
   "walk.home": "На главную",
-  "walk.choose": "Выбор",
+  "walk.choose": plural({
+    one: "Выбор · {count} вариант",
+    few: "Выбор · {count} варианта",
+    many: "Выбор · {count} вариантов",
+    other: "Выбор · {count} варианта",
+  }),
   "walk.or": "Или",
   "walk.unsure": "Пока не знаю",
   "walk.signals": "Как узнать: {title}",

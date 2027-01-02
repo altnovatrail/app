@@ -69,6 +69,17 @@ function placeOf(element: HTMLElement | null): Box | null {
   return [left, top, left + offsetWidth, top + offsetHeight];
 }
 
+/** How much of each choice over the plaque's row its fold leaves in sight, and how tall it is. */
+function choicesOf(plaque: HTMLElement | null): Stand["choices"] {
+  const over = plaque?.querySelector(".nt-plaque-over")?.getBoundingClientRect();
+  if (plaque === null || over === undefined) return [];
+  return Array.from(plaque.querySelectorAll(".nt-plaque-over .nt-walk-choice"), (choice) => {
+    const { top, bottom, height } = choice.getBoundingClientRect();
+    const seen = Math.min(bottom, over.bottom) - Math.max(top, over.top);
+    return [Math.max(0, Math.round(seen)), Math.round(height)] as const;
+  });
+}
+
 function stand(): Stand {
   const sheet = canvas();
   const plaque = document.querySelector<HTMLElement>(".nt-tutor-plaque");
@@ -85,6 +96,7 @@ function stand(): Stand {
       .filter((box) => box !== null),
     plaque: placeOf(plaque),
     over: plaque?.dataset.at !== "side",
+    choices: choicesOf(plaque),
     line: [Math.round(left + FIRST.x * scale), Math.round(top + FIRST.y * scale)],
     letters:
       Math.round((statementLetters(statementWidth()) / 400) * statementWidth() * scale * 10) / 10,

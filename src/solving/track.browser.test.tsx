@@ -1,6 +1,6 @@
 // The track of a reading gone on to a later model keeps to one row of the card at any width, in
 // Russian too, whose words are the longest: only the step that reads says its word, the others an
-// icon each.
+// icon each. And the line of a card that names an option chosen keeps to two lines, however long the option.
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import "../theme/theme.css";
@@ -72,5 +72,37 @@ describe("the track of a closer reading", () => {
       ["now", "closer", true],
       ["ahead", "closest", true],
     ]);
+  });
+});
+
+describe("the line that names the option chosen", () => {
+  /** The card's line in a column as wide as a phone's words have, of an option this long, with `tail` after it. */
+  const lineOf = (line: string, tail?: string) => {
+    const { container } = render(
+      inLanguage(
+        <div style={{ inlineSize: "335px" }}>
+          <VerdictCard kind="not-yet" title="Not yet" line={line} chose tail={tail} />
+        </div>,
+      ),
+    );
+    return container.querySelector(".nt-card-line") as HTMLElement;
+  };
+  const LONG =
+    "You chose Impossible: there are two more black cells, and each piece takes one of each.";
+  const MARKER = " · Tap the marker";
+
+  it("is no more than two lines, and leaves one of them to the marker's words", () => {
+    const one = lineOf("You chose 12").offsetHeight;
+    expect(Math.abs(lineOf(LONG).offsetHeight - 2 * one)).toBeLessThanOrEqual(1);
+    const marked = lineOf(LONG, MARKER);
+    expect(marked.offsetHeight).toBeLessThanOrEqual(2 * one + 2);
+    expect(marked.textContent).toBe(`${LONG}${MARKER}`);
+  });
+
+  it("holds a short option and the marker's words together", () => {
+    const one = lineOf("You chose 12").offsetHeight;
+    const marked = lineOf("You chose 12", MARKER);
+    expect(marked.offsetHeight).toBeLessThanOrEqual(one + 2);
+    expect(marked.textContent).toBe("You chose 12 · Tap the marker");
   });
 });

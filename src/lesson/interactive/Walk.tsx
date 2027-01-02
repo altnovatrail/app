@@ -29,7 +29,15 @@ import type {
   WidgetStateEvent,
 } from "@altnovatrail/spec/canvas";
 import type * as open from "@altnovatrail/spec/formatv0/open";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { useApi } from "../../api/ApiContext.tsx";
 import { type Failure, parseFailure } from "../../api/failure.ts";
@@ -90,8 +98,10 @@ import {
   marksOnWords,
   offersUnsure,
   openingStop,
+  optionInHalf,
   optionsInRow,
   type PickWord,
+  pairsOf,
   pastStopped,
   picksAtTap,
   pickWords,
@@ -1728,7 +1738,11 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
           phase !== "walk" ? undefined : role !== undefined && stage !== undefined ? (
             <div className="nt-walk-step">
               <span>{words.text("walk.step", { n: at - stage.first + 1, total: stageSteps })}</span>
-              <span className="nt-walk-step-bars" aria-hidden="true">
+              <span
+                className="nt-walk-step-bars"
+                style={{ "--nt-steps": stageSteps } as CSSProperties}
+                aria-hidden="true"
+              >
                 {Array.from({ length: stageSteps }, (_, i) => (
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: one bar a step, in order.
@@ -1803,26 +1817,34 @@ export function Walk({ profileId, adult, device, opened, onEnded }: WalkProps) {
             {waiting && step?.fork !== undefined ? (
               <fieldset
                 className="nt-walk-choices"
-                data-layout={optionsInRow(step.fork) ? "row" : undefined}
+                data-layout={optionsInRow(step.fork) ? "row" : "lines"}
               >
-                <legend>{words.text("walk.choose")}</legend>
-                {step.fork.options.map((option, i) => {
-                  const picked = state.picked.includes(i);
-                  return (
-                    <button
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the options never move.
-                      key={i}
-                      type="button"
-                      className="nt-walk-choice"
-                      aria-pressed={picked}
-                      data-tone={picked ? (option.right === true ? "right" : "wrong") : undefined}
-                      onClick={() => pickOption(i)}
-                      {...lang}
-                    >
-                      {heldText(option.text)}
-                    </button>
-                  );
-                })}
+                <legend>{words.text("walk.choose", { count: step.fork.options.length })}</legend>
+                {pairsOf(step.fork).map((pair, nth) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the options never move.
+                  <div key={nth} className="nt-walk-pair" data-alone={pair.length === 1}>
+                    {pair.map((option, side) => {
+                      const i = nth * 2 + side;
+                      const picked = state.picked.includes(i);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          className="nt-walk-choice"
+                          data-half={optionInHalf(option)}
+                          aria-pressed={picked}
+                          data-tone={
+                            picked ? (option.right === true ? "right" : "wrong") : undefined
+                          }
+                          onClick={() => pickOption(i)}
+                          {...lang}
+                        >
+                          {heldText(option.text)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </fieldset>
             ) : null}
             {mayBeUnsure ? (

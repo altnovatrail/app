@@ -1288,7 +1288,7 @@ export const en = {
   "walk.to-box": "Put it in the box",
   "walk.home": "Back to Home",
   /** The name of a step's options in the panel. */
-  "walk.choose": "Choose",
+  "walk.choose": plural({ one: "Choose · {count} option", other: "Choose · {count} options" }),
   /** The name of a guess's one choice of app's own, beside the widget's options. */
   "walk.or": "Or",
   "walk.unsure": "Not sure yet",

@@ -260,13 +260,29 @@ export function forkPick(
 /** The most characters an option may have and still stand in a row with the fork's others. */
 const SHORT_OPTION = 12;
 
+/** The most characters an option may have and still share a line with one other. */
+const HALF_OPTION = 20;
+
 /**
- * Whether a fork's options stand side by side, as short words do — "4 · 5 · 6", "Ema first" —,
- * rather than a line each, which on a phone grows the panel over the widget it asks about. One
- * longer option keeps every option on a line of its own, as words that long would break in a row.
+ * Whether a fork's options stand side by side in one row, as short words do — "4 · 5 · 6", "Ema
+ * first" —, rather than by lines, which on a phone grow the panel over the widget it asks about. One
+ * longer option takes them all out of the row, as words that long would break in it.
  */
 export function optionsInRow(fork: open.Fork): boolean {
   return fork.options.every((option) => [...option.text].length <= SHORT_OPTION);
+}
+
+/** A fork's options two by two, in their order: a row that does not fit breaks between two pairs. */
+export function pairsOf({ options }: open.Fork): readonly (readonly open.ForkOption[])[] {
+  return options.flatMap((_, i) => (i % 2 === 0 ? [options.slice(i, i + 2)] : []));
+}
+
+/**
+ * Whether an option out of the row may still share its line with the one beside it, half the panel each
+ * — "by 60 km more" —: a longer one is read on a line of its own, wherever it would fit.
+ */
+export function optionInHalf(option: { readonly text: string }): boolean {
+  return [...option.text].length <= HALF_OPTION;
 }
 
 /**

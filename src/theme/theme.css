@@ -6452,14 +6452,24 @@ main.nt-task-screen > .nt-task-foot {
     flex-basis: 13rem;
   }
 }
-/* The option a first wrong tap took out of the band: a chip of 22 after the line, struck out. */
+/*
+ * The option a first wrong tap took out of the band: a chip of 22 after the line, struck out. A long
+ * one, as an answer with its reason, keeps to its first words, as the line that names the option chosen
+ * does to two lines: a taller card would take its room from the options on the sheet, which a phone
+ * draws smaller for it. The screen's status line says them whole.
+ */
 .nt-card-gone {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  box-sizing: border-box;
   block-size: 1.375rem;
+  max-inline-size: calc(100% - 0.375rem);
   margin-inline-start: 0.375rem;
   padding: 0 0.5rem;
+  overflow: hidden;
   border-radius: 999px;
+  line-height: 1.375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: #fff1e6;
   color: #a04100;
   font-weight: 500;
@@ -6486,6 +6496,20 @@ main.nt-task-screen > .nt-task-foot {
   color: var(--nt-text-muted);
   font-size: var(--nt-size-caption);
   line-height: 1.35;
+}
+.nt-card-chosen {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.nt-card-line[data-chose="true"] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 /*
  * A reading gone on to a later model (the mockup's `task-reading-closer`): its ring on the accent's
@@ -14789,12 +14813,17 @@ button.nt-stage-adult .nt-stage-name {
   font-weight: var(--nt-weight-bold);
   line-height: 1.0625rem;
 }
+/* As narrow as they must be for the role's chip to stay on the line: a second line would take the
+   choices over it half an option's height. */
 .nt-walk-step-bars {
   display: flex;
+  flex: 1 1 auto;
   gap: 0.1875rem;
+  max-inline-size: calc(var(--nt-steps, 1) * 1.5625rem - 0.1875rem);
 }
 .nt-walk-step-bars > span {
-  inline-size: 1.375rem;
+  flex: 1 0 0.375rem;
+  inline-size: 0.375rem;
   block-size: 0.3125rem;
   border-radius: 0.1875rem;
   background: rgba(118, 118, 128, 0.24);
@@ -14876,23 +14905,30 @@ button.nt-stage-adult .nt-stage-name {
   margin: 0.25rem 0 0;
   padding-inline-start: 1.25rem;
 }
+/*
+ * A long option on a line of its own, and two short ones on one, each as wide as half of it: one that
+ * does not fit its half goes on a line of its own too, and one with no short one beside it fills its.
+ * Each is a target of 44 and no taller, 6 apart, so that where a phone's plaque is held three long ones
+ * begin over its fold.
+ */
 .nt-walk-choices {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  flex-flow: row wrap;
+  gap: 0.375rem;
   margin: 0.125rem 0 0;
   padding: 0;
   border: 0;
 }
 .nt-walk-choices > legend {
-  margin-block-end: 0.5rem;
+  margin-block-end: 0.375rem;
   padding: 0;
   color: var(--nt-text-muted);
   font-size: 0.78125rem;
   font-weight: var(--nt-weight-medium);
 }
 button.nt-walk-choice {
-  min-block-size: 3rem;
+  flex: 1 1 100%;
+  min-block-size: 2.75rem;
   padding: 0.6875rem 0.875rem;
   border-radius: 0.875rem;
   background: var(--nt-card);
@@ -14903,18 +14939,33 @@ button.nt-walk-choice {
   line-height: 1.35;
   text-align: start;
 }
-/*
- * Short options share one row, each at least as wide as its words, which never break, and the row
- * wraps where they do not fit side by side.
- */
-.nt-walk-choices[data-layout="row"] {
-  flex-flow: row wrap;
+button.nt-walk-choice[data-half="true"] {
+  flex-basis: calc(50% - 0.1875rem);
+  min-inline-size: fit-content;
 }
-.nt-walk-choices[data-layout="row"] > button.nt-walk-choice {
-  flex: 1 0 auto;
+.nt-walk-pair {
+  display: contents;
+}
+/*
+ * Options short enough for a row share one, each at least as wide as its words. Where they do not fit side
+ * by side the row breaks between two pairs, so that four stand two by two, and a pair of letters enlarged
+ * breaks too: nothing goes past the panel's edge.
+ */
+.nt-walk-choices[data-layout="row"] > .nt-walk-pair {
+  display: flex;
+  flex: 2 1 0;
+  flex-wrap: wrap;
+  gap: inherit;
+  min-inline-size: fit-content;
+}
+.nt-walk-choices[data-layout="row"] > .nt-walk-pair[data-alone="true"] {
+  flex-grow: 1;
+}
+.nt-walk-choices[data-layout="row"] button.nt-walk-choice {
+  flex: 1 1 calc(50% - 0.1875rem);
+  min-inline-size: fit-content;
   padding-inline: 0.75rem;
   text-align: center;
-  white-space: nowrap;
 }
 button.nt-walk-choice[data-tone="right"] {
   background: #e3f5e8;

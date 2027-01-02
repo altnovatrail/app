@@ -480,6 +480,8 @@ export function paperCard(
   kind: "correct" | "not-yet" | "so-far" | "write" | "nokey" | "used-up" | "stopped";
   title: string;
   line: string | undefined;
+  /** The line names the option chosen. */
+  chose?: true;
   gone?: string;
 } {
   switch (verdict.kind) {
@@ -522,6 +524,7 @@ export function paperCard(
             : words.text(verdict.chose === true ? "paper.chose" : "task.read", {
                 text: verdict.read,
               }),
+        ...(verdict.read !== undefined && verdict.chose === true ? { chose: true as const } : {}),
       };
     }
     case "unreadable": {

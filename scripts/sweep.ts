@@ -263,6 +263,8 @@ export function actsOf(step: open.WalkthroughStep): readonly Act[] {
 /** Less than this of the statement's first line, or of the picture, is a gap and not a loss, px. */
 const LINE_LEAST = 4;
 const PICTURE_LEAST = 6;
+/** A choice with less than this over the fold says nothing of itself, px. */
+const CHOICE_LEAST = 4;
 
 /** Whether two spans have more than an edge in common. */
 const meet = (a: readonly [number, number], b: readonly [number, number]) =>
@@ -300,6 +302,13 @@ export function hiddenOf(stand: Stand, worded: boolean, height: number): Hidden 
   };
 }
 
+/** How many choices over the plaque's row are wholly out of sight, under its fold. */
+export const unseenOf = (stand: Stand): number =>
+  stand.choices.filter(([seen]) => seen < CHOICE_LEAST).length;
+
+/** The stages whose choices are all to be in sight, if by an edge, as their step opens. */
+const CHOSEN = /^(?:key|fork)-/;
+
 /**
  * How many times the card changed its place or its size from one step to the next. A part out of
  * sight for a while moves only if it comes back to another place.
@@ -331,7 +340,10 @@ const stepOf = (each: Played) => `${playOf(each)} ${each.step}`;
 const playIn = (key: string) => key.split(" ").slice(0, 3).join(" ");
 const stepIn = (key: string) => key.split(" ").slice(0, 4).join(" ");
 
-/** What of the steps is worth a line: what each moment hides, the worst of its kind, and the moves. */
+/**
+ * What of the steps is worth a line: what each moment hides, the worst of its kind, the choices of a step
+ * that opens, and the moves.
+ */
 export function findingsOf(played: readonly Played[]): readonly Finding[] {
   const found = new Map<string, number>();
   const add = (key: string, amount: number) => {
@@ -345,6 +357,7 @@ export function findingsOf(played: readonly Played[]): readonly Finding[] {
       add(`${key} ${at} statement`, hidden.statement);
       add(`${key} ${at} picture`, hidden.picture);
       add(`${key} ${at} words`, tagged?.words.length ?? 0);
+      if (at === "opening" && CHOSEN.test(each.step)) add(`${key} ${at} options`, unseenOf(stand));
       add(`${key} ${at} tags`, Math.max(0, (tagged?.tags ?? 0) - 1));
     }
     const moves = movesOf(each.next ?? []);
@@ -372,10 +385,10 @@ const heightOf = (size: string) => sizeOf(size)[1];
 
 /**
  * How much worse than its line a finding may be, as much as differs from run to run: px, and moves;
- * the tags and the words under one do not differ.
+ * the choices, the tags and the words under one do not differ.
  */
 const SLACK = 8;
-const SLACK_OF: Readonly<Record<string, number>> = { moves: 1, words: 0, tags: 0 };
+const SLACK_OF: Readonly<Record<string, number>> = { moves: 1, options: 0, words: 0, tags: 0 };
 const slackOf = (key: string): number => SLACK_OF[key.slice(key.lastIndexOf(" ") + 1)] ?? SLACK;
 
 /** The lines of the list, `#` beginning a word for people. */

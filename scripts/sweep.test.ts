@@ -27,6 +27,7 @@ import {
   stopsOf,
   summaryOf,
   translated,
+  unseenOf,
 } from "./sweep.ts";
 
 const made: string[] = [];
@@ -203,6 +204,7 @@ const WHOLE: Stand = {
   ],
   plaque: [8, 512, 382, 836],
   over: true,
+  choices: [],
   line: [104, 108],
   letters: 16,
 };
@@ -236,6 +238,35 @@ describe("what a card hides", () => {
       statement: 0,
       picture: 0,
     });
+  });
+});
+
+describe("the choices out of sight", () => {
+  const stand: Stand = {
+    ...WHOLE,
+    choices: [
+      [44, 44],
+      [20, 44],
+      [3, 44],
+      [0, 62],
+    ],
+  };
+
+  it("are those with no edge over the fold", () => {
+    expect(unseenOf(WHOLE)).toBe(0);
+    expect(unseenOf(stand)).toBe(2);
+  });
+
+  it("are a finding as a Key or a Fork opens, and neither later nor on the Box", () => {
+    const stands = [
+      { at: "opening", stand },
+      { at: "wrong", stand },
+    ] as const;
+    const plays = ["key-1", "fork-2", "box-1"].map((step) => row({ step, stands: [...stands] }));
+    expect(findingsOf(plays).map(lineOf)).toEqual([
+      "small/a en 390x844 fork-2 opening options 2",
+      "small/a en 390x844 key-1 opening options 2",
+    ]);
   });
 });
 
