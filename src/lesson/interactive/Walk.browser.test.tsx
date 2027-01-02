@@ -1149,6 +1149,26 @@ describe("a lesson that goes by stages", () => {
     expect(panel().queryByText("Correct")).toBeNull();
   });
 
+  it("takes another state the step has as right, and lays the next step by its own view", async () => {
+    const lesson = structuredClone(STATE);
+    const notice = lesson.segments[0]?.interactive?.walkthrough.steps[1] as {
+      state: open.ExpectedState;
+    };
+    notice.state = { ...notice.state, also_right: [{ chosen: ["A", "C"] }] };
+    await renderWalk({ kept: 1, lesson, files: CARDS });
+    await waitFor(() => expect(canvas()?.widgetActive).toBe(true));
+    told(["C"], "learner", { version: 1 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Not yet")).toBeVisible();
+    told(["A", "C"], "learner", { version: 2 });
+    await userEvent.click(await primary("Check"));
+    expect(await panel().findByText("Correct")).toBeVisible();
+    await userEvent.click(await primary("Next step"));
+    await waitFor(() => expect(canvas()?.widgetView?.step).toBe(2));
+    // The step's texts speak of the lesson's own way, so nothing the learner laid comes with it.
+    expect(canvas()?.widget?.resume).toBeUndefined();
+  });
+
   it("says the words for the state the view laid once the widget told it, app's own where a step has none", async () => {
     const plain: open.Lesson = structuredClone(STATE);
     Reflect.deleteProperty(

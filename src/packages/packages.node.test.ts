@@ -110,7 +110,7 @@ describe("OpenViews", () => {
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(await views.get(D1, "manifest")).toEqual(READ);
     expect(calls).toBe(1);
-    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12"]);
+    expect(FORMATS).toEqual(["0.6", "0.7", "0.8", "0.9", "0.10", "0.11", "0.12", "0.13"]);
   });
 
   it("gives each kind with what comes beside it, and keeps a part the module has not", async () => {
@@ -412,7 +412,7 @@ describe("OpenViews of the module page", () => {
     expect(await views.in("ru").examples(D1)).toHaveLength(1);
     stopped.set(D1, new Set([TASK.id]));
     expect(await views.examples(D1)).toEqual([]);
-    version = "0.13";
+    version = "0.14";
     const error = await views.examples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();
@@ -450,7 +450,7 @@ describe("OpenViews.skillExamples", () => {
     );
     expect(await views.skillExamples(D1)).toEqual({ adding: [OTHER, TASK] });
     // No view the cache keeps: asked anew.
-    version = "0.13";
+    version = "0.14";
     const error = await views.skillExamples(D1).catch((reason: unknown) => reason);
     expect((error as ApiError).failure).toEqual({ kind: "stale" });
     expect(stale).toHaveBeenCalledOnce();

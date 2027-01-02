@@ -273,7 +273,7 @@ describe.each(ENGINES.map((type) => [type.name(), type] as const))(
       drawn.getContext("2d").fillRect(0, 0, 2, 2);
       const picture = await drawn.convertToBlob({ type: "image/png" });
       sheet.manifest = {
-        module_format_version: "0.12",
+        module_format_version: "0.13",
         id: "example/probe",
         version: "1.0.0",
         title: "Probe",

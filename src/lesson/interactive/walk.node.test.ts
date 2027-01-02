@@ -153,6 +153,37 @@ describe("a step judged on the device", () => {
     });
   });
 
+  it("takes each state the step has as right, and judges any other as before", () => {
+    const one: open.ExpectedState = {
+      state: { pans: { left: ["1"], right: ["2"] }, settled: true },
+      wrong: [{ state: { pans: { left: ["1", "2"], right: ["3"] } }, text: "Three rings left?" }],
+      otherwise: "Put one ring on each pan.",
+    };
+    const several: open.ExpectedState = {
+      ...one,
+      also_right: [
+        { pans: { left: ["2"], right: ["1"] }, settled: true },
+        { pans: { left: ["1"], right: ["3"] }, settled: true },
+      ],
+    };
+    const opened = { state: { pans: { left: [], right: [] } } };
+    const verdict = (check: open.ExpectedState, left: string[], right: string[]) =>
+      stateVerdict(check, { now: { settled: true, pans: { right, left } }, opened, net: 1 });
+    expect(verdict(several, ["1"], ["2"])).toEqual({ verdict: "right" });
+    expect(verdict(several, ["2"], ["1"])).toEqual({ verdict: "right" });
+    expect(verdict(several, ["1"], ["3"])).toEqual({ verdict: "right" });
+    const otherwise = { verdict: "not_yet", text: "Put one ring on each pan.", trap: false };
+    expect(verdict(several, ["3"], ["1"])).toEqual(otherwise);
+    // A step of one state takes that one alone.
+    expect(verdict(one, ["1"], ["2"])).toEqual({ verdict: "right" });
+    expect(verdict(one, ["2"], ["1"])).toEqual(otherwise);
+    // Nothing of the learner's yet, whatever the step takes as right.
+    expect(stateVerdict(several, { opened, net: 0 })).toEqual({ verdict: "empty" });
+    expect(stateVerdict(several, { now: opened.state, opened, net: 2 })).toEqual({
+      verdict: "empty",
+    });
+  });
+
   it("finds the sheet empty while the state is the one the step's view laid", () => {
     const check = interactive(5).walkthrough.steps[0]?.state as open.ExpectedState;
     const opened = { state: { chosen: [] } };

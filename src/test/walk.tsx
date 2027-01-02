@@ -68,12 +68,12 @@ const DIGEST = `sha256:${"2".repeat(64)}`;
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const view = (value: unknown, textLanguage = "") => ({
   json: encode(value),
-  moduleFormatVersion: "0.12",
+  moduleFormatVersion: "0.13",
   textLanguage,
 });
 
 const MANIFEST: open.Manifest = {
-  module_format_version: "0.12",
+  module_format_version: "0.13",
   id: "olympiad-tasks-1",
   version: "3.1.0",
   title: "Olympiad Maths",

@@ -117,7 +117,7 @@ const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value
 const SLOW = { timeout: 15_000 };
 
 const MANIFEST = {
-  module_format_version: "0.12",
+  module_format_version: "0.13",
   id: MODULE,
   version: "1.0.0",
   title: "Olympiad",
@@ -399,7 +399,7 @@ async function renderSheet(setup: Setup = {}) {
             attemptId: request.attemptId,
             task: {
               json: encode((request.attemptId === "a1" ? undefined : setup.taskAnew) ?? task),
-              moduleFormatVersion: "0.12",
+              moduleFormatVersion: "0.13",
               ...(setup.textLanguage === undefined ? {} : { textLanguage: setup.textLanguage }),
             },
             packageDigest: D1,
@@ -424,7 +424,7 @@ async function renderSheet(setup: Setup = {}) {
             packageDigest: D1,
             ...(setup.taskAnew === undefined
               ? {}
-              : { task: { json: encode(setup.taskAnew), moduleFormatVersion: "0.12" } }),
+              : { task: { json: encode(setup.taskAnew), moduleFormatVersion: "0.13" } }),
             ...setup.goesAnew,
           },
         };
@@ -573,17 +573,17 @@ async function renderSheet(setup: Setup = {}) {
       },
     });
     router.service(PackageService, {
-      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.12" } }),
+      getManifest: () => ({ manifest: { json: encode(MANIFEST), moduleFormatVersion: "0.13" } }),
       getTechniques: () => ({
         techniques: {
           json: encode({
             techniques: { "count-on": { title: "Count on", description: "One by one." } },
           }),
-          moduleFormatVersion: "0.12",
+          moduleFormatVersion: "0.13",
         },
       }),
       getSkillGraph: () => ({
-        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.12" },
+        skillGraph: { json: encode(SKILLS), moduleFormatVersion: "0.13" },
         skillTiers: { counting: 1, months: 1 },
       }),
     });

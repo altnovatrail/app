@@ -1,8 +1,8 @@
 // The way through an interactive lesson: its stops — each step of a segment `interactive` and
 // each task segment, the stage of practice —, its stages in the order they first come, and how a
 // step that waits on a state of the widget or on a pick of a fork is judged, on the device and at
-// once, by the lesson's data alone: the widget's state compared as JSON with the one the step
-// expects, a fork's option by its `right`. A step's marks the element of canvas judges
+// once, by the lesson's data alone: the widget's state compared as JSON with each one the step
+// takes as right, a fork's option by its `right`. A step's marks the element of canvas judges
 // (`checkMarks`); and the box of techniques at the lesson's end. Nothing here leaves the device. No
 // DOM.
 import type { ModuleLesson } from "@altnovatrail/contracts/novatrail/api/v1/learning_pb.js";
@@ -187,8 +187,8 @@ export function resumeOf(sight: Seen, version: number, view: WidgetView): Widget
 }
 
 /**
- * A step that waits on a state, judged on the state the widget reported: right when it is the
- * step's as JSON; else empty while it is the state the step's view laid — nothing reported, no move
+ * A step that waits on a state, judged on the state the widget reported: right when it is one of
+ * the step's as JSON, its own or one that is right too; else empty while it is the state the step's view laid — nothing reported, no move
  * yet, or each taken back —, with the words of a wrong state equal to it, as a way not yet started
  * says where to begin; otherwise the words of the first wrong state equal to it, or `otherwise`,
  * and whether that entry is the step's trap: an untouched step counts no mistake, so it has none.
@@ -200,7 +200,8 @@ export function stateVerdict(check: open.ExpectedState, sight: Seen): StepVerdic
     return wrong === undefined ? { verdict: "empty" } : { verdict: "empty", text: wrong.text };
   }
   const state = sight.now;
-  if (sameJson(state, check.state)) return { verdict: "right" };
+  const right = [check.state, ...(check.also_right ?? [])];
+  if (right.some((each) => sameJson(state, each))) return { verdict: "right" };
   const wrong = check.wrong?.find((entry) => sameJson(entry.state, state));
   const untouched =
     sight.opened === undefined ? sight.net === 0 : sameJson(state, sight.opened.state);
